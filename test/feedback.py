@@ -797,6 +797,25 @@ def test_functor_into_matrix_delays_only_unmapped_boxes():
         == Matrix[int]([2], 1, 1)
     assert Functor(ob, {f: [[3]]}, cod=Matrix[int])(f.delay())\
         == Matrix[int]([3], 1, 1)
+    assert Functor({x: 1}, {f: [[3]]}, cod=Matrix[int])((f >> f).delay())\
+        == Matrix[int]([9], 1, 1)
+
+
+def test_functor_into_function_resets_an_unmapped_delayed_wire():
+    from discopy import python
+    x = Ty('x')
+    f = Box('f', x, x)
+    F = Functor({x: int}, {f: lambda n: n + 1}, cod=python.Function)
+    assert F(x.delay()) == F(x)
+    assert F((f >> f).delay())(1) == 3
+
+
+def test_functor_maps_a_delayed_wire_it_is_given():
+    from discopy.matrix import Matrix
+    x, y, z = map(Ty, "xyz")
+    assert Functor({x: y, x.delay(): z}, {})(x.delay()) == z
+    assert Functor({x: 1, x.delay(): 2}, {}, cod=Matrix[int])(x.delay())\
+        == Matrix[int].ob(2)
 
 
 def test_functor_keeps_the_whisker_of_a_nested_trace():
