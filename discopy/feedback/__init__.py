@@ -1377,20 +1377,21 @@ class Functor(monoidal.Functor):
             n = len(self(arg.dom)) - len(self(other.dom))
             return self.cod.trace(self(arg), n, left=other.left)
         if isinstance(other, (Wire, Box)) and other.time_step:
-            cod, mapping = (self.cod.ob, self.ob_map.mapping)\
+            cod, mapping, key = (
+                self.cod.ob, self.ob_map.mapping, self.dom.ob(other))\
                 if isinstance(other, Wire) else (
-                    self.cod.ar, self.ar_map.mapping)
+                    self.cod.ar, self.ar_map.mapping, other)
             if getattr(cod, "delay", FeedbackCategory.delay)\
                     is not FeedbackCategory.delay\
                     and not (isinstance(mapping, Mapping)
-                             and other in mapping):
+                             and key in mapping):
                 result = self(other.reset())
                 for _ in range(other.time_step):
                     result = result.delay()
                 return result
             if isinstance(other, Wire) and not hasattr(cod, "delay")\
                     and isinstance(mapping, Mapping)\
-                    and other not in mapping:
+                    and key not in mapping:
                 return self(other.reset())
         if isinstance(other, (HeadOb, TailOb, Head, Tail)):
             cod = self.cod if isinstance(
