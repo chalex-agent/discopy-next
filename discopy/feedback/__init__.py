@@ -1317,7 +1317,10 @@ class Functor(monoidal.Functor):
     :code:`ar_map` goes to the delay of the image of the box, which is the
     image itself in a codomain that overrides :code:`delay` with the
     identity, e.g. :class:`~discopy.tensor.Tensor`; a callable
-    :code:`ar_map` gets the delayed box.
+    :code:`ar_map` gets the delayed box. Likewise, a delayed wire that is
+    not a key of a mapping :code:`ob_map` goes to the image of the wire
+    itself when the objects of the codomain have no delay, e.g. the
+    dimensions of a :class:`~discopy.matrix.Matrix`.
 
     Parameters:
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
@@ -1385,6 +1388,10 @@ class Functor(monoidal.Functor):
                 for _ in range(other.time_step):
                     result = result.delay()
                 return result
+            if isinstance(other, Wire) and not hasattr(cod, "delay")\
+                    and isinstance(mapping, Mapping)\
+                    and other not in mapping:
+                return self(other.reset())
         if isinstance(other, (HeadOb, TailOb, Head, Tail)):
             cod = self.cod if isinstance(
                 other, (Head, Tail)) else self.cod.ob
