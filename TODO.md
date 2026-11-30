@@ -8,6 +8,6 @@
 - [x] Enrol quantum circuits in the matrix with a strategy over their gates
 - [x] Enrol ZX diagrams and quantum channels
 - [x] Enrol the optyx diagrams
-- [WIP] @T-69108ce4-2026-11-30 12:39 File and declare failing each law a counterexample breaks
+- [x] File and declare failing each law a counterexample breaks
 - [ ] Measure the coverage after, report it on the PR
 - [ ] Changelog fragment, docs, checks
