@@ -147,6 +147,12 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         built with it is checked up to whatever quotient the category
         defines — and :meth:`~discopy.testable.Axiom.modulo` weakens it
         further.
+
+        Example
+        -------
+        >>> from discopy.cat import Ob, Box
+        >>> f, g = Box('f', Ob('x'), Ob('x')), Box('g', Ob('x'), Ob('x'))
+        >>> assert Category.Equation(f, f) and not Category.Equation(f, g)
         """
         return Equation(*terms)
 

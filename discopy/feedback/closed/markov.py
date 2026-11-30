@@ -277,6 +277,11 @@ class Timed(Box):
         """
         The rule the box concludes when it is not delayed: a functor sends a
         delayed box as any other, the delay being no closed functor.
+
+        Example
+        -------
+        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
 
@@ -383,13 +388,29 @@ class Functor(  # ty: ignore[inconsistent-mro]
 
 @Diagram.extend
 class Feedback:
-    """ A feedback is linear when its argument is. """
+    """
+    A feedback is linear when its argument is.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f = Box('f', x @ y.delay(), x @ y)
+    >>> assert issubclass(Diagram.Feedback, Feedback)
+    >>> assert f.feedback().is_linear
+    """
     is_linear = property(lambda self: self.arg.is_linear)
 
 
 @Diagram.extend
 class Feedforward:
-    """ A feedforward is linear when its argument is. """
+    """
+    A feedforward is linear when its argument is.
+
+    Example
+    -------
+    >>> assert issubclass(Diagram.Feedforward, Feedforward)
+    >>> assert Diagram.Feedforward.is_linear is Feedback.is_linear
+    """
     is_linear = Feedback.is_linear
 
 

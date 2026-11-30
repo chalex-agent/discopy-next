@@ -894,12 +894,25 @@ class Cup(BinaryBoxConstructor, Box):
         e.g. in a pivotal category, where a functor need not send ``x.l``
         to the left adjoint of the image of ``x``: the cup is then
         sent to the cups on the image of its boundary.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> cup = Cup(x, x.r)
+        >>> assert cup.rule == Diagram.counit and cup.rule(x) == cup
         """
         return None if self.left.l == self.left.r else self.factory.counit
 
     @property
     def premises(self) -> dict[str, Ty]:
-        """ The atom on the left of the cup, see :attr:`rule`. """
+        """
+        The atom on the left of the cup, see :attr:`rule`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> assert Cup(x, x.r).premises == {"x": x}
+        """
         return {"x": self.left}
 
     def __init__(self, left: Ty, right: Ty):
@@ -967,12 +980,25 @@ class Cap(BinaryBoxConstructor, Box):
         e.g. in a pivotal category, where a functor need not send ``x.l``
         to the left adjoint of the image of ``x``: the cap is then
         sent to the caps on the image of its boundary.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> cap = Cap(x, x.l)
+        >>> assert cap.rule == Diagram.unit and cap.rule(x) == cap
         """
         return None if self.left.l == self.left.r else self.factory.unit
 
     @property
     def premises(self) -> dict[str, Ty]:
-        """ The atom on the left of the cap, see :attr:`rule`. """
+        """
+        The atom on the left of the cap, see :attr:`rule`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> assert Cap(x, x.l).premises == {"x": x}
+        """
         return {"x": self.left}
 
     def __init__(self, left: Ty, right: Ty):

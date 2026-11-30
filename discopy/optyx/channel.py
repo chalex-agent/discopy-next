@@ -445,7 +445,13 @@ class Diagram(frobenius.Diagram):
 
     @classmethod
     def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """ The cap of a channel type, the dagger of its cup. """
+        """
+        The cap of a channel type, the dagger of its cup.
+
+        Example
+        -------
+        >>> assert Diagram.Cap(qmode, qmode) == Diagram.Cup(qmode, qmode).dagger()
+        """
         left.assert_isadjoint(right)
         return cls.Spider(0, 2, left)
 
@@ -2358,6 +2364,11 @@ class Feedforward(Diagram, frobenius.Feedforward):
     """
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
+
+    Example
+    -------
+    >>> assert Diagram.Feedforward is Feedforward
+    >>> assert issubclass(Feedforward, frobenius.Feedforward)
     """
 
 

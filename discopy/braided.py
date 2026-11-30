@@ -236,7 +236,15 @@ class Braid(BinaryBoxConstructor, Diagram.Box):
 
     @property
     def premises(self) -> dict[str, monoidal.Ty]:
-        """ The atoms the braid is the :meth:`rule` of. """
+        """
+        The atoms the braid is the :meth:`rule` of.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> braid = Braid(x, y)
+        >>> assert braid.rule(**braid.premises) == braid
+        """
         return {"x": self.left, "y": self.right}
 
     def __repr__(self):

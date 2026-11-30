@@ -377,6 +377,14 @@ class Diagram[natural](
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the :attr:`natural` category on their insides.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty as T, Box as B, Diagram as D
+        >>> x = Ty[T](T('x'), T())
+        >>> f = Diagram[D](B('f', T('x'), T('x')), x, x)
+        >>> assert Diagram[D].Equation(f, f >> Diagram[D].id(x))
+        >>> assert not Diagram[D].Equation(f, f >> f)
         """
         return Equation(*terms, up_to=lambda diagram: (
             diagram.dom, diagram.cod, quotient(cls.natural, diagram.inside)))

@@ -873,6 +873,13 @@ class Circuit(tensor.Diagram[complex]):
 
     @staticmethod
     def Cup(left, right):
+        """
+        The cup of a qubit, a Bell effect, or of a bit, a match.
+
+        Example
+        -------
+        >>> assert Circuit.Cup(qubit, qubit).dom == qubit @ qubit
+        """
         from discopy.quantum.gates import CX, H, sqrt, Bra, Match, Discard
 
         if left == right == qubit:
@@ -883,11 +890,25 @@ class Circuit(tensor.Diagram[complex]):
 
     @staticmethod
     def Cap(left, right):
-        """ The cap of a circuit, the dagger of its cup. """
+        """
+        The cap of a circuit, the dagger of its cup.
+
+        Example
+        -------
+        >>> cup = Circuit.Cup(qubit, qubit)
+        >>> assert Circuit.Cap(qubit, qubit) == cup.dagger()
+        """
         return Circuit.Cup(left, right).dagger()
 
     @staticmethod
     def Spider(n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The phaseless spider of a qubit, made of kets, bras and gates.
+
+        Example
+        -------
+        >>> assert Circuit.Spider(2, 1, qubit).dom == qubit @ qubit
+        """
         if phase is not None:
             raise NotImplementedError
 

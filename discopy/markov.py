@@ -699,7 +699,15 @@ class Copy(Function):
 
     @property
     def premises(self) -> dict:
-        """ The atom copied and the number of its copies, see :attr:`rule`. """
+        """
+        The atom copied and the number of its copies, see :attr:`rule`.
+
+        Example
+        -------
+        >>> copy = Copy(Ty('x'), 3)
+        >>> assert copy.premises == {"x": Ty('x'), "n": 3}
+        >>> assert copy.rule(**copy.premises) == copy
+        """
         return {"x": self.dom, "n": len(self.cod)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):

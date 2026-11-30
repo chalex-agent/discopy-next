@@ -346,6 +346,14 @@ class Tensor(Matrix):
     @classmethod
     def Spider(cls, n_legs_in: int, n_legs_out: int,
                typ: Dim, phase=None) -> Tensor:
+        """
+        The spider of an atomic dimension, one on its diagonal.
+
+        Example
+        -------
+        >>> Tensor[int].Spider(1, 2, Dim(2))
+        Tensor[int]([1, 0, 0, 0, 0, 0, 0, 1], dom=Dim(2), cod=Dim(2, 2))
+        """
         if phase is not None:
             raise NotImplementedError
         assert_isatomic(typ, Dim)

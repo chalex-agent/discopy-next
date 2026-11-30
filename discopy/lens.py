@@ -180,6 +180,15 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         inside of their :meth:`to_int` up to the equation of the underlying
         category, e.g. its hypergraph, so that two lenses are equal when they
         wire the same legs, whatever their residual.
+
+        Example
+        -------
+        >>> from discopy.python import Function
+        >>> A = Ty[Function.ob]((int, ), (int, ))
+        >>> lens = Markov[Function](A, A,
+        ...     Function(lambda a: a, (int, ), (int, )),
+        ...     Function(lambda a, a_: a_, (int, int), (int, )))
+        >>> assert Markov[Function].Equation(lens, lens >> Markov[Function].id(A))
         """
         return Equation(*terms, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.to_int().inside)))

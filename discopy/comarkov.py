@@ -128,6 +128,13 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
     @classmethod
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a comarkov diagram are its merges.
+
+        Example
+        -------
+        >>> assert Diagram.Spider(3, 1, Ty('x')) == Merge(Ty('x'), 3)
+        """
         if phase is not None or n_legs_out != 1:
             raise ValueError(messages.NO_SUCH_SPIDER.format(
                 factory_name(cls), "merges"))
@@ -412,7 +419,15 @@ class Merge(Cofunction):
 
     @property
     def premises(self) -> dict:
-        """ The atom merged and the number of its copies, see :attr:`rule`. """
+        """
+        The atom merged and the number of its copies, see :attr:`rule`.
+
+        Example
+        -------
+        >>> merge = Merge(Ty('x'), 3)
+        >>> assert merge.premises == {"x": Ty('x'), "n": 3}
+        >>> assert merge.rule(**merge.premises) == merge
+        """
         return {"x": self.cod, "n": len(self.dom)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):

@@ -1719,6 +1719,13 @@ which JSON cannot hold.
         The image of a box by :attr:`ar_map`, cast to the codomain with the
         image of its boundary when it is not an arrow of it, whatever
         structure the box has, e.g. a generator, see :meth:`__call__`.
+
+        Example
+        -------
+        >>> x, y = Ob('x'), Ob('y')
+        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> F = Functor({x: y}, {f: g >> g})
+        >>> assert F.image(f) == g >> g == F(f)
         """
         result = self.ar_map[box]
         return result if isinstance(result, self.cod)\

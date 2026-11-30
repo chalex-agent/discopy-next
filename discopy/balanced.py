@@ -285,7 +285,14 @@ class Twist(Diagram.Box):
 
     @property
     def premises(self) -> dict[str, monoidal.Ty]:
-        """ The atom the twist is the :attr:`rule` of. """
+        """
+        The atom the twist is the :attr:`rule` of.
+
+        Example
+        -------
+        >>> twist = Twist(Ty('x'))
+        >>> assert twist.rule(**twist.premises) == twist
+        """
         return {"x": self.dom}
     drawing_name = "Twist"
 

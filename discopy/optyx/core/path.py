@@ -637,6 +637,13 @@ class Sum(cat.Sum):
         that the ring survives every operation of
         :class:`~discopy.cat.Sum` — ``dagger``, ``then``, ``tensor``,
         ``subs`` — including the ones that leave no term to read it from.
+
+        Example
+        -------
+        >>> from discopy.optyx.core.zw import Create
+        >>> m = Create(1).to_path()
+        >>> s = Sum([m], m.dom, m.cod, complex)
+        >>> assert s.Sum([], m.dom, m.cod).dtype == s.dagger().dtype == complex
         """
         return lambda terms, dom=None, cod=None: type(self)(
             terms, dom, cod, self.dtype)

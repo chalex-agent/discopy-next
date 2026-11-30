@@ -216,6 +216,11 @@ class Timed(Box):
         """
         The rule the box concludes when it is not delayed: a functor sends a
         delayed box as any other, the delay being no closed functor.
+
+        Example
+        -------
+        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
 

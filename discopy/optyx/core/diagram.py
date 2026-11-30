@@ -353,7 +353,13 @@ class Diagram(frobenius.Diagram):
 
     @classmethod
     def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """ The cap of an optyx type, the dagger of its cup. """
+        """
+        The cap of an optyx type, the dagger of its cup.
+
+        Example
+        -------
+        >>> assert Diagram.Cap(mode, mode) == Diagram.Cup(mode, mode).dagger()
+        """
         left.assert_isadjoint(right)
         return cls.Spider(0, 2, left)
 

@@ -531,6 +531,11 @@ def export(module_name: str) -> None:
 
     Parameters:
         module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import symmetric
+    >>> assert vars(symmetric)["Swap"] is symmetric.Diagram.Swap
     """
     from discopy.testable import slots
     module = sys.modules[module_name]
