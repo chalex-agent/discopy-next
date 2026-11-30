@@ -53,7 +53,7 @@ Before pushing anything, make sure that:
 - you have reported any bugs or confusing docs that you encounter even if unrelated
 - you have added docs and tests that are complete but concise as best as you can
 - you have [added a changelog fragment](CONTRIBUTING.md#add-a-changelog-entry) for any user-facing change
-- you have run every check of [Run the unit tests](CONTRIBUTING.md#run-the-unit-tests): pflake8, pylint, ruff, ty, coverage and the notebooks, plus actionlint, `pflake8 .github` and `.github/tests` for a change under `.github/`
+- you have run every check of [Run the unit tests](CONTRIBUTING.md#run-the-unit-tests): pflake8, ruff, ty, coverage and the notebooks (pylint runs on `main` after the merge), plus actionlint, `pflake8 .github` and `.github/tests` for a change under `.github/`
 - you have respected the [code style guide](STYLE.md)
 
 A pull request is **ready for sign-off** when all three of these hold:

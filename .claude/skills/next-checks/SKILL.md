@@ -31,7 +31,8 @@ exit 1 on any FAIL. What the lines do not say:
   It fails on a misnamed fragment or a conflict marker.
 - SKIP is not PASS: say which gates skipped when you report.
 
-Cost: pylint takes ~5 min, serially, whenever `discopy/`, `.pylintrc`, `pyproject.toml` or
+pylint runs only with `--only pylint`, as CI runs it only on `main`. Cost: it takes ~5 min,
+serially, whenever `discopy/`, `.pylintrc`, `pyproject.toml` or
 `uv.lock` changed since its last run (results are cached under `~/.cache/next-checks/` by
 content). While iterating, use `--only flake8,ruff,ty,tests`; run everything once before pushing.
 

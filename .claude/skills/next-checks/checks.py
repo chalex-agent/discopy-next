@@ -562,7 +562,8 @@ def main():
     parser.add_argument("--base", default="origin/main",
                         help="compare with merge-base(HEAD, BASE)")
     args = parser.parse_args()
-    gates = args.only.split(",") if args.only else list(GATES)
+    gates = args.only.split(",") if args.only else [
+        g for g in GATES if g != "pylint"]
     unknown = set(gates) - set(GATES)
     if unknown:
         parser.error(f"unknown gate(s): {', '.join(sorted(unknown))}")
