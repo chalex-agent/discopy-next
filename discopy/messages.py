@@ -224,6 +224,45 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
+CIRCUIT_WAIT = (
+    "The wait on a circuit type is a frobenius.Feedback, not a circuit "
+    "(next#801).")
+CIRCUIT_SPIDER = (
+    "A circuit has spiders on qubits with no phase alone, none on bits "
+    "(next#802).")
+CIRCUIT_PICKLE = (
+    "A circuit swap has no _is_mixed, which unpickling reads (next#805).")
+CIRCUIT_CUP = (
+    "The cups, caps and traces of a circuit are gates, so the laws of duals "
+    "and traces hold only once it is evaluated (next#807).")
+SELF_ADJOINT_DRAWING = (
+    "Reflecting a self-adjoint box twice draws it with is_dagger=False "
+    "(next#808).")
+GATE_STRING = (
+    "Copy and Match print as their class, and the repr of Y drops its "
+    "is_dagger=None (next#806).")
+OPTYX_FEEDBACK = (
+    "An optyx feedback takes its memory undelayed and no number, so the wait "
+    "raises (next#803).")
+OPTYX_DELAY = (
+    "The delay of an optyx box with a constructor of its own raises "
+    "(next#804).")
+CHANNEL_TREE = (
+    "A channel writes no Kraus map in its tree, and the strings of its gates "
+    "drop their legs (next#809).")
+CHANNEL_DAGGER = (
+    "The dagger of a channel names a new box, so taking it twice is not the "
+    "channel (next#810), and a box with no array has none (next#811).")
+OPTYX_DAGGER = "An optyx box with no array has no dagger (next#811)."
+OPTYX_STRING = (
+    "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
+    "read back (next#812).")
+OPTYX_SPIDER = (
+    "An optyx diagram compares with its spiders as boxes, so the laws of "
+    "spiders, duals and traces fail (next#813).")
+CQ_CHANNEL = (
+    "A quantum channel neither pickles nor copies, and has no copy or merge "
+    "on a CQ type (next#814).")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")

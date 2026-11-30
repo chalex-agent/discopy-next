@@ -149,9 +149,12 @@ A change under `.github/` is checked by [actionlint](https://github.com/rhysd/ac
 ## Run the property tests
 
 The Hypothesis property matrix lives in `proptest/`, outside
-pytest's default `testpaths`. Run them explicitly:
+pytest's default `testpaths`. It checks the categories of `discopy.optyx`
+too, which `proptest/conftest.py` imports, so it needs the `optyx` group.
+Run them explicitly:
 
 ```shell
+uv sync --group optyx
 uv run pytest proptest/ -n auto -p no:benchmark -v
 ```
 

@@ -1294,9 +1294,13 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         but not a structural box, e.g. a braid, which
         :func:`assert_structural_boxes` checks instead.
         A :class:`TestableGeneric` is checked on the subscripts by the
-        parameters its ``checked_params`` names, and on no other.
+        parameters its ``checked_params`` names, and on no other, while a
+        class of its own that subclasses a subscript, e.g. a circuit, a
+        tensor diagram of complex numbers, is checked as any other class.
 
         >>> from discopy.cat import Arrow, Box
+        >>> from discopy.quantum.circuit import Circuit
+        >>> assert Circuit in Testable.enrolled()
         >>> from discopy.monoidal import Ty
         >>> from discopy.closed.monoidal import TermBase
         >>> assert Arrow in Testable.enrolled() and Ty in Testable.enrolled()
@@ -1319,6 +1323,11 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
                 and getattr(testable, "box_factory", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_subscripted(testable):
+            return "__is_named_generic__" not in vars(testable) and any(
+                "__is_named_generic__" in vars(base)
+                for base in testable.__mro__[1:])
+
         checked = {
             generic[param] for generic in TestableGeneric.subclasses()[1:]
             if "__is_named_generic__" not in vars(generic)
@@ -1326,7 +1335,8 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         return tuple(sorted((
             testable for testable in cls.subclasses()
             if (testable in checked
-                or not issubclass(testable, TestableGeneric))
+                or not issubclass(testable, TestableGeneric)
+                or is_subscripted(testable))
             and own_terms(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
