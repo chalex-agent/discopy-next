@@ -103,6 +103,14 @@ jobs:
         python-version: ${{ matrix.python-version }}
         groups: dev all
         graphviz: 'true'
+    - name: Cache Hugging Face
+      # The slow test of Parser.from_pretrained() downloads its 1.75 GB
+      # model, on main only (#626).
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/huggingface
+        key: huggingface-rel-int/bobcat-rebank-deberta-v3-large
     - name: Test
       env:
         # A pull request leaves the tests marked slow to main.
