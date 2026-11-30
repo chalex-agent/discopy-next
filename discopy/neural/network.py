@@ -13,10 +13,10 @@ of the next, tensor ``@`` runs two side by side, :meth:`Network.copy` sends
 an activation to several layers, :meth:`Network.discard` drops one and
 :meth:`Network.trace` feeds an output back into an input, as a recurrent
 network does. Networks form the free traced Markov and comarkov category on
-their boxes, see :mod:`discopy.markov`, :mod:`discopy.comarkov` and
-:mod:`discopy.feedback`. A feedforward network
+their boxes, see :mod:`~discopy.feedback.markov` and
+:mod:`~discopy.feedback.comarkov`. A feedforward network
 compiles to a function on tensors with :meth:`Network.to_function`, which
-:mod:`discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
+:mod:`~discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
 as it is, and to its reverse derivative with :meth:`Network.to_lens`, a
 :class:`Lens` whose ``put`` is backpropagation.
 
@@ -40,10 +40,12 @@ Summary
     Discard
     Noise
     Feedback
+    Feedforward
     Trace
     FollowedBy
     Head
     Tail
+    Wait
     Functor
     Unroll
     Lens
@@ -91,8 +93,8 @@ from functools import partial
 from typing import Self
 
 from discopy import (
-    comarkov, feedback, lens, markov, messages, monoidal, para, python,
-    testable)
+    feedback, lens, messages, monoidal, para, python, testable)
+from discopy.feedback import comarkov, markov
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
 from discopy.cat import factory
@@ -132,7 +134,7 @@ class Dims(monoidal.Ty):
     generator_factory = Dim
     box_factory = None
     """ No generator of one colour is named, so there is no canonical
-    instance of a law, see :meth:`discopy.testable.Axiom.canonical`. """
+    instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
     def __init__(self, *inside: int | Dim, **kwargs):
         inside = kwargs.pop('inside', inside)
@@ -279,7 +281,7 @@ class Network(markov.Diagram, comarkov.Diagram):
         the functor sending every leg to ``tensor`` and every box to its
         :meth:`Box.forward`, with the copy, discard and swap of
         :class:`python.Function`. The function is what ``jax.jit`` compiles
-        and :class:`discopy.neural.torch.Module` runs.
+        and :class:`~discopy.neural.torch.Module` runs.
 
         Parameters:
             tensor : The type of the tensors on the legs, e.g. ``jax.Array``
@@ -344,9 +346,15 @@ class Network(markov.Diagram, comarkov.Diagram):
         return Unroll(rounds)(self)
 
     def assert_isfeedforward(self) -> None:
-        """ Raise ``NotImplementedError`` on a trace or a dagger: neither
-        compiles to a function on tensors. """
-        if any(isinstance(box, Trace) for box in self.boxes):
+        """ Raise ``NotImplementedError`` on a trace, a wait or a dagger: none
+        compiles to a function on tensors.
+
+        >>> Network.wait(Dims(2)).to_function()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: Wait(...) has a trace, ...
+        """
+        if any(isinstance(box, (Trace, Wait)) for box in self.boxes):
             raise NotImplementedError(
                 f"{self} has a trace, only feedforward networks compile.")
         for box in self.boxes:
@@ -681,6 +689,9 @@ class Unroll(Functor):
         super().__init__(ob_map=lambda leg: leg, ar_map=lambda box: box)
 
     def __call__(self, other):
+        if isinstance(other, Wait):
+            wait = Network.swap(other.arg, other.arg).trace(mem=other.arg)
+            return self(wait.dagger() if other.is_dagger else wait)
         if not isinstance(other, Trace):
             return super().__call__(other)
         mem, x, y, body = other.mem, other.dom, other.cod, self(other.arg)
@@ -701,7 +712,7 @@ class Lens(lens.Symmetric, MarkovCategory):
     network and returns its outputs then the tape, i.e. its residual,
     ``backward`` takes the tape and the gradients of the outputs to the
     gradients of the inputs. They form a Markov category as those of
-    :class:`discopy.lens.Comarkov` do, with the sum of the gradients as
+    :class:`~discopy.lens.Comarkov` do, with the sum of the gradients as
     merge and zero as its unit.
 
     Parameters:
@@ -730,9 +741,9 @@ class Lens(lens.Symmetric, MarkovCategory):
     Note
     ----
     The tape of a composition is the tensor of the tapes, see
-    :meth:`discopy.lens.Symmetric.then`, so that the backward pass of a
+    :meth:`~discopy.lens.Symmetric.then`, so that the backward pass of a
     network runs each layer forward once, where the ``put`` of a
-    :class:`discopy.lens.Markov` runs the ``get`` of what comes first again,
+    :class:`~discopy.lens.Markov` runs the ``get`` of what comes first again,
     once per layer after it.
     """
     category = python.Function
@@ -1024,8 +1035,8 @@ def autodiff(module, inputs: tuple, gradients: tuple) -> tuple:
 Id = Network.id
 Equation = markov.Equation
 
-Feedback, Trace, FollowedBy, Head, Tail = feedback.structural_boxes(
-    Network, Box)
+Feedback, Feedforward, Trace, FollowedBy, Head, Tail, Wait = \
+    feedback.structural_boxes(Network, Box)
 Network.box_factory = Box
 Network.functor_factory = Functor
 Network.copy_factory, Network.merge_factory = Copy, Merge

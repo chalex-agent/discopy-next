@@ -44,7 +44,7 @@ We can define the Fibonacci sequence as a Markov diagram, which is a feedback
 diagram, interpreted in the category of streams of python types and functions.
 
 >>> from discopy import *
->>> from discopy.markov import *
+>>> from discopy.feedback.markov import *
 
 >>> X = Ty('X')
 >>> fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
@@ -70,7 +70,7 @@ diagram, interpreted in the category of streams of python types and functions.
     :align: center
 
 >>> cod = stream.Stream[python.Function]
->>> F = markov.Functor(
+>>> F = Functor(
 ...     ob_map={X: int},
 ...     ar_map={zero: cod.singleton(python.Function(lambda: 0, (), int)),
 ...         one: cod.singleton(python.Function(lambda: 1, (), int)),
@@ -163,7 +163,7 @@ steps: `==` on a stream is intensional, see :class:`Ty`.
 >>> assert symmetric.Equation(
 ...     LHS.now, id_dom.permute(*pi) >> RHS.now.permute(*pi))
 
-See :mod:`discopy.feedback` for the other axioms for feedback categories.
+See :mod:`~discopy.feedback` for the other axioms for feedback categories.
 """
 from __future__ import annotations
 
@@ -173,7 +173,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from discopy import messages, symmetric, testable
-from discopy.abc import FeedbackCategory, NamedGeneric
+from discopy.abc import DelayCategory, FeedbackCategory, NamedGeneric
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -463,11 +463,11 @@ class Memory:  # pylint: disable=too-few-public-methods  # a subscript only
     """
     The boxes :func:`up_to_memory` closes the memory with: ``Memory[B]`` is
     a subclass of the boxes ``B`` of the underlying category, built once and
-    pickled by its subscript, as a :class:`discopy.utils.NamedGeneric` is. A
+    pickled by its subscript, as a :class:`~discopy.utils.NamedGeneric` is. A
     box compares its class, so no box a user builds is read as one of them.
 
     >>> import pickle
-    >>> from discopy import stream, feedback
+    >>> from discopy import monoidal, stream
     >>> box = Memory[symmetric.Box](MEMORY, *2 * [symmetric.Ty('x')])
     >>> assert box != symmetric.Box(MEMORY, *2 * [symmetric.Ty('x')])
     >>> assert eval(repr(box)) == box == pickle.loads(pickle.dumps(box))
@@ -506,7 +506,7 @@ def up_to_memory(term: Stream):
     closed by a :class:`Memory` box, a state in and an effect out: the
     isomorphism of hypergraphs forgets the order of boxes, so two terms are
     equal when a permutation of the memory of one gives the other. Over a
-    category with no boxes, e.g. :class:`discopy.python.Function`, it is
+    category with no boxes, e.g. :class:`~discopy.python.Function`, it is
     :func:`up_to_steps`, the memory in order.
 
     >>> x, y, m, n = map(Ty.sequence, "xymn")
@@ -617,6 +617,20 @@ class Stream[category](FeedbackCategory, TestableGeneric):
     bifunctoriality = FeedbackCategory.bifunctoriality.modulo(up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)
+    wait_naturality = DelayCategory.wait_naturality.failing(
+        messages.STREAM_WAIT)
+
+    @classmethod
+    def wait(cls, dom: Ty) -> Stream:
+        """
+        The wait on a stream of types, the feedback of its swap with its
+        delay, as in :class:`~discopy.abc.SymmetricFeedbackCategory`.
+
+        Parameters:
+            dom : The stream of types to wait on.
+        """
+        return cls.swap(dom, dom.delay()).feedback(
+            dom=dom, cod=dom.delay(), mem=dom)
 
     @classmethod
     def ob_equation(cls, *objects: Ty) -> testable.Equation:
@@ -707,7 +721,7 @@ class Stream[category](FeedbackCategory, TestableGeneric):
 
     def to_tree(self) -> dict:
         """
-        A stream has no tree, see :func:`discopy.utils.dumps`.
+        A stream has no tree, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps
         >>> dumps(Stream.sequence("f", Ty('x'), Ty('x')))
@@ -925,7 +939,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
             mem: Ty | None = None) -> Stream:
         """
         The delayed feedback of a monoidal stream, in either form of
-        :meth:`discopy.abc.FeedbackCategory.feedback`, on the right only.
+        :meth:`~discopy.abc.FeedbackCategory.feedback`, on the right only.
 
         Parameters:
             n : The number of objects to feed back.

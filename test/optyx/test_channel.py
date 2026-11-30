@@ -6,7 +6,7 @@ from discopy.optyx.channel import (
     CQMap, Channel, Diagram, Encode, Measure, Observable, Permutation,
     bit, mode, qmode, qubit)
 from discopy import optyx
-from discopy.optyx import photonic
+from discopy.optyx import photonic, qubits
 from discopy.optyx.core import diagram, zw, zx
 from discopy import tensor
 import numpy as np
@@ -430,3 +430,47 @@ def test_subs_reaches_the_kraus_map_of_a_channel():
         assert np.allclose(
             result.double().to_tensor().eval().array,
             expected.double().to_tensor().eval().array)
+
+
+def test_a_channel_traces_through_its_own_cup():
+    """`trace` bends a wire, so it needs the cup and the cap of the channel
+    category rather than frobenius's, which is not a channel (next#661).
+    The partial traces of CNOT are read off its matrix."""
+    cnot = (qubits.Z(1, 2) @ qubit
+            >> qubit @ qubits.X(2, 1) @ qubits.Scalar(2 ** 0.5))
+    assert np.allclose(np.asarray(
+        cnot.trace().eval().tensor.array).reshape(2, 2), [[2, 0], [0, 0]])
+    assert np.allclose(np.asarray(
+        cnot.trace(left=True).eval().tensor.array).reshape(2, 2), np.ones(
+            (2, 2)))
+    with pytest.raises(ValueError):
+        cnot.trace(-1)
+    snake = (Diagram.caps(qubit, qubit) @ qubit
+             >> qubit @ Diagram.cups(qubit, qubit))
+    assert np.allclose(np.asarray(
+        snake.eval().tensor.array).reshape(2, 2), np.eye(2))
+
+
+@pytest.mark.parametrize("box", [
+    Measure(qubit @ qmode), Encode(bit @ mode, internal_states=([1, 0], )),
+    optyx.channel.Discard(qmode), photonic.Discard(2), photonic.Encode(1),
+    photonic.NumberResolvingMeasurement(2), qubits.Measure(2),
+    qubits.Discard(1), qubits.Encode(2), photonic.Phase(.2),
+    photonic.BBS(.1, is_conj=True), photonic.TBS(.3, is_gate_dagger=True),
+    photonic.MZI(.1, .2, is_conj=True)])
+def test_a_box_loads_its_own_tree(box):
+    """A box whose constructor takes none of the fields of `cat.Box.to_tree`
+    reads its own arguments back from its tree (next#731), in a diagram too."""
+    from discopy.utils import dumps, loads
+    loaded = loads(dumps(box))
+    assert loaded == box and loaded.to_tree() == box.to_tree()
+    assert loads(dumps(box @ box)) == box @ box
+
+
+def test_a_core_diagram_traces_through_its_own_cup():
+    """`trace` of an optyx core diagram bends a wire with its own cup and
+    cap rather than calling its delayed `feedback` (next#744)."""
+    from discopy.optyx.core import diagram as core
+    mode, D = core.mode, core.Diagram
+    assert D.id(mode @ mode).trace()\
+        == mode @ D.caps(mode, mode) >> mode @ D.cups(mode, mode)

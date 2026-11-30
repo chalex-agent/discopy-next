@@ -16,8 +16,12 @@ Summary
     Box
     Braid
     Sum
-    Bubble
     Functor
+    TermBase
+    Variable
+    Constant
+    Application
+    Kappa
     Equation
 
 .. admonition:: Functions
@@ -65,7 +69,7 @@ from typing import ClassVar
 
 from discopy import monoidal, messages
 from discopy.abc import BraidedCategory, SpacialCategory
-from discopy.cat import factory
+from discopy.cat import factory, kappa_calculus
 from discopy.monoidal import Ty, Match
 from discopy.utils import (
     assert_isatomic, AxiomError, BinaryBoxConstructor, deprecated_alias,
@@ -316,12 +320,6 @@ class Sum(monoidal.Sum, Box):
     """
 
 
-class Bubble(monoidal.Bubble, Box):
-    """
-    A braided bubble is a monoidal bubble and a braided box.
-    """
-
-
 class Functor(monoidal.Functor):
     """
     A braided functor is a monoidal functor that preserves braids.
@@ -345,7 +343,6 @@ class Functor(monoidal.Functor):
 Diagram.box_factory = Box
 Diagram.braid_factory, Diagram.functor_factory = Braid, Functor
 Diagram.sum_factory = Sum
-Diagram.bubble_factory = Bubble
 Id = Diagram.id
 
 
@@ -354,3 +351,10 @@ class Equation(monoidal.Equation):
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
+
+TermBase, Variable, Constant, Application, Kappa = kappa_calculus(
+    Diagram)
+Term = Variable | Constant | Application | Kappa
+
+
+Bubble = Box.from_args
