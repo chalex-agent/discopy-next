@@ -17,25 +17,28 @@ PICTURES = DOCS / "_static" / "architecture"
 HEAD = [
     ("plain", None, ""), ("linear", "linear", "a bang"),
     ("feedback", "feedback", "a delay and a trace"),
+    ("dataflow", "dataflow", "head, tail, fby"),
     ("closed", "closed", "exponentials"),
     ("feedback.closed", "feedback.closed", "both"),
     ("duals", None, "trace = cups at delay 0")]
 GRID = [
-    [["cat"], ["linear.cat"], ["feedback.cat"], [], [], []],
-    [["monoidal"], ["linear.monoidal"], ["feedback"],
+    [["cat"], ["linear.cat"], ["feedback.cat"], [], [], [], []],
+    [["monoidal"], ["linear.monoidal"], ["feedback"], [],
      ["closed.monoidal"], ["feedback.closed.monoidal"], ["pivotal"]],
-    [["spacial"], [], [], ["rigid"], [], []],
-    [["braided"], [], [], [], [], []],
-    [["balanced"], [], ["feedback.balanced"], [],
+    [["spacial"], [], [], [], ["rigid"], [], []],
+    [["braided"], [], [], [], [], [], []],
+    [["balanced"], [], ["feedback.balanced"], [], [],
      ["feedback.closed.balanced"], ["ribbon"]],
     [["symmetric"], ["linear.symmetric"], ["feedback.symmetric"],
-     ["closed.symmetric"], ["feedback.closed.symmetric"], ["compact"]],
+     ["dataflow.symmetric"], ["closed.symmetric"],
+     ["feedback.closed.symmetric"], ["compact"]],
     [["markov", "comarkov"], ["linear.markov"],
-     ["feedback.markov", "feedback.comarkov"],
+     ["feedback.markov", "feedback.comarkov"], ["dataflow.markov"],
      ["closed.markov"], ["feedback.closed.markov"], ["frobenius"]],
 ]
 LABELS = {
-    "<<": "ev", ">>": "ev", "**": "ev", "__call__": "ev", "lambda": "λ"}
+    "<<": "ev", ">>": "ev", "**": "ev", "__call__": "ev", "lambda": "λ",
+    "FollowedBy(x)": "fby"}
 
 
 def picture(name):
@@ -96,6 +99,13 @@ def picture(name):
     if name == "feedback.comarkov":
         cofix = (m.Merge(x) >> f).trace()
         return eq(cofix, f >> cofix)
+    if name.startswith("dataflow."):
+        x = m.Ty(m.Wire("x", is_constant=False))
+        fby, head, tail = m.FollowedBy(x), x.head, x.tail.delay()
+        if name == "dataflow.symmetric":
+            return eq(fby.dagger() >> fby, m.Id(x))
+        return eq(fby >> m.Copy(x), m.Copy(head) @ m.Copy(tail)
+                  >> head @ m.Swap(head, tail) @ tail >> fby @ fby)
     if name.startswith("closed."):
         exp = x << y if name == "closed.monoidal" else x ** y
         return eq(m.Eval(exp).curry(), m.Id(exp))
@@ -123,7 +133,8 @@ def picture(name):
 
 
 def draw(name):
-    """ Draw the picture of a module, with ``ev`` and ``λ`` as labels. """
+    """ Draw the picture of a module, with ``ev``, ``λ`` and ``fby`` as
+    labels. """
     drawing = picture(name).to_drawing()
     for node in drawing.nodes:
         if node.kind == "box":
