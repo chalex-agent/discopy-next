@@ -291,6 +291,13 @@ class FreeCategory(Category):
 
     Atom: type = None  # ty: ignore[invalid-assignment]
 
+    quotient_strategy: ClassVar[Callable | None] = None
+    """
+    The strategy of the combinatorial representation of the category, from
+    which :meth:`search` draws its wirings, e.g.
+    :meth:`~discopy.symmetric.Diagram.quotient_strategy`, or :obj:`None`.
+    """
+
     def __init__(self, inside, dom, cod, _scan=True):
         dom, cod = map(self.cast_ob, (dom, cod))
         self.dom, self.cod, self.inside = dom, cod, tuple(inside)
@@ -367,7 +374,7 @@ class FreeCategory(Category):
         rules = {
             name: rule for name, rule in cls.rules.items()
             if rule.applicable and name in (within or cls).rules}
-        wirings = within is None and hasattr(cls, "quotient_strategy")
+        wirings = within is None and cls.quotient_strategy is not None
         shapes = derivations(
             tuple((name, rule.arity) for name, rule in rules.items()), size,
             wirings)
@@ -393,8 +400,7 @@ class FreeCategory(Category):
         if shape == "leaf":
             return draw(cls.generator_strategy(dom=dom, cod=cod))
         if shape == "wiring":
-            quotient = getattr(cls, "quotient_strategy")
-            return draw(quotient(dom=dom, cod=cod))
+            return draw(cls.quotient_strategy(dom=dom, cod=cod))
         name, *children = shape
         rule, premises = cls.rules[name], iter(children)
         _, arguments = rule.sample(
