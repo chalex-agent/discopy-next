@@ -63,7 +63,7 @@ Summary
 from __future__ import annotations
 
 import math
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from itertools import accumulate
@@ -74,10 +74,6 @@ if TYPE_CHECKING:
 
 CAP = 32
 """ The number of classes a structure unfolds before it is ended. """
-
-RESOLUTION = 2 ** 16
-""" The number of equally likely coins a choice of :meth:`System.strategy`
-draws from: each summand gets its share of them, rounded. """
 
 
 class Species:
@@ -283,21 +279,27 @@ class System(dict[str, Species]):
                  cap: int = CAP) -> st.SearchStrategy[Any]:
         """
         The Boltzmann sampler of the class ``name`` with Hypothesis' choices
-        as its coins, see :meth:`sample`: each choice draws one of
-        :data:`RESOLUTION` integers, which shrinks towards zero, i.e. the
-        first summand.
+        as its coins, see :meth:`sample`: a choice draws fair bits, each
+        halving an interval of the unit, until it lies in the share of one
+        summand. This is exact, and all-false bits, which Hypothesis shrinks
+        towards, choose the first summand. Hypothesis does not draw integers
+        uniformly, so a choice by one integer would not be a Boltzmann law.
         """
         from hypothesis import strategies as st
 
         def choose(draw):
             def choice(shares):
-                total = math.fsum(shares)
-                bounds = list(accumulate(share / total for share in shares))
-                coin = draw(st.integers(0, RESOLUTION - 1)) / RESOLUTION
-                index = min(bisect_right(bounds, coin), len(shares) - 1)
-                while not shares[index]:
-                    index -= 1
-                return index
+                sums = list(accumulate(shares))
+                bounds, low, high = [x / sums[-1] for x in sums], 0., 1.
+                while True:
+                    cell = bisect_right(bounds, low)
+                    if cell == bisect_left(bounds, high):
+                        return cell
+                    middle = (low + high) / 2
+                    if draw(st.booleans()):
+                        low = middle
+                    else:
+                        high = middle
             return choice
 
         return st.composite(lambda draw: self.sample(
