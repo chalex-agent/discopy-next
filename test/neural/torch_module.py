@@ -187,3 +187,6 @@ def test_law_learns_an_inverse():
         optimizer.step()
     assert torch.allclose(f.weight @ g.weight, torch.eye(3), atol=1e-2)
     assert torch.allclose(g.weight @ f.weight, torch.eye(3), atol=1e-2)
+    zero = torch.zeros(3)
+    assert torch.allclose(f.bias + f.weight @ g.bias, zero, atol=1e-2)
+    assert torch.allclose(g.bias + g.weight @ f.bias, zero, atol=1e-2)
