@@ -272,11 +272,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 
-# optyx moved in with its own history (#276) and is typed apart from the
-# rest of the package, which typechecks.
 [tool.ty.src]
 include = ["discopy"]
-exclude = ["discopy/optyx"]
 
 [tool.ty.environment]
 python-version = "3.14"
@@ -295,6 +292,22 @@ invalid-return-type = "warn"
 no-matching-overload = "warn"
 too-many-positional-arguments = "warn"
 unsupported-operator = "warn"
+
+# optyx moved in with its own history (#276): the rules it alone still breaks
+# warn there, each set back to "error" by the pull request that fixes its last
+# instance in optyx.
+[[tool.ty.overrides]]
+include = ["discopy/optyx/**"]
+
+[tool.ty.overrides.rules]
+call-non-callable = "warn"
+empty-body = "warn"
+invalid-assignment = "warn"
+invalid-attribute-override = "warn"
+invalid-type-form = "warn"
+missing-argument = "warn"
+not-iterable = "warn"
+unknown-argument = "warn"
 
 [tool.pytest.ini_options]
 pythonpath = [
