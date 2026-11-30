@@ -13,7 +13,7 @@
 - [x] Terms on slots, on Ty and TermBase
 - [x] Applications on slots: lambek, quantum, optyx, neural, peirce, egraph and the rest
 - [x] Generator(Slot, Rule): rule and premises on root classes, one functor dispatch through box.rule
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-11-30 19:40 Plumbing as an admissible rule; structural_boxes read from declarations, the boundary law replacing assert_structural_boxes
+- [x] Plumbing as an admissible rule; structural_boxes read from declarations, the boundary law replacing assert_structural_boxes
 - [ ] Regenerate DisCoLean/ABC.lean if needed (unchanged), keep the *_factory shim as ruled, docs and changelog
 - [x] Remove the redundant late bindings (Functor rebindings, Ty term classes as slots) and rewrite README, notebook, doctest and test examples off the legacy override pattern
 - [x] Kappa terms on slots: Variable/Constant/Application/Kappa/Sampler slots of TermBase, which a level still opts into with kappa_calculus (now returning the TermBase alone)
