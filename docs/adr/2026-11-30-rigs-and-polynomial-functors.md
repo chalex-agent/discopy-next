@@ -57,9 +57,11 @@ strongest implemented algebraic structures for each scalar type". The plan is
   distributor is a permutation, the `Distributor` generator, as on `Dims`. The axioms of `Dims`
   move up to `RigCategory`, together with the annihilators, the naturality of the distributors
   and the Laplaza conditions that a strategy can draw.
-- `abc.RingCategory(RigCategory)` asks for an `additive()` that is a biproduct category with
-  abelian homs. Its axiom `sum_biproduct` says that the `+` of two arrows is the copy of ⊕, then
-  their ⊕, then the merge of ⊕. There are no negative objects.
+- There is no `RingCategory`: the term has no standard definition (toumix, 2026-11-30), and its
+  only examples, Mat(R) and `Tensor`, are rig categories whose additive view is a biproduct and
+  whose homs are abelian, i.e. a `RigCategory` that is also an `AbCategory`. A rig category
+  whose additive view has a copy and a merge states `sum_biproduct`: the `+` of two arrows is
+  the copy of ⊕, then their ⊕, then the merge of ⊕.
 - `+` stays the sum of arrows, the CMon-enrichment, and nothing else: ⊕ is never written `+`.
   `cat.Sum` stays as it is, and its commutativity cell is declared failing until sums are
   unified.
@@ -106,8 +108,8 @@ The rig categories in the tree merge as follows, each in a pull request of its o
 
   The products differ, so each view keeps its own `tensor` and `trace`. ⊕ dispatches on the tag
   and iterates on it, and ⊗ splits the row and takes a fixed point. The exponentials `ev`,
-  `curry` and `fix` stay on ⊗. This category is distributive and not a biproduct, so it is a
-  `RigCategory` and has no `+`.
+  `curry` and `fix` stay on ⊗. This category is distributive and not a biproduct, so it has no
+  `+`.
 - **Kleisli channels.** The same merge for `kleisli.additive` and `kleisli.multiplicative`. The
   `Row` and `Tagged` encodings, with their `pack` and `unpack_value`, become the one `(tag, row)`
   encoding. Every structural channel is the unit of the monad after a python `reindex`, so
