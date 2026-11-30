@@ -12,7 +12,7 @@ please reorganize the content/joseph/boltzmann directory such that the method th
 - [x] Keep coercing a conclusion that misses its goal with a generator on each side
 - [ ] Draw the wirings as a second species instead of discopy's `quotient_strategy`
 - [ ] Draw the base terms of the 41 constructions (lens, para, op, Kleisli, ...) from skeletons
-- [ ] Move the skeleton sampler into `discopy.testable`, needing only the `Provider` hook and `generator_strategy(dom, cod)`, with its closed form and no dependency on the wiki's `boltzmann`
+- [x] Move the skeleton sampler into `discopy.testable`, needing only the `Provider` hook and `generator_strategy(dom, cod)`, with its closed form and no dependency on the wiki's `boltzmann`
 - [ ] Cap the size of drawn objects, e.g. the dimensions of a `Matrix`
 - [ ] Human, verbatim: "no bootstrapping, just add a few unit tests for the species. no 1000LOC constraint for this project. keep the full boltzmann library here and fully features. on the other hand, on discopy, the species module should only implement the required features to implement the search, while respecting the functorial structure described in this project, in the cleanest way possible. this isn't a speculative experiment, it's the final integration into discopy. update with the changes of discopy-next#763 and base yourself off that branch. don't open any PR yet": merged #763 into this branch
 - [x] discopy.species: polynomial species, their generating function and their Boltzmann sampler as two interpretations of the free rig of terms, simply generated trees tuned in closed form, with unit tests
