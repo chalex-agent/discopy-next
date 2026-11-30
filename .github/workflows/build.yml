@@ -42,7 +42,7 @@ jobs:
         uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 15   # backstop: green runs take ~6 min; a job wedged on its first network step reports nothing for hours (#591)
+    timeout-minutes: 30   # backstop: green runs took ~6 min until 11-27, 9 to 15 since (#785); a job wedged on its first network step reports nothing for hours (#591)
     strategy:
       matrix:
         python-version: [ "3.14" ]
