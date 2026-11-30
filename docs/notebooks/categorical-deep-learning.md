@@ -285,9 +285,30 @@ moore = (I @ Diagram.copy(S.delay()) >> I @ output @ S.delay()
 Equation(unfold, moore, symbol=",")
 ```
 
+## Equivariant layers are boxes
+
+The weight tying above is computed by hand, as a dense matrix.
+For the symmetric group acting on every axis of a tensor at once, [`neural.geometric.equivariant`](../../_api/discopy.neural.geometric.equivariant.html) is the layer as a box, with one weight per set partition of the $k + l$ axes and no matrix: each partition is a diagonal of the input, a sum over the blocks with no output, a weight and a copy over the blocks with no input.
+Two layers from a graph to a graph and then to a number, the network of Maron et al. (arXiv:1812.09902), have $B_4 = 15$ and $B_2 = 2$ weights per pair of channels, and the network does not see the order of the nodes:
+
+```python {.marimo}
+import torch
+
+from discopy.neural.geometric import equivariant
+from discopy.neural.torch import Module
+
+graph_layer = equivariant("edges", 2, 2, 1, 4)
+readout = equivariant("readout", 2, 0, 4, 1, mean=True)
+graph_net = Module(graph_layer >> readout).double()
+adjacency = (torch.rand(1, 6, 6, 1) < .5).double()
+relabel = torch.randperm(6)
+assert torch.allclose(graph_net(adjacency[:, relabel][:, :, relabel]),
+                      graph_net(adjacency))
+mo.vstack([graph_layer >> readout, mo.md(
+    f"weights: {len(graph_layer.module.weight)} and {len(readout.module.weight)}")])
+```
+
 ## What is missing
 
 Everything above runs on today's DisCoPy.
-Writing it hit one gap:
-
-* **Equivariant layers as boxes.** The weight tying above is computed by hand: a box whose module is the matrix tied on orbitals, or better factorised along the construction of the group, is slice 3 of [#121](https://github.com/rel-int/discopy-next/issues/121).
+Equivariant layers for a group other than the symmetric group on every axis, factorised along the construction of the group, are still tied by hand: slice 3 of [#121](https://github.com/rel-int/discopy-next/issues/121).
