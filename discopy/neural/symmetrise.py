@@ -54,6 +54,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import numpy
+
 from discopy.group import gram_schmidt
 from discopy.neural.network import (
     Box, Dim, Dims, Network, namespace, zeros)
@@ -92,7 +94,9 @@ def sample(name: str, dom: Dims, cod: Dims, draw: Callable) -> Box:
 def gaussian(dom: Dims, cod: Dims) -> Box:
     """
     The :func:`sample` of a tensor of standard normal entries of shape
-    ``cod``, with PyTorch on a PyTorch tensor and NumPy otherwise.
+    ``cod``, with PyTorch on a PyTorch tensor and NumPy otherwise: JAX
+    draws need an explicit key, so a JAX network passes its own ``draw`` to
+    :func:`sample` instead.
 
     Parameters:
         dom : The leg whose batch shape the draw reads.
@@ -109,7 +113,7 @@ def gaussian(dom: Dims, cod: Dims) -> Box:
         xp = namespace(like)
         if xp.__name__ == "torch":
             return xp.randn(shape, dtype=like.dtype, device=like.device)
-        return xp.random.standard_normal(shape)
+        return numpy.random.standard_normal(shape)
 
     return sample('gaussian', dom, cod, draw)
 
@@ -224,6 +228,8 @@ def average(network: Network, m: int) -> Network:
     >>> mean = average(coin, 100).to_function()(np.zeros((1, 1)))
     >>> assert abs(mean.item() - .5) < .2
     """
+    if m < 1:
+        raise ValueError(f"Expected at least one copy, got {m}.")
     y = network.cod
     mean = Box('mean', y ** m, y, module=lambda *ys: sum(ys) / m)
     return Network.copy(network.dom, m)\

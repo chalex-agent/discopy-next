@@ -26,8 +26,9 @@ computation time, each with its trainer; :mod:`~discopy.neural.train` holds
 the optimiser, the schedule, the weight average and the per-sample clip;
 :mod:`~discopy.neural.geometric` runs a network along the blocks of its
 symmetry group rather than along its tables, and
-:mod:`~discopy.neural.symmetrise` makes any network equivariant by drawing
-a group element, in distribution or on average.
+:mod:`~discopy.neural.symmetrise` makes any network equivariant in
+distribution by drawing a group element from an equivariant draw, such as
+the Haar measure, and estimates its average by Monte Carlo.
 
 .. autosummary::
     :template: module.rst

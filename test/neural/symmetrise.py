@@ -55,6 +55,7 @@ def test_average_is_invariant_in_distribution():
     np.random.seed(1)
     right = g @ f(x)
     assert np.abs(left - right).max() < .3
+    assert np.abs(left).max() > .3
     assert not np.allclose(mlp(g @ x), g @ mlp(x), atol=.3)
 
 
@@ -72,3 +73,15 @@ def test_torch_gradients():
     out.square().sum().backward()
     assert out.shape == (8, D, D)
     assert layer.weight.grad is not None and layer.weight.grad.abs().sum() > 0
+
+
+def test_average_needs_a_copy():
+    from pytest import raises
+    with raises(ValueError):
+        average(K, 0)
+
+
+def test_gaussian_on_jax_draws_numpy():
+    jnp = importorskip("jax.numpy")
+    out = gaussian(Dims(3), Dims(2)).module(jnp.zeros((4, 3)))
+    assert out.shape == (4, 2)
