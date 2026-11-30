@@ -12,9 +12,9 @@
 - [x] Exponentials and time on slots: biclosed, closed, feedback, stream, bang, interaction
 - [x] Terms on slots, on Ty and TermBase
 - [x] Applications on slots: lambek, quantum, optyx, neural, peirce, egraph and the rest
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-11-26 17:01 Generator(Slot, Rule): rule and premises on root classes, one functor dispatch through box.rule, Rule.admissible
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-11-26 17:01 Generator(Slot, Rule): rule and premises on root classes, one functor dispatch through box.rule
 - [ ] Plumbing as an admissible rule; structural_boxes read from declarations, the boundary law replacing assert_structural_boxes
-- [ ] Regenerate DisCoLean/ABC.lean if needed, remove the shim, docs and changelog
+- [ ] Regenerate DisCoLean/ABC.lean if needed (unchanged), keep the *_factory shim as ruled, docs and changelog
 - [x] Remove the redundant late bindings (Functor rebindings, Ty term classes as slots) and rewrite README, notebook, doctest and test examples off the legacy override pattern
 - [x] Kappa terms on slots: Variable/Constant/Application/Kappa/Sampler slots of TermBase, which a level still opts into with kappa_calculus (now returning the TermBase alone)
 - [x] Rebuild and serialisation from serialised_attrs: constructor arguments apart from state (is_dagger, dom/cod, time_step, z) set after construction; default __getnewargs__/to_tree/from_tree/__repr__; closes #169 #410 #476 #720 #731, #666 and #747 in part (delaying a channel box)
@@ -22,4 +22,4 @@
 - [x] Slot becomes Factory (box factories such as Box, Swap, Cup, Sum and the kappa terms, type factories such as Over, Under, after toumix's ruling in T-8b7f6b9f): slots() becomes factories(), @Diagram.slot becomes @Diagram.factory, so the level attribute factory becomes its alias ar
 - [x] A functor sends a box missing from ar_map to cod.Box(name, F(dom), F(cod)) and an atom missing from ob_map to the codomain's atom constructor, raising only when the codomain has no box constructor (Matrix, python.Function); ar_map and ob_map only override: an ADR completing 2026-11-16-a-functor-dispatches-by-method, a changelog entry for the KeyError that goes, tests relying on it updated
 - [x] ob and Ty.Atom as factories: a built Ty is its own ar, so its factories resolve at it; the 9 ob assignments restating their base go
-- [ ] The Ty classes holding only Atom = Wire (pivotal, frobenius, feedback.closed.*) go: their Wire has a body and their Ty is subclassed (Nat, Dim) before the Diagram builds its ob, so the Wire needs declaring as the Atom extension of a Ty built before the Diagram
+- [ ] The Ty classes holding only Atom = Wire (pivotal, frobenius, feedback.closed.*) stay: each is used before its Diagram can build its ob (Nat and Dim subclass it, @Ty.extend declares Over, Under and Product on it, boxes annotate it), so it cannot be Diagram.ob, and declaring the Wire with @Ty.extend instead of Atom = Wire only moves the line
