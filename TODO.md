@@ -6,7 +6,7 @@
 
 - [WIP] @T-69108ce4-2026-11-30 12:38 Measure the line coverage of optyx/ and quantum/ from proptest/ on main
 - [x] Enrol quantum circuits in the matrix with a strategy over their gates
-- [WIP] @T-69108ce4-2026-11-30 12:39 Enrol ZX diagrams and quantum channels
+- [x] Enrol ZX diagrams and quantum channels
 - [WIP] @T-69108ce4-2026-11-30 12:39 Enrol the optyx diagrams
 - [WIP] @T-69108ce4-2026-11-30 12:39 File and declare failing each law a counterexample breaks
 - [ ] Measure the coverage after, report it on the PR
