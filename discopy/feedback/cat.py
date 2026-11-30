@@ -185,7 +185,7 @@ class Box(cat.Box, Arrow):
         """
         The box with some ``args``, its boundary that of its args delayed
         ``time_step`` times unless given, as in
-        :meth:`discopy.feedback.Box.from_args`.
+        :meth:`~discopy.feedback.Box.from_args`.
 
         Example
         -------
