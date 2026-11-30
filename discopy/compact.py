@@ -3,6 +3,17 @@
 """
 The free compact category, i.e. diagrams with swaps, cups and caps.
 
+A compact diagram is a symmetric closed diagram, see
+:mod:`~discopy.closed.symmetric`, with internal hom ``x ⊸ y = x* @ y``: its
+evaluation and currying are the cups and caps of :mod:`~discopy.rigid`.
+
+>>> from discopy import closed
+>>> x, y, z = map(Ty, "xyz")
+>>> f = Box('f', x @ y, z)
+>>> assert isinstance(f, closed.symmetric.Diagram)
+>>> assert f.curry() == x @ Cap(y, y.l) >> f @ y.l
+>>> assert Diagram.ev(z, y) == z @ Cup(y.l, y)
+
 Summary
 -------
 
@@ -21,9 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
     DualRail
@@ -69,23 +78,44 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    symmetric, ribbon, pivotal, cmap, hypergraph, interaction)
+    symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
+    interaction)
 from discopy.abc import (
-    CompactCategory, DaggerMonoidalCategory, RigidCategory, SymmetricCategory)
+    BalancedTracedCategory, CompactCategory, DaggerMonoidalCategory,
+    RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.cat import factory
+from discopy.feedback.closed import symmetric as traced
 from discopy.utils import export, deprecated_alias
-from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+from discopy.pivotal import Wire
 
 
-class Layer(symmetric.Layer, pivotal.Layer):
+@factory
+class Ty(pivotal.Ty, traced.Ty):
+    """
+    A compact type is a pivotal type and a symmetric closed feedback type,
+    as a compact diagram is a pivotal diagram and a traced one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.symmetric.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.symmetric.Diagram)
+
+    Its terms are those of a biclosed type, applied to a name or a function.
+    """
+    Atom = Wire
+    __call__ = pivotal.Ty.__call__
+
+
+class Layer(feedback.symmetric.Layer, pivotal.Layer):
     """ A compact layer with permutation plumbing and rigid rotation. """
 
 
 @factory
-class Diagram(symmetric.Diagram, ribbon.Diagram, CompactCategory):
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     """
-    A compact diagram is a symmetric diagram and a ribbon diagram.
+    A compact diagram is a ribbon diagram and a symmetric closed feedback
+    diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -96,12 +126,19 @@ class Diagram(symmetric.Diagram, ribbon.Diagram, CompactCategory):
     snake_equations = CompactCategory.snake_equations
     transpose_contravariance = CompactCategory.transpose_contravariance
     pivotality = CompactCategory.pivotality
+    currying_symmetry = CompactCategory.currying_symmetry
     currying_left = CompactCategory.currying_left
     currying_right = CompactCategory.currying_right
     currying_eta_left = CompactCategory.currying_eta_left
     currying_eta_right = CompactCategory.currying_eta_right
     currying_naturality_left = CompactCategory.currying_naturality_left
     currying_naturality_right = CompactCategory.currying_naturality_right
+    trace_naturality_left = TracedCategory.trace_naturality_left
+    trace_naturality_right = TracedCategory.trace_naturality_right
+    trace_dinaturality_left = TracedCategory.trace_dinaturality_left
+    trace_dinaturality_right = TracedCategory.trace_dinaturality_right
+    trace_superposing_left = TracedCategory.trace_superposing_left
+    trace_superposing_right = TracedCategory.trace_superposing_right
 
     Sum: ClassVar[type["symmetric.Sum"]]
     Cup: ClassVar[type["ribbon.Cup"]]
@@ -112,11 +149,14 @@ class Diagram(symmetric.Diagram, ribbon.Diagram, CompactCategory):
     Permutation: ClassVar[type["Permutation"]]
     ob = Ty
     Layer = Layer
-    Trace = classmethod(pivotal.Diagram.Trace.__func__)
+
+
+for name in ("Braid", "Twist", "TermBase", "dagger_monoidality"):
+    setattr(Diagram, name, vars(symmetric.Diagram)[name])
 
 
 @Diagram.extend
-class Permutation(symmetric.Permutation, Diagram.Box):
+class Permutation(traced.Permutation, Diagram.Box):
     """
     A compact permutation is a symmetric permutation in a compact category.
 
@@ -133,7 +173,7 @@ class Permutation(symmetric.Permutation, Diagram.Box):
 
 
 @Diagram.extend
-class Functor(symmetric.Functor, ribbon.Functor):
+class Functor(traced.Functor, ribbon.Functor):
     """
     A compact functor is both a symmetric functor and a ribbon functor.
 
@@ -156,6 +196,7 @@ CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 interaction.Diagram[Diagram].dagger_involution_rigid\
     = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
 interaction.Diagram[Diagram].dagger_contravariance_rigid\

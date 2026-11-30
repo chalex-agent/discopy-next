@@ -647,11 +647,16 @@ def test_Bubble_no_common_boundary():
 
 ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized")
 INAPPLICABLE = {
-    "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy}":
+    "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
+    "{lambek.pregroup,peirce.beta,tensor}.{Pack,Unpack} "
+    "quantum.{circuit,zx}.{Pack,Unpack}":
+        "its types have no products, which frobenius gets from closed",
     "peirce.beta.{Head,FollowedBy}":
         "a head is a frobenius.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
+    "{tensor,peirce.beta}.Trace":
+        "its trace is made of cups and caps, see pivotal.Diagram.dual_trace",
     "quantum.{circuit,zx}.{Cup,Cap}":
         "a circuit or a zx diagram makes its cups and caps of other boxes",
 }
@@ -703,12 +708,16 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
+    "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
     "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
     "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
-    "feedback.{Head,Tail}": "c(box(c, x, y, v), 1)",
-    "feedback.FollowedBy": "c(x, True, 1)",
-    "markov.Box": 'c("f", x, y, data=v, is_deterministic=False).delay()',
+    "dataflow.{symmetric,markov}.{Head,Tail}": "c(box(c, x, y, v), 1)",
+    "dataflow.{symmetric,markov}.FollowedBy": "c(x, True, 1)",
+    "feedback.Wait feedback.cat.Wait": "c(x)",
+    "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "feedback.{markov,closed}.Box":
+    'c("f", x, y, data=v, is_deterministic=False).delay()',
     "markov.Copy comarkov.Merge": "c(x, 3)",
     "markov.Discard comarkov.Noise quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
@@ -717,26 +726,36 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
+    "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
     "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
     "frobenius.Spider": "c(1, 2, x, data=v)",
     "frobenius.Cospan": "c(x @ y, [0, 0, 1], [1])",
-    "bang.Bang": "c(box(c, x, y, v))",
-    "bang.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
-    "bang.Exchange": "c(x, y, True)",
-    "bang.Laxator": "c(x, y)",
-    "biclosed.{Eval,Coeval}": "c(x << y)",
-    "closed.{Eval,Coeval}": "c(x << y, time_step=1)",
-    "{biclosed,closed}.Curry": "c(box(c, x @ y, x, v), 1, False)",
-    "biclosed.Constant": 'c("c", x, data=v)',
-    "{closed,lambek.categorial}.Constant {biclosed,closed}.Variable":
+    "linear.{cat,monoidal}.Bang": "c(box(c, x, y, v))",
+    "linear.cat.{Dereliction,Digging} "
+    "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
+    "linear.monoidal.Exchange": "c(x, y, True)",
+    "linear.monoidal.Laxator": "c(x, y)",
+    "closed.monoidal.{Eval,Coeval}": "c(x << y)",
+    "closed.symmetric.{Eval,Coeval} closed.markov.{Eval,Coeval}": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.{Eval,Coeval}":
+    "c(x << y, time_step=1)",
+    "closed.{monoidal,symmetric,markov}.Curry":
+    "c(box(c, x @ y, x, v), 1, False)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
+    "c(box(c, x @ y, x, v), 1, False, time_step=1)",
+    "closed.monoidal.Constant": 'c("c", x, data=v)',
+    "{closed.markov,lambek.categorial}.Constant "
+    "closed.{monoidal,markov}.Variable":
     'c("c", x)',
-    "{biclosed,closed}.Application lambek.categorial.FA": "c(f, a)",
-    "{biclosed,closed,lambek.categorial}.Abstraction": "c(u, f(u))",
-    "closed.{Pack,Unpack}": "c(x * y, 1)",
-    "closed.Tuple": "c(a, u)",
-    "closed.Projection": "c(closed.Tuple(a, u), 1)",
-    "closed.Let": "c(closed.Tuple(a), [u], u)",
+    "closed.{monoidal,markov}.Application lambek.categorial.FA": "c(f, a)",
+    "{closed.monoidal,closed.markov,lambek.categorial}.Abstraction":
+    "c(u, f(u))",
+    "closed.markov.{Pack,Unpack}": "c(x * y)",
+    "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
+    "closed.markov.Tuple": "c(a, u)",
+    "closed.markov.Projection": "c(closed.markov.Tuple(a, u), 1)",
+    "closed.markov.Let": "c(closed.markov.Tuple(a), [u], u)",
     "lambek.categorial.BA": 'c(a, cg.Constant("f", y >> x))',
     "lambek.categorial.{FTR,BTR}": "c(y, a)",
     "lambek.categorial.TypeRaising": "c(y, a, y << (x >> y))",
@@ -842,31 +861,38 @@ def globs(patterns: str) -> list[str]:
     return result
 
 
-PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
 BROKEN = {
     "rebuild": {
         "*.Layer": "a layer keeps its *inside as boxes_or_types",
-        "{closed,lambek.abstract}.{Pack,Unpack}": "it keeps its type delayed",
     },
     "dagger": {
-        "{biclosed,closed,lambek.abstract}.Constant":
+        "{closed.monoidal,closed.markov,lambek.abstract}.Constant":
         "a constant term has no stated dagger",
-        PIVOTALS + ".Trace": "its dagger is drawn with cups and caps",
         "*.Curry": "a curry has no dagger",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed,markov,lambek.abstract}.{Copy,Discard,Function} "
-        "comarkov.{Cofunction,Merge,Noise}": "its category has no dagger",
+        "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
+        "feedback.markov,linear.markov,dataflow.markov}"
+        ".{Copy,Discard,Function} "
+        "{comarkov,feedback.comarkov}.{Cofunction,Merge,Noise}":
+        "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
     },
     "rotation": {
-        "*.{Feedback,Feedforward,Trace}":
+        "*.{Feedback,Feedforward} "
+        "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
+        "{feedback,dataflow.*,feedback.closed.*}.Wait "
+        "{neural.network,peirce.beta}.Wait "
+        "{feedback.,}{balanced,symmetric,markov,comarkov}.Wait "
+        "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":
         "it raises for a rotation, only a pivotal trace rotates",
+        "frobenius.{Pack,Unpack}":
+        "the adjoint of a product is no product, for it to pack",
     },
     "subs": {},
     "tree": {
         "lambek.categorial.TypeRaising": "its tree drops its cod",
-        "neural.network.{Box,Sum,Feedback,Feedforward,Trace,Head,Tail}":
+        "neural.network.{Box,Sum,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",
@@ -903,7 +929,8 @@ def test_every_box(law):
 
 
 @pytest.mark.parametrize(
-    "module", ["symmetric", "feedback", "markov", "frobenius"])
+    "module", ["feedback.symmetric", "feedback", "feedback.markov",
+               "frobenius"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
     as main did, see #169. """
@@ -1083,12 +1110,12 @@ def test_terms_of_a_level(level, structure):
 
 
 def test_terms_from_biclosed_up():
-    from discopy import biclosed, compact, symmetric
+    from discopy import closed, compact, symmetric
     x = compact.Ty('x')
     diagram = compact.Swap(x, x) >> compact.Box('f', x @ x, x)
     term = diagram.to_term()
     assert type(term) is symmetric.Kappa and term.eval() == diagram
-    assert type(x(lambda a: a)) is biclosed.Abstraction
+    assert type(x(lambda a: a)) is closed.monoidal.Abstraction
 
 
 def test_term_laws():

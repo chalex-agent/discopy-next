@@ -1,0 +1,120 @@
+# -*- coding: utf-8 -*-
+
+"""
+The free Markov feedback category, i.e. Markov diagrams with feedback, whose
+wires carry a time step, interpreted as streams by :mod:`~discopy.stream`.
+
+Summary
+-------
+
+.. autosummary::
+    :template: class.rst
+    :nosignatures:
+    :toctree:
+
+    Layer
+    Diagram
+    Box
+    Function
+    Permutation
+    Swap
+    Copy
+    Discard
+    Feedback
+    Feedforward
+    Trace
+    Wait
+    Sum
+    Functor
+
+Example
+-------
+A running sum feeds its output back, delayed, into its second input.
+
+>>> x = Ty('x')
+>>> plus = Box('+', x @ x.delay(), x)
+>>> running_sum = (plus >> Copy(x)).feedback()
+>>> assert (running_sum.dom, running_sum.cod) == (x, x)
+
+See :mod:`~discopy.dataflow` for the head and the tail of streams.
+"""
+
+from __future__ import annotations
+
+from discopy import cmap, hypergraph, markov, monoidal
+from discopy.cat import factory, kappa_calculus
+from discopy.feedback import symmetric
+from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+    Wire, Ty)
+from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
+    Equation)
+from discopy.utils import export
+
+
+class Layer(markov.Layer, symmetric.Layer):
+    """ A Markov feedback layer is a Markov layer that delays. """
+
+
+@factory
+class Diagram(markov.Diagram, symmetric.Diagram):
+    """
+    A Markov feedback diagram is a Markov diagram and a symmetric feedback
+    diagram.
+
+    Parameters:
+        inside(Layer) : The layers inside the diagram.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
+    """
+    ob = Ty
+    Layer = Layer
+
+    @classmethod
+    def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a Markov feedback category: the copies, with one leg
+        in, and the traces of copies, with none, i.e. what tracing a copy back
+        into its own input encodes to as a hypergraph.
+
+        >>> x = Ty('x')
+        >>> assert Diagram.Spider(0, 1, x) == Copy(x).trace(left=True)
+        """
+        if not n_legs_in and phase is None:
+            return cls.copy(typ, n_legs_out + 1).trace(left=True)
+        return super().Spider(n_legs_in, n_legs_out, typ, phase)
+
+
+@Diagram.extend
+class Box(markov.Box, symmetric.Box, Diagram):
+    """
+    A Markov feedback box is a Markov box and a symmetric feedback box.
+
+    Parameters:
+        name (str) : The name of the box.
+        dom (Ty) : The domain of the box, i.e. its input.
+        cod (Ty) : The codomain of the box, i.e. its output.
+        is_deterministic : Whether copying commutes with the box.
+        is_affine : Whether discarding commutes with the box.
+        time_step (int) : The number of times the box has been delayed.
+    """
+    serialised_attrs = markov.Box.serialised_attrs + ("time_step", )
+
+
+Layer.plumbing = (monoidal.Ty, Diagram.Function)
+
+
+Diagram.Function.register(Diagram.Permutation)
+
+
+CMap = cmap.CMap[Diagram]
+Hypergraph = hypergraph.Hypergraph[Diagram]
+Id = Diagram.id
+
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa
+
+
+Bubble = Box.from_args
+
+export(__name__)

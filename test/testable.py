@@ -237,7 +237,7 @@ def test_weaken():
 
 
 def test_weaken_shape_of_self():
-    from discopy.biclosed import TermBase, Ty as Type
+    from discopy.closed.monoidal import TermBase, Ty as Type
     x = Type("x")
     for law in (TermBase.symmetry, TermBase.alpha_renaming,
                 TermBase.alpha_completeness):
@@ -416,22 +416,22 @@ def test_copying():
 
 def test_str_transparency():
     from hypothesis.errors import Unsatisfiable
-    from discopy import biclosed, closed, monoidal
+    from discopy import closed, monoidal
     x, y = monoidal.Ty('x'), monoidal.Ty('y')
     f = monoidal.Box('f', x, y)
     diagram = f @ x >> f[::-1] @ x
     assert monoidal.Diagram.str_environment(diagram)['f'] == f
     assert monoidal.Diagram.str_transparency(term=diagram)
-    X, Y = biclosed.Ty('X'), biclosed.Ty('Y')
-    assert biclosed.TermBase.str_transparency(
+    X, Y = closed.monoidal.Ty('X'), closed.monoidal.Ty('Y')
+    assert closed.monoidal.TermBase.str_transparency(
         term=X(lambda v: (Y << X)('g')(v)))
-    E = closed.Ty('E')
+    E = closed.markov.Ty('E')
     query = (E >> E)('query')
-    assert closed.TermBase.str_transparency(term=query(query(E('e'))))
-    F = closed.Ty('F')
-    assert closed.Ty.str_transparency(term=(E * F) >> E.product(F, E))
-    U = closed.Ty(closed.Unitype())
-    assert closed.Ty.str_transparency(term=E.product(U) >> U.delay())
+    assert closed.markov.TermBase.str_transparency(term=query(query(E('e'))))
+    F = closed.markov.Ty('F')
+    assert closed.markov.Ty.str_transparency(term=(E * F) >> E.product(F, E))
+    U = closed.markov.Ty(closed.markov.Unitype())
+    assert closed.markov.Ty.str_transparency(term=E.product(U) >> U)
     assert find(Box.strategy(), lambda _: True).name.isidentifier()
     for clash in [monoidal.Box('x', x, x), monoidal.Box('Id', x, x)]:
         with raises(NameError):
@@ -472,7 +472,8 @@ def test_legacy_factory():
 
 
 def test_constructors():
-    from discopy import bang, compact, feedback
+    from discopy import compact, feedback
+    from discopy.linear import monoidal as linear
     from discopy.testable import Delay, L, Repeat, Tensor, Unit
     assert sorted(monoidal.Ty.constructors) == ["ax", "cut", "form_repeat"]
     assert {"form_l", "form_r", "form_over", "form_under", "form_delay"} <= set(
@@ -487,7 +488,7 @@ def test_constructors():
     assert compact.Ty.form_repeat(x, 0) == compact.Ty()
     assert compact.Ty.form_repeat(x, 2) == x @ x
     assert feedback.Ty.form_delay(feedback.Ty('x')) == feedback.Ty('x').delay()
-    assert bang.Ty.form_bang(bang.Ty('x')) == bang.Ty('x').bang()
+    assert linear.Ty.form_bang(linear.Ty('x')) == linear.Ty('x').bang()
     assert "form_l" not in compact.Diagram.rules
 
 

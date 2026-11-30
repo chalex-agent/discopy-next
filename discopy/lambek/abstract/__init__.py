@@ -26,12 +26,6 @@ Summary
     Function
     Permutation
     Swap
-    Feedback
-    Feedforward
-    Trace
-    FollowedBy
-    Head
-    Tail
     Sum
     Functor
     Lexicon
@@ -86,7 +80,7 @@ string is a map from positions to positions, a term of type
 ``String = Position >> Position``. A word is a constant of that type, the
 empty string is the identity ``Position(lambda x: x)`` and concatenation is
 composition, ``John.compose(seeks)`` for *John seeks*, see
-:meth:`~discopy.closed.TermBase.compose`: the paper writes it
+:meth:`~discopy.closed.markov.TermBase.compose`: the paper writes it
 ``lambda z. x (y z)`` with the first word applied last, here the first word
 is applied first, so a string reads its positions in order.
 
@@ -349,19 +343,19 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
-from discopy import closed, feedback, cmap, hypergraph
+from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial
 from discopy.utils import export
 
 
 @factory
-class Ty(closed.Ty):
+class Ty(closed.markov.Ty):
     "An implicative type, the type of an abstract categorial grammar."
-    Variable: ClassVar[type["closed.Variable"]]
-    Constant: ClassVar[type["closed.Constant"]]
-    Application: ClassVar[type["closed.Application"]]
-    Abstraction: ClassVar[type["closed.Abstraction"]]
+    Variable: ClassVar[type["closed.markov.Variable"]]
+    Constant: ClassVar[type["closed.markov.Constant"]]
+    Application: ClassVar[type["closed.markov.Application"]]
+    Abstraction: ClassVar[type["closed.markov.Abstraction"]]
 
     @classmethod
     def from_categorial(cls, old: categorial.Ty) -> Ty:
@@ -375,14 +369,14 @@ class Ty(closed.Ty):
         return cls.from_biclosed(old)
 
 
-class Exp(closed.Exp):
+class Exp(closed.markov.Exp):
     "An exponential object in an abstract categorial grammar."
 
     ob = Ty
 
 
 @factory
-class Diagram(closed.Diagram):
+class Diagram(closed.markov.Diagram):
     """
     An abstract diagram is a closed diagram with words as boxes, i.e. a
     derivation in an abstract categorial grammar.
@@ -397,17 +391,16 @@ class Diagram(closed.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    Box: ClassVar[type["closed.Box"]]
-    Functor: ClassVar[type["closed.Functor"]]
-    Copy: ClassVar[type["closed.Copy"]]
-    Permutation: ClassVar[type["closed.Permutation"]]
-    Swap: ClassVar[type["closed.Swap"]]
-    Curry: ClassVar[type["closed.Curry"]]
-    Eval: ClassVar[type["closed.Eval"]]
-    Coeval: ClassVar[type["closed.Coeval"]]
-    Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
-    Discard: ClassVar[type["closed.Discard"]]
-    Sum: ClassVar[type["closed.Sum"]]
+    Box: ClassVar[type["closed.markov.Box"]]
+    Functor: ClassVar[type["closed.markov.Functor"]]
+    Copy: ClassVar[type["closed.markov.Copy"]]
+    Permutation: ClassVar[type["closed.markov.Permutation"]]
+    Swap: ClassVar[type["closed.markov.Swap"]]
+    Curry: ClassVar[type["closed.markov.Curry"]]
+    Eval: ClassVar[type["closed.markov.Eval"]]
+    Coeval: ClassVar[type["closed.markov.Coeval"]]
+    Discard: ClassVar[type["closed.markov.Discard"]]
+    Sum: ClassVar[type["closed.markov.Sum"]]
     ob = Ty
 
     @classmethod
@@ -510,7 +503,7 @@ class Lexicon(Diagram.Functor):
     dom = cod = Diagram
 
     def parse(self, target, start: Ty, depth: int,
-              functor: closed.Functor) -> list[Term]:
+              functor: closed.markov.Functor) -> list[Term]:
         """
         The abstract terms of type ``start``, with constants nested at most
         ``depth`` deep, that the lexicon then ``functor`` send to ``target``:
@@ -562,7 +555,8 @@ class Lexicon(Diagram.Functor):
         def applied(term, value, dom, cod, n):
             if dom == cod:
                 yield term, value
-            if len(dom) == 1 and isinstance(exp := dom.inside[0], closed.Exp):
+            if len(dom) == 1 and isinstance(
+                    exp := dom.inside[0], closed.markov.Exp):
                 if exp.exponent not in wires:
                     wires[exp.exponent] = len(functor(self(exp.exponent)))
                 for arg, arg_value in terms(exp.exponent, n - 1):
@@ -573,7 +567,8 @@ class Lexicon(Diagram.Functor):
                 if value == target]
 
     @staticmethod
-    def productions(term: closed.Term, parent: closed.Term | None = None,
+    def productions(term: closed.markov.Term,
+                    parent: closed.markov.Term | None = None,
                     position: int = 0):
         """
         The productions of a derivation, i.e. of a term of constants applied
@@ -639,14 +634,14 @@ class Lexicon(Diagram.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(Diagram.Box, closed.TermBase):
+class TermBase(Diagram.Box, closed.markov.TermBase):
     "A term in the internal language of an abstract categorial grammar."
     functor = Diagram.Functor.id(Diagram)
-    strategy = classmethod(closed.TermBase.strategy.__func__)
+    strategy = classmethod(closed.markov.TermBase.strategy.__func__)
 
 
 @Ty.extend
-class Constant(TermBase, closed.Constant):
+class Constant(TermBase, closed.markov.Constant):
     "A constant of the vocabulary of an abstract categorial grammar."
 
 
@@ -654,17 +649,17 @@ Word = Constant
 
 
 @Ty.extend
-class Variable(TermBase, closed.Variable):
+class Variable(TermBase, closed.markov.Variable):
     "A variable term in an abstract categorial grammar."
 
 
 @Ty.extend
-class Application(TermBase, closed.Application):
+class Application(TermBase, closed.markov.Application):
     "The application of an abstract term to another."
 
 
 @Ty.extend
-class Abstraction(TermBase, closed.Abstraction):
+class Abstraction(TermBase, closed.markov.Abstraction):
     "The abstraction of a variable in an abstract term."
 
 
@@ -675,7 +670,7 @@ Ty.Under = Ty.Over = staticmethod(Exp)
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, vars(closed.Hypergraph)[law])
+    setattr(Hypergraph, law, vars(closed.markov.Hypergraph)[law])
 
 Position = Ty("o")
 """ The atomic type of positions in a string, an arbitrary atom. """
@@ -685,7 +680,7 @@ String = Position >> Position
 The type of strings, maps from positions to positions: a word is a constant
 of type ``String``, ``Position(lambda x: x)`` is the empty string and
 ``John.compose(seeks)`` their concatenation, see
-:meth:`~discopy.closed.TermBase.compose`.
+:meth:`~discopy.closed.markov.TermBase.compose`.
 """
 
 # pylint: disable-next=wrong-import-position  # proofnet imports this module

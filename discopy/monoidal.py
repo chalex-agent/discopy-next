@@ -97,15 +97,16 @@ Traceback (most recent call last):
 ValueError: Expected exactly one output, got y @ z: a term has one.
 
 This loses no diagram where the category has products: a
-:class:`~discopy.closed.Pack` box turns any closed diagram into one with
-exactly one output, of :class:`~discopy.closed.Product` type. A closed diagram
-reads as a lambda term by default, see :meth:`~discopy.closed.Diagram.to_term`,
-and as a kappa term with :meth:`TermBase.from_diagram`.
+:class:`~discopy.closed.markov.Pack` box turns any closed diagram into one
+with exactly one output, of :class:`~discopy.closed.markov.Product` type. A
+closed diagram reads as a lambda term by default, see
+:meth:`~discopy.closed.markov.Diagram.to_term`, and as a kappa term with
+:meth:`TermBase.from_diagram`.
 
 >>> from discopy import closed
->>> X, Y, Z = map(closed.Ty, "XYZ")
->>> F, G = closed.Box('f', X, Y), closed.Box('g', X, Z)
->>> packed = F @ G >> closed.Pack(Y * Z)
+>>> X, Y, Z = map(closed.markov.Ty, "XYZ")
+>>> F, G = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
+>>> packed = F @ G >> closed.markov.Pack(Y * Z)
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
@@ -148,11 +149,11 @@ A term is drawn as its diagram:
 .. image:: /_static/monoidal/let.svg
     :align: center
 
-The modules above have terms of their own, down to :mod:`~discopy.biclosed`
-where they are lambda terms: a
+The modules above have terms of their own, down to
+:mod:`~discopy.closed.monoidal` where they are lambda terms: a
 :class:`symmetric.Kappa <discopy.symmetric.Kappa>` binds its variables in any
-order, a :class:`markov.Kappa <discopy.markov.Kappa>` need not use them
-and a :class:`~discopy.markov.Application` may use one twice.
+order, a :class:`markov.Kappa <discopy.markov.Kappa>` need not use them and a
+:class:`~discopy.markov.Application` may use one twice.
 """
 
 from __future__ import annotations
@@ -257,7 +258,7 @@ def uncolour_state(state: dict) -> dict:
     """
     The pickled ``state`` of a wire or a type, with no colour as ``None``:
     a pickle from before ``None`` stood for no colour holds a
-    :class:`Colour` named :data:`discopy.config.TRANSPARENT` instead.
+    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
     """
     for key in ('dom', 'cod'):
         colour = state.get(key)
@@ -977,8 +978,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     def delay(self, n_steps: int = 1) -> Self:
         """
-        The identity: a type whose atoms are not wires has no time step, so
-        its :attr:`head` and :attr:`tail` are itself too, see
+        The identity: a type whose atoms are not wires has no time step, see
         :class:`~discopy.feedback.Ty`.
 
         Parameters:
@@ -986,12 +986,10 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
         Example
         -------
-        >>> assert Nat(2).delay() == Nat(2).head == Nat(2).tail == Nat(2)
+        >>> assert Nat(2).delay() == Nat(2)
         """
         del n_steps
         return self
-
-    head = tail = property(lambda self: self)
 
     def to_tree(self):
         return {'factory': factory_name(type(self)), 'n': self.n}
@@ -1070,7 +1068,7 @@ class Dim(Ty):
         """
         return ", ".join(map(str, self.inside)) or "1"
 
-    delay, head, tail = Nat.delay, Nat.head, Nat.tail
+    delay = Nat.delay
 
     def to_tree(self) -> dict:
         return {'factory': factory_name(type(self)),
@@ -1858,7 +1856,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         refused. Every box is a constant, structural ones included, e.g. a
         swap, and no wire is ever copied, discarded or crossed. Closed
         Markov diagrams read as lambda terms instead, see
-        :meth:`~discopy.closed.Diagram.to_term`.
+        :meth:`~discopy.closed.markov.Diagram.to_term`.
 
         Example
         -------
@@ -2489,7 +2487,7 @@ class Box(cat.Box, Diagram):
     color : str, optional
         The color to use when drawing the box, one of
         :code:`"transparent", "red", "green", "blue", "yellow", "black"` or any
-        other matplotlib colour, e.g. :data:`discopy.config.TRANSPARENT`
+        other matplotlib colour, e.g. :data:`~discopy.config.TRANSPARENT`
         for a spider drawn unfilled.
         Default is :code:`"black" if draw_as_spider else "transparent"`.
     shape : str, optional
@@ -2660,7 +2658,7 @@ class Box(cat.Box, Diagram):
     @property
     def frame_colour(self):
         """ The colour of the frame, the default of
-        :data:`discopy.config.BOX_DRAWING_ATTRIBUTES` unless given. """
+        :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES` unless given. """
         return vars(self).get(
             "frame_colour", BOX_DRAWING_ATTRIBUTES['frame_colour'](self))
 
@@ -3268,7 +3266,7 @@ class TermBase(cat.TermBase):
                  letters: Sequence[str | None]) -> cat.TermBase:
         """
         Build a term of codomain ``cod`` from a sequence of ``choices``, as
-        :meth:`~discopy.biclosed.TermBase.generate` does: its inputs are
+        :meth:`~discopy.closed.monoidal.TermBase.generate` does: its inputs are
         bound by a kappa or left free, named ``v0, v1, ...``, and the
         variable bound at each level is named by the letter at that level,
         see :class:`Sampler`.

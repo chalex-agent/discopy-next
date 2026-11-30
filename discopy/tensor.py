@@ -872,6 +872,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         """ None, a tensor diagram drawing no arrays. """
         return ()
 
+    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
     Sum: ClassVar[type["frobenius.Sum"]]
     Swap: ClassVar[type["frobenius.Swap"]]
     Permutation: ClassVar[type["Permutation"]]

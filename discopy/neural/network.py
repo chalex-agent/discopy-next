@@ -13,8 +13,8 @@ of the next, tensor ``@`` runs two side by side, :meth:`Network.copy` sends
 an activation to several layers, :meth:`Network.discard` drops one and
 :meth:`Network.trace` feeds an output back into an input, as a recurrent
 network does. Networks form the free traced Markov and comarkov category on
-their boxes, see :mod:`~discopy.markov`, :mod:`~discopy.comarkov` and
-:mod:`~discopy.feedback`. A feedforward network
+their boxes, see :mod:`~discopy.feedback.markov` and
+:mod:`~discopy.feedback.comarkov`. A feedforward network
 compiles to a function on tensors with :meth:`Network.to_function`, which
 :mod:`~discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
 as it is, and to its reverse derivative with :meth:`Network.to_lens`, a
@@ -42,9 +42,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Functor
     Unroll
     Lens
@@ -92,8 +90,8 @@ from functools import partial
 from typing import Self
 
 from discopy import (
-    comarkov, lens, markov, messages, monoidal, para, python,
-    testable)
+    lens, messages, monoidal, para, python, testable)
+from discopy.feedback import comarkov, markov
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
 from discopy.cat import factory
@@ -204,7 +202,7 @@ class Dims(monoidal.Ty):
 
     __str__ = __repr__
 
-    delay, head, tail = Dim.delay, Dim.head, Dim.tail
+    delay = Dim.delay
 
     def check(self, *tensors) -> None:
         """
@@ -353,9 +351,15 @@ class Network(markov.Diagram, comarkov.Diagram):
         return Unroll(rounds)(self)
 
     def assert_isfeedforward(self) -> None:
-        """ Raise ``NotImplementedError`` on a trace or a dagger: neither
-        compiles to a function on tensors. """
-        if any(isinstance(box, self.Trace) for box in self.boxes):
+        """ Raise ``NotImplementedError`` on a trace, a wait or a dagger: none
+        compiles to a function on tensors.
+
+        >>> Network.wait(Dims(2)).to_function()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: Wait(...) has a trace, ...
+        """
+        if any(isinstance(box, (self.Trace, self.Wait)) for box in self.boxes):
             raise NotImplementedError(
                 f"{self} has a trace, only feedforward networks compile.")
         for box in self.boxes:
@@ -591,6 +595,9 @@ class Unroll(Network.Functor):
         super().__init__(ob_map=lambda leg: leg, ar_map=lambda box: box)
 
     def __call__(self, other):
+        if isinstance(other, Network.Wait):
+            wait = Network.swap(other.arg, other.arg).trace(mem=other.arg)
+            return self(wait.dagger() if other.is_dagger else wait)
         if not isinstance(other, Network.Trace):
             return super().__call__(other)
         mem, x, y, body = other.mem, other.dom, other.cod, self(other.arg)

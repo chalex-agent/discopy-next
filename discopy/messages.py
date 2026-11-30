@@ -28,6 +28,9 @@ FREE_TWIST = (
     "by the naturality of the twist.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
+STREAM_WAIT = (
+    "A morphism slides through the wait of streams only up to extensional "
+    "equivalence: f >> wait runs each step of f a step before wait >> f.d.")
 STREAM_SLIDING = (
     "A morphism slides along the feedback of streams only up to extensional "
     "equivalence, see discopy.feedback.")
@@ -142,6 +145,13 @@ FREE_CURRY = (
 FREE_FEEDBACK = (
     "A free feedback is a bubble, which a hypergraph keeps as a box: nothing "
     "slides into it.")
+FREE_WAIT = (
+    "A free wait is a box: the free feedback diagrams are not quotiented by "
+    "its naturality, a box does not slide through it.")
+FREE_WAIT_SWAP = (
+    "A free wait is a box and a free feedback a bubble: the free symmetric "
+    "feedback diagrams are not quotiented by the wait being the feedback of "
+    "the swap.")
 RIGID_TYPE_HAS_NO_DAGGER = "Rigid types have no dagger, use pivotal instead."
 RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
@@ -156,6 +166,13 @@ MARKOV_HAS_NO_DAGGER = (
 COMARKOV_HAS_NO_DAGGER = (
     "A merge or a noise has no dagger: a comarkov category is not a dagger "
     "category.")
+NO_SYMMETRIC_CLOSED_TERMS = (
+    "A symmetric closed type has no terms yet, see discopy.closed.markov.")
+
+COMPACT_EXPONENTIALS = (
+    "A compact category has left and right exponentials y @ x.l and x.r @ y, "
+    "isomorphic and not equal, which the law takes to be one.")
+
 MAP_HAS_NO_ADJOINTS = (
     "A map is compact whatever category hosts it, but a host that is not "
     "rigid has no adjoints or curries for the laws to quantify over.")
@@ -221,6 +238,8 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
+NO_DATAFLOW = "{} has no head, tail or followed-by, which a dataflow "\
+    "functor sends those of its domain to, e.g. as discopy.stream.Stream has."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\
@@ -260,6 +279,18 @@ NOT_A_RULE = (
 
 LAYOUT_LENGTH = "A layout of {} coordinates was given, {} expected."
 LAYOUT_NOT_FEASIBLE = "This layout does not draw the same diagram."
+LAYOUT_NOT_A_BOX = (
+    "An open program lays out the drawing of one box, not of a bubble or "
+    "a frame.")
+LAYOUT_INFEASIBLE = "The open program of this diagram is {}."
+LAYOUT_WEIGHTS = "The weights of a layout cannot be negative."
+OPTIMISED_DAGGER = (
+    "An optimised drawing has no dagger: lay out the dagger of the diagram.")
+PLANAR_NOT_PIVOTAL = (
+    "A pivotal layout draws boxes, cups and caps, not swaps or spiders.")
+PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
+PLANAR_START = (
+    "The monoidal layout this pivotal layout starts from is not valid.")
 STRETCH_LENGTHS = (
     "Give a scale for each gap between columns and between rows, and for "
     "the width and the height of each box.")
@@ -272,6 +303,9 @@ STATEMENTS_DO_NOT_COMMUTE = (
 NO_HIGHEST_LEVEL = "Expected terms of one level above the others, got {}."
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
+NOT_FREE_OR_BANGED = (
+    "Expected distinct variables to bind in {}, each free in it or banged, "
+    "got {}.")
 NOT_THE_VARIABLE = "Expected the free variable of {}, with no stack, got {}."
 NO_OFFSET = (
     "Expected an offset for the abstraction of no variable in {}, which "
