@@ -267,11 +267,14 @@ class Ob(frobenius.Wire):
     @property
     def single(self):
         """Maps :code:`qubit` to :code:`diagram.bit`
-        and :code:`qmode` to :code:`diagram.mode`, keeping the delay.
+        and :code:`qmode` to :code:`diagram.mode`, keeping the delay, and
+        any other object, which is classical, to itself.
 
         >>> assert qmode.delay().single() == diagram.Ty("mode").delay()
+        >>> assert Ty("x").single() == diagram.Ty("x")
         """
-        return diagram.Ty(self.classical[self.name]).delay(self.time_step)
+        return diagram.Ty(self.classical.get(self.name, self.name)).delay(
+            self.time_step)
 
     @property
     def double(self):
