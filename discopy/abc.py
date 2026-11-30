@@ -583,7 +583,7 @@ class Rig[T: Rig](Testable[T], ABC):
     with :meth:`zero` as unit and a product with :meth:`one` as unit, the
     product distributing over the sum and :meth:`zero` absorbing it, i.e. a
     ring without negatives. E.g. the natural numbers, the non-negative
-    reals, and the polynomial species of :mod:`discopy.species`, whose
+    reals, and the polynomial species of :mod:`~discopy.species`, whose
     generating functions and Boltzmann samplers are homomorphisms out of
     them.
 

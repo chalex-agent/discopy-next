@@ -36,7 +36,7 @@ A system with one class is *simply generated*: its Boltzmann law is the
 Galton-Watson tree whose node is each summand with probability its share,
 and :func:`trees` tunes one in closed form to a mean number of leaves and of
 nodes. It is the law of the derivations a free category draws its terms
-from, see :meth:`discopy.cat.Arrow.search`.
+from, see :meth:`~discopy.cat.Arrow.search`.
 
 Summary
 -------
@@ -77,7 +77,7 @@ from itertools import accumulate, product
 from typing import TYPE_CHECKING, Any
 
 from discopy.abc import Rig
-from discopy.testable import Equation
+from discopy.testable import Equation as AbstractEquation
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
@@ -195,8 +195,8 @@ class Species(Rig["Species"]):
     >>> assert Species.Equation(leaf * T + node, node + T * leaf)
     """
     @classmethod
-    def Equation(cls, *terms) -> Equation:
-        return Equation(*terms, up_to=cls.polynomial)
+    def Equation(cls, *terms) -> AbstractEquation:
+        return AbstractEquation(*terms, up_to=cls.polynomial)
 
     @classmethod
     def zero(cls) -> Species:
@@ -230,15 +230,10 @@ class Species(Rig["Species"]):
     def fold(self, atom: Callable, ref: Callable, rig: type[Rig]):
         """
         The image of the term under the homomorphism into ``rig`` that sends
-        an atom to ``atom(name)`` and a reference to ``ref(name)``.
+        an atom to ``atom(name)`` and a reference to ``ref(name)``: a sum to
+        the sum of the images of its terms, a product to their product.
         """
-        if isinstance(self, Atom):
-            return atom(self.name)
-        if isinstance(self, Ref):
-            return ref(self.name)
-        images = [term.fold(atom, ref, rig) for term in self.terms]
-        return rig.sum(images) if isinstance(self, Sum)\
-            else rig.product(images)
+        raise NotImplementedError
 
     def polynomial(self) -> Polynomial:
         """
@@ -276,6 +271,9 @@ class Atom(Species):
     def __str__(self):
         return self.name
 
+    def fold(self, atom, ref, rig):
+        return atom(self.name)
+
 
 @dataclass(frozen=True)
 class Ref(Species):
@@ -288,6 +286,9 @@ class Ref(Species):
     @property
     def refs(self) -> frozenset[str]:
         return frozenset({self.name})
+
+    def fold(self, atom, ref, rig):
+        return ref(self.name)
 
 
 @dataclass(frozen=True, init=False)
@@ -308,6 +309,9 @@ class Sum(Species):
 
     def __str__(self):
         return " + ".join(map(str, self.terms)) or "0"
+
+    def fold(self, atom, ref, rig):
+        return rig.sum(term.fold(atom, ref, rig) for term in self.terms)
 
 
 @dataclass(frozen=True, init=False)
@@ -330,6 +334,9 @@ class Product(Species):
         return " * ".join(
             f"({term})" if isinstance(term, Sum) else str(term)
             for term in self.terms) or "1"
+
+    def fold(self, atom, ref, rig):
+        return rig.product(term.fold(atom, ref, rig) for term in self.terms)
 
 
 class System(dict[str, Species]):

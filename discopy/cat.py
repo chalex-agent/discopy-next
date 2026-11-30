@@ -393,7 +393,8 @@ class FreeCategory(Category):
         if shape == "leaf":
             return draw(cls.generator_strategy(dom=dom, cod=cod))
         if shape == "wiring":
-            return draw(cls.quotient_strategy(dom=dom, cod=cod))
+            quotient = getattr(cls, "quotient_strategy")
+            return draw(quotient(dom=dom, cod=cod))
         name, *children = shape
         rule, premises = cls.rules[name], iter(children)
         _, arguments = rule.sample(
@@ -455,13 +456,13 @@ def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE,
     """
     The shapes of the derivations by rules of the given ``arities``, pairs
     of a name and a number of morphism premises, drawn from their Boltzmann
-    law of mean ``size``: the trees of :func:`discopy.species.trees` whose
+    law of mean ``size``: the trees of :func:`~discopy.species.trees` whose
     leaf ``"leaf"`` stands for a generator, the leaf ``"wiring"``, when
     ``wirings``, for a term drawn from a combinatorial representation, as
     likely as a generator, and whose node ``(name, *shapes)`` for the rule
     ``name`` with a shape for each of its premises, its share of the draws
     closed-form and the same at every boundary, see
-    :meth:`discopy.cat.Arrow.search`. The first choice is a generator, so
+    :meth:`~discopy.cat.Arrow.search`. The first choice is a generator, so
     that a derivation shrinks to one.
 
     >>> from hypothesis import find

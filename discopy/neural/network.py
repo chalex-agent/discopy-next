@@ -139,7 +139,7 @@ class Dims(monoidal.Ty):
     @classmethod
     def alphabet(cls) -> None:
         """ No alphabet is stated: an atom is the shape of a tensor, any
-        :class:`Dim`, see :meth:`discopy.abc.ColouredMonoid.alphabet`. """
+        :class:`Dim`, see :meth:`~discopy.abc.ColouredMonoid.alphabet`. """
         return None
 
     def __init__(self, *inside: int | Dim, **kwargs):

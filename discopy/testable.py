@@ -1354,10 +1354,10 @@ class Constructor(Rule):
 
     A constructor is also the formation rule of the objects it builds. The
     objects of a category are the morphisms of a category of their own, a
-    :class:`discopy.abc.ColouredMonoid` between colours, whose ``cut`` is
+    :class:`~discopy.abc.ColouredMonoid` between colours, whose ``cut`` is
     the :class:`Tensor` and whose ``ax`` the :class:`Unit`, and each other
     constructor is a rule of the class of objects whose structure it is,
-    e.g. :class:`L` the rule ``form_l`` of a :class:`discopy.abc.Pregroup`:
+    e.g. :class:`L` the rule ``form_l`` of a :class:`~discopy.abc.Pregroup`:
     an
     instance of a constructor is that :class:`Rule`, see :meth:`formation`
     and :attr:`Testable.constructors`, so that objects are derived from

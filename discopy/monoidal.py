@@ -619,8 +619,8 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         """
         The types of one wire named after :data:`discopy.testable.GENERATORS`,
         with no colour: a wire with a winding or a time step is formed from
-        them, see :class:`discopy.abc.Pregroup` and
-        :class:`discopy.abc.DelayMonoid`.
+        them, see :class:`~discopy.abc.Pregroup` and
+        :class:`~discopy.abc.DelayMonoid`.
 
         >>> assert Ty.alphabet()[0] == Ty('a')
         """
