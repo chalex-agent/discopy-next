@@ -16,6 +16,10 @@ decorator sets is now spelled `ar`, as it already was too, freeing the name for
 `@Diagram.factory`. The objects `ob` of a diagram category and the `Atom`
 of a type are factories too, so that a level whose type adds nothing writes
 none, and a class assigned in a level's body to the name of a factory it
-inherits extends it rather than hiding it from the levels below. Reading or
+inherits extends it rather than hiding it from the levels below. A functor
+sends a box missing from its `ar_map` to the box of its codomain with the same
+name and data, an atom missing from its `ob_map` to the atom of the same name
+and a constant to the constant of the same name, raising a `KeyError` only
+when its codomain has no such generator, e.g. `Matrix`. Reading or
 assigning an old `*_factory` still works, with a `DeprecationWarning`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

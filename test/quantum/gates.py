@@ -172,8 +172,7 @@ def test_Rotation_is_given_by_its_class():
     """
     box = Box('Rz', qubit, qubit, data=.5)
     assert box != Rz(.5) and len({box, Rz(.5)}) == 2
-    with raises(KeyError):
-        Functor({qubit: qubit}, {box: X})(Rz(.5))
+    assert Functor({qubit: qubit}, {box: X})(Rz(.5)) == box
     assert MixedScalar(.5) == Scalar(.5, is_mixed=True)
     assert hash(MixedScalar(.5)) == hash(Scalar(.5, is_mixed=True))
 

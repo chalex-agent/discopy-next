@@ -1699,6 +1699,9 @@ which JSON cannot hold.
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
     def __call__(self, other):
+        if isinstance(other, Ob) and isinstance(self.ob_map.mapping, Mapping)\
+                and other not in self.ob_map.mapping:
+            return self.default(other)
         if isinstance(other, Ob):
             result = self.ob_map[other]
             origin = get_origin(self.cod.ob)
@@ -1752,9 +1755,50 @@ which JSON cannot hold.
         >>> F = Functor({x: y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
         """
+        if isinstance(self.ar_map.mapping, Mapping)\
+                and box not in self.ar_map.mapping:
+            return self.default(box)
         result = self.ar_map[box]
         return result if isinstance(result, self.cod)\
             else self.cod(result, self(box.dom), self(box.cod))
+
+    def default(self, generator: Ob | Box):
+        """
+        The image of a generator missing from the dictionary of a functor:
+        the box of the codomain with the same name and data and the image of
+        its boundary, or the object of the same name, so that
+        :code:`ob_map` and :code:`ar_map` only override it. A codomain with
+        no box, e.g. :class:`~discopy.matrix.Matrix`, or whose objects have
+        no name, e.g.
+        :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
+
+        Raises:
+            KeyError : When the codomain has no generator to send it to.
+
+        Example
+        -------
+        >>> x, y = Ob('x'), Ob('y')
+        >>> f = Box('f', x, x, data=42)
+        >>> F = Functor({x: y}, {})
+        >>> assert F(f) == F.default(f) == Box('f', y, y, data=42)
+        >>> assert F(Ob('z')) == Ob('z')
+        >>> from discopy.matrix import Matrix
+        >>> Functor({x: 1}, {}, cod=Matrix)(f)
+        Traceback (most recent call last):
+        ...
+        KeyError: cat.Box('f', cat.Ob('x'), cat.Ob('x'), data=42)
+        """
+        if isinstance(generator, Box):
+            box = getattr(self.cod, "Box", None)
+            if not isinstance(box, type) or not issubclass(box, Box):
+                raise KeyError(generator)
+            return box(generator.name, self(generator.dom),
+                       self(generator.cod), data=generator.data)
+        if not isinstance(self.cod.ob, type)\
+                or not issubclass(self.cod.ob, Ob)\
+                or "Atom" in dir(self.cod.ob):
+            raise KeyError(generator)
+        return self.cod.ob(generator.name)
 
 
 Arrow.Atom = Box

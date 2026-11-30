@@ -2901,6 +2901,31 @@ class Functor(cat.Functor):
             for key, value in tree.get('colour_map', [])})
         return functor
 
+    def default(self, generator: Ty | Box):
+        """
+        The image of a generator missing from the dictionary of a functor,
+        see :meth:`cat.Functor.default`: a wire goes to the wire of the
+        codomain with the same name and the image of its colours, unless
+        the type of the codomain names no wire, e.g. a
+        :class:`~discopy.quantum.circuit.Ty`.
+
+        Example
+        -------
+        >>> red, blue = Colour('red'), Colour('blue')
+        >>> x, y = Ty(Wire('x', red, red)), Ty(Wire('y', blue, blue))
+        >>> F = Functor({x: y}, {}, colour_map={red: blue})
+        >>> z = Ty(Wire('z', red, red))
+        >>> assert F(Box('f', x, z)) == Box('f', y, Ty(Wire('z', blue, blue)))
+        """
+        if isinstance(generator, Box) or not isinstance(self.cod.ob, type)\
+                or not issubclass(self.cod.ob, Ty):
+            return super().default(generator)
+        wire, = generator.inside
+        if not isinstance(self.cod.ob.Box, type):
+            raise KeyError(generator)
+        return self.cod.ob(self.cod.ob.Box(
+            wire.name, dom=self(wire.dom), cod=self(wire.cod)))
+
     def __call__(self, other):
         if other is None or isinstance(other, Colour):
             if not self.colour_map or (

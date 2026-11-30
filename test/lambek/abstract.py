@@ -136,8 +136,7 @@ def test_Lexicon():
     with raises(AxiomError):
         Lexicon(ob_map={x: y}, ar_map={a: (y >> y)("b")})(a)
     for outside in (z, c, z(lambda v: v)):
-        with raises(KeyError):
-            first(outside)
+        assert first(outside) == outside
 
 
 def test_strings():

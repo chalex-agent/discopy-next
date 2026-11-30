@@ -89,7 +89,7 @@ from functools import cached_property
 from inspect import signature
 from itertools import count
 from typing import (
-    TYPE_CHECKING, Callable, ClassVar, Iterator, Self, Sequence)
+    TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
 from discopy import cat, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
@@ -1050,6 +1050,18 @@ class Constant(TermBase):
         return cat.Functor.__call__(functor or self.functor, self)
 
     def map(self, functor, context):
+        """
+        The image of the constant: its image in the dictionary of the
+        functor, or the constant of the same name and the image of its type,
+        as a functor sends a box missing from it to its namesake, see
+        :meth:`cat.Functor.default`.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Functor({x: y}, {})(x('c')) == y('c')
+        """
+        if isinstance(functor.ar_map.mapping, Mapping)\
+                and self not in functor.ar_map.mapping:
+            return functor(self.cod)(self.name)
         return functor.ar_map[self]
 
     def __str__(self):
