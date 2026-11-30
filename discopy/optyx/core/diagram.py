@@ -786,21 +786,31 @@ class Box(frobenius.Box, Diagram):
         >>> from discopy.optyx.core.zw import W
         >>> assert find(Box.strategy(dom=mode, cod=mode @ mode),
         ...             lambda box: isinstance(box, W)) == W(2)
+
+        Given ``types``, every boundary is drawn from them, free boxes only:
+
+        >>> from hypothesis import strategies as st
+        >>> modes = Box.strategy(types=st.just(mode))
+        >>> find(modes, lambda box: box.cod != mode)  # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+        ...
+        hypothesis.errors.NoSuchExample: No examples found ...
         """
         from hypothesis import strategies as st
 
         # pylint: disable-next=import-outside-toplevel  # they import this
         from discopy.optyx.core import zw, zx
 
-        types = Ty.strategy() if types is None else types
+        given, types = types, Ty.strategy() if types is None else types
         sample = (
             zx.Z(1, 2, .25), zx.X(2, 1), zx.Z(0, 1, .5), zx.And(), zx.Or(),
             zw.W(2), zw.W(2, is_dagger=True), zw.ZBox(1, 2), zw.Create(1),
             zw.Create(2, 0), zw.Select(1), zw.Endo(.5j), zw.Add(2),
             zw.Multiply(), zw.Divide(), zw.Mod2(), Scalar(2), DualRail(),
             PhotonThresholdDetector())
-        gates = [box for box in sample
-                 if dom in (None, box.dom) and cod in (None, box.cod)]
+        gates = [] if given is not None else [
+            box for box in sample
+            if dom in (None, box.dom) and cod in (None, box.cod)]
         doms = types if dom is None else st.just(dom)
         cods = types if cod is None else st.just(cod)
         boxes = st.tuples(st.uuids(), doms, cods).map(
