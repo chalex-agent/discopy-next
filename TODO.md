@@ -19,3 +19,4 @@ please reorganize the content/joseph/boltzmann directory such that the method th
 - [x] Arrow.search draws a Boltzmann shape of the rules and decorates it from the goal, replacing FUEL; types by the same search with their own sizes
 - [ ] Fixed rather than filed: CMap.from_box unwinds a box with a winding; Matrix.str_transparency weakened to NUMPY_THRESHOLD entries like repr_transparency; the 8 blind spots are witnessed by proptest/corpus (bang structural boxes, the hypergraph of a curry), replayed as expected failures on every pull request
 - [ ] Per-class rule weights left out: with wirings as leaves of the species, comarkov's map_agreement and dagger_involution are caught, so no class needs them; objects are capped by monoidal.TYPE_SIZE and species.CAP, a Matrix by its own strategy
+- [ ] Constructions (lens, para, op, interaction, stream) draw their base terms by cls.category.strategy, i.e. the Boltzmann search; Kleisli channels are concrete functions, not terms
