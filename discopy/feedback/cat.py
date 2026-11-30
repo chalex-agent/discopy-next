@@ -178,6 +178,30 @@ class Box(cat.Box, Arrow):
         self.time_step = time_step
         super().__init__(name, dom, cod, *args, **params)
 
+    @classmethod
+    def from_args(cls, *args: Arrow, dom: Ob | None = None,
+                  cod: Ob | None = None, time_step: int = 0,
+                  **params) -> Box:
+        """
+        The box with some ``args``, its boundary that of its args delayed
+        ``time_step`` times unless given, as in
+        :meth:`discopy.feedback.Box.from_args`.
+
+        Example
+        -------
+        >>> g = Box('g', Ob('x'), Ob('y'))
+        >>> assert g.bubble(time_step=1) == g.bubble().delay()
+        >>> assert g.bubble(time_step=1).dom == Ob('x').delay()
+        """
+        boundary = [
+            given if given is not None
+            else cls.common(args, attr).delay(time_step) if time_step
+            else cls.common(args, attr)
+            for attr, given in [("dom", dom), ("cod", cod)]]
+        return super().from_args(
+            *args, dom=boundary[0], cod=boundary[1], time_step=time_step,
+            **params)
+
     def delay(self, n_steps: int = 1) -> Box:
         return self.rebuild(
             dom=self.dom.delay(n_steps), cod=self.cod.delay(n_steps),

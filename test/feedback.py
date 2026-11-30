@@ -673,6 +673,7 @@ def test_free_delay_category():
     g = cat.Box('g', x, y)
     assert str(g.bubble().delay()) == "(g).bubble().d"
     assert eval(str(g.bubble().delay()), {'g': g}) == g.bubble().delay()
+    assert g.bubble(time_step=1) == g.bubble().delay() != g.delay().bubble()
     for time_step, error in ((-1, NotImplementedError), (1.5, TypeError)):
         with raises(error):
             cat.Box.from_tree(dict(f.to_tree(), time_step=time_step))
