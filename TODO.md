@@ -17,4 +17,4 @@
 - [ ] Regenerate DisCoLean/ABC.lean if needed, remove the shim, docs and changelog
 - [x] Remove the redundant late bindings (Functor rebindings, Ty term classes as slots) and rewrite README, notebook, doctest and test examples off the legacy override pattern
 - [x] Kappa terms on slots: Variable/Constant/Application/Kappa/Sampler slots of TermBase, which a level still opts into with kappa_calculus (now returning the TermBase alone)
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-11-30 07:44 Rebuild and serialisation from serialised_attrs: constructor arguments apart from state (is_dagger, dom/cod, time_step, z) set after construction; default __getnewargs__/to_tree/from_tree/__repr__; closes #169 #410 #476 #720 #731, #666 and #747 in part (delaying a channel box)
+- [x] Rebuild and serialisation from serialised_attrs: constructor arguments apart from state (is_dagger, dom/cod, time_step, z) set after construction; default __getnewargs__/to_tree/from_tree/__repr__; closes #169 #410 #476 #720 #731, #666 and #747 in part (delaying a channel box)
