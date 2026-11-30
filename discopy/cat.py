@@ -323,7 +323,8 @@ class FreeCategory(Category):
         Derive the terms of a free category from its rules: a generator, or the
         conclusion of one of its :attr:`rules` chosen at random, its morphism
         premises sampled by the :meth:`strategy` of the category with one less
-        unit of ``fuel``, see
+        unit of ``fuel``, but not of a rule declared broken, which always
+        raises, see
         :meth:`Rule.strategy <discopy.testable.Rule.strategy>`. Once the fuel
         runs out, only the rules with no morphism premise are applied. A
         conclusion that misses ``dom`` or ``cod`` is composed with a generator
@@ -352,7 +353,8 @@ class FreeCategory(Category):
 
         rules = [
             rule for name, rule in cls.rules.items()
-            if rule.applicable and name in (within or cls).rules
+            if rule.applicable and not rule.broken
+            and name in (within or cls).rules
             and (fuel > 0 or not rule.is_recursive)]
 
         @st.composite
