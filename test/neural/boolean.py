@@ -22,7 +22,7 @@ def brute_force(network):
 
 def test_safe_circuit_is_brute_force():
     x = Dims(1)
-    # (a xor b) and c, then a copy of the result xor'd with a.
+    # a, then two copies of (a xor b) and c: a is read twice, safely.
     circuit = xor(x) @ x >> conj(x) >> Network.copy(x)
     circuit = Network.copy(x) @ x @ x >> x @ circuit
     for inputs in product((False, True), repeat=3):

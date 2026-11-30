@@ -1047,10 +1047,12 @@ def add(tensor, other, sign: int = 1):
     array([-2, -1])
     >>> add(np.array([True, True]), np.array([True, False]), -1)
     array([False,  True])
+    >>> add(True, True * True, -1)
+    False
     """
     if str(getattr(tensor, "dtype", type(tensor).__name__)) in (
             "bool", "torch.bool"):
-        return tensor ^ other
+        return tensor ^ (other != 0)
     return tensor + other if sign == 1 else tensor - other
 
 

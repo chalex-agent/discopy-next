@@ -575,7 +575,8 @@ def functor_laws():
         tensors = st.lists(st.integers(0, 1 if dtype is bool else 9),
                            min_size=3, max_size=3).map(
             lambda v: np.array(v, dtype=dtype))
-        values = draw(st.lists(tensors, min_size=12, max_size=12))
+        # f @ h has up to 2 + 1 inputs and 6 + 5 outputs, f >> g 2 and 10.
+        values = draw(st.lists(tensors, min_size=14, max_size=14))
         return f, g, h, values
 
     return laws()
@@ -585,6 +586,7 @@ def graph(values):
     """ A lens up to its get and put on some tensors. """
     def up_to(lens):
         n, m = len(lens.dom.positive), len(lens.cod.positive)
+        assert n + m <= len(values)
         get = lens.get(*values[:n])
         put = lens.put(*values[:n], *values[n:n + m])
         return tuple(tuple(v.tolist()) for v in tuplify(get) + tuplify(put))
