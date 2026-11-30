@@ -4,7 +4,7 @@ import random
 from functools import reduce
 
 from hypothesis import Phase, find, settings
-from pytest import mark, raises
+from pytest import importorskip, mark, raises
 
 from discopy.group import (
     Action, Cyclic, Product, Symmetric, Wreath, kronecker)
@@ -167,3 +167,84 @@ def test_sudoku():
     assert grid(g) >> grid(g.dagger()) == Permutation.id(81)
     sudoku = Product[cells, Symmetric[9]]
     assert sudoku.order() == 1218998108160
+
+
+def test_orthogonal_haar():
+    import numpy
+    from discopy.group import Orthogonal
+    rng, d = random.Random(0), 3
+    samples = [Orthogonal[d].sample(rng).matrix for _ in range(4000)]
+    for q in samples[:10]:
+        assert numpy.allclose(q @ q.T, numpy.eye(d))
+    # Haar: the mean is zero and E[q_ij^2] = 1 / d, which plain QR misses.
+    mean, square = numpy.mean(samples, 0), numpy.mean(
+        numpy.square(samples), 0)
+    assert numpy.abs(mean).max() < .05
+    assert numpy.abs(square - 1 / d).max() < .03
+    with raises(ValueError):
+        Orthogonal[2](numpy.eye(3))
+    with raises(ValueError):
+        Orthogonal[2](2 * numpy.eye(2))
+
+
+@mark.parametrize("framework", ["numpy", "torch", "jax.numpy"])
+def test_gram_schmidt(framework):
+    import importlib
+    import numpy
+    from discopy.group import gram_schmidt
+    xp = importlib.import_module(framework) if framework == "numpy"\
+        else importorskip(framework)
+    z = numpy.random.default_rng(0).normal(size=(5, 3, 3))
+    q = numpy.asarray(gram_schmidt(xp.asarray(z)))
+    assert numpy.allclose(q @ q.swapaxes(-1, -2), numpy.eye(3), atol=1e-5)
+    assert numpy.allclose(q, gram_schmidt(z), atol=1e-5)
+
+
+@mark.parametrize("phi, n_cosets", [
+    ("trivial", 24), ("rotate", 6), ("klein", 6)])
+def test_homomorphism_cosets(phi, n_cosets):
+    from discopy.group import Homomorphism
+    S4 = Symmetric[4]
+    phi = {
+        "trivial": Homomorphism.trivial(S4),
+        "rotate": Homomorphism(Cyclic[4], S4, (S4((1, 2, 3, 0)), )),
+        "klein": Homomorphism(
+            Product[Cyclic[2], Cyclic[2]], S4,
+            (S4((1, 0, 3, 2)), S4((2, 3, 0, 1))))}[phi]
+    assert phi.is_homomorphism()
+    cosets = phi.cosets()
+    assert len(cosets) == n_cosets
+    members = [g for c in cosets for g in c]
+    assert len(members) == len(set(members)) == S4.order()
+    image = {phi(h) for h in phi.dom.elements()}
+    for coset in cosets:
+        assert set(coset) == {h >> coset[0] for h in image}
+
+
+def test_not_a_homomorphism():
+    from discopy.group import Homomorphism
+    S3 = Symmetric[3]
+    assert not Homomorphism(Cyclic[2], S3, (S3((1, 2, 0)), )).is_homomorphism()
+    with raises(ValueError):
+        Homomorphism(Cyclic[2], S3, ())
+
+
+def test_linear_actions():
+    import numpy
+    from discopy.group import LinearAction, Orthogonal
+    rng = random.Random(1)
+    g, h = (Orthogonal[3].sample(rng) for _ in range(2))
+    x = numpy.random.default_rng(1).normal(size=(3, 3))
+    for act in (LinearAction.left, LinearAction.conjugate):
+        assert numpy.allclose(act((g >> h).matrix, x),
+                              act(h.matrix, act(g.matrix, x)))
+        assert numpy.allclose(act.inverse(g.matrix, act(g.matrix, x)), x)
+    both = LinearAction.both_sides
+    assert numpy.allclose(
+        both.inverse((g.matrix, h.matrix), both((g.matrix, h.matrix), x)), x)
+    action = Symmetric[3].action()
+    for s in Symmetric[3].elements():
+        for t in Symmetric[3].elements():
+            assert numpy.allclose(action.matrix(s >> t),
+                                  action.matrix(t) @ action.matrix(s))
+    assert repr(LinearAction.left) == "LinearAction.left"
