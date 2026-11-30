@@ -12,7 +12,7 @@
 - [x] Exponentials and time on slots: biclosed, closed, feedback, stream, bang, interaction
 - [x] Terms on slots, on Ty and TermBase
 - [x] Applications on slots: lambek, quantum, optyx, neural, peirce, egraph and the rest
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-11-26 17:01 Generator(Slot, Rule): rule and premises on root classes, one functor dispatch through box.rule
+- [x] Generator(Slot, Rule): rule and premises on root classes, one functor dispatch through box.rule
 - [ ] Plumbing as an admissible rule; structural_boxes read from declarations, the boundary law replacing assert_structural_boxes
 - [ ] Regenerate DisCoLean/ABC.lean if needed (unchanged), keep the *_factory shim as ruled, docs and changelog
 - [x] Remove the redundant late bindings (Functor rebindings, Ty term classes as slots) and rewrite README, notebook, doctest and test examples off the legacy override pattern
