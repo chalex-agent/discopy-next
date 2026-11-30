@@ -125,6 +125,13 @@ class CompactGroup(abc.Group):
     A compact group, which comes with its Haar measure: the one probability
     measure on its elements that each element leaves invariant, by
     :meth:`sample`. A finite group is compact, its Haar measure uniform.
+
+    Example
+    -------
+    >>> assert issubclass(FiniteGroup, CompactGroup)
+    >>> assert issubclass(Orthogonal[2], CompactGroup)
+    >>> Cyclic[3].sample(random.Random(0))
+    Cyclic[3](1)
     """
     @classmethod
     @abstractmethod
