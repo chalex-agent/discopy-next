@@ -103,6 +103,8 @@ class Incidence(NamedTuple):
     >>> inc = incidence([(0, 1)], 3)  # doctest: +EXTRA
     >>> inc.n_nodes, inc.reverse.tolist()
     (3, [1, 0])
+    >>> inc.to("cpu").rows.device
+    device(type='cpu')
     """
     rows: torch.Tensor
     cols: torch.Tensor
@@ -113,6 +115,16 @@ class Incidence(NamedTuple):
     def n_nodes(self) -> int:
         """ The number of nodes. """
         return self.degree.shape[0]
+
+    def to(self, device) -> Incidence:
+        """
+        The same incidences on ``device``.
+
+        Parameters:
+            device : A ``torch.device`` or its name.
+        """
+        return Incidence(self.rows.to(device), self.cols.to(device),
+                         self.reverse.to(device), self.degree.to(device))
 
 
 def incidence(edges, n_nodes: int) -> Incidence:
@@ -204,9 +216,12 @@ class Restriction(nn.Module):
         act : The activation, a key of :data:`ACTIVATIONS`.
         stalks : For a *sparse* learner, the number of rows a node's
                  features are a ``(stalks, width // stalks)`` matrix of; the
-                 concatenated features of an incidence are then summed over
-                 ``stalks`` chunks before the linear map, as the official
-                 ``LocalConcatSheafLearnerVariant`` does.
+                 concatenation :math:`[x_v, x_u]` of an incidence is then
+                 cut into ``stalks`` chunks of ``2 * width // stalks``,
+                 summed before the linear map. This is what the official
+                 ``LocalConcatSheafLearnerVariant`` does: the chunks mix the
+                 two ends, and computing them otherwise would lose parity
+                 with it.
 
     Example
     -------
@@ -333,9 +348,11 @@ def blocks(kind: str, maps: torch.Tensor, inc: Incidence,
     # pylint: disable=too-many-arguments,too-many-positional-arguments
     # pylint: disable=too-many-locals
     rows, cols, n = inc.rows, inc.cols, inc.n_nodes
+    dtype, device = maps.dtype, maps.device
     if kind == "diag":
-        degree = torch.zeros(n, maps.shape[1], dtype=maps.dtype).index_add(
-            0, rows, maps ** 2)
+        degree = torch.zeros(
+            n, maps.shape[1], dtype=dtype, device=device).index_add(
+                0, rows, maps ** 2)
         scale = (degree + 1).pow(-0.5)
         node = scale ** 2 * degree
         edge = scale[rows] * maps * maps[inc.reverse] * scale[cols]
@@ -343,7 +360,7 @@ def blocks(kind: str, maps: torch.Tensor, inc: Incidence,
         if weights is None:
             degree = inc.degree.to(maps.dtype).unsqueeze(-1)
         else:
-            degree = torch.zeros(n, 1, dtype=maps.dtype).index_add(
+            degree = torch.zeros(n, 1, dtype=dtype, device=device).index_add(
                 0, rows, weights ** 2)
             maps = maps * weights.unsqueeze(-1)
         scale = (degree + 1).pow(-0.5).view(-1, 1, 1)
@@ -352,9 +369,9 @@ def blocks(kind: str, maps: torch.Tensor, inc: Incidence,
             * scale[cols]
     elif kind == "general":
         d = maps.shape[1]
-        degree = torch.zeros(n, d, d, dtype=maps.dtype).index_add(
+        degree = torch.zeros(n, d, d, dtype=dtype, device=device).index_add(
             0, rows, maps.transpose(1, 2) @ maps)
-        bump = torch.ones(d, dtype=maps.dtype) if jitter is None \
+        bump = torch.ones(d, dtype=dtype, device=device) if jitter is None \
             else 1 + jitter
         scale = _inverse_sqrt(degree + torch.diag(bump))
         edge = (scale[rows] @ maps.transpose(1, 2) @ maps[inc.reverse]
@@ -366,7 +383,7 @@ def blocks(kind: str, maps: torch.Tensor, inc: Incidence,
     if not fixed:
         return node, edge
     scale = (inc.degree + 1).pow(-0.5).to(maps.dtype)
-    signs = torch.tensor(fixed, dtype=maps.dtype)
+    signs = torch.tensor(fixed, dtype=dtype, device=device)
     fixed_node = (scale ** 2 * inc.degree).unsqueeze(-1).expand(-1, len(fixed))
     fixed_edge = -(scale[rows] * scale[cols]).unsqueeze(-1) * signs
     return (_append(node, fixed_node), _append(edge, fixed_edge))
@@ -547,7 +564,8 @@ class SheafDiffusion(nn.Module):
             maps = self.restrictions[layer](features, inc)
             weights = self.weights[layer](features, inc) if self.weights \
                 else None
-            jitter = torch.empty(self.d).uniform_(-1e-3, 1e-3) \
+            jitter = torch.empty(self.d, device=x.device).uniform_(
+                -1e-3, 1e-3) \
                 if self.kind == "general" and training else None
             node, edge = blocks(self.kind, maps, inc, weights, self.low,
                                 self.high, jitter)

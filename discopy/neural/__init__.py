@@ -25,9 +25,12 @@ steps with a detached prefix; :mod:`~discopy.neural.lattice` and
 computation time, each with its trainer; :mod:`~discopy.neural.train` holds
 the optimiser, the schedule, the weight average and the per-sample clip;
 :mod:`~discopy.neural.geometric` runs a network along the blocks of its
-symmetry group rather than along its tables. :mod:`~discopy.neural.sheaf` is
-sheaf diffusion, a cell whose message is a learned restriction map per
-incidence.
+symmetry group rather than along its tables.
+
+:mod:`~discopy.neural.sheaf` is sheaf diffusion as message passing, the
+discrete network of *Neural Sheaf Diffusion* (arXiv:2202.04579): every
+incidence of a graph learns a restriction map, diagonal, orthogonal or
+general, and a node receives its neighbours' stalks transported along them.
 
 .. autosummary::
     :template: module.rst
