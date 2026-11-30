@@ -103,6 +103,7 @@ from typing import (
     get_args, get_origin, overload)
 
 from discopy import messages
+from discopy.species import trees
 from discopy.utils import (
     AxiomError,
     NamedGeneric,
@@ -1506,8 +1507,6 @@ def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE
     >>> find(derivations(arities), lambda shape: shape != "leaf")
     ('ax',)
     """
-    from discopy.species import trees
-
     system, weights = trees(dict(arities), *size)
     return system.strategy("T", weights)
 

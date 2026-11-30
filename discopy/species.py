@@ -13,8 +13,8 @@ A structure is a nested value: the name of an atom, a tuple of the
 structures of the factors of a product, and the structure of the summand of
 a sum that it chose.
 
-A system is read in a rig, one rig homomorphism per reading, given where
-its atoms go, see :meth:`System.fold`:
+A system is read in a :class:`Rig`, one rig homomorphism per reading, given
+where its atoms go, see :meth:`System.fold`:
 
 * its generating function :meth:`System.value`, in the non-negative reals:
   the least fixed point at a weight for each atom, the sum of the weights of
@@ -49,6 +49,7 @@ Summary
     Sum
     Product
     System
+    Rig
 
 .. admonition:: Functions
 
@@ -58,6 +59,7 @@ Summary
         :toctree:
 
         trees
+        tilted
 """
 
 from __future__ import annotations
@@ -67,13 +69,23 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from itertools import accumulate
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
 
 CAP = 32
 """ The number of classes a structure unfolds before it is ended. """
+
+
+class Rig(NamedTuple):
+    """ A commutative rig: the sum and the product of a list. """
+    add: Callable[[list], Any]
+    multiply: Callable[[list], Any]
+
+
+REALS = Rig(math.fsum, math.prod)
+""" The rig of the generating functions, the non-negative reals. """
 
 
 class Species:
@@ -181,12 +193,10 @@ class System(dict[str, Species]):
     >>> round(trees.value({"leaf": .2, "node": 1})["T"], 6)
     0.276393
     """
-    def fold(self, term: Species, atom: Callable, ref: Callable,
-             add: Callable, multiply: Callable):
+    def fold(self, term: Species, atom: Callable, ref: Callable, rig: Rig):
         """
-        The image of a term under the rig homomorphism that sends an atom to
-        ``atom(name)`` and a reference to ``ref(name)``, the sum and the
-        product of their images being ``add`` and ``multiply`` of a list.
+        The image of a term under the homomorphism into ``rig`` that sends an
+        atom to ``atom(name)`` and a reference to ``ref(name)``.
         """
         def image(term):
             if isinstance(term, Atom):
@@ -194,16 +204,16 @@ class System(dict[str, Species]):
             if isinstance(term, Ref):
                 return ref(term.name)
             if isinstance(term, Sum):
-                return add([image(t) for t in term.terms])
-            return multiply([image(t) for t in term.terms])
+                return rig.add([image(t) for t in term.terms])
+            return rig.multiply([image(t) for t in term.terms])
         return image(term)
 
     def evaluate(self, term: Species, weights: Mapping[str, float],
                  values: Mapping[str, float]) -> float:
         """ The value of a term, its atoms and its classes at ``weights`` and
         ``values``. """
-        return self.fold(term, weights.__getitem__, values.__getitem__,
-                         math.fsum, math.prod)
+        return self.fold(
+            term, weights.__getitem__, values.__getitem__, REALS)
 
     def value(self, weights: Mapping[str, float], tol: float = 1e-12,
               steps: int = 100_000) -> dict[str, float]:
@@ -338,24 +348,32 @@ def trees(arities: Mapping[str, int], leaves: float, nodes: float,
         return system, {"leaf": 1.}
     ks = list(arities.values())
     p = leaves / (leaves + nodes)
-    target = (1 - 1 / (leaves + nodes)) / (1 - p)
-
-    def mean_arity(x):
-        shares = [x ** k for k in ks]
-        return sum(k * s for k, s in zip(ks, shares)) / sum(shares)
-
-    low, high = math.log(1 / tilt), math.log(tilt)
-    if min(ks) == max(ks):
-        low = high = 0.
-    target = min(max(target, mean_arity(math.exp(low))),
-                 mean_arity(math.exp(high)))
-    for _ in range(60):
-        middle = (low + high) / 2
-        low, high = (middle, high) if mean_arity(math.exp(middle)) < target\
-            else (low, middle)
-    x = math.exp((low + high) / 2)
+    x = tilted(ks, (1 - 1 / (leaves + nodes)) / (1 - p), tilt)
     shares = [x ** k for k in ks]
     weights = {"leaf": p * x}
     for (name, k), share in zip(arities.items(), shares):
         weights[name] = (1 - p) * share / sum(shares) * x ** (1 - k)
     return system, weights
+
+
+def tilted(arities: list[int], mean: float, tilt: float) -> float:
+    """
+    The tilt ``x`` within ``[1 / tilt, tilt]`` at which the mean of the
+    ``arities``, each weighted ``x ** k``, is ``mean``, or the nearest bound,
+    by bisection of its logarithm, the mean being increasing in ``x``.
+
+    >>> round(tilted([0, 2], mean=1., tilt=4.), 6)
+    1.0
+    """
+    def mean_arity(log_x):
+        shares = [math.exp(k * log_x) for k in arities]
+        return sum(k * s for k, s in zip(arities, shares)) / sum(shares)
+
+    low, high = -math.log(tilt), math.log(tilt)
+    if min(arities) == max(arities):
+        return 1.
+    for _ in range(60):
+        middle = (low + high) / 2
+        low, high = (middle, high) if mean_arity(middle) < mean\
+            else (low, middle)
+    return math.exp((low + high) / 2)
