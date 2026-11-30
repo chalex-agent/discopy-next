@@ -95,12 +95,12 @@ from __future__ import annotations
 import warnings
 from collections.abc import Sized
 from dataclasses import dataclass
-from inspect import Parameter, Signature, signature
+from inspect import Parameter, Signature
 from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, symmetric, monoidal, feedback, cmap, hypergraph, messages)
+    cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
     Nat)
@@ -456,10 +456,11 @@ feedback.Ty(feedback.Wire('x')), is_deterministic=False)
         other.deterministic, other.affine = self.deterministic, self.affine
         return other
 
-    def rebuild(self, **changes) -> Box:
+    def fields(self, **changes) -> dict:
         """
-        Rebuild a box with the flags declared of it, when its constructor
-        takes them, else with those it computes, e.g. from its terms.
+        The fields of a box with the flags declared of it rather than those
+        it has, which its dagger may lose, when its constructor takes them,
+        else with those it computes, e.g. from its terms.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> x = Ty('x')
@@ -469,30 +470,15 @@ feedback.Ty(feedback.Wire('x')), is_deterministic=False)
         >>> assert sample.rebuild(is_deterministic=True).is_deterministic
         >>> f = Box('f', x, x)
         >>> assert not Sum((f, )).rebuild(terms=(f, f)).is_deterministic
-        """
-        declared = {"is_deterministic": self.deterministic,
-                    "is_affine": self.affine}
-        return super().rebuild(**{
-            name: value for name, value in declared.items()
-            if name in self.serialised_attrs} | changes)
-
-    def to_tree(self) -> dict:
-        """
-        Serialise a box, with the flags it does not have.
-
         >>> from discopy.utils import dumps, loads
         >>> box = Box('condition', Ty('x'), Ty(), is_affine=False)
         >>> assert loads(dumps(box)) == box
         """
-        return {**super().to_tree(), **self.flags()}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        result = super().from_tree(tree)
-        for name in ("is_deterministic", "is_affine"):
-            if name in tree:
-                setattr(result, name.removeprefix("is_"), tree[name])
-        return result
+        declared = {"is_deterministic": self.deterministic,
+                    "is_affine": self.affine}
+        return super().fields(**{
+            name: value for name, value in declared.items()
+            if name in self.serialised_attrs} | changes)
 
 
 @Diagram.slot
@@ -728,6 +714,8 @@ class Copy(Function):
         n : The number of copies, or the function ``[0] * n`` when a
             :class:`Function` constructs it.
     """
+    serialised_attrs = ()
+
     def __init__(self, x: monoidal.Ty, n: int = 2):
         assert_isatomic(x, monoidal.Ty)
         n = len(n) if isinstance(n, Sized) else index(n)
@@ -779,19 +767,12 @@ class Copy(Function):
     def to_drawing(self):
         return super(Function, self).to_drawing()
 
-    def to_tree(self) -> dict:
-        return super(Function, self).to_tree()
-
     def __repr__(self):
         return (
             factory_name(type(self)) + f"({repr(self.dom)}, {len(self.cod)})")
 
     def __str__(self):
         return self.name
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Copy:
-        return cls(from_tree(tree['dom']), len(from_tree(tree['cod'])))
 
 
 @Diagram.slot
@@ -905,12 +886,8 @@ class Functor(symmetric.Functor):
         return result
 
 
-Box.__init__.__signature__ = Signature([
-    *list(signature(monoidal.Box.__init__).parameters.values())[:-1], *(
-        param.replace(kind=Parameter.KEYWORD_ONLY) for init in (
-            cat.Box.__init__, feedback.Box.__init__, Box.__init__)
-        for param in signature(init).parameters.values()
-        if param.default is not Parameter.empty)])
+Box.__init__.__signature__ = Signature((
+    Parameter('self', Parameter.POSITIONAL_ONLY), *cat.parameters(Box)))
 
 CMap = cmap.CMap[Diagram]
 

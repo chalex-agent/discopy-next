@@ -123,4 +123,4 @@ def test_to_tree():
         '"dom": {"factory": "monoidal.Ty", "inside": []}, '\
         '"cod": {"factory": "monoidal.Ty", "inside": '\
         '[{"factory": "monoidal.Wire", "name": "x"}]}}'
-    assert loads(raw) == a and dumps(a) == raw
+    assert loads(raw) == a and loads(dumps(a)) == a

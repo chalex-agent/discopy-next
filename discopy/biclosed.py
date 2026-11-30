@@ -547,14 +547,6 @@ class Eval(Diagram.Box):
     def __repr__(self):
         return f"{factory_name(type(self))}({self.x!r}, left={self.left!r})"
 
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)),
-                    x=self.x.to_tree(), left=self.left)
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['x']), left=tree['left'])
-
     def dagger(self) -> Coeval:
         return self.Coeval(self.x, self.left)
 
@@ -595,8 +587,6 @@ class Coeval(Diagram.Box):
     drawing_name = "lambda"
 
     __repr__ = Eval.__repr__
-    to_tree = Eval.to_tree
-    from_tree = classmethod(Eval.from_tree.__func__)
     strategy = classmethod(Eval.strategy.__func__)
 
     def __init__(self, x: Exp, left=None):
@@ -653,14 +643,6 @@ class Curry(Diagram.Box):
     def __repr__(self):
         return f"{factory_name(type(self))}({self.arg!r}, " \
             f"n={self.n}, left={self.left!r})"
-
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)), arg=self.arg.to_tree(),
-                    n=self.n, left=self.left)
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']), n=tree['n'], left=tree['left'])
 
     def __str__(self):
         return self.name
@@ -1047,11 +1029,6 @@ class Constant(TermBase):
         super().__init__(name, dom=self.ob.id(cod.dom), cod=cod, **kwargs)
         self.freevars = []
 
-    @classmethod
-    def from_tree(cls, tree):
-        kwargs = {k: tree[k] for k in ('data', 'is_dagger') if k in tree}
-        return cls(tree['name'], from_tree(tree['cod']), **kwargs)
-
     @property
     def constants(self):
         return [self]
@@ -1089,10 +1066,6 @@ class Variable(TermBase):
     def __init__(self, name: str, cod: Ty):
         super().__init__(name, dom=cod, cod=cod)
         self.freevars = [self]
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(tree['name'], from_tree(tree['cod']))
 
     def eval(self, functor=None):
         functor = functor or self.functor
@@ -1173,25 +1146,16 @@ class Application(TermBase):
         left = ", left=True" if self.left else ""
         return factory_name(type(self)) + f"({func}, {arg}{left})"
 
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)),
-                    function=self.function.to_tree(),
-                    argument=self.argument.to_tree(), left=self.left)
-
-    @staticmethod
-    def subtrees(tree):
+    @classmethod
+    def from_tree(cls, tree: dict) -> Application:
         """
-        The trees of the function and the argument of an application, read
-        from the keys ``func`` and ``args`` of a tree from before they were
+        Decode an application from its tree, which holds its function and its
+        argument as ``func`` and ``args`` when it is from before they were
         spelled out.
         """
-        return tuple(map(from_tree, (
-            tree.get('function', tree.get('func')),
-            tree.get('argument', tree.get('args')))))
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*cls.subtrees(tree), left=tree['left'])
+        spelled = {"func": "function", "args": "argument"}
+        return super().from_tree(
+            {spelled.get(key, key): value for key, value in tree.items()})
 
     def setoid(self):
         """
@@ -1268,15 +1232,6 @@ class Abstraction(TermBase):
         var, body = repr(self.var), repr(self.body)
         left = ", left=True" if self.left else ""
         return factory_name(type(self)) + f"({var}, {body}{left})"
-
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)), var=self.var.to_tree(),
-                    body=self.body.to_tree(), left=self.left)
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['var'], tree['body'])),
-                   left=tree['left'])
 
     def setoid(self):
         """

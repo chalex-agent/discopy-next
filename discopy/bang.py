@@ -423,14 +423,6 @@ class Bang(Diagram.Box):
     def __str__(self):
         return self.name
 
-    def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']))
-
     def dagger(self) -> Bang:
         """ The dagger of a bang is the bang of the dagger. """
         return type(self)(self.arg.dagger())
@@ -451,18 +443,6 @@ class Structural(Diagram.Box):
             repr(value) for value in self.__getnewargs__()
             if value is not None)
         return f"{factory_name(type(self))}({', '.join(arguments)})"
-
-    def to_tree(self):
-        return {'factory': factory_name(type(self))} | {
-            attr: value.to_tree() if isinstance(value, Ty) else value
-            for attr, value in zip(
-                self.serialised_attrs, self.__getnewargs__())}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(**{
-            attr: from_tree(value) if isinstance(value, dict) else value
-            for attr, value in tree.items() if attr != "factory"})
 
     def dagger(self):
         """

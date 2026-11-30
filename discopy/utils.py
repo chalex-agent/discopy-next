@@ -227,6 +227,58 @@ def keywords(function: Callable) -> frozenset[str] | None:
         param.POSITIONAL_OR_KEYWORD, param.KEYWORD_ONLY))
 
 
+def same(left, right) -> bool:
+    """
+    Whether two values are the same, i.e. one object or equal, and not when
+    their equality has no truth value, e.g. that of two arrays.
+
+    >>> import numpy as np
+    >>> assert same(1, 1) and not same(np.zeros(2), np.zeros(2))
+    """
+    if left is right:
+        return True
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        return False
+
+
+def field_tree(value):
+    """
+    A field of a box as a tree, see :meth:`~discopy.cat.Box.to_tree`: its
+    :code:`to_tree` when it has one, a list of those when it is a sequence
+    holding any, else the value itself.
+
+    >>> from discopy.cat import Ob
+    >>> field_tree((Ob('x'), ))
+    [{'factory': 'cat.Ob', 'name': 'x'}]
+    >>> assert field_tree([42]) == [42]
+    """
+    if hasattr(value, "to_tree") and not isinstance(value, type):
+        return value.to_tree()
+    if isinstance(value, (tuple, list)) and any(
+            hasattr(x, "to_tree") and not isinstance(x, type) for x in value):
+        return [field_tree(x) for x in value]
+    return value
+
+
+def field_value(tree):
+    """
+    The value of a tree, the inverse of :func:`field_tree`: a tree with a
+    :code:`factory` is decoded by :func:`from_tree`, a list holding one is a
+    tuple of values, and anything else is itself.
+
+    >>> from discopy.cat import Ob
+    >>> assert field_value(field_tree((Ob('x'), ))) == (Ob('x'), )
+    """
+    if isinstance(tree, dict) and "factory" in tree:
+        return from_tree(tree)
+    if isinstance(tree, list) and any(
+            isinstance(x, dict) and "factory" in x for x in tree):
+        return tuple(map(field_value, tree))
+    return tree
+
+
 def rebuild_named_generic(func, origin, values, args):
     """
     Unpickle a member of a subscripted :class:`NamedGeneric` by calling the

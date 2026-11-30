@@ -86,7 +86,7 @@ from discopy.python import finset
 from discopy.utils import (
     export,
     AxiomError, assert_isatomic, assert_iscomposable, factory_key,
-    factory_name, from_tree)
+    factory_name)
 
 
 class Layer(symmetric.Layer):
@@ -297,22 +297,6 @@ class Cofunction(Diagram.Box):
             self.dom[i:i + 1].to_drawing() for i in range(len(self.dom))])\
             >> merges
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a cofunction, see :func:`~discopy.utils.dumps`.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert loads(dumps(Cofunction(x @ y, [1, 0, 0])))\\
-        ...     == Cofunction(x @ y, [1, 0, 0])
-        """
-        return dict(factory=factory_name(type(self)),
-                    cod=self.cod.to_tree(), cofunc=list(self.cofunc.inside))
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cofunction:
-        return cls(from_tree(tree['cod']), tree['cofunc'])
-
     def dagger(self) -> Diagram:
         """
         The function of the same list, when the category is also Markov.
@@ -479,19 +463,12 @@ class Merge(Cofunction):
     def to_drawing(self):
         return super(Cofunction, self).to_drawing()
 
-    def to_tree(self) -> dict:
-        return super(Cofunction, self).to_tree()
-
     def __repr__(self):
         return (
             factory_name(type(self)) + f"({repr(self.cod)}, {len(self.dom)})")
 
     def __str__(self):
         return self.name
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Merge:
-        return cls(from_tree(tree['cod']), len(from_tree(tree['dom'])))
 
 
 @Diagram.slot

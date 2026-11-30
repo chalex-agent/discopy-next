@@ -263,13 +263,15 @@ def test_dumps_complex_gate():
         assert loads(dumps(gate)) == gate
 
 
-def test_trees_written_by_main_keep_their_bytes():
+def test_trees_written_by_main_still_load():
     """ Each line is a tree as `main` wrote it before tuples, arrays, numpy
-    scalars and sympy had nodes: it loads, and dumps back to the same bytes
-    (rel-int/discopy-next#168). """
+    scalars and sympy had nodes (rel-int/discopy-next#168): it loads, and
+    what it loads round-trips, though a box now writes the fields it is
+    rebuilt from rather than the keys `main` wrote (#763). """
     with open("test/fixtures/trees.jsonl") as file:
         for raw in file.read().splitlines():
-            assert dumps(loads(raw)) == raw
+            value = loads(raw)
+            assert loads(dumps(value)) == value
 
 
 @pytest.mark.parametrize('data', [

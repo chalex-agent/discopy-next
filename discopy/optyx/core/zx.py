@@ -310,10 +310,8 @@ class Spider(diagram.Spider, ZXBox):
     def __repr__(self):
         return str(self).replace(type(self).__name__, factory_name(type(self)))
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> "Spider":
-        return cls(
-            tree['n_legs_in'], tree['n_legs_out'], tree.get('phase'))
+    def __getnewargs__(self):
+        return self.n_legs_in, self.n_legs_out, self.phase
 
     def subs(self, *args):
         phase = cat.rsubs(self.phase, *args)

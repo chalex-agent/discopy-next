@@ -443,13 +443,15 @@ class Box(markov.Box, Network):
     >>> f
     neural.network.Box('f', Dims(Dim(2)), Dims(Dim(3), Dim(3)))
     """
-    module = vjp = None
+    vjp = None
     serialised_attrs = (*markov.Box.serialised_attrs, "vjp")
+    module = property(lambda self: self.data)
 
     def __init__(self, name: str, dom: Dims, cod: Dims,
                  module: object = None, data=None, vjp=None, **params):
-        self.module, self.vjp = data if module is None else module, vjp
-        super().__init__(name, dom, cod, data=self.module, **params)
+        self.vjp = vjp
+        super().__init__(name, dom, cod, data=data if module is None
+                         else module, **params)
 
     def __repr__(self):
         if self.is_dagger:
@@ -458,8 +460,10 @@ class Box(markov.Box, Network):
             f"{self.name!r}, {self.dom!r}, {self.cod!r})"
 
     def to_tree(self) -> dict:
+        """ The tree of the box, without its module or its vjp. """
         tree = super().to_tree()
         tree.pop('data', None)
+        tree.pop('vjp', None)
         return tree
 
     def forward(self, *tensors):
@@ -486,7 +490,7 @@ class Box(markov.Box, Network):
         try:
             self.dom.check(*tensors)
             outputs = tuplify(
-                self.module(*tensors))  # ty: ignore[call-non-callable]
+                self.module(*tensors))
             self.cod.check(*outputs)
         except AxiomError as error:
             raise AxiomError(f"{self}: {error}") from error
@@ -524,7 +528,7 @@ class Box(markov.Box, Network):
         try:
             self.dom.check(*tensors)
             outputs, vjp = tape(self.module, tensors) if self.vjp is None\
-                else (tuplify(self.module(  # ty: ignore[call-non-callable]
+                else (tuplify(self.module(
                     *tensors)), partial(self.vjp, *tensors))
             self.cod.check(*outputs)
         except AxiomError as error:

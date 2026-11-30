@@ -53,7 +53,7 @@ from discopy.matrix import Matrix
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import no_strategy
-from discopy.utils import export, AxiomError, factory, factory_name, from_tree
+from discopy.utils import export, AxiomError, factory, factory_name
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -237,21 +237,6 @@ got white inside white.
         kwargs += "" if self.data is None else f", data={self.data!r}"
         kwargs += ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.arg!r}{kwargs})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cut:
-        """
-        Decode a serialised cut from its arg and boundary.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(~Box('p'))) == ~Box('p')
-        """
-        kwargs = {
-            k: tree[k] for k in ("name", "data", "is_dagger") if k in tree}
-        arg, dom, cod = map(
-            from_tree, (tree.get('args', [tree.get('arg')])[0], tree['dom'],
-                        tree['cod']))
-        return cls(arg, dom=dom, cod=cod, **kwargs)
 
 
 @Diagram.extend
