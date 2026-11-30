@@ -348,7 +348,8 @@ class Parser:  # pylint: disable=too-many-instance-attributes
         tags, labels = (sorted(maps[key], key=maps[key].get)
                         for key in ("tag2id", "cat2id"))
         parser.classifier = ChartClassifier(tags, labels, config.hidden_size)
-        state = torch.load(path / "pytorch_model.bin", map_location="cpu")
+        state = torch.load(
+            path / "pytorch_model.bin", map_location="cpu", weights_only=True)
         parser.encoder.model.load_state_dict({
             key[len("bert."):]: value for key, value in state.items()
             if key.startswith("bert.")})
