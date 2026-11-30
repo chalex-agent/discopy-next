@@ -2425,14 +2425,20 @@ class Box(Channel):
     >>> assert f.kraus == Channel("f", dom=qubit, cod=bit @ qmode).kraus
     >>> assert Diagram.box_factory("g", qubit, qubit).bubble().args == (
     ...     Box("g", qubit, qubit), )
-    >>> assert eval(repr(f), {"optyx": __import__("discopy").optyx}) == f
+    >>> context = {"optyx": __import__("discopy").optyx}
+    >>> h = Box("h", qubit, qubit, env=diagram.mode)
+    >>> for box in (f, f.bubble(name="g"), h):
+    ...     assert eval(repr(box), context) == box
     """
     def __init__(self, name, dom, cod, **params):
         super().__init__(name, dom=dom, cod=cod, **params)
 
     def __repr__(self):
+        env = f", env={self.env!r}" if self.env else ""
+        args = f", args={self.args!r}" if self.args else ""
+        method = "" if self.method == "bubble" else f", method={self.method!r}"
         return factory_name(type(self))\
-            + f"({self.name!r}, {self.dom!r}, {self.cod!r})"
+            + f"({self.name!r}, {self.dom!r}, {self.cod!r}{env}{args}{method})"
 
     @classmethod
     # pylint: disable-next=arguments-differ  # a terminal strategy
