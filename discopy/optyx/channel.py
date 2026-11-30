@@ -2475,7 +2475,8 @@ class Box(Channel):
             photonic.BBS(.25), photonic.MZI(.25, .5), photonic.Phase(.25),
             photonic.Create(1), photonic.Select(1), photonic.DualRail(1),
             photonic.PhotonLoss(.5), photonic.NumberResolvingMeasurement(1),
-            photonic.PhotonThresholdMeasurement(), photonic.Swap(1, 2),
+            photonic.PhotonThresholdMeasurement(),
+            photonic.Swap(1, 2),  # ty: ignore[invalid-argument-type]
             classical.Not(), classical.Xor(), classical.Add(2),
             classical.BinaryMatrix([[1, 0], [1, 1]]),
             Measure(qmode), Encode(mode), Discard(qubit), Scalar(2))
