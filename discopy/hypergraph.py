@@ -1956,7 +1956,7 @@ class Hypergraph[category](
             tuple(map(from_tree, tree['boxes'])), wires,
             tuple(map(from_tree, tree['spider_types'])),
             tuple(tree['offsets']) if 'offsets' in tree else None,
-            tree.get('phases', None))
+            tree.get('phases'))
 
     def __str__(self):
         return str(self.to_diagram())
