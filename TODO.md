@@ -9,6 +9,6 @@
 > Follow toumix/desire's AGENTS.md and OPERATIONS.md (merging: an agent merges our PR on the next repo once main's required checks and an approving review pass with no open threads). Write the WORK notes in toumix/memory and comment on the day PR. Do the work yourself, no child threads. Reply to this thread when it's merged or blocked.
 
 - [x] `compact.Ty` a `closed.symmetric.Ty`, `frobenius.Ty` a `closed.markov.Ty`
-- [WIP] @T-ff6d88dc-2026-11-30 09:26 regression test for both isinstance checks
+- [x] regression test for both isinstance checks
 - [WIP] @T-ff6d88dc-2026-11-30 09:26 changelog fragment
 - [WIP] @T-ff6d88dc-2026-11-30 09:37 say in the PR how it meets #679
