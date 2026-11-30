@@ -7,7 +7,7 @@ please reorganize the content/joseph/boltzmann directory such that the method th
 - [ ] File: `CMap[compact.Diagram].cmap_roundtrip` fails on `CMap.from_box(Box('f', a, a, z=1))`: a box with a winding decodes to `f.r`, which reads back as the rotation of `f`, another map
 - [ ] File: `Matrix[int].str_transparency` fails above 1,000 entries, whose string numpy elides
 - [ ] Discuss: no sampler of derivations draws `!L*` in `bang.Diagram` or a curry box in `Hypergraph[closed.Diagram]` and `Hypergraph[lambek.abstract.Diagram]`, so their 8 broken dagger laws are never caught: declare these boxes as rules or generators
-- [ ] Design review answered "yes to all": trust is "find once, replay forever", the example database with the nightly `explore` budget discovering what `pr` misses
+- [x] Design review answered "yes to all": trust is "find once, replay forever", the example database with the nightly `explore` budget discovering what `pr` misses
 - [ ] Per-class rule weights (never per law), e.g. to lift copies and merges in `map_agreement`
 - [ ] Keep coercing a conclusion that misses its goal with a generator on each side
 - [ ] Draw the wirings as a second species instead of discopy's `quotient_strategy`
