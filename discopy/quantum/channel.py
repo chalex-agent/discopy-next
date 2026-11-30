@@ -98,6 +98,16 @@ class CQ:
 
         return st.sampled_from((C(Dim(2)), Q(Dim(2))))
 
+    @property
+    def is_atomic(self) -> bool:
+        """
+        Whether the type is one wire, either classical or quantum.
+
+        >>> assert C(Dim(2)).is_atomic and Q(Dim(3)).is_atomic
+        >>> assert not CQ().is_atomic and not CQ(Dim(2), Dim(2)).is_atomic
+        """
+        return len(self.classical) + len(self.quantum) == 1
+
     def to_dim(self) -> Dim:
         """
         The underlying dimension of the system, i.e. the classical dimension
@@ -413,7 +423,8 @@ class Channel(Tensor):
 for law in (
         "merge_associativity", "merge_commutativity", "merge_unitality",
         "merge_coherence", "copy_counitality", "copy_coassociativity",
-        "copy_cocommutativity", "discard_coherence", "copy_coherence"):
+        "copy_cocommutativity", "discard_coherence", "copy_coherence",
+        "multiplication", "comultiplication"):
     setattr(Channel, law, getattr(Tensor, law).failing(messages.CQ_CHANNEL))
 
 
