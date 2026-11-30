@@ -2227,6 +2227,11 @@ class SymmetricCategory[
         The permutation of ``N`` objects, an admissible rule: every
         symmetric category derives it from :meth:`swap`, see
         :meth:`permutation`, and a free one writes it as a box of its own.
+
+        >>> from discopy.symmetric import Diagram, Permutation, Ty
+        >>> x, y = Ty('x'), Ty('y')
+        >>> perm = Diagram.permuting([1, 0], (x, y))
+        >>> assert perm == Permutation(x @ y, [1, 0]) == Diagram.swap(x, y)
         """
         return cls.permutation(xs, doms)
 
