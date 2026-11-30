@@ -232,7 +232,8 @@ from cotengra import (
 )
 import numpy as np
 from discopy import tensor
-from discopy import monoidal, symmetric, frobenius, hypergraph
+from discopy import monoidal, symmetric, frobenius, hypergraph, messages
+from discopy.abc import DelayCategory, FeedbackCategory
 from discopy.cat import factory
 from discopy.python import finset
 from discopy.utils import export, AxiomError, factory_name
@@ -265,11 +266,14 @@ class Ob(frobenius.Wire):
     @property
     def single(self):
         """Maps :code:`qubit` to :code:`diagram.bit`
-        and :code:`qmode` to :code:`diagram.mode`, keeping the delay.
+        and :code:`qmode` to :code:`diagram.mode`, keeping the delay, and
+        any other object, which is classical, to itself.
 
         >>> assert qmode.delay().single() == diagram.Ty("mode").delay()
+        >>> assert Ty("x").single() == diagram.Ty("x")
         """
-        return diagram.Ty(self.classical[self.name]).delay(self.time_step)
+        return diagram.Ty(self.classical.get(self.name, self.name)).delay(
+            self.time_step)
 
     @property
     def double(self):
@@ -366,6 +370,19 @@ class Ty(frobenius.Ty):
 
     Atom = Ob
 
+    @classmethod
+    def generator_strategy(cls, *, dom=None, cod=None):
+        """
+        Generate a bit, a mode, a qubit or a qmode.
+
+        >>> from hypothesis import find
+        >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
+        """
+        # pylint: disable=unused-argument  # a channel type has one colour
+        from hypothesis import strategies as st
+
+        return st.sampled_from(("bit", "mode", "qubit", "qmode")).map(cls)
+
     def single(self):
         """Returns the diagram.Ty obtained by mapping
         :code:`qubit` to :code:`bit` and :code:`qmode` to :code:`mode`"""
@@ -426,6 +443,12 @@ class Diagram(frobenius.Diagram):
     ob = Ty
     grad = tensor.Diagram.grad
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
+
+    waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
+    feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.OPTYX_FEEDBACK)
+    delaying = DelayCategory.delaying.failing(messages.OPTYX_DELAY)
+
     boundary = diagram.Diagram.boundary
     unroll = diagram.Diagram.unroll
     one_step = diagram.Diagram.one_step
@@ -1692,7 +1715,12 @@ class Diagram(frobenius.Diagram):
 
 class Channel(Diagram, frobenius.Box):
     """
-    Channel initialised by its Kraus map.
+    Channel initialised by its Kraus map, a free box of the same name when
+    none is given.
+
+    >>> f = Channel("f", dom=qubit, cod=bit @ qmode)
+    >>> assert f.kraus == diagram.Box(
+    ...     "f", diagram.bit, diagram.bit @ diagram.mode)
     """
 
     serialised_attrs = (
@@ -1701,10 +1729,13 @@ class Channel(Diagram, frobenius.Box):
     def __init__(
             self,
             name,
-            kraus,
+            kraus=None,
             dom=None,
             cod=None,
-            env=diagram.Ty()):
+            env=diagram.Ty(),
+            **params):
+        if kraus is None:
+            kraus = diagram.Box(name, dom.single(), cod.single() @ env)
         assert isinstance(kraus, diagram.Diagram)
         if dom is None:
             dom = Ty.from_optyx(kraus.dom)
@@ -1714,7 +1745,7 @@ class Channel(Diagram, frobenius.Box):
         assert kraus.cod == cod.single() @ env
         self.kraus = kraus
         self.env = env
-        super().__init__(name, dom, cod)
+        super().__init__(name, dom, cod, **params)
 
     semantic_attrs: tuple[str, ...] = ("kraus", )
     """
@@ -2361,8 +2392,93 @@ class Functor(frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph):  # pragma: no cover
+class Hypergraph(hypergraph.Hypergraph):
+    """ A hypergraph of channels, whose functor is that of channels. """
     functor = Functor
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        Channel diagrams only, the category this hypergraph encodes.
+
+        >>> assert Hypergraph.checked_params() == (Diagram, )
+        """
+        return (Diagram, )
+
+
+@Diagram.extend
+class Box(Channel):
+    """
+    A free channel, its Kraus map a free box of the same name, built as the
+    boxes of any category are, so that generic code, e.g. a bubble or an
+    e-graph, can build one with :attr:`Diagram.Box`.
+
+    >>> f = Box("f", qubit, bit @ qmode)
+    >>> assert f.kraus == Channel("f", dom=qubit, cod=bit @ qmode).kraus
+    >>> assert Diagram.Box("g", qubit, qubit).bubble().args == (
+    ...     Box("g", qubit, qubit), )
+    >>> context = {"optyx": __import__("discopy").optyx}
+    >>> h = Box("h", qubit, qubit, env=diagram.mode)
+    >>> for box in (f, f.bubble(name="g"), h):
+    ...     assert eval(repr(box), context) == box
+    """
+    def __init__(self, name, dom, cod, **params):
+        super().__init__(name, dom=dom, cod=cod, **params)
+
+    def __repr__(self):
+        env = f", env={self.env!r}" if self.env else ""
+        args = f", args={self.args!r}" if self.args else ""
+        method = "" if self.method == "bubble" else f", method={self.method!r}"
+        return factory_name(type(self))\
+            + f"({self.name!r}, {self.dom!r}, {self.cod!r}{env}{args}{method})"
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None):
+        """
+        Generate the boxes of a channel diagram: one of the channels of
+        :mod:`~discopy.optyx.qubits`, :mod:`~discopy.optyx.photonic` and
+        :mod:`~discopy.optyx.classical` that has the boundary asked for, or
+        a free channel named by an identifier.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`Ty` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> from discopy.optyx.photonic import BBS
+        >>> assert find(Box.strategy(dom=qmode @ qmode),
+        ...             lambda box: isinstance(box, BBS)) == BBS(.25)
+        """
+        from hypothesis import strategies as st
+
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.optyx import classical, photonic, qubits
+
+        types = Ty.strategy() if types is None else types
+        sample = (
+            qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.H(),
+            qubits.Ket(0), qubits.Bra(1), qubits.BitFlipError(.25),
+            qubits.Measure(1), qubits.Encode(1), qubits.Discard(1),
+            photonic.BBS(.25), photonic.MZI(.25, .5), photonic.Phase(.25),
+            photonic.Create(1), photonic.Select(1), photonic.DualRail(1),
+            photonic.PhotonLoss(.5), photonic.NumberResolvingMeasurement(1),
+            photonic.PhotonThresholdMeasurement(),
+            photonic.Swap(1, 2),  # ty: ignore[invalid-argument-type]
+            classical.Not(), classical.Xor(), classical.Add(2),
+            classical.BinaryMatrix([[1, 0], [1, 1]]),
+            Measure(qmode), Encode(mode), Discard(qubit), Scalar(2))
+        gates = [box for box in sample
+                 if dom in (None, box.dom) and cod in (None, box.cod)]
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        boxes = st.tuples(st.uuids(), doms, cods).map(
+            lambda args: cls(f"f_{args[0].hex}", dom=args[1], cod=args[2]))
+        return st.one_of(st.sampled_from(gates), boxes) if gates else boxes
 
 
 Id = Diagram.id
@@ -2374,7 +2490,27 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-Diagram.Box = frobenius.Box
+for reason, laws in (
+        (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
+        (messages.OPTYX_DELAY, (
+            "delay_unit", "delay_composition", "spider_delay")),
+        (messages.CHANNEL_TREE, ("serialisation", "str_transparency")),
+        (messages.CHANNEL_DAGGER, (
+            "dagger_involution", "dagger_contravariance",
+            "dagger_monoidality", "dagger_involution_traced",
+            "dagger_contravariance_traced", "dagger_monoidality_symmetric",
+            "dagger_involution_rigid", "dagger_contravariance_rigid",
+            "rotate_contravariance_rigid", "adjunction_rigid"))):
+    for law in laws:
+        setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
+for reason, laws in (
+        (messages.CHANNEL_TREE, ("serialisation", )),
+        (messages.CHANNEL_DAGGER, (
+            "dagger_involution", "dagger_contravariance",
+            "dagger_monoidality"))):
+    for law in laws:
+        setattr(Hypergraph, law, getattr(
+            hypergraph.Hypergraph, law).failing(reason))
 
 
 export(__name__)

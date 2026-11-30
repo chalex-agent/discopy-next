@@ -94,6 +94,16 @@ class Diagram(tensor.Diagram[complex]):
     Permutation: ClassVar[type["tensor.Permutation"]]
     ob = Nat
 
+    strategy = classmethod(frobenius.Diagram.strategy.__func__)
+    """
+    The strategy of a free hypergraph category, see
+    :meth:`~discopy.symmetric.Diagram.strategy`, with spiders, :data:`H`
+    and scalars as boxes, see :meth:`Box.strategy`.
+    """
+
+    drawing_dagger_involution = frobenius.Diagram.drawing_dagger_involution\
+        .failing(messages.SELF_ADJOINT_DRAWING)
+
     @classmethod
     def dim(cls, typ: Nat) -> Dim:
         """ The wires of a ZX diagram are qubits, i.e. ``Dim(2)`` each. """
@@ -385,6 +395,40 @@ class Box(tensor.Box[complex], Diagram):
     """
     def dagger(self):
         return self if self.is_dagger is None else super().dagger()
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None):
+        """
+        Generate the generators of ZX diagrams: a :class:`Z`, :class:`X` or
+        :class:`Y` spider with a phase in :attr:`Hypergraph.phases_drawn`,
+        and :data:`H` or a scalar when the boundary is that of one.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`~discopy.rigid.Nat` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> assert find(Box.strategy(dom=Nat(1), cod=Nat(1)),
+        ...             lambda box: box.name == "H") == H
+        """
+        from hypothesis import strategies as st
+
+        types = Nat.strategy() if types is None else types
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        spiders = st.builds(
+            lambda spider, x, y, phase: spider(len(x), len(y), phase),
+            st.sampled_from((Z, X, Y)), doms, cods,
+            st.sampled_from(Hypergraph.phases_drawn))
+        others = [box for box in (H, scalar(2), scalar(.5j))
+                  if dom in (None, box.dom) and cod in (None, box.cod)]
+        return st.one_of(spiders, st.sampled_from(others)) if others\
+            else spiders
 
 
 @Diagram.extend

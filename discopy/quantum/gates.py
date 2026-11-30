@@ -1336,6 +1336,17 @@ GATES = {
     'CU1': CU1,
 }
 
+SAMPLE = (
+    H, S, T, X, Y, Z, SWAP, CX, CZ, CCX, Controlled(H, distance=-2),
+    Rx(0.25), Ry(0.5), Rz(0.25), U1(0.5), CRz(0.25), CRx(0.5), CU1(0.25),
+    Ket(0), Ket(1, 0), Bra(1), Bits(0, 1), Measure(),
+    Measure(override_bits=True), Encode(), Discard(), MixedState(), Copy(),
+    Match(), Digits(1, dim=3),
+    sqrt(2), scalar(0.5j), scalar(2, is_mixed=True))
+"""
+The gates :meth:`~discopy.quantum.circuit.Box.strategy` samples, one or a
+few of each kind.
+"""
 
 for attr, gate in GATES.items():
     def closure(attr=attr, gate=gate):
