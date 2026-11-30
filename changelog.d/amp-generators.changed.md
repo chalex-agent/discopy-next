@@ -13,6 +13,9 @@ rebuilds, prints and serialises as any other, and its tree changes accordingly.
 `feedback.structural_boxes` is gone with the `Wait`, `Feedback`, `Feedforward`
 and `Trace` factories. The class attribute `factory` that the `@factory`
 decorator sets is now spelled `ar`, as it already was too, freeing the name for
-`@Diagram.factory`. Reading or assigning an old `*_factory` still works, with a
-`DeprecationWarning`
+`@Diagram.factory`. The objects `ob` of a diagram category and the `Atom`
+of a type are factories too, so that a level whose type adds nothing writes
+none, and a class assigned in a level's body to the name of a factory it
+inherits extends it rather than hiding it from the levels below. Reading or
+assigning an old `*_factory` still works, with a `DeprecationWarning`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

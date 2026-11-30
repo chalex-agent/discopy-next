@@ -54,7 +54,8 @@ from __future__ import annotations
 from discopy import monoidal, cmap, hypergraph, messages
 from discopy.abc import SpacialCategory
 from discopy.cat import factory, kappa_calculus
-from discopy.monoidal import Ty
+# pylint: disable-next=unused-import
+from discopy.monoidal import Ty  # noqa: F401
 from discopy.utils import export
 
 
@@ -68,7 +69,6 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     scalar_sliding = SpacialCategory.scalar_sliding.failing(
         messages.FREE_SCALAR)
 

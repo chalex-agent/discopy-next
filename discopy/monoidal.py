@@ -566,7 +566,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     >>> assert t.name == "Ty" and str(t) == "x @ y @ z"
     """
     ob = Colour
-    Atom = Wire
+    Atom = Factory(Wire)
     Box = classproperty(lambda cls: cls.Atom)
     """
     The generators of a type as a free category, i.e. its wires, a
@@ -1457,7 +1457,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
     draw_left_to_right: ClassVar[bool] = False
-    ob = Ty
+    ob = Factory(Ty)
     Layer = Factory(Layer)
 
     def __setstate__(self, state):

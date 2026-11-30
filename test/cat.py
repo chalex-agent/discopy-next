@@ -806,7 +806,10 @@ def example(cls, value):
     owner = next(c for c in cls.__mro__ if "__init__" in vars(c))
     base = next(c for c in cls.__mro__ if factory_name(c) in templates)
     assert issubclass(base, owner), f"{owner} needs an example"
-    ob = sys.modules[cls.__module__].Ty\
+    ob = next(
+        level.ob for level in vars(sys.modules[cls.__module__]).values()
+        if isinstance(level, type) and vars(level).get("ar") is level
+        and getattr(level, "Layer", None) is cls)\
         if issubclass(cls, monoidal.Layer) else cls.ob
     x, y = (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Diagram)\
         else (Dims(2), Dims(3)) if ob is Dims\
@@ -892,7 +895,7 @@ BROKEN = {
     "subs": {},
     "tree": {
         "lambek.categorial.TypeRaising": "its tree drops its cod",
-        "neural.network.{Box,Sum,Feedback,Feedforward,Trace}":
+        "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",

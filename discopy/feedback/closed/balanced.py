@@ -74,7 +74,6 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
 
 

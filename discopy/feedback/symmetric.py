@@ -74,7 +74,6 @@ class Diagram(
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Layer = Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)

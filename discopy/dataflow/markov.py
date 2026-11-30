@@ -136,7 +136,6 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     stream_factory = stream.Stream[MarkovDiagram]
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (

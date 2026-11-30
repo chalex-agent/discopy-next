@@ -1294,7 +1294,7 @@ class Factory[**P, T](Declaration[P, T]):
         return self
 
     def __get__(self, instance, owner: type) -> type[T]:
-        level = getattr(owner, "ar", owner)
+        level = owner if owner in self.cache else getattr(owner, "ar", owner)
         if level not in self.cache:
             self.cache[level] = self.resolve(level)
         return self.cache[level]
@@ -1393,8 +1393,11 @@ class Factory[**P, T](Declaration[P, T]):
             and extension.__doc__ else
             f"A {references} in a "
             f":class:`~{level.__module__}.{level.__name__}`."}
-        return types.new_class(
+        built = types.new_class(
             name, bases, exec_body=lambda body: body.update(namespace))
+        if is_level(self.function):
+            built.ar = built
+        return built
 
 
 @dataclass(repr=False)
@@ -1511,6 +1514,27 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         """
         raise NotImplementedError(
             f"No strategy implemented for {factory_name(cls)}.")
+
+    def __init_subclass__(cls, **kwargs):
+        """
+        A class assigned in the body of a subclass to the name of a
+        :class:`Factory` it inherits, and subclassing the root of it, e.g.
+        ``ob = Ty`` in a diagram category, is that factory at the subclass
+        rather than an attribute hiding it, so that the levels below build
+        theirs from it, as :meth:`extend` does.
+
+        >>> from discopy import rigid, pivotal
+        >>> assert "ob" not in vars(rigid.Diagram)
+        >>> assert rigid.Diagram.ob is rigid.Ty
+        >>> assert issubclass(pivotal.Diagram.ob, rigid.Ty)
+        """
+        super().__init_subclass__(**kwargs)
+        for name, factory in factories(cls).items():
+            value = vars(cls).get(name)
+            if isinstance(value, type) and factory.category is not cls\
+                    and issubclass(value, factory.function):
+                factory.cache[cls] = value
+                delattr(cls, name)
 
     @classmethod
     def declared[D: Declaration](cls, kind: type[D]) -> dict[str, D]:

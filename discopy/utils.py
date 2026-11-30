@@ -519,13 +519,45 @@ def deprecated_alias(module_name: str, aliases: dict[str, str]):
     return __getattr__
 
 
+def built(module_name: str) -> Iterator[type]:
+    """
+    The classes that the levels a module defines build for their factories,
+    those of a level they build included, e.g. the type of a level and its
+    wire, see :class:`~discopy.testable.Factory`.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import markov
+    >>> assert markov.Diagram.Swap in list(built("discopy.markov"))
+    """
+    from discopy.testable import factories
+    module = sys.modules[module_name]
+    queue = [level for level in list(vars(module).values())
+             if is_level(level) and level.__module__ == module_name]
+    seen = set(queue)
+    while queue:
+        level = queue.pop(0)
+        for name, factory in factories(level).items():
+            value = getattr(level, name)
+            if not isinstance(value, type):
+                value = factory.__get__(None, level)
+            if not isinstance(value, type) or value.__module__ != module_name:
+                continue
+            yield value
+            if is_level(value) and value not in seen:
+                seen.add(value)
+                queue.append(value)
+
+
 def export(module_name: str) -> None:
     """
-    Bind in a module, under its own name, the class each level the module
-    defines builds for each of its factories, e.g. ``markov.Swap`` for
-    ``markov.Diagram.Swap``, see :class:`~discopy.testable.Factory`, unless the
-    module binds that name already. A module defining levels calls it once,
-    last, so that its doctests, a star import and the code it runs find
+    Bind in a module, under its own name, each class the module builds, see
+    :func:`built`, e.g. ``markov.Swap`` for ``markov.Diagram.Swap``, unless
+    the module binds that name already. A module defining levels calls it
+    once, last, so that its doctests, a star import and the code it runs find
     each class by name, as :mod:`pickle` and :func:`from_tree` do through
     :func:`exports`.
 
@@ -537,34 +569,23 @@ def export(module_name: str) -> None:
     >>> from discopy import symmetric
     >>> assert vars(symmetric)["Swap"] is symmetric.Diagram.Swap
     """
-    from discopy.testable import factories
     module = sys.modules[module_name]
-    for level in list(vars(module).values()):
-        if not isinstance(level, type)\
-                or not is_level(level)\
-                or level.__module__ != module_name:
-            continue
-        for name, factory in factories(level).items():
-            value = getattr(level, name)
-            if not isinstance(value, type):
-                value = factory.__get__(None, level)
-            if name not in vars(module) and isinstance(value, type)\
-                    and value.__name__ == name\
-                    and value.__module__ == module_name:
-                setattr(module, name, value)
+    for value in built(module_name):
+        if value.__name__ not in vars(module):
+            setattr(module, value.__name__, value)
 
 
 def exports(module_name: str) -> Callable[[str], type]:
     """
     The module-level ``__getattr__`` of a module defining levels of the
-    hierarchy, i.e. classes decorated with :func:`factory`, that finds the
-    class each level builds for a factory named after it, e.g. ``markov.Swap``
-    for ``markov.Diagram.Swap``, see :class:`~discopy.testable.Factory`, even
-    when the level shadows the factory with a behaviour, e.g. ``pivotal.Trace``
-    for the trace of a pivotal diagram, made of cups and caps. A module
-    writes none of them out, and :mod:`pickle` and :func:`from_tree` find
-    each one where its :func:`factory_name` says. :func:`factory` installs
-    it, and :func:`deprecated_alias` falls back to it.
+    hierarchy, i.e. classes decorated with :func:`factory`, that finds a
+    class the module builds by its name, see :func:`built`, e.g.
+    ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
+    the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
+    pivotal diagram, made of cups and caps. A module writes none of them
+    out, and :mod:`pickle` and :func:`from_tree` find each one where its
+    :func:`factory_name` says. :func:`factory` installs it, and
+    :func:`deprecated_alias` falls back to it.
 
     Parameters:
         module_name : The ``__name__`` of the module.
@@ -576,18 +597,9 @@ def exports(module_name: str) -> Callable[[str], type]:
     >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
     """
     def __getattr__(name):
-        from discopy.testable import factories
-        module = sys.modules[module_name]
-        for level in list(vars(module).values()):
-            if isinstance(level, type)\
-                    and is_level(level)\
-                    and level.__module__ == module_name:
-                value = getattr(level, name, None)
-                if not isinstance(value, type) and name in factories(level):
-                    value = factories(level)[name].__get__(None, level)
-                if isinstance(value, type) and value.__name__ == name\
-                        and value.__module__ == module_name:
-                    return value
+        for value in built(module_name):
+            if value.__name__ == name:
+                return value
         raise AttributeError(
             f"module {module_name!r} has no attribute {name!r}")
     return __getattr__

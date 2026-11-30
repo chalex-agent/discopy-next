@@ -81,7 +81,6 @@ class Diagram(markov.Diagram, swaps.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Layer = Layer
     TermBase = swaps.Diagram.TermBase
 

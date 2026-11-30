@@ -64,7 +64,6 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Layer = Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
 
