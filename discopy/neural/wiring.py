@@ -386,12 +386,15 @@ class Span(NamedTuple):
     def check(self) -> Span:
         """
         The span itself, once checked: every axis one of the message's,
-        no argument reading an axis twice, :attr:`keep` increasing.
+        no argument reading an axis twice, :attr:`keep` increasing, and
+        every axis read by some argument, so that a transform knows its
+        size.
 
         Raises:
             ValueError : If an axis is not one of the message's, an
-                         argument repeats an axis, or :attr:`keep` is not
-                         increasing and distinct.
+                         argument repeats an axis, :attr:`keep` is not
+                         increasing and distinct, or no argument reads an
+                         axis.
 
         Example
         -------
@@ -408,6 +411,9 @@ class Span(NamedTuple):
                 raise ValueError(f"argument {along} reads an axis twice")
         if list(self.keep) != sorted(set(self.keep)):
             raise ValueError(f"keep is not increasing: {self.keep}")
+        unread = set(range(self.arity)).difference(*self.arguments)
+        if unread:
+            raise ValueError(f"no argument reads axis {min(unread)}")
         return self
 
     def tables(self, n: int) -> tuple[tuple[tuple[int, ...], ...],

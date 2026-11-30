@@ -174,4 +174,6 @@ def test_spans():
         Span(2, ((0, ), ), (1, 0)).tables(2)
     with raises(ValueError, match="reads an axis twice"):
         Span(2, ((1, 1), ), (1, )).check()
+    with raises(ValueError, match="no argument reads axis 1"):
+        Span(2, ((0, ), ), (0, )).check()
     assert edges().ranks == (0, 1, 1, 2)
