@@ -10,7 +10,7 @@ please reorganize the content/joseph/boltzmann directory such that the method th
 - [x] Design review answered "yes to all": trust is "find once, replay forever", the example database with the nightly `explore` budget discovering what `pr` misses
 - [x] Per-class rule weights (never per law), e.g. to lift copies and merges in `map_agreement`
 - [x] Keep coercing a conclusion that misses its goal with a generator on each side
-- [ ] Draw the wirings as a second species instead of discopy's `quotient_strategy`
+- [x] Draw the wirings as a second species instead of discopy's `quotient_strategy`
 - [ ] Draw the base terms of the 41 constructions (lens, para, op, Kleisli, ...) from skeletons
 - [x] Move the skeleton sampler into `discopy.testable`, needing only the `Provider` hook and `generator_strategy(dom, cod)`, with its closed form and no dependency on the wiki's `boltzmann`
 - [ ] Cap the size of drawn objects, e.g. the dimensions of a `Matrix`
