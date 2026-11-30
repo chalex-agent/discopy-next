@@ -300,18 +300,23 @@ class Parser:  # pylint: disable=too-many-instance-attributes
 
     @classmethod
     def from_pretrained(  # pylint: disable=too-many-locals
-            cls, directory, device: str = "cpu", **params) -> Parser:
+            cls,
+            directory: str | Path = "rel-int/bobcat-rebank-deberta-v3-large",
+            device: str = "cpu", **params) -> Parser:
         """
-        A parser from the directory of a model, e.g. a download of
-        `rel-int/bobcat-rebank-deberta-v3-large
+        A parser from a model on the Hugging Face Hub or in a directory, by
+        default `rel-int/bobcat-rebank-deberta-v3-large
         <https://huggingface.co/rel-int/bobcat-rebank-deberta-v3-large>`_:
         its ``native_grammar.json``, ``label_maps.json``,
         ``rebank_pipeline_config.json``, the configuration and the tokenizer
         of its encoder and its weights ``pytorch_model.bin``. It needs
-        ``transformers``.
+        ``transformers``. A Hub id is downloaded once, 1.75 GB for the
+        default, by :func:`huggingface_hub.snapshot_download` into the
+        Hugging Face cache, which ``transformers`` installs.
 
         Parameters:
-            directory : The directory, a string or a path.
+            directory : An existing directory, a string or a path, else the
+                id of a model on the Hub.
             device : Where the model runs.
             params : The parameters of :class:`Parser`, by default those of
                 the model's pipeline.
@@ -321,6 +326,10 @@ class Parser:  # pylint: disable=too-many-instance-attributes
             AutoConfig, AutoModel, AutoTokenizer)
 
         path = Path(directory)
+        if not path.is_dir():
+            from huggingface_hub import (  # pylint: disable=import-error
+                snapshot_download)
+            path = Path(snapshot_download(str(directory)))
         pipeline = json.loads(
             (path / "rebank_pipeline_config.json").read_text())
         maps = json.loads((path / "label_maps.json").read_text())
