@@ -159,12 +159,24 @@ class Law(torch.nn.Module):
     ...
     ValueError: Expected terms with one domain and codomain, got \
 Dims(Dim(2)) -> Dims(Dim(3)), Dims(Dim(2)) -> Dims(Dim(2)).
+
+    Nor is one term, nor terms with no outputs to compare:
+
+    >>> Law(cat.Equation(Network.id(x)))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected two terms or more with a codomain, got 1 to \
+Dims(Dim(2)).
     """
     def __init__(self, equation: cat.Equation, functor=None,
                  distance=torch.nn.functional.l1_loss):
         super().__init__()
         terms = [term if functor is None else functor(term)
                  for term in equation.terms]
+        if len(terms) < 2 or not terms[0].cod:
+            raise ValueError(
+                "Expected two terms or more with a codomain, got "
+                f"{len(terms)} to {terms[0].cod if terms else None}.")
         if any((term.dom, term.cod) != (terms[0].dom, terms[0].cod)
                for term in terms):
             raise ValueError(
