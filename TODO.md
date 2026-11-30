@@ -10,4 +10,4 @@
 - [x] Enrol the optyx diagrams
 - [x] File and declare failing each law a counterexample breaks
 - [ ] Measure the coverage after, report it on the PR
-- [ ] Changelog fragment, docs, checks
+- [x] Changelog fragment, docs, checks
