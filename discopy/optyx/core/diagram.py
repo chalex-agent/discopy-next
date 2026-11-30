@@ -756,6 +756,7 @@ def array_backend(array) -> str:
                 type(array).__module__.split(".")[0], "numpy")
 
 
+@Diagram.extend
 class Box(frobenius.Box, Diagram):
     """A box in an optyx diagram.
 
@@ -1813,7 +1814,7 @@ mode = Mode(1)
 Diagram.ob = Ty
 Id = Diagram.id
 
-Diagram.Box, Diagram.DualRail = frobenius.Box, compact.DualRail
+Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),

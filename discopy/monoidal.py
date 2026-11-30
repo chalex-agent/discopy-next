@@ -1487,7 +1487,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         """
         The structural boxes of the free category, i.e. the box classes
         among its factories that draw themselves with a ``strategy`` of
-        their own rather than that of its :attr:`Box`, e.g.
+        their own rather than that of its :attr:`Box` or of a base of it,
+        e.g.
         :class:`~discopy.braided.Braid` for
         :attr:`Diagram.Braid <discopy.braided.Diagram.Braid>`. A box class of
         another category, e.g. the braid a symmetric diagram inherits from
@@ -1508,11 +1509,13 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             for base in reversed(cls.__mro__)
             for name, value in vars(base).items()
             if name[:1].isupper() and isinstance(value, (type, Factory))}
-        free = cls.Box.strategy.__func__
+        free = {
+            vars(base)["strategy"].__func__ for base in cls.Box.__mro__
+            if isinstance(vars(base).get("strategy"), classmethod)}
         return tuple(dict.fromkeys(
             factory for factory in map(partial(getattr, cls), names)
             if isinstance(factory, type) and issubclass(factory, cls)
-            and factory.strategy.__func__ is not free))
+            and factory.strategy.__func__ not in free))
 
     @axiom
     def generation(cls, box: Generated[Self]) -> AbstractEquation[Self]:

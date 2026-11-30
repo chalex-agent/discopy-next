@@ -234,7 +234,7 @@ import numpy as np
 from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
 from discopy.abc import DelayCategory, FeedbackCategory
-from discopy.cat import factory
+from discopy.cat import Structural, factory
 from discopy.python import finset
 from discopy.utils import export, AxiomError, factory_name
 from discopy.optyx.core import diagram, control, path, zw
@@ -1725,6 +1725,7 @@ class Channel(Diagram, frobenius.Box):
 
     serialised_attrs = (
         "name", "kraus", "dom", "cod", "env", "is_dagger", "time_step")
+    env = diagram.Ty()
 
     def __init__(
             self,
@@ -1761,12 +1762,15 @@ class Channel(Diagram, frobenius.Box):
         Two channels are equal when they agree as boxes and on each of their
         :attr:`semantic_attrs`: what a channel computes is in none of
         :code:`name`, :code:`dom`, :code:`cod` or :code:`data` otherwise, so
-        e.g. a conjugated gate equalled the gate it conjugates.
+        e.g. a conjugated gate equalled the gate it conjugates. A box built
+        from the arguments of its constructor, e.g. a wait, is decided by them.
 
         >>> from discopy.optyx.photonic import BBS
         >>> assert BBS(0.5) != BBS(0.5, is_conj=True)
         >>> assert BBS(0.5) == BBS(0.5)
         """
+        if isinstance(self, Structural):
+            return super().setoid()
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
 
@@ -1910,10 +1914,10 @@ class Spider(frobenius.Spider, Channel):
     """
 
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
-                 **params):
+                 is_dagger=False, **params):
         super().__init__(
-            n_legs_in, n_legs_out, typ, data=data, **params
-        )
+            n_legs_in, n_legs_out, typ, data=data, is_dagger=is_dagger,
+            **params)
         self.kraus = diagram.Spider(
             n_legs_in, n_legs_out, typ.single()
         )
@@ -2038,8 +2042,6 @@ class Permutation(frobenius.Permutation, Channel):
     Permutation of the wires of a channel diagram: plumbing, with no Kraus
     map of its own, initialised as a box the way :class:`Swap` is.
     """
-
-    env = diagram.Ty()
 
     def __init__(self, dom, perm):
         self.perm = finset.Permutation(
@@ -2426,6 +2428,8 @@ class Box(Channel):
         super().__init__(name, dom=dom, cod=cod, **params)
 
     def __repr__(self):
+        if isinstance(self, Structural):
+            return super().__repr__()
         env = f", env={self.env!r}" if self.env else ""
         args = f", args={self.args!r}" if self.args else ""
         method = "" if self.method == "bubble" else f", method={self.method!r}"
@@ -2500,7 +2504,7 @@ for reason, laws in (
             "dagger_monoidality", "dagger_involution_traced",
             "dagger_contravariance_traced", "dagger_monoidality_symmetric",
             "dagger_involution_rigid", "dagger_contravariance_rigid",
-            "rotate_contravariance_rigid", "adjunction_rigid"))):
+            "rotate_contravariance_rigid", "adjunction_rigid", "generation"))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 for reason, laws in (

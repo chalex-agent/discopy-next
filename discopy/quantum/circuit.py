@@ -1025,10 +1025,11 @@ class Box(tensor.Box[complex], Circuit):
         self._is_mixed = is_mixed
         tensor.Box[complex].__init__(self, name, dom, cod, data, **params)
 
+    _is_mixed: bool | None = None
+
     def __setstate__(self, state):
-        if "_is_mixed" not in state:
-            state["_is_mixed"] = state["_mixed"]
-            del state["_mixed"]
+        if "_mixed" in state:
+            state["_is_mixed"] = state.pop("_mixed")
         super().__setstate__(state)
 
     @property
@@ -1049,7 +1050,18 @@ class Box(tensor.Box[complex], Circuit):
 
     @property
     def is_mixed(self):
-        return self._is_mixed
+        """
+        Whether the box is mixed: as it was built, or for a box built from
+        its arguments by a factory, e.g. a wait, whether its boundary has
+        both bits and qubits or one of its arguments is mixed.
+
+        >>> assert not Circuit.Wait(qubit).is_mixed
+        >>> assert Circuit.Wait(qubit @ bit).is_mixed
+        """
+        if self._is_mixed is not None:
+            return self._is_mixed
+        return len({x.is_quantum for x in (self.dom @ self.cod).inside}) == 2\
+            or any(arg.is_mixed for arg in self.args)
 
     @property
     def is_classical(self):
