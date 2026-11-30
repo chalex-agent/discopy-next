@@ -734,13 +734,13 @@ class Declaration[**P, T]:
         """
         from hypothesis import strategies as st
 
-        return st.composite(lambda pick: self.sample(pick, given, **params))()
+        return st.composite(lambda draw: self.sample(draw, given, **params))()
 
-    def sample(self, pick: Callable, given: dict | None = None,
+    def sample(self, sample: Callable, given: dict | None = None,
                hom: Callable | None = None, **params) -> tuple[dict, dict]:
         """
         The scope and the arguments of the bound declaration, drawn by
-        ``pick``: a variable of sort ``Obj`` from the strategy of the objects
+        ``sample``: a variable of sort ``Obj`` from the strategy of the objects
         :meth:`~discopy.abc.Category.typeparams` names, :obj:`None` for the
         single object of a monoid, of sort ``Atom`` from their
         ``generator_strategy`` and of a testable sort, e.g. ``N: Nat``, from
@@ -757,12 +757,12 @@ class Declaration[**P, T]:
 
         def variable(name, sort):
             if isinstance(sort, type) and issubclass(sort, Testable):
-                return pick(sort.strategy(), label=name)
+                return sample(sort.strategy(), label=name)
             ob = self.category.typeparams()[0]
             if ob is NoneType:
                 return None
-            return pick(ob.generator_strategy() if get_origin(sort) is Atom
-                        else ob.strategy(), label=name)
+            return sample(ob.generator_strategy() if get_origin(sort) is Atom
+                          else ob.strategy(), label=name)
 
         def value(name, kind):
             if get_origin(kind) is Var:
@@ -787,7 +787,7 @@ class Declaration[**P, T]:
                     **params)
             else:
                 strategy = self.category.strategy(**params)
-            return pick(strategy, label=name)
+            return sample(strategy, label=name)
 
         scope = self.scope(variable, given)
         return scope, self.instantiate(scope, value)

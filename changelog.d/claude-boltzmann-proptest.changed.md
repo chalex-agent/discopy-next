@@ -6,5 +6,5 @@ leaves from its `quotient_strategy`, at any depth, in place of `symmetric.Diagra
 choice between a derivation and a quotient at the root. `search(size=...)` replaces
 `search(fuel=...)` and `testable.FUEL` is gone; types draw at `monoidal.TYPE_SIZE`, and
 `quotient_strategy` takes `max_leaves`. `Declaration.sample` draws the arguments of a
-declaration through a given `pick`, its morphism premises by `hom` when given, and `Rule.arity`
+declaration through a given `sample`, its morphism premises by `hom` when given, and `Rule.arity`
 counts them, replacing `Rule.is_recursive`.

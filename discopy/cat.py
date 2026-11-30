@@ -370,14 +370,14 @@ class FreeCategory(Category):
         shapes = derivations(
             tuple((name, rule.arity) for name, rule in rules.items()), size,
             wirings)
-        return st.composite(lambda pick: cls.derive(
-            pick(shapes), pick, dom, cod, within=within))()
+        return st.composite(lambda draw: cls.derive(
+            draw(shapes), draw, dom, cod, within=within))()
 
     @classmethod
-    def derive(cls, shape, pick, dom=None, cod=None, **params):
+    def derive(cls, shape, sample, dom=None, cod=None, **params):
         """
         The term of a derivation ``shape`` from ``dom`` to ``cod``, its
-        choices drawn by ``pick``: a leaf is a generator of exactly that
+        choices drawn by ``sample``: a leaf is a generator of exactly that
         boundary, a wiring a term of it drawn by the ``quotient_strategy``,
         and a node of rule ``r`` binds what the conclusion of ``r``
         shares with the boundary, see :meth:`Rule.given
@@ -390,20 +390,22 @@ class FreeCategory(Category):
         does not, since every generated colour is transparent.
         """
         if shape == "leaf":
-            return pick(cls.generator_strategy(dom=dom, cod=cod))
+            return sample(cls.generator_strategy(dom=dom, cod=cod))
         quotient = cls.quotient_strategy
         if shape == "wiring" and quotient is not None:
-            return pick(quotient(dom=dom, cod=cod))
+            return sample(quotient(dom=dom, cod=cod))
         name, *children = shape
         rule, premises = cls.rules[name], iter(children)
         _, arguments = rule.sample(
-            pick, rule.given(dom, cod), hom=lambda dom, cod: cls.derive(
-                next(premises), pick, dom, cod, **params), **params)
+            sample, rule.given(dom, cod), hom=lambda dom, cod: cls.derive(
+                next(premises), sample, dom, cod, **params), **params)
         term = rule(**arguments)
         if dom is not None and term.dom != dom:
-            term = pick(cls.generator_strategy(dom=dom, cod=term.dom)) >> term
+            term = sample(
+                cls.generator_strategy(dom=dom, cod=term.dom)) >> term
         if cod is not None and term.cod != cod:
-            term = term >> pick(cls.generator_strategy(dom=term.cod, cod=cod))
+            term = term >> sample(
+                cls.generator_strategy(dom=term.cod, cod=cod))
         return term
 
     @classmethod

@@ -438,7 +438,7 @@ class System(dict[str, Species]):
         """
         from hypothesis import strategies as st
 
-        def choose(pick):
+        def choose(draw):
             def choice(shares):
                 sums = list(accumulate(shares))
                 bounds, low, high = [x / sums[-1] for x in sums], 0., 1.
@@ -447,14 +447,14 @@ class System(dict[str, Species]):
                     if cell == bisect_left(bounds, high):
                         return cell
                     middle = (low + high) / 2
-                    if pick(st.booleans()):
+                    if draw(st.booleans()):
                         low = middle
                     else:
                         high = middle
             return choice
 
-        return st.composite(lambda pick: self.sample(
-            name, weights, choose(pick), cap))()
+        return st.composite(lambda draw: self.sample(
+            name, weights, choose(draw), cap))()
 
 
 def trees(arities: Mapping[str, int], leaves: float, nodes: float,
