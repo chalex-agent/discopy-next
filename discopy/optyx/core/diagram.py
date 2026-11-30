@@ -275,10 +275,13 @@ class Ty(frobenius.Ty):
 
         >>> from hypothesis import find
         >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
+        >>> assert find(Mode.generator_strategy(), lambda x: True) == mode
         """
         # pylint: disable=unused-argument  # an optyx type has one colour
         from hypothesis import strategies as st
 
+        if cls is not Ty:
+            return st.just(cls(1))
         return st.sampled_from(("bit", "mode")).map(cls)
 
     def __eq__(self, other):
