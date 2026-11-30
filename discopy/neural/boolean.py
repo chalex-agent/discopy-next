@@ -7,11 +7,12 @@ Boolean circuits as networks, learned by reverse derivative ascent
 The legs of a circuit carry arrays of booleans, i.e. vectors over
 :math:`\\mathbb{Z}_2`, and its boxes are the generators of boolean circuits:
 :func:`xor` is the sum, :func:`conj` the product and
-:meth:`~discopy.neural.network.Network.copy` the copy. Each box comes with
-its reverse derivative over :math:`\\mathbb{Z}_2` as its ``vjp``, so
+:meth:`Network.copy <discopy.neural.network.Network.copy>` the copy.
+Each box comes with its reverse derivative over :math:`\\mathbb{Z}_2` as
+its ``vjp``, so
 :meth:`~discopy.neural.network.Network.to_lens` is the reverse derivative of
 the whole circuit, built compositionally: the copy sums its gradients by XOR
-in :meth:`~discopy.neural.network.Lens.copy`, as minus is plus over
+in :meth:`Lens.copy <discopy.neural.network.Lens.copy>`, as minus is plus over
 :math:`\\mathbb{Z}_2`. That is the reverse derivative of the circuit's
 polynomial, which is that of the boolean function only on a *safe* circuit,
 where no AND reads two wires reachable from the same input.
