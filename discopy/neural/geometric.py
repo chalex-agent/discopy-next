@@ -875,11 +875,15 @@ class Equivariant(torch.nn.Module):
     As :func:`~discopy.neural.wiring.decompose` does for a wiring, the layer
     is spanned by the *diagonals*, the points equal at least inside every
     block of a partition, each orbit their signed sum by Möbius inversion
-    along the lattice of partitions. A diagonal's operator gathers nothing:
-    a strided view of the input on the tied axes, a :func:`pool` over the
-    blocks with no output, a weight, a :func:`spread` over the blocks with
-    no input and an in-place write on the tied output axes. The bias is
-    the same for the Bell(l) partitions of the outputs.
+    along the lattice of partitions. A diagonal's operator gathers
+    nothing and copies no tensor the size of the input: a strided view of
+    the input on the tied axes, a sum over the blocks with no output, as
+    :func:`pool` does, a weight, then a broadcast over the blocks with no
+    input, as :func:`spread` does, added in place to a strided view of the
+    output on its tied axes. The
+    partitions writing the same output axes are added before they are
+    written. The bias is the same for the Bell(l) partitions of the
+    outputs.
 
     Parameters:
         k : The order of the input tensor.
@@ -960,23 +964,23 @@ class Equivariant(torch.nn.Module):
         Parameters:
             x : The input tensor.
         """
-        rows, n = x.shape[0], x.shape[1] if self.k else 1
+        n = x.shape[1] if self.k else 1
         placed: dict = {}
         for labels, weight in zip(partitions(self.k + self.l), self.weight):
             ins, shared, summed, outs = self.plan(labels, self.k)
-            placed[shared, outs] = placed.get((shared, outs), 0) + pool(
-                Block((n, ) * (shared + summed), tuple(range(shared))),
-                diagonal(x, ins).reshape(rows, -1, x.shape[-1]),
-                self.mean) @ weight
+            tied = diagonal(x, ins)
+            if summed:
+                axes = tuple(range(1 + shared, 1 + shared + summed))
+                tied = tied.mean(axes) if self.mean else tied.sum(axes)
+            placed[shared, outs] = placed.get((shared, outs), 0) \
+                + tied @ weight
         if self.bias is not None:
             for labels, bias in zip(partitions(self.l), self.bias):
                 placed[0, labels] = placed.get((0, labels), 0) + bias
-        out = x.new_zeros(rows, *(n, ) * self.l, self.weight.shape[-1])
+        out = x.new_zeros(x.shape[0], *(n, ) * self.l, self.weight.shape[-1])
         for (shared, outs), y in placed.items():
-            free = len(set(outs))
-            diagonal(out, outs).add_(spread(
-                Block((n, ) * free, tuple(range(shared))), y
-            ).view(rows, *(n, ) * free, -1))
+            diagonal(out, outs).add_(y.reshape(
+                *y.shape[:-1], *(1, ) * (len(set(outs)) - shared), -1))
         return out
 
 

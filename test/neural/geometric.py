@@ -260,3 +260,15 @@ def test_equivariant_layers_commute_with_permutations():
             assert torch.autograd.gradcheck(
                 layer, (x[:1, ..., :1].expand(1, *x.shape[1:-1], 3)
                         .clone().requires_grad_(), ))
+
+
+def test_equivariant_boxes_compose_to_an_invariant_network():
+    torch = importorskip("torch")
+    from discopy.neural.geometric import equivariant
+    from discopy.neural.torch import Module
+    torch.manual_seed(0)
+    net = Module(equivariant("edges", 2, 2, 2, 4)
+                 >> equivariant("readout", 2, 0, 4, 3, mean=True)).double()
+    x, g = torch.randn(3, 6, 6, 2, dtype=torch.float64), torch.randperm(6)
+    assert net(x).shape == (3, 3)
+    assert torch.allclose(net(x[:, g][:, :, g]), net(x))
