@@ -919,6 +919,8 @@ class Equivariant(torch.nn.Module):
     def __init__(self, k: int, l: int, dom: int, cod: int, *,
                  bias: bool = True, mean: bool = False):
         super().__init__()
+        if k < 0 or l < 0:
+            raise ValueError(f"orders are not negative, got {k} and {l}")
         if k < 1 and l > 0:
             raise ValueError("an output of order l > 0 needs an input of "
                              "order k > 0 to read n from")

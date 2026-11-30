@@ -244,6 +244,9 @@ def test_equivariant_layers_span_the_orbits():
 def test_equivariant_layers_commute_with_permutations():
     torch = importorskip("torch")
     from discopy.neural.geometric import Equivariant
+    for k, l in ((-1, 0), (0, -1), (0, 1)):
+        with raises(ValueError):
+            Equivariant(k, l, 1, 1)
     torch.manual_seed(0)
     for k, l in ((2, 2), (2, 0), (1, 2), (3, 1), (2, 3)):
         for mean in (False, True):
