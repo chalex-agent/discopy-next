@@ -7,5 +7,5 @@
 > > 3. discopy/optyx/channel.py:2473 — `Diagram.box_factory = Channel` changes the positional signature that generic code uses. `box_factory(name, dom, cod)` now binds `dom` to `kraus`, and `Box.from_args`/`bubble` pass `args=`, which `Channel.__init__` does not accept. Consider keeping a `(name, dom, cod)`-compatible factory for generic callers, or making `Channel` accept the `args` and `dom`/`cod` forms.
 
 - [x] changelog: fragments for kraus default, Ob.single and CQ.is_atomic
-- [ ] optyx core Box.strategy respects types
+- [x] optyx core Box.strategy respects types
 - [ ] optyx channel box_factory signature
