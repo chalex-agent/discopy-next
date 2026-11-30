@@ -906,10 +906,10 @@ class LinearAction:
     """
     A linear action on arrays of a group of orthogonal matrices, such as
     :class:`Orthogonal` or the permutation matrices of an :class:`Action`:
-    ``act(g, x)`` is :math:`g \\cdot x`, where ``g`` is a matrix, or for a
-    product of groups a tuple of matrices or an array stacking them on its
-    third axis from the end, and both may carry leading batch axes. The
-    inverse acts by the transposes.
+    ``act(g, x)`` is :math:`g \\cdot x`, where ``g`` is a matrix and both
+    may carry leading batch axes; :attr:`both_sides` takes a pair, as a
+    tuple or as an array stacking the two on its third axis from the end.
+    The inverse acts by the transposes.
 
     Parameters:
         name : The name of the action.

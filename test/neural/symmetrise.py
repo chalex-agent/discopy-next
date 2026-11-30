@@ -84,7 +84,7 @@ def test_average_needs_a_copy():
 def test_gaussian_on_jax_draws_numpy():
     jnp = importorskip("jax.numpy")
     out = gaussian(Dims(3), Dims(2)).module(jnp.zeros((4, 3)))
-    assert out.shape == (4, 2)
+    assert isinstance(out, np.ndarray) and out.shape == (4, 2)
 
 
 def test_haar_copies_act_on_both_sides():
