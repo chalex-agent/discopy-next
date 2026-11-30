@@ -450,7 +450,8 @@ class Diagram(frobenius.Diagram):
 
         Example
         -------
-        >>> assert Diagram.Cap(qmode, qmode) == Diagram.Cup(qmode, qmode).dagger()
+        >>> cup = Diagram.Cup(qmode, qmode)
+        >>> assert Diagram.Cap(qmode, qmode) == cup.dagger()
         """
         left.assert_isadjoint(right)
         return cls.Spider(0, 2, left)

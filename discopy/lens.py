@@ -188,7 +188,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> lens = Markov[Function](A, A,
         ...     Function(lambda a: a, (int, ), (int, )),
         ...     Function(lambda a, a_: a_, (int, int), (int, )))
-        >>> assert Markov[Function].Equation(lens, lens >> Markov[Function].id(A))
+        >>> M = Markov[Function]
+        >>> assert M.Equation(lens, lens >> M.id(A))
         """
         return Equation(*terms, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.to_int().inside)))
