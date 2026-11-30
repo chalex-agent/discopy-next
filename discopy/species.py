@@ -1,0 +1,359 @@
+"""
+Polynomial species and their Boltzmann samplers.
+
+A :class:`Species` is a term of the free commutative rig on atoms and
+references: an :class:`Atom`, a :class:`Ref` to a class of a
+:class:`System`, a :class:`Sum` of terms and a :class:`Product` of terms,
+with ``Sum()`` the species with no structure and ``Product()`` the one with
+one empty structure. A system is a polynomial functor, one term per class,
+and the structures of a class are those of its least fixed point, e.g. the
+binary trees ``System(T=Atom("leaf") + Atom("node") * Ref("T") * Ref("T"))``.
+
+A structure is a nested value: the name of an atom, a tuple of the
+structures of the factors of a product, and the structure of the summand of
+a sum that it chose.
+
+A system is read in a rig, one rig homomorphism per reading, given where
+its atoms go, see :meth:`System.fold`:
+
+* its generating function :meth:`System.value`, in the non-negative reals:
+  the least fixed point at a weight for each atom, the sum of the weights of
+  its structures, each the product of the weights of its atoms;
+* its Boltzmann sampler :meth:`System.sample`, in random structures: a sum
+  chooses a summand with probability its share of the value, a product draws
+  its factors one after the other, so that a structure is drawn with
+  probability its weight over the value of its class.
+
+:meth:`System.strategy` is the sampler with Hypothesis' choices as its
+coins: a choice shrinks towards the first summand. A sampler can draw an
+unbounded structure, so it is given a ``cap``: past it, a sum chooses only
+among its summands that refer to no class, which ends the structure.
+
+A system with one class is *simply generated*: its Boltzmann law is the
+Galton-Watson tree whose node is each summand with probability its share,
+and :func:`trees` tunes one in closed form to a mean number of leaves and of
+nodes. It is the law of the derivations a free category draws its terms
+from, see :meth:`discopy.cat.Arrow.search`.
+
+Summary
+-------
+
+.. autosummary::
+    :template: class.rst
+    :nosignatures:
+    :toctree:
+
+    Species
+    Atom
+    Ref
+    Sum
+    Product
+    System
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        trees
+"""
+
+from __future__ import annotations
+
+import math
+from bisect import bisect_right
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from itertools import accumulate
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from hypothesis import strategies as st
+
+CAP = 32
+""" The number of classes a structure unfolds before it is ended. """
+
+RESOLUTION = 2 ** 16
+""" The number of equally likely coins a choice of :meth:`System.strategy`
+draws from: each summand gets its share of them, rounded. """
+
+
+class Species:
+    """
+    A term of the free commutative rig on atoms and references, with ``+``
+    as its sum and ``*`` as its product.
+
+    >>> leaf, node, T = Atom("leaf"), Atom("node"), Ref("T")
+    >>> print(leaf + node * T * T)
+    leaf + node * T * T
+    """
+    def __add__(self, other: Species) -> Species:
+        return Sum(*self.summands, *other.summands)
+
+    def __mul__(self, other: Species) -> Species:
+        return Product(*self.factors, *other.factors)
+
+    @property
+    def summands(self) -> tuple[Species, ...]:
+        """ The terms of a sum, the term itself otherwise. """
+        return (self, )
+
+    @property
+    def factors(self) -> tuple[Species, ...]:
+        """ The terms of a product, the term itself otherwise. """
+        return (self, )
+
+    @property
+    def refs(self) -> frozenset[str]:
+        """ The classes the term refers to. """
+        return frozenset()
+
+
+@dataclass(frozen=True)
+class Atom(Species):
+    """ An atom, the structure of size one, named ``name``. """
+    name: str
+
+    def __str__(self):
+        return self.name
+
+
+@dataclass(frozen=True)
+class Ref(Species):
+    """ A structure of the class ``name`` of the system. """
+    name: str
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def refs(self) -> frozenset[str]:
+        return frozenset({self.name})
+
+
+@dataclass(frozen=True, init=False)
+class Sum(Species):
+    """ A structure of one of the ``terms``, the first by default. """
+    terms: tuple[Species, ...]
+
+    def __init__(self, *terms: Species):
+        object.__setattr__(self, "terms", terms)
+
+    @property
+    def summands(self):
+        return self.terms
+
+    @property
+    def refs(self):
+        return frozenset().union(*(term.refs for term in self.terms))
+
+    def __str__(self):
+        return " + ".join(map(str, self.terms)) or "0"
+
+
+@dataclass(frozen=True, init=False)
+class Product(Species):
+    """ A structure of each of the ``terms``, in order. """
+    terms: tuple[Species, ...]
+
+    def __init__(self, *terms: Species):
+        object.__setattr__(self, "terms", terms)
+
+    @property
+    def factors(self):
+        return self.terms
+
+    @property
+    def refs(self):
+        return frozenset().union(*(term.refs for term in self.terms))
+
+    def __str__(self):
+        return " * ".join(
+            f"({term})" if isinstance(term, Sum) else str(term)
+            for term in self.terms) or "1"
+
+
+class System(dict[str, Species]):
+    """
+    A system of polynomial species: a term for each class, which its
+    references are read in.
+
+    >>> T = Ref("T")
+    >>> trees = System(T=Atom("leaf") + Atom("node") * T * T)
+    >>> round(trees.value({"leaf": .2, "node": 1})["T"], 6)
+    0.276393
+    """
+    def fold(self, term: Species, atom: Callable, ref: Callable,
+             add: Callable, multiply: Callable):
+        """
+        The image of a term under the rig homomorphism that sends an atom to
+        ``atom(name)`` and a reference to ``ref(name)``, the sum and the
+        product of their images being ``add`` and ``multiply`` of a list.
+        """
+        def image(term):
+            if isinstance(term, Atom):
+                return atom(term.name)
+            if isinstance(term, Ref):
+                return ref(term.name)
+            if isinstance(term, Sum):
+                return add([image(t) for t in term.terms])
+            return multiply([image(t) for t in term.terms])
+        return image(term)
+
+    def evaluate(self, term: Species, weights: Mapping[str, float],
+                 values: Mapping[str, float]) -> float:
+        """ The value of a term, its atoms and its classes at ``weights`` and
+        ``values``. """
+        return self.fold(term, weights.__getitem__, values.__getitem__,
+                         math.fsum, math.prod)
+
+    def value(self, weights: Mapping[str, float], tol: float = 1e-12,
+              steps: int = 100_000) -> dict[str, float]:
+        """
+        The generating function of each class at ``weights``: its least
+        fixed point, the limit of the iteration from zero, which raises
+        :class:`ArithmeticError` where it diverges, i.e. past the
+        singularity.
+        """
+        values = dict.fromkeys(self, 0.)
+        for _ in range(steps):
+            new = {name: self.evaluate(term, weights, values)
+                   for name, term in self.items()}
+            if any(not math.isfinite(x) or x > 1 / tol for x in new.values()):
+                break
+            gap = max(abs(new[name] - values[name]) for name in self)
+            if gap <= tol * max(1., *new.values()):
+                return new
+            values = new
+        raise ArithmeticError(f"no fixed point at {dict(weights)}")
+
+    def means(self, name: str, weights: Mapping[str, float],
+              step: float = 1e-5) -> dict[str, float]:
+        """
+        The mean number of each atom in a structure of the class ``name``:
+        the derivative of the logarithm of its value in the logarithm of the
+        weight of the atom, by central differences.
+        """
+        def log_value(atom, sign):
+            moved = dict(weights, **{atom: weights[atom] * math.exp(
+                sign * step)})
+            return math.log(self.value(moved)[name])
+        return {atom: (log_value(atom, 1) - log_value(atom, -1)) / (2 * step)
+                for atom in weights}
+
+    def sample(self, name: str, weights: Mapping[str, float],
+               choose: Callable[[list[float]], int], cap: int = CAP):
+        """
+        A structure of the class ``name``, its choices made by ``choose``,
+        which takes the weights of the summands of a sum and returns the
+        index of one, at random with probability its share and never one of
+        share zero, e.g.
+        ``lambda weights: random.choices(range(len(weights)), weights)[0]``;
+        past ``cap`` classes unfolded, a sum chooses among its summands that
+        refer to no class.
+
+        >>> T = Ref("T")
+        >>> trees = System(T=Atom("leaf") + Atom("node") * T * T)
+        >>> trees.sample("T", {"leaf": .2, "node": 1}, lambda w: 0)
+        'leaf'
+        >>> last = lambda shares: max(i for i, x in enumerate(shares) if x)
+        >>> trees.sample("T", {"leaf": .2, "node": 1}, last, cap=2)
+        ('node', 'leaf', 'leaf')
+        """
+        values, unfolded = self.value(weights), 0
+
+        def draw(term):
+            nonlocal unfolded
+            if isinstance(term, Atom):
+                return term.name
+            if isinstance(term, Ref):
+                unfolded += 1
+                return draw(self[term.name])
+            if isinstance(term, Product):
+                return tuple(draw(t) for t in term.terms)
+            shares = [self.evaluate(t, weights, values)
+                      if unfolded < cap or not t.refs else 0.
+                      for t in term.terms]
+            return draw(term.terms[choose(shares)])
+        return draw(Ref(name))
+
+    def strategy(self, name: str, weights: Mapping[str, float],
+                 cap: int = CAP) -> st.SearchStrategy[Any]:
+        """
+        The Boltzmann sampler of the class ``name`` with Hypothesis' choices
+        as its coins, see :meth:`sample`: each choice draws one of
+        :data:`RESOLUTION` integers, which shrinks towards zero, i.e. the
+        first summand.
+        """
+        from hypothesis import strategies as st
+
+        def choose(draw):
+            def choice(shares):
+                total = math.fsum(shares)
+                bounds = list(accumulate(share / total for share in shares))
+                coin = draw(st.integers(0, RESOLUTION - 1)) / RESOLUTION
+                index = min(bisect_right(bounds, coin), len(shares) - 1)
+                while not shares[index]:
+                    index -= 1
+                return index
+            return choice
+
+        return st.composite(lambda draw: self.sample(
+            name, weights, choose(draw), cap))()
+
+
+def trees(arities: Mapping[str, int], leaves: float, nodes: float,
+          tilt: float = 4.) -> tuple[System, dict[str, float]]:
+    """
+    The simply generated trees whose nodes are the names of ``arities``,
+    each with that many children, and whose other leaves are the atom
+    ``"leaf"``, i.e. the class ``T`` of
+    ``System(T=Atom("leaf") + Atom(r) * T * ... * T + ...)``, and the
+    weights at which a tree has ``leaves`` such leaves and ``nodes`` nodes
+    on average.
+
+    The law is the Galton-Watson tree whose node is a leaf with probability
+    ``p = leaves / n`` with ``n = leaves + nodes``, and ``r`` with probability
+    ``(1 - p) x ** k_r / sum(x ** k_s)``. A tree has ``n`` nodes and leaves
+    on average when a node has ``m = 1 - 1 / n`` children on average, so the
+    tilt ``x`` is found by bisection where the mean arity is ``m / (1 - p)``.
+    It stays within ``[1 / tilt, tilt]``, so that every node keeps a share:
+    a target out of reach moves the size, not the shares. The weights are
+    then those at which ``T = x``: ``p x`` for a leaf, ``P(r) x ** (1 - k)``
+    for ``r``.
+
+    >>> system, weights = trees({"ax": 0, "cut": 2}, leaves=1.5, nodes=2)
+    >>> means = system.means("T", weights)
+    >>> round(means["leaf"], 3), round(means["ax"] + means["cut"], 3)
+    (1.5, 2.0)
+    """
+    leaf = Atom("leaf")
+    system = System(T=Sum(leaf, *(
+        Product(Atom(name), *[Ref("T")] * k) for name, k in arities.items())))
+    if not arities:
+        return system, {"leaf": 1.}
+    ks = list(arities.values())
+    p = leaves / (leaves + nodes)
+    target = (1 - 1 / (leaves + nodes)) / (1 - p)
+
+    def mean_arity(x):
+        shares = [x ** k for k in ks]
+        return sum(k * s for k, s in zip(ks, shares)) / sum(shares)
+
+    low, high = math.log(1 / tilt), math.log(tilt)
+    if min(ks) == max(ks):
+        low = high = 0.
+    target = min(max(target, mean_arity(math.exp(low))),
+                 mean_arity(math.exp(high)))
+    for _ in range(60):
+        middle = (low + high) / 2
+        low, high = (middle, high) if mean_arity(math.exp(middle)) < target\
+            else (low, middle)
+    x = math.exp((low + high) / 2)
+    shares = [x ** k for k in ks]
+    weights = {"leaf": p * x}
+    for (name, k), share in zip(arities.items(), shares):
+        weights[name] = (1 - p) * share / sum(shares) * x ** (1 - k)
+    return system, weights
