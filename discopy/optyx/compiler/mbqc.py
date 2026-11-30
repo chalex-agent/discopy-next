@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable
 
 import networkx as nx
 
@@ -206,7 +206,7 @@ class OpenGraph:
         return self.to_graphix().isclose(
             other.to_graphix(), rel_tol=rel_tol, abs_tol=abs_tol)
 
-    def find_gflow(self) -> Optional[GFlow]:
+    def find_gflow(self) -> GFlow | None:
         """Finds gflow of the open graph.
 
         Returns None if it does not exist.

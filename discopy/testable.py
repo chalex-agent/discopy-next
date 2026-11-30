@@ -53,7 +53,10 @@ Summary
     L
     R
     Delay
+    Head
+    Tail
     Bang
+    Reflexive
     Over
     Under
     Repeat
@@ -529,6 +532,28 @@ class Delay[Coarse, Object](Constructor):
         return category.id(obj).delay().dom
 
 
+class Head[Object](Constructor):
+    """
+    The head of an object in a signature, ``x.head``, see
+    :class:`~discopy.abc.DataflowCategory`.
+
+    >>> from discopy.dataflow.symmetric import Ty
+    >>> assert Head[Ty('x')] == Ty('x').head
+    """
+    @staticmethod
+    def form(*args):
+        obj, = args
+        return obj.head
+
+
+class Tail[Object](Constructor):
+    """ The tail of an object in a signature, ``x.tail``. """
+    @staticmethod
+    def form(*args):
+        obj, = args
+        return obj.tail
+
+
 class Bang[Coarse, Object](Constructor):
     """
     The bang of an object in a signature, read off the bang of its identity
@@ -536,13 +561,24 @@ class Bang[Coarse, Object](Constructor):
     :class:`Delay` reads the delay, so that a category whose bang is the
     identity reads each object as its own bang.
 
-    >>> from discopy.bang import Ty, Diagram
+    >>> from discopy.linear.monoidal import Ty, Diagram
     >>> assert Bang[Diagram, Ty('x')] == Ty('x').bang()
     """
     @staticmethod
     def form(*args):
         category, obj = args
         return category.id(obj).bang().dom
+
+
+class Reflexive[Coarse](Constructor):
+    """
+    The reflexive object of a :class:`~discopy.abc.GoISituation` ``Coarse`` in
+    a signature, i.e. ``Coarse.reflexive()``.
+    """
+    @staticmethod
+    def form(*args):
+        category, = args
+        return category.reflexive()
 
 
 class Over[Base, Exponent](Constructor):
@@ -939,8 +975,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         """
         The same law with its equation compared up to a function, so that a
         category weakens an inherited axiom in one statement, e.g.
-        ``Diagram.yanking = BalancedCategory.yanking.modulo(
-        Diagram.to_hypergraph)`` in :mod:`~discopy.symmetric`.
+        ``Diagram.yanking = BalancedTracedCategory.yanking.modulo(
+        Diagram.to_hypergraph)`` in :mod:`~discopy.feedback.symmetric`.
         """
         @wraps(self.function)
         def equation(*args, **kwargs):
@@ -1215,10 +1251,11 @@ class Slot[**P, T](Declaration[P, T]):
     level below, the slot is the subclass of the slot of each base of the
     level, of the slots of the level that the root subclasses, and of the
     level itself when the root subclasses its category, so that
-    ``closed.Swap`` subclasses ``markov.Swap``, ``closed.Permutation``,
-    ``closed.Box`` and ``closed.Diagram``. A class attribute assigned by
-    hand wins, :meth:`Testable.extend` adds a class of its own to the
-    bases of a level and a subscript of a generic level, e.g.
+    ``closed.markov.Swap`` subclasses ``markov.Swap``,
+    ``closed.symmetric.Swap``, ``closed.markov.Permutation``,
+    ``closed.markov.Box`` and ``closed.markov.Diagram``. A class
+    attribute assigned by hand wins, :meth:`Testable.extend` adds a class
+    of its own to the bases of a level and a subscript of a generic level, e.g.
     ``tensor.Diagram[complex]``, subscripts the slot of its origin.
 
     Code written before slots read and assigned their ``*_factory``, see
@@ -1229,8 +1266,9 @@ class Slot[**P, T](Declaration[P, T]):
     -------
     >>> from discopy import symmetric, markov, closed
     >>> assert symmetric.Diagram.Swap is symmetric.Swap
-    >>> assert closed.Swap.__bases__ == (
-    ...     markov.Swap, closed.Permutation, closed.Box, closed.Diagram)
+    >>> assert closed.markov.Swap.__bases__ == (
+    ...     markov.Swap, closed.symmetric.Swap, closed.markov.Permutation,
+    ...     closed.markov.Box, closed.markov.Diagram)
     """
     cache: dict = field(default_factory=dict, init=False, compare=False)
 
@@ -1286,11 +1324,14 @@ class Slot[**P, T](Declaration[P, T]):
         """
         The names of the slots of the category that the root subclasses
         directly or through bases that are not slots, e.g. the box of
-        :class:`~discopy.bang.Digging` through ``Structural``.
+        :class:`~discopy.linear.cat.Structural`, or the ``Atom`` of a type,
+        e.g. the wire of a :class:`~discopy.closed.markov.Product`.
         """
         roots = {
-            getattr(self.category, name): name for name in slots(self.category)
-            if name != self.name}
+            getattr(self.category, name): name for name in (
+                *(() if "Box" in slots(self.category) else ("Atom", )),
+                *slots(self.category))
+            if name != self.name and hasattr(self.category, name)}
 
         def walk(klass: type) -> Iterator[str]:
             for base in klass.__bases__:
@@ -1314,8 +1355,14 @@ class Slot[**P, T](Declaration[P, T]):
         roots = [root for root in roots if not any(
             other is not root and issubclass(other, root) for other in roots)]
         rebound = {
-            key: level for key, value in vars(self.function).items()
-            if value is self.category}
+            key: level for klass in reversed([
+                klass for root in (self.function, *roots)
+                for klass in root.__mro__
+                if vars(klass).get("factory") is not klass])
+            for key, value in vars(klass).items()
+            if isinstance(value, type) and value is not level
+            and getattr(value, "factory", None) is value
+            and issubclass(level, value)}
         if extension is None and not roots:
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
@@ -1568,7 +1615,7 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
 
         >>> from discopy.cat import Arrow, Box
         >>> from discopy.monoidal import Ty
-        >>> from discopy.biclosed import TermBase
+        >>> from discopy.closed.monoidal import TermBase
         >>> assert Arrow in Testable.enrolled() and Ty in Testable.enrolled()
         >>> assert Box not in Testable.enrolled()
         >>> from discopy.lambek.abstract.proofnet import ProofNet
@@ -1841,7 +1888,7 @@ class Equivalence(Testable):
 
     Example
     -------
-    >>> from discopy.biclosed import Ty, TermBase
+    >>> from discopy.closed.monoidal import Ty, TermBase
     >>> X = Ty("X")
     >>> f, g = (X << X)("f"), (X << X)("g")
     >>> terms = X(lambda x: f(x)), X(lambda y: f(y)), g

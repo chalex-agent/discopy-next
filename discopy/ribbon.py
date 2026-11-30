@@ -20,9 +20,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
     DualRail
@@ -93,6 +91,7 @@ cap becomes a ribbon folding back.
 from typing import ClassVar
 
 from discopy import pivotal, balanced, feedback
+from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory
 from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
@@ -101,9 +100,11 @@ from discopy.utils import export
 
 
 @factory
-class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """
-    A ribbon diagram is a pivotal diagram and a balanced diagram.
+    A ribbon diagram is a pivotal diagram and a balanced closed feedback
+    diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -118,24 +119,6 @@ class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
     Twist: ClassVar[type["Twist"]]
     Sum: ClassVar[type["pivotal.Sum"]]
     DualRail: ClassVar[type["DualRail"]]
-
-    def trace(self, n=1, left=False):
-        """
-        The trace of a ribbon diagram.
-
-        Parameters:
-            n : The number of wires to trace.
-            left : Whether to trace the wires on the left or right.
-        """
-        if not n:
-            return self
-        if left:
-            return self.caps(self.dom[:n].r, self.dom[:n]) @ self.dom[n:]\
-                >> self.dom[:n].r @ self\
-                >> self.cups(self.cod[:n].r, self.cod[:n]) @ self.cod[n:]
-        return self.dom[:-n] @ self.caps(self.dom[-n:], self.dom[-n:].r)\
-            >> self @ self.dom[-n:].r\
-            >> self.cod[:-n] @ self.cups(self.cod[-n:], self.cod[-n:].r)
 
     def cup(self, x, y):
         """
@@ -179,11 +162,13 @@ class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
 
         .. image:: /_static/balanced/twist_dual_rail.svg
         """
-        return self.to_braided(width, colour)
+        if width == 0:
+            return self
+        return self.open_traces().to_braided(width, colour)
 
 
 @Diagram.extend
-class Braid(balanced.Diagram.Braid, Diagram.Box):
+class Braid(traced.Diagram.Braid, Diagram.Box):
     """
     A ribbon braid is a balanced braid in a ribbon diagram.
 
@@ -296,7 +281,7 @@ class DualRailCap(Diagram.Box):
 
 
 @Diagram.extend
-class Twist(balanced.Twist, Diagram.Box):
+class Twist(traced.Diagram.Twist, Diagram.Box):
     """
     Balanced twist in a ribbon category.
 
@@ -311,7 +296,7 @@ class Twist(balanced.Twist, Diagram.Box):
 
 
 @Diagram.extend
-class Functor(pivotal.Functor, balanced.Functor):
+class Functor(pivotal.Functor, traced.Functor):
     """
     A ribbon functor is both a pivotal functor and a balanced functor.
 
@@ -350,11 +335,11 @@ class DualRail(balanced.DualRail, Functor):
             return DualRailCup(self(other.dom[:1]), self(other.dom[1:]))
         if isinstance(other, Diagram.Cap):
             return DualRailCap(self(other.cod[:1]), self(other.cod[1:]))
-        if isinstance(other, (Braid, Twist)):
+        if isinstance(other, (balanced.Braid, Twist)):
             return super().__call__(other)  # A single dual rail box crossing.
         if isinstance(other, Diagram.Box) and not other.time_step\
                 and not other.args and not isinstance(
-                    other, (Diagram.Sum, feedback.FollowedBy)):
+                    other, (Diagram.Sum, feedback.Wait)):
             # A generator is doubled into a box on the rails of its ribbons;
             # self doubles its domain and codomain per object.
             return Diagram.Box(other.name, self(other.dom), self(other.cod),

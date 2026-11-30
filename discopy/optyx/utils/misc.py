@@ -420,8 +420,8 @@ def is_previous_box_connected_to_current_box(
     )
     # lengths should match by construction
     assert len(mask) == len(wires_in_light_cone), (
-        (f"Mask/wires length mismatch: {len(mask)}"
-         + f" != {len(wires_in_light_cone)}")
+        f"Mask/wires length mismatch: {len(mask)}"
+        + f" != {len(wires_in_light_cone)}"
     )
 
     return any(w and m for w, m in zip(wires_in_light_cone, mask))
@@ -444,8 +444,8 @@ def get_previous_box_cod_index_in_light_cone(
     )
     # lengths should match by construction
     assert len(mask) == len(wires_in_light_cone), (
-        (f"Mask/wires length mismatch: {len(mask)}"
-         + f" != {len(wires_in_light_cone)}")
+        f"Mask/wires length mismatch: {len(mask)}"
+        + f" != {len(wires_in_light_cone)}"
     )
 
     return [

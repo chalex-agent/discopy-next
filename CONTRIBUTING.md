@@ -64,9 +64,10 @@ full suite.
 ```shell
 uv sync --group all
 uv run pflake8 discopy
-uv run pylint discopy
+uv run pylint discopy  # CI runs it on main only
 uv run ruff check discopy
 uv run ty check --exit-zero-on-warning
+uv run --with vulture==2.16 vulture
 uv run coverage run -m pytest -n auto
 uv run coverage combine
 uv run coverage report -m
@@ -114,9 +115,12 @@ sandbox or a latent bug is a separate question to chase down. CI on the pushed b
 authority on the real suite: claim local green only for the checks you actually ran locally.
 
 `pylint` fails on any unused import, variable or argument, and on a score below the
-`fail-under` of `.pylintrc`, which is the score of `main` when it was last raised: fix the
-finding, or disable the message on that line with the reason, and raise `fail-under` to the
-new score when your change lifts it, so that the score never goes down. A law stated with
+`fail-under` of `.pylintrc`, 9: fix the finding, or disable the message on that line with the
+reason. CI runs it on `main` after a merge, not on a pull request, since it takes some five
+minutes and its score moves by a few hundredths with the order it reads the modules in
+([#547](https://github.com/rel-int/discopy-next/issues/547)); ruff's `F` rules catch the
+unused imports and variables on every pull request, but not unused arguments, which only
+pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
 declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
@@ -128,7 +132,16 @@ pylint's score can differ slightly between Python versions, so measure the score
 `ruff check` and `ty check` gate on every rule `main` passes. The rules `main` still breaks are
 listed in `pyproject.toml`, ruff's under `ignore` and ty's as `"warn"`, which ty prints without
 failing under `--exit-zero-on-warning`: the pull request that fixes the last instance of one removes it from the list, so that
-the list only shrinks, as `fail-under` only rises.
+the list only shrinks.
+
+`vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
+`benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
+law decorated `@axiom` counts as used, since the property matrix reads it.
+`.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
+read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
+the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
+dynamically goes there, with a comment saying who reads it: adding one is a decision a
+reviewer reads, which is why the check does not forbid it.
 
 A change under `.github/` is checked by [actionlint](https://github.com/rhysd/actionlint),
 `uv run pflake8 .github` and `uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py`.
@@ -466,24 +479,44 @@ python -m build
 
 ## Add a changelog entry
 
-Every user-facing change adds one bullet to the `[Unreleased]` section of
-[CHANGELOG.md](CHANGELOG.md), under its heading (Keep a Changelog's `Added`, `Changed`,
-`Deprecated`, `Removed`, `Fixed`, or `Project` for the repo's own tooling and process), citing
-the pull request as a reference link defined with the others at the bottom of the file:
-`[#N]` for discopy/discopy, `[next#N]` for rel-int/discopy-next. A merge conflict there resolves by hand to `main`'s
-file plus your own bullet(s), since git's union merge can bring back lines one side deleted.
+Every user-facing change adds a fragment to [`changelog.d/`](changelog.d/), one file per
+entry, rather than a line of [CHANGELOG.md](CHANGELOG.md), so that two pull requests never
+conflict on it. A fragment is `changelog.d/<slug>.<section>.md`: `<slug>` is the name of the
+branch in lower case, `/` and `.` read as `-`, and `<section>` one of `added`, `changed`, `deprecated`, `removed`,
+`fixed`, or `project` for the repo's own tooling and process (Keep a Changelog's headings). A
+second entry in the same section is `<slug>.<section>.2.md`; two branches of the same name
+conflict on their fragment, and the second renames its own. Its text is the bullet without
+its `- `, citing the pull request as an inline link, `[next#N](https://github.com/rel-int/discopy-next/pull/N)`
+for rel-int/discopy-next, `[#N](https://github.com/discopy/discopy/pull/N)` for
+discopy/discopy, e.g. `changelog.d/amp-qp-layout.added.md`:
+
+```markdown
+`discopy.drawing.optimiser`, a layout by quadratic programming
+([next#688](https://github.com/rel-int/discopy-next/pull/688)).
+```
+
+The `changelog` workflow fails a pull request that changes `discopy/` and adds no fragment,
+and one that adds a fragment named otherwise; label the pull request `no-changelog` when
+nobody using DisCoPy would notice the change.
 
 ## Record a design decision
 
 A design decision, i.e. a ruling on how the library is shaped rather than a fix or a feature, gets
-one [architecture decision record](docs/adr/index.md) in `docs/adr/`, in the pull request that
-makes the change. The changelog says what changed; the record says why, and a decision that
-reverses it supersedes it with a new one.
+one [architecture decision record](docs/adr/index.md) in `docs/adr/`, named
+`YYYY-MM-DD-<slug>.md` after the day it is accepted, in the pull request that makes the change.
+The changelog says what changed; the record says why, and a decision that reverses it supersedes
+it with a new one. A record has no number on this repo: it gets one when it is sliced upstream.
 
 ## Release a version
 
-Before tagging, rename the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md) to the new
-version and date, and commit it.
+Before tagging, compile the fragments into a section of [CHANGELOG.md](CHANGELOG.md) for the
+new version with [towncrier](https://towncrier.readthedocs.io), configured in
+`pyproject.toml`, which deletes them, and commit both:
+
+```shell
+uvx towncrier build --version X.X.X --draft  # read it first
+uvx towncrier build --version X.X.X --yes
+```
 
 New versions (tag with 'X.X.X') of the package are released on [PyPI](https://pypi.org/project/discopy/) using `uv publish`.
 You should run the following commands from a clean clone of the repo:
@@ -507,6 +540,14 @@ If you happen to find one, please [open an issue](https://github.com/discopy/dis
 
 We would be thrilled to welcome contributions in the form of examples, tests, notebooks, etc.
 We are also keen to hear if you spot any part of the documentation that you suspect is broken, outdated or plain wrong.
+
+Every public function or class a pull request adds to `discopy/` shows itself in a doctest,
+an example in its docstring, and so does a public method it adds to a class that was already
+there; the methods of a new class are shown by the class's own doctest, and a law decorated
+`@axiom` by the property matrix. The `doctests` workflow fails a pull request otherwise:
+label it `no-doctest` when a name has nothing to show, e.g. a backend hook. To see how much of
+a module shows itself, run `python3 .github/scripts/doctest_coverage.py --report $(git ls-files 'discopy/*.py')`,
+which lists the subpackages too.
 
 We use the following convention so that documentation images are generated and compared against a baseline when running doctests:
 

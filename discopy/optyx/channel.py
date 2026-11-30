@@ -232,7 +232,7 @@ from cotengra import (
 )
 import numpy as np
 from discopy import tensor
-from discopy import monoidal, symmetric, frobenius, hypergraph, feedback
+from discopy import monoidal, symmetric, frobenius, hypergraph
 from discopy.cat import factory
 from discopy.python import finset
 from discopy.utils import export, AxiomError, factory_name, from_tree
@@ -283,15 +283,6 @@ class Ob(frobenius.Wire):
             return diagram.Ty(self.name).delay(self.time_step)
         name = self.classical[self.name]
         return diagram.Ty(name, name).delay(self.time_step)
-
-
-HeadOb, TailOb = feedback.structural_wires(Ob)
-for _structural, _part in ((HeadOb, "head"), (TailOb, "tail")):
-    _structural.is_classical = property(lambda self: self.arg.is_classical)
-    _structural.single = property(lambda self, part=_part: getattr(
-        self.arg.single, part).delay(self.time_step))
-    _structural.double = property(lambda self, part=_part: getattr(
-        self.arg.double, part).delay(self.time_step))
 
 
 DEFAULT_MAX_STEPS = 64
@@ -434,6 +425,7 @@ class Diagram(frobenius.Diagram):
 
     ob = Ty
     grad = tensor.Diagram.grad
+    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
     boundary = diagram.Diagram.boundary
     unroll = diagram.Diagram.unroll
     one_step = diagram.Diagram.one_step
@@ -450,6 +442,14 @@ class Diagram(frobenius.Diagram):
         """
         left.assert_isadjoint(right)
         return cls.Spider(2, 0, left)
+
+    @classmethod
+    def Cap(cls, left: Ty, right: Ty) -> Spider:
+        """ The cap of a channel type, the dagger of its cup. """
+        left.assert_isadjoint(right)
+        return cls.Spider(0, 2, left)
+
+    trace = diagram.Diagram.trace
 
     def feedback(self, dom=None, cod=None, mem=None,
                  state=None, effect=None) -> Diagram:
@@ -2201,7 +2201,7 @@ class Encode(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        states = tree.get('internal_states', None)
+        states = tree.get('internal_states')
         return cls(from_tree(tree['dom']), None if states is None
                    else tuple(map(list, states)))
 
@@ -2354,6 +2354,14 @@ class Observable(CQMap):
 
 
 @Diagram.extend
+class Feedforward(Diagram, frobenius.Feedforward):
+    """
+    A feedforward of channel diagrams, a channel diagram before a box as
+    its :class:`Feedback` is, so that their trace has an order.
+    """
+
+
+@Diagram.extend
 class Functor(frobenius.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
@@ -2390,5 +2398,6 @@ Scalar = lambda s: Channel(  # noqa: E731
 
 Diagram.Spider = Spider
 Diagram.Box = frobenius.Box
+
 
 export(__name__)

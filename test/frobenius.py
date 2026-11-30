@@ -320,3 +320,9 @@ def test_tensor_drops_a_whiskered_identity_spider():
         assert diagram.foliation().foliation() == diagram.foliation()
         assert diagram.to_drawing().dagger().dagger() == diagram.to_drawing()
     assert spider @ f == x @ f and f @ spider == f @ x
+
+
+def test_Ty_is_a_closed_markov_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.markov.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)
