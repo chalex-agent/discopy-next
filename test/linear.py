@@ -189,6 +189,22 @@ def test_a_term_with_no_box_is_a_bang_term():
         (x @ y)(lambda a, b: b)
 
 
+def test_symmetric_and_markov_terms_swap_and_share_only_banged():
+    from discopy.linear import markov, symmetric
+    for level in (symmetric, markov):
+        x, y, z = map(level.Ty, "xyz")
+        f = level.Box('f', y @ x, z)
+        assert (x @ y)(lambda a, b: f(b, a)).eval() == level.Swap(x, y) >> f
+        with raises(ValueError):
+            (x @ y)(lambda a, b: level.Box('g', x @ x, z)(a, a))
+        with raises(ValueError):
+            (x @ y)(lambda a, b: level.Box('h', y, z)(b))
+    g, h = markov.Box('g', x.bang() @ x.bang(), z), markov.Box('h', y, z)
+    assert x.bang()(lambda a: g(a, a)).eval() == markov.Copy(x.bang()) >> g
+    assert (x.bang() @ y)(lambda a, b: h(b)).eval()\
+        == markov.Discard(x.bang()) @ y >> h
+
+
 def test_functor_bangs_wires_through_banged():
     from discopy.abc import LinearCategory
     x = Ty('x')
