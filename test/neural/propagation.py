@@ -234,3 +234,21 @@ def test_transform_checks_its_span_and_arguments():
         transform(Span(2, ((0, 0), ), (1, )), MAX_PLUS, x)
     with raises(ValueError, match="an axis is not one of 2"):
         transform(Span(2, ((0, 2), ), (1, )), MAX_PLUS, x)
+
+
+def test_reply_over_a_semiring_broadcasts_batches():
+    rng = np.random.default_rng(4)
+    tensor = rng.uniform(.1, 2., (3, 2))
+    batched = [rng.normal(size=(5, 3)), rng.normal(size=(5, 2))]
+    tiled = np.broadcast_to(np.log(tensor), (5, 3, 2))
+    for sent, expected in zip(
+            reply(np.log(tensor), *batched, semiring=LOG),
+            reply(tiled, *batched, semiring=LOG)):
+        assert sent.shape == (5, ) + expected.shape[1:]
+        assert np.allclose(sent, expected)
+    message = [rng.normal(size=3), rng.normal(size=2)]
+    stacked = np.log(rng.uniform(.1, 2., (3, 3, 2)))
+    for k, sent in enumerate(reply(stacked, *message, semiring=LOG)):
+        for b in range(3):
+            assert np.allclose(sent[b], reply(
+                stacked[b], *message, semiring=LOG)[k])

@@ -172,6 +172,8 @@ def transform(span: Span, semiring: Semiring, *arguments, mask=None):
     An argument of rank ``r`` has shape ``(*batch, n, ..., n, width)``, with
     ``r`` axes of nodes; it is laid along the axes of the message it reads
     at, broadcast along the others, so that the pullback costs no gather.
+    The batch axes of the arguments broadcast against each other, as
+    numpy's do.
     The result has shape ``(*batch, n, ..., n, width)``, an axis of nodes
     per kept axis: when it keeps them all, it is the messages themselves,
     folded and not yet summed, which a network may transform before its
@@ -211,9 +213,9 @@ def transform(span: Span, semiring: Semiring, *arguments, mask=None):
         raise ValueError(f"Expected {len(span.arguments)} arguments, "
                          f"got {len(arguments)}.")
     array = namespace(arguments[0])
-    lead = arguments[0].ndim - span.ranks[0] - 1
     folded = None
     for along, argument in zip(span.arguments, arguments):
+        lead = argument.ndim - len(along) - 1
         order = sorted(range(len(along)), key=along.__getitem__)
         argument = array.moveaxis(
             argument, [lead + k for k in order],
@@ -228,7 +230,7 @@ def transform(span: Span, semiring: Semiring, *arguments, mask=None):
     if mask is not None:
         folded = array.where(mask[..., None], folded, array.full_like(
             folded, semiring.zero))
-    axes = tuple(lead + axis for axis in range(span.arity)
+    axes = tuple(axis - span.arity - 1 for axis in range(span.arity)
                  if axis not in span.keep)
     return semiring.plus(folded, axes) if axes else folded
 
