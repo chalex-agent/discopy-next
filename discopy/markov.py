@@ -452,7 +452,7 @@ monoidal.Ty(monoidal.Wire('x')), is_deterministic=False)
             if name in self.serialised_attrs} | changes)
 
 
-@Diagram.slot
+@Diagram.factory
 class Function(Structural, Box):
     """
     A function between finite sets read backwards as plumbing: output ``i``
@@ -664,7 +664,7 @@ class Permutation(symmetric.Permutation, Box):
 Function.register(Permutation)
 
 
-@Diagram.slot(MarkovCategory.comultiplication)
+@Diagram.factory(MarkovCategory.comultiplication)
 class Copy(Function):
     """
     The copy of an atomic type :code:`x` some :code:`n` number of times,
@@ -744,7 +744,7 @@ class Copy(Function):
         return self.name
 
 
-@Diagram.slot
+@Diagram.factory
 class Discard(Copy):
     """
     The discard of an atomic type :code:`x`.

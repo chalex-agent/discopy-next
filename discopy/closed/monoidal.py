@@ -369,7 +369,7 @@ class Exp(Wire):
         return self.base if isinstance(self, Under) else self.exponent
 
 
-@Ty.slot
+@Ty.factory
 class Over(Exp):
     """
     An :code:`exponent` type over a :code:`base` type, called with :code:`<<`.
@@ -382,7 +382,7 @@ class Over(Exp):
         return f"({base} << {exponent})"
 
 
-@Ty.slot
+@Ty.factory
 class Under(Exp):
     """
     A :code:`base` type under an :code:`exponent` type, called with :code:`>>`.
@@ -495,7 +495,7 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         .currying_naturality_right.failing(messages.FREE_CURRY)
 
 
-@Diagram.slot(ClosedMonoidalCategory.ev_left)
+@Diagram.factory(ClosedMonoidalCategory.ev_left)
 class Eval(Diagram.Box):
     """
     The evaluation of an exponential type.
@@ -560,7 +560,7 @@ class Eval(Diagram.Box):
         >>> assert Eval(x << y).rule == Diagram.ev_left
         >>> assert Eval(y >> x, left=False).rule == Diagram.ev_right
         """
-        return getattr(self.factory, "ev_left" if self.left else "ev_right")
+        return getattr(self.ar, "ev_left" if self.left else "ev_right")
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -579,7 +579,7 @@ class Eval(Diagram.Box):
         return "<<" if self.left else ">>"
 
 
-@Diagram.slot
+@Diagram.factory
 class Coeval(Diagram.Box):
     """
     The coevaluation of an exponential type, i.e. the dagger of :class:`Eval`.
@@ -622,7 +622,7 @@ class Coeval(Diagram.Box):
         return self.Eval(self.x, self.left)
 
 
-@Diagram.slot
+@Diagram.factory
 class Curry(Diagram.Box):
     """
     The currying of a biclosed diagram.
@@ -807,9 +807,9 @@ class Functor(monoidal.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class Reducible[factory](TestableGeneric, tuple):
+class Reducible[category](TestableGeneric, tuple):
     """
-    A term of the ``factory`` with free variables in place of constants, so
+    A term of the ``category`` with free variables in place of constants, so
     that beta reduction reads a variable at every head, see
     :class:`Normalising`.
     """
@@ -828,7 +828,7 @@ class Reducible[factory](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.factory
+        category = cls.category
         return st.builds(
             lambda shape, letters: cls((
                 category.generate(*shape, letters, constants=False), )),
@@ -1018,7 +1018,7 @@ class TermBase(Diagram.Box, AlphaEquivalence):
             for term in terms))
 
 
-@Ty.slot
+@Ty.factory
 class Constant(TermBase):
     """
     A constant term with a string as name and a :class:`Ty`, i.e. a term with
@@ -1056,7 +1056,7 @@ class Constant(TermBase):
         return f"{self.cod!s}({self.name!r})"
 
 
-@Ty.slot
+@Ty.factory
 class Variable(TermBase):
     """
     A variable with a string as name and a :class:`Ty`.
@@ -1090,7 +1090,7 @@ class Variable(TermBase):
     fresh = classmethod(cat.Variable.fresh.__func__)
 
 
-@Ty.slot
+@Ty.factory
 class Application(TermBase):
     """
     The application either ``function(argument)`` of a term ``function`` of
@@ -1182,7 +1182,7 @@ class Application(TermBase):
                 scopes, [other.argument for other in others], depth)
 
 
-@Ty.slot
+@Ty.factory
 class Abstraction(TermBase):
     serialised_attrs = ("var", "body", "left")
     var: Variable

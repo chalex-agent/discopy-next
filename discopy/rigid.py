@@ -840,7 +840,7 @@ class Box(closed.monoidal.Box, Diagram):
             box = copy.copy(self)
             box.args = args
             return super(Box, box).to_drawing()
-        # the box a slot builds, which pylint misreads
+        # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
         result = super().to_drawing()
         if not self.args:
@@ -867,7 +867,7 @@ class Sum(closed.monoidal.Sum, Box):  # ty: ignore[inconsistent-mro]
             tuple(term.r for term in self.terms), self.cod.r, self.dom.r)
 
 
-@Diagram.slot(RigidCategory.counit)
+@Diagram.factory(RigidCategory.counit)
 class Cup(Structural, BinaryBoxConstructor, Box):
     """
     The counit of the adjunction for an atomic type.
@@ -901,7 +901,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
         >>> cup = Cup(x, x.r)
         >>> assert cup.rule == Diagram.counit and cup.rule(x) == cup
         """
-        return None if self.left.l == self.left.r else self.factory.counit
+        return None if self.left.l == self.left.r else self.ar.counit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -948,7 +948,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
         raise AxiomError("Rigid cups have no dagger, use pivotal instead.")
 
 
-@Diagram.slot(RigidCategory.unit)
+@Diagram.factory(RigidCategory.unit)
 class Cap(Structural, BinaryBoxConstructor, Box):
     """
     The unit of the adjunction for an atomic type.
@@ -982,7 +982,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
         >>> cap = Cap(x, x.l)
         >>> assert cap.rule == Diagram.unit and cap.rule(x) == cap
         """
-        return None if self.left.l == self.left.r else self.factory.unit
+        return None if self.left.l == self.left.r else self.ar.unit
 
     @property
     def premises(self) -> dict[str, Ty]:

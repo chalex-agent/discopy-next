@@ -514,7 +514,7 @@ class Diagram(frobenius.Diagram):
         """
         if n_steps < 0:
             raise ValueError("n_steps must be at least 0.")
-        stream_factory = monoidal_stream.Stream[self.factory]
+        stream_factory = monoidal_stream.Stream[self.ar]
         ty_factory = stream_factory.ob
 
         def to_stream(inside):
@@ -528,7 +528,7 @@ class Diagram(frobenius.Diagram):
                     mem=ty_factory(box.mem) @ inner.mem)
             return monoidal.Functor(
                 ob_map=lambda x: x, ar_map=ar_map,
-                dom=self.factory, cod=stream_factory)(inside)
+                dom=self.ar, cod=stream_factory)(inside)
 
         stream = to_stream(self)
         unrolled = stream.unroll(n_steps).now
@@ -579,7 +579,7 @@ class Diagram(frobenius.Diagram):
             return sum(box.crossings for box in diagram.boxes
                        if isinstance(box, Permutation))
 
-        graph = self.Hypergraph[self.factory]
+        graph = self.Hypergraph[self.ar]
         candidates = [self, graph.from_diagram(self).to_diagram()]
         try:
             candidates.append(
@@ -1711,7 +1711,7 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
-@Diagram.slot
+@Diagram.factory
 class Hypergraph(hypergraph.Hypergraph):
     """
     A hypergraph whose functor keeps spiders as boxes: `bit` carries two

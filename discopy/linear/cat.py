@@ -174,7 +174,7 @@ class Arrow(cat.Arrow, ComonadCategory):
         return cls.Digging(x)
 
 
-@Arrow.slot
+@Arrow.factory
 class Bang(Arrow.Box):
     """
     The bang ``!f : !x -> !y`` of an arrow ``f : x -> y``, a box with ``f``
@@ -207,7 +207,7 @@ class Bang(Arrow.Box):
         return type(self)(self.arg.dagger())
 
 
-@Arrow.slot
+@Arrow.factory
 class Structural(cat.Structural, Arrow.Box):
     """
     A structural box of a comonad category, built from objects rather than a
@@ -228,7 +228,7 @@ class Structural(cat.Structural, Arrow.Box):
         raise AxiomError(messages.BANG_HAS_NO_DAGGER.format(self))
 
 
-@Arrow.slot
+@Arrow.factory
 class Dereliction(Structural):
     """
     The dereliction ``!x -> x``, the counit of the bang and the rule of !L*
@@ -250,7 +250,7 @@ class Dereliction(Structural):
         super().__init__(f"Dereliction({x})", x.bang(), x)
 
 
-@Arrow.slot
+@Arrow.factory
 class Digging(Structural):
     """
     The digging ``!x -> !!x``, the comultiplication of the bang.

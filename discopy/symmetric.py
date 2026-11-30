@@ -534,7 +534,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     hypergraph_section = monoidal.Diagram.hypergraph_section
 
 
-@Diagram.slot
+@Diagram.factory
 class Permutation(Structural, Diagram.Box):
     """
     A permutation box, i.e. a :class:`Box` that reorders its input wires.
@@ -751,7 +751,7 @@ class Permutation(Structural, Diagram.Box):
 Layer.plumbing = (monoidal.Ty, Permutation)
 
 
-@Diagram.slot
+@Diagram.factory
 class Swap(Permutation, balanced.Diagram.Braid, Diagram.Box):
     """
     The permutation ``[1, 0]`` of two atomic types.

@@ -257,7 +257,7 @@ class DualRailTwist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.slot(BalancedCategory.twisting)
+@Diagram.factory(BalancedCategory.twisting)
 class Twist(Structural, Diagram.Box):
     """
     The twist on atomic type :code:`dom`.
@@ -324,7 +324,7 @@ class Functor(braided.Functor):
     dom = cod = Diagram
 
 
-@Diagram.slot
+@Diagram.factory
 class DualRail(Functor):
     """
     The functor sending a balanced diagram to its dual rail encoding, i.e.

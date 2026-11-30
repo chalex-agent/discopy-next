@@ -421,7 +421,7 @@ class Digging(cat.Digging, Diagram.Structural):
     strategy = classmethod(Diagram.Dereliction.strategy.__func__)
 
 
-@Diagram.slot
+@Diagram.factory
 class Contraction(Diagram.Structural):
     """
     The contraction ``!x -> !x @ !x``, the rule of !L* deriving
@@ -444,7 +444,7 @@ class Contraction(Diagram.Structural):
         super().__init__(f"Contraction({x})", x.bang(), x.bang() @ x.bang())
 
 
-@Diagram.slot
+@Diagram.factory
 class Weakening(Diagram.Structural):
     """
     The weakening ``!x -> Ty()``, the counit of the contraction. !L* is
@@ -467,7 +467,7 @@ class Weakening(Diagram.Structural):
         super().__init__(f"Weakening({x})", x.bang(), x[:0])
 
 
-@Diagram.slot
+@Diagram.factory
 class Exchange(Diagram.Structural):
     """
     The exchange ``!x @ y -> y @ !x`` of a banged type with any type, and its
@@ -515,7 +515,7 @@ class Exchange(Diagram.Structural):
         return st.builds(cls, atoms, atoms, st.booleans())
 
 
-@Diagram.slot
+@Diagram.factory
 class Laxator(Diagram.Structural):
     """
     The laxator ``!x @ !y -> !(x @ y)`` of the bang, and its unit

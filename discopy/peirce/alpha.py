@@ -108,10 +108,10 @@ class Diagram(monoidal.Diagram):
         The functor that swaps the colours of every region, from ``cls`` to
         itself, the category of diagrams ``cls`` is a box of.
         """
-        diagram = cls.factory
+        diagram = cls.ar
 
         def ob_map(typ):
-            return typ.factory(*map(negative_wire, typ.inside))
+            return typ.ar(*map(negative_wire, typ.inside))
 
         def ar_map(box):
             negative = diagram.negative_functor()
@@ -317,7 +317,7 @@ class Model:
 
     def __call__(self, diagram: Diagram) -> Tensor:
         result = self.functor(
-            diagram.factory)(diagram)  # ty: ignore[invalid-argument-type]
+            diagram.ar)(diagram)  # ty: ignore[invalid-argument-type]
         return result if diagram.colour == white\
             else result.map(operator.not_, dtype=bool)
 

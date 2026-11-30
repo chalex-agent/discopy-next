@@ -113,6 +113,7 @@ from discopy.utils import (
     factory_key,
     factory_name,
     from_tree,
+    is_level,
     loads,
 )
 
@@ -686,7 +687,7 @@ class Declaration[**P, T]:
     """
     A declaration of a category, stated once on an abstract base class and
     inherited by every category below it: an :class:`Axiom`, a :class:`Rule`
-    or a :class:`Slot`.
+    or a :class:`Factory`.
 
     The category is the class the declaration is bound to, e.g.
     :class:`~discopy.cat.Arrow` for those of :class:`~discopy.abc.Category`.
@@ -924,7 +925,7 @@ class Declaration[**P, T]:
                     strategy = self.category.strategy(
                         dom=dom, cod=cod, **params)
                 elif isinstance(kind, type) and issubclass(kind, Testable)\
-                        and getattr(kind, "factory", None) is Self:
+                        and getattr(kind, "category", None) is Self:
                     strategy = kind.__origin__[self.category].strategy(
                         **params)
                 else:
@@ -1207,7 +1208,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
 def legacy_name(name: str) -> str:
     """
-    The ``*_factory`` attribute that the :class:`Slot` named ``name``
+    The ``*_factory`` attribute that the :class:`Factory` named ``name``
     replaces, read and written by code written before it.
 
     >>> assert legacy_name("Swap") == "swap_factory"
@@ -1220,11 +1221,11 @@ def legacy_name(name: str) -> str:
 
 class Legacy:
     """
-    The ``*_factory`` attribute of a :class:`Slot` as it was named before,
+    The ``*_factory`` attribute of a :class:`Factory` as it was named before,
     read with a :class:`DeprecationWarning`, see :func:`legacy_name`.
 
     Parameters:
-        name : The name of the slot it reads.
+        name : The name of the factory it reads.
 
     Example
     -------
@@ -1249,28 +1250,28 @@ class Legacy:
 
 
 @dataclass(repr=False)
-class Slot[**P, T](Declaration[P, T]):
+class Factory[**P, T](Declaration[P, T]):
     """
     The class of a generator, declared once by the category introducing it
     and built on first access by every level below, i.e. every subclass of
     the category decorated with :func:`~discopy.utils.factory`, see
-    :meth:`Testable.slot`.
+    :meth:`Testable.factory`.
 
     Its function is the class it builds the others from, its root, e.g.
     :class:`~discopy.symmetric.Swap` for ``symmetric.Diagram.Swap``. At a
-    level below, the slot is the subclass of the slot of each base of the
-    level, of the slots of the level that the root subclasses, and of the
+    level below, the factory is the subclass of the factory of each base of the
+    level, of the factories of the level that the root subclasses, and of the
     level itself when the root subclasses its category, so that
     ``closed.markov.Swap`` subclasses ``markov.Swap``,
     ``closed.symmetric.Swap``, ``closed.markov.Permutation``,
     ``closed.markov.Box`` and ``closed.markov.Diagram``. A class
     attribute assigned by hand wins, :meth:`Testable.extend` adds a class
     of its own to the bases of a level and a subscript of a generic level, e.g.
-    ``tensor.Diagram[complex]``, subscripts the slot of its origin.
+    ``tensor.Diagram[complex]``, subscripts the factory of its origin.
 
-    Code written before slots read and assigned their ``*_factory``, see
+    Code written before factories read and assigned their ``*_factory``, see
     :func:`legacy_name`: reading one is deprecated, and a level assigning
-    one gets it as its slot, with a :class:`DeprecationWarning`.
+    one gets it as its factory, with a :class:`DeprecationWarning`.
 
     Example
     -------
@@ -1293,7 +1294,7 @@ class Slot[**P, T](Declaration[P, T]):
         return self
 
     def __get__(self, instance, owner: type) -> type[T]:
-        level = getattr(owner, "factory", owner)
+        level = getattr(owner, "ar", owner)
         if level not in self.cache:
             self.cache[level] = self.resolve(level)
         return self.cache[level]
@@ -1303,7 +1304,7 @@ class Slot[**P, T](Declaration[P, T]):
 
     def resolve(self, level: type) -> type[T]:
         """
-        The slot at a ``level``, built unless it is the category declaring
+        The factory at a ``level``, built unless it is the category declaring
         it, the subscript of a generic level or a level assigning its
         ``*_factory`` by hand.
         """
@@ -1332,15 +1333,15 @@ class Slot[**P, T](Declaration[P, T]):
     @cached_property
     def parents(self) -> tuple[str, ...]:
         """
-        The names of the slots of the category that the root subclasses
-        directly or through bases that are not slots, e.g. the box of
+        The names of the factories of the category that the root subclasses
+        directly or through bases that are not factories, e.g. the box of
         :class:`~discopy.linear.cat.Structural`, or the ``Atom`` of a type,
         e.g. the wire of a :class:`~discopy.closed.markov.Product`.
         """
         roots = {
             getattr(self.category, name): name for name in (
-                *(() if "Box" in slots(self.category) else ("Atom", )),
-                *slots(self.category))
+                *(() if "Box" in factories(self.category) else ("Atom", )),
+                *factories(self.category))
             if name != self.name and hasattr(self.category, name)}
 
         def walk(klass: type) -> Iterator[str]:
@@ -1353,9 +1354,9 @@ class Slot[**P, T](Declaration[P, T]):
 
     def build(self, level: type, extension: type | None = None) -> type[T]:
         """
-        The subclass of the slots of the bases of ``level``, its parents at
+        The subclass of the factories of the bases of ``level``, its parents at
         ``level`` and ``level`` itself, with the ``extension`` first, or the
-        root when no base of ``level`` has the slot. A class that depends on
+        root when no base of ``level`` has the factory. A class that depends on
         no level, i.e. that is no morphism, has no parent and refers to no
         category, e.g. :class:`~discopy.monoidal.Layer`, is that of the base.
         """
@@ -1368,10 +1369,10 @@ class Slot[**P, T](Declaration[P, T]):
             key: level for klass in reversed([
                 klass for root in (self.function, *roots)
                 for klass in root.__mro__
-                if vars(klass).get("factory") is not klass])
+                if vars(klass).get("ar") is not klass])
             for key, value in vars(klass).items()
             if isinstance(value, type) and value is not level
-            and getattr(value, "factory", None) is value
+            and is_level(value)
             and issubclass(level, value)}
         if extension is None and not roots:
             return self.function
@@ -1397,9 +1398,9 @@ class Slot[**P, T](Declaration[P, T]):
 
 
 @dataclass(repr=False)
-class Generator[**P, T](Slot[P, T]):
+class Generator[**P, T](Factory[P, T]):
     """
-    A :class:`Slot` whose class is the conclusion of an inference rule with
+    A :class:`Factory` whose class is the conclusion of an inference rule with
     no morphism among its premises, e.g. the braid of two atoms is
     :meth:`~discopy.abc.BraidedCategory.braiding`. Every box it builds reads
     the rule as its ``rule`` and the objects the rule takes as its
@@ -1432,23 +1433,25 @@ class Generator[**P, T](Slot[P, T]):
         super().__set_name__(owner, name)
         if "rule" not in vars(self.function):
             self.function.rule = classproperty(
-                lambda cls, rule=self.rule: rule.bind(cls.factory))
+                lambda cls, rule=self.rule: rule.bind(cls.ar))
 
 
-def slots(category: type) -> dict[str, Slot]:
+def factories(category: type) -> dict[str, Factory]:
     """
-    The slots of a ``category``, by name, those of its subclasses overriding
-    those of its bases. A slot that a level shadows with a behaviour, e.g.
-    the trace of a pivotal diagram made of cups and caps, is still a slot of
-    it: the class it builds there is the generator that level does not use.
+    The factories of a ``category``, by name, those of its subclasses
+    overriding those of its bases. A factory that a level shadows with a
+    behaviour, e.g. the trace of a pivotal diagram made of cups and caps, is
+    still a factory of it: the class it builds there is the generator that
+    level does not use.
 
     >>> from discopy import symmetric, pivotal
-    >>> assert {"Box", "Swap", "Permutation"} <= set(slots(symmetric.Diagram))
-    >>> assert "Trace" in slots(pivotal.Diagram)
+    >>> names = set(factories(symmetric.Diagram))
+    >>> assert {"Box", "Swap", "Permutation"} <= names
+    >>> assert "Trace" in factories(pivotal.Diagram)
     """
     return {
         name: value for base in reversed(category.__mro__)
-        for name, value in vars(base).items() if isinstance(value, Slot)}
+        for name, value in vars(base).items() if isinstance(value, Factory)}
 
 
 def axiom[**P, T](
@@ -1532,20 +1535,20 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
 
     @overload
     @classmethod
-    def slot[S: type](cls, root: S) -> S: ...
+    def factory[S: type](cls, root: S) -> S: ...
 
     @overload
     @classmethod
-    def slot[S: type](cls, root: Rule) -> Callable[[S], S]: ...
+    def factory[S: type](cls, root: Rule) -> Callable[[S], S]: ...
 
     @classmethod
-    def slot[S: type](cls, root: S | Rule) -> S | Callable[[S], S]:
+    def factory[S: type](cls, root: S | Rule) -> S | Callable[[S], S]:
         """
-        Declare a class as a :class:`Slot` of ``cls`` named after it, e.g.
-        ``@Diagram.slot`` above ``class Swap`` binds ``Diagram.Swap``, which
+        Declare a class as a :class:`Factory` of ``cls`` named after it, e.g.
+        ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
         every level below builds a subclass of, or, given a rule, as the
         :class:`Generator` concluding it, e.g.
-        ``@Diagram.slot(BraidedCategory.braiding)`` above ``class Braid``,
+        ``@Diagram.factory(BraidedCategory.braiding)`` above ``class Braid``,
         which defines the ``premises`` of its boxes.
 
         Example
@@ -1556,35 +1559,36 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         """
         if isinstance(root, Rule):
             return lambda klass: cls.declare(Generator(klass, rule=root))
-        return cls.declare(Slot(root))
+        return cls.declare(Factory(root))
 
     @classmethod
-    def declare[S: type](cls, slot: Slot[..., S]) -> S:
+    def declare[S: type](cls, factory: Factory[..., S]) -> S:
         """
-        Bind a :class:`Slot` to ``cls`` under the name of its class.
+        Bind a :class:`Factory` to ``cls`` under the name of its class.
 
         Example
         -------
         >>> from discopy import symmetric
-        >>> slot = vars(symmetric.Diagram)["Swap"]
-        >>> assert slot.category is symmetric.Diagram and slot.name == "Swap"
+        >>> factory = vars(symmetric.Diagram)["Swap"]
+        >>> assert factory.category is symmetric.Diagram
+        >>> assert factory.name == "Swap"
         """
-        slot.__set_name__(cls, slot.function.__name__)
-        setattr(cls, slot.function.__name__, slot)
-        return slot.function
+        factory.__set_name__(cls, factory.function.__name__)
+        setattr(cls, factory.function.__name__, factory)
+        return factory.function
 
     @classmethod
     def extend[S: type](cls, extension: S) -> S:
         """
-        Extend the :class:`Slot` of ``cls`` named after a class, e.g.
+        Extend the :class:`Factory` of ``cls`` named after a class, e.g.
         ``@Diagram.extend`` above ``class Swap`` in :mod:`~discopy.compact`.
-        A class that subclasses the root of the slot or the level is the
-        slot at that level as it is written, bases included. Any other class
-        is a mixin holding what the level adds: the slot is built with it
+        A class that subclasses the root of the factory or the level is the
+        factory at that level as it is written, bases included. Any other class
+        is a mixin holding what the level adds: the factory is built with it
         first among its bases.
 
         Raises:
-            TypeError : When the slot was already built at that level.
+            TypeError : When the factory was already built at that level.
 
         Example
         -------
@@ -1596,16 +1600,16 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         ...     print(error)
         compact.Diagram.Swap was built before compact.Swap extends it.
         """
-        slot = slots(cls)[extension.__name__]
-        level = getattr(cls, "factory", cls)
-        if level in slot.cache:
+        factory = factories(cls)[extension.__name__]
+        level = getattr(cls, "ar", cls)
+        if level in factory.cache:
             raise TypeError(
-                f"{factory_name(level)}.{slot.name} was built before "
+                f"{factory_name(level)}.{factory.name} was built before "
                 f"{factory_name(extension)} extends it.")
-        slot.cache[level] = extension if issubclass(
-            extension, (slot.function, level))\
-            else slot.build(level, extension)
-        return slot.cache[level]
+        factory.cache[level] = extension if issubclass(
+            extension, (factory.function, level))\
+            else factory.build(level, extension)
+        return factory.cache[level]
 
     axioms = classproperty(lambda cls: cls.declared(Axiom))
     """ The axioms inherited by ``cls``, see :meth:`declared`. """
@@ -1881,9 +1885,9 @@ class TestableGeneric(NamedGeneric, Testable):
         """
 
 
-class Related[factory](TestableGeneric, tuple):
+class Related[category](TestableGeneric, tuple):
     """
-    Three instances of the ``factory``, an :class:`Equivalence`: two related
+    Three instances of the ``category``, an :class:`Equivalence`: two related
     by construction and a third that may be or not, see
     :meth:`Equivalence.related`.
     """
@@ -1900,10 +1904,10 @@ class Related[factory](TestableGeneric, tuple):
 
     @classmethod
     def strategy(cls, **params) -> st.SearchStrategy[Related]:
-        """ Generate the triples the factory relates. """
+        """ Generate the triples the category relates. """
         from hypothesis import strategies as st
 
-        return st.builds(cls, cls.factory.related(**params))
+        return st.builds(cls, cls.category.related(**params))
 
 
 class Equivalence(Testable):

@@ -364,7 +364,7 @@ class Ty(monoidal.Ty):
 
     def delay(self, n_steps=1):
         """ The delay of a feedback type by `n_steps`. """
-        return self.factory(*(x.delay(n_steps) for x in self.inside))
+        return self.ar(*(x.delay(n_steps) for x in self.inside))
 
     d = Wire.d
 
@@ -696,7 +696,7 @@ class Box(monoidal.Box, Diagram):
         return super().setoid() + (self.time_step, )
 
 
-@Diagram.slot
+@Diagram.factory
 class Feedback(Box):
     """
     Feedback is a bubble that takes a diagram from `dom @ mem.delay()` to
@@ -816,7 +816,7 @@ class Feedback(Box):
         return self.arg.to_drawing().trace(len(self.mem), left=self.left)
 
 
-@Diagram.slot
+@Diagram.factory
 class Feedforward(Box):
     """
     Feedforward is the dual of :class:`Feedback`, the bubble a feedback's
@@ -885,7 +885,7 @@ class Feedforward(Box):
         raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
 
 
-@Diagram.slot
+@Diagram.factory
 class Trace(Feedback, Feedforward):
     """
     A trace is a :class:`Feedback` whose memory is not delayed, i.e. a diagram
@@ -950,7 +950,7 @@ class Trace(Feedback, Feedforward):
         return self.ar.to_drawing(self)
 
 
-@Diagram.slot
+@Diagram.factory
 class Wait(Structural, Box):
     """
     The wait on a type ``x``, from ``x`` to ``x.d``: the component at ``x`` of

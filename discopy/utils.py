@@ -363,7 +363,7 @@ class NamedGeneric:
     >>> @factory
     ... class C[dtype](Category, TestableGeneric):
     ...     checked_params = classmethod(lambda cls: ())
-    >>> assert C[int].factory is C[int] is C[int].ar
+    >>> assert C[int].ar is C[int]
 
     A DisCoPy class is named by its module, since every level of the
     hierarchy has a ``Diagram`` of its own:
@@ -451,8 +451,8 @@ class NamedGeneric:
             C.__origin__, C.__values__ = cls, values
             for attr, value in zip(attributes, values):
                 setattr(C, attr, value)
-            if getattr(origin, "factory", None) is origin:
-                C.factory = C
+            if is_level(origin):
+                C.ar = C
             NamedGeneric._cache[cls][values] = C
         return NamedGeneric._cache[cls][values]
 
@@ -522,8 +522,8 @@ def deprecated_alias(module_name: str, aliases: dict[str, str]):
 def export(module_name: str) -> None:
     """
     Bind in a module, under its own name, the class each level the module
-    defines builds for each of its slots, e.g. ``markov.Swap`` for
-    ``markov.Diagram.Swap``, see :class:`~discopy.testable.Slot`, unless the
+    defines builds for each of its factories, e.g. ``markov.Swap`` for
+    ``markov.Diagram.Swap``, see :class:`~discopy.testable.Factory`, unless the
     module binds that name already. A module defining levels calls it once,
     last, so that its doctests, a star import and the code it runs find
     each class by name, as :mod:`pickle` and :func:`from_tree` do through
@@ -537,17 +537,17 @@ def export(module_name: str) -> None:
     >>> from discopy import symmetric
     >>> assert vars(symmetric)["Swap"] is symmetric.Diagram.Swap
     """
-    from discopy.testable import slots
+    from discopy.testable import factories
     module = sys.modules[module_name]
     for level in list(vars(module).values()):
         if not isinstance(level, type)\
-                or getattr(level, "factory", None) is not level\
+                or not is_level(level)\
                 or level.__module__ != module_name:
             continue
-        for name, slot in slots(level).items():
+        for name, factory in factories(level).items():
             value = getattr(level, name)
             if not isinstance(value, type):
-                value = slot.__get__(None, level)
+                value = factory.__get__(None, level)
             if name not in vars(module) and isinstance(value, type)\
                     and value.__name__ == name\
                     and value.__module__ == module_name:
@@ -558,9 +558,9 @@ def exports(module_name: str) -> Callable[[str], type]:
     """
     The module-level ``__getattr__`` of a module defining levels of the
     hierarchy, i.e. classes decorated with :func:`factory`, that finds the
-    class each level builds for a slot named after it, e.g. ``markov.Swap``
-    for ``markov.Diagram.Swap``, see :class:`~discopy.testable.Slot`, even
-    when the level shadows the slot with a behaviour, e.g. ``pivotal.Trace``
+    class each level builds for a factory named after it, e.g. ``markov.Swap``
+    for ``markov.Diagram.Swap``, see :class:`~discopy.testable.Factory`, even
+    when the level shadows the factory with a behaviour, e.g. ``pivotal.Trace``
     for the trace of a pivotal diagram, made of cups and caps. A module
     writes none of them out, and :mod:`pickle` and :func:`from_tree` find
     each one where its :func:`factory_name` says. :func:`factory` installs
@@ -576,21 +576,38 @@ def exports(module_name: str) -> Callable[[str], type]:
     >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
     """
     def __getattr__(name):
-        from discopy.testable import slots
+        from discopy.testable import factories
         module = sys.modules[module_name]
         for level in list(vars(module).values()):
             if isinstance(level, type)\
-                    and getattr(level, "factory", None) is level\
+                    and is_level(level)\
                     and level.__module__ == module_name:
                 value = getattr(level, name, None)
-                if not isinstance(value, type) and name in slots(level):
-                    value = slots(level)[name].__get__(None, level)
+                if not isinstance(value, type) and name in factories(level):
+                    value = factories(level)[name].__get__(None, level)
                 if isinstance(value, type) and value.__name__ == name\
                         and value.__module__ == module_name:
                     return value
         raise AttributeError(
             f"module {module_name!r} has no attribute {name!r}")
     return __getattr__
+
+
+def is_level(cls) -> bool:
+    """
+    Whether a class is a level of the hierarchy, i.e. its own ``ar``, set by
+    :func:`factory`, by subscripting a level or computed by the class itself,
+    rather than read off the default of :class:`~discopy.abc.Category`, which
+    is every class that sets none.
+
+    >>> from discopy import abc, monoidal
+    >>> assert is_level(monoidal.Diagram) and is_level(monoidal.Ty)
+    >>> assert not is_level(monoidal.Box) and not is_level(abc.Category)
+    >>> assert abc.Category.ar is abc.Category
+    """
+    from discopy.abc import Category
+    return isinstance(cls, type) and getattr(cls, "ar", None) is cls\
+        and inspect.getattr_static(cls, "ar") is not vars(Category)["ar"]
 
 
 def is_discopy_class(value) -> bool:
@@ -1486,7 +1503,7 @@ def untuplify(stuff: tuple | list) -> Any:
 def factory(cls):
     """
     Allows the identity and composition of an :class:`Arrow` subclass to
-    remain within the subclass, by setting ``cls.factory = cls``.
+    remain within the subclass, by setting ``cls.ar = cls``.
 
     Parameters:
         cls : Some subclass of :class:`Arrow`.
@@ -1524,9 +1541,9 @@ def factory(cls):
     >>> assert isinstance(X >> X, Circuit)
     >>> assert isinstance(Circuit.id(), Circuit)
     >>> assert isinstance(Circuit.id().dom, Qubit)
-    >>> assert Circuit.factory is Circuit.ar is Circuit
+    >>> assert Circuit.ar is Circuit
     """
-    cls.factory = cls
+    cls.ar = cls
     module = sys.modules.get(cls.__module__)
     if module is not None and "__getattr__" not in vars(module):
         module.__getattr__ = exports(  # ty: ignore[invalid-assignment]

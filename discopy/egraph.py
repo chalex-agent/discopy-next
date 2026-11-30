@@ -324,7 +324,7 @@ class Builder:  # pylint: disable=too-many-instance-attributes  # egg's tables
     (0, 1, 2, 3, 0, 2, 0, 0)
     """
     def __init__(self, graph: "EGraph"):
-        self.factory, self.start = type(graph), graph.graph
+        self.ar, self.start = type(graph), graph.graph
         self.label, self.least = list(graph.classes), {}
         self.boxes: list = []
         self.box_wires: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
@@ -458,7 +458,7 @@ class Builder:  # pylint: disable=too-many-instance-attributes  # egg's tables
         start = self.start
         graph = type(start)(start.dom, start.cod, tuple(self.boxes), (
             start.dom_wires, tuple(self.box_wires), start.cod_wires))
-        return self.factory(
+        return self.ar(
             graph, tuple(map(self.find, range(len(self.label)))))
 
     def relations(self) -> defaultdict[int, list[int]]:
@@ -604,9 +604,9 @@ class Builder:  # pylint: disable=too-many-instance-attributes  # egg's tables
                     yield new, region + (h, )
 
 
-class History[factory](TestableGeneric, tuple):
+class History[category](TestableGeneric, tuple):
     """
-    An e-graph of the ``factory`` and operations on it, each the name of a
+    An e-graph of the ``category`` and operations on it, each the name of a
     method among ``add``, ``merge`` and ``rebuild`` followed by its arguments:
     what a search growing an e-graph does to it, without its values, see the
     law :meth:`EGraph.building`.
@@ -688,7 +688,7 @@ class History[factory](TestableGeneric, tuple):
         spiders, not deterministic one time in three if ``effects``. """
         from hypothesis import strategies as st
 
-        category, number = cls.factory.category, st.integers(0, 9)
+        category, number = cls.category.category, st.integers(0, 9)
         kinds = st.sampled_from(("rebuild", "merge", "add"))
         names = st.sampled_from(GENERATORS[:2])
         sample = st.sampled_from((False, False, effects))
@@ -709,7 +709,7 @@ class History[factory](TestableGeneric, tuple):
         @st.composite
         def histories(draw):
             start, operations = cls.twice(
-                draw(cls.factory.strategy(effects, **params)))
+                draw(cls.category.strategy(effects, **params)))
             dom = start.graph.dom_wires
             pairs = list(zip(dom[:len(dom) // 2], dom[len(dom) // 2:]))
             graph = cls(start, operations).fold()

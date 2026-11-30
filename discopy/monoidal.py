@@ -178,7 +178,7 @@ from discopy.abc import (
 from discopy.cat import let  # noqa: F401
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Hom, Obj, TestableGeneric,
-    Slot, Var, axiom)
+    Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -654,7 +654,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         return cls.ar(inside=(), dom=dom, cod=dom, _scan=False)
 
     def tensor(self, *others: "Ty") -> Self:
-        if any(not isinstance(other, self.factory) for other in others):
+        if any(not isinstance(other, self.ar) for other in others):
             return NotImplemented  # This allows whiskering on the left.
         return cat.FreeCategory.then(self, *others)
 
@@ -664,7 +664,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         n_times = index(n_times)
         if n_times <= 0:
             assert self.dom == self.cod
-            return self.factory.id(self.dom)
+            return self.ar.id(self.dom)
         return self.tensor(*(n_times - 1) * [self])
 
     __iter__ = List.__iter__
@@ -759,7 +759,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         >>> assert (x @ y @ x).atoms() == [x, y, x]
         """
         return [
-            atom if isinstance(atom, Ty) else self.factory(atom.name)
+            atom if isinstance(atom, Ty) else self.ar(atom.name)
             for ob in self.inside if isinstance(ob, cat.Ob)
             for atom in ob.atoms()]
 
@@ -930,9 +930,9 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         for other in others:
             if not isinstance(other, Ty):
                 return NotImplemented  # This allows whiskering on the left.
-            assert_isinstance(self, other.factory)
-            assert_isinstance(other, self.factory)
-        return self.factory(self.n + sum(other.n for other in others))
+            assert_isinstance(self, other.ar)
+            assert_isinstance(other, self.ar)
+        return self.ar(self.n + sum(other.n for other in others))
 
     then = tensor
 
@@ -940,13 +940,13 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         return factory_name(type(self)) + f"({self.n})"
 
     def __eq__(self, other):
-        return isinstance(other, self.factory) and self.n == other.n
+        return isinstance(other, self.ar) and self.n == other.n
 
     def __hash__(self):
         return hash(repr(self))
 
     def __pow__(self, n_times):
-        return self.factory(index(n_times) * self.n)
+        return self.ar(index(n_times) * self.n)
 
     def delay(self, n_steps: int = 1) -> Self:
         """
@@ -1011,8 +1011,8 @@ class Dim(Ty):
 
     def __getitem__(self, key: int | slice) -> Self:
         if isinstance(key, slice):
-            return self.factory(*self.inside[key])
-        return self.factory(self.inside[key])
+            return self.ar(*self.inside[key])
+        return self.ar(self.inside[key])
 
     def __repr__(self):
         return f"Dim({', '.join(map(repr, self.inside)) or '1'})"
@@ -1458,7 +1458,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     Functor: ClassVar[type["Functor"]]
     draw_left_to_right: ClassVar[bool] = False
     ob = Ty
-    Layer = Slot(Layer)
+    Layer = Factory(Layer)
 
     def __setstate__(self, state):
         if 'inside' not in state:  # Backward compatibility
@@ -1504,7 +1504,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             # pylint: disable-next=no-member  # a class has a __mro__
             for base in reversed(cls.__mro__)
             for name, value in vars(base).items()
-            if name[:1].isupper() and isinstance(value, (type, Slot))}
+            if name[:1].isupper() and isinstance(value, (type, Factory))}
         free = cls.Box.strategy.__func__
         return tuple(dict.fromkeys(
             factory for factory in map(partial(getattr, cls), names)
@@ -2914,14 +2914,14 @@ class Functor(cat.Functor):
             return self.cod.ob().tensor(*(  # ty: ignore[invalid-argument-type]
                 self.ob_map[x] for x in other))
         if isinstance(other, Nat):
-            image = super().__call__(other.factory(1))
+            image = super().__call__(other.ar(1))
             return image[:0].tensor(*other.n * [image])
         if isinstance(other, Ty):
             if not other.inside:
                 if not issubclass(self.cod.ob, abc.Category):
                     return self.cod.ob()
                 return self.cod.ob.id(self(other.dom))
-            level = other.factory if isinstance(other, self.dom.ob)\
+            level = other.ar if isinstance(other, self.dom.ob)\
                 else self.dom.ob
             token = _WIRE_LEVEL.set((self, level))
             try:
@@ -3597,7 +3597,7 @@ class InterchangeEquation(Equation):
         return result
 
 
-@TermBase.slot
+@TermBase.factory
 @dataclass
 class Sampler:
     """

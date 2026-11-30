@@ -3905,7 +3905,7 @@ class Rewriter:
     is_topologically_ordered = False
 
     def __init__(self, graph: Hypergraph):
-        self.factory, self.dom, self.cod = type(graph), graph.dom, graph.cod
+        self.ar, self.dom, self.cod = type(graph), graph.dom, graph.cod
         self.boxes, self.box_wires = list(graph.boxes), list(graph.box_wires)
         self.offsets = list(graph.offsets)
         self.spider_types = list(graph.spider_types)
@@ -3935,7 +3935,7 @@ class Rewriter:
     def add_spider(self, typ: Ty, phase=0) -> int:
         """ Add a spider of a given type and phase, returning its id. """
         self.spider_types.append(typ)
-        self.phases.append(self.factory.reduce_phase(phase))
+        self.phases.append(self.ar.reduce_phase(phase))
         self.incidence.append({})
         self.ports.append(0)
         self.parent.append(len(self.parent))
@@ -3959,7 +3959,7 @@ class Rewriter:
 
     def add_phase(self, spider: int, phase) -> None:
         """ Add a phase to that of a spider. """
-        self.phases[spider] = self.factory.reduce_phase(
+        self.phases[spider] = self.ar.reduce_phase(
             self.phases[spider] + phase)
 
     def remove_box(self, j: int) -> None:
@@ -4011,7 +4011,7 @@ class Rewriter:
         if len(set(inner)) < len(inner) or set(inner) & {
                 spiders[spider] for spider in interface}:
             return False
-        if any(self.factory.reduce_phase(phase) != self.phases[spiders[spider]]
+        if any(self.ar.reduce_phase(phase) != self.phases[spiders[spider]]
                for spider, phase in enumerate(pattern.phases)
                if spider not in interface):
             return False
@@ -4129,7 +4129,7 @@ class Rewriter:
             tuple(tuple(tuple(index[s] for s in side)
                         for side in self.box_wires[j]) for j in kept),
             tuple(index[s] for s in self.cod_wires))
-        return self.factory(
+        return self.ar(
             self.dom, self.cod, tuple(self.boxes[j] for j in kept),
             wires,  # ty: ignore[invalid-argument-type]
             tuple(self.spider_types[s] for s in spiders),

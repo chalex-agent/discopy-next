@@ -586,7 +586,7 @@ class Matrix(underlying.Matrix):
         return np.allclose(np.eye(m.shape[0]), m.dot(m.conj().T))
 
 
-@Matrix.slot
+@Matrix.factory
 class Sum(cat.Sum):
     """
     A formal sum of :class:`Matrix` with the same number of modes in and out,

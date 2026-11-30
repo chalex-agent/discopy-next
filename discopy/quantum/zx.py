@@ -870,7 +870,7 @@ class Number:
 ONE = Number()
 
 
-@Diagram.slot
+@Diagram.factory
 class Hypergraph(hypergraph.Hypergraph):
     """
     A ZX diagram as a hypergraph, graph-like in the sense of

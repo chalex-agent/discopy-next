@@ -452,7 +452,7 @@ def test_environment_binds_numpy_scalar_types():
 
 
 def test_legacy_factory():
-    """ A ``*_factory`` written before slots still reads and assigns one. """
+    """ A ``*_factory`` written before factories still reads and assigns one. """
     from discopy import symmetric
     from discopy.utils import factory
     with warns(DeprecationWarning, match="symmetric.Diagram.Swap"):

@@ -1160,7 +1160,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
                 return np.array(self.data).reshape(
                     self.dim(self.dom @ self.cod).inside)
 
-    # overrides Diagram.grad, which pylint misreads through the slot
+    # overrides Diagram.grad, which pylint misreads through the factory
     def grad(self, var, **params):  # pylint: disable=unused-argument
         return self.bubble(
             func=Diff(var), drawing_name=f"$\\partial {var}$")
@@ -1297,7 +1297,7 @@ def func_repr(func: Callable) -> str:
         else f"{func.__module__}.{name}".removeprefix("builtins.")
 
 
-@Diagram.slot
+@Diagram.factory
 class Elementwise(Box):
     """
     A tensor box with one arg that applies a function elementwise to the

@@ -113,15 +113,16 @@ class Category[C0, C1: Category](Testable[C1], ABC):
     >>> assert List([1, 2]) >> List([3]) == List([1, 2, 3])
     >>> assert List([3]) << List([1, 2]) == List([1, 2, 3])
 
-    The class variable ``ar`` is a backward-compatible alias for
-    ``factory``, since types are themselves the objects of diagrams.
+    The class variable ``ar`` is the level of the hierarchy a class belongs
+    to: the class itself unless it subclasses one decorated with
+    :func:`~discopy.utils.factory`, e.g. the ``ar`` of a box is its diagram
+    category, which is how the composite of two boxes is a diagram.
     """
     ob: ClassVar[type]
-    factory: ClassVar[type]
     dom: C0
     cod: C0
 
-    ar = classproperty(lambda cls: getattr(cls, "factory", cls))
+    ar = classproperty(lambda cls: cls)
 
     @classmethod
     def typeparams(cls) -> tuple[type, type]:

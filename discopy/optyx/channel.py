@@ -2359,7 +2359,7 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
-@Diagram.slot
+@Diagram.factory
 class Hypergraph(hypergraph.Hypergraph):  # pragma: no cover
     functor = Functor
 

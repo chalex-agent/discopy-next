@@ -183,7 +183,7 @@ class Exp(Wire, closed.symmetric.Exp):
     ob = Ty
 
 
-@Ty.slot
+@Ty.factory
 class Product(Wire):
     """
     The product of a tuple of types, which is not strictly associative,
@@ -410,7 +410,7 @@ class Curry(  # ty: ignore[inconsistent-mro]
         return self.arg.is_linear
 
 
-@Diagram.slot
+@Diagram.factory
 class Pack(Structural, Box):
     """
     The canonical isomorphism from the tensor of the factors of a
@@ -437,7 +437,7 @@ class Pack(Structural, Box):
         return self.ar.Unpack(*self.__getnewargs__())
 
 
-@Diagram.slot
+@Diagram.factory
 class Unpack(Structural, Box):
     """
     The canonical isomorphism from a :class:`Product` type to the tensor of

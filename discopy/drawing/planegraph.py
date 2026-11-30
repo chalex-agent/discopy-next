@@ -1396,7 +1396,7 @@ which to_drawing recomputes.
             return self.trace(step, left).trace(n - step, left)
         dom = self.dom[n:] if left else self.dom[:-n]
         cod = self.cod[n:] if left else self.cod[:-n]
-        back = traced_dom.factory(
+        back = traced_dom.ar(
             *map(swap_colours, reversed(traced_dom.inside)))
         cap_cod, cup_dom = (
             back @ traced_dom, back @ traced_cod) if left else (

@@ -224,7 +224,7 @@ class Box(cat.Box, Arrow):
         return super().__str__() + str_delayed(self.time_step)
 
 
-@Arrow.slot
+@Arrow.factory
 class Wait(Box):
     """
     The wait on an object ``x``, from ``x`` to ``x.d``: the component at

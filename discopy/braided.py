@@ -202,7 +202,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         return match.substitute(target)  # ty: ignore[invalid-return-type]
 
 
-@Diagram.slot(BraidedCategory.braiding)
+@Diagram.factory(BraidedCategory.braiding)
 class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
     """
     The braiding of atomic types :code:`left` and :code:`right`.

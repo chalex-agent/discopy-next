@@ -154,9 +154,9 @@ def test_NamedGeneric_factory():
     class H[dtype](Category, NamedGeneric):
         """ A category that is not a factory, like Hypergraph. """
 
-    assert F[int].factory is F[int] is F[int].ar
+    assert F[int].ar is F[int] and is_level(F[int])
     assert G[int].ar is F
-    assert H[int].ar is H[int] and not hasattr(H[int], "factory")
+    assert H[int].ar is H[int] and not is_level(H[int])
     for wiring in (Hypergraph, CMap):
         assert wiring[symmetric.Diagram].ar is wiring[symmetric.Diagram]
 

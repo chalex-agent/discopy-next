@@ -358,7 +358,7 @@ class Diagram(
             ob_map=lambda x: x, ar_map=lambda f:
                 f.unfuse() if isinstance(f, Spider)
                 else f.to_spiders().unfuse() if isinstance(f, Cospan) else f,
-            dom=self.factory, cod=self.factory)
+            dom=self.ar, cod=self.ar)
         return F(self)
 
 
@@ -421,7 +421,7 @@ class Cospan(Box):
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
     numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
-    It is the plumbing of Frobenius diagrams alone, not a slot, and their
+    It is the plumbing of Frobenius diagrams alone, not a factory, and their
     functions, copies and discards are those of Markov diagrams, their
     cofunctions, merges and noise those of comarkov ones: a level below,
     e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
@@ -452,7 +452,7 @@ class Cospan(Box):
     """
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
         if apex is None or cls is not cls.ar.Cospan:
-            # the box a slot builds, which pylint misreads
+            # the box a factory builds, which pylint misreads
             # pylint: disable-next=no-value-for-parameter
             return super().__new__(cls)
         left, right = list(
@@ -466,7 +466,7 @@ class Cospan(Box):
         if len(left) == len(right) == len(apex)\
                 and sorted(left) == sorted(right) == list(range(len(apex))):
             return cls.ar.from_cospan(apex, left, right)
-        # the box a slot builds, which pylint misreads
+        # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
         return super().__new__(cls)
 
@@ -772,7 +772,7 @@ class Spider(Box):
         >>> assert spider.rule(**spider.premises) == spider
         >>> assert Spider(2, 1, Ty('x'), data=.5).rule is None
         """
-        return None if self.phase is not None else self.factory.spider
+        return None if self.phase is not None else self.ar.spider
 
     @property
     def premises(self) -> dict:

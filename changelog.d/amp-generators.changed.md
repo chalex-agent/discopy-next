@@ -1,5 +1,5 @@
-The `*_factory` class attributes are gone: each generator is a slot declared
-once, with `@Diagram.slot` above its class, e.g. `symmetric.Diagram.Swap`, and
+The `*_factory` class attributes are gone: each generator is a factory declared
+once, with `@Diagram.factory` above its class, e.g. `symmetric.Diagram.Swap`, and
 every level below builds its own subclass of it on first access, e.g.
 `markov.Swap`, so that a module writes only the classes it changes, with
 `@Diagram.extend`. A generator concluding a rule, e.g. `Braid` of
@@ -11,6 +11,8 @@ arguments of its constructor, e.g. a swap or a cup, subclasses
 the arguments of its constructor, which its `serialised_attrs` name, so that it
 rebuilds, prints and serialises as any other, and its tree changes accordingly.
 `feedback.structural_boxes` is gone with the `Wait`, `Feedback`, `Feedforward`
-and `Trace` slots. Reading or assigning an old `*_factory` still works, with a
+and `Trace` factories. The class attribute `factory` that the `@factory`
+decorator sets is now spelled `ar`, as it already was too, freeing the name for
+`@Diagram.factory`. Reading or assigning an old `*_factory` still works, with a
 `DeprecationWarning`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

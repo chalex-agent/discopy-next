@@ -848,7 +848,7 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
 
 
 @total_ordering
-@Arrow.slot
+@Arrow.factory
 class Box(Arrow):
     """
     A box is an arrow with a :code:`name` and the tuple of just itself inside.
@@ -1352,7 +1352,7 @@ class Structural:
             type(self)) if param.kind == param.POSITIONAL_OR_KEYWORD)
 
 
-@Arrow.slot
+@Arrow.factory
 class Sum(Box):
     """
     A sum is a tuple of arrows :code:`terms` with the same domain and
@@ -1483,7 +1483,7 @@ cat.Box('f', cat.Ob('x'), cat.Ob('y'))))
 Bubble = Box.from_args
 
 
-@Arrow.slot
+@Arrow.factory
 @factory
 class Functor(Category[type, "Functor"]):
     """
@@ -1962,9 +1962,9 @@ Arrow.Equation = Equation  # ty: ignore[invalid-assignment]
 Id = Arrow.id
 
 
-class Renamed[factory](TestableGeneric, tuple):
+class Renamed[category](TestableGeneric, tuple):
     """
-    Alpha-equivalent terms of the ``factory``: one shape generated under two
+    Alpha-equivalent terms of the ``category``: one shape generated under two
     or more namings of its bound variables, see :meth:`TermBase.generate`.
 
     Example
@@ -1989,7 +1989,7 @@ class Renamed[factory](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.factory
+        category = cls.category
         return st.builds(
             lambda shape, namings: cls(
                 category.generate(*shape, letters) for letters in namings),
@@ -1997,9 +1997,9 @@ class Renamed[factory](TestableGeneric, tuple):
             st.lists(category.namings(), min_size=2, max_size=3))
 
 
-class Canonical[factory](TestableGeneric, tuple):
+class Canonical[category](TestableGeneric, tuple):
     """
-    Two terms of the ``factory`` followed by their canonical forms: two
+    Two terms of the ``category`` followed by their canonical forms: two
     shapes of one type, the second the first's or another, each generated
     under its own naming and then under the one naming ``"x"``, which names
     every bound variable by its level, so that the two terms are
@@ -2031,7 +2031,7 @@ class Canonical[factory](TestableGeneric, tuple):
         cod, choices, types = shape
         shapes = (choices, choices if others is None else others)
         return cls(
-            cls.factory.generate(cod, each, types, letters)
+            cls.category.generate(cod, each, types, letters)
             for each, letters in zip(2 * shapes, (*namings, "x", "x")))
 
     @classmethod
@@ -2044,7 +2044,7 @@ class Canonical[factory](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.factory
+        category = cls.category
         return st.builds(
             cls.build, category.shapes(**params),
             st.none() | category.choices(),
@@ -2307,7 +2307,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     Kappa: ClassVar[type[Kappa]]
     arrow: ClassVar[type] = Arrow
     functor = classproperty(lambda cls: cls.arrow.Functor.id(cls.arrow))
-    factory = classproperty(lambda cls: next(
+    ar = classproperty(lambda cls: next(
         level for level in cls.__mro__ if "arrow" in vars(level)))
 
     strategy = classmethod(AlphaEquivalence.strategy.__func__)
@@ -2709,7 +2709,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         return AbstractEquation(diagram.to_term().eval(), diagram)
 
 
-@TermBase.slot
+@TermBase.factory
 class Variable(TermBase):
     """
     A variable with a name and a type, an identity arrow.
@@ -2779,7 +2779,7 @@ class Variable(TermBase):
         return cls(name, cod)
 
 
-@TermBase.slot
+@TermBase.factory
 class Constant(TermBase):
     """
     A box as a term, with its domain as stack. It prints as the name of the
@@ -2819,7 +2819,7 @@ class Constant(TermBase):
         return self.identity(functor)(self.box)
 
 
-@TermBase.slot
+@TermBase.factory
 class Application(TermBase):
     """
     The application of a term to an argument with no stack, of the type of
@@ -2920,7 +2920,7 @@ type y.
                 scopes, [other.arg for other in others], depth)
 
 
-@TermBase.slot
+@TermBase.factory
 class Kappa(TermBase):
     """
     The abstraction of the variable of a ``body`` with no stack: it becomes
@@ -3140,8 +3140,8 @@ def kappa_calculus(diagram: type) -> type:
     bind a variable, generated rather than written by hand: it subclasses
     the one of every level ``diagram`` subclasses, lives in its module and
     builds its :class:`Variable`, :class:`Constant`, :class:`Application`
-    and :class:`Kappa` as any slot does, see
-    :class:`~discopy.testable.Slot`. The terms evaluate in ``diagram`` by
+    and :class:`Kappa` as any factory does, see
+    :class:`~discopy.testable.Factory`. The terms evaluate in ``diagram`` by
     default, are generated with its boxes and read its structural boxes,
     e.g. a braid, as constants like any other.
 

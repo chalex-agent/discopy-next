@@ -194,7 +194,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         return super().from_cofunction(cofunc, cod)
 
 
-@Diagram.slot
+@Diagram.factory
 class Cofunction(Diagram.Box):
     """
     A function between finite sets as plumbing: input ``i`` goes to output
@@ -235,7 +235,7 @@ class Cofunction(Diagram.Box):
     """
     def __new__(cls, cod: monoidal.Ty | None = None, cofunc=None):
         if cod is None or cls is not cls.ar.Cofunction:
-            # the box a slot builds, which pylint misreads
+            # the box a factory builds, which pylint misreads
             # pylint: disable-next=no-value-for-parameter
             return super().__new__(cls)
         cofunc = list(cofunc)  # ty: ignore[invalid-argument-type]
@@ -243,7 +243,7 @@ class Cofunction(Diagram.Box):
             return cls.ar.from_cofunction(cofunc, cod)
         if len(cod) == 1 and not any(cofunc):
             return cls.ar.Merge(cod, len(cofunc))
-        # the box a slot builds, which pylint misreads
+        # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
         return super().__new__(cls)
 
@@ -396,7 +396,7 @@ class Permutation(symmetric.Permutation, Diagram.Box):
 Cofunction.register(Permutation)
 
 
-@Diagram.slot(ComarkovCategory.multiplication)
+@Diagram.factory(ComarkovCategory.multiplication)
 class Merge(Cofunction):
     """
     The merge of an atomic type :code:`x` some :code:`n` number of times,
@@ -476,7 +476,7 @@ class Merge(Cofunction):
         return self.name
 
 
-@Diagram.slot
+@Diagram.factory
 class Noise(Merge):
     """
     The noise on an atomic type :code:`x`, i.e. the merge of no copy: the

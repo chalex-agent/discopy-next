@@ -282,18 +282,18 @@ class Ty(feedback.Ty):
 
     def atoms(self):
         """ The atoms of a type, one wire each, see :meth:`Wire.atoms`. """
-        return [self.factory(atom)
+        return [self.ar(atom)
                 for wire in self.inside for atom in wire.atoms()]
 
     @property
     def head(self):
         """ The head of a type, see :class:`HeadOb`. """
-        return self.factory(*(x.head for x in self.inside if x.head))
+        return self.ar(*(x.head for x in self.inside if x.head))
 
     @property
     def tail(self):
         """ The tail of a type, see :class:`TailOb`. """
-        return self.factory(*(x.tail for x in self.inside if x.tail))
+        return self.ar(*(x.tail for x in self.inside if x.tail))
 
 
 FLAGS = ("is_deterministic", "is_affine")
@@ -367,7 +367,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
         A constant type is its own tail, here the wires of a type that are
         constant and not delayed.
         """
-        constant = x.factory(*(
+        constant = x.ar(*(
             wire for wire in x.inside
             if wire.is_constant and not wire.time_step))
         return AbstractEquation(constant.tail, constant)
@@ -422,7 +422,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
         return cls.FollowedBy(dom)
 
 
-@Diagram.slot
+@Diagram.factory
 class Head(Diagram.Box):
     """
     The head of a dataflow diagram, interpreted as the first element
@@ -460,7 +460,7 @@ class Head(Diagram.Box):
     to_tree, from_tree = HeadOb.to_tree, classmethod(HeadOb.from_tree.__func__)
 
 
-@Diagram.slot
+@Diagram.factory
 class Tail(Head):
     """
     The tail of a dataflow diagram, interpreted as the stream starting from
@@ -473,7 +473,7 @@ class Tail(Head):
     part = "tail"
 
 
-@Diagram.slot
+@Diagram.factory
 class FollowedBy(Diagram.Box):
     """
     The isomorphism between `x.head @ x.tail.delay()` and `x`, the ``fby``
