@@ -1723,7 +1723,8 @@ class Channel(Diagram, frobenius.Box):
             kraus=None,
             dom=None,
             cod=None,
-            env=diagram.Ty()):
+            env=diagram.Ty(),
+            **params):
         if kraus is None:
             kraus = diagram.Box(name, dom.single(), cod.single() @ env)
         assert isinstance(kraus, diagram.Diagram)
@@ -1735,54 +1736,7 @@ class Channel(Diagram, frobenius.Box):
         assert kraus.cod == cod.single() @ env
         self.kraus = kraus
         self.env = env
-        super().__init__(name, dom, cod)
-
-    @classmethod
-    # pylint: disable-next=arguments-differ  # a terminal strategy
-    def strategy(cls, *, types=None, dom=None, cod=None):
-        """
-        Generate the boxes of a channel diagram: one of the channels of
-        :mod:`~discopy.optyx.qubits`, :mod:`~discopy.optyx.photonic` and
-        :mod:`~discopy.optyx.classical` that has the boundary asked for, or
-        a free channel named by an identifier.
-
-        Parameters:
-            types : The strategy to draw a boundary from, that of
-                :class:`Ty` if ``None``.
-            dom : The domain, drawn if ``None``.
-            cod : The codomain, drawn if ``None``.
-
-        Example
-        -------
-        >>> from hypothesis import find
-        >>> from discopy.optyx.photonic import BBS
-        >>> assert find(Channel.strategy(dom=qmode @ qmode),
-        ...             lambda box: isinstance(box, BBS)) == BBS(.25)
-        """
-        from hypothesis import strategies as st
-
-        # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy.optyx import classical, photonic, qubits
-
-        types = Ty.strategy() if types is None else types
-        sample = (
-            qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.H(),
-            qubits.Ket(0), qubits.Bra(1), qubits.BitFlipError(.25),
-            qubits.Measure(1), qubits.Encode(1), qubits.Discard(1),
-            photonic.BBS(.25), photonic.MZI(.25, .5), photonic.Phase(.25),
-            photonic.Create(1), photonic.Select(1), photonic.DualRail(1),
-            photonic.PhotonLoss(.5), photonic.NumberResolvingMeasurement(1),
-            photonic.PhotonThresholdMeasurement(), photonic.Swap(1, 2),
-            classical.Not(), classical.Xor(), classical.Add(2),
-            classical.BinaryMatrix([[1, 0], [1, 1]]),
-            Measure(qmode), Encode(mode), Discard(qubit), Scalar(2))
-        gates = [box for box in sample
-                 if dom in (None, box.dom) and cod in (None, box.cod)]
-        doms = types if dom is None else st.just(dom)
-        cods = types if cod is None else st.just(cod)
-        boxes = st.tuples(st.uuids(), doms, cods).map(
-            lambda args: cls(f"f_{args[0].hex}", dom=args[1], cod=args[2]))
-        return st.one_of(st.sampled_from(gates), boxes) if gates else boxes
+        super().__init__(name, dom, cod, **params)
 
     semantic_attrs: tuple[str, ...] = ("kraus", )
     """
@@ -2461,6 +2415,73 @@ class Hypergraph(hypergraph.Hypergraph):
         return (Diagram, )
 
 
+class Box(Channel):
+    """
+    A free channel, its Kraus map a free box of the same name, built as the
+    boxes of any category are, so that generic code, e.g. a bubble or an
+    e-graph, can build one with :attr:`Diagram.box_factory`.
+
+    >>> f = Box("f", qubit, bit @ qmode)
+    >>> assert f.kraus == Channel("f", dom=qubit, cod=bit @ qmode).kraus
+    >>> assert Diagram.box_factory("g", qubit, qubit).bubble().args == (
+    ...     Box("g", qubit, qubit), )
+    >>> assert eval(repr(f), {"optyx": __import__("discopy").optyx}) == f
+    """
+    def __init__(self, name, dom, cod, **params):
+        super().__init__(name, dom=dom, cod=cod, **params)
+
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({self.name!r}, {self.dom!r}, {self.cod!r})"
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None):
+        """
+        Generate the boxes of a channel diagram: one of the channels of
+        :mod:`~discopy.optyx.qubits`, :mod:`~discopy.optyx.photonic` and
+        :mod:`~discopy.optyx.classical` that has the boundary asked for, or
+        a free channel named by an identifier.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`Ty` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> from discopy.optyx.photonic import BBS
+        >>> assert find(Box.strategy(dom=qmode @ qmode),
+        ...             lambda box: isinstance(box, BBS)) == BBS(.25)
+        """
+        from hypothesis import strategies as st
+
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.optyx import classical, photonic, qubits
+
+        types = Ty.strategy() if types is None else types
+        sample = (
+            qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.H(),
+            qubits.Ket(0), qubits.Bra(1), qubits.BitFlipError(.25),
+            qubits.Measure(1), qubits.Encode(1), qubits.Discard(1),
+            photonic.BBS(.25), photonic.MZI(.25, .5), photonic.Phase(.25),
+            photonic.Create(1), photonic.Select(1), photonic.DualRail(1),
+            photonic.PhotonLoss(.5), photonic.NumberResolvingMeasurement(1),
+            photonic.PhotonThresholdMeasurement(), photonic.Swap(1, 2),
+            classical.Not(), classical.Xor(), classical.Add(2),
+            classical.BinaryMatrix([[1, 0], [1, 1]]),
+            Measure(qmode), Encode(mode), Discard(qubit), Scalar(2))
+        gates = [box for box in sample
+                 if dom in (None, box.dom) and cod in (None, box.cod)]
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        boxes = st.tuples(st.uuids(), doms, cods).map(
+            lambda args: cls(f"f_{args[0].hex}", dom=args[1], cod=args[2]))
+        return st.one_of(st.sampled_from(gates), boxes) if gates else boxes
+
+
 Id = Diagram.id
 Scalar = lambda s: Channel(  # noqa: E731
     name=f"Scalar({s})",
@@ -2470,7 +2491,7 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-Diagram.spider_factory, Diagram.box_factory = Spider, Channel
+Diagram.spider_factory, Diagram.box_factory = Spider, Box
 Diagram.hypergraph_factory = Hypergraph
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
