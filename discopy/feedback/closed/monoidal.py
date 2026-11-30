@@ -55,7 +55,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
 from discopy.abc import DaggerMonoidalCategory
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
 from discopy.drawing import Drawing
@@ -231,7 +231,7 @@ class Timed(Box):
 
 
 @Diagram.extend
-class Eval(Timed, closed.monoidal.Eval):
+class Eval(Structural, Timed, closed.monoidal.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
@@ -242,28 +242,19 @@ class Eval(Timed, closed.monoidal.Eval):
     serialised_attrs = closed.monoidal.Eval.serialised_attrs\
         + ("*", "time_step")
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a delay reads. """
-        return self.x, self.left
-
 
 @Diagram.extend
-class Coeval(Timed, closed.monoidal.Coeval):
+class Coeval(Structural, Timed, closed.monoidal.Coeval):
     """ The coevaluation of an exponential type, with a time step. """
     serialised_attrs = closed.monoidal.Coeval.serialised_attrs\
         + ("*", "time_step")
-    __getnewargs__ = Eval.__getnewargs__
 
 
 @Diagram.extend
-class Curry(Timed, closed.monoidal.Curry):
+class Curry(Structural, Timed, closed.monoidal.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.monoidal.Curry.serialised_attrs\
         + ("time_step", )
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a delay reads. """
-        return self.arg, self.n, self.left
 
     def to_drawing(self):
         """

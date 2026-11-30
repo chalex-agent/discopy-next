@@ -60,7 +60,7 @@ from dataclasses import dataclass
 
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
 from discopy.abc import BalancedCategory
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import factory, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour, Ty)
 from discopy.utils import export, factory_name, assert_isatomic
@@ -201,7 +201,7 @@ class Diagram(braided.Diagram, BalancedCategory):
             else self.DualRail(width, colour)(self)
 
 
-class DualRailBraid(Diagram.Box):
+class DualRailBraid(Structural, Diagram.Box):
     """
     The crossing of two ribbons in the dual rail encoding of a swap.
 
@@ -223,11 +223,6 @@ class DualRailBraid(Diagram.Box):
             self, name, left @ right, right @ left,
             is_dagger=is_dagger, draw_as_dual_rail_braid=True)
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads.
-        """
-        return self.left, self.right, self.is_dagger
-
     def __repr__(self):
         str_is_dagger = ", is_dagger=True" if self.is_dagger else ""
         return factory_name(type(self))\
@@ -237,7 +232,7 @@ class DualRailBraid(Diagram.Box):
         return type(self)(self.right, self.left, not self.is_dagger)
 
 
-class DualRailTwist(Diagram.Box):
+class DualRailTwist(Structural, Diagram.Box):
     """
     The twist of a ribbon in the dual rail encoding, i.e. its two rails
     crossing each other twice. It is only used by :meth:`Diagram.to_braided`.
@@ -254,11 +249,6 @@ class DualRailTwist(Diagram.Box):
             self, name, dom, dom,
             is_dagger=is_dagger, draw_as_dual_rail_twist=True)
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads.
-        """
-        return self.dom, self.is_dagger
-
     def __repr__(self):
         str_is_dagger = ", is_dagger=True" if self.is_dagger else ""
         return factory_name(type(self)) + f"({self.dom!r}{str_is_dagger})"
@@ -268,7 +258,7 @@ class DualRailTwist(Diagram.Box):
 
 
 @Diagram.slot(BalancedCategory.twisting)
-class Twist(Diagram.Box):
+class Twist(Structural, Diagram.Box):
     """
     The twist on atomic type :code:`dom`.
 
@@ -317,11 +307,6 @@ class Twist(Diagram.Box):
 
     def dagger(self):
         return type(self)(self.dom, not self.is_dagger)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads.
-        """
-        return self.dom, self.is_dagger
 
 
 @Diagram.extend

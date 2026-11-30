@@ -1327,6 +1327,28 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         return cls.construct(fields)
 
 
+class Structural:
+    """
+    A box built from the arguments of its constructor rather than a name and
+    a boundary, e.g. a swap, a cup or a controlled gate: each is the
+    attribute of the same name, and its delay is built from their delays,
+    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
+    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    with a :code:`__getnewargs__` of its own.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Ty, Swap
+    >>> swap = Swap(Ty('x'), Ty('y'))
+    >>> assert isinstance(swap, Structural)
+    >>> assert swap.__getnewargs__() == (Ty('x'), Ty('y'))
+    """
+    def __getnewargs__(self) -> tuple:
+        """ The arguments of the constructor, which a pickle reads. """
+        return tuple(getattr(self, param.name) for param in parameters(
+            type(self)) if param.kind == param.POSITIONAL_OR_KEYWORD)
+
+
 @Arrow.slot
 class Sum(Box):
     """

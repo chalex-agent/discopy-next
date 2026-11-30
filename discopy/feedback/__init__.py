@@ -259,7 +259,7 @@ from discopy.abc import (
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.cat import kappa_calculus
+from discopy.cat import kappa_calculus, Structural
 from discopy.utils import (
     export,
     deprecated_alias,
@@ -951,7 +951,7 @@ class Trace(Feedback, Feedforward):
 
 
 @Diagram.slot
-class Wait(Box):
+class Wait(Structural, Box):
     """
     The wait on a type ``x``, from ``x`` to ``x.d``: the component at ``x`` of
     the natural transformation from the identity to the delay, see
@@ -983,15 +983,6 @@ class Wait(Box):
         Box.__init__(self, f"Wait({arg})", dom, cod, is_dagger=is_dagger,
                      draw_as_loop=True, height=2,
                      min_width=len(arg) + 1)
-
-    def __getnewargs__(self):
-        """
-        The type a wait is built from, which its delay delays.
-
-        >>> from pickle import dumps, loads
-        >>> assert loads(dumps(Wait(Ty('x')))) == Wait(Ty('x'))
-        """
-        return self.arg, self.is_dagger
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary

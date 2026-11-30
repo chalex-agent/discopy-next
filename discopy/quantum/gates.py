@@ -58,7 +58,7 @@ from math import e, pi
 
 from discopy import messages
 from discopy.feedback import str_delayed
-from discopy.cat import rsubs
+from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
     Circuit, Digit, Ty, bit, qubit, Box, Sum, Id)
@@ -118,7 +118,7 @@ class AntiConjugate(Box):
         return self
 
 
-class Discard(SelfConjugate):
+class Discard(Structural, SelfConjugate):
     """
     Discard n qubits. If :code:`dom == bit` then marginal distribution.
 
@@ -138,6 +138,10 @@ class Discard(SelfConjugate):
     discard of its input.
 
     >>> assert Bra(0).eval(mixed=True) != Discard(1).eval()
+
+    A discard is delayed by delaying the type it discards.
+
+    >>> assert Discard(2).delay() == Discard(qubit.delay() ** 2)
     """
     serialised_attrs = ("dom", )
     draw_as_discards = True
@@ -148,15 +152,6 @@ class Discard(SelfConjugate):
         super().__init__(
             f"Discard({dom})", dom, qubit ** 0, is_mixed=True)
         self.n_qubits = len(dom)
-
-    def __getnewargs__(self):
-        """
-        The argument of the constructor, which a delay reads: a discard is
-        delayed by delaying the type it discards.
-
-        >>> assert Discard(2).delay() == Discard(qubit.delay() ** 2)
-        """
-        return (self.dom, )
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.dom!r})"
@@ -172,7 +167,7 @@ class Discard(SelfConjugate):
         return Id().tensor(*map(Discard, self.dom))
 
 
-class MixedState(SelfConjugate):
+class MixedState(Structural, SelfConjugate):
     """
     Maximally-mixed state on n qubits.
     If :code:`cod == bit` then uniform distribution.
@@ -189,9 +184,6 @@ class MixedState(SelfConjugate):
         if cod == bit:
             self.drawing_name = ""
             self.draw_as_spider, self.color = True, "black"
-
-    def __getnewargs__(self):
-        return (self.cod, )
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.cod!r})"
@@ -674,7 +666,7 @@ class Bra(SelfConjugate, QuantumGate):
             Bra(b, time_step=self.time_step) for b in self.bitstring])
 
 
-class Controlled(QuantumGate):
+class Controlled(Structural, QuantumGate):
     """
     Abstract class for controled quantum gates.
 
@@ -697,6 +689,10 @@ class Controlled(QuantumGate):
 
     .. image:: /_static/quantum/long-controlled.svg
         :align: center
+
+    A controlled gate is at the time step of the gate it controls.
+
+    >>> assert CX.delay() == Controlled(X.delay())
     """
     serialised_attrs = ("controlled", "distance")
     draw_as_controlled = True
@@ -712,15 +708,6 @@ class Controlled(QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, data=controlled.data,
                              time_step=time_step)
-
-    def __getnewargs__(self):
-        """
-        The arguments of the constructor, which a delay reads: a controlled
-        gate is at the time step of the gate it controls.
-
-        >>> assert CX.delay() == Controlled(X.delay())
-        """
-        return self.controlled, self.distance
 
     time_step = property(lambda self: self.controlled.time_step)
 

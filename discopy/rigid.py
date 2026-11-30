@@ -168,7 +168,7 @@ from discopy import cat, monoidal, closed, messages
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -868,7 +868,7 @@ class Sum(closed.monoidal.Sum, Box):  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.slot(RigidCategory.counit)
-class Cup(BinaryBoxConstructor, Box):
+class Cup(Structural, BinaryBoxConstructor, Box):
     """
     The counit of the adjunction for an atomic type.
 
@@ -924,11 +924,6 @@ class Cup(BinaryBoxConstructor, Box):
         BinaryBoxConstructor.__init__(self, left, right)
         Box.__init__(self, name, dom, cod, draw_as_cup=True)
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right
-
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
@@ -954,7 +949,7 @@ class Cup(BinaryBoxConstructor, Box):
 
 
 @Diagram.slot(RigidCategory.unit)
-class Cap(BinaryBoxConstructor, Box):
+class Cap(Structural, BinaryBoxConstructor, Box):
     """
     The unit of the adjunction for an atomic type.
 
@@ -1009,11 +1004,6 @@ class Cap(BinaryBoxConstructor, Box):
         dom, cod = self.ob(dom=left.dom, cod=left.dom), left @ right
         BinaryBoxConstructor.__init__(self, left, right)
         Box.__init__(self, name, dom, cod, draw_as_cap=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary

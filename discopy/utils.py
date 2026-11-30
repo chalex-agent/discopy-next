@@ -1432,16 +1432,6 @@ class BinaryBoxConstructor:
             )
         super().__setstate__(state)
 
-    def to_tree(self) -> dict:
-        """ Serialise a binary box constructor. """
-        left, right = self.left.to_tree(), self.right.to_tree()
-        return dict(factory=factory_name(type(self)), left=left, right=right)
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> BinaryBoxConstructor:
-        """ Decode a serialised binary box constructor. """
-        return cls(*map(from_tree, (tree['left'], tree['right'])))
-
 
 @lru_cache(maxsize=1024)
 def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):

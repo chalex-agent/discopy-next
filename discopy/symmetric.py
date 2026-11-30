@@ -125,7 +125,7 @@ from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, Ty, Nat)
 from discopy.python import finset
@@ -535,7 +535,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
 
 
 @Diagram.slot
-class Permutation(Diagram.Box):
+class Permutation(Structural, Diagram.Box):
     """
     A permutation box, i.e. a :class:`Box` that reorders its input wires.
 
@@ -630,16 +630,6 @@ class Permutation(Diagram.Box):
         atoms = st.lists(cls.atomic_strategy(types), min_size=2, max_size=3)
         return atoms.map(lambda xs: xs[0].tensor(*xs[1:])).flatmap(
             permutations).filter(lambda perm: not perm.is_identity)
-
-    def __getnewargs__(self):
-        """
-        The arguments of :meth:`__new__`, which a pickle reads.
-
-        >>> x, y, z = map(Ty, "xyz")
-        >>> perm = Permutation(x @ y @ z, [2, 0, 1])
-        >>> assert Permutation(*perm.__getnewargs__()) == perm
-        """
-        return self.dom, list(self.perm)
 
     @property
     def is_identity(self) -> bool:
@@ -810,9 +800,6 @@ class Swap(Permutation, balanced.Diagram.Braid, Diagram.Box):
 
     def dagger(self):
         return type(self)(self.right, self.left)
-
-    def __getnewargs__(self):
-        return self.left, self.right
 
     def to_swaps(self):
         return self
