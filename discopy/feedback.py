@@ -836,37 +836,6 @@ class Box(monoidal.Box, Diagram):
         time_step = f", time_step={self.time_step}" if self.time_step else ""
         return super().__repr__()[:-1] + time_step + ")"
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a feedback box, with the number of times it was delayed.
-
-        >>> from discopy.utils import dumps, loads
-        >>> f = Box('f', Ty('x'), Ty('y')).delay()
-        >>> assert loads(dumps(f)) == f
-
-        A delayed box with args is serialised as at time step zero, with its
-        time step, since its args are not delayed.
-
-        >>> bubble = Box('f', Ty('x'), Ty('y')).bubble().delay(2)
-        >>> assert loads(dumps(bubble)) == bubble
-        """
-        if self.args and self.time_step:
-            return self.reset().to_tree() | {'time_step': self.time_step}
-        tree = super().to_tree()
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Box:
-        if 'args' in tree and tree.get('time_step'):
-            reset = {k: v for k, v in tree.items() if k != 'time_step'}
-            return cls.from_tree(reset).delay(tree['time_step'])
-        result = super().from_tree(tree)
-        result._time_step = tree.get(  # pylint: disable=protected-access
-            'time_step', 0)
-        return result  # ty: ignore[invalid-return-type]
-
     def setoid(self):
         return super().setoid() + (self.time_step, )
 
@@ -967,31 +936,6 @@ class Feedback(Box):
         left = ", left=True" if self.left else ""
         return factory_name(type(self)) + f"({self.arg!r}{mem}{left})"
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a feedback by its argument, its memory and its side.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> fb = Box('f', x @ (x @ y).delay(), x @ x @ y).feedback(mem=x @ y)
-        >>> assert loads(dumps(fb)) == fb
-        """
-        tree = {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree(), 'dom': self.dom.to_tree(),
-                'cod': self.cod.to_tree(), 'mem': self.mem.to_tree()}
-        if self.left:
-            tree['left'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Feedback:
-        arg, dom, cod, mem = (
-            from_tree(tree[key]) if key in tree else None
-            for key in ('arg', 'dom', 'cod', 'mem'))
-        return cls(
-            arg,  # ty: ignore[invalid-argument-type]
-            dom=dom, cod=cod, mem=mem, left='left' in tree)
-
     def dagger(self):
         """
         The dagger of a feedback is the :class:`Feedforward` of the dagger of
@@ -1073,8 +1017,6 @@ class Feedforward(Box):
     strategy = classmethod(Feedback.strategy.__func__)
     delay = Feedback.delay
     __str__, __repr__ = Feedback.__str__, Feedback.__repr__
-    to_tree = Feedback.to_tree
-    from_tree = classmethod(Feedback.from_tree.__func__)
     to_drawing = Feedback.to_drawing
 
     def dagger(self):
@@ -1263,27 +1205,6 @@ class FollowedBy(Box):
 
     def dagger(self):
         return type(self)(self.arg, not self.is_dagger, self.time_step)
-
-    def to_tree(self) -> dict:
-        """
-        Serialise by the type, the direction and the time step.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x = Ty(Wire('x', is_constant=False))
-        >>> fby = FollowedBy(x, is_dagger=True).delay()
-        >>> assert loads(dumps(fby)) == fby
-        """
-        tree = {'factory': factory_name(type(self)), 'arg': self.arg.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> FollowedBy:
-        return cls(from_tree(tree['arg']), tree.get('is_dagger', False),
-                   tree.get('time_step', 0))
 
 
 @Diagram.extend

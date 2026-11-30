@@ -125,8 +125,9 @@ from __future__ import annotations
 from abc import abstractmethod
 from contextlib import suppress
 from functools import cache, cached_property, total_ordering, reduce
-from inspect import signature
+from inspect import Parameter, Signature, signature
 from itertools import count
+from types import FunctionType
 from typing import (
     Any, Callable, ClassVar, Iterator, Mapping, Iterable, Self, Sequence,
     TYPE_CHECKING)
@@ -841,6 +842,79 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls(inside, dom, cod, _scan=False)
 
 
+def star_attr(cls: type) -> str | None:
+    """
+    The name of the attribute a box spreads as the positional arguments of
+    its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
+
+    >>> from discopy.peirce.alpha import Cut
+    >>> assert star_attr(Cut) == "args" and star_attr(Box) is None
+    """
+    return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
+                 if attr.startswith("*") and attr != "*"), None)
+
+
+def code_signature(function: Callable) -> Signature:
+    """
+    The signature of a function as its code reads it, rather than the one
+    it shows, e.g. that of :class:`markov.Box <discopy.markov.Box>` which
+    lists the parameters it forwards.
+
+    >>> from discopy import markov
+    >>> print(code_signature(markov.Box.__init__))
+    (self, *args, is_deterministic=True, is_affine=True, **params)
+    """
+    if "__signature__" not in getattr(function, "__dict__", {}):
+        return signature(function)
+    code = FunctionType(
+        function.__code__, function.__globals__, function.__name__,
+        function.__defaults__, function.__closure__)
+    code.__kwdefaults__ = function.__kwdefaults__
+    return signature(code)
+
+
+@cache
+def parameters(cls: type) -> tuple[Parameter, ...]:
+    """
+    The parameters a class takes, read along its MRO: those its constructor
+    names, then those of the base constructor it forwards its ``*args`` to,
+    positionally, and its ``**params`` to, by keyword, until one forwards
+    neither, the keywords of a base first, skipping the mixins that are no
+    boxes. A ``*args`` is forwarded, any other ``*name`` is taken as it is,
+    e.g. the values of the attribute a box spreads, see :func:`star_attr`.
+
+    >>> from discopy.closed import Eval
+    >>> [param.name for param in parameters(Eval)]
+    ['x', 'left', 'time_step']
+    """
+    result, keywords, names, positional = [], [], set(), True
+    for klass in (klass for klass in cls.__mro__
+                  if "__init__" in vars(klass) and issubclass(klass, Box)):
+        forward_args = forward_params = False
+        keywords.insert(0, [])
+        for param in list(code_signature(
+                vars(klass)["__init__"]).parameters.values())[1:]:
+            if param.kind == param.VAR_POSITIONAL and positional\
+                    and param.name != "args":
+                result.append(param)
+            elif param.kind == param.VAR_POSITIONAL:
+                forward_args = True
+            elif param.kind == param.VAR_KEYWORD:
+                forward_params = True
+            elif param.name in names:
+                continue
+            elif positional and param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.append(param)
+            else:
+                keywords[0].append(param.replace(kind=param.KEYWORD_ONLY))
+            if param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
+                names.add(param.name)
+        positional = positional and forward_args
+        if not (positional or forward_params):
+            break
+    return tuple(result) + sum(map(tuple, keywords), ())
+
+
 @total_ordering
 @Arrow.slot
 class Box(Arrow):
@@ -1005,11 +1079,25 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
     def subs(self, *args) -> Box:
         if not self.free_symbols:
             return self
-        changes = {"data": rsubs(self.data, *args)}\
+        changes = self.data_changes(rsubs(self.data, *args))\
             if self.data is not None or not self.args else {}
         if self.args:
             changes["args"] = tuple(arg.subs(*args) for arg in self.args)
         return self.rebuild(**changes)
+
+    def data_changes(self, data) -> dict:
+        """
+        The changes of :meth:`fields` that replace the data of a box, under
+        each name its constructor reads it, e.g. the :code:`phase` of a
+        spider, as :meth:`subs` and :meth:`lambdify` do.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.quantum.zx import Z
+        >>> Z(1, 1, phi).data_changes(0)
+        {'phase': 0, 'data': 0}
+        """
+        return {name: data for name, value in self.fields().items()
+                if value is self.data} | {"data": data}
 
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         if not self.free_symbols & set(symbols):
@@ -1017,44 +1105,138 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
 
         def function(*xs):
-            changes = {"data": rsubs(
-                self.data, dict(zip(symbols, xs)), **kwargs)}\
+            changes = self.data_changes(rsubs(
+                self.data, dict(zip(symbols, xs)), **kwargs))\
                 if self.data is not None or not self.args else {}
             if self.args:
                 changes["args"] = tuple(f(*xs) for f in args)
             return self.rebuild(**changes)
         return function
 
+    def fields(self, **changes) -> dict:
+        """
+        The :code:`serialised_attrs` of the box and the arguments of its
+        constructor, by name, but for some ``changes``: the arguments are
+        those :code:`__getnewargs__` gives when the box has it, else the
+        attributes they are named after.
+
+        Example
+        -------
+        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> assert f.fields(data=43)["data"] == 43
+        """
+        result = {name: getattr(self, name) for name in (
+            attr.removeprefix("*") for attr in self.serialised_attrs)
+            if name} | changes
+        star = star_attr(type(self))
+        values = result[star] if star else getattr(
+            self, "__getnewargs__", lambda: ())()
+        for param, value in zip((
+                param for param in parameters(type(self))
+                if param.kind != param.KEYWORD_ONLY), values):
+            if param.kind == param.VAR_POSITIONAL:
+                result.setdefault(star or param.name, values)
+                break
+            if param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.setdefault(param.name, value)
+        for name, param in list(
+                code_signature(type(self).__init__).parameters.items())[1:]:
+            if name not in result and param.kind not in (
+                    param.VAR_POSITIONAL, param.VAR_KEYWORD)\
+                    and name in vars(self):
+                result[name] = getattr(self, name)
+        return result
+
+    @classmethod
+    def arguments(cls, fields: dict) -> tuple[list, dict, dict]:
+        """
+        The positional and keyword arguments of the constructor of ``cls``
+        for some ``fields``, see :meth:`fields`, and the fields it does not
+        take: those its :func:`parameters` name are passed, by keyword unless
+        it spreads a ``*name`` or its ``__new__`` takes them only by position,
+        and a parameter none of them names gets the next of the
+        :code:`serialised_attrs` before ``"*"`` that no parameter names.
+
+        Example
+        -------
+        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> args, kwargs, rest = Box.arguments(f.fields() | {"z": 1})
+        >>> assert Box(*args, **kwargs) == f and rest == {"z": 1}
+        """
+        fields, args, kwargs = dict(fields), [], {}
+        star, params = star_attr(cls), parameters(cls)
+        unnamed = iter([attr for attr in cls.serialised_attrs[:list(
+            cls.serialised_attrs + ("*", )).index("*")] if attr not in {
+                param.name for param in params
+                if param.kind == param.POSITIONAL_OR_KEYWORD}])
+        spread = any(param.kind == param.VAR_POSITIONAL for param in params)
+        keywords = utils.keywords(cls.__new__)
+        for param in params:
+            positional = param.kind == param.POSITIONAL_OR_KEYWORD and (
+                spread or keywords is not None
+                and param.name not in keywords)
+            if param.kind == param.VAR_POSITIONAL:
+                if (star or param.name) not in fields:
+                    raise TypeError(messages.MISSING_ARGUMENT.format(
+                        factory_name(cls), star or param.name))
+                args += fields.pop(star or param.name)
+            elif param.name == star:
+                continue
+            elif param.name in fields and positional:
+                args.append(fields.pop(param.name))
+            elif param.name in fields and (
+                    keywords is None or param.name in keywords):
+                kwargs[param.name] = fields.pop(param.name)
+            elif param.kind == param.KEYWORD_ONLY or param.name in fields:
+                continue
+            elif param.default is param.empty and (
+                    attr := next(unnamed, None)) in fields:
+                args.append(fields.pop(attr))
+            elif param.default is param.empty:
+                raise TypeError(messages.MISSING_ARGUMENT.format(
+                    factory_name(cls), param.name))
+            elif positional:
+                args.append(param.default)
+        return args, kwargs, fields
+
+    @classmethod
+    def construct(cls, fields: dict) -> Self:
+        """
+        The box of ``cls`` with some ``fields``, see :meth:`fields`: built
+        from the :meth:`arguments` they give its constructor, with the others
+        set on the box once built, e.g. the :code:`is_dagger` of a box whose
+        constructor takes none.
+
+        Example
+        -------
+        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> fields = f.fields(dom=f.cod, cod=f.dom, is_dagger=True)
+        >>> assert Box.construct(fields) == f.dagger()
+        """
+        args, kwargs, rest = cls.arguments(fields)
+        box = cls(*args, **kwargs)
+        for name, value in rest.items():
+            try:
+                setattr(box, name, value)
+            except AttributeError:
+                if not utils.same(getattr(box, name, None), value):
+                    raise
+        return box
+
     def rebuild(self, **changes) -> Self:
         """
-        The box of the same type with the same :code:`serialised_attrs`, but
-        for some ``changes``.
+        The box of the same type with the same :meth:`fields`, but for some
+        ``changes``.
 
         Parameters:
-            changes : The arguments of the constructor that change, by name.
+            changes : The fields that change, by name.
 
         Example
         -------
         >>> f = Box('f', Ob('x'), Ob('y'), data=42)
         >>> assert f.rebuild(data=43) == Box('f', Ob('x'), Ob('y'), data=43)
         """
-        attrs = (*self.serialised_attrs, "*")
-        star = next(i for i, attr in enumerate(attrs) if attr[0] == "*")
-        fields = {name: getattr(self, name) for name in (
-            attr.removeprefix("*") for attr in attrs) if name} | changes
-        args = [fields.pop(name) for name in attrs[:star]]
-        args += fields.pop(attrs[star][1:], ())
-        names = utils.keywords(type(self).__init__)
-        if names is not None and not self.args:
-            for name in {"args", "method"} - names:
-                fields.pop(name, None)
-        later = {} if names is None else {
-            name: fields.pop(name) for name in attrs[star + 1:]
-            if name not in names and name not in Box.serialised_attrs}
-        box = type(self)(*args, **fields)
-        for name, value in later.items():
-            setattr(box, name, value)
-        return box
+        return self.construct(self.fields(**changes))
 
     def dagger(self) -> Box:
         """
@@ -1154,31 +1336,45 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         return self.name < other.name
 
     def to_tree(self) -> dict:
-        tree = {
-            'factory': factory_name(type(self)),
-            'name': self.name,
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        if self.data is not None:
-            tree['data'] = self.data
-        if self.args:
-            tree['args'] = [f.to_tree() for f in self.args]
-        if self.method != "bubble":
-            tree['method'] = self.method
-        return tree
+        """
+        The tree of a box: its :meth:`fields`, each a tree in turn when it
+        has one, but those equal to their default in the constructor of the
+        box or of a base, the nearest first.
+
+        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
+        {'factory': 'cat.Box', 'name': 'f',
+         'dom': {'factory': 'cat.Ob', 'name': 'x'},
+         'cod': {'factory': 'cat.Ob', 'name': 'y'}}
+        """
+        defaults = {
+            name: param.default for klass in reversed(type(self).__mro__)
+            if "__init__" in vars(klass) for name, param in code_signature(
+                klass.__init__).parameters.items()
+            if param.default is not param.empty}
+        return {'factory': factory_name(type(self))} | {
+            name: value if name == "data" else utils.field_tree(value)
+            for name, value in self.fields().items()
+            if name not in defaults or not utils.same(value, defaults[name])}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        kwargs = {k: tree[k] for k in ('method', ) if k in tree}
-        if 'args' in tree or 'arg' in tree:  # 'arg': a tree from before #560
-            kwargs['args'] = tuple(map(
-                from_tree, tree.get('args', [tree.get('arg')])))
-        data, is_dagger = tree.get('data', None), tree.get('is_dagger', False)
-        return cls(name=tree.get('name', ""), dom=dom, cod=cod, data=data,
-                   is_dagger=is_dagger, **kwargs)
+        """
+        Decode a box from its tree, see :meth:`to_tree`. A tree from before
+        #560 holds its one arg as :code:`arg`, and a bubble of a tree from
+        before its name was kept has the empty name.
+        """
+        fields = {
+            key: value if key == "data" else utils.field_value(value)
+            for key, value in tree.items() if key != "factory"}
+        if 'arg' in fields and 'arg' not in {
+                param.name for param in parameters(cls)}:
+            fields['args'] = (fields.pop('arg'), )
+        if 'args' in fields and any(
+                param.name == 'name' and param.default is param.empty
+                for param in parameters(cls)):
+            fields = {'name': ''} | fields
+        return cls.construct(fields)
 
 
 @Arrow.slot
@@ -1307,19 +1503,6 @@ cat.Box('f', cat.Ob('x'), cat.Ob('y'))))
         return lambda *xs: self.Sum(
             tuple(box.lambdify(*symbols, **kwargs)(*xs) for box in self.terms),
             dom=self.dom, cod=self.cod)
-
-    def to_tree(self):
-        return {
-            'factory': factory_name(type(self)),
-            'terms': [t.to_tree() for t in self.terms],
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        terms = tuple(map(from_tree, tree['terms']))
-        return cls(terms=terms, dom=dom, cod=cod)
 
 
 Bubble = Box.from_args

@@ -304,10 +304,6 @@ class FA(TermBase, biclosed.Application):
         biclosed.Application.__init__(self, function, argument, left=False)
         TermBase.__init__(self, self.name, self.dom, self.cod)
 
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*cls.subtrees(tree))
-
     def simplify(self):
         return self.function.simplify()(self.argument.simplify())
 
@@ -319,10 +315,6 @@ class BA(TermBase, biclosed.Application):
     def __init__(self, argument, function):
         biclosed.Application.__init__(self, function, argument, left=True)
         TermBase.__init__(self, self.name, self.dom, self.cod)
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*cls.subtrees(tree)[::-1])
 
     def simplify(self):
         return self.argument.simplify()(self.function.simplify(), left=True)
@@ -443,14 +435,6 @@ class BinaryTerm(TermBase):
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.left!r}, {self.right!r})"
-
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)), left=self.left.to_tree(),
-                    right=self.right.to_tree())
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['left'], tree['right'])))
 
     @property
     def constants(self):

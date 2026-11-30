@@ -846,17 +846,11 @@ PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
 BROKEN = {
     "rebuild": {
         "*.Layer": "a layer keeps its *inside as boxes_or_types",
-        "*.Merge *.Noise": "it keeps neither x nor n",
-        "*.Cofunction": "it keeps its cofunc in an op",
-        "*.Cospan": "it keeps left and right as legs",
-        "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed,lambek.abstract}.{Pack,Unpack}": "it keeps its type delayed",
     },
     "dagger": {
-        "*.{Constant,Variable,Abstraction,Application} "
-        "closed.{Tuple,Projection,Let} lambek.categorial.{FA,BA,*TR,"
-        "TypeRaising,[FB][CX]}": "a term has no stated dagger",
-        "lambek.categorial.*Composition": "a crossed composition has none",
+        "{biclosed,closed,lambek.abstract}.Constant":
+        "a constant term has no stated dagger",
         PIVOTALS + ".Trace": "its dagger is drawn with cups and caps",
         "*.Curry": "a curry has no dagger",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
@@ -866,20 +860,11 @@ BROKEN = {
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
     },
     "rotation": {
-        PIVOTALS + ".{Feedback,Feedforward,Trace,Head,Tail,FollowedBy}":
-        "it has no stated rotation",
         "*.{Feedback,Feedforward,Trace}":
         "it raises for a rotation, only a pivotal trace rotates",
-        "quantum.zx.Scalar": "it takes no dom, cod or z",
-        "{tensor,quantum.circuit,quantum.zx}.{Head,Tail,FollowedBy} "
-        "peirce.beta.Tail":
-        "it rotates as the box of its level, rebuilt from a name, dom and cod",
     },
-    "subs": {
-        "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
-    },
+    "subs": {},
     "tree": {
-        "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Sum,Feedback,Feedforward,Trace,Head,Tail}":
         "a module has none",

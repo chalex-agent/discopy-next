@@ -58,7 +58,7 @@ from operator import index
 from typing import ClassVar, NamedTuple
 
 from discopy import (
-    cat, frobenius, hypergraph, messages, rigid, tensor, quantum)
+    frobenius, hypergraph, messages, rigid, tensor, quantum)
 from discopy.cat import factory
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
@@ -376,11 +376,6 @@ class Box(tensor.Box[complex], Diagram):
             return super().__repr__()[:-1] + ", is_dagger=None)"
         return super().__repr__()
 
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        return tree if self.is_dagger is not None else tree | {
-            "is_dagger": None}
-
 
 @Diagram.extend
 class Elementwise(  # ty: ignore[inconsistent-mro]
@@ -482,22 +477,6 @@ class Spider(tensor.Spider[complex], Box):
         return f"{factory_name(type(self))}("\
             f"{len(self.dom)}, {len(self.cod)}{phase_str})"
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> "Spider":
-        """
-        Decode the tree of :meth:`~discopy.frobenius.Spider.to_tree`, whose
-        type is a qubit that the constructor supplies.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(Z(1, 2, .5))) == Z(1, 2, .5)
-        """
-        return cls(
-            tree['n_legs_in'], tree['n_legs_out'], tree.get('phase', 0))
-
-    def subs(self, *args):
-        phase = cat.rsubs(self.phase, *args)
-        return type(self)(len(self.dom), len(self.cod), phase=phase)
-
     def grad(self, var, **params):
         """
         The gradient of a spider is a formal sum, see arXiv:2103.07960: the
@@ -595,21 +574,6 @@ class Scalar(Box):
     def __repr__(self):
         return f"{factory_name(type(self))}"\
             f"({format_number(self.data, exact=True)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> "Scalar":
-        """
-        Decode a scalar, which the inherited :meth:`to_tree` writes with its
-        data beside the name and the empty boundary its constructor sets.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(scalar(2))) == scalar(2)
-        """
-        return cls(tree['data'])
-
-    def subs(self, *args):
-        data = cat.rsubs(self.data, *args)
-        return Scalar(data)
 
     def dagger(self):
         return Scalar(self.data.conjugate())

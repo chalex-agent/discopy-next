@@ -92,13 +92,13 @@ from discopy import (
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
-from discopy.cat import factory
+from discopy.cat import factory, parameters
 from discopy.testable import Rule
 from discopy.python import finset
 from discopy.utils import (
     export,
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    factory_name)
 
 
 class Wire(pivotal.Wire):
@@ -557,23 +557,6 @@ class Cospan(Box):
         """ Draw the cospan as its spiders, see :meth:`to_spiders`. """
         return self.to_spiders().to_drawing()
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a cospan, see :func:`~discopy.utils.dumps`.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
-        >>> assert loads(dumps(f)) == f
-        """
-        return dict(factory=factory_name(type(self)),
-                    apex=self.apex.to_tree(), left=self.legs.left,
-                    right=self.legs.right)
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cospan:
-        return cls(from_tree(tree['apex']), tree['left'], tree['right'])
-
     def dagger(self) -> Diagram:
         """ The cospan the other way round, i.e. its legs swapped. """
         return self.ar.from_cospan(
@@ -789,6 +772,8 @@ class Spider(Box):
         """ The type of the spider and the number of its legs. """
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
+    serialised_attrs = ()
+
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
                  is_dagger=False, **params):
         assert_isatomic(typ)
@@ -879,28 +864,22 @@ class Spider(Box):
         return type(self)(len(self.cod), len(self.dom), self.typ, self.phase,
                           is_dagger=not self.is_dagger)
 
-    def to_tree(self) -> dict:
+    @classmethod
+    def from_tree(cls, tree: dict) -> Spider:
         """
-        Serialise a spider by its legs, type and phase.
+        Decode a spider from its tree, whose phase a tree from before
+        rel-int/discopy-next#763 holds as :code:`phase`.
 
         >>> from discopy.utils import dumps, loads
         >>> x = Ty('x')
-        >>> assert loads(dumps(Spider(1, 2, x))) == Spider(1, 2, x)
+        >>> assert loads(dumps(Spider(1, 2, x, .5))) == Spider(1, 2, x, .5)
+        >>> tree = Spider(1, 2, x).to_tree() | {'phase': .5}
+        >>> assert Spider.from_tree(tree) == Spider(1, 2, x, .5)
         """
-        tree = {'factory': factory_name(type(self)),
-                'n_legs_in': len(self.dom), 'n_legs_out': len(self.cod),
-                'typ': self.typ.to_tree()}
-        if self.phase is not None:
-            tree['phase'] = self.phase
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Spider:
-        return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase', None),
-                   is_dagger=tree.get('is_dagger', False))
+        return super().from_tree({
+            "data" if key == "phase" and "phase" not in {
+                param.name for param in parameters(cls)} else key: value
+            for key, value in tree.items()})
 
     def rotate(self, left=False):
         del left

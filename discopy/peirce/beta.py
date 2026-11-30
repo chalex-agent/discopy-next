@@ -162,10 +162,11 @@ class Box(frobenius.Box, Diagram):
     >>> assert not Box('R', x, x).is_deterministic
     >>> assert not Box('R', x, x).is_affine
     """
-    def __init__(self, name: str, dom, cod, **params):
-        params.setdefault("is_deterministic", False)
-        params.setdefault("is_affine", False)
-        super().__init__(name, dom, cod, **params)
+    # pylint: disable-next=too-many-arguments  # declares two flags
+    def __init__(self, name: str, dom, cod, *, is_deterministic=False,
+                 is_affine=False, **params):
+        super().__init__(name, dom, cod, is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     def flags(self) -> dict[str, bool]:
         """
@@ -201,25 +202,16 @@ class Cut(alpha.Cut, Box):
     >>> assert (~Box('R', x, x)).arg == Box('R', x, x).negative()
     >>> assert not (~Box('R', x, x)).is_deterministic
     """
-    def __init__(self, arg, dom=None, cod=None, **params):
-        params.setdefault("is_deterministic", False)
-        params.setdefault("is_affine", False)
-        super().__init__(arg, dom=dom, cod=cod, **params)
+    # pylint: disable-next=too-many-arguments  # declares two flags
+    def __init__(self, arg, dom=None, cod=None, *, is_deterministic=False,
+                 is_affine=False, **params):
+        super().__init__(arg, dom=dom, cod=cod,
+                         is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     serialised_attrs = ("*args", ) + tuple(
         attr for attr in Box.serialised_attrs
         if attr not in ("*", "args", "method"))
-
-    def to_tree(self) -> dict:
-        """
-        The tree of the bubble with both of its flags.
-
-        >>> from discopy.utils import dumps, loads
-        >>> cut = ~Box('R', Ty('x'), Ty('x'))
-        >>> assert loads(dumps(cut)) == cut
-        """
-        return {**super().to_tree(), "is_deterministic": self.deterministic,
-                "is_affine": self.affine}
 
     def __repr__(self):
         """
@@ -234,13 +226,6 @@ class Cut(alpha.Cut, Box):
         flags = "".join(f", {name}=True" for name in self.flags())
         result = alpha.Cut.__repr__(self)
         return result[:-1] + flags + ")" if flags else result
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        result = super().from_tree(tree)
-        result.deterministic = tree.get("is_deterministic", False)
-        result.affine = tree.get("is_affine", False)
-        return result
 
 
 Diagram.Spider = Spider  # ty: ignore[invalid-assignment]

@@ -1153,13 +1153,6 @@ class Ket(Channel):
         cod = "" if self.cod == qubit else f", {self.cod!r}"
         return f"{factory_name(type(self))}({self.value!r}{cod})"
 
-    def to_tree(self) -> dict:
-        return {**Channel.to_tree(self), 'value': self.value}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['value'], from_tree(tree['cod']))
-
 
 class Bra(Channel):
     """Post-selected measurement for qubits"""
@@ -1177,12 +1170,6 @@ class Bra(Channel):
     def __repr__(self):
         dom = "" if self.dom == qubit else f", {self.dom!r}"
         return f"{factory_name(type(self))}({self.value!r}{dom})"
-
-    to_tree = Ket.to_tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['value'], from_tree(tree['dom']))
 
 
 def Id(n):

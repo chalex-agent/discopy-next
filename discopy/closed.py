@@ -545,16 +545,6 @@ class Timed(Box):
     def __repr__(self):
         return super().__repr__()[:-1] + self.repr_time_step() + ")"
 
-    def to_tree(self):
-        tree = super().to_tree()
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree):
-        return super().from_tree(tree).delay(tree.get('time_step', 0))
-
 
 @Diagram.extend
 class Eval(Timed, biclosed.Eval, Box):
@@ -1328,14 +1318,6 @@ class Tuple(Compound):
         "The constants of the term, in order of occurrence."
         return sum([term.constants for term in self.terms], [])
 
-    def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'terms': [term.to_tree() for term in self.terms]}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['terms']))
-
 
 class Projection(Compound):
     """
@@ -1411,14 +1393,6 @@ class Projection(Compound):
     def constants(self):
         "The constants of the term, in order of occurrence."
         return self.arg.constants
-
-    def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree(), 'index': self.index}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']), tree['index'])
 
 
 class Let(Compound):
@@ -1560,20 +1534,6 @@ class Let(Compound):
     def constants(self):
         "The constants of the term, in order of occurrence."
         return self.expression.constants + self.body.constants
-
-    def to_tree(self):
-        return {
-            'factory': factory_name(type(self)),
-            'expression': self.expression.to_tree(),
-            'variables': [var.to_tree() for var in self.variables],
-            'body': self.body.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(
-            from_tree(tree['expression']),
-            tuple(map(from_tree, tree['variables'])),
-            from_tree(tree['body']))
 
 
 def let(expression: Term, body: Callable) -> Let:
