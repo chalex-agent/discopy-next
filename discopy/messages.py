@@ -300,6 +300,9 @@ STATEMENTS_DO_NOT_COMMUTE = (
 NO_HIGHEST_LEVEL = "Expected terms of one level above the others, got {}."
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
+NOT_FREE_OR_BANGED = (
+    "Expected distinct variables to bind in {}, each free in it or banged, "
+    "got {}.")
 NOT_THE_VARIABLE = "Expected the free variable of {}, with no stack, got {}."
 NO_OFFSET = (
     "Expected an offset for the abstraction of no variable in {}, which "
