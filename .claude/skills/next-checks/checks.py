@@ -594,6 +594,8 @@ def main():
                 print(f"{status} {gate}: {fact}", flush=True)
     finally:
         ctx.close()
+    if not args.only:
+        print("SKIP pylint: main only (--only pylint to run it)")
     print(f"base {ctx.base[:10]}, {int(time.time() - begin)}s, "
           f"logs {ctx.logs}")
     return 1 if failed else 0

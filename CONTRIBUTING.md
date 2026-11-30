@@ -64,7 +64,7 @@ full suite.
 ```shell
 uv sync --group all
 uv run pflake8 discopy
-uv run pylint discopy
+uv run pylint discopy  # CI runs it on main only
 uv run ruff check discopy
 uv run ty check --exit-zero-on-warning
 uv run coverage run -m pytest -n auto
@@ -118,7 +118,8 @@ authority on the real suite: claim local green only for the checks you actually 
 reason. CI runs it on `main` after a merge, not on a pull request, since it takes some five
 minutes and its score moves by a few hundredths with the order it reads the modules in
 ([#547](https://github.com/rel-int/discopy-next/issues/547)); ruff's `F` rules catch the
-unused imports and variables on every pull request. A law stated with
+unused imports and variables on every pull request, but not unused arguments, which only
+pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
 declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
