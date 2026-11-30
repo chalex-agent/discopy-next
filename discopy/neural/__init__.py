@@ -27,6 +27,11 @@ the optimiser, the schedule, the weight average and the per-sample clip;
 :mod:`~discopy.neural.geometric` runs a network along the blocks of its
 symmetry group rather than along its tables.
 
+:mod:`~discopy.neural.sheaf` is sheaf diffusion as message passing, the
+discrete network of *Neural Sheaf Diffusion* (arXiv:2202.04579): every
+incidence of a graph learns a restriction map, diagonal, orthogonal or
+general, and a node receives its neighbours' stalks transported along them.
+
 .. autosummary::
     :template: module.rst
     :toctree: ../_api
@@ -42,6 +47,7 @@ symmetry group rather than along its tables.
     act
     train
     geometric
+    sheaf
 
 Note
 ----
