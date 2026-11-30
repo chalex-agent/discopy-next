@@ -906,9 +906,10 @@ class LinearAction:
     """
     A linear action on arrays of a group of orthogonal matrices, such as
     :class:`Orthogonal` or the permutation matrices of an :class:`Action`:
-    ``act(g, x)`` is :math:`g \\cdot x`, where ``g`` is a matrix, or a tuple
-    of matrices for a product of groups, and both may carry leading batch
-    axes. The inverse acts by the transposes.
+    ``act(g, x)`` is :math:`g \\cdot x`, where ``g`` is a matrix and both
+    may carry leading batch axes; :attr:`both_sides` takes a pair, as a
+    tuple or as an array stacking the two on its third axis from the end.
+    The inverse acts by the transposes.
 
     Parameters:
         name : The name of the action.
@@ -961,5 +962,7 @@ LinearAction.conjugate = LinearAction(
     "conjugate", lambda g, x: g @ x @ g.swapaxes(-1, -2))
 """ :math:`q \\cdot a = q a q^T`, e.g. on a covariance matrix. """
 LinearAction.both_sides = LinearAction(
-    "both_sides", lambda g, x: g[0] @ x @ g[1].swapaxes(-1, -2))
+    "both_sides", lambda g, x: (g[0] @ x @ g[1].swapaxes(-1, -2))
+    if isinstance(g, tuple)
+    else g[..., 0, :, :] @ x @ g[..., 1, :, :].swapaxes(-1, -2))
 """ :math:`(q, r) \\cdot a = q a r^T`, e.g. on a matrix to invert. """
