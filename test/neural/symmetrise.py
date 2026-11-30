@@ -85,3 +85,11 @@ def test_gaussian_on_jax_draws_numpy():
     jnp = importorskip("jax.numpy")
     out = gaussian(Dims(3), Dims(2)).module(jnp.zeros((4, 3)))
     assert out.shape == (4, 2)
+
+
+def test_haar_copies_act_on_both_sides():
+    both = LinearAction.both_sides
+    g = haar(X, D, copies=2).module(RNG.normal(size=(5, D, D)))
+    x = RNG.normal(size=(5, D, D))
+    assert np.allclose(both(g, x), g[:, 0] @ x @ g[:, 1].swapaxes(-1, -2))
+    assert np.allclose(both.inverse(g, both(g, x)), x)
