@@ -70,6 +70,9 @@ jobs:
     - name: ty
       run:
         uv run ty check --exit-zero-on-warning
+    - name: vulture
+      run:
+        uv run --with vulture==2.16 vulture
   test:
     runs-on: ubuntu-24.04   # ubuntu-latest has served an image with no graphviz in its sources (#595)
     # Backstop against a job that reports nothing for hours (#591), at ~2x

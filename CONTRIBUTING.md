@@ -67,6 +67,7 @@ uv run pflake8 discopy
 uv run pylint discopy  # CI runs it on main only
 uv run ruff check discopy
 uv run ty check --exit-zero-on-warning
+uv run --with vulture==2.16 vulture
 uv run coverage run -m pytest -n auto
 uv run coverage combine
 uv run coverage report -m
@@ -132,6 +133,15 @@ pylint's score can differ slightly between Python versions, so measure the score
 listed in `pyproject.toml`, ruff's under `ignore` and ty's as `"warn"`, which ty prints without
 failing under `--exit-zero-on-warning`: the pull request that fixes the last instance of one removes it from the list, so that
 the list only shrinks.
+
+`vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
+`benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
+law decorated `@axiom` counts as used, since the property matrix reads it.
+`.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
+read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
+the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
+dynamically goes there, with a comment saying who reads it: adding one is a decision a
+reviewer reads, which is why the check does not forbid it.
 
 A change under `.github/` is checked by [actionlint](https://github.com/rhysd/actionlint),
 `uv run pflake8 .github` and `uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py`.
