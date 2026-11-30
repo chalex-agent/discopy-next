@@ -49,6 +49,7 @@ Summary
     Factors
     Maps
     Geometric
+    Equivariant
 
 .. admonition:: Functions
 
@@ -64,6 +65,9 @@ Summary
         pairs
         linear
         fold
+        partitions
+        diagonal
+        equivariant
 
 Example
 -------
@@ -101,6 +105,7 @@ from typing import NamedTuple
 import torch
 from torch.nn import functional as F
 
+from discopy.neural import network
 from discopy.neural.cell import gru
 from discopy.neural.wiring import Block, chains, decompose, families
 
@@ -807,3 +812,198 @@ class Geometric:
         return torch.stack([next(found) if isinstance(port, Port)
                             else port(units)
                             for port in self.geometry.ports], 2)
+
+
+def partitions(m: int) -> tuple[tuple[int, ...], ...]:
+    """
+    The set partitions of ``range(m)``, each as the block of every element,
+    the blocks numbered by their least element: Bell(m) of them.
+
+    Parameters:
+        m : The number of elements.
+
+    Example
+    -------
+    >>> partitions(3)
+    ((0, 0, 0), (0, 0, 1), (0, 1, 0), (0, 1, 1), (0, 1, 2))
+    >>> [len(partitions(m)) for m in range(7)]
+    [1, 1, 2, 5, 15, 52, 203]
+    """
+    found = [()]
+    for _ in range(m):
+        found = [p + (b, ) for p in found for b in range(max(p, default=-1) + 2)]
+    return tuple(found)
+
+
+def diagonal(x: torch.Tensor, labels: tuple[int, ...]) -> torch.Tensor:
+    """
+    The view of ``x``, of shape ``(B, n, ..., n, h)``, on the points whose
+    coordinates are equal along the axes with the same label, one axis per
+    label in increasing order: a strided view, which an in-place write
+    fills in.
+
+    Parameters:
+        x : The tensor, one axis of size ``n`` per label.
+        labels : The label of every axis between the first and the last.
+
+    Example
+    -------
+    >>> import torch  # doctest: +EXTRA
+    >>> x = torch.arange(8.).view(1, 2, 2, 2, 1)
+    >>> diagonal(x, (0, 1, 0)).flatten().tolist()
+    [0.0, 2.0, 5.0, 7.0]
+    """
+    distinct = sorted(set(labels))
+    strides = [sum(s for s, a in zip(x.stride()[1:-1], labels) if a == b)
+               for b in distinct]
+    sizes = [x.shape[1 + labels.index(b)] for b in distinct]
+    return x.as_strided(
+        (x.shape[0], *sizes, x.shape[-1]),
+        (x.stride(0), *strides, x.stride(-1)), x.storage_offset())
+
+
+class Equivariant(torch.nn.Module):
+    r"""
+    The linear maps from :math:`(\mathbb{R}^n)^{\otimes k}` to
+    :math:`(\mathbb{R}^n)^{\otimes l}` commuting with the symmetric group
+    :math:`S_n` permuting every axis at once, with ``dom`` channels in and
+    ``cod`` out, for every ``n`` (Maron et al., arXiv:1812.09902).
+
+    The group's orbits on the ``k + l`` axes are their equality patterns,
+    the set partitions of the axes, Bell(k + l) of them once ``n >= k + l``.
+    As :func:`~discopy.neural.wiring.decompose` does for a wiring, the layer
+    is spanned by the *diagonals*, the points equal at least inside every
+    block of a partition, each orbit their signed sum by Möbius inversion
+    along the lattice of partitions. A diagonal's operator gathers nothing:
+    a strided view of the input on the tied axes, a :func:`pool` over the
+    blocks with no output, a weight, a :func:`spread` over the blocks with
+    no input and an in-place write on the tied output axes. The bias is
+    the same for the Bell(l) partitions of the outputs.
+
+    Parameters:
+        k : The order of the input tensor.
+        l : The order of the output tensor.
+        dom : The number of channels in.
+        cod : The number of channels out.
+        bias : Whether to add the equivariant bias.
+        mean : Whether to pool by a mean rather than a sum, i.e. to divide
+               every operator by ``n`` to the number of blocks summed over.
+
+    Attributes:
+        weight : One ``(dom, cod)`` matrix per partition of the ``k`` input
+                 axes followed by the ``l`` output axes, in the order of
+                 :func:`partitions`.
+        bias : One ``cod`` vector per partition of the output axes.
+
+    Example
+    -------
+    The 15 maps from graphs to graphs and the 2 from graphs to numbers,
+    each equivariant:
+
+    >>> import torch  # doctest: +EXTRA
+    >>> torch.manual_seed(0)  # doctest: +ELLIPSIS
+    <...>
+    >>> edges, graph = Equivariant(2, 2, 3, 4), Equivariant(2, 0, 3, 4)
+    >>> len(edges.weight), len(graph.weight)
+    (15, 2)
+    >>> x, g = torch.randn(5, 6, 6, 3), torch.randperm(6)
+    >>> moved = x[:, g][:, :, g]
+    >>> assert torch.allclose(edges(moved), edges(x)[:, g][:, :, g], atol=1e-5)
+    >>> assert torch.allclose(graph(moved), graph(x), atol=1e-5)
+    """
+    def __init__(self, k: int, l: int, dom: int, cod: int,
+                 bias: bool = True, mean: bool = False):
+        super().__init__()
+        if k < 1 and l > 0:
+            raise ValueError("an output of order l > 0 needs an input of "
+                             "order k > 0 to read n from")
+        self.k, self.l, self.mean = k, l, mean
+        self.weight = torch.nn.Parameter(torch.randn(
+            len(partitions(k + l)), dom, cod) * (2 / (dom + cod)) ** .5)
+        self.bias = torch.nn.Parameter(torch.zeros(
+            len(partitions(l)), cod)) if bias else None
+
+    @staticmethod
+    def plan(labels: tuple[int, ...], k: int) -> tuple:
+        """
+        How to compute the operator of one partition: the labels of the
+        input axes, with the blocks shared with an output first, the number
+        of blocks shared and summed over, and the labels of the output
+        axes, the shared blocks first.
+
+        Parameters:
+            labels : The partition of the input then the output axes.
+            k : The number of input axes.
+
+        Example
+        -------
+        Summing every row of a graph onto the diagonal:
+
+        >>> Equivariant.plan((0, 1, 0, 0), 2)
+        ((0, 1), 1, 1, (0, 0))
+        """
+        ins, outs = labels[:k], labels[k:]
+        shared = sorted(set(ins) & set(outs))
+        read = {b: i for i, b in enumerate(
+            shared + sorted(set(ins) - set(outs)))}
+        write = {b: i for i, b in enumerate(
+            shared + sorted(set(outs) - set(ins)))}
+        return (tuple(read[b] for b in ins), len(shared),
+                len(set(ins)) - len(shared), tuple(write[b] for b in outs))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Apply the layer to ``(B, n, ..., n, dom)`` with ``k`` axes of size
+        ``n``, returning ``(B, n, ..., n, cod)`` with ``l``.
+
+        Parameters:
+            x : The input tensor.
+        """
+        rows, n = x.shape[0], x.shape[1] if self.k else 1
+        placed: dict = {}
+        for labels, weight in zip(partitions(self.k + self.l), self.weight):
+            ins, shared, summed, outs = self.plan(labels, self.k)
+            tied = diagonal(x, ins).reshape(rows, -1, x.shape[-1])
+            y = pool(Block((n, ) * (shared + summed), tuple(range(shared))),
+                     tied, self.mean) @ weight
+            placed[shared, outs] = placed.get((shared, outs), 0) + y
+        if self.bias is not None:
+            for labels, bias in zip(partitions(self.l), self.bias):
+                placed[0, labels] = placed.get((0, labels), 0) + bias
+        out = x.new_zeros(rows, *(n, ) * self.l, self.weight.shape[-1])
+        for (shared, outs), y in placed.items():
+            free = len(set(outs))
+            diagonal(out, outs).add_(spread(
+                Block((n, ) * free, tuple(range(shared))), y
+            ).view(rows, *(n, ) * free, -1))
+        return out
+
+
+def equivariant(name: str, k: int, l: int, dom: int, cod: int,
+                **params) -> network.Box:
+    """
+    The :class:`Equivariant` layer as a box from ``Dims(dom)`` to
+    ``Dims(cod)``, its tensors ``(B, n, ..., n, channels)`` of order ``k``
+    then ``l``.
+
+    Parameters:
+        name : The name of the box.
+        k : The order of the input tensor.
+        l : The order of the output tensor.
+        dom : The number of channels in.
+        cod : The number of channels out.
+        params : Passed to :class:`Equivariant`.
+
+    Example
+    -------
+    Two layers from graphs to graphs, then to a number per channel:
+
+    >>> import torch  # doctest: +EXTRA
+    >>> from discopy.neural.torch import Module
+    >>> net = equivariant("edges", 2, 2, 3, 8) >> equivariant(
+    ...     "readout", 2, 0, 8, 1, mean=True)
+    >>> Module(net)(torch.randn(5, 7, 7, 3)).shape
+    torch.Size([5, 1])
+    """
+    return network.Box(name, network.Dims(dom), network.Dims(cod),
+                       module=Equivariant(k, l, dom, cod, **params))
