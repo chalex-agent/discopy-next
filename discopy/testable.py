@@ -92,7 +92,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
-from functools import cache, cached_property, reduce, wraps
+from functools import cached_property, reduce, wraps
 from operator import index, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
@@ -103,7 +103,6 @@ from typing import (
     get_args, get_origin, overload)
 
 from discopy import messages
-from discopy.species import trees
 from discopy.utils import (
     AxiomError,
     NamedGeneric,
@@ -1487,28 +1486,6 @@ class Repeat[Object, N](Constructor):
     def form(*args):
         obj, n = args
         return obj ** n
-
-
-@cache
-def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE
-                ) -> st.SearchStrategy[str | tuple]:
-    """
-    The shapes of the derivations by rules of the given ``arities``, pairs
-    of a name and a number of morphism premises, drawn from their Boltzmann
-    law of mean ``size``: the trees of :func:`discopy.species.trees` whose
-    leaf ``"leaf"`` stands for a generator and whose node ``(name, *shapes)``
-    for the rule ``name`` with a shape for each of its premises, its share
-    of the draws closed-form and the same at every boundary, see
-    :meth:`discopy.cat.Arrow.search`. The first choice is a leaf, so that a
-    derivation shrinks to a generator.
-
-    >>> from hypothesis import find
-    >>> arities = (("ax", 0), ("cut", 2))
-    >>> find(derivations(arities), lambda shape: shape != "leaf")
-    ('ax',)
-    """
-    system, weights = trees(dict(arities), *size)
-    return system.strategy("T", weights)
 
 
 def axiom[**P, T](

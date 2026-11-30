@@ -9,10 +9,14 @@ Changes since [`1.2.2`](https://github.com/discopy/discopy/releases/tag/1.2.2).
 
 ### Added
 
-- `discopy.species`: polynomial species, `Atom`, `Ref`, `Sum` and `Product` in a `System`,
-  read in two rigs: `System.value`, the generating function, and `System.sample`, the
-  Boltzmann sampler, with Hypothesis' choices as its coins in `System.strategy`; `trees` tunes
-  simply generated trees to a mean number of leaves and nodes in closed form.
+- `abc.Rig` and `abc.Ring`: the laws of a sum and a product of elements, distributing, and of
+  negatives, stated once and checked on every rig the matrix enrols.
+- `discopy.species`: polynomial species, `Atom`, `Ref`, `Sum` and `Product` in a `System`, a
+  `Rig` up to their `polynomial`, read in any rig by `Species.fold`: in `Polynomial`, the free
+  commutative rig, their normal form; in `Real`, `System.value`, the generating function; and
+  `System.sample`, the Boltzmann sampler, with Hypothesis' fair bits as its coins in
+  `System.strategy`. `trees` tunes simply generated trees to a mean number of leaves and nodes
+  in closed form.
 
 - `discopy.inet`: interaction nets on flat port lists (`Symbol`, `Signature`,
   `Net`, `Rewriter`) and the symmetric interaction combinators `combinators`
@@ -632,7 +636,7 @@ Changes since [`1.2.2`](https://github.com/discopy/discopy/releases/tag/1.2.2).
 ### Changed
 
 - `cat.Arrow.search` draws the shape of a derivation from the Boltzmann law of the trees of the
-  rules, `testable.derivations`, then types it from the boundary with `Arrow.derive`: every rule
+  rules, `cat.derivations`, then types it from the boundary with `Arrow.derive`: every rule
   is drawn at the same rate in every term and at every boundary, and a term has
   `testable.SIZE`, 1.5 generators and 4 rules, on average. `search(size=...)` replaces
   `search(fuel=...)` and `testable.FUEL` is gone; types draw at `monoidal.TYPE_SIZE`, and

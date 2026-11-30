@@ -5,7 +5,9 @@ A :class:`Species` is a term of the free commutative rig on atoms and
 references: an :class:`Atom`, a :class:`Ref` to a class of a
 :class:`System`, a :class:`Sum` of terms and a :class:`Product` of terms,
 with ``Sum()`` the species with no structure and ``Product()`` the one with
-one empty structure. A system is a polynomial functor, one term per class,
+one empty structure. Its terms are a :class:`~discopy.abc.Rig` up to their
+:meth:`Species.polynomial`, their image in the free commutative rig of
+:class:`Polynomial`. A system is a polynomial functor, one term per class,
 and the structures of a class are those of its least fixed point, e.g. the
 binary trees ``System(T=Atom("leaf") + Atom("node") * Ref("T") * Ref("T"))``.
 
@@ -13,12 +15,13 @@ A structure is a nested value: the name of an atom, a tuple of the
 structures of the factors of a product, and the structure of the summand of
 a sum that it chose.
 
-A system is read in a :class:`Rig`, one rig homomorphism per reading, given
-where its atoms go, see :meth:`System.fold`:
+A term is read in any rig by the rig homomorphism that sends its atoms and
+its references where it is told, see :meth:`Species.fold`:
 
-* its generating function :meth:`System.value`, in the non-negative reals:
-  the least fixed point at a weight for each atom, the sum of the weights of
-  its structures, each the product of the weights of its atoms;
+* its normal form :meth:`Species.polynomial`, in :class:`Polynomial`;
+* its generating function :meth:`System.value`, in :class:`Real`: the least
+  fixed point at a weight for each atom, the sum of the weights of its
+  structures, each the product of the weights of its atoms;
 * its Boltzmann sampler :meth:`System.sample`, in random structures: a sum
   chooses a summand with probability its share of the value, a product draws
   its factors one after the other, so that a structure is drawn with
@@ -49,7 +52,8 @@ Summary
     Sum
     Product
     System
-    Rig
+    Polynomial
+    Real
 
 .. admonition:: Functions
 
@@ -66,10 +70,14 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from itertools import accumulate
-from typing import TYPE_CHECKING, Any, NamedTuple
+from itertools import accumulate, product
+from typing import TYPE_CHECKING, Any
+
+from discopy.abc import Rig
+from discopy.testable import Equation
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
@@ -77,26 +85,127 @@ if TYPE_CHECKING:
 CAP = 32
 """ The number of classes a structure unfolds before it is ended. """
 
-
-class Rig(NamedTuple):
-    """ A commutative rig: the sum and the product of a list. """
-    add: Callable[[list], Any]
-    multiply: Callable[[list], Any]
+VARIABLES = ("a", "b", "c")
+""" The names a generated polynomial or species is written in. """
 
 
-REALS = Rig(math.fsum, math.prod)
-""" The rig of the generating functions, the non-negative reals. """
+class Real(float, Rig["Real"]):
+    """
+    A non-negative real number, the rig of generating functions: its sum
+    and its product are those of floats, which are exact on the integers
+    it is generated from.
+
+    >>> Real(2) * Real(3) + Real.one()
+    Real(7.0)
+    """
+    def __repr__(self):
+        return f"Real({float(self)!r})"
+
+    @classmethod
+    def zero(cls) -> Real:
+        return cls(0.)
+
+    @classmethod
+    def one(cls) -> Real:
+        return cls(1.)
+
+    def __add__(self, other) -> Real:
+        return Real(float(self) + float(other))
+
+    def __mul__(self, other) -> Real:
+        return Real(float(self) * float(other))
+
+    @classmethod
+    def strategy(cls, **_) -> st.SearchStrategy[Real]:
+        """ Generate small integers, on which floats are exact. """
+        from hypothesis import strategies as st
+
+        return st.integers(0, 16).map(cls)
 
 
-class Species:
+@dataclass(frozen=True)
+class Polynomial(Rig["Polynomial"]):
+    """
+    A polynomial in named variables with natural coefficients, the free
+    commutative rig on its variables: its ``terms`` are pairs of a monomial,
+    a sorted tuple of names, and a positive coefficient, sorted.
+
+    >>> a, b = Polynomial.variable("a"), Polynomial.variable("b")
+    >>> print((a + b) * (a + b))
+    a a + 2 a b + b b
+    """
+    terms: tuple[tuple[tuple[str, ...], int], ...] = ()
+
+    @classmethod
+    def of(cls, coefficients: Mapping[tuple[str, ...], int]) -> Polynomial:
+        """ The polynomial of the given coefficients, by monomial. """
+        return cls(tuple(sorted(
+            (monomial, n) for monomial, n in coefficients.items() if n)))
+
+    @classmethod
+    def variable(cls, name: str) -> Polynomial:
+        """ The polynomial of one variable. """
+        return cls((((name, ), 1), ))
+
+    @classmethod
+    def zero(cls) -> Polynomial:
+        return cls()
+
+    @classmethod
+    def one(cls) -> Polynomial:
+        return cls((((), 1), ))
+
+    def __add__(self, other: Polynomial) -> Polynomial:
+        return Polynomial.of(Counter(dict(self.terms)) + Counter(
+            dict(other.terms)))
+
+    def __mul__(self, other: Polynomial) -> Polynomial:
+        result: Counter = Counter()
+        for (x, m), (y, n) in product(self.terms, other.terms):
+            result[tuple(sorted(x + y))] += m * n
+        return Polynomial.of(result)
+
+    def __str__(self):
+        return " + ".join(
+            " ".join(([str(n)] if n != 1 or not x else []) + list(x))
+            for x, n in self.terms) or "0"
+
+    @classmethod
+    def strategy(cls, **_) -> st.SearchStrategy[Polynomial]:
+        """ Generate sums of products of :data:`VARIABLES`, zero and one. """
+        from hypothesis import strategies as st
+
+        leaves = st.sampled_from(
+            [cls.zero(), cls.one(), *map(cls.variable, VARIABLES)])
+        return st.recursive(leaves, lambda terms: st.tuples(
+            terms, terms, st.booleans()).map(
+                lambda x: x[0] + x[1] if x[2] else x[0] * x[1]),
+            max_leaves=6)
+
+
+class Species(Rig["Species"]):
     """
     A term of the free commutative rig on atoms and references, with ``+``
-    as its sum and ``*`` as its product.
+    as its sum and ``*`` as its product, equal to another as a rig element
+    when they have the same :meth:`polynomial`.
 
     >>> leaf, node, T = Atom("leaf"), Atom("node"), Ref("T")
     >>> print(leaf + node * T * T)
     leaf + node * T * T
+    >>> assert Species.Equation(leaf * T + node, node + T * leaf)
     """
+    @classmethod
+    def Equation(cls, *terms) -> Equation:
+        return Equation(*terms, up_to=cls.polynomial)
+
+    @classmethod
+    def zero(cls) -> Species:
+        return Sum()
+
+    @classmethod
+    def one(cls) -> Species:
+        return Product()
+
     def __add__(self, other: Species) -> Species:
         return Sum(*self.summands, *other.summands)
 
@@ -117,6 +226,46 @@ class Species:
     def refs(self) -> frozenset[str]:
         """ The classes the term refers to. """
         return frozenset()
+
+    def fold(self, atom: Callable, ref: Callable, rig: type[Rig]):
+        """
+        The image of the term under the homomorphism into ``rig`` that sends
+        an atom to ``atom(name)`` and a reference to ``ref(name)``.
+        """
+        if isinstance(self, Atom):
+            return atom(self.name)
+        if isinstance(self, Ref):
+            return ref(self.name)
+        images = [term.fold(atom, ref, rig) for term in self.terms]
+        return rig.sum(images) if isinstance(self, Sum)\
+            else rig.product(images)
+
+    def polynomial(self) -> Polynomial:
+        """
+        The normal form of the term: its image in the free commutative rig,
+        an atom and a reference ``T`` being the variables named ``atom`` and
+        ``Ref(T)``.
+
+        >>> print((Atom("a") + Ref("T")) * Atom("a"))
+        (a + T) * a
+        >>> print(((Atom("a") + Ref("T")) * Atom("a")).polynomial())
+        Ref(T) a + a a
+        """
+        return self.fold(Polynomial.variable, lambda name: Polynomial.variable(
+            f"Ref({name})"), Polynomial)
+
+    @classmethod
+    def strategy(cls, **_) -> st.SearchStrategy[Species]:
+        """ Generate sums and products of atoms named after
+        :data:`VARIABLES`, a reference, zero and one. """
+        from hypothesis import strategies as st
+
+        leaves = st.sampled_from([
+            cls.zero(), cls.one(), Ref("T"), *map(Atom, VARIABLES)])
+        return st.recursive(leaves, lambda terms: st.tuples(
+            terms, terms, st.booleans()).map(
+                lambda x: x[0] + x[1] if x[2] else x[0] * x[1]),
+            max_leaves=6)
 
 
 @dataclass(frozen=True)
@@ -193,27 +342,12 @@ class System(dict[str, Species]):
     >>> round(trees.value({"leaf": .2, "node": 1})["T"], 6)
     0.276393
     """
-    def fold(self, term: Species, atom: Callable, ref: Callable, rig: Rig):
-        """
-        The image of a term under the homomorphism into ``rig`` that sends an
-        atom to ``atom(name)`` and a reference to ``ref(name)``.
-        """
-        def image(term):
-            if isinstance(term, Atom):
-                return atom(term.name)
-            if isinstance(term, Ref):
-                return ref(term.name)
-            if isinstance(term, Sum):
-                return rig.add([image(t) for t in term.terms])
-            return rig.multiply([image(t) for t in term.terms])
-        return image(term)
-
     def evaluate(self, term: Species, weights: Mapping[str, float],
                  values: Mapping[str, float]) -> float:
         """ The value of a term, its atoms and its classes at ``weights`` and
         ``values``. """
-        return self.fold(
-            term, weights.__getitem__, values.__getitem__, REALS)
+        return term.fold(lambda name: Real(weights[name]),
+                         lambda name: Real(values[name]), Real)
 
     def value(self, weights: Mapping[str, float], tol: float = 1e-12,
               steps: int = 100_000) -> dict[str, float]:

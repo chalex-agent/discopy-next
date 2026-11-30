@@ -17,7 +17,8 @@ adds the involution and contravariance of its dagger; a
 associativity of its product, its composition; a :class:`Groupoid` is a
 dagger category that adds the invertibility of its arrows, which its dagger
 inverts; a :class:`DaggerMonoidalCategory` adds the monoidality of its
-dagger.
+dagger. A :class:`Rig` is no category: it states the laws of a sum and a
+product of its elements, and a :class:`Ring` those of their negatives.
 
 Summary
 -------
@@ -34,6 +35,8 @@ Summary
     Groupoid
     Group
     Nat
+    Rig
+    Ring
     MonoidalCategory
     DaggerMonoidalCategory
     SpacialCategory
@@ -68,7 +71,7 @@ from functools import wraps
 from inspect import signature
 from operator import index
 from types import NoneType
-from typing import TYPE_CHECKING, ClassVar, SupportsIndex
+from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
@@ -572,6 +575,126 @@ class Nat(Monoid["Nat"]):
 Nat.canonical = Nat(2)
 """ The number of a law's :meth:`~discopy.testable.Declaration.canonical`
 instance, the least that is neither the unit nor a single wire. """
+
+
+class Rig[T: Rig](Testable[T], ABC):
+    """
+    A rig, or semiring: two monoids on the same elements, a commutative sum
+    with :meth:`zero` as unit and a product with :meth:`one` as unit, the
+    product distributing over the sum and :meth:`zero` absorbing it, i.e. a
+    ring without negatives. E.g. the natural numbers, the non-negative
+    reals, and the polynomial species of :mod:`discopy.species`, whose
+    generating functions and Boltzmann samplers are homomorphisms out of
+    them.
+
+    A rig is not a category: its laws quantify over its elements, terms of
+    the class, rather than over objects and morphisms.
+    """
+    @classmethod
+    def Equation(cls, *terms) -> AbstractEquation:
+        """
+        Construct an equation of elements, using strict equality by default:
+        a rig whose terms denote its elements up to a quotient, e.g. the
+        polynomial of a species, overrides this.
+        """
+        return Equation(*terms)
+
+    @classmethod
+    @abstractmethod
+    def zero(cls) -> T:
+        """ The unit of the sum. """
+
+    @classmethod
+    @abstractmethod
+    def one(cls) -> T:
+        """ The unit of the product. """
+
+    @abstractmethod
+    def __add__(self, other: T) -> T:
+        """ The sum of two elements. """
+
+    @abstractmethod
+    def __mul__(self, other: T) -> T:
+        """ The product of two elements. """
+
+    @classmethod
+    def sum(cls, terms: Iterable[T]) -> T:
+        """ The sum of finitely many elements, :meth:`zero` for none. """
+        result = cls.zero()
+        for term in terms:
+            result = result + term
+        return result
+
+    @classmethod
+    def product(cls, terms: Iterable[T]) -> T:
+        """ The product of finitely many elements, :meth:`one` for none. """
+        result = cls.one()
+        for term in terms:
+            result = result * term
+        return result
+
+    @axiom
+    def sum_associativity(
+            cls, a: Self, b: Self, c: Self) -> AbstractEquation[Self]:
+        """ Associativity of the sum. """
+        return cls.Equation((a + b) + c, a + (b + c))
+
+    @axiom
+    def sum_commutativity(cls, a: Self, b: Self) -> AbstractEquation[Self]:
+        """ Commutativity of the sum. """
+        return cls.Equation(a + b, b + a)
+
+    @axiom
+    def sum_unitality(cls, a: Self) -> AbstractEquation[Self]:
+        """ Zero is the unit of the sum. """
+        return cls.Equation(cls.zero() + a, a, a + cls.zero())
+
+    @axiom
+    def product_associativity(
+            cls, a: Self, b: Self, c: Self) -> AbstractEquation[Self]:
+        """ Associativity of the product. """
+        return cls.Equation((a * b) * c, a * (b * c))
+
+    @axiom
+    def product_unitality(cls, a: Self) -> AbstractEquation[Self]:
+        """ One is the unit of the product. """
+        return cls.Equation(cls.one() * a, a, a * cls.one())
+
+    @axiom
+    def left_distributivity(
+            cls, a: Self, b: Self, c: Self) -> AbstractEquation[Self]:
+        """ The product distributes over the sum on the left. """
+        return cls.Equation(a * (b + c), a * b + a * c)
+
+    @axiom
+    def right_distributivity(
+            cls, a: Self, b: Self, c: Self) -> AbstractEquation[Self]:
+        """ The product distributes over the sum on the right. """
+        return cls.Equation((a + b) * c, a * c + b * c)
+
+    @axiom
+    def absorption(cls, a: Self) -> AbstractEquation[Self]:
+        """ Zero absorbs the product, on both sides. """
+        return cls.Equation(cls.zero() * a, cls.zero(), a * cls.zero())
+
+
+class Ring[T: Ring](Rig[T]):
+    """
+    A ring: a :class:`Rig` whose sum is a group, every element having a
+    negative, e.g. the integers, and the virtual species, formal
+    differences of species.
+    """
+    @abstractmethod
+    def __neg__(self) -> T:
+        """ The negative of an element, its inverse for the sum. """
+
+    def __sub__(self, other: T) -> T:
+        return self + -other
+
+    @axiom
+    def negation(cls, a: Self) -> AbstractEquation[Self]:
+        """ An element plus its negative is zero. """
+        return cls.Equation(a + -a, cls.zero(), -a + a)
 
 
 class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](

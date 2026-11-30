@@ -117,5 +117,46 @@ def test_alphabets():
         atoms = cls.alphabet()
         atoms = atoms if isinstance(atoms, tuple) else tuple(islice(atoms, 4))
         assert atoms and len(set(atoms)) == len(atoms), cls
-        assert all(isinstance(atom, cls) and atom.is_atomic
+        assert all(isinstance(atom, cls) and atom != cls()
                    for atom in atoms), cls
+
+
+def test_ring():
+    """ The integers are a ring, and every law of one holds on them. """
+    from hypothesis import given, strategies as st
+    from discopy.abc import Rig, Ring
+
+    class Integer(int, Ring["Integer"]):
+        @classmethod
+        def zero(cls):
+            return cls(0)
+
+        @classmethod
+        def one(cls):
+            return cls(1)
+
+        def __add__(self, other):
+            return Integer(int(self) + int(other))
+
+        def __mul__(self, other):
+            return Integer(int(self) * int(other))
+
+        def __neg__(self):
+            return Integer(-int(self))
+
+        @classmethod
+        def strategy(cls, **_):
+            return st.integers(-9, 9).map(cls)
+
+    assert issubclass(Integer, Rig) and Integer.sum(map(Integer, (1, 2))) == 3
+    assert Integer(5) - Integer(7) == -2 and Integer.product([]) == 1
+    assert set(Integer.axioms) >= {"negation", "left_distributivity"}
+    def holds(law):
+        @given(law.strategy())
+        def check(arguments):
+            assert law(**arguments)
+        check()
+
+    for law in Integer.axioms.values():
+        holds(law)
+    assert Integer.negation(Integer(3))

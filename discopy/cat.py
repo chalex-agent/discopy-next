@@ -39,6 +39,7 @@ Summary
         :toctree:
 
         factory
+        derivations
         dumps
         loads
         let
@@ -123,7 +124,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from contextlib import suppress
-from functools import cached_property, total_ordering, reduce
+from functools import cache, cached_property, total_ordering, reduce
 from inspect import signature
 from itertools import count
 from typing import (
@@ -134,8 +135,9 @@ from typing import (
 from discopy import messages, utils
 from discopy.abc import Category, DaggerCategory, Nat
 from discopy.testable import (
-    GENERATORS, SIZE, Equation as AbstractEquation, Equivalence, Rule,
-    Serialisable, TestableGeneric, axiom, derivations)
+    GENERATORS, SIZE, Equation as AbstractEquation, Equivalence, Rule, Size,
+    Serialisable, TestableGeneric, axiom)
+from discopy.species import trees
 from discopy.utils import (  # noqa: F401
     classproperty,
     factory,
@@ -334,7 +336,7 @@ class FreeCategory(Category):
         The shape of a derivation forgets its types: a tree whose nodes are
         the rules, each with a child for each of its morphism premises, and
         whose other leaves are generators. It is drawn from the Boltzmann law
-        of these trees, see :func:`~discopy.testable.derivations`, at the mean
+        of these trees, see :func:`derivations`, at the mean
         ``size`` of generators and rules. Then :meth:`derive` types it from
         the boundary: no choice depends on the boundary, so every rule is
         drawn at the same rate in every term, and every shape is a term
@@ -437,6 +439,28 @@ class FreeCategory(Category):
     def dagger(self):
         """ Contravariant involution, called with :code:`[::-1]`. """
         return self[::-1]
+
+
+@cache
+def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE
+                ) -> st.SearchStrategy[str | tuple]:
+    """
+    The shapes of the derivations by rules of the given ``arities``, pairs
+    of a name and a number of morphism premises, drawn from their Boltzmann
+    law of mean ``size``: the trees of :func:`discopy.species.trees` whose
+    leaf ``"leaf"`` stands for a generator and whose node ``(name, *shapes)``
+    for the rule ``name`` with a shape for each of its premises, its share
+    of the draws closed-form and the same at every boundary, see
+    :meth:`discopy.cat.Arrow.search`. The first choice is a leaf, so that a
+    derivation shrinks to a generator.
+
+    >>> from hypothesis import find
+    >>> arities = (("ax", 0), ("cut", 2))
+    >>> find(derivations(arities), lambda shape: shape != "leaf")
+    ('ax',)
+    """
+    system, weights = trees(dict(arities), *size)
+    return system.strategy("T", weights)
 
 
 @factory
