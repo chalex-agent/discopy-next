@@ -163,3 +163,27 @@ def test_copy_runs_its_own_parameters():
             parameter.zero_()
     assert torch.equal(loaded(inputs), inputs)
     assert torch.equal(module(inputs), expected)
+
+
+def test_law_learns_an_inverse():
+    torch = importorskip("torch")
+    from discopy import cat
+    from discopy.neural.torch import Law
+    torch.manual_seed(0)
+    A, B = cat.Ob('A'), cat.Ob('B')
+    G, F = cat.Box('G', A, B), cat.Box('F', B, A)
+    g, f = torch.nn.Linear(3, 3), torch.nn.Linear(3, 3)
+    x = Dims(3)
+    H = cat.Functor(
+        ob_map={A: x, B: x},
+        ar_map={G: Box('G', x, x, module=g), F: Box('F', x, x, module=f)},
+        cod=Network)
+    laws = [Law(cat.Equation(G >> F, cat.Id(A)), H),
+            Law(cat.Equation(F >> G, cat.Id(B)), H)]
+    optimizer = torch.optim.Adam([*g.parameters(), *f.parameters()], 1e-2)
+    for _ in range(2000):
+        optimizer.zero_grad()
+        sum(law(torch.randn(64, 3)) for law in laws).backward()
+        optimizer.step()
+    assert torch.allclose(f.weight @ g.weight, torch.eye(3), atol=1e-2)
+    assert torch.allclose(g.weight @ f.weight, torch.eye(3), atol=1e-2)
