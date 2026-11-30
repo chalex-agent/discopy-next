@@ -4,4 +4,4 @@ black box and the lookup-table model of Wilson and Zanasi's *Reverse
 Derivative Ascent*, which `Network.to_lens` and `Learner.descent(rate=True)`
 train; `neural.network.add` sums gradients, by XOR over booleans, in
 `Lens.copy` and `Lens.descent`
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#818](https://github.com/rel-int/discopy-next/pull/818)).
