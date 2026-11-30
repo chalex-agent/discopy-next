@@ -193,12 +193,14 @@ def table(a: int, b: int) -> Network:
     (array([ True]), array([False]))
     >>> f.put(x, w0, w1, np.array([True]), np.array([True]))
     (array([False]), array([False,  True]), array([False,  True]))
+    >>> table(1, 0).to_lens().put(x)
+    array([False])
     """
     n = Dims(2 ** a)
     return basis(a) @ n ** b >> Network.copy(n, b) @ n ** b\
         >> Network.permutation(
             [i // 2 + (i % 2) * b for i in range(2 * b)], [n] * (2 * b))\
-        >> Network.tensor(*b * [conj(n) >> parity(2 ** a)])
+        >> Network.id().tensor(*b * [conj(n) >> parity(2 ** a)])
 
 
 def rdiff(module, arity: int, *tensors) -> tuple:
@@ -220,6 +222,8 @@ def rdiff(module, arity: int, *tensors) -> tuple:
     >>> t, f = np.array([True]), np.array([False])
     >>> rdiff(operator.and_, 2, t, f, t)
     (array([False]), array([ True]))
+    >>> rdiff(lambda x: (), 1, t)
+    array([False])
     """
     inputs, gradients = tensors[:arity], tensors[arity:]
     outputs = tuplify(module(*inputs))
@@ -231,7 +235,8 @@ def rdiff(module, arity: int, *tensors) -> tuple:
             for i, x in enumerate(inputs))))
         return reduce(operator.xor, (
             namespace(z).sum((y[..., None, :] ^ z) & dy[..., None, :], -1)
-            % 2 == 1 for y, z, dy in zip(outputs, flipped, gradients)))
+            % 2 == 1 for y, z, dy in zip(outputs, flipped, gradients)),
+            namespace(inputs[k]).zeros_like(inputs[k], dtype=bool))
 
     return untuplify(tuple(map(gradient, range(arity))))
 
