@@ -1,0 +1,1 @@
+`neural.sheaf`: sheaf diffusion as message passing, a cell whose message is a learned restriction map per incidence, diagonal, orthogonal (Householder) or general, and `SheafDiffusion`, the discrete network of Neural Sheaf Diffusion (arXiv:2202.04579), which under one seed draws the official code's initial weights and dropout masks and computes its outputs to 5e-7.
