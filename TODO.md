@@ -8,4 +8,4 @@
 
 - [x] changelog: fragments for kraus default, Ob.single and CQ.is_atomic
 - [x] optyx core Box.strategy respects types
-- [ ] optyx channel box_factory signature
+- [x] optyx channel box_factory signature
