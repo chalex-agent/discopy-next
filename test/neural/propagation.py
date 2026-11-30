@@ -224,3 +224,13 @@ def test_transform_lays_arguments_along_their_axes():
     assert np.allclose(transform(triplets(), MAX_PLUS, *tensors).numpy(),
                        expected)
     assert transform(unsummed, MAX_PLUS, *tensors).shape == (b, n, n, n, w)
+
+
+def test_transform_checks_its_span_and_arguments():
+    x = np.zeros((2, 2, 1))
+    with raises(ValueError, match="Expected 4 arguments, got 1"):
+        transform(edges(), MAX_PLUS, x)
+    with raises(ValueError, match="reads an axis twice"):
+        transform(Span(2, ((0, 0), ), (1, )), MAX_PLUS, x)
+    with raises(ValueError, match="an axis is not one of 2"):
+        transform(Span(2, ((0, 2), ), (1, )), MAX_PLUS, x)

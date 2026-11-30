@@ -383,6 +383,33 @@ class Span(NamedTuple):
         """ The rank of the input each argument reads. """
         return tuple(map(len, self.arguments))
 
+    def check(self) -> Span:
+        """
+        The span itself, once checked: every axis one of the message's,
+        no argument reading an axis twice, :attr:`keep` increasing.
+
+        Raises:
+            ValueError : If an axis is not one of the message's, an
+                         argument repeats an axis, or :attr:`keep` is not
+                         increasing and distinct.
+
+        Example
+        -------
+        >>> Span(2, ((0, 0), ), (1, )).check()
+        Traceback (most recent call last):
+            ...
+        ValueError: argument (0, 0) reads an axis twice
+        """
+        axes = sum(self.arguments, self.keep)
+        if any(not 0 <= axis < self.arity for axis in axes):
+            raise ValueError(f"an axis is not one of {self.arity}")
+        for along in self.arguments:
+            if len(set(along)) != len(along):
+                raise ValueError(f"argument {along} reads an axis twice")
+        if list(self.keep) != sorted(set(self.keep)):
+            raise ValueError(f"keep is not increasing: {self.keep}")
+        return self
+
     def tables(self, n: int) -> tuple[tuple[tuple[int, ...], ...],
                                       tuple[int, ...]]:
         """
@@ -394,19 +421,14 @@ class Span(NamedTuple):
             n : The number of nodes.
 
         Raises:
-            ValueError : If an axis is not one of the message's, or
-                         :attr:`keep` is not increasing and distinct.
+            ValueError : If the span is not well formed, see :meth:`check`.
 
         Example
         -------
         >>> triplets().tables(2)[1]
         (0, 1, 2, 3, 0, 1, 2, 3)
         """
-        axes = sum(self.arguments, self.keep)
-        if any(not 0 <= axis < self.arity for axis in axes):
-            raise ValueError(f"an axis is not one of {self.arity}")
-        if list(self.keep) != sorted(set(self.keep)):
-            raise ValueError(f"keep is not increasing: {self.keep}")
+        self.check()
         points = list(itertools.product(range(n), repeat=self.arity))
 
         def ravel(point, along):

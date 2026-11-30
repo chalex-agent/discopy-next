@@ -186,6 +186,11 @@ def transform(span: Span, semiring: Semiring, *arguments, mask=None):
                an axis per axis of a message, false at the messages to
                leave out of the sum.
 
+    Raises:
+        ValueError : If the span is not well formed, see
+                     :meth:`~discopy.neural.wiring.Span.check`, or there is
+                     not one array per argument.
+
     Example
     -------
     One step of Floyd-Warshall: the distance of every edge through every
@@ -201,6 +206,10 @@ def transform(span: Span, semiring: Semiring, *arguments, mask=None):
     >>> transform(paths, MIN_PLUS, d, d)[..., 0].tolist()
     [[0.0, 1.0, 3.0], [7.0, 0.0, 2.0], [5.0, 6.0, 0.0]]
     """
+    span.check()
+    if len(arguments) != len(span.arguments):
+        raise ValueError(f"Expected {len(span.arguments)} arguments, "
+                         f"got {len(arguments)}.")
     array = namespace(arguments[0])
     lead = arguments[0].ndim - span.ranks[0] - 1
     folded = None
