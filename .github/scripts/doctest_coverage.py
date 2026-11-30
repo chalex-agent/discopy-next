@@ -4,7 +4,8 @@ themselves in a doctest.
 Runs from ``doctests.yml`` with the files the pull request changes against
 its merge base, one ``<status>\\t<path>`` line each as ``git diff
 --name-status`` prints them, ``<status>\\t<old>\\t<new>`` for a file it
-moved, on standard input, ``BASE_SHA`` naming the merge base and ``LABELS``
+moved, on standard input, ``BASE_SHA`` naming the merge base, ``HEAD_SHA``
+the head of the pull request and ``LABELS``
 set to ``no-doctest`` when the pull request carries that label. A name is
 public when no part of its dotted path starts with ``_``.
 A new public function or class needs ``>>>`` in its docstring; so does a new
@@ -44,7 +45,8 @@ def names(source):
                 continue
             name = prefix + child.name
             doc = ast.get_docstring(child) or ""
-            found[name] = (">>>" in doc, isinstance(child, ast.ClassDef))
+            shown = ">>>" in doc or found.get(name, (False, False))[0]
+            found[name] = (shown, isinstance(child, ast.ClassDef))
             if isinstance(child, ast.ClassDef):
                 visit(child, name + ".")
 
@@ -100,14 +102,9 @@ def main():
     changes = [line.rstrip("\n").split("\t") for line in sys.stdin
                if line.strip()]
     labels = set(filter(None, os.environ.get("LABELS", "").split(",")))
-    base = os.environ["BASE_SHA"]
-
-    def read_head(path):
-        with open(path, encoding="utf-8") as file:
-            return file.read()
-
+    base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
     found = problems([(s[0], p[0], p[-1]) for s, *p in changes], labels,
-                     read_head,
+                     lambda path: show(head, path),
                      lambda path: show(base, path))
     for problem in found:
         print(f"::error::{problem}")

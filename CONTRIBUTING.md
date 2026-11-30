@@ -533,7 +533,8 @@ an example in its docstring, and so does a public method it adds to a class that
 there; the methods of a new class are shown by the class's own doctest, and a law decorated
 `@axiom` by the property matrix. The `doctests` workflow fails a pull request otherwise:
 label it `no-doctest` when a name has nothing to show, e.g. a backend hook. To see how much of
-a module shows itself, run `python3 .github/scripts/doctest_coverage.py --report discopy/*.py`.
+a module shows itself, run `python3 .github/scripts/doctest_coverage.py --report $(git ls-files 'discopy/*.py')`,
+which lists the subpackages too.
 
 We use the following convention so that documentation images are generated and compared against a baseline when running doctests:
 

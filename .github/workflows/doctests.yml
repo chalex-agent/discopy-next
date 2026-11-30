@@ -25,8 +25,9 @@ jobs:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         LABELS: ${{ contains(github.event.pull_request.labels.*.name, 'no-doctest') && 'no-doctest' || '' }}
+      shell: bash
       run: |
         BASE_SHA="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
-        export BASE_SHA
+        export BASE_SHA HEAD_SHA
         git diff --name-status -M "$BASE_SHA" "$HEAD_SHA" \
           | python3 -I .github/scripts/doctest_coverage.py

@@ -74,3 +74,16 @@ def test_a_moved_file_reads_its_old_path(doctest_coverage):
         lambda _: HEAD, lambda path: read(path, ""))
     assert {p.split(": ")[1].split(" ")[0] for p in found} \
         == {"Old.added", "Bare", "function"}
+
+
+def test_a_setter_keeps_its_getter_doctest(doctest_coverage):
+    source = """
+class Old:
+    @property
+    def size(self):
+        \""">>> Old().size\"""
+    @size.setter
+    def size(self, value):
+        pass
+"""
+    assert doctest_coverage.names(source)["Old.size"] == (True, False)
