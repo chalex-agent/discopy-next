@@ -205,6 +205,10 @@ select = [
 # The first four are flake8's; the rest are rules `main` breaks today, each
 # removed from this list by the pull request that fixes its last instance.
 ignore = [
+    "E731",
+    "E741",
+    "E743",
+    "F811",
     "ARG001",
     "ARG002",
     "ARG003",
@@ -223,10 +227,6 @@ ignore = [
     "C408",
     "C414",
     "C419",
-    "E731",
-    "E741",
-    "E743",
-    "F811",
     "PERF401",
     "PERF402",
     "PLW0406",
