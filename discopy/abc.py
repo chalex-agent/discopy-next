@@ -500,6 +500,11 @@ class Rig[C1: Rig](
     laws are those of a CMon-category: :meth:`~CMonCategory.bilinearity` is
     distributivity, :meth:`~CMonCategory.zero_absorption` the zero absorbing
     the product. Rigs of scalars are in :mod:`~discopy.scalar`.
+
+    Example
+    -------
+    >>> assert issubclass(Rig, CMonCategory) and issubclass(Rig, Monoid)
+    >>> assert Rig.sum_commutativity.name == "sum_commutativity"
     """
 
 
@@ -507,6 +512,10 @@ class Ring[C1: Ring](Rig[C1]):
     """
     A `ring <https://ncatlab.org/nlab/show/ring>`_ is a :class:`Rig` whose
     elements have negatives, their inverses for the sum.
+
+    Example
+    -------
+    >>> assert issubclass(Ring, Rig) and "negation" in Ring.axioms
     """
     @abstractmethod
     def __neg__(self) -> C1:
