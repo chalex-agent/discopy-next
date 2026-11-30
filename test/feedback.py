@@ -471,11 +471,6 @@ def test_structural_boxes_delay_through_their_arguments():
         assert pickle.loads(pickle.dumps(spider)) == spider
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     import pickle
     from discopy import compact, feedback, frobenius, pivotal, ribbon

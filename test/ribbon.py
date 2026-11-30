@@ -178,8 +178,3 @@ def test_feedback_to_ribbons_is_built_from_its_argument():
     assert Trace(g).to_ribbons()\
         == (x @ Cap(x, x.r) >> g @ x.r >> x @ Cup(x, x.r)).to_ribbons()
     assert g.delay().to_ribbons() == rails.delay()
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)

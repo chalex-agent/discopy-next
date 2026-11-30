@@ -378,6 +378,25 @@ class Symmetric[category](
         """
         return cls.lift(cls.category.swap(left, right))
 
+    @classmethod
+    def permutation(cls, xs, doms) -> Symmetric:
+        """
+        The permutation of the underlying category, with empty parameter
+        space, e.g. a native permutation box of a free symmetric category.
+
+        Parameters:
+            xs : The image of each position.
+            doms : The objects to permute.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Diagram, Permutation
+        >>> x, y = Ty('x'), Ty('y')
+        >>> perm = Symmetric[Diagram].permutation([1, 0], (x, y))
+        >>> assert isinstance(perm.inside, Permutation)
+        """
+        return cls.lift(cls.category.permutation(xs, doms))
+
     def reparam(self, other: category) -> Symmetric:
         """
         Precompose the parameter space with `other : q -> param`, i.e. the

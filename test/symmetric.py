@@ -82,8 +82,9 @@ def test_Diagram_permutation(monkeypatch):
     monkeypatch.setattr(Diagram, "ob", Nat)
     assert Diagram.swap(x, x ** 2)\
         == Diagram.swap(x, x) @ Id(x) >> Id(x) @ Diagram.swap(x, x)\
-        == Diagram.permutation([1, 2, 0])\
-        == Diagram.permutation([2, 0, 1]).dagger()
+        == Diagram.swaps([1, 2, 0])\
+        == Diagram.swaps([2, 0, 1]).dagger()
+    assert Diagram.permutation([1, 2, 0]) == Permutation(x ** 3, [1, 2, 0])
     with raises(ValueError):
         Diagram.permutation([2, 0])
     with raises(ValueError):
@@ -494,11 +495,6 @@ def test_tensor_coalesces_plumbing():
     assert perm.tensor(f, perm) == reduce(
         lambda g, h: g.tensor(h), [perm, f, perm])
     assert perm.tensor(x, f) == reduce(lambda g, h: g.tensor(h), [perm, x, f])
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_term_reads_swaps_as_the_order_of_variables():

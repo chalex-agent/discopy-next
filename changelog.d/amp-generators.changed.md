@@ -20,6 +20,12 @@ inherits extends it rather than hiding it from the levels below. A functor
 sends a box missing from its `ar_map` to the box of its codomain with the same
 name and data, an atom missing from its `ob_map` to the atom of the same name
 and a constant to the constant of the same name, raising a `KeyError` only
-when its codomain has no such generator, e.g. `Matrix`. Reading or
+when its codomain has no such generator, e.g. `Matrix`. A permutation is the
+conclusion of the rule `SymmetricCategory.permuting`, which every symmetric or
+braided category derives: `symmetric.Diagram.permutation` is one native
+`Permutation` box, `Diagram.swaps` its composite of swaps, and a functor into
+a category with braids and no permutations sends it to its swaps. The laws
+`generation` and `box_transparency` of `monoidal.Diagram`, checked on every box
+each level builds, replace `testable.assert_structural_boxes`. Reading or
 assigning an old `*_factory` still works, with a `DeprecationWarning`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

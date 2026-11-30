@@ -293,11 +293,6 @@ def test_Bubble_rotate_subs():
     assert symbolic.r.subs(phi, 1) == symbolic.subs(phi, 1).r
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_str_transparency_of_a_rotated_box():
     """ A rotated box prints as its unwound box rotated, e.g. ``f.r``, so
     its atom is that box, by its name, see #489. """

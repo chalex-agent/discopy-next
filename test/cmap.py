@@ -1123,8 +1123,8 @@ def test_permutation_is_one_involution():
         assert direct >> inverse == M.id(direct.dom)
     assert M.permutation(range(3), x @ y @ z) == M.id(x @ y @ z)
     dims = [Dim(2), Dim(3), Dim(4)]
-    assert TM.permutation([2, 0, 1], dims).eval()\
-        == T.permutation([2, 0, 1], dims).eval()
+    assert TM.permutation([2, 0, 1], dims).eval(dtype=float)\
+        == T.permutation([2, 0, 1], dims).eval(dtype=float)
     with raises(ValueError):
         M.permutation([0, 0], [x, y])
 

@@ -303,10 +303,6 @@ def test_str_transparency_of_a_packed_layer():
     assert unpacked.to_hypergraph() == packed.to_hypergraph()
     assert Diagram.str_transparency(packed)
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
 
 def test_tensor_drops_a_whiskered_identity_spider():
     """ Whiskering a spider with one leg on each side leaves the identity,

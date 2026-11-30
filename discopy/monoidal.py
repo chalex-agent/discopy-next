@@ -160,7 +160,8 @@ from __future__ import annotations
 
 import itertools
 from contextvars import ContextVar
-from copy import copy
+import pickle
+from copy import copy, deepcopy
 from itertools import count
 from dataclasses import dataclass, field
 from functools import cached_property, partial
@@ -177,8 +178,8 @@ from discopy.abc import (
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Hom, Obj, TestableGeneric,
-    Factory, Var, axiom)
+    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj,
+    TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -193,6 +194,8 @@ from discopy.utils import (
     AxiomError,
     classproperty,
     deprecated_alias,
+    dumps,
+    loads,
     MappingOrCallable,
     RichDisplay,
     text_width,
@@ -1489,8 +1492,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         :attr:`Diagram.Braid <discopy.braided.Diagram.Braid>`. A box class of
         another category, e.g. the braid a symmetric diagram inherits from
         a balanced one, and a factory that is a method rather than a class
-        are left out. :func:`~discopy.testable.assert_structural_boxes`
-        checks that each one is written down and read back.
+        are left out. The laws :meth:`generation` and
+        :meth:`box_transparency` check each of them.
 
         Example
         -------
@@ -1510,6 +1513,39 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             factory for factory in map(partial(getattr, cls), names)
             if isinstance(factory, type) and issubclass(factory, cls)
             and factory.strategy.__func__ is not free))
+
+    @axiom
+    def generation(cls, box: Generated[Self]) -> AbstractEquation[Self]:
+        """
+        A box that a generator builds is the conclusion of its rule on its
+        premises, up to the laws of the category, see
+        :class:`~discopy.testable.Generator`: it has the boundary the rule
+        concludes, e.g. the braid of ``x`` and ``y`` goes from ``x @ y`` to
+        ``y @ x``. A daggered box is the dagger of the conclusion, e.g. the
+        inverse twist, and a box that concludes no rule is its own.
+        """
+        rule = getattr(box, "rule", None)
+        if rule is None:
+            return cls.Equation(box, box)
+        if box.is_dagger:
+            return cls.Equation(rule(**box.dagger().premises).dagger(), box)
+        return cls.Equation(rule(**box.premises), box)
+
+    @axiom
+    def box_transparency(
+            cls, box: Generated[Self]
+    ) -> AbstractEquation[tuple[type[Self], Self]]:
+        """
+        A box that a factory builds, of the same class, reads back from its
+        representation, its pickle, its deep copy, its tree and the JSON of
+        its tree, whatever the laws of the diagrams of its category, e.g.
+        the string of a Markov diagram splitting its layers, say of them.
+        """
+        environment = type(box).environment()
+        return AbstractEquation(*((type(term), term) for term in (
+            box, eval(repr(box), environment),  # pylint: disable=eval-used
+            pickle.loads(pickle.dumps(box)), deepcopy(box),
+            from_tree(box.to_tree()), loads(dumps(box)))))
 
     @property
     def size(self):

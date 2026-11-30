@@ -2202,7 +2202,11 @@ class SymmetricCategory[
 
     @classmethod
     def permutation(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
-        """ Compose swaps to permute the atomic objects in ``dom``. """
+        """
+        Compose braids to permute the objects in ``doms``, so that a braided
+        category derives the permutations of a symmetric one, whose braid is
+        its swap, see :attr:`permuting`.
+        """
         xs, doms = list(xs), list(doms)
         if list(range(len(doms))) != sorted(xs):
             raise ValueError(messages.WRONG_PERMUTATION.format(len(doms), xs))
@@ -2211,10 +2215,20 @@ class SymmetricCategory[
         while xs != list(range(len(xs))):
             i = xs[0]
             left, head = tensor(doms[:i]), tensor(doms[i:i + 1])
-            result >>= done @ cls.swap(left, head) @ tensor(doms[i + 1:])
+            result >>= done @ cls.braid(left, head) @ tensor(doms[i + 1:])
             done, doms = done @ head, doms[:i] + doms[i + 1:]
             xs = [x - 1 if x > i else x for x in xs[1:]]
         return result
+
+    @rule
+    def permuting[N: Nat](
+            cls, xs: Perm[N], doms: Objs[C0, N]) -> C1:
+        """
+        The permutation of ``N`` objects, an admissible rule: every
+        symmetric category derives it from :meth:`swap`, see
+        :meth:`permutation`, and a free one writes it as a box of its own.
+        """
+        return cls.permutation(xs, doms)
 
     @classmethod
     def from_permutation(cls, perm: Sequence[int], dom: C0) -> C1:

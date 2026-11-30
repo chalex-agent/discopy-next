@@ -94,7 +94,7 @@ from discopy import (
 from discopy.feedback import comarkov, markov
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
-from discopy.cat import factory
+from discopy.cat import Structural, factory
 from discopy.monoidal import Dim
 from discopy.testable import axiom
 from discopy.utils import (
@@ -464,6 +464,8 @@ class Box(markov.Box, Network):
                          else module, **params)
 
     def __repr__(self):
+        if isinstance(self, Structural):
+            return super().__repr__()
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
         return f"{factory_name(type(self))}("\

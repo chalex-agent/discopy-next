@@ -46,6 +46,9 @@ Summary
     Declaration
     Axiom
     Rule
+    Factory
+    Generator
+    Legacy
     AxiomFailure
     Constructor
     Tensor
@@ -64,6 +67,7 @@ Summary
     Serialisable
     Equivalence
     Related
+    Generated
 
 .. admonition:: Functions
 
@@ -74,8 +78,7 @@ Summary
 
         axiom
         rule
-        assert_structural_boxes
-        assert_laws
+        factories
         inhabits
         substitute
         is_open
@@ -1670,8 +1673,9 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         the generator of its category but defines a strategy of its own,
         e.g. a lambda term, is checked on the terms that strategy generates,
         and so is a testable that is no category at all, e.g. a proof net,
-        but not a structural box, e.g. a braid, which
-        :func:`assert_structural_boxes` checks instead.
+        but not a structural box, e.g. a braid, which the laws of its
+        category over :class:`Generated` boxes check instead, e.g.
+        :meth:`~discopy.monoidal.Diagram.generation`.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other.
 
@@ -1934,6 +1938,34 @@ class Related[category](TestableGeneric, tuple):
         return st.builds(cls, cls.category.related(**params))
 
 
+class Generated[category](TestableGeneric):
+    """
+    A box of the ``category`` drawn by the strategy of its class: one of its
+    structural boxes, see
+    :attr:`~discopy.monoidal.Diagram.structural_boxes`, or one of its plain
+    boxes when it has none. The premise of the laws that each box a factory
+    builds satisfies, e.g. :meth:`~discopy.monoidal.Diagram.generation`.
+
+    >>> from hypothesis import find
+    >>> from discopy import braided
+    >>> box = find(Generated[braided.Diagram].strategy(), lambda _: True)
+    >>> assert isinstance(box, braided.Braid)
+    """
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None, a sort of premises being drawn over a category. """
+        return ()
+
+    @classmethod
+    def strategy(cls, **params) -> st.SearchStrategy:
+        """ Generate the boxes the factories of the category build. """
+        del params
+        from hypothesis import strategies as st
+
+        boxes = cls.category.structural_boxes or (cls.category.Box, )
+        return st.sampled_from(boxes).flatmap(lambda box: box.strategy())
+
+
 class Equivalence(Testable):
     """
     A type with an equivalence relation on its instances besides equality,
@@ -2001,53 +2033,3 @@ class Equivalence(Testable):
         first, second, third = terms
         return Equation(
             cls.equivalent(first, third), cls.equivalent(second, third))
-
-
-def assert_structural_boxes(diagram: type, max_examples: int = 10) -> None:
-    """
-    Check that each of the :attr:`structural_boxes` of a free category, as
-    its own ``strategy`` draws it, satisfies the laws of a
-    :class:`Serialisable` as stated there: a level that declares one broken
-    for its diagrams, e.g. the string of a Markov diagram splitting its
-    layers, says nothing about a single box.
-
-    The examples are drawn afresh each time, from no example database.
-
-    Parameters:
-        diagram : The diagram class whose structural boxes are checked.
-        max_examples : The number of boxes drawn of each class.
-
-    Example
-    -------
-    >>> from discopy import braided
-    >>> assert_structural_boxes(braided.Diagram)
-    """
-    # pylint: disable-next=import-outside-toplevel  # off the package
-    from hypothesis import given, settings, strategies as st
-
-    afresh = settings(
-        max_examples=max_examples, database=None, deadline=None)
-    # pylint: disable-next=no-member  # the axioms are a classproperty
-    serialisation = Serialisable.axioms.values()
-    for box in diagram.structural_boxes:
-        laws = tuple(law.bind(box) for law in serialisation)
-        afresh(given(st.just(laws), box.strategy())(assert_laws))()
-
-
-def assert_laws(laws: tuple[Axiom, ...], term) -> None:
-    """
-    Check that each of the bound ``laws`` holds of a ``term``, or does not
-    apply to it.
-
-    Parameters:
-        laws : The laws to check, each of one term.
-        term : The term to check them of.
-
-    Example
-    -------
-    >>> from discopy.cat import Arrow, Box, Ob
-    >>> assert_laws((Arrow.repr_transparency, ), Box('f', Ob('x'), Ob('y')))
-    """
-    for law in laws:
-        verdict = law(term)
-        assert verdict is NotImplemented or verdict, f"{law}({term!r})"

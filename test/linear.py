@@ -6,11 +6,6 @@ from discopy.linear.monoidal import *
 from discopy.utils import AxiomError, dumps, loads
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_LinearCategory_is_monoidal_not_biclosed():
     from discopy import closed, compact, rigid, tensor
     from discopy.abc import LinearCategory

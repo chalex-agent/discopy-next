@@ -412,11 +412,6 @@ def test_Box_signature():
     assert box == Box('f', x, x)
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_term_copies_a_variable_used_twice():
     x, y = Ty('x'), Ty('y')
     f, g = Box('f', x, y), Box('g', y @ y, x)

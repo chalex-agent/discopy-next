@@ -1732,8 +1732,10 @@ which JSON cannot hold.
                     type(self).dom, rule.name, None), Rule)\
                 and hasattr(self.cod, level.operation):
             return level.bind(self.cod)(**{
-                key: self(value) if isinstance(value, Ob) else value
-                for key, value in other.premises.items()})
+                key: self(value) if isinstance(value, Ob)
+                else tuple(map(self, value)) if isinstance(value, tuple)
+                and value and all(isinstance(x, Ob) for x in value)
+                else value for key, value in other.premises.items()})
         if isinstance(other, Box):
             return self.image(other)
         assert_isinstance(other, Arrow)

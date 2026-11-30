@@ -82,11 +82,6 @@ def test_feedback_is_the_trace():
     assert Equation(f.feedback(2), f.trace(2), f.trace(mem=x @ x))
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_Ty_is_a_closed_symmetric_type():
     from discopy import closed
     assert isinstance(Ty('x'), closed.symmetric.Ty)
