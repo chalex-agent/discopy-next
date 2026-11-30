@@ -223,7 +223,8 @@ def test_structural_boxes():
 
 
 def test_traced_merge_hypergraph_section():
-    x = Ty('x')
+    from discopy.feedback import comarkov as traced
+    x = traced.Ty('x')
     for left in (True, False):
-        f = Merge(x).trace(left=left)
-        assert Diagram.hypergraph_section(f=f)
+        f = traced.Merge(x).trace(left=left)
+        assert traced.Diagram.hypergraph_section(f=f)

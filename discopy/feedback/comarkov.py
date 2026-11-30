@@ -64,6 +64,22 @@ class Diagram(comarkov.Diagram, symmetric.Diagram):
     ob = Ty
     Layer = Layer
 
+    @classmethod
+    def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a comarkov feedback category: the merges, with one leg
+        out, and the traces of merges, with none, i.e. what tracing a merge
+        back into its own output encodes to as a hypergraph, the mirror of
+        :meth:`~discopy.feedback.markov.Diagram.Spider`.
+
+        >>> from discopy.feedback.comarkov import Merge
+        >>> x = Ty('x')
+        >>> assert Diagram.Spider(1, 0, x) == Merge(x).trace(left=True)
+        """
+        if not n_legs_out and phase is None:
+            return cls.merge(typ, n_legs_in + 1).trace(left=True)
+        return super().Spider(n_legs_in, n_legs_out, typ, phase)
+
 
 Layer.plumbing = (monoidal.Ty, Diagram.Cofunction)
 
