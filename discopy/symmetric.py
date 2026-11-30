@@ -128,7 +128,7 @@ from discopy.abc import (
     DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
     SymmetricCategory, TracedCategory)
 from discopy.testable import (
-    FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
+    SIZE, Axiom, Equation as AbstractEquation, Rule, axiom)
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.cat import factory
@@ -350,7 +350,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         return Equation(*terms)
 
     @classmethod
-    def strategy(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def strategy(cls, *, dom=None, cod=None, size=SIZE, within=None):
         """
         Draw a diagram by one of two ways: :meth:`search`, the derivation from
         the rules of the category, or :meth:`quotient_strategy`, the downgrade
@@ -371,23 +371,22 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         """
         from hypothesis import strategies as st
 
-        derivations = cls.search(dom=dom, cod=cod, fuel=fuel, within=within)
+        derivations = cls.search(dom=dom, cod=cod, size=size, within=within)
         if within is not None:
             return derivations
-        return st.one_of(derivations, cls.quotient_strategy(
-            dom=dom, cod=cod, fuel=fuel))
+        return st.one_of(derivations, cls.quotient_strategy(dom=dom, cod=cod))
 
     @classmethod
-    def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
+    def quotient_strategy(cls, *, dom=None, cod=None, max_leaves=4):
         """
         Sample symmetric diagrams through their quotient: a combinatorial map
-        drawn by :meth:`~discopy.cmap.CMap.strategy` with at most ``fuel + 1``
-        boxes, monogamous unless the category has cups and caps, downgraded
-        with :meth:`~discopy.cmap.CMap.to_diagram`, which makes its cycles
-        explicit as traces and its crossings as swaps.
+        drawn by :meth:`~discopy.cmap.CMap.strategy` with at most
+        ``max_leaves`` boxes, monogamous unless the category has cups and
+        caps, downgraded with :meth:`~discopy.cmap.CMap.to_diagram`, which
+        makes its cycles explicit as traces and its crossings as swaps.
         """
         return cmap.CMap[cls].strategy(  # ty: ignore[invalid-type-form]
-            dom=dom, cod=cod, max_leaves=fuel + 1).map(
+            dom=dom, cod=cod, max_leaves=max_leaves).map(
                 lambda graph: graph.to_diagram())
 
     @classmethod

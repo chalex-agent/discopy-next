@@ -9,6 +9,11 @@ Changes since [`1.2.2`](https://github.com/discopy/discopy/releases/tag/1.2.2).
 
 ### Added
 
+- `discopy.species`: polynomial species, `Atom`, `Ref`, `Sum` and `Product` in a `System`,
+  read in two rigs: `System.value`, the generating function, and `System.sample`, the
+  Boltzmann sampler, with Hypothesis' choices as its coins in `System.strategy`; `trees` tunes
+  simply generated trees to a mean number of leaves and nodes in closed form.
+
 - `discopy.inet`: interaction nets on flat port lists (`Symbol`, `Signature`,
   `Net`, `Rewriter`) and the symmetric interaction combinators `combinators`
   with optional labels on duplicators `δ`, checked against double-pushout
@@ -625,6 +630,15 @@ Changes since [`1.2.2`](https://github.com/discopy/discopy/releases/tag/1.2.2).
   ([next#458], [next#1]).
 
 ### Changed
+
+- `cat.Arrow.search` draws the shape of a derivation from the Boltzmann law of the trees of the
+  rules, `testable.derivations`, then types it from the boundary with `Arrow.derive`: every rule
+  is drawn at the same rate in every term and at every boundary, and a term has
+  `testable.SIZE`, 1.5 generators and 4 rules, on average. `search(size=...)` replaces
+  `search(fuel=...)` and `testable.FUEL` is gone; types draw at `monoidal.TYPE_SIZE`, and
+  `quotient_strategy` takes `max_leaves`. `Declaration.sample` draws the arguments of a
+  declaration with a given `draw`, its morphism premises by `hom` when given, and
+  `Rule.arity` counts them, replacing `Rule.is_recursive`.
 
 - `discopy.drawing.drawing` is renamed `discopy.drawing.planegraph`, with no
   alias, see `docs/adr/0001-renames-take-no-alias.md` ([next#746]).

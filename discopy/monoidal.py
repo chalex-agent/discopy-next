@@ -176,7 +176,7 @@ from discopy.abc import (
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Hom, Obj, TestableGeneric,
+    GENERATORS, Equation as AbstractEquation, Hom, Obj, Size, TestableGeneric,
     Slot, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
@@ -197,6 +197,9 @@ from discopy.utils import (
     text_width,
     unbiased,
 )
+
+TYPE_SIZE = Size(generators=1.5, rules=1.)
+""" The mean size of a generated type: a wire and a half, one rule. """
 
 if TYPE_CHECKING:
     import sympy
@@ -600,16 +603,16 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     def strategy(cls, **params):
         """
         Generate types by the :meth:`search` of the free monoid, i.e. from
-        the identity and the composition of its rules with a wire as the
-        generator, with less fuel than a diagram since its types are the
-        boundaries of one.
+        its rules, the unit, the tensor and the formers, with a wire as the
+        generator, of mean size :data:`TYPE_SIZE`, smaller than a diagram's
+        since its types are the boundaries of one.
 
         Parameters are those of :meth:`search`.
 
         >>> from hypothesis import find
         >>> assert len(find(Ty.strategy(), lambda x: len(x) > 1)) == 2
         """
-        return cls.search(**{"fuel": 1, **params})
+        return cls.search(**{"size": TYPE_SIZE, **params})
 
     @classmethod
     def alphabet(cls) -> tuple[Ty, ...]:

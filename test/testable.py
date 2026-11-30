@@ -94,7 +94,7 @@ def test_strategy():
     arrow = find(Arrow.search(dom=x, cod=y), lambda f: len(f) > 1)
     assert (arrow.dom, arrow.cod) == (x, y)
     identity = find(
-        Arrow.search(fuel=0, within=Category), lambda f: not f.inside)
+        Arrow.search(within=Category), lambda f: not f.inside)
     assert identity == Arrow.id(identity.dom)
     assert find(Box.strategy(dom=x), lambda _: True).dom == x
 
@@ -198,7 +198,7 @@ def test_rules():
     f = Box('f', x, y)
     assert sorted(Arrow.rules) == ["ax", "cut"]
     assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
-    assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
+    assert (Arrow.cut.arity, Arrow.ax.arity) == (2, 0)
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
     assert braided.Diagram.braiding.given(braided.Ty('x', 'y')) == {}

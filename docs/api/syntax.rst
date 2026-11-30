@@ -18,6 +18,7 @@ forgetful functors between the categories go the other way.
     :toctree: ../_api
 
     testable
+    species
     abc
     lean
     cat

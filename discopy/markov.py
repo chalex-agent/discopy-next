@@ -104,7 +104,7 @@ from discopy import (
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
     Nat)
-from discopy.testable import FUEL, Equation as AbstractEquation, axiom
+from discopy.testable import Equation as AbstractEquation, axiom
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.cat import factory
@@ -199,11 +199,11 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         messages.MARKOV_HAS_NO_DAGGER)
 
     @classmethod
-    def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
+    def quotient_strategy(cls, *, dom=None, cod=None, max_leaves=4):
         """
         Sample Markov diagrams through their quotient: a hypergraph drawn
         by :meth:`~discopy.hypergraph.Hypergraph.strategy` with at most
-        ``fuel + 1`` boxes, besides the one balancing box that may close its
+        ``max_leaves`` boxes, besides the one balancing box that may close its
         boundary, and the spiders that the category supports, i.e.
         copies and discards here and every spider in a hypergraph category,
         downgraded with :meth:`~discopy.hypergraph.Hypergraph.to_diagram`.
@@ -212,7 +212,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         # a strategy, which pylint infers as a hypergraph
         # pylint: disable-next=no-member
         return category.strategy(
-            dom=dom, cod=cod, max_leaves=fuel + 1).map(
+            dom=dom, cod=cod, max_leaves=max_leaves).map(
                 lambda graph: graph.to_diagram())
 
     @classmethod

@@ -134,8 +134,8 @@ from typing import (
 from discopy import messages, utils
 from discopy.abc import Category, DaggerCategory, Nat
 from discopy.testable import (
-    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
-    Serialisable, TestableGeneric, axiom)
+    GENERATORS, SIZE, Equation as AbstractEquation, Equivalence, Rule,
+    Serialisable, TestableGeneric, axiom, derivations)
 from discopy.utils import (  # noqa: F401
     classproperty,
     factory,
@@ -327,24 +327,24 @@ class FreeCategory(Category):
         return self.ar(inside=inside, dom=dom, cod=cod, _scan=False)
 
     @classmethod
-    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def search(cls, *, dom=None, cod=None, size=SIZE, within=None):
         """
-        Derive the terms of a free category from its rules: a generator, or the
-        conclusion of one of its :attr:`rules` chosen at random, its morphism
-        premises sampled by the :meth:`strategy` of the category with one less
-        unit of ``fuel``, see
-        :meth:`Rule.strategy <discopy.testable.Rule.strategy>`. Once the fuel
-        runs out, only the rules with no morphism premise are applied. A
-        conclusion that misses ``dom`` or ``cod`` is composed with a generator
-        from or to it, so that both are honoured, with no filtering, whenever
-        the :meth:`generator_strategy` reads them: that of a type does not,
-        since every generated colour is transparent. Every choice shrinks to
+        Derive the terms of a free category from its rules, in two passes.
+
+        The shape of a derivation forgets its types: a tree whose nodes are
+        the rules, each with a child for each of its morphism premises, and
+        whose other leaves are generators. It is drawn from the Boltzmann law
+        of these trees, see :func:`~discopy.testable.derivations`, at the mean
+        ``size`` of generators and rules. Then :meth:`derive` types it from
+        the boundary: no choice depends on the boundary, so every rule is
+        drawn at the same rate in every term, and every shape is a term
+        between any two objects, with no filtering. Every choice shrinks to
         a generator.
 
         Parameters:
             dom : The domain, sampled if ``None``.
             cod : The codomain, sampled if ``None``.
-            fuel : How deep the rules nest.
+            size : The mean number of generators and of rules of a term.
             within : The class whose rules a term is derived from, e.g.
                 :class:`~discopy.abc.MonoidalCategory` for the terms of the
                 underlying monoidal category, the category itself if
@@ -359,27 +359,42 @@ class FreeCategory(Category):
         """
         from hypothesis import strategies as st
 
-        rules = [
-            rule for name, rule in cls.rules.items()
-            if rule.applicable and name in (within or cls).rules
-            and (fuel > 0 or not rule.is_recursive)]
+        rules = {
+            name: rule for name, rule in cls.rules.items()
+            if rule.applicable and name in (within or cls).rules}
+        shapes = derivations(
+            tuple((name, rule.arity) for name, rule in rules.items()), size)
+        return st.composite(lambda draw: cls.derive(
+            draw(shapes), draw, dom, cod, within=within))()
 
-        @st.composite
-        def terms(draw):
-            rule = draw(st.sampled_from([None, *rules]))
-            if rule is None:
-                return draw(cls.generator_strategy(dom=dom, cod=cod))
-            term = rule(**draw(rule.strategy(
-                dom, cod, fuel=fuel - 1, within=within)))
-            if dom is not None and term.dom != dom:
-                term = draw(cls.generator_strategy(
-                    dom=dom, cod=term.dom)) >> term
-            if cod is not None and term.cod != cod:
-                term = term >> draw(cls.generator_strategy(
-                    dom=term.cod, cod=cod))
-            return term
-
-        return terms()
+    @classmethod
+    def derive(cls, shape, draw, dom=None, cod=None, **params):
+        """
+        The term of a derivation ``shape`` from ``dom`` to ``cod``, its
+        choices drawn by ``draw``: a leaf is a generator of exactly that
+        boundary, and a node of rule ``r`` binds what the conclusion of ``r``
+        shares with the boundary, see :meth:`Rule.given
+        <discopy.testable.Rule.given>`, draws its other variables, derives
+        each of its morphism premises from the next child at the boundary its
+        variables give, see :meth:`Declaration.sample
+        <discopy.testable.Declaration.sample>`, and concludes. A conclusion
+        that misses ``dom`` or ``cod`` is composed with a generator from or to
+        it, whenever the :meth:`generator_strategy` reads them: that of a type
+        does not, since every generated colour is transparent.
+        """
+        if shape == "leaf":
+            return draw(cls.generator_strategy(dom=dom, cod=cod))
+        name, *children = shape
+        rule, premises = cls.rules[name], iter(children)
+        _, arguments = rule.sample(
+            draw, rule.given(dom, cod), hom=lambda dom, cod: cls.derive(
+                next(premises), draw, dom, cod, **params), **params)
+        term = rule(**arguments)
+        if dom is not None and term.dom != dom:
+            term = draw(cls.generator_strategy(dom=dom, cod=term.dom)) >> term
+        if cod is not None and term.cod != cod:
+            term = term >> draw(cls.generator_strategy(dom=term.cod, cod=cod))
+        return term
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None, name=None):

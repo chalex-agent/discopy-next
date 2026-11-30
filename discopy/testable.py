@@ -92,11 +92,12 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
-from functools import cached_property, reduce, wraps
+from functools import cache, cached_property, reduce, wraps
 from operator import index, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
+    NamedTuple,
     TypeVar,
     TypeVarTuple,
     get_args, get_origin, overload)
@@ -126,8 +127,18 @@ of them: composing two functors keeps only the keys of the left-hand map, so
 a functor that named just a few would compose to one defined nowhere else.
 """
 
-FUEL = 3
-""" How deep the rules nest in a term of a free category, by default. """
+
+class Size(NamedTuple):
+    """
+    The mean size of the derivations of a free category, see
+    :func:`derivations`: its ``generators`` and its ``rules``.
+    """
+    generators: float
+    rules: float
+
+
+SIZE = Size(generators=1.5, rules=4.)
+""" The mean size of a term of a free category, by default. """
 
 
 class Equation[T]:
@@ -769,59 +780,68 @@ class Declaration[**P, T]:
             self, given: dict | None = None, **params
     ) -> st.SearchStrategy[tuple]:
         """
-        Generate the scope and the arguments of the bound declaration: a
-        variable of sort ``Obj`` from the strategy of the objects
-        :meth:`~discopy.abc.Category.typeparams` names, :obj:`None` for the
-        single object of a monoid, of sort ``Atom`` from their
-        ``generator_strategy`` and of a testable sort, e.g. ``N: Nat``, from
-        its own strategy, see :meth:`~discopy.abc.Nat.strategy`, then a premise
-        ``Hom[C1, A, B]`` from the strategy of the category with its boundary
-        and ``params``, a premise ``Var[T, x]`` the value ``x``, a premise
-        ``Perm[N]`` a permutation, ``Objs[C0, N]`` that many atomic objects,
-        a testable shape of ``Self``, e.g. ``Related[Self]``, from its own
-        strategy over the category with ``params``, and :data:`typing.Self`
-        a term, from the strategy of the category with ``params`` too.
+        Generate the scope and the arguments of the bound declaration, see
+        :meth:`sample`.
         """
         from hypothesis import strategies as st
 
-        @st.composite
-        def sequents(draw):
-            def variable(name, sort):
-                if isinstance(sort, type) and issubclass(sort, Testable):
-                    return draw(sort.strategy(), label=name)
-                ob = self.category.typeparams()[0]
-                if ob is NoneType:
-                    return None
-                return draw(ob.generator_strategy() if get_origin(sort) is Atom
-                            else ob.strategy(), label=name)
+        return st.composite(lambda draw: self.sample(draw, given, **params))()
 
-            def value(name, kind):
-                if get_origin(kind) is Var:
-                    return get_args(kind)[1]
-                if get_origin(kind) is Perm:
-                    n, = get_args(kind)
-                    strategy = st.permutations(range(n)).map(tuple)
-                elif get_origin(kind) is Objs:
-                    n = index(get_args(kind)[1])
-                    strategy = st.lists(
-                        self.category.ob.generator_strategy(),
-                        min_size=n, max_size=n).map(tuple)
-                elif get_origin(kind) is Hom:
-                    _, dom, cod = get_args(kind)
-                    strategy = self.category.strategy(
-                        dom=dom, cod=cod, **params)
-                elif isinstance(kind, type) and issubclass(kind, Testable)\
-                        and getattr(kind, "factory", None) is Self:
-                    strategy = kind.__origin__[self.category].strategy(
-                        **params)
-                else:
-                    strategy = self.category.strategy(**params)
-                return draw(strategy, label=name)
+    def sample(self, draw: Callable, given: dict | None = None,
+               hom: Callable | None = None, **params) -> tuple[dict, dict]:
+        """
+        The scope and the arguments of the bound declaration, drawn by
+        ``draw``: a variable of sort ``Obj`` from the strategy of the objects
+        :meth:`~discopy.abc.Category.typeparams` names, :obj:`None` for the
+        single object of a monoid, of sort ``Atom`` from their
+        ``generator_strategy`` and of a testable sort, e.g. ``N: Nat``, from
+        its own strategy, see :meth:`~discopy.abc.Nat.strategy`, then a
+        premise ``Hom[C1, A, B]`` by ``hom(A, B)``, by default from the
+        strategy of the category with that boundary and ``params``, a premise
+        ``Var[T, x]`` the value ``x``, a premise ``Perm[N]`` a permutation,
+        ``Objs[C0, N]`` that many atomic objects, a testable shape of
+        ``Self``, e.g. ``Related[Self]``, from its own strategy over the
+        category with ``params``, and :data:`typing.Self` a term, from the
+        strategy of the category with ``params`` too.
+        """
+        from hypothesis import strategies as st
 
-            scope = self.scope(variable, given)
-            return scope, self.instantiate(scope, value)
+        def variable(name, sort):
+            if isinstance(sort, type) and issubclass(sort, Testable):
+                return draw(sort.strategy(), label=name)
+            ob = self.category.typeparams()[0]
+            if ob is NoneType:
+                return None
+            return draw(ob.generator_strategy() if get_origin(sort) is Atom
+                        else ob.strategy(), label=name)
 
-        return sequents()
+        def value(name, kind):
+            if get_origin(kind) is Var:
+                return get_args(kind)[1]
+            if get_origin(kind) is Hom and hom is not None:
+                return hom(*get_args(kind)[1:])
+            if get_origin(kind) is Perm:
+                n, = get_args(kind)
+                strategy = st.permutations(range(n)).map(tuple)
+            elif get_origin(kind) is Objs:
+                n = index(get_args(kind)[1])
+                strategy = st.lists(
+                    self.category.ob.generator_strategy(),
+                    min_size=n, max_size=n).map(tuple)
+            elif get_origin(kind) is Hom:
+                _, dom, cod = get_args(kind)
+                strategy = self.category.strategy(
+                    dom=dom, cod=cod, **params)
+            elif isinstance(kind, type) and issubclass(kind, Testable)\
+                    and getattr(kind, "factory", None) is Self:
+                strategy = kind.__origin__[self.category].strategy(
+                    **params)
+            else:
+                strategy = self.category.strategy(**params)
+            return draw(strategy, label=name)
+
+        scope = self.scope(variable, given)
+        return scope, self.instantiate(scope, value)
 
     def arguments(
             self, given: dict | None = None, **params
@@ -1051,13 +1071,18 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         return calls[0].func.attr if calls else None
 
     @cached_property
-    def is_recursive(self) -> bool:
+    def arity(self) -> int:
         """
-        Whether the rule has a morphism among its premises, i.e. a parameter
-        annotated with ``Hom``.
+        The number of morphisms among the premises of the rule, i.e. of its
+        parameters annotated with ``Hom``, the children of its node in a
+        derivation, see :func:`derivations`.
+
+        >>> from discopy.cat import Arrow
+        >>> Arrow.cut.arity, Arrow.ax.arity
+        (2, 0)
         """
         annotations = self.annotations()
-        return any(
+        return sum(
             get_origin(annotations[parameter.name]) is Hom
             for parameter in self.parameters)
 
@@ -1461,6 +1486,30 @@ class Repeat[Object, N](Constructor):
     def form(*args):
         obj, n = args
         return obj ** n
+
+
+@cache
+def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE
+                ) -> st.SearchStrategy[str | tuple]:
+    """
+    The shapes of the derivations by rules of the given ``arities``, pairs
+    of a name and a number of morphism premises, drawn from their Boltzmann
+    law of mean ``size``: the trees of :func:`discopy.species.trees` whose
+    leaf ``"leaf"`` stands for a generator and whose node ``(name, *shapes)``
+    for the rule ``name`` with a shape for each of its premises, its share
+    of the draws closed-form and the same at every boundary, see
+    :meth:`discopy.cat.Arrow.search`. The first choice is a leaf, so that a
+    derivation shrinks to a generator.
+
+    >>> from hypothesis import find
+    >>> arities = (("ax", 0), ("cut", 2))
+    >>> find(derivations(arities), lambda shape: shape != "leaf")
+    ('ax',)
+    """
+    from discopy.species import trees
+
+    system, weights = trees(dict(arities), *size)
+    return system.strategy("T", weights)
 
 
 def axiom[**P, T](
