@@ -483,6 +483,8 @@ class And(ZXBox):
     ...         assert np.isclose(and_box[a, b, expected], 1.0)
     """
 
+    serialised_attrs = ("n", "is_dagger", "dom", "cod", "time_step")
+
     def __init__(self, n=2, is_dagger: bool = False):
         self.n = n
         dom, cod = diagram.Bit(1), diagram.Bit(n)
@@ -518,20 +520,6 @@ class And(ZXBox):
     def dagger(self):
         return And(n=self.n, is_dagger=not self.is_dagger)
 
-    def __repr__(self):
-        dagger = ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.n}{dagger})"
-
-    def to_tree(self) -> dict:
-        tree = {'factory': factory_name(type(self)), 'n': self.n}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['n'], is_dagger=tree.get('is_dagger', False))
-
     def conjugate(self):
         return And(n=self.n, is_dagger=self.is_dagger)
 
@@ -554,6 +542,8 @@ class Or(ZXBox):
     ...         expected = int(a | b)
     ...         assert np.isclose(or_box[a, b, expected], 1.0)
     """
+
+    serialised_attrs = ("n", "is_dagger", "dom", "cod", "time_step")
 
     def __init__(self, n: int = 2, is_dagger: bool = False):
         self.n = n
@@ -590,13 +580,6 @@ class Or(ZXBox):
 
     def dagger(self):
         return Or(n=self.n, is_dagger=not self.is_dagger)
-
-    def __repr__(self):
-        dagger = ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.n}{dagger})"
-
-    to_tree = And.to_tree
-    from_tree = classmethod(And.from_tree.__func__)
 
     def conjugate(self):
         return Or(n=self.n, is_dagger=self.is_dagger)

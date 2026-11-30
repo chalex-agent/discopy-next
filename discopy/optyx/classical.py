@@ -167,6 +167,7 @@ class BitControlledGate(Channel):
         equality reads them, and prints the call to
         :class:`BitControlledGate` that builds it.
         """
+
         def __init__(
             self,
             control_gate,
@@ -288,6 +289,7 @@ class BitControlledPhaseShift(Channel):
     It uses a `ControlledPhaseShiftBox` to
     define the Kraus operators for the phase shift.
     """
+
     def __init__(self,
                  function: Callable[[List[int]], List[int]],
                  n_modes: int = 1,
@@ -325,21 +327,14 @@ class ClassicalBox(CQMap):
     """
     Base class for classical boxes.
     """
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'name': self.name,
-                'density_matrix': self.density_matrix.to_tree(),
-                'dom': self.dom.to_tree(), 'cod': self.cod.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['name'], from_tree(tree['density_matrix']),
-                   from_tree(tree['dom']), from_tree(tree['cod']))
 
 
 class Scalar(ClassicalBox):
     """
     Scalar box in the classical circuit.
     """
+
+    serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, value):
         self.value = value
@@ -350,16 +345,6 @@ class Scalar(ClassicalBox):
             bit**0
         )
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.value!r})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'value': self.value}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['value'])
-
 
 class Add(ClassicalBox):
     """
@@ -367,23 +352,16 @@ class Add(ClassicalBox):
     The domain of the map is n modes.
     The map will perform addition on the basis states.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(
             f"AddInt({n})",
             zw.Add(n),
             mode**n,
             mode
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'n': len(self.dom)}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['n'])
 
 
 class Sub(ClassicalBox):
@@ -393,6 +371,8 @@ class Sub(ClassicalBox):
     The map will perform subtraction on the basis states.
     If the result is negative, it will return a 0 map.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "SubInt",
@@ -405,17 +385,6 @@ class Sub(ClassicalBox):
             mode
         )
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self))}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        del tree
-        return cls()
-
 
 class Multiply(ClassicalBox):
     """
@@ -423,6 +392,8 @@ class Multiply(ClassicalBox):
     The domain of the map is 2 modes.
     The map will perform multiplication on the basis states.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "MultiplyInt",
@@ -430,12 +401,6 @@ class Multiply(ClassicalBox):
             mode**2,
             mode
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class Divide(ClassicalBox):
@@ -445,6 +410,8 @@ class Divide(ClassicalBox):
     The map will perform division on the basis states.
     If the result is not an integer, it will return a 0 map.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "DivideInt",
@@ -452,12 +419,6 @@ class Divide(ClassicalBox):
             mode**2,
             mode
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class Mod2(ClassicalBox):
@@ -467,6 +428,8 @@ class Mod2(ClassicalBox):
     The codomain of the map is a bit.
     The map will perform modulo 2 on the basis states.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "ModInt",
@@ -474,12 +437,6 @@ class Mod2(ClassicalBox):
             mode,
             bit
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class CopyN(ClassicalBox):
@@ -489,23 +446,16 @@ class CopyN(ClassicalBox):
     The codomain of the map is n modes.
     The map will perform copy on the basis states.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(
             f"CopyInt({n})",
             diagram.Spider(1, n, diagram.Mode(1)),
             mode,
             mode**n
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.cod)})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'n': len(self.cod)}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['n'])
 
 
 class SwapN(ClassicalBox):
@@ -515,6 +465,8 @@ class SwapN(ClassicalBox):
     The codomain of the map is 2 modes.
     The map will perform swap on the basis states.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "SwapInt",
@@ -522,12 +474,6 @@ class SwapN(ClassicalBox):
             mode**2,
             mode**2
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class PostselectBit(ClassicalBox):
@@ -543,6 +489,8 @@ class PostselectBit(ClassicalBox):
     ...
     ValueError: Postselect on at least one bit, or compose Id() instead.
     """
+    serialised_attrs = ("*bits", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, *bits):
         if not bits:
             raise ValueError(
@@ -562,17 +510,6 @@ class PostselectBit(ClassicalBox):
             bit**0
         )
 
-    def __repr__(self):
-        bits = ", ".join(map(repr, self.bits))
-        return f"{factory_name(type(self))}({bits})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'bits': list(self.bits)}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['bits'])
-
 
 class PostselectDigit(ClassicalBox):
     """
@@ -584,6 +521,8 @@ class PostselectDigit(ClassicalBox):
     ...
     ValueError: Postselect on at least one digit, or compose Id() instead.
     """
+    serialised_attrs = ("*digits", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, *digits):
         if not digits:
             raise ValueError(
@@ -598,18 +537,6 @@ class PostselectDigit(ClassicalBox):
             mode**0
         )
 
-    def __repr__(self):
-        digits = ", ".join(map(repr, self.digits))
-        return f"{factory_name(type(self))}({digits})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'digits': list(self.digits)}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['digits'])
-
 
 class Not(ClassicalBox):
     """
@@ -618,6 +545,8 @@ class Not(ClassicalBox):
     The codomain of the map is a bit.
     The map will perform NOT on the basis states.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "NotBit",
@@ -625,12 +554,6 @@ class Not(ClassicalBox):
             bit,
             bit
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class Xor(ClassicalBox):
@@ -640,20 +563,16 @@ class Xor(ClassicalBox):
     The codomain of the map is a bit.
     The map will perform XOR on the basis states.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n=2):
+        self.n = n
         super().__init__(
             f"Xor({n})",
             zx.X(n, 1) @ diagram.Scalar(np.sqrt(2 ** (n - 1))),
             bit**n,
             bit
         )
-
-    def __repr__(self):
-        n = len(self.dom)
-        return f"{factory_name(type(self))}({'' if n == 2 else n})"
-
-    to_tree = Add.to_tree
-    from_tree = classmethod(Add.from_tree.__func__)
 
 
 class And(ClassicalBox):
@@ -663,6 +582,8 @@ class And(ClassicalBox):
     The codomain of the map is a bit.
     The map will perform AND on the basis states.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n=2):
         self.n = n
         super().__init__(
@@ -672,12 +593,6 @@ class And(ClassicalBox):
             bit
         )
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({'' if self.n == 2 else self.n})"
-
-    to_tree = Add.to_tree
-    from_tree = classmethod(Add.from_tree.__func__)
-
 
 class CopyBit(ClassicalBox):
     """
@@ -686,20 +601,16 @@ class CopyBit(ClassicalBox):
     The codomain of the map is n bits.
     The map will perform copy on the basis states.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n=2):
+        self.n = n
         super().__init__(
             f"CopyBit({n})",
             zx.Z(1, n),
             bit,
             bit**n
         )
-
-    def __repr__(self):
-        n = len(self.cod)
-        return f"{factory_name(type(self))}({'' if n == 2 else n})"
-
-    to_tree = CopyN.to_tree
-    from_tree = classmethod(CopyN.from_tree.__func__)
 
 
 class SwapBit(ClassicalBox):
@@ -709,6 +620,8 @@ class SwapBit(ClassicalBox):
     The codomain of the map is 2 bits.
     The map will perform swap on the basis states.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "SwapBit",
@@ -716,12 +629,6 @@ class SwapBit(ClassicalBox):
             bit**2,
             bit**2
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class Or(ClassicalBox):
@@ -731,7 +638,10 @@ class Or(ClassicalBox):
     The codomain of the map is a bit.
     The map will perform OR on the basis states.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n=2):
+        self.n = n
         super().__init__(
             f"Or({n})",
             zx.Or(n),
@@ -739,22 +649,21 @@ class Or(ClassicalBox):
             bit
         )
 
-    def __repr__(self):
-        n = len(self.dom)
-        return f"{factory_name(type(self))}({'' if n == 2 else n})"
-
-    to_tree = Add.to_tree
-    from_tree = classmethod(Add.from_tree.__func__)
-
-
 # pylint: disable=invalid-name
+
+
 class Z(ClassicalBox):
     """Z spider."""
     tikzstyle_name = "Z"
     color = "green"
     draw_as_spider = True
 
+    serialised_attrs = (
+        "n_legs_in", "n_legs_out", "phase", "dom", "cod", "is_dagger",
+        "time_step")
+
     def __init__(self, n_legs_in, n_legs_out, phase=0):
+        self.n_legs_in, self.n_legs_out = n_legs_in, n_legs_out
         kraus = zx.Z(n_legs_in, n_legs_out, phase)
         self.phase = phase
         super().__init__(
@@ -764,19 +673,6 @@ class Z(ClassicalBox):
             bit**n_legs_out,
         )
         self.data = phase
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)}, "\
-            f"{len(self.cod)}, {self.phase!r})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'n_legs_in': len(self.dom), 'n_legs_out': len(self.cod),
-                'phase': self.phase}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['n_legs_in'], tree['n_legs_out'], tree['phase'])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(len(self.dom), len(self.cod), lambdify(
@@ -794,7 +690,12 @@ class X(ClassicalBox):
     color = "red"
     draw_as_spider = True
 
+    serialised_attrs = (
+        "n_legs_in", "n_legs_out", "phase", "dom", "cod", "is_dagger",
+        "time_step")
+
     def __init__(self, n_legs_in, n_legs_out, phase=0):
+        self.n_legs_in, self.n_legs_out = n_legs_in, n_legs_out
         kraus = zx.X(n_legs_in, n_legs_out, phase)
         self.phase = phase
         super().__init__(
@@ -805,20 +706,17 @@ class X(ClassicalBox):
         )
         self.data = phase
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)}, "\
-            f"{len(self.cod)}, {self.phase!r})"
-
-    lambdify, subs, to_tree = Z.lambdify, Z.subs, Z.to_tree
-    from_tree = classmethod(Z.from_tree.__func__)
-
-
+    lambdify, subs = Z.lambdify, Z.subs
 # pylint: disable=invalid-name
+
+
 class H(ClassicalBox):
     """Hadamard spider."""
     tikzstyle_name = "H"
     color = "blue"
     draw_as_spider = True
+
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
 
     def __init__(self):
         kraus = zx.H
@@ -828,12 +726,6 @@ class H(ClassicalBox):
             bit,
             bit,
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    to_tree = Sub.to_tree
-    from_tree = classmethod(Sub.from_tree.__func__)
 
 
 class ControlChannel(ClassicalBox):
@@ -903,7 +795,10 @@ class BinaryMatrix(ControlChannel):
     >>> assert np.allclose(m_res, xor_res)
     """
 
+    serialised_attrs = ("matrix", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, matrix):
+        self.matrix = matrix
         box = control.BinaryMatrixBox(matrix)
         super().__init__(
             box.name,
@@ -916,18 +811,6 @@ class BinaryMatrix(ControlChannel):
             ),
         )
 
-    def __repr__(self):
-        matrix = self.density_matrix.matrix.tolist()
-        return f"{factory_name(type(self))}({matrix})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'matrix': self.density_matrix.matrix.tolist()}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['matrix'])
-
 
 class Digit(ClassicalBox):
     """
@@ -939,6 +822,8 @@ class Digit(ClassicalBox):
     ...
     ValueError: Create at least one digit, or compose Id() instead.
     """
+    serialised_attrs = ("*photons", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, *photons: int):
         if not photons:
             raise ValueError(
@@ -950,18 +835,6 @@ class Digit(ClassicalBox):
             mode**0,
             mode**len(self.photons)
         )
-
-    def __repr__(self):
-        photons = ", ".join(map(repr, self.photons))
-        return f"{factory_name(type(self))}({photons})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'photons': list(self.photons)}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['photons'])
 
 
 Bit = lambda *bits: PostselectBit(*bits).dagger()  # noqa: E731

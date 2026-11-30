@@ -7,7 +7,9 @@ every level below builds its own subclass of it on first access, e.g.
 functor reads instead of matching the class of each box. A box rebuilds,
 serialises and prints its `repr` from its fields, and a box built from the
 arguments of its constructor, e.g. a swap or a cup, subclasses
-`cat.Structural`, which gives them to a pickle and a delay.
+`cat.Structural`, which gives them to a pickle and a delay. An optyx box keeps
+the arguments of its constructor, which its `serialised_attrs` name, so that it
+rebuilds, prints and serialises as any other, and its tree changes accordingly.
 `feedback.structural_boxes` is gone with the `Wait`, `Feedback`, `Feedforward`
 and `Trace` slots. Reading or assigning an old `*_factory` still works, with a
 `DeprecationWarning`

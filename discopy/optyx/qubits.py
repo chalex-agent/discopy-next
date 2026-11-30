@@ -302,7 +302,7 @@ import numpy as np
 from discopy import quantum as quantum_discopy
 from discopy import symmetric
 from sympy import lambdify
-from discopy.utils import factory_name, from_tree
+from discopy.utils import factory_name
 from discopy.optyx.utils.misc import explode_channel
 from discopy.optyx import channel
 from discopy.optyx.core import (
@@ -573,18 +573,6 @@ class Circuit(Diagram):
 class QubitChannel(Channel):
     """Qubit channel."""
 
-    def to_tree(self) -> dict:
-        tree = {**super().to_tree(), 'kraus': self.kraus.to_tree()}
-        if self.env:
-            tree['env'] = self.env.to_tree()
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        env = from_tree(tree['env']) if 'env' in tree else diagram.Ty()
-        return cls(tree['name'], from_tree(tree['kraus']), dom, cod, env)
-
     # def decomp(self):
     #     """Decompose into elementary gates."""
     #     from discopy.optyx.utils.misc import decomp_ar
@@ -735,18 +723,13 @@ class Measure(MeasureChannel):
     from qubit to bit.
     """
 
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(
             qubit**n
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
 
 
 class Discard(DiscardChannel):
@@ -754,18 +737,13 @@ class Discard(DiscardChannel):
     Discard :math:`n` qubits.
     """
 
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(
             qubit**n
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
 
 
 class Encode(EncodeChannel):
@@ -773,21 +751,17 @@ class Encode(EncodeChannel):
     Encode :math:`n` bits into :math:`n` qubits.
     """
 
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(
             bit**n
         )
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
-
-
 # pylint: disable=invalid-name
+
+
 class Z(Channel):
     """Z spider."""
 
@@ -795,7 +769,12 @@ class Z(Channel):
     color = "green"
     draw_as_spider = True
 
+    serialised_attrs = (
+        "n_legs_in", "n_legs_out", "phase", "dom", "cod", "is_dagger",
+        "time_step")
+
     def __init__(self, n_legs_in, n_legs_out, phase=0):
+        self.n_legs_in, self.n_legs_out = n_legs_in, n_legs_out
         kraus = zx.Z(n_legs_in, n_legs_out, phase)
         super().__init__(
             f"Z({phase})",
@@ -805,18 +784,6 @@ class Z(Channel):
         )
         self.data = phase
         self.phase = phase
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)}, "\
-            f"{len(self.cod)}, {self.phase!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(
-            len(from_tree(tree['dom'])),
-            len(from_tree(tree['cod'])),
-            tree.get('data', 0),
-        )
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -908,7 +875,12 @@ class X(Channel):
     color = "red"
     draw_as_spider = True
 
+    serialised_attrs = (
+        "n_legs_in", "n_legs_out", "phase", "dom", "cod", "is_dagger",
+        "time_step")
+
     def __init__(self, n_legs_in, n_legs_out, phase=0):
+        self.n_legs_in, self.n_legs_out = n_legs_in, n_legs_out
         kraus = zx.X(n_legs_in, n_legs_out, phase)
         super().__init__(
             f"X({phase})",
@@ -918,12 +890,6 @@ class X(Channel):
         )
         self.data = phase
         self.phase = phase
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)}, "\
-            f"{len(self.cod)}, {self.phase!r})"
-
-    from_tree = classmethod(Z.from_tree.__func__)
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -988,6 +954,8 @@ class H(Channel):
     tikzstyle_name = "H"
     color = "yellow"
 
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "H",
@@ -995,14 +963,6 @@ class H(Channel):
             qubit,
             qubit,
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        del tree
-        return cls()
 
     def decomp(self):
         """Hadamard is already an elementary generator."""
@@ -1022,7 +982,10 @@ class Scalar(Channel):
     Scalar.
     """
 
+    serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, value: float):
+        self.value = value
         super().__init__(
             f"Scalar({value})",
             zx.scalar(value),
@@ -1030,13 +993,6 @@ class Scalar(Channel):
             qubit**0,
         )
         self.data = value
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.data!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -1060,6 +1016,8 @@ class BitFlipError(Channel):
     Represents a bit-flip error channel.
     """
 
+    serialised_attrs = ("prob", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, prob):
         self.prob = prob
         x_error = zx.X(1, 2) >> zx.Id(1) @ zx.ZBox(
@@ -1073,16 +1031,6 @@ class BitFlipError(Channel):
             env=diagram.Bit(1),
         )
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.prob!r})"
-
-    def to_tree(self) -> dict:
-        return {**Channel.to_tree(self), 'prob': self.prob}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['prob'])
-
     def dagger(self):
         return self
 
@@ -1091,6 +1039,8 @@ class DephasingError(Channel):
     """
     Represents a quantum dephasing error channel.
     """
+    serialised_attrs = ("prob", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, prob):
         self.prob = prob
         z_error = (
@@ -1107,12 +1057,6 @@ class DephasingError(Channel):
             cod=qubit,
             env=diagram.Bit(1),
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.prob!r})"
-
-    to_tree = BitFlipError.to_tree
-    from_tree = classmethod(BitFlipError.from_tree.__func__)
 
     def dagger(self):
         return self

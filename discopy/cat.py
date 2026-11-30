@@ -1216,6 +1216,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
                     and param.kind == param.POSITIONAL_OR_KEYWORD:
                 result.append(repr(value))
             elif param.default is Parameter.empty\
+                    or type(value) is not type(param.default)\
                     or not utils.same(param.default, value):
                 result.append(f"{param.name}={value!r}")
         result += [f"{key}={value!r}" for key, value in kwargs.items()]
@@ -1305,7 +1306,9 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         return {'factory': factory_name(type(self))} | {
             name: value if name == "data" else utils.field_tree(value)
             for name, value in self.fields().items()
-            if name not in defaults or not utils.same(value, defaults[name])}
+            if name not in defaults
+            or type(value) is not type(defaults[name])
+            or not utils.same(value, defaults[name])}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
