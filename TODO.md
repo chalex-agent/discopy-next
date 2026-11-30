@@ -2,4 +2,4 @@
 > vulture sounds good too let's go
 > doctest coverage is a great idea, in fact I'm curious if we can retire unit tests altogether and just rely on property based testing + docs
 
-- [ ] ty checks discopy/optyx, the rules only optyx breaks warning there alone
+- [WIP] @T-e5f32d46-2026-11-30 08:59 ty checks discopy/optyx, the rules only optyx breaks warning there alone
