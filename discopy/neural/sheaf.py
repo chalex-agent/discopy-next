@@ -97,6 +97,12 @@ class Incidence(NamedTuple):
         cols : The other end :math:`u` of its edge.
         reverse : The index of the incidence :math:`u \\to v`.
         degree : The number of edges of each node, as floats.
+
+    Example
+    -------
+    >>> inc = incidence([(0, 1)], 3)  # doctest: +EXTRA
+    >>> inc.n_nodes, inc.reverse.tolist()
+    (3, [1, 0])
     """
     rows: torch.Tensor
     cols: torch.Tensor
@@ -312,6 +318,17 @@ def blocks(kind: str, maps: torch.Tensor, inc: Incidence,
         high : Whether to append the fixed :math:`D - A` dimension.
         jitter : For ``"general"``, ``None`` or ``(d, )`` added to the
                  augmentation, as the official code does in training.
+
+    Example
+    -------
+    On one edge with the constant sheaf, each node keeps half its stalk and
+    gets half its neighbour's; a fixed :math:`D + A` dimension sends it with
+    the opposite sign:
+
+    >>> inc = incidence([(0, 1)], 2)  # doctest: +EXTRA
+    >>> node, edge = blocks("diag", torch.ones(2, 1), inc, low=True)
+    >>> node.round(decimals=4).tolist(), edge.round(decimals=4).tolist()
+    ([[0.5, 0.5], [0.5, 0.5]], [[0.5, -0.5], [0.5, -0.5]])
     """
     # pylint: disable=too-many-arguments,too-many-positional-arguments
     # pylint: disable=too-many-locals
@@ -381,6 +398,19 @@ def diffuse(x: torch.Tensor, node: torch.Tensor, edge: torch.Tensor,
         edge : The transport of each incidence :math:`v \\to u`, which
                carries :math:`u`'s stalk to :math:`v`'s.
         inc : The incidences.
+
+    Example
+    -------
+    The sign flip of an orthogonal sheaf on one edge: the signal that
+    disagrees across it is harmonic, so diffusion leaves it alone.
+
+    >>> inc = incidence([(0, 1)], 2)  # doctest: +EXTRA
+    >>> flip = -torch.eye(2).expand(2, 2, 2)
+    >>> flip[1] = torch.eye(2)
+    >>> node, edge = blocks("orth", flip, inc)
+    >>> x = torch.tensor([[[1.], [2.]], [[-1.], [-2.]]])
+    >>> diffuse(x, node, edge, inc).abs().max().item()
+    0.0
     """
     if edge.dim() == 2:
         messages = edge.unsqueeze(-1) * x[inc.cols]
