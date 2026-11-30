@@ -355,10 +355,6 @@ is not a dagger category.
         cofunc = op.Comarkov.id(len(other)) @ self.cofunc
         return self.ar.from_cofunction(cofunc.inside, other @ self.cod)
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({self.cod!r}, {list(self.cofunc.inside)})"
-
     def __str__(self):
         return f"Cofunction({self.cod}, {list(self.cofunc.inside)})"
 

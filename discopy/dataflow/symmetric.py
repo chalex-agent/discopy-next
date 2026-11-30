@@ -456,7 +456,7 @@ class Head(Diagram.Box):
     def __str__(self):
         return self.name + feedback.str_delayed(self.time_step)
 
-    delay, reset, __repr__ = HeadOb.delay, HeadOb.reset, HeadOb.__repr__
+    delay, reset = HeadOb.delay, HeadOb.reset
     to_tree, from_tree = HeadOb.to_tree, classmethod(HeadOb.from_tree.__func__)
 
 

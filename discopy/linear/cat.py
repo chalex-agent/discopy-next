@@ -199,9 +199,6 @@ class Bang(Arrow.Box):
         dom, cod = arg.dom.bang(), arg.cod.bang()
         Arrow.Box.__init__(self, f"({arg}).bang()", dom, cod, args=(arg, ))
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.arg!r})"
-
     def __str__(self):
         return self.name
 

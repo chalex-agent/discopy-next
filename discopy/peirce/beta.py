@@ -90,7 +90,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Self
 
-from discopy import frobenius, markov, monoidal
+from discopy import frobenius, monoidal
 from discopy.peirce import alpha
 from discopy.peirce.alpha import white
 from discopy.tensor import Tensor
@@ -183,13 +183,6 @@ class Box(frobenius.Box, Diagram):
             ("is_deterministic", self.deterministic),
             ("is_affine", self.affine)] if value}
 
-    def __repr__(self):
-        flags = "".join(f", {name}=True" for name in self.flags())
-        result = super(markov.Box, self).__repr__()
-        if self.is_dagger or not flags:
-            return result
-        return result[:-1] + flags + ")"
-
 
 class Spider(frobenius.Spider, Box):
     """ A beta spider is a frobenius spider on a coloured wire. """
@@ -213,20 +206,6 @@ class Cut(alpha.Cut, Box):
     serialised_attrs = ("*args", ) + tuple(
         attr for attr in Box.serialised_attrs
         if attr not in ("*", "args", "method"))
-
-    def __repr__(self):
-        """
-        The repr of the bubble with the flags it declares.
-
-        >>> from discopy import peirce
-        >>> R = Box('R', Ty('x'), Ty('x'))
-        >>> cut = Cut(R.negative(), is_deterministic=True)
-        >>> for cut in (~R, cut, cut.dagger()):
-        ...     assert eval(repr(cut)) == cut
-        """
-        flags = "".join(f", {name}=True" for name in self.flags())
-        result = alpha.Cut.__repr__(self)
-        return result[:-1] + flags + ")" if flags else result
 
 
 Diagram.Spider = Spider  # ty: ignore[invalid-assignment]

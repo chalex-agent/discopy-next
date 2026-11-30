@@ -294,11 +294,6 @@ class Twist(Diagram.Box):
         name = type(self).__name__ + f"({dom})"
         Diagram.Box.__init__(self, name, dom, dom, is_dagger=is_dagger)
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        return factory_name(type(self)) + f"({self.dom!r})"
-
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):

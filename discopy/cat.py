@@ -1192,15 +1192,34 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         return super().__getitem__(key)
 
     def __repr__(self):
+        """
+        The call of the constructor on the :meth:`arguments` of the box, the
+        parameters with no default by position and the others by keyword
+        when they differ from it, or the dagger of the box that is not when
+        it is a dagger.
+
+        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> print(repr(f.dagger()))
+        cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()
+        """
         if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        str_data = '' if self.data is None else ", data=" + repr(self.data)
-        str_data += f", args={self.args!r}" if self.args else ""
-        str_data += "" if self.method == "bubble"\
-            else f", method={self.method!r}"
-        return factory_name(type(self))\
-            + f"({repr(self.name)}, {repr(self.dom)}, " \
-              f"{repr(self.cod)}{str_data})"
+            dagger = self.dagger()
+            if type(dagger) is type(self) and not dagger.is_dagger:
+                return repr(dagger) + ".dagger()"
+        args, kwargs, _ = type(self).arguments(self.fields())
+        result = list(map(repr, args))
+        for param in parameters(type(self)):
+            if param.name not in kwargs:
+                continue
+            value = kwargs.pop(param.name)
+            if param.default is Parameter.empty\
+                    and param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.append(repr(value))
+            elif param.default is Parameter.empty\
+                    or not utils.same(param.default, value):
+                result.append(f"{param.name}={value!r}")
+        result += [f"{key}={value!r}" for key, value in kwargs.items()]
+        return f"{factory_name(type(self))}({', '.join(result)})"
 
     def __str__(self):
         """

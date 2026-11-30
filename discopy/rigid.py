@@ -783,12 +783,6 @@ class Box(closed.monoidal.Box, Diagram):
         return super().atoms() if not self.z\
             else self.r.atoms() if self.z < 0 else self.l.atoms()
 
-    def __repr__(self):
-        if self.is_dagger:
-            return closed.monoidal.Box.__repr__(self)
-        return closed.monoidal.Box.__repr__(self)[:-1] + (
-            f', z={self.z})' if self.z else ')')
-
     def setoid(self):
         """
         Rigid boxes are equal when they are equal as :class:`cat.Box` and their

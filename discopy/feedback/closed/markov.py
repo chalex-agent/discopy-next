@@ -272,12 +272,13 @@ class Timed(Box):
     def dagger(self):
         return super().dagger().delay(self.time_step)
 
-    def repr_time_step(self) -> str:
-        """ The keyword of the time step, as :meth:`__repr__` reads it. """
-        return f", time_step={self.time_step}" if self.time_step else ""
-
-    def __repr__(self):
-        return super().__repr__()[:-1] + self.repr_time_step() + ")"
+    @property
+    def rule(self):
+        """
+        The rule the box concludes when it is not delayed: a functor sends a
+        delayed box as any other, the delay being no closed functor.
+        """
+        return None if self.time_step else super().rule
 
     def __str__(self):
         return super().__str__() + feedback.str_delayed(self.time_step)
@@ -340,11 +341,6 @@ class Pack(Timed, closed.markov.Pack):
     def dagger(self):
         return self.ar.Unpack(*self.__getnewargs__(), time_step=self.time_step)
 
-    def __repr__(self):
-        product, = self.__getnewargs__()
-        return factory_name(type(self))\
-            + f"({product!r}{self.repr_time_step()})"
-
     __str__ = closed.markov.Box.__str__
 
 
@@ -357,8 +353,7 @@ class Unpack(Timed, closed.markov.Unpack):
     def dagger(self):
         return self.ar.Pack(*self.__getnewargs__(), time_step=self.time_step)
 
-    __getnewargs__, __repr__, __str__ = (
-        Pack.__getnewargs__, Pack.__repr__, Pack.__str__)
+    __getnewargs__, __str__ = Pack.__getnewargs__, Pack.__str__
 
 
 Diagram.Function.register(Diagram.Permutation)

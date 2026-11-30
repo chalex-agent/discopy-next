@@ -630,10 +630,6 @@ class Cospan(Box):
         return self.ar.from_cospan(
             other @ self.apex, cospan.left, cospan.right)
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.apex!r}, "\
-            f"{self.legs.left}, {self.legs.right})"
-
     def __str__(self):
         return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 

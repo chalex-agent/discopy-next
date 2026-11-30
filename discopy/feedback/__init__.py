@@ -692,12 +692,6 @@ class Box(monoidal.Box, Diagram):
             return str(self.reset()) + str_delayed(self.time_step)
         return super().__str__() + str_delayed(self.time_step)
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return super().__repr__()[:-1] + time_step + ")"
-
     def setoid(self):
         return super().setoid() + (self.time_step, )
 
@@ -1031,10 +1025,6 @@ class Wait(Box):
         discopy.utils.AxiomError: ...
         """
         raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
-
-    def __repr__(self):
-        is_dagger = ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + f"({self.arg!r}{is_dagger})"
 
     def __str__(self):
         return self.name + (".dagger()" if self.is_dagger else "")

@@ -244,8 +244,6 @@ class DualRailCup(Diagram.Box):
         """
         return self.left, self.right, self.is_dagger
 
-    __repr__ = balanced.DualRailBraid.__repr__
-
     def rotate(self, left=False):
         del left
         return DualRailCap(self.right.r, self.left.r, self.is_dagger)
@@ -270,7 +268,6 @@ class DualRailCap(Diagram.Box):
             is_dagger=is_dagger, draw_as_dual_rail_cap=True)
 
     __getnewargs__ = DualRailCup.__getnewargs__
-    __repr__ = DualRailCup.__repr__
 
     def rotate(self, left=False):
         del left

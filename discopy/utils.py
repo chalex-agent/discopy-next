@@ -1427,10 +1427,6 @@ class BinaryBoxConstructor:
             )
         super().__setstate__(state)
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({repr(self.left)}, {repr(self.right)})"
-
     def to_tree(self) -> dict:
         """ Serialise a binary box constructor. """
         left, right = self.left.to_tree(), self.right.to_tree()

@@ -371,11 +371,6 @@ class Box(tensor.Box[complex], Diagram):
     def dagger(self):
         return self if self.is_dagger is None else super().dagger()
 
-    def __repr__(self):
-        if self.is_dagger is None:
-            return super().__repr__()[:-1] + ", is_dagger=None)"
-        return super().__repr__()
-
 
 @Diagram.extend
 class Elementwise(  # ty: ignore[inconsistent-mro]
@@ -570,10 +565,6 @@ class Scalar(Box):
 
     def __str__(self):
         return f"scalar({format_number(self.data, exact=True)})"
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({format_number(self.data, exact=True)})"
 
     def dagger(self):
         return Scalar(self.data.conjugate())

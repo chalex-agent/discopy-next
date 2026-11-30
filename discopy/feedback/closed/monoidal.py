@@ -211,12 +211,13 @@ class Timed(Box):
     def dagger(self):
         return super().dagger().delay(self.time_step)
 
-    def repr_time_step(self) -> str:
-        """ The keyword of the time step, as :meth:`__repr__` reads it. """
-        return f", time_step={self.time_step}" if self.time_step else ""
-
-    def __repr__(self):
-        return super().__repr__()[:-1] + self.repr_time_step() + ")"
+    @property
+    def rule(self):
+        """
+        The rule the box concludes when it is not delayed: a functor sends a
+        delayed box as any other, the delay being no closed functor.
+        """
+        return None if self.time_step else super().rule
 
     def __str__(self):
         if not self.time_step:

@@ -856,12 +856,13 @@ class Box(frobenius.Box, Diagram):
                 [*range(cod, dom + cod), *range(cod)]))
 
     def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        array = "" if self.array is None\
-            else f", array={repr_nonfinite(self.array.tolist())}"
-        self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
-        return super().__repr__()[:-1] + array + self_adjoint + ")"
+        result = super().__repr__()
+        if self.array is None or result.endswith(".dagger()"):
+            return result
+        array = f"array={repr_nonfinite(self.array.tolist())}"
+        if "array" in self.fields():
+            return result.replace(f"array={self.array!r}", array, 1)
+        return f"{result[:-1]}, {array})"
 
     def to_tree(self) -> dict:
         tree = super().to_tree()

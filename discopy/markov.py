@@ -406,18 +406,11 @@ monoidal.Ty(monoidal.Wire('x')), is_deterministic=False)
     def flags(self) -> dict[str, bool]:
         """
         The flags declared of the box that differ from those of a total
-        function, by name, as :meth:`__repr__` and :meth:`to_tree` write them
-        down.
+        function, by name.
         """
         return {name: False for name, value in [
             ("is_deterministic", self.deterministic),
             ("is_affine", self.affine)] if not value}
-
-    def __repr__(self):
-        flags = "".join(f", {name}=False" for name in self.flags())
-        if self.is_dagger or not flags:
-            return super().__repr__()
-        return super().__repr__()[:-1] + flags + ")"
 
     def setoid(self):
         """

@@ -263,9 +263,6 @@ class Id(Rule):
     def __init__(self, dom):
         Rule.__init__(self, dom, dom, name=f"Id({dom})")
 
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.dom!r})"
-
     @classmethod
     def from_tree(cls, tree: dict) -> Id:
         return cls(from_tree(tree['dom']))

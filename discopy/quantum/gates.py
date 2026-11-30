@@ -460,10 +460,6 @@ class Copy(ClassicalGate):
         """
         return type(self)(self.time_step + n_steps)
 
-    def __repr__(self):
-        time_step = f"time_step={self.time_step}" if self.time_step else ""
-        return f"{factory_name(type(self))}({time_step})"
-
     def dagger(self):
         return Match(self.time_step)
 
@@ -484,7 +480,7 @@ class Match(ClassicalGate):
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay, __repr__ = Copy.delay, Copy.__repr__
+    delay = Copy.delay
 
     def dagger(self):
         return Copy(self.time_step)
@@ -614,12 +610,6 @@ class Ket(SelfConjugate, QuantumGate):
         """
         return type(self)(*self.bitstring, time_step=self.time_step + n_steps)
 
-    def __repr__(self):
-        args = ', '.join(map(repr, self.bitstring))
-        time_step = f"time_step={self.time_step}" if self.time_step else ""
-        args = ", ".join(arg for arg in (args, time_step) if arg)
-        return f"{factory_name(type(self))}({args})"
-
     @property
     def bitstring(self):
         """ The bitstring of a Ket. """
@@ -670,7 +660,6 @@ class Bra(SelfConjugate, QuantumGate):
         self.affine = False
 
     delay, to_tree, rotate = Ket.delay, Ket.to_tree, Ket.rotate
-    __repr__ = Ket.__repr__
 
     @property
     def bitstring(self):
