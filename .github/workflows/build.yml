@@ -58,7 +58,10 @@ jobs:
       run:
         # stop the build if there are Python syntax errors or undefined names
         uv run pflake8 discopy
+    # pylint takes ~5 min and its score drifts by ~0.02 with module order
+    # (#547), so it gates main after a merge, not every pull request.
     - name: pylint
+      if: github.event_name == 'push'
       run:
         uv run pylint discopy
     - name: ruff

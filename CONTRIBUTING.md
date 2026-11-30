@@ -64,7 +64,7 @@ full suite.
 ```shell
 uv sync --group all
 uv run pflake8 discopy
-uv run pylint discopy
+uv run pylint discopy  # CI runs it on main only
 uv run ruff check discopy
 uv run ty check --exit-zero-on-warning
 uv run coverage run -m pytest -n auto
@@ -114,9 +114,12 @@ sandbox or a latent bug is a separate question to chase down. CI on the pushed b
 authority on the real suite: claim local green only for the checks you actually ran locally.
 
 `pylint` fails on any unused import, variable or argument, and on a score below the
-`fail-under` of `.pylintrc`, which is the score of `main` when it was last raised: fix the
-finding, or disable the message on that line with the reason, and raise `fail-under` to the
-new score when your change lifts it, so that the score never goes down. A law stated with
+`fail-under` of `.pylintrc`, 9: fix the finding, or disable the message on that line with the
+reason. CI runs it on `main` after a merge, not on a pull request, since it takes some five
+minutes and its score moves by a few hundredths with the order it reads the modules in
+([#547](https://github.com/rel-int/discopy-next/issues/547)); ruff's `F` rules catch the
+unused imports and variables on every pull request, but not unused arguments, which only
+pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
 declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
@@ -128,7 +131,7 @@ pylint's score can differ slightly between Python versions, so measure the score
 `ruff check` and `ty check` gate on every rule `main` passes. The rules `main` still breaks are
 listed in `pyproject.toml`, ruff's under `ignore` and ty's as `"warn"`, which ty prints without
 failing under `--exit-zero-on-warning`: the pull request that fixes the last instance of one removes it from the list, so that
-the list only shrinks, as `fail-under` only rises.
+the list only shrinks.
 
 A change under `.github/` is checked by [actionlint](https://github.com/rhysd/actionlint),
 `uv run pflake8 .github` and `uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py`.
