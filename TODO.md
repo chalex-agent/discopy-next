@@ -10,7 +10,7 @@
 > run phase 0a and 1 in a single PR off main. and let's wait until phase 4 for 0b. rename `discopy.rig` to `discopy.scalar` which defines the strongest implemented algebraic structures for each scalar type.
 
 - [x] ADR docs/adr/2026-11-30-rigs-and-polynomial-functors.md, with discopy.scalar
-- [WIP] @T-8b7f6b9f-2026-11-30 14:50 abc.CMonCategory, AbCategory, Rig, Ring, with their axioms
+- [x] abc.CMonCategory, AbCategory, Rig, Ring, with their axioms
 - [ ] discopy.scalar: the strongest implemented structure for each scalar type
 - [ ] Matrix and Tensor enrolled as CMon/Ab categories, cat.Sum commutativity declared failing
 - [ ] python.reindex: the plumbing of python.additive and python.multiplicative as reindexings, no behaviour change
