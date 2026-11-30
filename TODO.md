@@ -10,5 +10,5 @@
 
 - [WIP] @T-ff6d88dc-2026-11-30 09:26 `compact.Ty` a `closed.symmetric.Ty`, `frobenius.Ty` a `closed.markov.Ty`
 - [WIP] @T-ff6d88dc-2026-11-30 09:26 regression test for both isinstance checks
-- [ ] changelog fragment
+- [WIP] @T-ff6d88dc-2026-11-30 09:26 changelog fragment
 - [ ] say in the PR how it meets #679
