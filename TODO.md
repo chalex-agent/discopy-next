@@ -5,7 +5,7 @@
 > Follow the repo's AGENTS.md, RULES.md and CONTRIBUTING.md (TODO.md with this prompt verbatim, changelog fragment, checks). A law that fails on a counterexample is filed as an issue and declared failing rather than worked around. Note: `coverage run` over `proptest/ -n auto` can lose the xdist worker's data (#799); measure without `-n auto` if that happens. Do the work yourself; don't create another thread.
 
 - [WIP] @T-69108ce4-2026-11-30 12:38 Measure the line coverage of optyx/ and quantum/ from proptest/ on main
-- [WIP] @T-69108ce4-2026-11-30 12:38 Enrol quantum circuits in the matrix with a strategy over their gates
+- [x] Enrol quantum circuits in the matrix with a strategy over their gates
 - [WIP] @T-69108ce4-2026-11-30 12:39 Enrol ZX diagrams and quantum channels
 - [WIP] @T-69108ce4-2026-11-30 12:39 Enrol the optyx diagrams
 - [WIP] @T-69108ce4-2026-11-30 12:39 File and declare failing each law a counterexample breaks
