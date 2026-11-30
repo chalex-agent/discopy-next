@@ -270,7 +270,12 @@ class Ty(frobenius.Ty):
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
-        """ Generate a bit or a mode. """
+        """
+        Generate a bit or a mode.
+
+        >>> from hypothesis import find
+        >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
+        """
         # pylint: disable=unused-argument  # an optyx type has one colour
         from hypothesis import strategies as st
 
@@ -1801,7 +1806,11 @@ class Hypergraph(hypergraph.Hypergraph):
 
     @classmethod
     def checked_params(cls) -> tuple:
-        """ Optyx diagrams only, those whose spiders it keeps as boxes. """
+        """
+        Optyx diagrams only, those whose spiders it keeps as boxes.
+
+        >>> assert Diagram.hypergraph_factory.checked_params() == (Diagram, )
+        """
         return (Diagram, )
 
 

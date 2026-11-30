@@ -370,7 +370,12 @@ class Ty(frobenius.Ty):
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
-        """ Generate a bit, a mode, a qubit or a qmode. """
+        """
+        Generate a bit, a mode, a qubit or a qmode.
+
+        >>> from hypothesis import find
+        >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
+        """
         # pylint: disable=unused-argument  # a channel type has one colour
         from hypothesis import strategies as st
 
@@ -2445,7 +2450,11 @@ class Hypergraph(hypergraph.Hypergraph):
 
     @classmethod
     def checked_params(cls) -> tuple:
-        """ Channel diagrams only, the category this hypergraph encodes. """
+        """
+        Channel diagrams only, the category this hypergraph encodes.
+
+        >>> assert Hypergraph.checked_params() == (Diagram, )
+        """
         return (Diagram, )
 
 
