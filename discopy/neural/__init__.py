@@ -7,6 +7,9 @@ networks, with lists of shapes :class:`Dims` as objects and layers as boxes,
 compiling to a function on tensors that :mod:`~discopy.neural.torch` runs as
 a PyTorch module and ``jax.jit`` takes as it is, and to its reverse
 derivative, a lens whose ``put`` is backpropagation.
+:mod:`~discopy.neural.boolean` has the boolean circuits among them, whose
+reverse derivative over :math:`\\mathbb{Z}_2` learns their weights by
+reverse derivative ascent.
 :mod:`~discopy.neural.propagation` is the sum-product algorithm as such a
 network with a trace, equal on a tree to the contraction of its tensors
 once it has run for as many rounds as the radius of the tree.
@@ -27,11 +30,17 @@ the optimiser, the schedule, the weight average and the per-sample clip;
 :mod:`~discopy.neural.geometric` runs a network along the blocks of its
 symmetry group rather than along its tables.
 
+:mod:`~discopy.neural.sheaf` is sheaf diffusion as message passing, the
+discrete network of *Neural Sheaf Diffusion* (arXiv:2202.04579): every
+incidence of a graph learns a restriction map, diagonal, orthogonal or
+general, and a node receives its neighbours' stalks transported along them.
+
 .. autosummary::
     :template: module.rst
     :toctree: ../_api
 
     network
+    boolean
     propagation
     signature
     torch
@@ -42,6 +51,7 @@ symmetry group rather than along its tables.
     act
     train
     geometric
+    sheaf
 
 Note
 ----
