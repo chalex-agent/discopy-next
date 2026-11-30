@@ -179,6 +179,15 @@ MAP_HAS_NO_ADJOINTS = (
 MAP_HAS_NO_SPIDERS = (
     "A map has no spiders: it keeps a copy or a merge as a box where a "
     "hypergraph merges its wires.")
+FEEDBACK_ARGUMENT_IS_A_DIAGRAM = (
+    "A feedback is a box of its hypergraph whose argument compares as a "
+    "diagram, not up to its own hypergraph, so that the layers of a wiring "
+    "inside it, read back from its string in another order, make another "
+    "hypergraph.")
+MAP_OF_CLOSED_FEEDBACK = (
+    "The map of a delayed evaluation does not type, its delayed exponential "
+    "being no adjoint, and the map of the curry of a left trace keeps it as "
+    "a box of a right trace and permutations, a different hypergraph.")
 STR_SPLITS_LAYERS = (
     "A string tensors the boxes of a layer one after the other, so that a "
     "layer of several boxes, as a hypergraph decodes to, reads back as "

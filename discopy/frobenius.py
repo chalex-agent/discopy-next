@@ -85,7 +85,7 @@ from typing import ClassVar, Self
 
 from discopy import (
     monoidal, rigid, markov, comarkov, compact, pivotal, cmap,
-    hypergraph, symmetric)
+    hypergraph, messages, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
 from discopy.cat import factory, parameters
@@ -1013,7 +1013,7 @@ Diagram.Merge, Diagram.Noise = comarkov.Merge, comarkov.Noise
 Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
 Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
-    Diagram.to_hypergraph)
+    Diagram.to_hypergraph).failing(messages.FEEDBACK_ARGUMENT_IS_A_DIAGRAM)
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 

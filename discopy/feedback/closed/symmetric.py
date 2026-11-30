@@ -126,6 +126,8 @@ class Diagram(
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
     currying_symmetry = closed.symmetric.Diagram.currying_symmetry
+    map_agreement = symmetric.Diagram.map_agreement.failing(
+        messages.MAP_OF_CLOSED_FEEDBACK)
     Twist = vars(symmetric.Diagram)["Twist"]
     Braid = vars(symmetric.Diagram)["Braid"]
 
