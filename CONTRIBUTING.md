@@ -137,7 +137,8 @@ law decorated `@axiom` counts as used, since the property matrix reads it.
 `.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
 read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
 the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
-dynamically goes there, with a comment saying who reads it.
+dynamically goes there, with a comment saying who reads it: adding one is a decision a
+reviewer reads, which is why the check does not forbid it.
 
 A change under `.github/` is checked by [actionlint](https://github.com/rhysd/actionlint),
 `uv run pflake8 .github` and `uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py`.
