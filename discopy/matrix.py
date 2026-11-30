@@ -165,8 +165,9 @@ class Matrix[dtype](
 
     A matrix reads back from its representation up to the rounding of its
     entries and only up to ``config.NUMPY_THRESHOLD`` of them, past which
-    NumPy elides the array, so that :meth:`repr_transparency` is weakened to
-    those:
+    NumPy elides the array, so that :meth:`repr_transparency` and
+    :meth:`str_transparency`, its string being its representation, are
+    weakened to those:
 
     >>> Matrix[int]([0] * 24, 4, 6)
     Matrix[int]([0, 0, 0, ..., 0, 0, 0], dom=Nat(4), cod=Nat(6))
@@ -193,6 +194,8 @@ class Matrix[dtype](
     ob = Nat
 
     repr_transparency = Serialisable.repr_transparency.weaken(
+        max_entries=config.NUMPY_THRESHOLD)
+    str_transparency = Serialisable.str_transparency.weaken(
         max_entries=config.NUMPY_THRESHOLD)
 
     @classmethod

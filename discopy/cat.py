@@ -335,11 +335,13 @@ class FreeCategory(Category):
 
         The shape of a derivation forgets its types: a tree whose nodes are
         the rules, each with a child for each of its morphism premises, and
-        whose other leaves are generators. It is drawn from the Boltzmann law
-        of these trees, see :func:`derivations`, at the mean
-        ``size`` of generators and rules. Then :meth:`derive` types it from
-        the boundary: no choice depends on the boundary, so every rule is
-        drawn at the same rate in every term, and every shape is a term
+        whose other leaves are generators and, for a category with a
+        combinatorial representation, e.g. the hypergraphs of a symmetric
+        category, wirings drawn by its ``quotient_strategy``. It is drawn
+        from the Boltzmann law of these trees, see :func:`derivations`, at
+        the mean ``size`` of leaves and rules. Then :meth:`derive` types it
+        from the boundary: no choice depends on the boundary, so every rule
+        is drawn at the same rate in every term, and every shape is a term
         between any two objects, with no filtering. Every choice shrinks to
         a generator.
 
@@ -364,8 +366,10 @@ class FreeCategory(Category):
         rules = {
             name: rule for name, rule in cls.rules.items()
             if rule.applicable and name in (within or cls).rules}
+        wirings = within is None and hasattr(cls, "quotient_strategy")
         shapes = derivations(
-            tuple((name, rule.arity) for name, rule in rules.items()), size)
+            tuple((name, rule.arity) for name, rule in rules.items()), size,
+            wirings)
         return st.composite(lambda draw: cls.derive(
             draw(shapes), draw, dom, cod, within=within))()
 
@@ -374,7 +378,8 @@ class FreeCategory(Category):
         """
         The term of a derivation ``shape`` from ``dom`` to ``cod``, its
         choices drawn by ``draw``: a leaf is a generator of exactly that
-        boundary, and a node of rule ``r`` binds what the conclusion of ``r``
+        boundary, a wiring a term of it drawn by the ``quotient_strategy``,
+        and a node of rule ``r`` binds what the conclusion of ``r``
         shares with the boundary, see :meth:`Rule.given
         <discopy.testable.Rule.given>`, draws its other variables, derives
         each of its morphism premises from the next child at the boundary its
@@ -386,6 +391,8 @@ class FreeCategory(Category):
         """
         if shape == "leaf":
             return draw(cls.generator_strategy(dom=dom, cod=cod))
+        if shape == "wiring":
+            return draw(cls.quotient_strategy(dom=dom, cod=cod))
         name, *children = shape
         rule, premises = cls.rules[name], iter(children)
         _, arguments = rule.sample(
@@ -442,24 +449,27 @@ class FreeCategory(Category):
 
 
 @cache
-def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE
-                ) -> st.SearchStrategy[str | tuple]:
+def derivations(arities: tuple[tuple[str, int], ...], size: Size = SIZE,
+                wirings: bool = False) -> st.SearchStrategy[str | tuple]:
     """
     The shapes of the derivations by rules of the given ``arities``, pairs
     of a name and a number of morphism premises, drawn from their Boltzmann
     law of mean ``size``: the trees of :func:`discopy.species.trees` whose
-    leaf ``"leaf"`` stands for a generator and whose node ``(name, *shapes)``
-    for the rule ``name`` with a shape for each of its premises, its share
-    of the draws closed-form and the same at every boundary, see
-    :meth:`discopy.cat.Arrow.search`. The first choice is a leaf, so that a
-    derivation shrinks to a generator.
+    leaf ``"leaf"`` stands for a generator, the leaf ``"wiring"``, when
+    ``wirings``, for a term drawn from a combinatorial representation, as
+    likely as a generator, and whose node ``(name, *shapes)`` for the rule
+    ``name`` with a shape for each of its premises, its share of the draws
+    closed-form and the same at every boundary, see
+    :meth:`discopy.cat.Arrow.search`. The first choice is a generator, so
+    that a derivation shrinks to one.
 
     >>> from hypothesis import find
     >>> arities = (("ax", 0), ("cut", 2))
     >>> find(derivations(arities), lambda shape: shape != "leaf")
     ('ax',)
     """
-    system, weights = trees(dict(arities), *size)
+    kinds = ("leaf", "wiring") if wirings else ("leaf", )
+    system, weights = trees(dict(arities), *size, kinds=kinds)
     return system.strategy("T", weights)
 
 
@@ -519,9 +529,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
     def strategy(cls, **params):
         """
         The strategy the property matrix samples the terms of a free category
-        from: its :meth:`search`, which a category with a combinatorial
-        representation mixes with the :meth:`quotient_strategy` of it, e.g.
-        :meth:`~discopy.symmetric.Diagram.strategy`.
+        from: its :meth:`search`, whose leaves a category with a combinatorial
+        representation draws half the time from its ``quotient_strategy``,
+        e.g. :meth:`~discopy.symmetric.Diagram.quotient_strategy`.
 
         Parameters are those of :meth:`search`.
         """

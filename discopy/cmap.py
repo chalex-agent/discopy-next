@@ -957,7 +957,25 @@ class CMap[category](
 
     @classmethod
     def from_box(cls, box: "Box") -> "CMap":
-        """ Embed a box, wiring its boundary to fresh box ports. """
+        """
+        Embed a box, wiring its boundary to fresh box ports. A box with a
+        winding ``z``, e.g. ``f.r``, is the map of its box with none, turned
+        ``z`` times, as a functor sends it, so that a map reads back from
+        its diagram.
+
+        >>> from discopy.compact import Ty, Box, CMap
+        >>> f = Box('f', Ty('a'), Ty('a'))
+        >>> assert CMap.from_box(f.r) == CMap.from_box(f).r
+        >>> assert CMap.cmap_roundtrip(CMap.from_box(f.r))
+        """
+        z = getattr(box, "z", 0)
+        if z:
+            for _ in range(abs(z)):
+                box = box.l if z > 0 else box.r
+            result = cls.from_box(box)
+            for _ in range(abs(z)):
+                result = result.r if z > 0 else result.l
+            return result
         left = len(box.dom)
         right = len(box.cod)
         n_ports = 2 * (left + right)

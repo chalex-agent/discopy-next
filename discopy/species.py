@@ -451,14 +451,15 @@ class System(dict[str, Species]):
 
 
 def trees(arities: Mapping[str, int], leaves: float, nodes: float,
-          tilt: float = 4.) -> tuple[System, dict[str, float]]:
+          kinds: tuple[str, ...] = ("leaf", ), tilt: float = 4.
+          ) -> tuple[System, dict[str, float]]:
     """
     The simply generated trees whose nodes are the names of ``arities``,
-    each with that many children, and whose other leaves are the atom
-    ``"leaf"``, i.e. the class ``T`` of
+    each with that many children, and whose other leaves are the atoms named
+    ``kinds``, i.e. the class ``T`` of
     ``System(T=Atom("leaf") + Atom(r) * T * ... * T + ...)``, and the
     weights at which a tree has ``leaves`` such leaves and ``nodes`` nodes
-    on average.
+    on average, the leaves split evenly between the kinds.
 
     The law is the Galton-Watson tree whose node is a leaf with probability
     ``p = leaves / n`` with ``n = leaves + nodes``, and ``r`` with probability
@@ -467,24 +468,23 @@ def trees(arities: Mapping[str, int], leaves: float, nodes: float,
     tilt ``x`` is found by bisection where the mean arity is ``m / (1 - p)``.
     It stays within ``[1 / tilt, tilt]``, so that every node keeps a share:
     a target out of reach moves the size, not the shares. The weights are
-    then those at which ``T = x``: ``p x`` for a leaf, ``P(r) x ** (1 - k)``
-    for ``r``.
+    then those at which ``T = x``: ``p x`` for the leaves, ``P(r) x ** (1 -
+    k)`` for ``r``.
 
     >>> system, weights = trees({"ax": 0, "cut": 2}, leaves=1.5, nodes=2)
     >>> means = system.means("T", weights)
     >>> round(means["leaf"], 3), round(means["ax"] + means["cut"], 3)
     (1.5, 2.0)
     """
-    leaf = Atom("leaf")
-    system = System(T=Sum(leaf, *(
+    system = System(T=Sum(*map(Atom, kinds), *(
         Product(Atom(name), *[Ref("T")] * k) for name, k in arities.items())))
     if not arities:
-        return system, {"leaf": 1.}
+        return system, dict.fromkeys(kinds, 1. / len(kinds))
     ks = list(arities.values())
     p = leaves / (leaves + nodes)
     x = tilted(ks, (1 - 1 / (leaves + nodes)) / (1 - p), tilt)
     shares = [x ** k for k in ks]
-    weights = {"leaf": p * x}
+    weights = dict.fromkeys(kinds, p * x / len(kinds))
     for (name, k), share in zip(arities.items(), shares):
         weights[name] = (1 - p) * share / sum(shares) * x ** (1 - k)
     return system, weights

@@ -1465,3 +1465,15 @@ def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
             assert cmap.explicit_trace(4, left) == onion
             monkeypatch.undo()
             assert calls == 4 * [left], (module.__name__, left, calls)
+
+
+def test_from_box_unwinds():
+    """ A box with a winding reads back from its diagram, as a functor
+    sends it: the turned map of its box with none. """
+    from discopy import compact
+    a = compact.Ty('a')
+    for box in (compact.Box('f', a, a, z=1), compact.Box('g', a, a @ a).l,
+                compact.Box('h', a, a).r.r):
+        image = compact.CMap.from_box(box)
+        assert all(not getattr(b, "z", 0) for b in image.boxes)
+        assert compact.CMap.cmap_roundtrip(image)

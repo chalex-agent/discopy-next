@@ -151,6 +151,7 @@ def test_ring():
     assert issubclass(Integer, Rig) and Integer.sum(map(Integer, (1, 2))) == 3
     assert Integer(5) - Integer(7) == -2 and Integer.product([]) == 1
     assert set(Integer.axioms) >= {"negation", "left_distributivity"}
+
     def holds(law):
         @given(law.strategy())
         def check(arguments):

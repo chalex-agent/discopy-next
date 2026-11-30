@@ -638,7 +638,9 @@ Changes since [`1.2.2`](https://github.com/discopy/discopy/releases/tag/1.2.2).
 - `cat.Arrow.search` draws the shape of a derivation from the Boltzmann law of the trees of the
   rules, `cat.derivations`, then types it from the boundary with `Arrow.derive`: every rule
   is drawn at the same rate in every term and at every boundary, and a term has
-  `testable.SIZE`, 1.5 generators and 4 rules, on average. `search(size=...)` replaces
+  `testable.SIZE`, 1.5 leaves and 4 rules, on average. A category with a combinatorial
+  representation draws half its leaves from its `quotient_strategy`, at any depth, in place of
+  `symmetric.Diagram.strategy`'s choice between a derivation and a quotient at the root. `search(size=...)` replaces
   `search(fuel=...)` and `testable.FUEL` is gone; types draw at `monoidal.TYPE_SIZE`, and
   `quotient_strategy` takes `max_leaves`. `Declaration.sample` draws the arguments of a
   declaration with a given `draw`, its morphism premises by `hom` when given, and
@@ -995,6 +997,11 @@ Changes since [`1.2.2`](https://github.com/discopy/discopy/releases/tag/1.2.2).
   leaves the `notebooks` extra ([next#715]).
 
 ### Fixed
+
+- `cmap.CMap.from_box` sends a box with a winding, e.g. `f.r`, to the map of its box with
+  none turned as many times, as a functor does, so that `cmap_roundtrip` holds on it.
+- `matrix.Matrix.str_transparency` is weakened to `config.NUMPY_THRESHOLD` entries, as
+  `repr_transparency` is: past it, numpy elides the array its string is written with.
 
 - `hash` of a `tensor.Elementwise`, a `tensor.Diff` and a
   `testable.Declaration` depends on no address, so it is the same in every
