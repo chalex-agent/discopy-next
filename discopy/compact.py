@@ -86,8 +86,24 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import deprecated_alias
-from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+from discopy.pivotal import Wire
+
+
+@factory
+class Ty(pivotal.Ty, traced.Ty):
+    """
+    A compact type is a pivotal type and a symmetric closed feedback type,
+    as a compact diagram is a pivotal diagram and a traced one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.symmetric.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.symmetric.Diagram)
+
+    Its terms are those of a biclosed type, applied to a name or a function.
+    """
+    generator_factory = Wire
+    __call__ = pivotal.Ty.__call__
 
 
 class Layer(feedback.symmetric.Layer, pivotal.Layer):

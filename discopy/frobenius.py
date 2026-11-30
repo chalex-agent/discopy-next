@@ -135,9 +135,16 @@ class Wire(pivotal.Wire):
 
 
 @factory
-class Ty(pivotal.Ty):
+class Ty(compact.Ty, traced.Ty):
     """
-    A frobenius type is a pivotal type with frobenius objects inside.
+    A frobenius type is a compact type with frobenius objects inside, and a
+    closed Markov feedback type, as a frobenius diagram is a compact diagram
+    and a traced closed Markov one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.markov.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
