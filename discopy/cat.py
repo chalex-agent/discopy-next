@@ -399,8 +399,9 @@ class FreeCategory(Category):
         """
         if shape == "leaf":
             return draw(cls.generator_strategy(dom=dom, cod=cod))
-        if shape == "wiring":
-            return draw(cls.quotient_strategy(dom=dom, cod=cod))
+        quotient = cls.quotient_strategy
+        if shape == "wiring" and quotient is not None:
+            return draw(quotient(dom=dom, cod=cod))
         name, *children = shape
         rule, premises = cls.rules[name], iter(children)
         _, arguments = rule.sample(
@@ -1125,7 +1126,9 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         The :code:`serialised_attrs` of the box and the arguments of its
         constructor, by name, but for some ``changes``: the arguments are
         those :code:`__getnewargs__` gives when the box has it, else the
-        attributes they are named after.
+        attributes they are named after, and those a ``*name`` attribute
+        spreads are not repeated by name, so that a box nested in another
+        is written once, see :meth:`arguments`.
 
         Example
         -------
@@ -1138,6 +1141,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         star = star_attr(type(self))
         values = result[star] if star else getattr(
             self, "__getnewargs__", lambda: ())()
+        spread = set()
         for param, value in zip((
                 param for param in parameters(type(self))
                 if param.kind != param.KEYWORD_ONLY), values):
@@ -1145,11 +1149,15 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
                 result.setdefault(star or param.name, values)
                 break
             if param.kind == param.POSITIONAL_OR_KEYWORD:
-                result.setdefault(param.name, value)
+                if star:
+                    spread.add(param.name)
+                else:
+                    result.setdefault(param.name, value)
         for name, param in list(
                 code_signature(type(self).__init__).parameters.items())[1:]:
-            if name not in result and param.kind not in (
-                    param.VAR_POSITIONAL, param.VAR_KEYWORD)\
+            if name not in result and name not in spread\
+                    and param.kind not in (
+                        param.VAR_POSITIONAL, param.VAR_KEYWORD)\
                     and name in vars(self):
                 result[name] = getattr(self, name)
         return result
@@ -1177,6 +1185,12 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
                 param.name for param in params
                 if param.kind == param.POSITIONAL_OR_KEYWORD}])
         spread = any(param.kind == param.VAR_POSITIONAL for param in params)
+        if star in fields and not spread:
+            for param, value in zip((
+                    param for param in params
+                    if param.kind == param.POSITIONAL_OR_KEYWORD
+                    and param.name != star), fields[star]):
+                fields.setdefault(param.name, value)
         keywords = utils.keywords(cls.__new__)
         for param in params:
             positional = param.kind == param.POSITIONAL_OR_KEYWORD and (
