@@ -831,7 +831,8 @@ def partitions(m: int) -> tuple[tuple[int, ...], ...]:
     """
     found = [()]
     for _ in range(m):
-        found = [p + (b, ) for p in found for b in range(max(p, default=-1) + 2)]
+        found = [p + (b, ) for p in found
+                 for b in range(max(p, default=-1) + 2)]
     return tuple(found)
 
 
@@ -911,7 +912,7 @@ class Equivariant(torch.nn.Module):
     >>> assert torch.allclose(edges(moved), edges(x)[:, g][:, :, g], atol=1e-5)
     >>> assert torch.allclose(graph(moved), graph(x), atol=1e-5)
     """
-    def __init__(self, k: int, l: int, dom: int, cod: int,
+    def __init__(self, k: int, l: int, dom: int, cod: int, *,
                  bias: bool = True, mean: bool = False):
         super().__init__()
         if k < 1 and l > 0:
@@ -963,10 +964,10 @@ class Equivariant(torch.nn.Module):
         placed: dict = {}
         for labels, weight in zip(partitions(self.k + self.l), self.weight):
             ins, shared, summed, outs = self.plan(labels, self.k)
-            tied = diagonal(x, ins).reshape(rows, -1, x.shape[-1])
-            y = pool(Block((n, ) * (shared + summed), tuple(range(shared))),
-                     tied, self.mean) @ weight
-            placed[shared, outs] = placed.get((shared, outs), 0) + y
+            placed[shared, outs] = placed.get((shared, outs), 0) + pool(
+                Block((n, ) * (shared + summed), tuple(range(shared))),
+                diagonal(x, ins).reshape(rows, -1, x.shape[-1]),
+                self.mean) @ weight
         if self.bias is not None:
             for labels, bias in zip(partitions(self.l), self.bias):
                 placed[0, labels] = placed.get((0, labels), 0) + bias
