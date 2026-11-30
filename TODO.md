@@ -1,0 +1,18 @@
+> have a look at #740 and #763 and let me know what can we hope to extract  and generalize as part of discopy, not just discopy.neural, specifically on the matter of datatypes. shopping list:
+> - Rig, Ring, RigCategrory, RingCategory
+> - PolynomialFunctor, AnalyticFunctor
+> - re-express discopy.neural.datatype using the features above, porting the general properties and operations into the abstract constructions above
+> - bonus: suggest other discopy features that could be consolidated by making use of the new items
+> planify this refactor
+>
+> [after the plan https://ampcode.com/artifacts/plan-rigs-rig-categories-and-polynomial-functors-out-of-pr-7-7255a542-3821-4190-8ccb-a6fc03f81124 and the ADR were discussed]
+>
+> run phase 0a and 1 in a single PR off main. and let's wait until phase 4 for 0b. rename `discopy.rig` to `discopy.scalar` which defines the strongest implemented algebraic structures for each scalar type.
+
+- [ ] ADR docs/adr/2026-11-30-rigs-and-polynomial-functors.md, with discopy.scalar
+- [ ] abc.CMonCategory, AbCategory, Rig, Ring, with their axioms
+- [ ] discopy.scalar: the strongest implemented structure for each scalar type
+- [ ] Matrix and Tensor enrolled as CMon/Ab categories, cat.Sum commutativity declared failing
+- [ ] python.reindex: the plumbing of python.additive and python.multiplicative as reindexings, no behaviour change
+- [ ] discopy.polynomial.Polynomial I: monomials, + * compose derivative, constructors, terms, untied Algebra
+- [ ] ABC.lean regenerated, changelog fragments, next-checks
