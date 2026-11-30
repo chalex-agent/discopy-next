@@ -4,7 +4,7 @@ import random
 from functools import reduce
 
 from hypothesis import Phase, find, settings
-from pytest import mark, raises
+from pytest import importorskip, mark, raises
 
 from discopy.group import (
     Action, Cyclic, Product, Symmetric, Wreath, kronecker)
@@ -171,7 +171,7 @@ def test_sudoku():
 
 def test_orthogonal_haar():
     import numpy
-    from discopy.group import Orthogonal, gram_schmidt
+    from discopy.group import Orthogonal
     rng, d = random.Random(0), 3
     samples = [Orthogonal[d].sample(rng).matrix for _ in range(4000)]
     for q in samples[:10]:
@@ -181,10 +181,23 @@ def test_orthogonal_haar():
         numpy.square(samples), 0)
     assert numpy.abs(mean).max() < .05
     assert numpy.abs(square - 1 / d).max() < .03
-    q = gram_schmidt(numpy.random.default_rng(0).normal(size=(5, d, d)))
-    assert numpy.allclose(q @ q.swapaxes(-1, -2), numpy.eye(d))
     with raises(ValueError):
         Orthogonal[2](numpy.eye(3))
+    with raises(ValueError):
+        Orthogonal[2](2 * numpy.eye(2))
+
+
+@mark.parametrize("framework", ["numpy", "torch", "jax.numpy"])
+def test_gram_schmidt(framework):
+    import importlib
+    import numpy
+    from discopy.group import gram_schmidt
+    xp = importlib.import_module(framework) if framework == "numpy"\
+        else importorskip(framework)
+    z = numpy.random.default_rng(0).normal(size=(5, 3, 3))
+    q = numpy.asarray(gram_schmidt(xp.asarray(z)))
+    assert numpy.allclose(q @ q.swapaxes(-1, -2), numpy.eye(3), atol=1e-5)
+    assert numpy.allclose(q, gram_schmidt(z), atol=1e-5)
 
 
 @mark.parametrize("phi, n_cosets", [

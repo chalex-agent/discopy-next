@@ -688,6 +688,8 @@ class Orthogonal[d](CompactGroup, TestableGeneric):
         if matrix.shape != (self.d, self.d):
             raise ValueError(
                 f"Expected a {self.d} x {self.d} matrix, got {matrix.shape}.")
+        if not numpy.allclose(matrix.T @ matrix, numpy.eye(self.d)):
+            raise ValueError("Expected an orthogonal matrix.")
         self.inside = tuple(map(tuple, matrix.tolist()))
 
     def __repr__(self):
@@ -890,14 +892,13 @@ class Homomorphism:
         element.
         """
         image = {self(h) for h in self.dom.elements()}
-        cosets, seen = [], set()
+        cosets, first = {}, {}
         for g in self.cod.elements():
-            if g not in seen:
-                coset = {h >> g for h in image}
-                seen |= coset
-                cosets.append(tuple(
-                    x for x in self.cod.elements() if x in coset))
-        return tuple(cosets)
+            if g not in first:
+                for x in (h >> g for h in image):
+                    first[x] = g
+            cosets.setdefault(first[g], []).append(g)
+        return tuple(map(tuple, cosets.values()))
 
 
 @dataclass(frozen=True)
