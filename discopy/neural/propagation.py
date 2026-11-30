@@ -228,8 +228,7 @@ def transform(span: Span, semiring: Semiring, *arguments, mask=None):
         folded = argument if folded is None else semiring.times(
             folded, argument)
     if mask is not None:
-        folded = array.where(mask[..., None], folded, array.full_like(
-            folded, semiring.zero))
+        folded = array.where(mask[..., None], folded, semiring.zero)
     axes = tuple(axis - span.arity - 1 for axis in range(span.arity)
                  if axis not in span.keep)
     return semiring.plus(folded, axes) if axes else folded

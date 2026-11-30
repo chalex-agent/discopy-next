@@ -252,3 +252,15 @@ def test_reply_over_a_semiring_broadcasts_batches():
         for b in range(3):
             assert np.allclose(sent[b], reply(
                 stacked[b], *message, semiring=LOG)[k])
+
+
+def test_masked_transform_of_integers():
+    weights = np.array([[0, 1], [4, 0]])[None, ..., None]
+    mask = np.array([[[True, False], [True, True]]])
+    found = transform(Span(2, ((0, 1), ), (1, )), MIN_PLUS, weights,
+                      mask=mask)[0, :, 0]
+    assert found.tolist() == [0.0, 0.0]
+    torch = importorskip("torch")
+    found = transform(Span(2, ((0, 1), ), (1, )), MAX_PLUS,
+                      torch.tensor(weights), mask=torch.tensor(mask))
+    assert found[0, :, 0].tolist() == [4.0, 0.0]
