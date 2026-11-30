@@ -1872,6 +1872,7 @@ class Channel(Diagram, frobenius.Box):
         )
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Channel):
     """
     Spider as a channel.
@@ -2373,7 +2374,6 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-Diagram.Spider = Spider
 Diagram.Box = frobenius.Box
 
 

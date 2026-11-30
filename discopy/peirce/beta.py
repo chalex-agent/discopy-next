@@ -184,6 +184,7 @@ class Box(frobenius.Box, Diagram):
             ("is_affine", self.affine)] if value}
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Box):
     """ A beta spider is a frobenius spider on a coloured wire. """
 
@@ -208,7 +209,6 @@ class Cut(alpha.Cut, Box):
         if attr not in ("*", "args", "method"))
 
 
-Diagram.Spider = Spider  # ty: ignore[invalid-assignment]
 Id = Diagram.id
 
 x = Ty('x')

@@ -728,6 +728,7 @@ class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
         return self
 
 
+@Diagram.factory
 class Spider(Box):
     """
     The spider with :code:`n_legs_in` and :code:`n_legs_out`
@@ -1016,7 +1017,8 @@ def coherence(cls: type, factory: Callable
 CMap = cmap.CMap[Diagram]
 
 Diagram.map_agreement = vars(markov.Diagram)["map_agreement"]
-Diagram.Spider = Spider  # ty: ignore[invalid-assignment]
+# Frobenius diagrams make no generators of their own for the plumbing their
+# spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
 Diagram.Cospan = Cospan
 Diagram.Function, Diagram.Cofunction = markov.Function, comarkov.Cofunction
 Diagram.Copy, Diagram.Discard = markov.Copy, markov.Discard

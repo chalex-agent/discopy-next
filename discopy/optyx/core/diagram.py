@@ -1042,6 +1042,7 @@ class Box(frobenius.Box, Diagram):
         pass
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Box):
     """Abstract spider (dagger-SCFA)
 
@@ -1726,7 +1727,6 @@ class Hypergraph(hypergraph.Hypergraph):
 bit = Bit(1)
 mode = Mode(1)
 
-Diagram.Spider = Spider
 Diagram.ob = Ty
 Id = Diagram.id
 

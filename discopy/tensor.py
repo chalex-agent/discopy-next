@@ -1242,6 +1242,7 @@ class Permutation[dtype](frobenius.Permutation, Box[dtype]):
             self.perm, [self.dim(x) for x in self.dom]).array
 
 
+@Diagram.extend
 class Spider[dtype](frobenius.Spider, Box[dtype]):
     """
     A tensor spider is a frobenius spider in a tensor diagram.
@@ -1496,7 +1497,6 @@ class Diff:
         return f"{factory_name(type(self))}({self.var!r}{func})"
 
 
-Diagram.Spider = Spider  # ty: ignore[invalid-assignment]
 Id = Diagram.id
 
 

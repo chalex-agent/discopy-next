@@ -211,6 +211,7 @@ class Swap(Diagram.Permutation, frobenius.Swap, Box):
                 type(self)(self.left.r, self.right.r))
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Box):
     """
     A pregroup spider is a frobenius spider in a pregroup diagram.
@@ -274,9 +275,6 @@ def brute_force(*vocab, target=Ty('s')):
             except NotImplementedError:
                 pass
             test.append(words + (word, ))
-
-
-Diagram.Spider = Spider
 
 
 Id = Diagram.id
