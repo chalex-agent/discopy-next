@@ -168,7 +168,7 @@ from discopy import cat, monoidal, closed, messages
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -783,12 +783,6 @@ class Box(closed.monoidal.Box, Diagram):
         return super().atoms() if not self.z\
             else self.r.atoms() if self.z < 0 else self.l.atoms()
 
-    def __repr__(self):
-        if self.is_dagger:
-            return closed.monoidal.Box.__repr__(self)
-        return closed.monoidal.Box.__repr__(self)[:-1] + (
-            f', z={self.z})' if self.z else ')')
-
     def setoid(self):
         """
         Rigid boxes are equal when they are equal as :class:`cat.Box` and their
@@ -874,7 +868,7 @@ class Sum(closed.monoidal.Sum, Box):  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.slot(RigidCategory.counit)
-class Cup(BinaryBoxConstructor, Box):
+class Cup(Structural, BinaryBoxConstructor, Box):
     """
     The counit of the adjunction for an atomic type.
 
@@ -900,12 +894,25 @@ class Cup(BinaryBoxConstructor, Box):
         e.g. in a pivotal category, where a functor need not send ``x.l``
         to the left adjoint of the image of ``x``: the cup is then
         sent to the cups on the image of its boundary.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> cup = Cup(x, x.r)
+        >>> assert cup.rule == Diagram.counit and cup.rule(x) == cup
         """
         return None if self.left.l == self.left.r else self.factory.counit
 
     @property
     def premises(self) -> dict[str, Ty]:
-        """ The atom on the left of the cup, see :attr:`rule`. """
+        """
+        The atom on the left of the cup, see :attr:`rule`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> assert Cup(x, x.r).premises == {"x": x}
+        """
         return {"x": self.left}
 
     def __init__(self, left: Ty, right: Ty):
@@ -916,11 +923,6 @@ class Cup(BinaryBoxConstructor, Box):
         dom, cod = left @ right, self.ob(dom=left.dom, cod=left.dom)
         BinaryBoxConstructor.__init__(self, left, right)
         Box.__init__(self, name, dom, cod, draw_as_cup=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -947,7 +949,7 @@ class Cup(BinaryBoxConstructor, Box):
 
 
 @Diagram.slot(RigidCategory.unit)
-class Cap(BinaryBoxConstructor, Box):
+class Cap(Structural, BinaryBoxConstructor, Box):
     """
     The unit of the adjunction for an atomic type.
 
@@ -973,12 +975,25 @@ class Cap(BinaryBoxConstructor, Box):
         e.g. in a pivotal category, where a functor need not send ``x.l``
         to the left adjoint of the image of ``x``: the cap is then
         sent to the caps on the image of its boundary.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> cap = Cap(x, x.l)
+        >>> assert cap.rule == Diagram.unit and cap.rule(x) == cap
         """
         return None if self.left.l == self.left.r else self.factory.unit
 
     @property
     def premises(self) -> dict[str, Ty]:
-        """ The atom on the left of the cap, see :attr:`rule`. """
+        """
+        The atom on the left of the cap, see :attr:`rule`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> assert Cap(x, x.l).premises == {"x": x}
+        """
         return {"x": self.left}
 
     def __init__(self, left: Ty, right: Ty):
@@ -989,11 +1004,6 @@ class Cap(BinaryBoxConstructor, Box):
         dom, cod = self.ob(dom=left.dom, cod=left.dom), left @ right
         BinaryBoxConstructor.__init__(self, left, right)
         Box.__init__(self, name, dom, cod, draw_as_cap=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary

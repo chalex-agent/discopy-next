@@ -323,10 +323,6 @@ class BA(TermBase, closed.monoidal.Application):
     def simplify(self):
         return self.argument.simplify()(self.function.simplify(), left=True)
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({self.argument!r}, {self.function!r})"
-
 
 class TypeRaising(TermBase):
     "Abstract superclass of :class:`FTR` and :class:`BTR`."
@@ -436,9 +432,6 @@ class BinaryTerm(TermBase):
         :meth:`~discopy.closed.monoidal.Application.setoid`.
         """
         return factory_key(type(self)), self.left, self.right
-
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.left!r}, {self.right!r})"
 
     @property
     def constants(self):

@@ -49,7 +49,7 @@ from typing import ClassVar
 from discopy import cat, messages
 from discopy.abc import DaggerCategory, DelayCategory
 from discopy.cat import factory
-from discopy.utils import export, assert_isinstance, factory_name
+from discopy.utils import export, assert_isinstance
 
 
 def str_delayed(time_step: int) -> str:
@@ -218,12 +218,6 @@ class Box(cat.Box, Arrow):
     def setoid(self):
         return (super().setoid(), self.time_step)
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return super().__repr__()[:-1] + time_step + ")"
-
     def __str__(self):
         if self.args and self.time_step:
             return str(self.reset()) + str_delayed(self.time_step)
@@ -261,10 +255,6 @@ class Wait(Box):
 
     def dagger(self) -> Wait:
         return type(self)(self.arg, not self.is_dagger)
-
-    def __repr__(self):
-        is_dagger = ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + f"({self.arg!r}{is_dagger})"
 
     def __str__(self):
         return self.name + (".dagger()" if self.is_dagger else "")

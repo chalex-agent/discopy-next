@@ -93,7 +93,7 @@ from typing import ClassVar
 from discopy import pivotal, balanced, feedback
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
     Ty, Nat)
 from discopy.utils import export
@@ -220,7 +220,7 @@ class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
         return type(self)(self.dom.r, self.is_dagger)
 
 
-class DualRailCup(Diagram.Box):
+class DualRailCup(Structural, Diagram.Box):
     """
     A cup joining two ribbons in the dual rail encoding, drawn as a single
     constant-width fold. It is only used by :meth:`Diagram.to_ribbons`.
@@ -239,13 +239,6 @@ class DualRailCup(Diagram.Box):
             self, name, left @ right, type(left)(),
             is_dagger=is_dagger, draw_as_dual_rail_cup=True)
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right, self.is_dagger
-
-    __repr__ = balanced.DualRailBraid.__repr__
-
     def rotate(self, left=False):
         del left
         return DualRailCap(self.right.r, self.left.r, self.is_dagger)
@@ -254,7 +247,7 @@ class DualRailCup(Diagram.Box):
         return DualRailCap(self.left, self.right, not self.is_dagger)
 
 
-class DualRailCap(Diagram.Box):
+class DualRailCap(Structural, Diagram.Box):
     """
     A cap joining two ribbons in the dual rail encoding, see
     :class:`DualRailCup`.
@@ -268,9 +261,6 @@ class DualRailCap(Diagram.Box):
         Diagram.Box.__init__(
             self, name, type(left)(), left @ right,
             is_dagger=is_dagger, draw_as_dual_rail_cap=True)
-
-    __getnewargs__ = DualRailCup.__getnewargs__
-    __repr__ = DualRailCup.__repr__
 
     def rotate(self, left=False):
         del left

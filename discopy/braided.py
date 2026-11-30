@@ -69,12 +69,12 @@ from typing import ClassVar
 
 from discopy import monoidal, messages
 from discopy.abc import BraidedCategory, SpacialCategory
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import factory, kappa_calculus, Structural
 from discopy.monoidal import Ty, Match
 from discopy.utils import (
     export,
     assert_isatomic, AxiomError, BinaryBoxConstructor, deprecated_alias,
-    factory_name, from_tree)
+    factory_name)
 
 
 class Wire(monoidal.Wire):
@@ -203,7 +203,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
 
 
 @Diagram.slot(BraidedCategory.braiding)
-class Braid(BinaryBoxConstructor, Diagram.Box):
+class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
     """
     The braiding of atomic types :code:`left` and :code:`right`.
 
@@ -229,14 +229,17 @@ class Braid(BinaryBoxConstructor, Diagram.Box):
             self, name, dom, cod, is_dagger=is_dagger, draw_as_braid=True)
         BinaryBoxConstructor.__init__(self, left, right)
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right, self.is_dagger
-
     @property
     def premises(self) -> dict[str, monoidal.Ty]:
-        """ The atoms the braid is the :meth:`rule` of. """
+        """
+        The atoms the braid is the :meth:`rule` of.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> braid = Braid(x, y)
+        >>> assert braid.rule(**braid.premises) == braid
+        """
         return {"x": self.left, "y": self.right}
 
     def __repr__(self):
@@ -261,24 +264,6 @@ class Braid(BinaryBoxConstructor, Diagram.Box):
 
     def dagger(self):
         return type(self)(self.right, self.left, not self.is_dagger)
-
-    def to_tree(self) -> dict:
-        """
-        Serialise a braid, keeping whether it is an inverse.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert loads(dumps(Braid(x, y).dagger())) == Braid(x, y).dagger()
-        """
-        tree = BinaryBoxConstructor.to_tree(self)
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Braid:
-        left, right = map(from_tree, (tree['left'], tree['right']))
-        return cls(left, right, is_dagger=tree.get('is_dagger', False))
 
 
 def hexagon(cls: type, factory: Callable) -> Callable[[Ty, Ty], Diagram]:

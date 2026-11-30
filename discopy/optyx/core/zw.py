@@ -506,7 +506,7 @@ class Create(ZWBox):
     def __repr__(self):
         args = ", ".join(map(repr, self.photons))
         if self.internal_states is not None:
-            args += f", internal_states={listed(self.internal_states)}"
+            args += f", internal_states={listed(self.internal_states)!r}"
         return f"{factory_name(type(self))}({args})"
 
     def conjugate(self):

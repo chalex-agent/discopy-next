@@ -129,12 +129,11 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
     @classmethod
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
-        The spiders of a comarkov category: the merges, with one leg out, see
-        :meth:`~discopy.feedback.comarkov.Diagram.Spider` for those with
-        none, the mirror of :meth:`~discopy.markov.Diagram.Spider`.
+        The spiders of a comarkov diagram are its merges.
 
-        >>> x = Ty('x')
-        >>> assert Diagram.Spider(2, 1, x) == Merge(x)
+        Example
+        -------
+        >>> assert Diagram.Spider(3, 1, Ty('x')) == Merge(Ty('x'), 3)
         """
         if phase is not None or n_legs_out != 1:
             raise ValueError(messages.NO_SUCH_SPIDER.format(
@@ -363,10 +362,6 @@ is not a dagger category.
         cofunc = op.Comarkov.id(len(other)) @ self.cofunc
         return self.ar.from_cofunction(cofunc.inside, other @ self.cod)
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({self.cod!r}, {list(self.cofunc.inside)})"
-
     def __str__(self):
         return f"Cofunction({self.cod}, {list(self.cofunc.inside)})"
 
@@ -424,7 +419,15 @@ class Merge(Cofunction):
 
     @property
     def premises(self) -> dict:
-        """ The atom merged and the number of its copies, see :attr:`rule`. """
+        """
+        The atom merged and the number of its copies, see :attr:`rule`.
+
+        Example
+        -------
+        >>> merge = Merge(Ty('x'), 3)
+        >>> assert merge.premises == {"x": Ty('x'), "n": 3}
+        >>> assert merge.rule(**merge.premises) == merge
+        """
         return {"x": self.cod, "n": len(self.dom)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):

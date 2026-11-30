@@ -272,12 +272,18 @@ class Timed(Box):
     def dagger(self):
         return super().dagger().delay(self.time_step)
 
-    def repr_time_step(self) -> str:
-        """ The keyword of the time step, as :meth:`__repr__` reads it. """
-        return f", time_step={self.time_step}" if self.time_step else ""
+    @property
+    def rule(self):
+        """
+        The rule the box concludes when it is not delayed: a functor sends a
+        delayed box as any other, the delay being no closed functor.
 
-    def __repr__(self):
-        return super().__repr__()[:-1] + self.repr_time_step() + ")"
+        Example
+        -------
+        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> assert ev.rule is not None and ev.delay().rule is None
+        """
+        return None if self.time_step else super().rule
 
     def __str__(self):
         return super().__str__() + feedback.str_delayed(self.time_step)
@@ -340,11 +346,6 @@ class Pack(Timed, closed.markov.Pack):
     def dagger(self):
         return self.ar.Unpack(*self.__getnewargs__(), time_step=self.time_step)
 
-    def __repr__(self):
-        product, = self.__getnewargs__()
-        return factory_name(type(self))\
-            + f"({product!r}{self.repr_time_step()})"
-
     __str__ = closed.markov.Box.__str__
 
 
@@ -357,8 +358,7 @@ class Unpack(Timed, closed.markov.Unpack):
     def dagger(self):
         return self.ar.Pack(*self.__getnewargs__(), time_step=self.time_step)
 
-    __getnewargs__, __repr__, __str__ = (
-        Pack.__getnewargs__, Pack.__repr__, Pack.__str__)
+    __getnewargs__, __str__ = Pack.__getnewargs__, Pack.__str__
 
 
 Diagram.Function.register(Diagram.Permutation)
@@ -388,13 +388,29 @@ class Functor(  # ty: ignore[inconsistent-mro]
 
 @Diagram.extend
 class Feedback:
-    """ A feedback is linear when its argument is. """
+    """
+    A feedback is linear when its argument is.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f = Box('f', x @ y.delay(), x @ y)
+    >>> assert issubclass(Diagram.Feedback, Feedback)
+    >>> assert f.feedback().is_linear
+    """
     is_linear = property(lambda self: self.arg.is_linear)
 
 
 @Diagram.extend
 class Feedforward:
-    """ A feedforward is linear when its argument is. """
+    """
+    A feedforward is linear when its argument is.
+
+    Example
+    -------
+    >>> assert issubclass(Diagram.Feedforward, Feedforward)
+    >>> assert Diagram.Feedforward.is_linear is Feedback.is_linear
+    """
     is_linear = Feedback.is_linear
 
 

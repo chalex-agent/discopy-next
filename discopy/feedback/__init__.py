@@ -259,7 +259,7 @@ from discopy.abc import (
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.cat import kappa_calculus
+from discopy.cat import kappa_calculus, Structural
 from discopy.utils import (
     export,
     deprecated_alias,
@@ -700,12 +700,6 @@ class Box(monoidal.Box, Diagram):
             return str(self.reset()) + str_delayed(self.time_step)
         return super().__str__() + str_delayed(self.time_step)
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return super().__repr__()[:-1] + time_step + ")"
-
     def setoid(self):
         return super().setoid() + (self.time_step, )
 
@@ -965,7 +959,7 @@ class Trace(Feedback, Feedforward):
 
 
 @Diagram.slot
-class Wait(Box):
+class Wait(Structural, Box):
     """
     The wait on a type ``x``, from ``x`` to ``x.d``: the component at ``x`` of
     the natural transformation from the identity to the delay, see
@@ -997,15 +991,6 @@ class Wait(Box):
         Box.__init__(self, f"Wait({arg})", dom, cod, is_dagger=is_dagger,
                      draw_as_loop=True, height=2,
                      min_width=len(arg) + 1)
-
-    def __getnewargs__(self):
-        """
-        The type a wait is built from, which its delay delays.
-
-        >>> from pickle import dumps, loads
-        >>> assert loads(dumps(Wait(Ty('x')))) == Wait(Ty('x'))
-        """
-        return self.arg, self.is_dagger
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -1039,10 +1024,6 @@ class Wait(Box):
         discopy.utils.AxiomError: ...
         """
         raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
-
-    def __repr__(self):
-        is_dagger = ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + f"({self.arg!r}{is_dagger})"
 
     def __str__(self):
         return self.name + (".dagger()" if self.is_dagger else "")

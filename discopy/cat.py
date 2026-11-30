@@ -1285,15 +1285,35 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         return super().__getitem__(key)
 
     def __repr__(self):
+        """
+        The call of the constructor on the :meth:`arguments` of the box, the
+        parameters with no default by position and the others by keyword
+        when they differ from it, or the dagger of the box that is not when
+        it is a dagger.
+
+        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> print(repr(f.dagger()))
+        cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()
+        """
         if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        str_data = '' if self.data is None else ", data=" + repr(self.data)
-        str_data += f", args={self.args!r}" if self.args else ""
-        str_data += "" if self.method == "bubble"\
-            else f", method={self.method!r}"
-        return factory_name(type(self))\
-            + f"({repr(self.name)}, {repr(self.dom)}, " \
-              f"{repr(self.cod)}{str_data})"
+            dagger = self.dagger()
+            if type(dagger) is type(self) and not dagger.is_dagger:
+                return repr(dagger) + ".dagger()"
+        args, kwargs, _ = type(self).arguments(self.fields())
+        result = list(map(repr, args))
+        for param in parameters(type(self)):
+            if param.name not in kwargs:
+                continue
+            value = kwargs.pop(param.name)
+            if param.default is Parameter.empty\
+                    and param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.append(repr(value))
+            elif param.default is Parameter.empty\
+                    or type(value) is not type(param.default)\
+                    or not utils.same(param.default, value):
+                result.append(f"{param.name}={value!r}")
+        result += [f"{key}={value!r}" for key, value in kwargs.items()]
+        return f"{factory_name(type(self))}({', '.join(result)})"
 
     def __str__(self):
         """
@@ -1379,7 +1399,9 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         return {'factory': factory_name(type(self))} | {
             name: value if name == "data" else utils.field_tree(value)
             for name, value in self.fields().items()
-            if name not in defaults or not utils.same(value, defaults[name])}
+            if name not in defaults
+            or type(value) is not type(defaults[name])
+            or not utils.same(value, defaults[name])}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
@@ -1399,6 +1421,28 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
                 for param in parameters(cls)):
             fields = {'name': ''} | fields
         return cls.construct(fields)
+
+
+class Structural:
+    """
+    A box built from the arguments of its constructor rather than a name and
+    a boundary, e.g. a swap, a cup or a controlled gate: each is the
+    attribute of the same name, and its delay is built from their delays,
+    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
+    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    with a :code:`__getnewargs__` of its own.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Ty, Swap
+    >>> swap = Swap(Ty('x'), Ty('y'))
+    >>> assert isinstance(swap, Structural)
+    >>> assert swap.__getnewargs__() == (Ty('x'), Ty('y'))
+    """
+    def __getnewargs__(self) -> tuple:
+        """ The arguments of the constructor, which a pickle reads. """
+        return tuple(getattr(self, param.name) for param in parameters(
+            type(self)) if param.kind == param.POSITIONAL_OR_KEYWORD)
 
 
 @Arrow.slot
@@ -1793,6 +1837,13 @@ which JSON cannot hold.
         The image of a box by :attr:`ar_map`, cast to the codomain with the
         image of its boundary when it is not an arrow of it, whatever
         structure the box has, e.g. a generator, see :meth:`__call__`.
+
+        Example
+        -------
+        >>> x, y = Ob('x'), Ob('y')
+        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> F = Functor({x: y}, {f: g >> g})
+        >>> assert F.image(f) == g >> g == F(f)
         """
         result = self.ar_map[box]
         return result if isinstance(result, self.cod)\

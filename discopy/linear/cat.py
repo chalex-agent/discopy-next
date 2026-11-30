@@ -199,9 +199,6 @@ class Bang(Arrow.Box):
         dom, cod = arg.dom.bang(), arg.cod.bang()
         Arrow.Box.__init__(self, f"({arg}).bang()", dom, cod, args=(arg, ))
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.arg!r})"
-
     def __str__(self):
         return self.name
 
@@ -211,22 +208,13 @@ class Bang(Arrow.Box):
 
 
 @Arrow.slot
-class Structural(Arrow.Box):
+class Structural(cat.Structural, Arrow.Box):
     """
-    A structural box of a comonad category, built from the objects of its
-    :attr:`serialised_attrs` rather than a name and a boundary: its name is
-    the call on them, which is its string.
+    A structural box of a comonad category, built from objects rather than a
+    name and a boundary, see :class:`cat.Structural
+    <discopy.cat.Structural>`: its name is the call on them, which is its
+    string.
     """
-    def __getnewargs__(self):
-        """ The arguments of the constructor. """
-        return tuple(getattr(self, attr) for attr in self.serialised_attrs)
-
-    def __repr__(self):
-        arguments = (
-            repr(value) for value in self.__getnewargs__()
-            if value is not None)
-        return f"{factory_name(type(self))}({', '.join(arguments)})"
-
     def dagger(self):
         """
         A structural box has no dagger, but for the exchange of

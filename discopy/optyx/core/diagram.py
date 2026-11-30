@@ -353,7 +353,13 @@ class Diagram(frobenius.Diagram):
 
     @classmethod
     def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """ The cap of an optyx type, the dagger of its cup. """
+        """
+        The cap of an optyx type, the dagger of its cup.
+
+        Example
+        -------
+        >>> assert Diagram.Cap(mode, mode) == Diagram.Cup(mode, mode).dagger()
+        """
         left.assert_isadjoint(right)
         return cls.Spider(0, 2, left)
 
@@ -856,12 +862,13 @@ class Box(frobenius.Box, Diagram):
                 [*range(cod, dom + cod), *range(cod)]))
 
     def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        array = "" if self.array is None\
-            else f", array={repr_nonfinite(self.array.tolist())}"
-        self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
-        return super().__repr__()[:-1] + array + self_adjoint + ")"
+        result = super().__repr__()
+        if self.array is None or result.endswith(".dagger()"):
+            return result
+        array = f"array={repr_nonfinite(self.array.tolist())}"
+        if "array" in self.fields():
+            return result.replace(f"array={self.array!r}", array, 1)
+        return f"{result[:-1]}, {array})"
 
     def to_tree(self) -> dict:
         tree = super().to_tree()
@@ -1255,6 +1262,8 @@ class Scalar(Box):
     >>> assert np.isclose(s.to_path().eval().array[0], 1)
     """
 
+    serialised_attrs = ("scalar", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, scalar: complex | Symbol):
         if getattr(scalar, "free_symbols", None):
             self.scalar = scalar
@@ -1270,14 +1279,6 @@ class Scalar(Box):
 
     def __str__(self):
         return f"scalar({format_number(self.data)})"
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({format_number(self.scalar, exact=True)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Scalar:
-        return cls(tree['data'])
 
     def to_path(self, dtype: type = complex):
         return path.Matrix[dtype]([], 0, 0, scalar=self.scalar)
@@ -1321,13 +1322,17 @@ class DualRail(Box):
     A map from :code:`Bit` to :code:`Mode` using the dual rail encoding.
     """
 
+    serialised_attrs = (
+        "is_dagger", "internal_state", "dom", "cod", "time_step")
+
     def __init__(self,
                  is_dagger=False,
                  internal_state=None):
         dom = Mode(2) if is_dagger else Bit(1)
         cod = Bit(1) if is_dagger else Mode(2)
         super().__init__("2R", dom, cod)
-        self.internal_state = internal_state
+        self.internal_state = None if internal_state is None\
+            else np.asarray(internal_state).tolist()
         self.is_dagger = is_dagger
         self.photon_preservation_behaviour = \
             PhotonNumberPreservation.CUSTOM
@@ -1399,30 +1404,14 @@ class DualRail(Box):
         return DualRail(not self.is_dagger,
                         internal_state=self.internal_state)
 
-    def __repr__(self):
-        args = "is_dagger=True" if self.is_dagger else ""
-        if self.internal_state is not None:
-            state = repr(np.asarray(self.internal_state).tolist())
-            args += f"{', ' if args else ''}internal_state={state}"
-        return f"{factory_name(type(self))}({args})"
-
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        if self.internal_state is not None:
-            tree['internal_state'] = np.asarray(self.internal_state).tolist()
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> DualRail:
-        return cls(is_dagger=tree.get('is_dagger', False),
-                   internal_state=tree.get('internal_state'))
-
 
 class PhotonThresholdDetector(Box):
     """
     Photon-number non-resolving detector from mode to bit.
     Detects whether one or more photons are present.
     """
+
+    serialised_attrs = ("is_dagger", "dom", "cod", "time_step")
 
     def __init__(self, is_dagger=False):
         if is_dagger:
@@ -1467,14 +1456,6 @@ class PhotonThresholdDetector(Box):
     def dagger(self):
         return PhotonThresholdDetector(not self.is_dagger)
 
-    def __repr__(self):
-        dagger = "is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({dagger})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> PhotonThresholdDetector:
-        return cls(is_dagger=tree.get('is_dagger', False))
-
     def inflate(self, d):
         from discopy.optyx.core.zw import Add
         dgrm = Add(d) >> PhotonThresholdDetector()
@@ -1487,6 +1468,9 @@ class EmbeddingTensor(tensor.Box):
     """
     Embedding tensor for fixing the dimensions of the output tensor.
     """
+
+    serialised_attrs = (
+        "input_dim", "output_dim", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, input_dim: int, output_dim: int):
 
@@ -1504,19 +1488,6 @@ class EmbeddingTensor(tensor.Box):
             embedding_array.T,
         )
         self.input_dim, self.output_dim = int(input_dim), int(output_dim)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({self.input_dim}, {self.output_dim})"
-
-    def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'input_dim': self.input_dim,
-                'output_dim': self.output_dim}
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> EmbeddingTensor:
-        return cls(tree['input_dim'], tree['output_dim'])
 
     def conjugate(self):
         return self

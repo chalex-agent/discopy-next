@@ -230,14 +230,6 @@ got white inside white.
             raise ValueError("A cut is a bubble, its method is 'bubble'.")
         super().__init__(name, dom, cod, args=(arg, ), **params)
 
-    def __repr__(self):
-        kwargs = "" if self.is_id_on_objects else (
-            f", dom={self.dom!r}, cod={self.cod!r}")
-        kwargs += f", name={self.name!r}" if self.name else ""
-        kwargs += "" if self.data is None else f", data={self.data!r}"
-        kwargs += ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.arg!r}{kwargs})"
-
 
 @Diagram.extend
 class Functor(monoidal.Functor):

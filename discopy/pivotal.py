@@ -322,12 +322,6 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
         self._time_step = time_step
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return rigid.Box.__repr__(self)[:-1] + time_step + ")"
-
     def __str__(self):
         if self.args and not self.z:
             return feedback.Box.__str__(self)

@@ -46,7 +46,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
 from discopy.abc import BalancedCategory, ClosedSymmetricCategory
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.utils import export, factory_name
 
 
@@ -135,14 +135,10 @@ class Diagram(
 
 
 @Diagram.extend
-class Eval(closed.monoidal.Eval, Diagram.Box):
+class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
     """ The evaluation of an exponential type, on either side. """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs + ("*", )
     drawing_name = "__call__"
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads. """
-        return self.x, self.left
 
     def __str__(self):
         """
@@ -158,10 +154,9 @@ class Eval(closed.monoidal.Eval, Diagram.Box):
 
 
 @Diagram.extend
-class Coeval(closed.monoidal.Coeval, Diagram.Box):
+class Coeval(Structural, closed.monoidal.Coeval, Diagram.Box):
     "The coevaluation of an exponential type, i.e. the dagger of an Eval."
     serialised_attrs = closed.monoidal.Coeval.serialised_attrs + ("*", )
-    __getnewargs__ = Eval.__getnewargs__
     __str__ = Eval.__str__
 
 

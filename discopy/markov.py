@@ -101,7 +101,7 @@ from discopy.abc import (
 from discopy.testable import Equation as AbstractEquation, axiom
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, Ty)
 from discopy.python import finset
@@ -406,18 +406,11 @@ monoidal.Ty(monoidal.Wire('x')), is_deterministic=False)
     def flags(self) -> dict[str, bool]:
         """
         The flags declared of the box that differ from those of a total
-        function, by name, as :meth:`__repr__` and :meth:`to_tree` write them
-        down.
+        function, by name.
         """
         return {name: False for name, value in [
             ("is_deterministic", self.deterministic),
             ("is_affine", self.affine)] if not value}
-
-    def __repr__(self):
-        flags = "".join(f", {name}=False" for name in self.flags())
-        if self.is_dagger or not flags:
-            return super().__repr__()
-        return super().__repr__()[:-1] + flags + ")"
 
     def setoid(self):
         """
@@ -460,7 +453,7 @@ monoidal.Ty(monoidal.Wire('x')), is_deterministic=False)
 
 
 @Diagram.slot
-class Function(Box):
+class Function(Structural, Box):
     """
     A function between finite sets read backwards as plumbing: output ``i``
     is a copy of input ``func[i]``, i.e. ``cod[i] == dom[func[i]]``. An input
@@ -517,16 +510,6 @@ class Function(Box):
         self.func = finset.Function(list(func), Nat(len(dom)), Nat(len(func)))
         cod = dom[:0].tensor(*(dom[i] for i in self.func))
         Box.__init__(self, f"Function({list(self.func)})", dom, cod)
-
-    def __getnewargs__(self):
-        """
-        The arguments of :meth:`__new__`, which a pickle reads.
-
-        >>> x, y = map(Ty, "xy")
-        >>> f = Function(x @ y, [1, 0, 0])
-        >>> assert Function(*f.__getnewargs__()) == f
-        """
-        return self.dom, list(self.func)
 
     @property
     def is_identity(self) -> bool:
@@ -706,7 +689,15 @@ class Copy(Function):
 
     @property
     def premises(self) -> dict:
-        """ The atom copied and the number of its copies, see :attr:`rule`. """
+        """
+        The atom copied and the number of its copies, see :attr:`rule`.
+
+        Example
+        -------
+        >>> copy = Copy(Ty('x'), 3)
+        >>> assert copy.premises == {"x": Ty('x'), "n": 3}
+        >>> assert copy.rule(**copy.premises) == copy
+        """
         return {"x": self.dom, "n": len(self.cod)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):

@@ -531,6 +531,11 @@ def export(module_name: str) -> None:
 
     Parameters:
         module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import symmetric
+    >>> assert vars(symmetric)["Swap"] is symmetric.Diagram.Swap
     """
     from discopy.testable import slots
     module = sys.modules[module_name]
@@ -1426,20 +1431,6 @@ class BinaryBoxConstructor:
                               f"({state['left']}, {state['right']})"
             )
         super().__setstate__(state)
-
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({repr(self.left)}, {repr(self.right)})"
-
-    def to_tree(self) -> dict:
-        """ Serialise a binary box constructor. """
-        left, right = self.left.to_tree(), self.right.to_tree()
-        return dict(factory=factory_name(type(self)), left=left, right=right)
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> BinaryBoxConstructor:
-        """ Decode a serialised binary box constructor. """
-        return cls(*map(from_tree, (tree['left'], tree['right'])))
 
 
 @lru_cache(maxsize=1024)

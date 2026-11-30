@@ -235,7 +235,7 @@ from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph
 from discopy.cat import factory
 from discopy.python import finset
-from discopy.utils import export, AxiomError, factory_name, from_tree
+from discopy.utils import export, AxiomError, factory_name
 from discopy.optyx.core import diagram, control, path, zw
 from discopy.optyx.utils.misc import hashable
 from discopy.optyx.sampling import Interferometer, Unravelling
@@ -445,7 +445,14 @@ class Diagram(frobenius.Diagram):
 
     @classmethod
     def Cap(cls, left: Ty, right: Ty) -> Spider:
-        """ The cap of a channel type, the dagger of its cup. """
+        """
+        The cap of a channel type, the dagger of its cup.
+
+        Example
+        -------
+        >>> cup = Diagram.Cup(qmode, qmode)
+        >>> assert Diagram.Cap(qmode, qmode) == cup.dagger()
+        """
         left.assert_isadjoint(right)
         return cls.Spider(0, 2, left)
 
@@ -1688,6 +1695,9 @@ class Channel(Diagram, frobenius.Box):
     Channel initialised by its Kraus map.
     """
 
+    serialised_attrs = (
+        "name", "kraus", "dom", "cod", "env", "is_dagger", "time_step")
+
     def __init__(
             self,
             name,
@@ -1728,11 +1738,6 @@ class Channel(Diagram, frobenius.Box):
         """
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
-
-    def __repr__(self):
-        env = "" if not self.env else f", env={self.env!r}"
-        return f"{factory_name(type(self))}({self.name!r}, {self.kraus!r}, "\
-            f"{self.dom!r}, {self.cod!r}{env})"
 
     def double(self):
         """
@@ -1871,6 +1876,7 @@ class Spider(frobenius.Spider, Channel):
     """
     Spider as a channel.
     """
+
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
                  **params):
         super().__init__(
@@ -1922,6 +1928,9 @@ class CQMap(Diagram, frobenius.Box):
     Channel initialised by its Density matrix.
     """
 
+    serialised_attrs = (
+        "name", "density_matrix", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, name, density_matrix, dom, cod):
         assert isinstance(density_matrix, diagram.Diagram)
         assert density_matrix.dom == dom.double()
@@ -1946,10 +1955,6 @@ class CQMap(Diagram, frobenius.Box):
         """
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.name!r}, "\
-            f"{self.density_matrix!r}, {self.dom!r}, {self.cod!r})"
 
     @property
     def free_symbols(self):
@@ -2128,18 +2133,12 @@ class Measure(Channel):
     """
     draw_as_measures = True
 
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, dom):
         cod = Ty(*[Ob.classical[ob.name] for ob in dom.inside])
         kraus = diagram.Id(dom.single())
         super().__init__(name="Measure", kraus=kraus, dom=dom, cod=cod)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.dom!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of its domain, the one argument it is built from. """
-        return cls(from_tree(tree['dom']))
 
     def inflate(self, d):
         r""" A specific choice of inflation for the Measure channel.
@@ -2163,6 +2162,9 @@ class Encode(Channel):
     """
     draw_as_measures = True
 
+    serialised_attrs = (
+        "dom", "internal_states", "cod", "is_dagger", "time_step")
+
     def __init__(self,
                  dom,
                  internal_states: tuple[list[int]] = None):
@@ -2179,31 +2181,6 @@ class Encode(Channel):
 
         super().__init__(name="Encode", kraus=kraus, dom=dom, cod=cod)
         self.internal_states = internal_states
-
-    def __repr__(self):
-        states = "" if self.internal_states is None else \
-            f", internal_states={self.internal_states!r}"
-        return f"{factory_name(type(self))}({self.dom!r}{states})"
-
-    def to_tree(self) -> dict:
-        """
-        The tree of a box, with the internal states of its modes if any.
-
-        >>> from discopy.utils import dumps, loads
-        >>> box = Encode(mode @ bit, internal_states=([1, 0], ))
-        >>> assert loads(dumps(box)) == box
-        """
-        tree = super().to_tree()
-        if self.internal_states is not None:
-            tree['internal_states'] = [
-                list(state) for state in self.internal_states]
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
-        return cls(from_tree(tree['dom']), None if states is None
-                   else tuple(map(list, states)))
 
     def inflate(self, d):
         r"""
@@ -2247,18 +2224,12 @@ class Discard(Channel):
     """
     draw_as_discards = True
 
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, dom):
         env = dom.single()
         kraus = diagram.Id(dom.single())
         super().__init__("Discard", kraus, dom=dom, cod=Ty(), env=env)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.dom!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of its domain, the one argument it is built from. """
-        return cls(from_tree(tree['dom']))
 
     def inflate(self, d):
         """
@@ -2310,6 +2281,7 @@ class Observable(CQMap):
     >>> assert np.isclose(bunched.expectation(hom), (
     ...     hom >> photonic.Select(2, 0)).double().to_tensor().eval().array)
     """
+
     def __init__(self, operator: Diagram = None, function=None,
                  dom: Ty = None, name: str = None):
         if (operator is None) == (function is None):
@@ -2358,6 +2330,11 @@ class Feedforward(Diagram, frobenius.Feedforward):
     """
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
+
+    Example
+    -------
+    >>> assert Diagram.Feedforward is Feedforward
+    >>> assert issubclass(Feedforward, frobenius.Feedforward)
     """
 
 

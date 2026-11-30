@@ -107,12 +107,27 @@ class Diagram(tensor.Diagram[complex]):
 
     @staticmethod
     def Cup(left, right):
+        """
+        The cup of a ZX diagram, a :class:`Z` spider.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Diagram.Cup(x, x) == Z(2, 0)
+        """
         del left, right
         return Z(2, 0)
 
     @staticmethod
     def Cap(left, right):
-        """ The cap of a ZX diagram, the dagger of its cup. """
+        """
+        The cap of a ZX diagram, the dagger of its cup.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Diagram.Cap(x, x) == Z(0, 2) == Diagram.Cup(x, x).dagger()
+        """
         del left, right
         return Z(0, 2)
 
@@ -371,11 +386,6 @@ class Box(tensor.Box[complex], Diagram):
     def dagger(self):
         return self if self.is_dagger is None else super().dagger()
 
-    def __repr__(self):
-        if self.is_dagger is None:
-            return super().__repr__()[:-1] + ", is_dagger=None)"
-        return super().__repr__()
-
 
 @Diagram.extend
 class Elementwise(  # ty: ignore[inconsistent-mro]
@@ -570,10 +580,6 @@ class Scalar(Box):
 
     def __str__(self):
         return f"scalar({format_number(self.data, exact=True)})"
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({format_number(self.data, exact=True)})"
 
     def dagger(self):
         return Scalar(self.data.conjugate())
@@ -919,12 +925,24 @@ class Hypergraph(hypergraph.Hypergraph):
         The cup :code:`Z(2, 0)` as a box rather than a spider, for
         :meth:`to_diagram` to trace a wire it cuts open: as a spider,
         :meth:`from_box` would wire the cut back as it was.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Hypergraph.Cup(x, x).to_diagram() == Z(2, 0)
         """
         return super().from_box(Diagram.Cup(left, right))
 
     @classmethod
     def Cap(cls, left, right) -> hypergraph.Hypergraph:
-        """ The cap :code:`Z(0, 2)` as a box, see :meth:`Cup`. """
+        """
+        The cap :code:`Z(0, 2)` as a box, see :meth:`Cup`.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Hypergraph.Cap(x, x).to_diagram() == Z(0, 2)
+        """
         return super().from_box(Diagram.Cap(left, right))
 
     # pylint: disable=too-many-arguments,too-many-positional-arguments

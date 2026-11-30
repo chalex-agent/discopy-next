@@ -630,10 +630,6 @@ class Cospan(Box):
         return self.ar.from_cospan(
             other @ self.apex, cospan.left, cospan.right)
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.apex!r}, "\
-            f"{self.legs.left}, {self.legs.right})"
-
     def __str__(self):
         return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 
@@ -767,12 +763,27 @@ class Spider(Box):
 
     @property
     def rule(self) -> Rule | None:
-        """ The spider of the category, but for a spider with a phase. """
+        """
+        The spider of the category, but for a spider with a phase.
+
+        Example
+        -------
+        >>> spider = Spider(2, 1, Ty('x'))
+        >>> assert spider.rule(**spider.premises) == spider
+        >>> assert Spider(2, 1, Ty('x'), data=.5).rule is None
+        """
         return None if self.phase is not None else self.factory.spider
 
     @property
     def premises(self) -> dict:
-        """ The type of the spider and the number of its legs. """
+        """
+        The type of the spider and the number of its legs.
+
+        Example
+        -------
+        >>> spider = Spider(2, 1, Ty('x'))
+        >>> assert spider.premises == {"x": Ty('x'), "m": 2, "n": 1}
+        """
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
     serialised_attrs = ()

@@ -546,20 +546,32 @@ class Eval(Diagram.Box):
                 args[0] << args[1] if args[2] else args[1] >> args[0],
                 left=args[2]))
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.x!r}, left={self.left!r})"
-
     def dagger(self) -> Coeval:
         return self.Coeval(self.x, self.left)
 
     @property
     def rule(self) -> Rule:
-        """ The evaluation on the left or on the right, as :attr:`left`. """
+        """
+        The evaluation on the left or on the right, as :attr:`left`.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Eval(x << y).rule == Diagram.ev_left
+        >>> assert Eval(y >> x, left=False).rule == Diagram.ev_right
+        """
         return getattr(self.factory, "ev_left" if self.left else "ev_right")
 
     @property
     def premises(self) -> dict[str, Ty]:
-        """ The base and the exponent of the evaluated type. """
+        """
+        The base and the exponent of the evaluated type.
+
+        Example
+        -------
+        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> assert ev.rule(**ev.premises) == ev
+        """
         return {"base": self.x.base, "exponent": self.x.exponent}
 
     @property
@@ -588,7 +600,6 @@ class Coeval(Diagram.Box):
     serialised_attrs = ("x", "left")
     drawing_name = "lambda"
 
-    __repr__ = Eval.__repr__
     strategy = classmethod(Eval.strategy.__func__)
 
     def __init__(self, x: Exp, left=None):
@@ -641,10 +652,6 @@ class Curry(Diagram.Box):
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
         Diagram.Box.__init__(self, name, dom, cod, args=(arg, ),
                              drawing_name="$\\Lambda$")
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.arg!r}, " \
-            f"n={self.n}, left={self.left!r})"
 
     def __str__(self):
         return self.name
@@ -1045,11 +1052,6 @@ class Constant(TermBase):
     def map(self, functor, context):
         return functor.ar_map[self]
 
-    def __repr__(self):
-        data = "" if self.data is None else f", data={self.data!r}"
-        return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{data})"
-
     def __str__(self):
         return f"{self.cod!s}({self.name!r})"
 
@@ -1086,8 +1088,6 @@ class Variable(TermBase):
 
     alpha_eq_under = cat.Variable.alpha_eq_under
     fresh = classmethod(cat.Variable.fresh.__func__)
-
-    __repr__ = Constant.__repr__
 
 
 @Ty.slot
@@ -1142,11 +1142,6 @@ class Application(TermBase):
         return functor.cod.ob.Application(
             functor.map_term(self.function, context),
             functor.map_term(self.argument, context), self.left)
-
-    def __repr__(self):
-        func, arg = repr(self.function), repr(self.argument)
-        left = ", left=True" if self.left else ""
-        return factory_name(type(self)) + f"({func}, {arg}{left})"
 
     @classmethod
     def from_tree(cls, tree: dict) -> Application:
@@ -1229,11 +1224,6 @@ class Abstraction(TermBase):
         context[self.var] = variable
         return functor.cod.ob.Abstraction(
             variable, functor.map_term(self.body, context), self.left)
-
-    def __repr__(self):
-        var, body = repr(self.var), repr(self.body)
-        left = ", left=True" if self.left else ""
-        return factory_name(type(self)) + f"({var}, {body}{left})"
 
     def setoid(self):
         """

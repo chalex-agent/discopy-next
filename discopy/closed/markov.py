@@ -92,7 +92,7 @@ from discopy import closed, monoidal, markov, cmap, hypergraph, messages
 from discopy.abc import (
     ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
 from discopy.testable import Serialisable
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.drawing import Drawing
 from discopy.utils import (
     export,
@@ -402,20 +402,16 @@ class Box(markov.Box, closed.symmetric.Box, Diagram):
 
 @Diagram.extend
 class Curry(  # ty: ignore[inconsistent-mro]
-        closed.symmetric.Curry, Box):
+        Structural, closed.symmetric.Curry, Box):
     "The currying of a closed Markov diagram, linear when its argument is."
 
     @property
     def is_linear(self):
         return self.arg.is_linear
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads. """
-        return self.arg, self.n, self.left
-
 
 @Diagram.slot
-class Pack(Box):
+class Pack(Structural, Box):
     """
     The canonical isomorphism from the tensor of the factors of a
     :class:`Product` type to the product itself.
@@ -437,20 +433,12 @@ class Pack(Box):
         dom = self.ob().tensor(*cod.factors)
         super().__init__(f"Pack({cod})", dom, cod)
 
-    def __getnewargs__(self):
-        """ The product type, which a pickle reads. """
-        return (getattr(self, self.side), )
-
     def dagger(self):
         return self.ar.Unpack(*self.__getnewargs__())
 
-    def __repr__(self):
-        product, = self.__getnewargs__()
-        return factory_name(type(self)) + f"({product!r})"
-
 
 @Diagram.slot
-class Unpack(Box):
+class Unpack(Structural, Box):
     """
     The canonical isomorphism from a :class:`Product` type to the tensor of
     its factors, i.e. the dagger of :class:`Pack`.
@@ -474,8 +462,6 @@ class Unpack(Box):
 
     def dagger(self):
         return self.ar.Pack(*self.__getnewargs__())
-
-    __getnewargs__, __repr__ = Pack.__getnewargs__, Pack.__repr__
 
 
 @Diagram.extend
@@ -1080,10 +1066,6 @@ class Tuple(Compound):
         return type(self)(*[
             functor.map_term(term, context) for term in self.terms])
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({', '.join(map(repr, self.terms))})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
@@ -1156,9 +1138,6 @@ class Projection(Compound):
 
     def map(self, functor, context):
         return type(self)(functor.map_term(self.arg, context), self.index)
-
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
 
     @property
     def constants(self):
@@ -1296,10 +1275,6 @@ class Let(Compound):
             variables.append(context[var])
         return type(self)(expression, tuple(variables),
                           functor.map_term(self.body, context))
-
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.expression!r}, "\
-            + f"{self.variables!r}, {self.body!r})"
 
     @property
     def constants(self):

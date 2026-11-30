@@ -38,7 +38,7 @@ from typing import ClassVar
 from discopy import rigid, frobenius, messages
 from discopy.testable import no_strategy
 from discopy.cat import factory
-from discopy.utils import export, AxiomError, deprecated_alias, factory_name
+from discopy.utils import export, AxiomError, deprecated_alias
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
@@ -234,15 +234,6 @@ class Word(thue.Word, Box):
         Box.__init__(self, name, dom, cod, **params)
 
     dagger = Box.dagger
-
-    def __repr__(self):
-        extra = f", dom={repr(self.dom)}" if self.dom else ""
-        extra += ", is_dagger=True" if self.is_dagger else ""
-        extra += f", z={self.z}" if self.z != 0 else ""
-        extra += "" if self.data is None else f", data={self.data!r}"
-        extra += "".join(f", {name}=False" for name in self.flags())
-        return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{extra})"
 
 
 class Functor(frobenius.Functor):

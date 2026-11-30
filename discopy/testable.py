@@ -1140,6 +1140,16 @@ class Legacy:
 
     Parameters:
         name : The name of the slot it reads.
+
+    Example
+    -------
+    >>> import warnings
+    >>> from discopy import symmetric
+    >>> assert isinstance(vars(symmetric.Diagram)["swap_factory"], Legacy)
+    >>> with warnings.catch_warnings(record=True) as caught:
+    ...     warnings.simplefilter("always")
+    ...     assert symmetric.Diagram.swap_factory is symmetric.Swap
+    >>> assert caught[0].category is DeprecationWarning
     """
     def __init__(self, name: str):
         self.name = name
@@ -1631,6 +1641,12 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         :class:`Generator` concluding it, e.g.
         ``@Diagram.slot(BraidedCategory.braiding)`` above ``class Braid``,
         which defines the ``premises`` of its boxes.
+
+        Example
+        -------
+        >>> from discopy import braided, symmetric
+        >>> assert isinstance(vars(braided.Diagram)["Braid"], Generator)
+        >>> assert issubclass(symmetric.Diagram.Braid, braided.Braid)
         """
         if isinstance(root, Rule):
             return lambda klass: cls.declare(Generator(klass, rule=root))
@@ -1638,7 +1654,15 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
 
     @classmethod
     def declare[S: type](cls, slot: Slot[..., S]) -> S:
-        """ Bind a :class:`Slot` to ``cls`` under the name of its class. """
+        """
+        Bind a :class:`Slot` to ``cls`` under the name of its class.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> slot = vars(symmetric.Diagram)["Swap"]
+        >>> assert slot.category is symmetric.Diagram and slot.name == "Swap"
+        """
         slot.__set_name__(cls, slot.function.__name__)
         setattr(cls, slot.function.__name__, slot)
         return slot.function
@@ -1655,6 +1679,16 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
 
         Raises:
             TypeError : When the slot was already built at that level.
+
+        Example
+        -------
+        >>> from discopy import symmetric, compact
+        >>> assert issubclass(compact.Swap, symmetric.Swap)
+        >>> try:
+        ...     compact.Diagram.extend(compact.Swap)
+        ... except TypeError as error:
+        ...     print(error)
+        compact.Diagram.Swap was built before compact.Swap extends it.
         """
         slot = slots(cls)[extension.__name__]
         level = getattr(cls, "factory", cls)

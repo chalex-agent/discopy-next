@@ -271,6 +271,12 @@ class Network(markov.Diagram, comarkov.Diagram):
         """
         The spiders of a network are its copies and merges, with one leg in
         or one leg out: there is no Frobenius law between the two.
+
+        Example
+        -------
+        >>> x = Dims(4)
+        >>> assert Network.Spider(1, 2, x) == Network.Copy(x, 2)
+        >>> assert Network.Spider(2, 1, x) == Network.Merge(x, 2)
         """
         if phase is not None or 1 not in (n_legs_in, n_legs_out):
             raise ValueError(messages.NO_SUCH_SPIDER.format(
