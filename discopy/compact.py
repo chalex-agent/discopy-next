@@ -32,6 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
+    Wait
     Sum
     Functor
     DualRail
@@ -244,7 +245,7 @@ CMap = cmap.CMap[Diagram]
 
 Id = Diagram.id
 
-Feedback, Feedforward, Trace = feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.swap_factory = Swap
 Diagram.functor_factory = Functor

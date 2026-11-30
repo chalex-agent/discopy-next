@@ -27,6 +27,7 @@ Summary
     Feedback
     Feedforward
     Trace
+    Wait
     Head
     Tail
     FollowedBy
@@ -659,7 +660,7 @@ class Hypergraph(hypergraph.Hypergraph):
             self.offsets, self.phases)
 
 
-Feedback, Feedforward, Trace = feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.swap_factory = Swap

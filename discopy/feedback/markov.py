@@ -23,6 +23,7 @@ Summary
     Feedback
     Feedforward
     Trace
+    Wait
     Sum
     Functor
 
@@ -140,7 +141,7 @@ class Functor(markov.Functor, symmetric.Functor):
     dom = cod = Diagram
 
 
-Feedback, Feedforward, Trace = feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.copy_factory = Copy

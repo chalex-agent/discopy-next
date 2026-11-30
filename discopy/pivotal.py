@@ -23,6 +23,7 @@ Summary
     Feedback
     Feedforward
     Trace
+    Wait
     Sum
     Equation
     Functor
@@ -403,7 +404,7 @@ class Functor(rigid.Functor, planar.Functor):
     dom = cod = Diagram
 
 
-Feedback, Feedforward, Trace = feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap

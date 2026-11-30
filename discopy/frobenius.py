@@ -32,6 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
+    Wait
     Functor
     Equation
 
@@ -1001,7 +1002,7 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Feedback, Feedforward, Trace = feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 for name in ("map_agreement", "term_factory"):
     setattr(Diagram, name, vars(markov.Diagram)[name])
 Diagram.box_factory = Box
