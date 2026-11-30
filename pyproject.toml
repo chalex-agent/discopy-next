@@ -208,7 +208,10 @@ exclude = ["discopy/version.py", "docs/_build/"]
 ignore_decorators = ["@axiom"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "B", "PLE", "PLW", "RUF"]
+select = [
+    "E4", "E7", "E9", "F", "B", "PLE", "PLW", "RUF",
+    "ARG", "C4", "PERF", "PIE", "SIM", "UP",
+]
 # The first four are flake8's; the rest are rules `main` breaks today, each
 # removed from this list by the pull request that fixes its last instance.
 ignore = [
@@ -216,6 +219,11 @@ ignore = [
     "E741",
     "E743",
     "F811",
+    "ARG001",
+    "ARG002",
+    "ARG003",
+    "ARG004",
+    "ARG005",
     "B006",
     "B007",
     "B008",
@@ -224,6 +232,13 @@ ignore = [
     "B028",
     "B904",
     "B905",
+    "C400",
+    "C401",
+    "C408",
+    "C414",
+    "C419",
+    "PERF401",
+    "PERF402",
     "PLW0406",
     "PLW0642",
     "PLW1641",
@@ -239,6 +254,19 @@ ignore = [
     "RUF017",
     "RUF021",
     "RUF100",
+    "SIM102",
+    "SIM103",
+    "SIM105",
+    "SIM108",
+    "SIM118",
+    "SIM210",
+    "UP006",
+    "UP007",
+    "UP009",
+    "UP028",
+    "UP035",
+    "UP037",
+    "UP047",
 ]
 
 [tool.ruff.lint.per-file-ignores]
