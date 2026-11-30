@@ -8,8 +8,9 @@ from pytest import importorskip, raises
 from discopy.neural import propagation
 from discopy.neural.network import Dim, Dims, Trace
 from discopy.neural.propagation import (
-    belief, diameter, eccentricities, exclusive, marginals, radius, reply,
-    sum_product)
+    LOG, MAX_PLUS, MIN_PLUS, REAL, belief, diameter, eccentricities,
+    exclusive, marginals, radius, reply, sum_product, transform)
+from discopy.neural.wiring import Span, edges, triplets
 
 
 def random_tree(rng, n_factors=5, max_arity=3):
@@ -159,3 +160,67 @@ def test_sum_product_wants_two_states():
     for states in (1, 0):
         with raises(ValueError, match=f"at least two states, got {states}"):
             sum_product(((0, 1), ), states)
+
+
+def test_reply_over_the_log_semiring_is_sum_product():
+    rng = np.random.default_rng(1)
+    for arity, states in ((1, 3), (2, 2), (3, 3), (4, 2)):
+        tensor = rng.uniform(.1, 2., (5, ) + arity * (states, ))
+        messages = [rng.normal(size=(5, states)) for _ in range(arity)]
+        for sent, generic in zip(reply(tensor, *messages), reply(
+                np.log(tensor), *messages, semiring=LOG)):
+            expected = generic - LOG.plus(generic, (1, ))[:, None]
+            assert np.allclose(sent, expected)
+
+
+def floyd_warshall(weights):
+    distance = [list(row) for row in weights]
+    n = len(distance)
+    for i in range(n):
+        for j in range(n):
+            for k in range(n):
+                distance[j][k] = min(distance[j][k],
+                                     distance[j][i] + distance[i][k])
+    return distance
+
+
+def test_transform_over_min_plus_is_shortest_paths():
+    rng = np.random.default_rng(2)
+    for n in (1, 2, 5, 8):
+        weights = np.where(rng.random((n, n)) < .4, rng.uniform(
+            0, 9, (n, n)), np.inf)
+        np.fill_diagonal(weights, 0)
+        distance = weights[..., None]
+        paths = Span(3, ((1, 0), (0, 2)), (1, 2))
+        for _ in range(max(1, n.bit_length())):
+            distance = transform(paths, MIN_PLUS, distance, distance)
+        assert np.allclose(distance[..., 0], floyd_warshall(weights))
+
+
+def test_transform_lays_arguments_along_their_axes():
+    rng = np.random.default_rng(3)
+    b, n, w = 2, 4, 3
+    graph, node = rng.normal(size=(b, w)), rng.normal(size=(3, b, n, w))
+    edge = rng.normal(size=(3, b, n, n, w))
+    mask = rng.random((b, n, n)) < .7
+    mask[:, 0] = True
+    expected = (graph[:, None, None] + node[0][:, :, None] + node[1][:, None]
+                + edge[0]).max(1, initial=-np.inf, where=mask[..., None])
+    assert np.allclose(transform(edges(), MAX_PLUS, graph, node[0], node[1],
+                                 edge[0], mask=mask), expected)
+    expected = (graph[:, None, None, None] + node[0][:, :, None, None]
+                + node[1][:, None, :, None] + node[2][:, None, None]
+                + edge[0][:, :, :, None] + edge[1][:, :, None]
+                + edge[2][:, None]).max(1)
+    arguments = (graph, *node, *edge)
+    assert np.allclose(transform(triplets(), MAX_PLUS, *arguments), expected)
+    assert np.allclose(transform(triplets(), REAL, *arguments), np.einsum(
+        "bw,biw,bjw,bkw,bijw,bikw,bjkw->bjkw", *arguments))
+    unsummed = Span(3, triplets().arguments, (0, 1, 2))
+    assert np.allclose(transform(unsummed, MAX_PLUS, *arguments).max(1),
+                       expected)
+    torch = importorskip("torch")
+    tensors = list(map(torch.tensor, arguments))
+    assert np.allclose(transform(triplets(), MAX_PLUS, *tensors).numpy(),
+                       expected)
+    assert transform(unsummed, MAX_PLUS, *tensors).shape == (b, n, n, n, w)

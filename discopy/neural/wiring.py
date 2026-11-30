@@ -13,6 +13,10 @@ route messages along it is a table of indices:
 * :func:`routing` is its incidence graph, a port per membership, flattened
   into the two gathers that take node beliefs onto factor ports and factor
   replies back onto node ports, padded where the degrees differ;
+* :class:`Span` is a polynomial span on the powers of the nodes, the
+  messages along every edge (:func:`edges`) or every triplet of nodes
+  (:func:`triplets`) of a complete graph, which
+  :func:`~discopy.neural.propagation.transform` sums over a semiring;
 * :func:`from_map` reads a factor table back out of the closed map that
   :func:`~discopy.neural.signature.from_incidence` or
   :func:`~discopy.neural.signature.from_relation` draws, so a wiring drawn
@@ -34,6 +38,7 @@ Summary
     :toctree:
 
     Routing
+    Span
     Block
 
 .. admonition:: Functions
@@ -47,6 +52,8 @@ Summary
         memberships
         primal
         routing
+        edges
+        triplets
         from_map
         chains
         unravel
@@ -323,6 +330,121 @@ def from_map(cmap: CMap, node_name: str = NODE
                 f"box {index} is wired to a box that is not a node")
         table.append(tuple(nodes[other] for other in others))
     return tuple(table)
+
+
+class Span(NamedTuple):
+    """
+    A polynomial span ``W <- X -> Y -> Z`` on the powers of a set ``V`` of
+    nodes, the shape of a round of message passing in *Graph Neural Networks
+    are Dynamic Programmers* :cite:p:`DudzikVelickovic22`: data on ``W`` is
+    pulled back to the arguments ``X``, each message on ``Y`` folds its
+    arguments with ``⊗`` and each output on ``Z`` sums its messages with
+    ``⊕``, see :func:`~discopy.neural.propagation.transform`.
+
+    The inputs ``W = 1 + V + V ** 2 + ...`` hold one datum per point of each
+    power of ``V``, the graph, its nodes, its edges. The messages ``Y`` are
+    the points of ``V ** arity``. A message has one argument per entry of
+    :attr:`arguments`, the axes of the message it reads at: the argument
+    ``axes`` reads the input of rank ``len(axes)`` at the point the message
+    has along ``axes``, so ``X`` is ``len(arguments)`` copies of ``Y`` and
+    ``p : X -> Y`` forgets the copy. The output map ``o : Y -> Z`` projects a
+    message onto the axes :attr:`keep`, so ``Z`` is ``V ** len(keep)`` and
+    ``⊕`` runs over the other axes.
+
+    An edge, a pair of nodes, may hold a node twice, and the order of its
+    nodes matters: a factor of :func:`routing` holds distinct nodes in
+    increasing order, so it cannot be one.
+
+    Parameters:
+        arity : The power of ``V`` the messages live on.
+        arguments : The axes of a message each of its arguments reads at.
+        keep : The axes the output map keeps, increasing.
+
+    Example
+    -------
+    The messages along the edges of a complete graph, each from its sender,
+    its receiver, itself and the graph, summed at the receiver:
+
+    >>> span = edges()
+    >>> span
+    Span(arity=2, arguments=((), (0,), (1,), (0, 1)), keep=(1,))
+    >>> inputs, outputs = span.tables(2)
+    >>> inputs
+    ((0, 0, 0, 0), (0, 0, 1, 1), (0, 1, 0, 1), (0, 1, 2, 3))
+    >>> outputs
+    (0, 1, 0, 1)
+    """
+    arity: int
+    arguments: tuple[tuple[int, ...], ...]
+    keep: tuple[int, ...]
+
+    @property
+    def ranks(self) -> tuple[int, ...]:
+        """ The rank of the input each argument reads. """
+        return tuple(map(len, self.arguments))
+
+    def tables(self, n: int) -> tuple[tuple[tuple[int, ...], ...],
+                                      tuple[int, ...]]:
+        """
+        The maps ``i`` and ``o`` on ``n`` nodes as tables, every point of a
+        power of ``V`` numbered row-major: for each argument, the point of
+        its input under each message, and the output of each message.
+
+        Parameters:
+            n : The number of nodes.
+
+        Raises:
+            ValueError : If an axis is not one of the message's, or
+                         :attr:`keep` is not increasing and distinct.
+
+        Example
+        -------
+        >>> triplets().tables(2)[1]
+        (0, 1, 2, 3, 0, 1, 2, 3)
+        """
+        axes = sum(self.arguments, self.keep)
+        if any(not 0 <= axis < self.arity for axis in axes):
+            raise ValueError(f"an axis is not one of {self.arity}")
+        if list(self.keep) != sorted(set(self.keep)):
+            raise ValueError(f"keep is not increasing: {self.keep}")
+        points = list(itertools.product(range(n), repeat=self.arity))
+
+        def ravel(point, along):
+            return sum(point[axis] * n ** (len(along) - 1 - k)
+                       for k, axis in enumerate(along))
+        return (tuple(tuple(ravel(point, along) for point in points)
+                      for along in self.arguments),
+                tuple(ravel(point, self.keep) for point in points))
+
+
+def edges() -> Span:
+    """
+    The span of a message passing network on a complete graph, Diagram (7)
+    of :cite:t:`DudzikVelickovic22`: a message on every edge, from the
+    graph, the sender, the receiver and the edge, summed at the receiver.
+
+    Example
+    -------
+    >>> edges().ranks
+    (0, 1, 1, 2)
+    """
+    return Span(2, ((), (0, ), (1, ), (0, 1)), (1, ))
+
+
+def triplets() -> Span:
+    """
+    The span of the edge messages that respect the polynomial span, Diagram
+    (9) of :cite:t:`DudzikVelickovic22`: a message on every triplet of
+    nodes, from the graph, its three nodes and its three edges, summed over
+    the first node at the edge of the other two.
+
+    Example
+    -------
+    >>> triplets().ranks
+    (0, 1, 1, 1, 2, 2, 2)
+    """
+    return Span(3, ((), (0, ), (1, ), (2, ), (0, 1), (0, 2), (1, 2)),
+                (1, 2))
 
 
 def chains(group) -> tuple[tuple[int, ...], ...]:
