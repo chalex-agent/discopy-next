@@ -50,7 +50,7 @@ import inspect
 import json
 import sys
 from fractions import Fraction
-from functools import lru_cache, reduce, wraps
+from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
 from operator import or_
 from pathlib import Path
@@ -209,7 +209,7 @@ def get_origin(typ):
         return typ
 
 
-@lru_cache(maxsize=None)
+@cache
 def keywords(function: Callable) -> frozenset[str] | None:
     """
     The names a function takes by keyword, ``None`` when it takes any, i.e.
@@ -1476,7 +1476,7 @@ def assert_istraceable(arg, n=1, left=False):
             messages.NOT_TRACEABLE.format(traced_dom, traced_cod))
 
 
-class classproperty(object):
+class classproperty:
     """ Adapted from https://stackoverflow.com/a/5192374/18783670 """
     def __init__(self, f):
         self.f = f

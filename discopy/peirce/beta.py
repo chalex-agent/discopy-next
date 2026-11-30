@@ -356,7 +356,7 @@ class Model(alpha.Model, Testable):
         def relations(n):
             relation = st.lists(st.booleans(), min_size=n * n, max_size=n * n)
             return st.fixed_dictionaries(
-                {name: relation for name in "abcd"}).map(
+                dict.fromkeys("abcd", relation)).map(
                     lambda ar: cls(ob={'x': n}, ar=ar))
         return st.sampled_from(sizes).flatmap(relations)
 

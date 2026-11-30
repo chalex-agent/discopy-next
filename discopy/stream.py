@@ -107,7 +107,6 @@ See :mod:`~discopy.feedback` for the other axioms for feedback categories.
 """
 from __future__ import annotations
 
-from typing import Optional
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -754,7 +753,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         return type(self)(now, dom, cod, mem, _later=lambda: later.later)
 
     @classmethod
-    def id(cls, x: Optional[Ty] = None) -> Stream:
+    def id(cls, x: Ty | None = None) -> Stream:
         """
         Construct a stream of identity arrows.
 

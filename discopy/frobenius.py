@@ -867,7 +867,7 @@ class Spider(Box):
     @classmethod
     def from_tree(cls, tree: dict) -> Spider:
         return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase', None),
+                   from_tree(tree['typ']), tree.get('phase'),
                    is_dagger=tree.get('is_dagger', False))
 
     def rotate(self, left=False):

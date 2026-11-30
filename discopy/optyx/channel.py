@@ -2198,7 +2198,7 @@ class Encode(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        states = tree.get('internal_states', None)
+        states = tree.get('internal_states')
         return cls(from_tree(tree['dom']), None if states is None
                    else tuple(map(list, states)))
 
