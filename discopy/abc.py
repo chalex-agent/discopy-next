@@ -33,6 +33,9 @@ Summary
     Monoid
     Groupoid
     Group
+    CMonCategory
+    Rig
+    Ring
     Nat
     MonoidalCategory
     DaggerMonoidalCategory
@@ -411,6 +414,113 @@ class Group[C1: Group](
     A group is a monoid whose elements are invertible, i.e. a groupoid with
     a single object :obj:`None`, which every element goes from and to.
     """
+
+
+class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
+    """
+    A `CMon-enriched category
+    <https://ncatlab.org/nlab/show/CMon-enriched+category>`_ is a category
+    whose homs are commutative monoids, with the sum ``+`` of parallel
+    arrows and the :meth:`zero` between any two objects as unit, such that
+    composition is bilinear: it distributes over sums on either side and
+    the zero absorbs it.
+
+    Example
+    -------
+    >>> from discopy.matrix import Matrix
+    >>> f, g = Matrix([0, 1, 1, 0], 2, 2), Matrix([1, 0, 0, 1], 2, 2)
+    >>> assert f + g == g + f == Matrix([1, 1, 1, 1], 2, 2)
+    >>> assert sum([f, g]) == f + g and f + Matrix.zero(2, 2) == f
+    """
+    @abstractmethod
+    def __add__(self, other: C1) -> C1:
+        """ The sum of two parallel arrows. """
+
+    def __radd__(self, other):
+        """ The sum starting from ``0``, as the builtin :func:`sum` does. """
+        return self if other == 0 else NotImplemented
+
+    @classmethod
+    @abstractmethod
+    def zero(cls, dom: C0, cod: C0) -> C1:
+        """ The zero arrow, the unit of the sum, from ``dom`` to ``cod``. """
+
+    @axiom
+    def sum_associativity[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B], h: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ The sum of arrows is associative. """
+        return cls.equation_factory((f + g) + h, f + (g + h))
+
+    @axiom
+    def sum_commutativity[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ The sum of arrows is commutative. """
+        return cls.equation_factory(f + g, g + f)
+
+    @axiom
+    def sum_unitality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ The zero is a unit for the sum, on either side. """
+        zero = cls.zero(f.dom, f.cod)
+        return cls.equation_factory(zero + f, f, f + zero)
+
+    @axiom
+    def bilinearity[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, B, C], g: Hom[C1, B, C], h: Hom[C1, A, B],
+            k: Hom[C1, C, D]
+    ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, B, D]]]:
+        """ Composition distributes over the sum, on either side. """
+        return cls.equation_factory(
+            (h.then(f + g), (f + g).then(k)),
+            (h.then(f) + h.then(g), f.then(k) + g.then(k)))
+
+    @axiom
+    def zero_absorption[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, A, C]]]:
+        """ Composing with a zero gives the zero, on either side. """
+        return cls.equation_factory(
+            (cls.zero(f.dom, f.cod).then(g), f.then(cls.zero(g.dom, g.cod))),
+            (cls.zero(f.dom, g.cod), cls.zero(f.dom, g.cod)))
+
+
+class Rig[C1: Rig](
+        CMonCategory[type(None), C1],  # ty: ignore[invalid-type-form]
+        Monoid[C1]):
+    """
+    A `rig <https://ncatlab.org/nlab/show/rig>`_, a ring without negatives,
+    is a monoid whose elements also have a commutative sum over which the
+    product distributes: a :class:`CMonCategory` with a single object, as a
+    :class:`Group` is a :class:`Groupoid` with one. Its product is its
+    composition, and :meth:`~CMonCategory.zero` ignores its two objects.
+
+    Its zero and one are the ``zero()`` and ``id()`` of the class, and its
+    laws are those of a CMon-category: :meth:`~CMonCategory.bilinearity` is
+    distributivity, :meth:`~CMonCategory.zero_absorption` the zero absorbing
+    the product. Rigs of scalars are in :mod:`~discopy.scalar`.
+    """
+
+
+class Ring[C1: Ring](Rig[C1]):
+    """
+    A `ring <https://ncatlab.org/nlab/show/ring>`_ is a :class:`Rig` whose
+    elements have negatives, their inverses for the sum.
+    """
+    @abstractmethod
+    def __neg__(self) -> C1:
+        """ The negative of an element, its inverse for the sum. """
+
+    def __sub__(self, other):
+        return self + -other
+
+    @axiom
+    def negation[A: Obj[NoneType], B: Obj[NoneType]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ An element plus its negative is the zero, on either side. """
+        return cls.equation_factory(
+            f + -f, cls.zero(f.dom, f.cod), -f + f)
 
 
 @dataclass

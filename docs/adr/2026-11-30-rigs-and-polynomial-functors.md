@@ -29,8 +29,10 @@ strongest implemented algebraic structures for each scalar type". The plan is
 ## Decision
 
 - `abc` gains `CMonCategory`, whose homs are commutative monoids under the existing `+` and
-  `zero`, and `AbCategory`, which adds `-`. `Rig` and `Ring` are their one-object cases, as
-  `Group` is the one-object `Groupoid`: `Rig(CMonCategory, Monoid)` and `Ring(Rig, AbCategory)`.
+  `zero`. `Rig` is its one-object case, as `Group` is the one-object `Groupoid`:
+  `Rig(CMonCategory, Monoid)`, and `Ring(Rig)` adds negatives. There is no Ab-enriched class
+  of many objects: the name reads as an abelian category, and no category here needs
+  negatives yet (toumix, 2026-11-30).
 - A rig category is two monoidal categories on the same objects and arrows, each defined on a
   single product, as every category of the hierarchy is, and combined afterwards:
 
@@ -59,7 +61,7 @@ strongest implemented algebraic structures for each scalar type". The plan is
   and the Laplaza conditions that a strategy can draw.
 - There is no `RingCategory`: the term has no standard definition (toumix, 2026-11-30), and its
   only examples, Mat(R) and `Tensor`, are rig categories whose additive view is a biproduct and
-  whose homs are abelian, i.e. a `RigCategory` that is also an `AbCategory`. A rig category
+  whose homs are abelian groups. A rig category
   whose additive view has a copy and a merge states `sum_biproduct`: the `+` of two arrows is
   the copy of ⊕, then their ⊕, then the merge of ⊕.
 - `+` stays the sum of arrows, the CMon-enrichment, and nothing else: ⊕ is never written `+`.
