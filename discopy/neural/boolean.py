@@ -66,20 +66,35 @@ from discopy.utils import tuplify, untuplify
 
 
 def xor_vjp(left, right, gradient):
-    """ The reverse derivative of XOR: the gradient goes to both inputs. """
+    """
+    The reverse derivative of XOR: the gradient goes to both inputs.
+
+    >>> xor_vjp(True, False, True)
+    (True, True)
+    """
     del left, right
     return gradient, gradient
 
 
 def conj_vjp(left, right, gradient):
-    """ The reverse derivative of AND: each input gets the gradient where
-    the other is true. """
+    """
+    The reverse derivative of AND: each input gets the gradient where the
+    other is true.
+
+    >>> conj_vjp(True, False, True)
+    (False, True)
+    """
     return right & gradient, left & gradient
 
 
 def parity_vjp(tensor, gradient):
-    """ The reverse derivative of :func:`parity`: the gradient goes to every
-    bit. """
+    """
+    The reverse derivative of :func:`parity`: the gradient goes to every bit.
+
+    >>> import numpy as np
+    >>> parity_vjp(np.zeros(3, dtype=bool), np.array([True]))
+    array([ True,  True,  True])
+    """
     return namespace(tensor).broadcast_to(gradient, tensor.shape)
 
 
@@ -109,7 +124,14 @@ def conj(x: Dims) -> Box:
 
 
 def parity_module(tensor):
-    """ The XOR of the bits on the last axis, kept as an axis of one. """
+    """
+    The XOR of the bits on the last axis, kept as an axis of one.
+
+    >>> import numpy as np
+    >>> parity_module(np.array([[True, True], [True, False]]))
+    array([[False],
+           [ True]])
+    """
     return namespace(tensor).sum(tensor, -1)[..., None] % 2 == 1
 
 
@@ -129,8 +151,14 @@ def parity(n: int) -> Box:
 
 
 def basis_module(tensor):
-    """ The one-hot vector of the number whose bits, least significant
-    first, are on the last axis. """
+    """
+    The one-hot vector of the number whose bits, least significant first,
+    are on the last axis.
+
+    >>> import numpy as np
+    >>> basis_module(np.array([True, True]))
+    array([False, False, False,  True])
+    """
     xp, width = namespace(tensor), tensor.shape[-1]
     index = xp.sum(tensor * 2 ** xp.arange(width), -1)
     return xp.arange(2 ** width) == index[..., None]
