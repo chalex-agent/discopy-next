@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-A feedforward network as a PyTorch module.
+A feedforward network as a PyTorch module, and an equation between networks
+as a loss.
 
 Summary
 -------
@@ -12,6 +13,7 @@ Summary
     :toctree:
 
     Module
+    Law
 
 Example
 -------
@@ -49,8 +51,9 @@ from __future__ import annotations
 
 import torch
 
-from discopy import para
+from discopy import cat, para
 from discopy.neural.network import Network
+from discopy.utils import tuplify
 
 
 class Module(torch.nn.Module):
@@ -104,3 +107,88 @@ class Module(torch.nn.Module):
 
     def forward(self, *tensors: torch.Tensor):
         return self.function(*tensors, *self.weights)
+
+
+class Law(torch.nn.Module):
+    """
+    An equation between networks as a loss: the mean distance from the
+    outputs of its first term to those of each other term on the same
+    inputs, zero on a batch exactly when the equation holds on it. This is
+    the path equivalence loss of *Learning Functors using Gradient Descent*
+    (arXiv:2009.06837): a functor from a category presented by generators
+    and equations into networks is learned by penalising each equation.
+
+    Parameters:
+        equation : An equation whose terms are networks with the same
+            domain and codomain, or arrows that ``functor`` sends to such.
+        functor : The functor sending the terms to networks, e.g. an
+            architecture of a presented category, the identity if omitted.
+        distance : The distance between two output tensors, averaged over
+            the legs and the other terms, mean absolute error by default.
+
+    Example
+    -------
+    CycleGAN is the free category on ``G : A -> B`` and ``F : B -> A``
+    with ``G >> F = id(A)`` and ``F >> G = id(B)``. Sending ``G`` and ``F``
+    to linear layers, the laws hold when the two are inverse:
+
+    >>> from discopy import cat
+    >>> from discopy.neural.network import Box, Dims
+    >>> A, B = cat.Ob('A'), cat.Ob('B')
+    >>> G, F = cat.Box('G', A, B), cat.Box('F', B, A)
+    >>> g, f = torch.nn.Linear(2, 2), torch.nn.Linear(2, 2)
+    >>> x = Dims(2)
+    >>> H = cat.Functor(
+    ...     ob_map={A: x, B: x},
+    ...     ar_map={G: Box('G', x, x, module=g), F: Box('F', x, x, module=f)},
+    ...     cod=Network)
+    >>> law = Law(cat.Equation(G >> F, cat.Id(A)), H)
+    >>> sorted(name for name, _ in law.named_parameters())
+    ['terms.0.boxes.0.bias', 'terms.0.boxes.0.weight', \
+'terms.0.boxes.1.bias', 'terms.0.boxes.1.weight']
+    >>> with torch.no_grad():
+    ...     f.weight.copy_(torch.linalg.inv(g.weight))
+    ...     f.bias.copy_(-f.weight @ g.bias)  # doctest: +ELLIPSIS
+    Parameter...
+    >>> assert law(torch.randn(5, 2)) < 1e-5
+
+    Terms that do not share their domain and codomain are no equation:
+
+    >>> Law(cat.Equation(Box('h', x, Dims(3)), Network.id(x)))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected terms with one domain and codomain, got \
+Dims(Dim(2)) -> Dims(Dim(3)), Dims(Dim(2)) -> Dims(Dim(2)).
+
+    Nor is one term, nor terms with no outputs to compare:
+
+    >>> Law(cat.Equation(Network.id(x)))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected two terms or more with a codomain, got 1 to \
+Dims(Dim(2)).
+    """
+    def __init__(self, equation: cat.Equation, functor=None,
+                 distance=torch.nn.functional.l1_loss):
+        super().__init__()
+        terms = [term if functor is None else functor(term)
+                 for term in equation.terms]
+        if len(terms) < 2 or not terms[0].cod:
+            raise ValueError(
+                "Expected two terms or more with a codomain, got "
+                f"{len(terms)} to {terms[0].cod if terms else None}.")
+        if any((term.dom, term.cod) != (terms[0].dom, terms[0].cod)
+               for term in terms):
+            raise ValueError(
+                "Expected terms with one domain and codomain, got "
+                + ", ".join(f"{term.dom} -> {term.cod}" for term in terms)
+                + ".")
+        self.terms = torch.nn.ModuleList(map(Module, terms))
+        self.distance = distance
+
+    def forward(self, *tensors: torch.Tensor) -> torch.Tensor:
+        first, *others = (tuplify(term(*tensors)) for term in self.terms)
+        return torch.stack([
+            self.distance(output, expected)
+            for outputs in others
+            for output, expected in zip(outputs, first)]).mean()
