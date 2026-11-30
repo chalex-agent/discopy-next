@@ -58,6 +58,7 @@ Summary
 
         tape
         autodiff
+        add
         zeros
         namespace
 
@@ -86,7 +87,7 @@ from __future__ import annotations
 import importlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
+from functools import partial, reduce
 from typing import Self
 
 from discopy import (
@@ -760,19 +761,30 @@ class Lens(lens.Symmetric, MarkovCategory):
     def copy(cls, x: lens.Ty, n: int = 2) -> Lens:
         """
         The copy of a pair ``n`` times: ``forward`` copies the tensors onto
-        the tape too, ``backward`` sums the ``n`` gradients of each, zero
-        when there is none.
+        the tape too, ``backward`` sums the ``n`` gradients of each with
+        :func:`add`, zero when there is none: over booleans that is the sum
+        of :math:`\\mathbb{Z}_2`, i.e. XOR.
 
         Parameters:
             x : The pair of types to copy.
             n : The number of copies.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> bits = Lens.ob((np.ndarray, ), (np.ndarray, ))
+        >>> one = np.array([True, False])
+        >>> Lens.copy(bits, 3).put(one, one, one, ~one)
+        array([False,  True])
+        >>> Lens.discard(bits).put(one)
+        array([False, False])
         """
         width = len(x.positive)
 
         def backward(*tensors):
             inputs, gradients = tensors[:width], tensors[width:]
             return untuplify(tuple(
-                sum(gradients[i::width], 0 * tensor)
+                reduce(add, gradients[i::width], add(tensor, tensor, -1))
                 for i, tensor in enumerate(inputs)))
 
         return cls(x, x ** n, cls.category.copy(x.positive, n + 1),
@@ -785,7 +797,10 @@ class Lens(lens.Symmetric, MarkovCategory):
         Gradient descent at a learning ``rate``, the lens into a pair ``x``
         of weights and gradients from the pair of the weights and their
         new values: ``get`` is the identity, ``put`` subtracts ``rate``
-        times its gradient from each weight :cite:p:`CruttwellEtAl22`.
+        times its gradient from each weight :cite:p:`CruttwellEtAl22`, by
+        :func:`add`. Over booleans, where minus is plus, a step at rate
+        ``True`` adds the gradient by XOR: that is reverse derivative ascent
+        :cite:p:`WilsonZanasi21`.
 
         Parameters:
             x : The pair of the types of the weights and of their gradients.
@@ -796,12 +811,17 @@ class Lens(lens.Symmetric, MarkovCategory):
         >>> x = Lens.ob((float, ), (float, ))
         >>> assert Lens.descent(x, rate=.5).get(3.) == 3.
         >>> assert Lens.descent(x, rate=.5).put(3., 2.) == 2.
+        >>> import numpy as np
+        >>> bits = Lens.ob((np.ndarray, ), (np.ndarray, ))
+        >>> Lens.descent(bits, rate=True).put(
+        ...     np.array([True, True]), np.array([True, False]))
+        array([False,  True])
         """
         weights = x.positive
 
         def put(*tensors):
             return untuplify(tuple(
-                weight - rate * gradient for weight, gradient in zip(
+                add(weight, rate * gradient, -1) for weight, gradient in zip(
                     tensors[:len(weights)], tensors[len(weights):])))
 
         return cls(cls.ob(weights, weights), x, cls.category.copy(weights),
@@ -1007,6 +1027,33 @@ def namespace(like):
         return importlib.import_module(
             "torch" if framework == "torch" else "jax.numpy")
     return importlib.import_module("numpy")
+
+
+def add(tensor, other, sign: int = 1):
+    """
+    The sum of a ``tensor`` and ``sign`` times an ``other``, as gradients
+    are summed: over booleans it is the sum of :math:`\\mathbb{Z}_2`, i.e.
+    XOR, where minus is plus.
+
+    Parameters:
+        tensor : The tensor to add to.
+        other : The tensor to add, of the same type.
+        sign : One to add, minus one to subtract.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> add(np.array([1, 2]), np.array([3, 3]), -1)
+    array([-2, -1])
+    >>> add(np.array([True, True]), np.array([True, False]), -1)
+    array([False,  True])
+    >>> add(True, True * True, -1), add(True, 2 * True, -1)
+    (False, True)
+    """
+    if str(getattr(tensor, "dtype", type(tensor).__name__)) in (
+            "bool", "torch.bool"):
+        return tensor ^ (other % 2 != 0)
+    return tensor + other if sign == 1 else tensor - other
 
 
 def autodiff(module, inputs: tuple, gradients: tuple) -> tuple:
