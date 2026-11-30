@@ -1,5 +1,9 @@
-`generator_strategy(dom=..., cod=..., name=...)` draws the generator of a given name between
-given objects wherever terms are derived from generators: a box of a free category
-(`Box.strategy` takes `name`), its image in `Hypergraph[C]` and `CMap[C]`, and any matrix of
-`Matrix`, which has no name, so that a sampler outside discopy can make the leaves of the terms
-it derives with one call per class.
+The constructors of object expressions in `discopy.testable` are rules: `Constructor`
+subclasses `Rule`, and each constructor is the formation rule of the class of objects whose
+structure it is. The objects of a category are the morphisms of a coloured monoid, whose `cut`
+is the `Tensor` and whose `ax` the `Unit`; `abc.ColouredMonoid` adds `form_repeat`,
+`ResiduatedMonoid` `form_over` and `form_under`, `Pregroup` `form_l` and `form_r`, and the new
+`abc.DelayMonoid` and `abc.BangMonoid`, the objects of feedback and linear categories,
+`form_delay` and `form_bang`. `Testable.constructors` lists them, so that objects are derived
+from rules as morphisms are. `feedback.Ty` is a `DelayMonoid`, `linear.monoidal.Ty` a
+`BangMonoid` and `closed.monoidal.Ty` a `ResiduatedMonoid`.

@@ -148,7 +148,19 @@ class Eval(  # ty: ignore[inconsistent-mro]
     """ The evaluation of an exponential type, with a time step. """
     serialised_attrs = closed.symmetric.Eval.serialised_attrs\
         + ("time_step", )
-    __str__ = balanced.Eval.__str__
+
+    def __str__(self):
+        """
+        The name of the evaluation with its side, then its delay.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> print(Eval(y >> x, left=False).delay())
+        Eval(y >> x, left=False).d
+        >>> print(Coeval(y >> x, left=False).delay())
+        Coeval(y >> x, left=False).d
+        """
+        return closed.symmetric.Eval.__str__(self.reset())\
+            + feedback.str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -157,6 +169,7 @@ class Coeval(  # ty: ignore[inconsistent-mro]
     """ The coevaluation of an exponential type, with a time step. """
     serialised_attrs = closed.symmetric.Coeval.serialised_attrs\
         + ("time_step", )
+    __str__ = Eval.__str__
 
 
 @Diagram.extend

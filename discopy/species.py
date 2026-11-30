@@ -411,20 +411,20 @@ class System(dict[str, Species]):
         """
         values, unfolded = self.value(weights), 0
 
-        def draw(term):
+        def unfold(term):
             nonlocal unfolded
             if isinstance(term, Atom):
                 return term.name
             if isinstance(term, Ref):
                 unfolded += 1
-                return draw(self[term.name])
+                return unfold(self[term.name])
             if isinstance(term, Product):
-                return tuple(draw(t) for t in term.terms)
+                return tuple(unfold(t) for t in term.terms)
             shares = [self.evaluate(t, weights, values)
                       if unfolded < cap or not t.refs else 0.
                       for t in term.terms]
-            return draw(term.terms[choose(shares)])
-        return draw(Ref(name))
+            return unfold(term.terms[choose(shares)])
+        return unfold(Ref(name))
 
     def strategy(self, name: str, weights: Mapping[str, float],
                  cap: int = CAP) -> st.SearchStrategy[Any]:
@@ -438,7 +438,7 @@ class System(dict[str, Species]):
         """
         from hypothesis import strategies as st
 
-        def choose(draw):
+        def choose(pick):
             def choice(shares):
                 sums = list(accumulate(shares))
                 bounds, low, high = [x / sums[-1] for x in sums], 0., 1.
@@ -447,14 +447,14 @@ class System(dict[str, Species]):
                     if cell == bisect_left(bounds, high):
                         return cell
                     middle = (low + high) / 2
-                    if draw(st.booleans()):
+                    if pick(st.booleans()):
                         low = middle
                     else:
                         high = middle
             return choice
 
-        return st.composite(lambda draw: self.sample(
-            name, weights, choose(draw), cap))()
+        return st.composite(lambda pick: self.sample(
+            name, weights, choose(pick), cap))()
 
 
 def trees(arities: Mapping[str, int], leaves: float, nodes: float,
