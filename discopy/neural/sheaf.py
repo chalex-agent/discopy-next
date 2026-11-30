@@ -564,7 +564,8 @@ class SheafDiffusion(nn.Module):
             maps = self.restrictions[layer](features, inc)
             weights = self.weights[layer](features, inc) if self.weights \
                 else None
-            jitter = torch.empty(self.d, device=x.device).uniform_(
+            jitter = torch.empty(
+                self.d, dtype=x.dtype, device=x.device).uniform_(
                 -1e-3, 1e-3) \
                 if self.kind == "general" and training else None
             node, edge = blocks(self.kind, maps, inc, weights, self.low,
