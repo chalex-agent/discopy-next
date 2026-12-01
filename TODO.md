@@ -41,3 +41,4 @@
 - [ ] linear/symmetric.py: export Variable, Constant, Application
 - [ ] closed/monoidal.py: Eval into a codomain with ev but no closed level
 - [ ] test/quantum/gates.py: docstring of the fallback test
+- [ ] cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
