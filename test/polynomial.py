@@ -49,3 +49,18 @@ def test_substitute_is_term():
         tree.substitute(node, leaf)
     with raises(ValueError):
         Datatype.list(A, S).term(chain(-1))
+
+
+@given(polynomials)
+def test_repr_is_transparent(f):
+    from discopy import monoidal
+    assert eval(repr(f), dict(
+        Polynomial=Polynomial, Monomial=Monomial, monoidal=monoidal)) == f
+
+
+def test_what_is_refused():
+    X, S = Polynomial.variable(), Ty('S')
+    with raises(ValueError, match="exponent"):
+        X ** -1
+    with raises(ValueError, match="carrier"):
+        Datatype(Polynomial.constant(S) | X, S, "Zero", "Succ")

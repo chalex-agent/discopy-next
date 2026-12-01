@@ -151,7 +151,7 @@ class Polynomial:
         """
         The product of polynomials, also written ``@``: the products of a
         monomial of each in order, its coefficients first, its variables
-        last. With no polynomial it is the unit.
+        last. With no ``others`` it is ``self``.
         """
         return reduce(lambda f, g: type(self)(*(
             Monomial(m.coefficient @ n.coefficient, m.exponent + n.exponent)
@@ -160,6 +160,8 @@ class Polynomial:
     __matmul__ = tensor
 
     def __pow__(self, n: int) -> Polynomial:
+        if n < 0:
+            raise ValueError(f"Expected an exponent, got {n}.")
         return type(self).unit().tensor(*n * [self])
 
     def compose(self, other: Polynomial) -> Polynomial:
@@ -196,6 +198,9 @@ class Polynomial:
         """
         return tuple(m.at(x) for m in self.monomials)
 
+    def __repr__(self):
+        return f"Polynomial({', '.join(map(repr, self.monomials))})"
+
     def __str__(self):
         return " | ".join(map(str, self.monomials)) or "Polynomial()"
 
@@ -207,7 +212,8 @@ class Datatype:
 
     Parameters:
         polynomial : The polynomial.
-        carrier : The atomic type :math:`S` of the terms.
+        carrier : The atomic type :math:`S` of the terms, which no
+            coefficient may contain: a carrier wire is a hole.
         names : One distinct name for each monomial.
 
     Example
@@ -225,6 +231,10 @@ class Datatype:
         assert_isinstance(polynomial, Polynomial)
         if not carrier.is_atomic:
             raise ValueError(f"The carrier {carrier} is not atomic.")
+        if any(carrier.inside[0] in m.coefficient.inside
+               for m in polynomial.monomials):
+            raise ValueError(f"The carrier {carrier} is in a coefficient "
+                             f"of {polynomial}.")
         if len(names) != len(polynomial.monomials)\
                 or len(set(names)) < len(names):
             raise ValueError(f"Expected one distinct name per monomial of "
