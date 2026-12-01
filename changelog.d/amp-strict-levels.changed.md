@@ -7,4 +7,4 @@ two levels shared their types no longer loads. A functor sending a box that
 concludes a rule to a codomain without the level of the rule raises, unless
 its `ar_map` names that box. A user category that declares no `ob` takes types
 of its own level, and a closed type above biclosed takes no lambda term
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#838](https://github.com/rel-int/discopy-next/pull/838)).

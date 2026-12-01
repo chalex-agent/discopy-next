@@ -60,4 +60,4 @@ terms are unchanged.
 ## Status
 
 Accepted, 2026-12-01. Carried out by
-[amp/strict-levels](https://github.com/rel-int/discopy-next/tree/amp/strict-levels).
+[#838](https://github.com/rel-int/discopy-next/pull/838).
