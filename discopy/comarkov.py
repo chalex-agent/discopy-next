@@ -84,34 +84,6 @@ from discopy.utils import (
     factory_name)
 
 
-@factory
-class Ty(symmetric.Ty):
-    """
-    A comarkov type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a comarkov type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
 class Layer(symmetric.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
@@ -141,7 +113,6 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Merge: ClassVar[type["Merge"]]
     Noise: ClassVar[type["Noise"]]
     Cofunction: ClassVar[type["Cofunction"]]

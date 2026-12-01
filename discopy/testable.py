@@ -1433,7 +1433,13 @@ class Factory[**P, T](Declaration[P, T]):
         ``level`` and ``level`` itself, with the ``extension`` first, or the
         root when no base of ``level`` has the factory. A class that depends on
         no level, i.e. that is no morphism, has no parent and refers to no
-        category, e.g. :class:`~discopy.monoidal.Layer`, is that of the base.
+        category, e.g. :class:`~discopy.monoidal.Layer`, is that of the base,
+        but a level is built anew at each level, e.g. the type of a diagram
+        category, which knows the terms of its level.
+
+        >>> from discopy import braided, monoidal
+        >>> assert braided.Ty is not monoidal.Ty
+        >>> assert issubclass(braided.Ty, monoidal.Ty)
         """
         roots = list(dict.fromkeys(
             value for base in level.__bases__
@@ -1452,8 +1458,8 @@ class Factory[**P, T](Declaration[P, T]):
         if extension is None and not roots:
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
-                and not rebound and not issubclass(
-                    self.function, self.category):
+                and not rebound and not is_level(self.function)\
+                and not issubclass(self.function, self.category):
             return roots[0]
         name = (extension or self.function).__name__
         bases = tuple(dict.fromkeys((

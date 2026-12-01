@@ -125,20 +125,6 @@ from discopy.utils import export
 
 
 @factory
-class Ty(markov.Ty, symmetric.Ty):
-    """
-    A Markov dataflow type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
 class Diagram(markov.Diagram, symmetric.Diagram):
     """
     A Markov dataflow diagram is a Markov feedback diagram and a symmetric
@@ -151,7 +137,6 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     stream_factory = stream.Stream[MarkovDiagram]
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (

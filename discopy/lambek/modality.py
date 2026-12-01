@@ -70,23 +70,6 @@ from discopy.utils import export, get_origin
 
 
 @factory
-class Ty(bang.Ty, categorial.Ty):
-    """
-    A type of ``!L*``, a categorial type whose wires may be banged, called
-    on a Python function for the kappa abstraction of
-    :mod:`linear.monoidal <discopy.linear.monoidal>`.
-
-    Example
-    -------
-    >>> N, S = Ty('N'), Ty('S')
-    >>> likes = ((N.bang() >> S).bang() << N).bang()
-    >>> print(likes)
-    ((N.bang() >> S).bang() << N).bang()
-    >>> assert eval(str(likes)) == likes
-    """
-
-
-@factory
 class Diagram(bang.Diagram, categorial.Diagram):
     """
     A diagram of ``!L*``, i.e. both linear and biclosed.
@@ -96,7 +79,6 @@ class Diagram(bang.Diagram, categorial.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
 
 
 @Diagram.extend
@@ -147,6 +129,6 @@ class TermBase(bang.TermBase):
     arrow = Diagram
 
 
-Diagram.TermBase = Ty.TermBase = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
 export(__name__)

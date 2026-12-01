@@ -67,35 +67,6 @@ from discopy.linear.monoidal import BangOb  # noqa: F401
 from discopy.utils import export
 
 
-@factory
-class Ty(markov.Ty, swaps.Ty):
-    """
-    A Markov linear type: applied to a function, a term of
-    :mod:`~discopy.linear.symmetric`.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: f(a))
-    >>> assert isinstance(term, swaps.Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(markov.Nat, swaps.Nat, Ty):
-    """
-    A natural number ``n`` seen as a Markov linear type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat, Ty.TermBase = Nat, swaps.Ty.TermBase
-
-
 class Layer(markov.Layer, swaps.Layer):
     """ A Markov linear layer, with permutations as plumbing. """
 
@@ -112,12 +83,11 @@ class Diagram(markov.Diagram, swaps.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Layer = Layer
     TermBase = swaps.Diagram.TermBase
 
     @classmethod
-    def contraction(cls, x: Ty) -> Diagram:
+    def contraction(cls, x: markov.Ty) -> Diagram:
         """
         The contraction ``!x -> !x @ !x`` is the copy of ``!x``.
 
@@ -127,7 +97,7 @@ class Diagram(markov.Diagram, swaps.Diagram):
         return cls.copy(x.bang())
 
     @classmethod
-    def weakening(cls, x: Ty) -> Diagram:
+    def weakening(cls, x: markov.Ty) -> Diagram:
         """
         The weakening ``!x -> 1`` is the discard of ``!x``.
 
@@ -139,6 +109,7 @@ class Diagram(markov.Diagram, swaps.Diagram):
 
 Diagram.Function.register(Diagram.Permutation)
 
+Diagram.ob.TermBase = Diagram.TermBase
 Id = Diagram.id
 
 Bubble = Diagram.Box.from_args

@@ -57,36 +57,6 @@ from discopy.utils import export
 
 
 @factory
-class Ty(balanced.Ty, feedback.Ty):
-    """
-    A balanced feedback type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(balanced.Nat, feedback.Nat, Ty):
-    """
-    A natural number ``n`` seen as a balanced feedback type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
-@factory
 class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
     """
     A balanced feedback diagram is a balanced diagram and a feedback diagram.
@@ -96,7 +66,6 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Layer = Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
 

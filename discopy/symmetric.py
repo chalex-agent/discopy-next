@@ -137,34 +137,6 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-@factory
-class Ty(balanced.Ty):
-    """
-    A symmetric type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(balanced.Nat, Ty):
-    """
-    A natural number ``n`` seen as a symmetric type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
 class Layer(monoidal.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is a
@@ -321,7 +293,6 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
-    ob = Ty
     # A hypergraph is faithful from symmetric categories on.
     bifunctoriality = SymmetricCategory.bifunctoriality
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
@@ -421,7 +392,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     @classmethod
     def permutation(
             cls, xs: Sequence[int],
-            doms: Sequence[monoidal.Ty] | Nat | None = None) -> Diagram:
+            doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
+    ) -> Diagram:
         """
         The diagram that permutes the types in ``doms``, one block each: a
         native :class:`Permutation` of their wires when the category has
@@ -443,8 +415,9 @@ class Diagram(balanced.Diagram, SymmetricCategory):
 
         types = cls.ob.Nat(len(xs)) if doms is None else doms
         size = len(types)
-        nat = types if isinstance(types, Nat) else next(iter(types), None)
-        unit = type(nat)() if isinstance(nat, Nat)\
+        nat = types if isinstance(types, monoidal.Nat)\
+            else next(iter(types), None)
+        unit = type(nat)() if isinstance(nat, monoidal.Nat)\
             else cls.ob() if nat is None else nat.id(nat.dom)
         tensor = lambda tys: unit.tensor(*tys)
         dom = tensor(types)
@@ -453,7 +426,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         if xs.is_identity:
             return cls.id(dom)
         if cls.Permutation.ar is cls:
-            sizes = [1] * size if isinstance(types, Nat)\
+            sizes = [1] * size if isinstance(types, monoidal.Nat)\
                 else [len(typ) for typ in types]
             return cls.Permutation(dom, finset.Function.permutation(
                 xs, sizes).inside)
@@ -462,7 +435,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     @classmethod
     def swaps(
             cls, xs: Sequence[int],
-            doms: Sequence[monoidal.Ty] | Nat | None = None) -> Diagram:
+            doms: Sequence[monoidal.Ty] | monoidal.Nat | None = None
+    ) -> Diagram:
         """
         The composition of swaps that permutes the types in ``doms``, one
         block each, see :meth:`permutation`.
@@ -479,10 +453,11 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         >>> assert Equation(Diagram.swaps([1, 2, 0], [x, y, z]),
         ...                 Permutation(x @ y @ z, [1, 2, 0]))
         """
-        types = Nat(len(xs)) if doms is None else doms
+        types = cls.ob.Nat(len(xs)) if doms is None else doms
         size = len(types)
-        nat = types if isinstance(types, Nat) else next(iter(types), None)
-        unit = type(nat)() if isinstance(nat, Nat)\
+        nat = types if isinstance(types, monoidal.Nat)\
+            else next(iter(types), None)
+        unit = type(nat)() if isinstance(nat, monoidal.Nat)\
             else cls.ob() if nat is None else nat.id(nat.dom)
         tensor = lambda tys: unit.tensor(*tys)
         xs = finset.Permutation(xs, size)
@@ -739,7 +714,7 @@ class Permutation(Structural, Diagram.Box):
         >>> perm = Permutation(x @ y @ z, [1, 2, 0])
         >>> assert Equation(perm.to_swaps(), perm)
         """
-        doms = self.dom if isinstance(self.dom, Nat)\
+        doms = self.dom if isinstance(self.dom, monoidal.Nat)\
             else list(map(self.ob, self.dom.inside))
         return self.ar.swaps(self.perm, doms)
 
@@ -754,7 +729,8 @@ class Permutation(Structural, Diagram.Box):
         >>> assert perm.premises == {"xs": (1, 2, 0), "doms": (x, y, x)}
         >>> assert Equation(perm.rule(**perm.premises), perm)
         """
-        doms = (Nat(1), ) * len(self.dom) if isinstance(self.dom, Nat)\
+        doms = (self.ob.Nat(1), ) * len(self.dom)\
+            if isinstance(self.dom, monoidal.Nat)\
             else tuple(map(self.ob, self.dom.inside))
         return {"xs": tuple(self.perm), "doms": doms}
 
@@ -1046,7 +1022,7 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
             if isinstance(box, Permutation) else None
 
     @staticmethod
-    def wire(functor, wiring: list[int], dom: Ty):
+    def wire(functor, wiring: list[int], dom: monoidal.Ty):
         """
         The image under a functor of the wiring from a type to its wires
         at the given indices: that of their permutation in its domain, the
@@ -1171,7 +1147,7 @@ class Sampler(monoidal.Sampler):
         return bound[start:] + bound[:start]
 
 
-Diagram.TermBase = Ty.TermBase = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
 
 Bubble = Diagram.Box.from_args

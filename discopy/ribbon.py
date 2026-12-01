@@ -119,20 +119,6 @@ class Ty(pivotal.Ty, traced.Ty):
 
 
 @factory
-class Nat(pivotal.Nat, feedback.balanced.Nat, Ty):
-    """
-    A natural number ``n`` seen as a ribbon type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
-@factory
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """

@@ -64,36 +64,6 @@ from discopy.linear.monoidal import BangOb  # noqa: F401
 from discopy.utils import export
 
 
-@factory
-class Ty(planar.Ty, symmetric.Ty):
-    """
-    A symmetric linear type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: f(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a symmetric linear type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
 class Layer(symmetric.Layer):
     """ A symmetric linear layer, with permutations as plumbing. """
 
@@ -109,11 +79,12 @@ class Diagram(planar.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Layer = Layer
 
     @classmethod
-    def exchange(cls, x: Ty, y: Ty, is_dagger: bool = False) -> Diagram:
+    def exchange(
+            cls, x: symmetric.Ty, y: symmetric.Ty, is_dagger: bool = False
+    ) -> Diagram:
         """
         The exchange ``!x @ y -> y @ !x`` is the swap, and its dagger the
         swap back.
@@ -126,7 +97,7 @@ class Diagram(planar.Diagram, symmetric.Diagram):
         return cls.swap(y, x.bang()) if is_dagger else cls.swap(x.bang(), y)
 
     @classmethod
-    def crossing(cls, left: Ty, right: Ty) -> Diagram:
+    def crossing(cls, left: symmetric.Ty, right: symmetric.Ty) -> Diagram:
         """
         Any two wires cross by the swap, so that :meth:`wiring` permutes
         wires that are not banged too, and copies and discards only the
@@ -193,7 +164,7 @@ class Kappa(  # ty: ignore[inconsistent-mro]
 
 
 Id = Diagram.id
-Diagram.TermBase = Ty.TermBase = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
 Bubble = Diagram.Box.from_args
 

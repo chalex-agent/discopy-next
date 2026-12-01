@@ -90,34 +90,6 @@ class Wire(monoidal.Wire):
 
 
 @factory
-class Ty(monoidal.Ty):
-    """
-    A braided type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(monoidal.Nat, Ty):
-    """
-    A natural number ``n`` seen as a braided type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
-@factory
 class Diagram(monoidal.Diagram, BraidedCategory):
     """
     A braided diagram is a monoidal diagram with :class:`Braid` boxes.
@@ -127,7 +99,6 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     braid_naturality = BraidedCategory.braid_naturality.failing(
         messages.NO_BRAID_GROUP)
     braid_then_inverse = BraidedCategory.braid_then_inverse.failing(

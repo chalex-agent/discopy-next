@@ -84,7 +84,7 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    monoidal, markov, comarkov, compact, pivotal, feedback, cmap,
+    monoidal, markov, comarkov, compact, pivotal, cmap,
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
@@ -152,24 +152,6 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         inside (frobenius.Wire) : The objects inside the type.
     """
     Atom = Wire
-
-
-@factory
-class Nat(compact.Nat, feedback.markov.Nat, comarkov.Nat, Ty):
-    """
-    A ``Nat`` is a natural number ``n`` seen as a frobenius type with
-    unnamed objects.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-
-    l = r = property(lambda self: self)
-
-
-Ty.Nat = Nat
 
 
 @factory

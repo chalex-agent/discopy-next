@@ -358,6 +358,7 @@ class Ty(Pregroup, closed.monoidal.Ty):
         return self.ar(self.inside[0].unwind())
 
 
+@Ty.extend
 @factory
 class Nat(monoidal.Nat, Ty):
     """
@@ -383,9 +384,6 @@ class Nat(monoidal.Nat, Ty):
         >>> assert Nat(1).unwind() == Nat(1)
         """
         return self
-
-
-Ty.Nat = Nat
 
 
 class Layer(monoidal.Layer):

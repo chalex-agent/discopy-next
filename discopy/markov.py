@@ -112,34 +112,6 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-@factory
-class Ty(symmetric.Ty):
-    """
-    A markov type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a markov type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
 class Layer(symmetric.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
@@ -195,7 +167,6 @@ class Diagram(symmetric.Diagram, MarkovCategory):
 
     See :mod:`~discopy.feedback.markov` for the syntax of streams.
     """
-    ob = Ty
     Copy: ClassVar[type["Copy"]]
     Discard: ClassVar[type["Discard"]]
     Function: ClassVar[type["Function"]]
@@ -1074,7 +1045,7 @@ class Sampler(symmetric.Sampler):
             else bound[1:] if kind == 2 else bound
 
 
-Diagram.TermBase = Ty.TermBase = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
 
 Bubble = Box.from_args

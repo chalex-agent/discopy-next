@@ -129,23 +129,6 @@ class Ty(rigid.Ty, planar.Ty):
     Atom = Wire
 
 
-@factory
-class Nat(rigid.Nat, Ty):
-    """
-    A pivotal ``Nat`` is a natural number ``n``
-    seen as a pivotal type of length ``n``.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-    l = r = property(lambda self: self)
-
-
-Ty.Nat = Nat
-
-
 class Layer(rigid.Layer, feedback.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 

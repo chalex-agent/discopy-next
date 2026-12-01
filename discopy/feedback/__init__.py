@@ -369,23 +369,6 @@ class Ty(monoidal.Ty):
     d = Wire.d
 
 
-@factory
-class Nat(monoidal.Nat, Ty):
-    """
-    A feedback ``Nat`` is a natural number ``n`` seen as a feedback type of
-    length ``n``, i.e. the objects of a PRO below feedback. Its generator
-    has no time step, so it has no delay.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-
-
-Ty.Nat = Nat
-
-
 class Layer(monoidal.Layer):
     """ A feedback layer is a monoidal layer with a `delay` method. """
     def delay(self, n_steps=1):

@@ -60,34 +60,6 @@ from discopy.utils import export
 
 
 @factory
-class Ty(monoidal.Ty):
-    """
-    A spacial type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(monoidal.Nat, Ty):
-    """
-    A natural number ``n`` seen as a spacial type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.Nat = Nat
-
-
-@factory
 class Diagram(monoidal.Diagram, SpacialCategory):
     """
     A spacial diagram is a monoidal diagram whose scalars slide.
@@ -97,7 +69,6 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     scalar_sliding = SpacialCategory.scalar_sliding.failing(
         messages.FREE_SCALAR)
 
