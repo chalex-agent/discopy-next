@@ -3028,12 +3028,20 @@ class Functor(cat.Functor):
         >>> F = Functor({x: y}, {}, colour_map={red: blue})
         >>> z = Ty(Wire('z', red, red))
         >>> assert F(Box('f', x, z)) == Box('f', y, Ty(Wire('z', blue, blue)))
+
+        A natural number names no wire, so it is missing:
+
+        >>> Functor({}, {})(Nat(1))
+        Traceback (most recent call last):
+        ...
+        KeyError: monoidal.Nat(1)
         """
         if isinstance(generator, Box) or not isinstance(self.cod.ob, type)\
                 or not issubclass(self.cod.ob, Ty):
             return super().default(generator)
         wire, = generator.inside
-        if not isinstance(self.cod.ob.Box, type):
+        if not isinstance(wire, cat.Ob)\
+                or not isinstance(self.cod.ob.Box, type):
             raise KeyError(generator)
         return self.cod.ob(self.cod.ob.Box(
             wire.name, dom=self(wire.dom), cod=self(wire.cod)))
