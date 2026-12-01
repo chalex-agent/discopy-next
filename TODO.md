@@ -140,7 +140,7 @@
 > > 33. changelog.d/amp-generators.changed.md:11 [cubic-dev-ai[bot]] thread-root-id=4752375977
 > > [P3] Fix the verb and clarify the serialization claim: `serialised_attrs` names the constructor arguments, rather than “which its `serialised_attrs` name.”
 
-- [ ] Legacy names that were methods or plain attributes, not factories (threads 1 8 10 11 12 13 15 18 23 25 27 28): equation_factory, cup/cap/spider_factory, head/tail_factory, hypergraph_factory read and assign with a DeprecationWarning, as the changelog promises
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 10:14 Legacy names that were methods or plain attributes, not factories (threads 1 8 10 11 12 13 15 18 23 25 27 28): equation_factory, cup/cap/spider_factory, head/tail_factory, hypergraph_factory read and assign with a DeprecationWarning, as the changelog promises
 - [ ] linear.symmetric binds Ty.TermBase (4) and braided.Term comes back (29)
 - [ ] Functor: rule lookup on self.dom (6), Function boxes with no rule under markov (3); check bubbles keep their args (16)
 - [ ] optyx and quantum serialisation and atoms: And/Or time_step (7), channel Box serialised_attrs (20), BinaryMatrix copy (24), ZX spider and ControlledRotation atoms (21 31)
