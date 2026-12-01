@@ -1220,7 +1220,7 @@ class Equation(compact.Equation):
     >>> assert Equation(f + Sum((), x, y), f)
     """
     @staticmethod
-    def up_to(diagram: Diagram) -> Hypergraph | frozenset:
+    def up_to(diagram: Diagram) -> hypergraph.Hypergraph | frozenset:
         """
         The hypergraph of a diagram, the multiset of those of a sum.
 
@@ -1836,23 +1836,23 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
-        term = term.desugar()
-        if not isinstance(term, Exists):
+        binding = term.desugar()
+        if not isinstance(binding, Exists):
             return reject()
-        variable, *others = term.variables
-        steps = term.body.terms[::-1] if isinstance(term.body, Sequence)\
-            else (term.body, )
+        variable, *others = binding.variables
+        steps = binding.body.terms[::-1] if isinstance(binding.body, Sequence)\
+            else (binding.body, )
         values = [other for other in others if other.cod == variable.cod]
-        if not values and term.body.atoms().count(variable) == 1:
+        if not values and binding.body.atoms().count(variable) == 1:
             values = [Application(Box("t", Ty(), variable.cod))]
         if not values:
             return reject()
         middle = len(steps) // 2
         redex = cls.id().then(
             *steps[:middle], values[0], variable.dagger(), *steps[middle:])
-        reduct = term.body.substitute({variable: values[0]})
+        reduct = binding.body.substitute({variable: values[0]})
         return Equation(
-            Exists(term.variables, redex).eval(),
+            Exists(binding.variables, redex).eval(),
             (Exists(tuple(others), reduct) if others else reduct).eval())
 
     @axiom
@@ -1865,23 +1865,23 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
-        term = term.desugar()
-        if not isinstance(term, Exists):
+        binding = term.desugar()
+        if not isinstance(binding, Exists):
             return reject()
-        steps = term.body.terms[::-1] if isinstance(term.body, Sequence)\
-            else (term.body, )
+        steps = binding.body.terms[::-1] if isinstance(binding.body, Sequence)\
+            else (binding.body, )
         halves = (cls.id().then(*steps[:len(steps) // 2]),
                   cls.id().then(*steps[len(steps) // 2:]))
-        blocks = [tuple(variable for variable in term.variables
+        blocks = [tuple(variable for variable in binding.variables
                         if variable in half.freevars
                         and variable not in other.freevars)
                   for half, other in (halves, halves[::-1])]
-        shared = tuple(variable for variable in term.variables
+        shared = tuple(variable for variable in binding.variables
                        if not any(variable in block for block in blocks))
         first, second = (Exists(block, half) if block else half
                          for block, half in zip(blocks, halves))
         extruded = first.then(second)
-        return Equation(term.eval(), (
+        return Equation(binding.eval(), (
             Exists(shared, extruded) if shared else extruded).eval())
 
     @axiom
@@ -1892,11 +1892,11 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
-        term = term.desugar()
-        if not isinstance(term, Exists):
+        binding = term.desugar()
+        if not isinstance(binding, Exists):
             return reject()
-        return Equation(
-            term.eval(), Exists(term.variables[::-1], term.body).eval())
+        return Equation(binding.eval(), Exists(
+            binding.variables[::-1], binding.body).eval())
 
     @axiom
     def garbage(cls, term: Self) -> AbstractEquation:
@@ -2362,7 +2362,7 @@ class Exists(TermBase):
         self.dom, self.cod = self.boundary(self.typing)
 
     @property
-    def names(self) -> str:
+    def names(self) -> tuple[str, str]:
         """ The names of the variables and their type, as they print. """
         dom = self.tensor(*(variable.cod for variable in self.variables))
         dom = str(dom) if len(dom) == 1 else f"({dom})"
