@@ -21,7 +21,7 @@ types of the bases of that `Diagram`, in the same order: `feedback.symmetric.Dia
 `symmetric.Diagram` and a `feedback.balanced.Diagram`, so `feedback.symmetric.Ty` is a
 `symmetric.Ty` and a `feedback.balanced.Ty`. The types then form the lattice the diagrams form,
 and their method resolution order is consistent wherever that of the diagrams is. A module below
-the closed ones also has a `Nat`, built the same way. `Ty.term_factory` is the class of terms of
+the closed ones also has a `Nat`, built the same way. `Ty.TermBase` is the class of terms of
 the module, and a type applied to a function is a kappa of that class; a closed type applied to a
 function is a lambda abstraction.
 
