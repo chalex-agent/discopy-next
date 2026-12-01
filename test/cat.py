@@ -870,8 +870,6 @@ BROKEN = {
         "*.Layer": "a layer keeps its *inside as boxes_or_types",
     },
     "dagger": {
-        "{closed.monoidal,closed.markov,lambek.abstract}.Constant":
-        "a constant term has no stated dagger",
         "*.Curry": "a curry has no dagger",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
