@@ -94,4 +94,4 @@
 - [x] polynomial: negative powers rejected, carrier not in coefficients, tensor docstring, repr (threads 6, 7, 11, 16)
 - [x] abc: typed rules for the sum, the zero and the negative, ABC.lean regenerated (thread 8)
 - [x] scalar: strategy signature, staticmethod in the Max example (threads 14, 15)
-- [WIP] @T-8b7f6b9f-2026-12-01 17:36 lean.Term.__radd__: answer, nothing sums a Term (thread 12)
+- [x] lean.Term.__radd__: answer, nothing sums a Term (thread 12)
