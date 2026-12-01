@@ -107,18 +107,24 @@ def test_symmetric_and_markov_structure_of_the_bang():
     x, y = Ty('x'), Ty('y')
     f = Box('f', x, y)
     for module in (symmetric, markov):
-        g = module.Box('f', x, y)
+        X, Y = module.Ty('x'), module.Ty('y')
+        g = module.Box('f', X, Y)
+        assert type(X) is module.Ty is module.Diagram.ob and X != x
+        assert module.Box('f', x, y) == g and x @ Y == X @ Y
         F = Functor({x: x, y: y}, {f: g}, cod=module.Diagram)
-        assert F(Exchange(x, y)) == module.Swap(x.bang(), y)
-        assert F(Exchange(x, y, True)) == module.Swap(y, x.bang())
+        assert F(x) == X and F(x.bang()) == X.bang()
+        assert F(Exchange(x, y)) == module.Swap(X.bang(), Y)
+        assert F(Exchange(x, y, True)) == module.Swap(Y, X.bang())
         assert F(f.bang()) == g.bang()
-    F = Functor({x: x, y: y}, {f: markov.Box('f', x, y)}, cod=markov.Diagram)
-    assert F(Contraction(x)) == markov.Copy(x.bang())
-    assert F(Weakening(x)) == markov.Discard(x.bang())
-    assert F(Dereliction(x)) == markov.Dereliction(x)
-    assert isinstance(markov.Swap(x, y), markov.Function)
-    g = markov.Box('f', x, x)
-    assert x(lambda a: g(a)).eval() == g
+        assert type(X(lambda a: a)) is symmetric.Kappa
+    X, Y = markov.Ty('x'), markov.Ty('y')
+    F = Functor({x: X, y: Y}, {f: markov.Box('f', X, Y)}, cod=markov.Diagram)
+    assert F(Contraction(x)) == markov.Copy(X.bang())
+    assert F(Weakening(x)) == markov.Discard(X.bang())
+    assert F(Dereliction(x)) == markov.Dereliction(X)
+    assert isinstance(markov.Swap(X, Y), markov.Function)
+    g = markov.Box('f', X, X)
+    assert X(lambda a: g(a)).eval() == g
 
 
 def test_bang_is_drawn_with_an_exclamation_mark():

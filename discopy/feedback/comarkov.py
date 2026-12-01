@@ -12,6 +12,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -42,7 +44,37 @@ from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+    Wire)
+
+
+@factory
+class Ty(comarkov.Ty, symmetric.Ty):
+    """
+    A comarkov feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(comarkov.Nat, symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a comarkov feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 class Layer(comarkov.Layer, symmetric.Layer):

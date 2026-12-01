@@ -64,7 +64,7 @@ class Wire(planar.Wire, closed.symmetric.Wire):
 
 
 @factory
-class Ty(closed.symmetric.Ty, planar.Ty):
+class Ty(closed.symmetric.Ty, balanced.Ty, feedback.symmetric.Ty):
     """
     A symmetric closed feedback type is a symmetric closed type and a
     feedback type.
