@@ -163,7 +163,7 @@ from contextvars import ContextVar
 from copy import copy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from operator import index
 from types import NoneType
 from typing import (
@@ -691,9 +691,10 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         >>> from discopy import rigid
         >>> assert rigid.Ty.cast_ty(Ty('x')) == Ty('x') != rigid.Ty('x')
         """
+        if type(other) is cls or not isinstance(other, Ty):
+            return other
         level = cls.nat_factory if isinstance(other, Nat) else cls
-        if isinstance(other, Ty) and not isinstance(other, level)\
-                and issubclass(
+        if not isinstance(other, level) and issubclass(
                     other.generator_factory, level.generator_factory):
             return level(inside=other.inside, dom=other.dom, cod=other.cod)
         return other
@@ -709,13 +710,12 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         >>> x, y = Ty('x'), braided.Ty('y')
         >>> assert x @ y == braided.Ty('x', 'y') == y.cast_ty(x) @ y
         """
+        if all(type(other) is type(self) for other in others):
+            return cat.FreeCategory.then(self, *others)
         if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
-        types = (self, *others)
-        if any(type(other) is not type(self) for other in others):
-            level = highest(*dict.fromkeys(x.factory for x in types))
-            types = map(level.cast_ty, types)
-        return cat.FreeCategory.then(*types)
+        level = highest(*dict.fromkeys(x.factory for x in (self, *others)))
+        return cat.FreeCategory.then(*map(level.cast_ty, (self, *others)))
 
     then = tensor
 
@@ -1284,6 +1284,30 @@ class Layer(cat.Box, ColouredMonoid):
         return isinstance(value, Ty) or cls.is_plumbing_box(value)
 
     @classmethod
+    @cache
+    def level(cls, *kinds: type) -> type[Ty] | None:
+        """
+        The level that a layer with components of the given classes reads
+        its types at, see :meth:`Ty.cast_ty`: that of its boxes, and
+        ``None`` when its types are of that level already.
+
+        Parameters:
+            kinds : The classes of the components of a layer.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> assert Layer.level(Ty, symmetric.Box) is symmetric.Ty
+        >>> assert Layer.level(symmetric.Ty, symmetric.Box) is None
+        """
+        ob = next((x.ob for x in kinds if issubclass(x, Box)), cls.ob)
+        levels = (
+            ob.nat_factory if issubclass(x, Nat) else ob
+            for x in kinds if issubclass(x, Ty))
+        types = (x for x in kinds if issubclass(x, Ty))
+        return ob if not all(map(issubclass, types, levels)) else None
+
+    @classmethod
     def normalise(cls, inside):
         """
         The canonical word of boxes and non-empty plumbing: either we
@@ -1295,9 +1319,9 @@ class Layer(cat.Box, ColouredMonoid):
         shared their types.
         """
         result, inside = [], tuple(inside)
-        ob = next((x.ob for x in inside if isinstance(x, Box)), cls.ob)
+        ob = cls.level(*dict.fromkeys(map(type, inside)))
         for value in (
-                x for x in map(ob.cast_ty, inside)
+                x for x in (map(ob.cast_ty, inside) if ob else inside)
                 if not isinstance(x, Ty) or x):
             if not result or not cls.is_plumbing_component(value)\
                     or not cls.is_plumbing_component(result[-1]):
