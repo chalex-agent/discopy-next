@@ -4,11 +4,27 @@
 
 **DisCoPy is deterministic.** Even in their internal representation, data structures should not depend on sources of non-determinism (e.g. hashing).
 
-**DisCoPy is transparent.** `eval(repr(x)) == x` should always be true, up to elision and rounding when `x` holds an array, and `eval(str(x)) == x` should be true assuming the obvious variable naming convention e.g. `x, y = Ob("x"), Ob("y")` and `f = Box("f", x, y)`. This `str(x)` should be as close as possible to what a mathematician would write on the board.
+**DisCoPy is transparent.** `eval(repr(x)) == x` should always be true, up to elision and rounding when `x` holds an array, and `eval(str(x)) == x` should be true assuming the obvious variable naming convention below, e.g. `X, Y = map(Ob, "XY")` and `f = Box("f", X, Y)`. This `str(x)` should be as close as possible to what a mathematician would write on the board.
 
 **DisCoPy has no secrets.** We avoid using private or semiprivate attributes and let the user see the internals of each data structure. We expose the interface of every subprocedure as methods that can be tested and reused.
 
 **DisCoPy cares about naming.** Classes and methods should have short descriptive names, when possible the names correspond to well-known mathematical definitions.
+
+**DisCoPy names things as a mathematician would.** Each variable is named after its label, so that `eval(str(x)) == x` holds, and its case says what it is:
+
+- objects and types are upper case, the variable and its label alike: `X, Y = map(Ty, "XY")`, likewise `A, B = map(Ob, "AB")` in `cat` and the types of a grammar, `N, S = map(Ty, "NS")`
+- boxes, arrows and diagrams are lower case: `f = Box("f", X, Y)`
+- functors are `F, G`, categories `C, D` and natural transformations take Greek names spelled out in ASCII: `alpha`, `eta`, `epsilon`
+
+A label that is data rather than a placeholder keeps its case, e.g. `Ty("qubit")`, `Ty("bit")` or the word `"Alice"` of a sentence.
+
+**DisCoPy builds types with tensor.** A type of several objects is written `X @ Y`, not `Ty("X", "Y")`, and several types are declared with `X, Y = map(Ty, "XY")`: the constructor with several arguments does not generalise to 2-categories, where the objects of a type are themselves arrows. Code that already holds a list of objects still builds its type with `Ty(*objects)`.
+
+**DisCoPy is written in British English.** Prose, docstrings, comments and identifiers are spelled the British way: normalise, optimiser, colour, centre. A public name renamed for it keeps its old name as a deprecated alias. Names that come from another library keep that library's spelling, e.g. matplotlib's `color=` or pytest's `parametrize`.
+
+**DisCoPy uses double quotes.** Every string literal is double-quoted, in code, doctests, tests and docs alike, which ruff's `Q` rules check.
+
+**DisCoPy writes numpydoc.** Docstrings follow the [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html) format: a summary line, then sections such as `Parameters`, `Returns` and `Example`, each underlined with dashes, a parameter written `name : type` with its description indented below.
 
 **DisCoPy speaks for itself.** The code should be clear enough that it doesn't need comments, only documentation with links to mathematical definitions.
 

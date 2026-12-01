@@ -557,9 +557,9 @@ We use the following convention so that documentation images are generated and c
 ```
 Example
 -------
->>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
->>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
->>> (f0 @ f1).draw(doctest='docs/_static/monoidal/tensor-example.svg')
+>>> X, Y, Z, W = map(Ty, "XYZW")
+>>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+>>> (f0 @ f1).draw(doctest="docs/_static/monoidal/tensor-example.svg")
 
 .. image:: /_static/monoidal/tensor-example.svg
     :align: center
