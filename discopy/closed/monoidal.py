@@ -1035,8 +1035,23 @@ class Constant(TermBase):
     serialised_attrs = ("name", "cod", "*", "is_dagger", "data")
 
     def __init__(self, name: str, cod: Ty, **kwargs):
-        super().__init__(name, dom=self.ob.id(cod.dom), cod=cod, **kwargs)
+        kwargs.setdefault("dom", self.ob.id(cod.dom))
+        super().__init__(name, cod=cod, **kwargs)
         self.freevars = []
+
+    def fields(self, **changes) -> dict:
+        """
+        The fields of a constant, with its domain when it is a dagger, i.e.
+        an effect of its type, which its type alone does not give.
+
+        >>> c = Ty('x')('c')
+        >>> assert "dom" not in c.fields() and "dom" in c.dagger().fields()
+        >>> assert c.dagger().dagger() == c
+        """
+        result = super().fields(**changes)
+        if result.get("is_dagger", self.is_dagger):
+            result.setdefault("dom", self.dom)
+        return result
 
     @property
     def constants(self):

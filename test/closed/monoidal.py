@@ -264,6 +264,17 @@ def test_equality_reads_the_data_of_constants():
     assert X(lambda x: f(x)) != X(lambda x: g(x))
 
 
+def test_the_dagger_of_a_constant_is_an_effect():
+    import pickle
+    c = Ty('x')('c')
+    effect = c.dagger()
+    assert (effect.dom, effect.cod) == (c.cod, c.dom)
+    assert effect.dagger() == c
+    for read in (lambda: eval(repr(effect)), lambda: loads(dumps(effect)),
+                 lambda: pickle.loads(pickle.dumps(effect))):
+        assert read() == effect
+
+
 def test_constant_of_a_coloured_type():
     white = monoidal.Colour("white")
     x = Ty(Wire("x", dom=white, cod=white))
