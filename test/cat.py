@@ -13,79 +13,79 @@ from discopy.utils import AxiomError
 
 
 def test_main():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g, h = Box('f', x, y), Box('g', y, z), Box('h', z, x)
-    assert Id(x) >> f == f == f >> Id(y)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
+    assert Id(X) >> f == f == f >> Id(Y)
     assert (f >> g).dom == f.dom and (f >> g).cod == g.cod
     assert f >> g >> h == f >> (g >> h)
-    F = Functor(ob_map={x: y, y: z, z: x}, ar_map={f: g, g: h})
-    assert F(Id(x)) == Id(F(x))
+    F = Functor(ob_map={X: Y, Y: Z, Z: X}, ar_map={f: g, g: h})
+    assert F(Id(X)) == Id(F(X))
     assert F(f >> g) == F(f) >> F(g)
 
 
 def test_Ob():
-    assert Ob('x') == Ob('x') and Ob('x') != Ob('y')
+    assert Ob("X") == Ob("X") and Ob("X") != Ob("Y")
 
 
 def test_Ob_init():
-    assert (Ob('x'), Ob('Alice')) == (Ob('x'), Ob('Alice'))
+    assert (Ob("X"), Ob("Alice")) == (Ob("X"), Ob("Alice"))
 
 
 def test_Ob_name():
-    assert Ob('x').name == 'x'
+    assert Ob("X").name == "X"
 
 
 def test_Ob_repr():
-    assert repr(Ob('x')) == "cat.Ob('x')"
+    assert repr(Ob("X")) == "cat.Ob('X')"
 
 
 def test_Ob_str():
-    assert str(Ob('x')) == 'x'
+    assert str(Ob("X")) == "X"
 
 
 def test_Ob_eq():
-    x, x1, y = Ob('x'), Ob('x'), Ob('y')
-    assert x == x1 and x != y and x != 'x'
-    assert 'x' != Ob('x')
+    X, X1, Y = Ob("X"), Ob("X"), Ob("Y")
+    assert X == X1 and X != Y and X != "x"
+    assert "x" != Ob("X")
 
 
 def test_Ob_hash():
-    assert {Ob('x'): 42}[Ob('x')] == 42
+    assert {Ob("X"): 42}[Ob("X")] == 42
 
 
 def test_Arrow():
-    x, y, z, w = Ob('x'), Ob('y'), Ob('z'), Ob('w')
-    f, g, h = Box('f', x, y), Box('g', y, z), Box('h', z, w)
-    assert f >> g >> h == Arrow((f, g, h), x, w)
+    X, Y, Z, W = Ob("X"), Ob("Y"), Ob("Z"), Ob("W")
+    f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
+    assert f >> g >> h == Arrow((f, g, h), X, W)
 
 
 def test_Arrow_init():
     with raises(TypeError) as err:
-        Arrow((), 1, Ob('x'))
+        Arrow((), 1, Ob("X"))
     with raises(TypeError) as err:
-        Arrow((), Ob('x'), 1)
+        Arrow((), Ob("X"), 1)
     with raises(TypeError) as err:
-        Arrow((Ob('x'), ), Ob('x'), Ob('x'))
+        Arrow((Ob("X"), ), Ob("X"), Ob("X"))
     with raises(TypeError):
         Arrow((), None, None)  # Only a type has None, i.e. no colour.
 
 
 def test_Arrow_init_iterator():
-    x, y = Ob('x'), Ob('y')
-    f, g = Box('f', x, x), Box('g', y, y)
-    assert Arrow(iter([f, f]), x, x) == f >> f
+    X, Y = Ob("X"), Ob("Y")
+    f, g = Box("f", X, X), Box("g", Y, Y)
+    assert Arrow(iter([f, f]), X, X) == f >> f
     with raises(AxiomError):
-        Arrow(iter([f, g]), x, x)
+        Arrow(iter([f, g]), X, X)
     with raises(TypeError):
-        Arrow(iter([x]), x, x)
+        Arrow(iter([X]), X, X)
 
 
 def test_Arrow_len():
-    assert len(Arrow((), Ob('x'), Ob('x'))) == 0
+    assert len(Arrow((), Ob("X"), Ob("X"))) == 0
 
 
 def test_Arrow_getitem():
-    f, g = Box('f', Ob('x'), Ob('y')), Box('g', Ob('y'), Ob('z'))
+    f, g = Box("f", Ob("X"), Ob("Y")), Box("g", Ob("Y"), Ob("Z"))
     arrow = f >> g >> g.dagger() >> f.dagger()\
         >> f >> g >> g.dagger() >> f.dagger()
     with raises(TypeError):
@@ -97,7 +97,7 @@ def test_Arrow_getitem():
     assert arrow[:0] == arrow[:-8] == arrow[-9:-9] == Id(arrow.dom)
     # Non-unit steps return the corresponding sub-path (daggered when the
     # step is negative), raising only when the result is not composable.
-    h = Box('h', Ob('x'), Ob('x'))
+    h = Box("h", Ob("X"), Ob("X"))
     loop = h >> h >> h
     assert loop[::2] == h >> h
     assert loop[::-2] == (h >> h).dagger()
@@ -117,44 +117,44 @@ def test_Arrow_getitem():
 
 
 def test_Arrow_repr():
-    assert repr(Arrow((), Ob('x'), Ob('x'))) == "cat.Arrow.id(cat.Ob('x'))"
-    inside = (Box('f', Ob('x'), Ob('y')), Box('g', Ob('y'), Ob('z')))
-    assert repr(Arrow(inside, Ob('x'), Ob('z')))\
-        == "cat.Arrow(inside=(cat.Box('f', cat.Ob('x'), cat.Ob('y')), "\
-           "cat.Box('g', cat.Ob('y'), cat.Ob('z'))), dom=cat.Ob('x'), "\
-           "cod=cat.Ob('z'))"
+    assert repr(Arrow((), Ob("X"), Ob("X"))) == "cat.Arrow.id(cat.Ob('X'))"
+    inside = (Box("f", Ob("X"), Ob("Y")), Box("g", Ob("Y"), Ob("Z")))
+    assert repr(Arrow(inside, Ob("X"), Ob("Z")))\
+        == "cat.Arrow(inside=(cat.Box('f', cat.Ob('X'), cat.Ob('Y')), "\
+           "cat.Box('g', cat.Ob('Y'), cat.Ob('Z'))), dom=cat.Ob('X'), "\
+           "cod=cat.Ob('Z'))"
 
 
 def test_Arrow_str():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
-    assert str(Arrow((), x, x)) == "Id(x)"
-    assert str(Arrow((f, ), x, y)) == "f"
-    assert str(Arrow((f, g), x, z)) == "f >> g"
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
+    assert str(Arrow((), X, X)) == "Id(X)"
+    assert str(Arrow((f, ), X, Y)) == "f"
+    assert str(Arrow((f, g), X, Z)) == "f >> g"
 
 
 def test_Arrow_eq():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
-    assert f >> g == Arrow((f, g), x, z)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
+    assert f >> g == Arrow((f, g), X, Z)
 
 
 def test_Arrow_hash():
-    assert {Id(Ob('x')): 42}[Id(Ob('x'))] == 42
+    assert {Id(Ob("X")): 42}[Id(Ob("X"))] == 42
 
 
 def test_Arrow_then():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f.then(g) == f >> g == g << f
     with raises(TypeError) as err:
-        f >> x
+        f >> X
 
 
 def test_Arrow_dagger():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
-    h = Arrow((f, g), x, z)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
+    h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
     assert h.dagger().dagger() == h
     assert isinstance(h, DaggerCategory)
@@ -163,38 +163,38 @@ def test_Arrow_dagger():
 
 
 def test_Id_init():
-    idx = Id(Ob('x'))
+    idx = Id(Ob("X"))
     assert idx >> idx == idx
     assert idx.dagger() == idx
 
 
 def test_Id_repr():
-    assert repr(Id(Ob('x'))) == "cat.Arrow.id(cat.Ob('x'))"
+    assert repr(Id(Ob("X"))) == "cat.Arrow.id(cat.Ob('X'))"
 
 
 def test_Id_str():
-    x = Ob('x')
-    assert str(Id(x)) == "Id(x)"
+    X = Ob("X")
+    assert str(Id(X)) == "Id(X)"
 
 
 def test_AxiomError():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
     with raises(AxiomError) as err:
-        Arrow((g, ), x, y)
+        Arrow((g, ), X, Y)
     with raises(AxiomError) as err:
-        Arrow((f, ), x, z)
+        Arrow((f, ), X, Z)
     with raises(AxiomError) as err:
         g >> f
 
 
 def test_Box():
-    f = Box('f', Ob('x'), Ob('y'), data=[42, {0: 1}, lambda x: x])
-    assert f >> Id(Ob('y')) == f == Id(Ob('x')) >> f
+    f = Box("f", Ob("X"), Ob("Y"), data=[42, {0: 1}, lambda x: x])
+    assert f >> Id(Ob("Y")) == f == Id(Ob("X")) >> f
 
 
 def test_Box_dagger():
-    f = Box('f', Ob('x'), Ob('y'), data=[42, {0: 1}])
+    f = Box("f", Ob("X"), Ob("Y"), data=[42, {0: 1}])
     assert f.dom == f.dagger().cod and f.cod == f.dagger().dom
     assert f == f.dagger().dagger()
 
@@ -203,43 +203,43 @@ def test_Box_subclass_rebuild():
     class Gate(Box):
         def __init__(self, label, source, target, **params):
             super().__init__(label, source, target, **params)
-    gate = Gate('g', Ob('x'), Ob('y'), data=42)
+    gate = Gate("g", Ob("X"), Ob("Y"), data=42)
     assert gate.dagger().dagger() == gate and gate.rebuild(data=1).data == 1
 
 
 def test_Bubble_dagger():
-    f = Box('f', Ob('x'), Ob('y'))
+    f = Box("f", Ob("X"), Ob("Y"))
     b = f.bubble(data=42)
     assert b.dagger().data == 42 and b.dagger().is_dagger
     assert b.dagger().dagger() == b
 
 
 def test_Bubble_data_eq():
-    f = Box('f', Ob('x'), Ob('y'))
+    f = Box("f", Ob("X"), Ob("Y"))
     one, two = f.bubble(data=1), f.bubble(data=2)
     assert one != two and len({one, two, f.bubble(data=1)}) == 2
 
 
 def test_Box_repr():
-    f = Box('f', Ob('x'), Ob('y'), data=42)
-    assert repr(f) == "cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42)"
+    f = Box("f", Ob("X"), Ob("Y"), data=42)
+    assert repr(f) == "cat.Box('f', cat.Ob('X'), cat.Ob('Y'), data=42)"
     assert repr(f.dagger())\
-        == "cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()"
+        == "cat.Box('f', cat.Ob('X'), cat.Ob('Y'), data=42).dagger()"
 
 
 def test_Box_str():
-    f = Box('f', Ob('x'), Ob('y'), data=42)
+    f = Box("f", Ob("X"), Ob("Y"), data=42)
     assert str(f) == "f"
     assert str(f.dagger()) == "f[::-1]"
 
 
 def test_Box_hash():
-    assert {Box('f', Ob('x'), Ob('y')): 42}[Box('f', Ob('x'), Ob('y'))] == 42
+    assert {Box("f", Ob("X"), Ob("Y")): 42}[Box("f", Ob("X"), Ob("Y"))] == 42
 
 
 def test_Box_eq():
-    f = Box('f', Ob('x'), Ob('y'), data=[42, {0: 1}])
-    assert f == Arrow((f, ), Ob('x'), Ob('y')) and f != Ob('x')
+    f = Box("f", Ob("X"), Ob("Y"), data=[42, {0: 1}])
+    assert f == Arrow((f, ), Ob("X"), Ob("Y")) and f != Ob("X")
 
 
 def test_Box_generator_hash():
@@ -247,15 +247,15 @@ def test_Box_generator_hash():
     A box and the length-one arrow made of that box are equal, so they must
     also hash equally, see https://github.com/discopy/discopy/pull/387
     """
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
     assert f.is_generator and f.generator is f
-    arrow = Id(x) >> f
+    arrow = Id(X) >> f
     assert arrow.is_generator and arrow.generator == f
     assert f == arrow and hash(f) == hash(arrow)
     assert {f: 42}[arrow] == 42 and {arrow: 42}[f] == 42
     # A genuine arrow of length two is not a generator.
-    g = Box('g', y, x)
+    g = Box("g", Y, X)
     assert not (f >> g).is_generator and (f >> g).generator is None
 
 
@@ -264,33 +264,33 @@ def test_Sum_generator_hash():
     A singleton ``Sum`` equals its unique term, so it must hash like it too,
     see https://github.com/discopy/discopy/pull/387
     """
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
-    singleton = Sum((f, ), x, y)
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
+    singleton = Sum((f, ), X, Y)
     assert singleton == f and hash(singleton) == hash(f)
     assert {f: 42}[singleton] == 42
 
 
 def test_Sum_generator_is_its_only_term():
-    x, y = Ob('x'), Ob('y')
-    f, g = Box('f', x, y), Box('g', x, y)
+    X, Y = Ob("X"), Ob("Y")
+    f, g = Box("f", X, Y), Box("g", X, Y)
     singleton = Sum((f, ))
     assert singleton.is_generator and singleton.generator is f
     assert singleton.generator.setoid() == singleton.setoid()
-    assert (f + g).generator is None and Sum((), x, y).generator is None
+    assert (f + g).generator is None and Sum((), X, Y).generator is None
 
 
 def test_Functor():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
-    F = Functor({x: y, y: x, z: z}, {f: f.dagger(), g: f >> g})
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
+    F = Functor({X: Y, Y: X, Z: Z}, {f: f.dagger(), g: f >> g})
     assert F((f >> g).dagger()) == F(f >> g).dagger()
-    assert F(Id(Ob('x'))) == Id(Ob('y'))
+    assert F(Id(Ob("X"))) == Id(Ob("Y"))
 
 
 def test_Functor_eq():
-    x, y = Ob('x'), Ob('y')
-    assert Functor({x: y, y: x}, {}) == Functor({y: x, x: y}, {})
+    X, Y = Ob("X"), Ob("Y")
+    assert Functor({X: Y, Y: X}, {}) == Functor({Y: X, X: Y}, {})
     F, G = Functor({}, {}), Functor({}, {}, dom=Box)
     assert F != G
     assert repr(G) == "cat.Functor(ob_map={}, ar_map={}, dom=cat.Box)"
@@ -301,12 +301,12 @@ def test_Functor_repr():
 
 
 def test_Functor_call():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g = Box('f', x, y), Box('g', y, z)
-    F = Functor({x: y, y: x, z: z}, {f: f.dagger(), g: f >> g})
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
+    F = Functor({X: Y, Y: X, Z: Z}, {f: f.dagger(), g: f >> g})
     with raises(TypeError) as err:
         F(F)
-    assert F(x) == y
+    assert F(X) == Y
     assert F(f) == f.dagger()
     assert F(f.dagger()) == f
     assert F(g) == f >> g
@@ -317,13 +317,13 @@ def test_Functor_into_a_category_with_no_dagger():
     """ A daggered box is read off `ar_map` when the codomain has no dagger,
     and stays the dagger of the image when it has one. """
     from discopy.python import multiplicative
-    x = Ob('x')
-    f = Box('f', x, x)
+    X = Ob("X")
+    f = Box("f", X, X)
     F = Functor(
-        {x: int}, lambda g: (lambda n: n - 1) if g.is_dagger
+        {X: int}, lambda g: (lambda n: n - 1) if g.is_dagger
         else (lambda n: n + 1), cod=multiplicative.Function)
     assert F(f)(1) == 2 and F(f.dagger())(1) == 0
-    assert Functor({x: x}, {f: f})(f.dagger()) == f.dagger()
+    assert Functor({X: X}, {f: f})(f.dagger()) == f.dagger()
 
 
 
@@ -337,69 +337,69 @@ def test_Functor_dagger_is_declared():
     assert issubclass(Drawing, DaggerCategory)
     assert not issubclass(additive.Function, DaggerCategory)
     assert not hasattr(additive.Function, "dagger")
-    x = monoidal.Ty('x')
-    f = monoidal.Box('f', x, x)
+    X = monoidal.Ty("X")
+    f = monoidal.Box("f", X, X)
     F = monoidal.Functor(
-        {x: int}, lambda g: (lambda n: n - 1) if g.is_dagger
+        {X: int}, lambda g: (lambda n: n - 1) if g.is_dagger
         else (lambda n: n + 1), cod=additive.Function)
     assert F(f)(1) == 2 and F(f.dagger())(1) == 0
-    G = monoidal.Functor({x: x}, {f: f.to_drawing()}, cod=Drawing)
+    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=Drawing)
     assert G(f.dagger()) == f.to_drawing().dagger()
 
 
 def test_Transformation():
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
-    F, G = Functor.id(), Functor({x: y, y: x}, {})
-    alpha = Transformation({x: f, y: f[::-1]}, F, G)
-    assert alpha(x) == f and alpha(y) == f[::-1]
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
+    F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+    alpha = Transformation({X: f, Y: f[::-1]}, F, G)
+    assert alpha(X) == f and alpha(Y) == f[::-1]
     assert alpha.dom == F and alpha.cod == G
 
 
 def test_Transformation_id():
-    x, y = Ob('x'), Ob('y')
-    F = Functor({x: y, y: x}, {})
+    X, Y = Ob("X"), Ob("Y")
+    F = Functor({X: Y, Y: X}, {})
     idF = Transformation.id(F)
     assert idF.dom == idF.cod == F
-    assert idF(x) == Id(F(x)) == Id(y)
+    assert idF(X) == Id(F(X)) == Id(Y)
 
 
 def test_Transformation_then():
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
-    F, G = Functor.id(), Functor({x: y, y: x}, {})
-    alpha = Transformation({x: f, y: f[::-1]}, F, G)
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
+    F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+    alpha = Transformation({X: f, Y: f[::-1]}, F, G)
     beta = Transformation.id(G)
-    assert (alpha >> beta)(x) == alpha(x) >> beta(x)
+    assert (alpha >> beta)(X) == alpha(X) >> beta(X)
     assert (alpha >> beta).dom == F and (alpha >> beta).cod == G
 
 
 def test_Transformation_laws():
     """ The identity is shared and dropped on either side, and dictionaries
     compose into dictionaries, so the laws of a category hold up to ==. """
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
-    F, G = Functor.id(), Functor({x: y, y: x}, {})
-    alpha = Transformation({x: f, y: f[::-1]}, F, G)
-    beta = Transformation({x: f[::-1], y: f}, G, F)
-    gamma = Transformation(lambda z: f if z == x else f[::-1], F, G)
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
+    F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+    alpha = Transformation({X: f, Y: f[::-1]}, F, G)
+    beta = Transformation({X: f[::-1], Y: f}, G, F)
+    gamma = Transformation(lambda z: f if z == X else f[::-1], F, G)
     idF, idG = Transformation.id(F), Transformation.id(G)
     assert idF == Transformation.id(F)
     for delta in (alpha, gamma):
         assert idF >> delta == delta == delta >> idG
     assert alpha >> beta == alpha >> beta
-    assert (alpha >> beta).components == {x: f >> f[::-1], y: f[::-1] >> f}
+    assert (alpha >> beta).components == {X: f >> f[::-1], Y: f[::-1] >> f}
     assert (alpha >> beta) >> alpha == alpha >> (beta >> alpha)
     assert gamma >> beta != gamma >> beta
 
 
 def test_Transformation_eq():
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
-    F, G = Functor.id(), Functor({x: y, y: x}, {})
-    assert Transformation({x: f, y: f[::-1]}, F, G)\
-        == Transformation({x: f, y: f[::-1]}, F, G)
-    assert Transformation({x: f, y: f[::-1]}, F, G) != F
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
+    F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+    assert Transformation({X: f, Y: f[::-1]}, F, G)\
+        == Transformation({X: f, Y: f[::-1]}, F, G)
+    assert Transformation({X: f, Y: f[::-1]}, F, G) != F
 
 
 def test_Transformation_repr():
@@ -408,9 +408,9 @@ def test_Transformation_repr():
 
 
 def test_Transformation_errors():
-    x, y = Ob('x'), Ob('y')
+    X, Y = Ob("X"), Ob("Y")
     F = Functor.id()
-    H = Functor({x: y, y: x}, {})
+    H = Functor({X: Y, Y: X}, {})
     # Vertical composition requires self.cod == other.dom.
     with raises(AxiomError):
         Transformation.id(F) >> Transformation.id(H)
@@ -418,67 +418,67 @@ def test_Transformation_errors():
     with raises(TypeError):
         Transformation.id(F) >> F
     # A component must be an arrow from dom(x) to cod(x).
-    f = Box('f', x, y)
+    f = Box("f", X, Y)
     with raises(AxiomError):
-        Transformation({x: f, y: f[::-1]}, F, F)(x)
+        Transformation({X: f, Y: f[::-1]}, F, F)(X)
 
 
 def test_total_ordering():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    assert sorted([z, y, x]) == [x, y, z]
-    f, g = Box('f', x, y), Box('g', y, z)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    assert sorted([Z, Y, X]) == [X, Y, Z]
+    f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f < g
 
 
 def test_Bubble():
-    f = Box('f', Ob('x'), Ob('y'))
+    f = Box("f", Ob("X"), Ob("Y"))
     assert repr((f).bubble())\
-        == "cat.Box('', cat.Ob('x'), cat.Ob('y'), "\
-        "args=(cat.Box('f', cat.Ob('x'), cat.Ob('y')),))"
+        == "cat.Box('', cat.Ob('X'), cat.Ob('Y'), "\
+        "args=(cat.Box('f', cat.Ob('X'), cat.Ob('Y')),))"
     assert str(f.bubble()) == "(f).bubble()"
     named = f.bubble(name="N", method="m")
-    assert repr(named) == "cat.Box('N', cat.Ob('x'), cat.Ob('y'), "\
-        "args=(cat.Box('f', cat.Ob('x'), cat.Ob('y')),), method='m')"
+    assert repr(named) == "cat.Box('N', cat.Ob('X'), cat.Ob('Y'), "\
+        "args=(cat.Box('f', cat.Ob('X'), cat.Ob('Y')),), method='m')"
     assert eval(repr(named), {"cat": __import__("discopy").cat}) == named
     assert Functor.id()(f.bubble(name="N")) == f.bubble(name="N")
     image = Functor.id()(f.bubble(data=42, is_dagger=True))
     assert (image.data, image.is_dagger) == (42, True)
-    empty = Bubble(dom=Ob('x'), cod=Ob('y'))
+    empty = Bubble(dom=Ob("X"), cod=Ob("Y"))
     assert Functor.id()(empty) == empty
 
 
 def test_Bubble_str():
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
     shapes = (f.bubble(name="N"), f.bubble(method="m"),
-              f.bubble(dom=y, cod=x, name="N", method="m"),
+              f.bubble(dom=Y, cod=X, name="N", method="m"),
               f.bubble(data=1), f.bubble(name="N", data=[1, 2]))
     for bubble in shapes + tuple(shape.dagger() for shape in shapes):
         assert eval(str(bubble)) == bubble
 
 
 def test_Box_call():
-    f = Box('f', Ob('x'), Ob('y'))
+    f = Box("f", Ob("X"), Ob("Y"))
     with raises(TypeError):
         f(42)
 
 
 def test_from_tree():
-    f = Box('f', Ob('x'), Ob('y'), data=[42, {0: 1}])
-    d = (f >> f[::-1].bubble()) + Id(Ob('x'))
+    f = Box("f", Ob("X"), Ob("Y"), data=[42, {0: 1}])
+    d = (f >> f[::-1].bubble()) + Id(Ob("X"))
     assert from_tree(d.to_tree()) == d
 
 
 def test_sum_lambdify():
     pytest.importorskip("sympy")
     from sympy.abc import phi
-    f = Box('f', Ob('x'), Ob('y'), data=[phi])
-    g = Box('g', Ob('x'), Ob('y'), data=[phi])
+    f = Box("f", Ob("X"), Ob("Y"), data=[phi])
+    g = Box("g", Ob("X"), Ob("Y"), data=[phi])
 
     assert (f + g).free_symbols == {phi}
     assert (f + g).lambdify(phi)(1) == f.lambdify(phi)(1) + g.lambdify(phi)(1)
 
-    empty_sum = Sum((), Ob('x'), Ob('y'))
+    empty_sum = Sum((), Ob("X"), Ob("Y"))
     assert empty_sum.lambdify(phi)(123) == empty_sum
 
     assert empty_sum.subs(phi, 0) == empty_sum
@@ -487,7 +487,7 @@ def test_sum_lambdify():
 def test_Bubble_subs_lambdify():
     pytest.importorskip("sympy")
     from sympy.abc import phi, psi
-    f = Box('f', Ob('x'), Ob('x'), data=phi)
+    f = Box("f", Ob("X"), Ob("X"), data=phi)
     bubble = Bubble(f, f, name="b", method="m", data=phi)
     expected = Bubble(f.subs(phi, 1), f.subs(phi, 1),
                       name="b", method="m", data=1)
@@ -500,31 +500,31 @@ def test_subs_forms_and_data():
     pytest.importorskip("sympy")
     import numpy as np
     from sympy.abc import phi, psi
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y, data=phi + psi)
-    expected = Box('f', x, y, data=3)
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y, data=phi + psi)
+    expected = Box("f", X, Y, data=3)
     assert f.subs(phi, 1).data == f.subs([(phi, 1)]).data\
         == f.subs((phi, 1)).data == psi + 1
     for args in [([(phi, 1), (psi, 2)], ), ({phi: 1, psi: 2}, ),
                  ((phi, 1), (psi, 2))]:
         assert f.subs(*args) == expected
-    g = Box('g', x, y, data=["phi", {"phase": phi}])
+    g = Box("g", X, Y, data=["phi", {"phase": phi}])
     assert g.free_symbols == {phi}
-    assert Box('h', x, y, data="h").free_symbols == set()
+    assert Box("h", X, Y, data="h").free_symbols == set()
     assert g.subs(phi, 1).data == g.lambdify(phi)(1).data\
         == ["phi", {"phase": 1}]
-    h = Box('h', x, y, data=np.array([[phi, 1], [psi, 2]], dtype=object))
+    h = Box("h", X, Y, data=np.array([[phi, 1], [psi, 2]], dtype=object))
     assert np.array_equal(h.subs(psi, 4).subs(phi, 3).data, [[3, 1], [4, 2]])
     import sympy
     for data in (h.data, sympy.Matrix(h.data), sympy.Array(h.data)):
-        h = Box('h', x, y, data=data)
+        h = Box("h", X, Y, data=data)
         for result in (h.subs([(phi, 3), (psi, 4)]), h.lambdify(phi, psi)(3, 4)):
             assert np.array_equal(np.array(result.data), [[3, 1], [4, 2]])
-    empty = Box('e', x, y, data=np.zeros((0, 3))).subs(phi, 1).data
+    empty = Box("e", X, Y, data=np.zeros((0, 3))).subs(phi, 1).data
     assert empty.shape == (0, 3)
     lam = sympy.Symbol("lambda")
     for data in (sympy.sin(phi) + sympy.sin(psi), phi + lam):
-        assert Box('p', x, y, data=data).subs(phi, 1).data == data.subs(phi, 1)
+        assert Box("p", X, Y, data=data).subs(phi, 1).data == data.subs(phi, 1)
     from discopy.utils import rsubs
     data = [sympy.sin(phi) + psi, phi, sympy.Matrix([[sympy.sin(phi)]])]
     assert rsubs(data, sympy.sin(phi), 0) == rsubs(data, {sympy.sin(phi): 0})\
@@ -534,8 +534,8 @@ def test_subs_forms_and_data():
 def test_subs_key_not_a_symbol():
     sympy = pytest.importorskip("sympy")
     from sympy.abc import phi, psi
-    x, sin = Ob('x'), sympy.sin(phi)
-    f, g = Box('f', x, x, data=sin + psi), Box('g', x, x, data=phi + psi)
+    x, sin = Ob("X"), sympy.sin(phi)
+    f, g = Box("f", x, x, data=sin + psi), Box("g", x, x, data=phi + psi)
     assert f.subs(sin, 0).data == psi and g.subs(phi + psi, 0).data == 0
     assert f.subs({sin: 0, psi: 1}).data == 1
     assert (f >> g).subs(sin, 0) == f.subs(sin, 0) >> g
@@ -551,13 +551,13 @@ def test_free_symbols_of_numeric_array_read_from_dtype():
             raise AssertionError("a numeric array was iterated")
 
     data = np.ones((2, 2)).view(Opaque)
-    assert Box('f', Ob('x'), Ob('x'), data=data).free_symbols == set()
+    assert Box("f", Ob("X"), Ob("X"), data=data).free_symbols == set()
 
 
 def test_free_symbols_follow_mutable_data():
     pytest.importorskip("sympy")
     from sympy.abc import psi
-    f = Box('f', Ob('x'), Ob('x'), data=[0])
+    f = Box("f", Ob("X"), Ob("X"), data=[0])
     assert f.free_symbols == set()
     f.data.append(psi)
     assert f.free_symbols == {psi}
@@ -565,51 +565,51 @@ def test_free_symbols_follow_mutable_data():
 
 
 def test_Sum():
-    x, y, z = map(Ob, "xyz")
-    f = Box('f', x, y)
-    g = Box('g', y, z)
+    X, Y, Z = map(Ob, "XYZ")
+    f = Box("f", X, Y)
+    g = Box("g", Y, Z)
     with raises(ValueError):
         Sum(())
     with raises(AxiomError):
-        Sum((), x, y) + Sum((), y, z)
+        Sum((), X, Y) + Sum((), Y, Z)
     with raises(AxiomError):
-        Sum((f, ), y, z)
+        Sum((f, ), Y, Z)
     with raises(AxiomError):
         Sum((f, g))
-    assert hash(Sum((), x, y)) == hash(Sum((), x, y))
-    assert repr(Sum((), x, y))\
-        == "cat.Sum(terms=(), dom=cat.Ob('x'), cod=cat.Ob('y'))"
+    assert hash(Sum((), X, Y)) == hash(Sum((), X, Y))
+    assert repr(Sum((), X, Y))\
+        == "cat.Sum(terms=(), dom=cat.Ob('X'), cod=cat.Ob('Y'))"
     lazy = Sum((f, f))
     assert "name" not in vars(lazy) and lazy.name == repr(lazy)\
         == f"cat.Sum(terms=({f!r}, {f!r}))"
-    assert list(Sum((f, ), x, y)) == [f]
-    assert len(Sum((), x, y)) == 0
-    assert Sum((), x, x).then(f, g) == Sum((), x, z)
-    assert Sum((), x, y).dagger() == Sum((), y, x)
-    h = Box('h', z, x)
+    assert list(Sum((f, ), X, Y)) == [f]
+    assert len(Sum((), X, Y)) == 0
+    assert Sum((), X, X).then(f, g) == Sum((), X, Z)
+    assert Sum((), X, Y).dagger() == Sum((), Y, X)
+    h = Box("h", Z, X)
     with raises(AxiomError):
-        Sum((), x, y) >> h
+        Sum((), X, Y) >> h
     with raises(AxiomError):
-        h >> Sum((), y, z)
+        h >> Sum((), Y, Z)
 
 
 def test_Sum_terms_is_a_tuple():
-    x, y = Ob('x'), Ob('y')
-    f, g = Box('f', x, y), Box('g', x, y)
+    X, Y = Ob("X"), Ob("Y")
+    f, g = Box("f", X, Y), Box("g", X, Y)
     assert Sum([f, g]) == Sum(iter([f, g])) == Sum((f, g)) == f + g
-    assert hash(Sum([], x, y)) == hash(Sum((), x, y))
+    assert hash(Sum([], X, Y)) == hash(Sum((), X, Y))
 
 
 def test_Functor_then_unit():
     """ An identity is dropped on either side of a composite (#142). """
-    x, y = Ob('x'), Ob('y')
-    F, G = Functor({x: y, y: x}, {}), Functor(lambda x: x, lambda f: f[::-1])
+    X, Y = Ob("X"), Ob("Y")
+    F, G = Functor({X: Y, Y: X}, {}), Functor(lambda x: x, lambda f: f[::-1])
     for H in (F, G):
         assert Functor.id() >> H == H == H >> Functor.id()
     assert Functor.id() == Functor.id() >> Functor.id()
     assert G >> G != G >> G
     alpha, beta = (Transformation.id(Functor.id()) for _ in range(2))
-    assert (alpha >> beta)(x) == Arrow.id(x)
+    assert (alpha >> beta)(X) == Arrow.id(X)
 
     class Strict:
         """ A map whose equality assumes its own type. """
@@ -622,26 +622,26 @@ def test_Functor_then_unit():
             return self.key == other.key
 
     H = Functor(Strict(), Strict())
-    assert (H >> F)(x) == F(x) == (F >> H)(x)
+    assert (H >> F)(X) == F(X) == (F >> H)(X)
 
 
 def test_Functor_then_applies_the_first_functor():
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
-    G = Functor({x: x, y: y}, {f: f})
-    for F in (Functor({x: 'y', y: 'x'}, {f: (f[::-1], )}),
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y)
+    G = Functor({X: X, Y: Y}, {f: f})
+    for F in (Functor({X: "Y", Y: "X"}, {f: (f[::-1], )}),
               Functor(lambda ob: ob.name, lambda box: (box, ))):
-        assert (F >> G)(x) == G(F(x)) and (F >> G)(f) == G(F(f))
+        assert (F >> G)(X) == G(F(X)) and (F >> G)(f) == G(F(f))
 
 
 def test_Bubble_no_common_boundary():
-    x, y = Ob('x'), Ob('y')
-    f, g = Box('f', x, x), Box('g', y, x)
+    X, Y = Ob("X"), Ob("Y")
+    f, g = Box("f", X, X), Box("g", Y, X)
     with raises(ValueError, match="needs a dom given"):
         Bubble(f, g)
     with raises(ValueError, match="needs a cod given"):
-        Bubble(f, g[::-1], dom=x)
-    assert Bubble(f, g, dom=x).cod == x
+        Bubble(f, g[::-1], dom=X)
+    assert Bubble(f, g, dom=X).cod == X
     with raises(ValueError, match=r"they have \[\]"):
         Bubble()
 
@@ -791,7 +791,7 @@ def example(cls, value):
         if issubclass(cls, monoidal.Layer) else cls.ob
     x, y = (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Box)\
         else (Dims(2), Dims(3)) if ob is Dims\
-        else (Nat(1), Nat(1)) if ob is Nat else (ob('x'), ob('y'))
+        else (Nat(1), Nat(1)) if ob is Nat else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Box):
         x, y = circuit.qubit, circuit.qubit
     terms = getattr(ob, "constant_factory", None) and (
@@ -937,16 +937,16 @@ def test_rebuild_strict_init(module):
         def __init__(self, name, dom, cod, data=None, is_dagger=False):
             super().__init__(name, dom, cod, data=data, is_dagger=is_dagger)
 
-    x, y = m.Ty('x'), m.Ty('y')
-    gate = Gate("g", x, y, data=phi)
+    X, Y = m.Ty("X"), m.Ty("Y")
+    gate = Gate("g", X, Y, data=phi)
     gate.time_step, gate.is_deterministic = 2, False
 
     def fields(box):
         return (type(box), box.name, box.dom, box.cod, box.data, box.is_dagger,
                 box.time_step, getattr(box, "deterministic", False))
-    assert fields(gate.dagger()) == (Gate, "g", y, x, phi, True, 2, False)
+    assert fields(gate.dagger()) == (Gate, "g", Y, X, phi, True, 2, False)
     assert fields(gate.subs(phi, 1)) == fields(gate.lambdify(phi)(1))\
-        == (Gate, "g", x, y, 1, False, 2, False)
+        == (Gate, "g", X, Y, 1, False, 2, False)
     assert gate.dagger().dagger() == gate
 
 
@@ -957,18 +957,18 @@ def test_rebuild_other_constructor():
 
     class Digits(rigid.Box):
         def __init__(self, *digits):
-            super().__init__(f"Digits{digits}", rigid.Ty(), rigid.Ty("x"))
+            super().__init__(f"Digits{digits}", rigid.Ty(), rigid.Ty("X"))
     with raises(TypeError):
         Digits(1).r
 
 
 def test_Functor_tree():
     from discopy.utils import dumps, loads
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y, data=(1, 2))
-    for F in (Functor(), Functor({x: y, y: x}, {f: f[::-1] >> f}),
-              Functor({x: x}, {f: f}, dom=Arrow, cod=Arrow),
-              Functor({x: y}, {f: {'array': (1, 2)}})):
+    X, Y = Ob("X"), Ob("Y")
+    f = Box("f", X, Y, data=(1, 2))
+    for F in (Functor(), Functor({X: Y, Y: X}, {f: f[::-1] >> f}),
+              Functor({X: X}, {f: f}, dom=Arrow, cod=Arrow),
+              Functor({X: Y}, {f: {"array": (1, 2)}})):
         assert loads(dumps(F)) == F
     for ob_map, ar_map, attr in [
             (lambda x: x, {}, "ob_map"), ({}, lambda f: f, "ar_map")]:
@@ -976,71 +976,71 @@ def test_Functor_tree():
             dumps(Functor(ob_map, ar_map))
     with raises(TypeError, match="A functor has no tree"):
         dumps(Functor.id())
-    for F in (Functor({}, {}, cod=int), Functor({int: x}, {})):
+    for F in (Functor({}, {}, cod=int), Functor({int: X}, {})):
         with raises(TypeError, match="not JSON serialisable"):
             dumps(F)
     tree = Functor().to_tree()
     for name in ("int", "ndarray"):
         with raises(AttributeError, match="No class of DisCoPy"):
-            Functor.from_tree(tree | {'cod': name})
+            Functor.from_tree(tree | {"cod": name})
 
 
 def test_Equation_tree():
     from discopy.utils import dumps, loads
-    x = Ob('x')
-    f = Box('f', x, x)
-    equation = Equation(f >> f, f, Id(x), symbols=("=", "->"))
+    X = Ob("X")
+    f = Box("f", X, X)
+    equation = Equation(f >> f, f, Id(X), symbols=("=", "->"))
     loaded = loads(dumps(equation))
     assert type(loaded) is Equation and bool(loaded) is bool(equation)
     assert (loaded.terms, loaded.symbols) == (equation.terms, ("=", "->"))
     with raises(TypeError, match="its up_to is a Python callable"):
         dumps(Equation(f, f >> f, up_to=len))
     with raises(TypeError, match="Expected str"):
-        Equation.from_tree(Equation(f, f).to_tree() | {'symbols': [[1]]})
+        Equation.from_tree(Equation(f, f).to_tree() | {"symbols": [[1]]})
     with raises(TypeError, match="Expected str"):
         dumps(Equation(f, f, symbols=[1]))
-    assert 'name' not in equation.to_tree()
+    assert "name" not in equation.to_tree()
     named = Equation(f >> f, f, name="idempotence")
     assert loads(dumps(named)) == named != Equation(*named.terms)
     with raises(TypeError, match="Expected str"):
         Equation(f, f, name=1)
     with raises(TypeError, match="Expected str"):
-        Equation.from_tree(named.to_tree() | {'name': 1})
+        Equation.from_tree(named.to_tree() | {"name": 1})
 
 
 def test_term_sequence():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
-    f, g, h = Box('f', x, y), Box('g', y, z), Box('h', z, x)
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
     term = (f >> g >> h).to_term()
-    assert str(term) == "x(lambda x0: h(g(f(x0))))"
-    assert term.eval() == f >> g >> h and term.dom == term.cod == x
+    assert str(term) == "X(lambda x0: h(g(f(x0))))"
+    assert term.eval() == f >> g >> h and term.dom == term.cod == X
     assert term.constants == [Constant(h), Constant(g), Constant(f)]
-    assert Id(x).to_term() == x(lambda x0: x0)
-    assert Id(x).to_term().eval() == Id(x)
-    F = Functor({x: y, y: x, z: z}, {f: Box('g', y, x), g: Box('f', x, z)})
+    assert Id(X).to_term() == X(lambda x0: x0)
+    assert Id(X).to_term().eval() == Id(X)
+    F = Functor({X: Y, Y: X, Z: Z}, {f: Box("g", Y, X), g: Box("f", X, Z)})
     assert (f >> g).to_term().eval(F) == F(f >> g)
-    a = Variable('a', x)
-    assert a.dom == x and a.category is Arrow and not a.constants
-    assert Constant(f).dom == x and Constant(f)(a).dom == x
+    a = Variable("a", X)
+    assert a.dom == X and a.category is Arrow and not a.constants
+    assert Constant(f).dom == X and Constant(f)(a).dom == X
 
 
 def test_term_normal_form():
-    x, y, z = Ob('x'), Ob('y'), Ob('z')
+    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
     f, g, h = (Constant(box) for box in (
-        Box('f', x, y), Box('g', y, z), Box('h', z, x)))
-    a = Variable('a', x)
+        Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)))
+    a = Variable("a", X)
     statement = let(f(a), lambda b: let(g(b), lambda c: h(c)))
     assert str(statement) == "let(f(a), lambda b: let(g(b), lambda c: h(c)))"
     assert statement.normal_form() == h(g(f(a)))
     assert statement.eval() == f.box >> g.box >> h.box
-    closed = y(lambda b: g(b))
+    closed = Y(lambda b: g(b))
     assert closed.normal_form() == closed and closed.eval() == g.box
-    assert x(lambda a: closed(f(a))).normal_form()\
-        == x(lambda a: g(f(a)))
-    assert g.expand() == y(lambda x: g(x)) and a.expand() == a
-    k = Constant(Box('k', x, x))
-    shadowed = x(lambda a: let(k(a), lambda a: k(a)))
-    assert shadowed.normal_form() == x(lambda a: k(k(a)))
+    assert X(lambda a: closed(f(a))).normal_form()\
+        == X(lambda a: g(f(a)))
+    assert g.expand() == Y(lambda x: g(x)) and a.expand() == a
+    k = Constant(Box("k", X, X))
+    shadowed = X(lambda a: let(k(a), lambda a: k(a)))
+    assert shadowed.normal_form() == X(lambda a: k(k(a)))
     for term in (statement, closed, g, a, h(g(f(a))), shadowed):
         assert TermBase.normal_form_completeness(term)
         assert TermBase.eta(term) and TermBase.reading(term)
@@ -1049,9 +1049,9 @@ def test_term_normal_form():
 
 
 def test_term_alpha_and_substitute():
-    x, y = Ob('x'), Ob('y')
-    f, a, b = Constant(Box('f', x, y)), Variable('a', x), Variable('b', x)
-    first, second = x(lambda a: f(a)), x(lambda b: f(b))
+    X, Y = Ob("X"), Ob("Y")
+    f, a, b = Constant(Box("f", X, Y)), Variable("a", X), Variable("b", X)
+    first, second = X(lambda a: f(a)), X(lambda b: f(b))
     assert first != second and first.alpha_eq(second)
     assert AlphaEquation(first, second) and not AlphaEquation(f(a), f(b))
     assert not first.alpha_eq(f) and not f(a).alpha_eq(a)
@@ -1059,12 +1059,12 @@ def test_term_alpha_and_substitute():
     assert not let(a, lambda c: f(c)).alpha_eq(f(a))
     assert f(a).substitute({a: b}) == f(b) and f.substitute({a: b}) == f
     assert first.substitute({a: b}) == first
-    assert Variable.fresh("a", x, f(a)) == Variable("a_", x)
+    assert Variable.fresh("a", X, f(a)) == Variable("a_", X)
 
 
 def test_term_errors():
-    x, y = Ob('x'), Ob('y')
-    f, a = Constant(Box('f', x, y)), Variable('a', x)
+    X, Y = Ob("X"), Ob("Y")
+    f, a = Constant(Box("f", X, Y)), Variable("a", X)
     with raises(ValueError, match="does not apply"):
         f(f(a))
     with raises(ValueError, match="does not apply"):
@@ -1072,7 +1072,7 @@ def test_term_errors():
     with raises(ValueError, match="does not apply"):
         f(f)
     with raises(ValueError, match="free variable of f.a."):
-        Kappa((Variable('b', x), ), f(a))
+        Kappa((Variable("b", X), ), f(a))
     with raises(ValueError, match="free variable of f"):
         Kappa((), f)
     with raises(ValueError):
@@ -1080,7 +1080,7 @@ def test_term_errors():
     with raises(TypeError, match="one level above the others"):
         utils.highest(Kappa, Application)
     with raises(ValueError, match="Expected 1 variables, got 2"):
-        x(lambda a, b: a)
+        X(lambda a, b: a)
     assert Kappa((a, ), f(a), 0) == Kappa((a, ), f(a))
 
 
@@ -1101,9 +1101,9 @@ def test_terms_of_a_level(level, structure):
     import pickle
     from discopy import monoidal
     module = importlib.import_module(f"discopy.{level}")
-    x, y = module.Ty('x'), module.Ty('y')
-    wiring = structure(module, x, y)
-    diagram = wiring >> module.Box('f', x @ y, x)
+    X, Y = module.Ty("X"), module.Ty("Y")
+    wiring = structure(module, X, Y)
+    diagram = wiring >> module.Box("f", X @ Y, X)
     term = diagram.to_term()
     assert type(term) is module.Kappa and term.category is module.Diagram
     assert module.Diagram.term_factory is module.TermBase
@@ -1113,7 +1113,7 @@ def test_terms_of_a_level(level, structure):
     assert all(type(c) is module.Constant for c in term.constants)
     for copy in (pickle.loads(pickle.dumps(term)), loads(dumps(term))):
         assert type(copy) is module.Kappa and copy == term
-    assert type(x(lambda a: a)) is module.Kappa
+    assert type(X(lambda a: a)) is module.Kappa
     assert module.Ty.term_factory is module.TermBase
 
 
@@ -1128,14 +1128,14 @@ def test_term_without_a_box_reads_back(level):
     from typing import Self
     from discopy.testable import inhabits
     module = importlib.import_module(f"discopy.{level}")
-    x = (module.Ob if level == "cat" else module.Ty)('x')
-    a = module.Variable('a', x)
+    x = (module.Ob if level == "cat" else module.Ty)("x")
+    a = module.Variable("a", x)
     law = module.TermBase.str_transparency
     for term in (module.Kappa((a, ), a), a):
         equation = law(term)
         assert equation
         assert inhabits(equation, law.output({Self: module.TermBase}))
-    read = eval(str(module.Kappa((a, ), a)), {'x': x})
+    read = eval(str(module.Kappa((a, ), a)), {"x": x})
     assert read == module.Kappa((a, ), a)
     assert type(read) is module.Kappa
 
@@ -1148,24 +1148,24 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
     from discopy import closed, pivotal
     module, lower, terms = map(importlib.import_module, (
         f"discopy.{level}", f"discopy.{below}", f"discopy.{terms}"))
-    x, old = module.Ty('x'), pivotal.Ty('x')
-    assert type(x) is module.Ty is module.Diagram.ob and x != old
-    assert isinstance(x, (pivotal.Ty, lower.Ty))
+    X, OLD = module.Ty("X"), pivotal.Ty("X")
+    assert type(X) is module.Ty is module.Diagram.ob and X != OLD
+    assert isinstance(X, (pivotal.Ty, lower.Ty))
     assert isinstance(module.Ty.nat_factory(2), (module.Ty, lower.Nat))
     assert module.Ty.term_factory is terms.TermBase
-    box = module.Box('f', old @ old, old)
-    assert type(box.dom) is module.Ty and box.dom == x @ x == x @ old
+    box = module.Box("f", OLD @ OLD, OLD)
+    assert type(box.dom) is module.Ty and box.dom == X @ X == X @ OLD
     assert type(box.to_hypergraph().dom) is type(box.to_map().dom) is module.Ty
-    diagram = getattr(module, structure)(x, x) >> box
+    diagram = getattr(module, structure)(X, X) >> box
     term = diagram.to_term()
     assert type(term) is terms.Kappa and term.category is module.Diagram
     assert term.eval() == diagram
-    assert type(x(lambda a: a)) is closed.monoidal.Abstraction
+    assert type(X(lambda a: a)) is closed.monoidal.Abstraction
 
 
 def test_term_laws():
     from hypothesis import find
-    x, y = Ob('x'), Ob('y')
+    X, Y = Ob("X"), Ob("Y")
     laws = (
         TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
         TermBase.normal_form_idempotence, TermBase.normal_form_completeness,
@@ -1175,15 +1175,15 @@ def test_term_laws():
         [0, 0, 2, 1, 1, 1, 0, 1, 0], [0, 1, 1], [1, 0, 2, 0, 2, 1],
         [0, 0, 1, 1, 2, 1], [1, 1, 2, 2, 0, 1, 1]]
     for shape in shapes:
-        term = TermBase.generate(y, shape, [x, y], "ab")
+        term = TermBase.generate(Y, shape, [X, Y], "ab")
         assert all(law(term) for law in laws)
-        renamed = TermBase.generate(y, shape, [x, y], "c")
+        renamed = TermBase.generate(Y, shape, [X, Y], "c")
         assert TermBase.alpha_renaming((term, renamed))
         assert TermBase.alpha_soundness((term, renamed))
     with raises(NotImplementedError):
         AlphaEquivalence.shapes()
     with raises(NotImplementedError):
-        AlphaEquivalence.generate(y, [], [x], "a")
+        AlphaEquivalence.generate(Y, [], [X], "a")
     first, second, _ = find(TermBase.related(), lambda terms: True)
     assert first.alpha_eq(second)
     assert Renamed[TermBase].checked_params() == ()
@@ -1194,15 +1194,15 @@ def test_legacy_Bubble_tree():
     """ A tree dumped before #560 fused bubbles into boxes still loads. """
     from discopy import monoidal, rigid
     from discopy.utils import from_tree
-    ob = {'factory': 'cat.Ob', 'name': 'x'}
-    f = {'factory': 'cat.Box', 'name': 'f', 'dom': ob, 'cod': ob}
-    tree = {'factory': 'cat.Bubble', 'arg': f, 'dom': ob, 'cod': ob}
-    assert from_tree(tree) == Box('f', Ob('x'), Ob('x')).bubble()
-    x = rigid.Ty('x')
-    g = rigid.Box('g', x, x).bubble(name="b").r
-    tree = g.to_tree() | {'factory': 'rigid.Bubble'}
+    ob = {"factory": "cat.Ob", "name": "X"}
+    f = {"factory": "cat.Box", "name": "f", "dom": ob, "cod": ob}
+    tree = {"factory": "cat.Bubble", "arg": f, "dom": ob, "cod": ob}
+    assert from_tree(tree) == Box("f", Ob("X"), Ob("X")).bubble()
+    X = rigid.Ty("X")
+    g = rigid.Box("g", X, X).bubble(name="b").r
+    tree = g.to_tree() | {"factory": "rigid.Bubble"}
     assert from_tree(tree) == g
-    h = monoidal.Box('h', monoidal.Ty('x'), monoidal.Ty('y'))
-    tree = h.bubble().to_tree() | {'factory': 'monoidal.Bubble'}
-    del tree['name']
+    h = monoidal.Box("h", monoidal.Ty("X"), monoidal.Ty("Y"))
+    tree = h.bubble().to_tree() | {"factory": "monoidal.Bubble"}
+    del tree["name"]
     assert from_tree(tree) == h.bubble()
