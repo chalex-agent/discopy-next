@@ -274,6 +274,21 @@ class Channel(Tensor):
         assert_isinstance(dom, CQ)
         return cls(Tensor[cls.dtype].id(dom.to_dim()).array, dom, dom)
 
+    @classmethod
+    def zero(cls, dom: CQ, cod: CQ) -> Channel:
+        """
+        The zero channel, the zero tensor of the underlying dimensions.
+
+        >>> x, y = C(Dim(2)), Q(Dim(2))
+        >>> f = Channel.id(x)
+        >>> assert f + Channel.zero(x, x) == f
+        >>> assert f >> Channel.zero(x, y) == Channel.zero(x, y)
+        """
+        assert_isinstance(dom, CQ)
+        assert_isinstance(cod, CQ)
+        return cls(Tensor[cls.dtype].zero(
+            dom.to_dim(), cod.to_dim()).array, dom, cod)
+
     def then(self, *others: Channel) -> Channel:
         if len(others) != 1:
             return super().then(*others)  # ty: ignore[invalid-return-type]

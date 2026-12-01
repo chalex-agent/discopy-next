@@ -134,7 +134,7 @@ from operator import index
 import numpy as np
 
 from discopy import cat
-from discopy.abc import Nat
+from discopy.abc import CMonCategory, Nat
 from discopy.cat import assert_iscomposable
 from discopy.utils import (
     AxiomError, factory, factory_key, factory_name, from_tree,
@@ -174,6 +174,12 @@ def npperm(matrix):
     return p / 2 ** (n - 1)
 
 
+PATH_SUM = (
+    "A path matrix adds formally, see "
+    "docs/adr/2026-11-22-path-matrices-add-formally.md: its sum is a list "
+    "of terms, compared in order.")
+
+
 @factory
 class Matrix(underlying.Matrix):
     """
@@ -204,6 +210,13 @@ class Matrix(underlying.Matrix):
     ----
     Matrices add formally, see :class:`Sum`.
     """
+
+    sum_associativity, sum_commutativity, sum_unitality, bilinearity, \
+        zero_absorption = (
+            law.inapplicable(PATH_SUM) for law in (
+                CMonCategory.sum_associativity,
+                CMonCategory.sum_commutativity, CMonCategory.sum_unitality,
+                CMonCategory.bilinearity, CMonCategory.zero_absorption))
 
     dtype = complex
     sum_factory: ClassVar[type["Sum"]]
