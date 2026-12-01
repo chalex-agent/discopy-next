@@ -472,6 +472,13 @@ def test_legacy_factory():
         assert Recipe.Box is Step
     assert issubclass(Recipe.Swap, Step)
 
+    @factory
+    class Boxless(symmetric.Diagram):
+        box_factory = None
+
+    with warns(DeprecationWarning):
+        assert Boxless.Box is None
+
 
 def test_legacy_method():
     """

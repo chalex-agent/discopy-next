@@ -1387,14 +1387,13 @@ class Factory[**P, T](Declaration[P, T]):
             return level
         legacy = legacy_name(self.name)
         for klass in level.__mro__:
-            value = vars(klass).get(legacy)
-            if value is not None:
+            if legacy in vars(klass):
                 import warnings
                 warnings.warn(
                     f"{factory_name(klass)}.{legacy} is deprecated, "
                     f"assign {factory_name(klass)}.{self.name} instead.",
                     DeprecationWarning, stacklevel=4)
-                return value
+                return vars(klass)[legacy]
             if klass is self.category:
                 break
         if vars(level).get("__is_named_generic__"):
