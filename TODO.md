@@ -4,5 +4,5 @@
 > 3. README.md:180: "the image is one of `match_sound`" is not grammatical.
 
 - [x] Pin the declared domain of the left and right sides with Diagram.Runs
-- [WIP] @T-01a23155-2026-12-01 11:56 State rewrite_sound against the host: its map with the image replaced
+- [x] State rewrite_sound against the host: its map with the image replaced
 - [WIP] @T-01a23155-2026-12-01 11:56 Reword the README bullet
