@@ -1595,6 +1595,21 @@ def test_types_of_two_levels():
             mixed()
 
 
+def test_Layer_level():
+    from discopy import braided
+    x, y = Ty('x'), braided.Ty('y')
+    f = braided.Box('f', y, y)
+    assert Layer.level(braided.Ty, braided.Box) is None
+    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
+    assert Layer.level(braided.Nat, braided.Box) is None
+    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
+        assert Layer.level(*kinds) is braided.Ty
+    layer = Layer(x, f, x)
+    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
+    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
+    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
+
+
 def test_Functor_reads_a_higher_level_type_as_itself():
     """ A functor of a lower level than the types of a box reads each of them
     as itself, so that its images compose and a dict keyed on the type finds
