@@ -14,5 +14,5 @@
 - [x] closed.monoidal.Ty.cast_wire and planegraph's permutation box mix no levels
 - [x] A functor into a codomain without the level of a generator's rule raises
 - [x] Tests, doctests and notebooks that relied on a cast move between levels explicitly
-- [ ] ADR superseding the mixing of ADR 2026-11-21, changelog under Changed
+- [x] ADR superseding the mixing of ADR 2026-11-21, changelog under Changed
 - [ ] Pull request onto amp/generators, CI green
