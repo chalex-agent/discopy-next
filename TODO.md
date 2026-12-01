@@ -10,7 +10,7 @@
 
 - [x] Ty.cast reads no type of another level, and Ty.tensor promotes none
 - [x] Box.cast_ob, Layer.normalise and Layer.level cast nothing
-- [ ] Diagram.__setstate__, cat.Functor.__call__, the Hypergraph and CMap constructors cast nothing
+- [x] Diagram.__setstate__, cat.Functor.__call__, the Hypergraph and CMap constructors cast nothing
 - [ ] closed.monoidal.Ty.cast_wire and planegraph's permutation box mix no levels
 - [ ] A functor into a codomain without the level of a generator's rule raises
 - [ ] Tests, doctests and notebooks that relied on a cast move between levels explicitly
