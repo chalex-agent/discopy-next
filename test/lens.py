@@ -21,7 +21,7 @@ X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
 f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
 g = Symmetric(Y, Z, Box('g', y, z @ n), Box("g'", n @ z_, y_), n)
 h = Symmetric(Z, W, Box('h', z, w @ k), Box("h'", k @ w_, z_), k)
-MARKOV = tuple(map(markov.Ty.cast_ty, (x, x_, y, y_, z, z_, w, w_)))
+MARKOV = tuple(map(markov.Ty.cast, (x, x_, y, y_, z, z_, w, w_)))
 MARKOV += tuple(Markov.ob(*MARKOV[i:i + 2]) for i in range(0, 8, 2))
 
 

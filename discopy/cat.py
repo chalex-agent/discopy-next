@@ -1470,10 +1470,11 @@ which JSON cannot hold.
 
     def __call__(self, other):
         if isinstance(other, Ob):
-            origin = get_origin(self.cod.ob)
-            result = getattr(origin, "cast_ty", identity)(self.ob_map[other])
+            origin, result = get_origin(self.cod.ob), self.ob_map[other]
             if isinstance(result, origin):
                 return result
+            if isinstance(result, Ob) and hasattr(origin, "cast"):
+                return self.cod.ob.cast(result)
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)

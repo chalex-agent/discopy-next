@@ -1557,10 +1557,10 @@ def test_laws():
 def test_types_of_two_levels():
     from discopy import braided, comarkov, feedback, frobenius, markov
     x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
-    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast_ty(x) @ y
+    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
     assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
-    assert braided.Ty.cast_ty(Nat(2)) == braided.Nat(2)
-    assert braided.Ty.cast_ty(u) is u and braided.Ty.cast_ty('x') == 'x'
+    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
     f = braided.Box('f', x, y @ x)
     assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
     assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
@@ -1576,8 +1576,8 @@ def test_types_of_two_levels():
     with raises(TypeError, match="one level above the others, got markov.Ty"):
         markov.Ty('x') @ comarkov.Ty('y')
     incomparable = comarkov.Ty('x')
-    assert markov.Ty.cast_ty(incomparable) is incomparable
-    for refuse in (lambda: markov.Box('f', incomparable, u),
+    for refuse in (lambda: markov.Ty.cast(incomparable),
+                   lambda: markov.Box('f', incomparable, u),
                    lambda: markov.Diagram.id(incomparable),
                    lambda: incomparable @ markov.Box('f', u, u),
                    lambda: comarkov.Merge(markov.Ty('x'))):
@@ -1587,7 +1587,7 @@ def test_types_of_two_levels():
         assert isinstance(frobenius.Nat(2), nat)
         assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
             1) @ frobenius.Nat(2)
-        assert nat.cast_ty(frobenius.Nat(2)) == frobenius.Nat(2)
+        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
     assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
     assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
     delayed = feedback.Ty('x')
