@@ -26,7 +26,7 @@ the module, and a type applied to a function is a kappa of that class; a closed 
 function is a lambda abstraction.
 
 Types of two levels with the same class of wires are lists of the same wires. A type of a level
-below is read as one of the level it meets, by `Ty.cast_ty`: at the boundary of a box or of a
+below is read as one of the level it meets, by `Ty.cast`: at the boundary of a box or of a
 diagram, of a hypergraph or of a map, as the plumbing of a layer, as the image of a functor, and
 in a tensor of types, which is of the higher of the two levels. Nothing else converts: types of
 two levels are not equal, and two levels with neither above the other, e.g. `markov` and
