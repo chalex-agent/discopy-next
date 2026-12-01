@@ -88,7 +88,6 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import export, deprecated_alias
-from discopy.pivotal import Wire
 
 
 @factory
@@ -104,7 +103,6 @@ class Ty(ribbon.Ty, traced.Ty):
 
     Its terms are those of a biclosed type, applied to a name or a function.
     """
-    Atom = Wire
     __call__ = pivotal.Ty.__call__
 
 

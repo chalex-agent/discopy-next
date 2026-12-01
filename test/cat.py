@@ -1161,8 +1161,10 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
     assert isinstance(x, (pivotal.Ty, lower.Ty))
     assert isinstance(module.Ty.Nat(2), (module.Ty, lower.Nat))
     assert module.Ty.TermBase is terms.TermBase
-    box = module.Box('f', old @ old, old)
-    assert type(box.dom) is module.Ty and box.dom == x @ x == x @ old
+    with pytest.raises(TypeError):
+        module.Box('f', old @ old, old)
+    box = module.Box('f', x @ x, x)
+    assert type(box.dom) is module.Ty
     assert type(box.to_hypergraph().dom) is type(box.to_map().dom) is module.Ty
     diagram = getattr(module, structure)(x, x) >> box
     term = diagram.to_term()

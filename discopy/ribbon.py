@@ -100,25 +100,6 @@ from discopy.utils import export
 
 
 @factory
-class Ty(pivotal.Ty, traced.Ty):
-    """
-    A ribbon type, i.e. a pivotal type and a balanced closed feedback one,
-    as a ribbon diagram is of each.
-
-    Its diagrams read as the kappa terms of
-    :mod:`~discopy.feedback.balanced`.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = f.to_term()
-    >>> assert isinstance(term, feedback.balanced.Kappa) and term.eval() == f
-    """
-    Atom = pivotal.Wire
-
-
-@factory
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """
@@ -130,7 +111,6 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     Box: ClassVar[type["pivotal.Box"]]
     Braid: ClassVar[type["Braid"]]
     Functor: ClassVar[type["Functor"]]

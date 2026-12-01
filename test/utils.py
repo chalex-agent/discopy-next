@@ -276,18 +276,20 @@ def test_trees_written_by_main_still_load():
 
 def test_types_shared_between_levels_load_as_those_of_their_level():
     """ The fixtures are the diagrams below as `main` wrote them while the
-    levels from `spacial` to `comarkov` shared the types of `monoidal`,
-    `ribbon` those of `pivotal`, and the modules of `feedback`, `linear` and
-    `dataflow` those of the first of their package: they load equal to the
-    diagrams built now, with the types of their level, as do the trees of a
-    hypergraph and of a map (rel-int/discopy-next#679). """
+    levels from `spacial` to `comarkov` shared the types of `monoidal`, and
+    the modules of `feedback`, `linear` and `dataflow` those of the first of
+    their package: they load equal to the diagrams built now, with the types
+    of their level, as does the tree of a hypergraph
+    (rel-int/discopy-next#679). `ribbon` and `compact` also shared those of
+    `pivotal`, but have wires of their own since #763: a tree holding a
+    pivotal type in one of their diagrams no longer loads. """
     import importlib
-    from discopy import compact, symmetric
+    from discopy import symmetric
     with open("test/fixtures/shared_types.jsonl") as file:
-        *trees, graph, cmap = file.read().splitlines()
+        *trees, graph = file.read().splitlines()
     with open("test/fixtures/pickles/shared_types.pickle", "rb") as file:
         pickles = pickle.load(file)
-    assert len(trees) == len(pickles) == 14
+    assert len(trees) == len(pickles) == 13
     for raw, (level, old) in zip(trees, pickles.items()):
         module = importlib.import_module(f"discopy.{level}")
         x, y = module.Ty('x'), module.Ty('y')
@@ -295,10 +297,8 @@ def test_types_shared_between_levels_load_as_those_of_their_level():
         assert f"{level}.Ty" not in raw
         assert loads(raw) == f @ x >> g == old
         assert type(old.dom) is module.Ty is type(loads(raw).dom)
-    assert "symmetric.Ty" not in graph and "compact.Ty" not in cmap
+    assert "symmetric.Ty" not in graph
     assert loads(graph) == pickles["symmetric"].to_hypergraph()
-    x = compact.Ty('x')
-    assert loads(cmap) == compact.Box('f', x, x).to_map()
     assert type(loads(graph).spider_types[0]) is symmetric.Ty
 
 

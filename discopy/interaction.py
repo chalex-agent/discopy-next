@@ -111,7 +111,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     which :class:`lens.Ty <discopy.lens.Ty>` overrides to keep them
     side by side.
 
-    >>> from discopy.pivotal import Ty as T
+    >>> from discopy.ribbon import Ty as T
     >>> x, y = Ty(T("x"), T("x'")), Ty(T("y"), T("y'"))
     >>> assert x @ y == Ty(T("x") @ T("y"), T("y'") @ T("x'"))
     """
@@ -282,7 +282,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         The negative halves of the two factors are tensored in the order of
         :attr:`negatives`, which is where the negative half is cut.
 
-        >>> from discopy.pivotal import Ty as T
+        >>> from discopy.ribbon import Ty as T
         >>> x, y = Ty(T("x"), T("x'")), Ty(T("y"), T("y'"))
         >>> assert (x @ y).split() == (x, y) == (x @ y).split(left=True)
         >>> assert (x @ y).split((1, 0))\\

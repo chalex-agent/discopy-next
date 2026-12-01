@@ -31,6 +31,10 @@ level declaring it, `Rule.level`, so every codomain declares its level:
 category, `Drawing` symmetric, and `Hypergraph[C]` and `Stream[C]` inherit the
 levels of `C` they implement. The laws `generation` and `box_transparency` of
 `monoidal.Diagram`, checked on every box each level builds, replace
-`testable.assert_structural_boxes`. Reading or assigning an old `*_factory`
-still works, with a `DeprecationWarning`
+`testable.assert_structural_boxes`. `ribbon` and `compact` have wires of their
+own rather than those of `pivotal`, so that a diagram holds the types of its
+own level only: `pivotal.Ty('x') != ribbon.Ty('x')`, a ribbon or compact box
+refuses a pivotal type, and a tree or a pickle written before, holding pivotal
+types in a ribbon or compact diagram, no longer loads. Reading or assigning an
+old `*_factory` still works, with a `DeprecationWarning`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).
