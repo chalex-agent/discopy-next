@@ -50,7 +50,7 @@
 > > the box: then the image is given, e.g. a swap sent to a given permutation matrix.
 > > ```
 
-- [ ] test/closed/monoidal.py:416 a categorial type rejects a monoidal wire
+- [x] test/closed/monoidal.py:416 a categorial type rejects a monoidal wire
 - [ ] changelog.d/amp-strict-levels.changed.md:7 only trees and pickles of two levels stop loading
 - [ ] changelog and ADR: the exception is an ar_map that maps the box, callable included
 - [ ] docs/adr/2026-11-21-a-type-of-its-level.md:81 status Superseded by
