@@ -432,6 +432,13 @@ class QuantumGate(Box):
         self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
         return super().__repr__()[:-1] + self_adjoint + ")"
 
+    def to_tree(self) -> dict:
+        """ The tree of a gate, with ``is_dagger: None`` if self-adjoint. """
+        tree = super().to_tree()
+        if self.is_dagger is None:
+            tree['is_dagger'] = None
+        return tree
+
     @property
     def is_deterministic(self) -> bool:
         """
