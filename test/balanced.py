@@ -127,6 +127,7 @@ def test_to_hypergraph():
             Braid(x, y), Twist(y), Twist(x), Braid(y, x))
     for representation in (Hypergraph, CMap):
         assert representation.twist(x).boxes == (Twist(x), )
+    x = symmetric.Ty('x')
     assert symmetric.Hypergraph.twist(x) == symmetric.Hypergraph.id(x)
     assert symmetric.CMap.twist(x) == symmetric.CMap.id(x)
 
@@ -166,7 +167,7 @@ def test_trace_to_braided():
     for module in (balanced, symmetric):
         z = module.Ty('z')
         g = module.Box('g', z @ z, z @ z)
-        rails = double_rail(z @ z)
+        rails = balanced.Ty(*double_rail(z @ z).inside)
         image = g.trace().to_braided()
         assert isinstance(image, balanced.Diagram)
         assert image == balanced.Box('g', rails, rails).trace(n=2)

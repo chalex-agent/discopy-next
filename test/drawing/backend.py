@@ -9,8 +9,8 @@ from pytest import mark, raises
 from discopy.config import DRAWING_DEFAULT
 from discopy.drawing.backend import TikZ
 from discopy.monoidal import Ty, Box
-from discopy.braided import Braid
-from discopy.frobenius import Ty as FTy, Spider
+from discopy.braided import Ty as BTy, Braid
+from discopy.frobenius import Ty as FTy, Box as FBox, Spider
 from discopy.quantum.zx import Z, X, H
 from discopy.rigid import Ty as RTy, Cup, Cap, Id
 from discopy.symmetric import Ty as STy, Swap
@@ -393,7 +393,7 @@ def test_swap_to_typst():
 
 @typst_and_compare("braid.typ")
 def test_braid_to_typst():
-    x = Ty("x")
+    x = BTy("x")
     return Braid(x, x)
 
 
@@ -503,7 +503,7 @@ def test_typst_colors_and_labels():
     light = Spider(2, 1, x, 0.5, color="red").to_typst().render()
     assert 'rgb("#e8a5a5")' in light
     assert 'fill: rgb("#000000")' in light
-    transparent = Box("f", x, x, color="none").to_typst().render()
+    transparent = FBox("f", x, x, color="none").to_typst().render()
     assert "fill: none" in transparent
 
 
@@ -552,7 +552,7 @@ def test_typst_bezier_ends_where_the_curve_does():
     assert backend.body[0].render() == (
         'bezier((0, 1), (1, 0), (0, 0.5), (1, 0.5), '
         'stroke: rgb("#000000") + 1pt)')
-    x = Ty("x")
+    x = BTy("x")
     strands = [line for line in Braid(x, x).to_typst().render().splitlines()
                if "bezier" in line]
     assert any("bezier((1.5, 1), (0.5, 0)," in line for line in strands)
@@ -681,7 +681,7 @@ def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -704,7 +704,7 @@ def test_bubble_of_args_drawn_in_different_directions():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -720,7 +720,7 @@ def test_bubble_of_coloured_args_drawn_in_another_direction():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -738,7 +738,7 @@ def test_left_to_right_labels_legend_and_dagger():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -804,7 +804,7 @@ def test_left_to_right_args_have_a_margin_and_labels_lifted():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -852,7 +852,7 @@ def test_left_to_right_label_padding_and_contrast():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -888,7 +888,7 @@ def test_left_to_right_labels_above_wires_in_a_daggered_box():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -959,7 +959,7 @@ def test_label_contrast_through_three_turns_reflected_outside():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -992,7 +992,7 @@ def test_left_to_right_labels_stand_on_their_point_in_tikz(tmp_path):
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -1045,7 +1045,7 @@ def test_left_to_right_frame_keeps_its_name_inside_when_reflected():
 
     @factory
     class Body(Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = Ty, True
 
     class Primitive(Box, Body):
         pass
@@ -1117,7 +1117,7 @@ def test_left_to_right_args_in_the_variants_of_a_box():
 
     @factory
     class Body(pivotal.Diagram):
-        draw_left_to_right = True
+        ob, draw_left_to_right = pivotal.Ty, True
 
     class Primitive(pivotal.Box, Body):
         pass

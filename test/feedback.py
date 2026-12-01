@@ -429,10 +429,10 @@ def test_structural_boxes_have_no_time_step():
     assert Copy().delay(2).time_step == Match().delay(2).time_step == 2
     assert Copy().delay(2).reset() == Copy()
     x, y = closed.markov.Ty('x'), closed.markov.Ty('y')
-    copy = markov.Copy(x).delay(42)
+    copy = closed.markov.Copy(x).delay(42)
     assert copy.time_step is None and copy.dom == x.delay(42)
     assert copy.reset() == copy and str(copy) == "Copy(x.delay(42))"
-    assert Box('f', x, x).delay(42).time_step == 42
+    assert closed.markov.Box('f', x, x).delay(42).time_step == 42
     ev = closed.markov.Eval(x << y)
     assert ev.delay(2).time_step == 2 and ev.delay(2).reset() == ev
     assert CX.delay(2).time_step == 2 and CX.delay(2).reset() == CX
@@ -442,17 +442,18 @@ def test_structural_boxes_delay_through_their_arguments():
     import pickle
     from discopy import frobenius, pivotal
     from discopy.feedback import balanced, comarkov, markov, symmetric
-    x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    def cases(module, *builds):
+        x, y = module.Ty('x'), module.Ty('y')
+        return [(build(x, y), build(x.d, y.d)) for build in builds]
     for box, delayed in (
-            (symmetric.Swap(x, y), symmetric.Swap(x.d, y.d)),
-            (symmetric.Permutation(x @ y @ x, [2, 0, 1]),
-             symmetric.Permutation((x @ y @ x).d, [2, 0, 1])),
-            (markov.Copy(x, 3), markov.Copy(x.d, 3)),
-            (markov.Discard(x), markov.Discard(x.d)),
-            (comarkov.Merge(x), comarkov.Merge(x.d)),
-            (balanced.Braid(x, y, is_dagger=True),
-             balanced.Braid(x.d, y.d, is_dagger=True)),
-            (balanced.Twist(x).dagger(), balanced.Twist(x.d).dagger())):
+            *cases(symmetric, symmetric.Swap,
+                   lambda x, y: symmetric.Permutation(x @ y @ x, [2, 0, 1])),
+            *cases(markov, lambda x, _: markov.Copy(x, 3),
+                   lambda x, _: markov.Discard(x)),
+            *cases(comarkov, lambda x, _: comarkov.Merge(x)),
+            *cases(balanced,
+                   lambda x, y: balanced.Braid(x, y, is_dagger=True),
+                   lambda x, _: balanced.Twist(x).dagger())):
         assert box.delay() == delayed and box.delay().time_step is None
         assert box.delay(2) == box.delay().delay()
         assert box.delay(2).reset() == box.delay(2)

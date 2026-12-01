@@ -1555,79 +1555,44 @@ def test_laws():
 
 
 def test_types_of_two_levels():
+    """ Types of two levels never mix: each meeting raises with both levels,
+    and a functor moves a type from one level to the other. """
     from discopy import braided, comarkov, feedback, frobenius, markov
     x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
-    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
-    assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
-    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
-    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
-    f = braided.Box('f', x, y @ x)
-    assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
-    assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
-    assert braided.Box('f', u, u).dom is u
-    assert markov.Copy(u).dom == markov.Ty('u') != u
-    assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
-    assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
-    assert type(Nat(1) @ Nat(2)) is Nat
-    with raises(TypeError, match="one level above the others"):
-        markov.Nat(1) @ comarkov.Nat(1)
-    assert markov.Ty('x') @ u == markov.Ty('x', 'u') == u[:0] @ markov.Ty(
-        'x') @ u
-    with raises(TypeError, match="one level above the others, got markov.Ty"):
-        markov.Ty('x') @ comarkov.Ty('y')
-    incomparable = comarkov.Ty('x')
-    for refuse in (lambda: markov.Ty.cast(incomparable),
-                   lambda: markov.Box('f', incomparable, u),
-                   lambda: markov.Diagram.id(incomparable),
-                   lambda: incomparable @ markov.Box('f', u, u),
-                   lambda: comarkov.Merge(markov.Ty('x'))):
-        with raises(TypeError, match="got (co)?markov.Ty"):
-            refuse()
-    for nat in (markov.Nat, comarkov.Nat):
-        assert isinstance(frobenius.Nat(2), nat)
-        assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
-            1) @ frobenius.Nat(2)
-        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
-    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
-    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
+    assert braided.Ty.cast('x') == braided.Ty('x') and braided.Ty.cast(y) is y
+    assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
+    assert type(Nat(1) @ Nat(2)) is Nat and x @ x == Ty('x', 'x')
+    assert isinstance(frobenius.Nat(2), markov.Nat)
     delayed = feedback.Ty('x')
-    assert type(delayed.inside[0]) is not type(x.inside[0])
-    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
-        'x', 'x')
-    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
-                  lambda: x @ delayed, lambda: u @ delayed,
-                  lambda: feedback.symmetric.Ty('x') @ u,
-                  lambda: feedback.Box('f', x, x)):
+    for mixed in (
+            lambda: x @ y, lambda: braided.Ty.cast(x),
+            lambda: braided.Box('f', u, u), lambda: markov.Copy(u),
+            lambda: Nat(1) @ braided.Nat(2),
+            lambda: markov.Nat(1) @ comarkov.Nat(1),
+            lambda: markov.Nat.cast(frobenius.Nat(2)),
+            lambda: markov.Ty('x') @ comarkov.Ty('y'),
+            lambda: markov.Diagram.id(comarkov.Ty('x')),
+            lambda: comarkov.Merge(markov.Ty('x')),
+            lambda: feedback.balanced.Ty('x') @ delayed,
+            lambda: feedback.Box('f', x, x)):
+        with raises(TypeError, match="Expected a type of .*, got one of"):
+            mixed()
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x):
         with raises(TypeError):
             mixed()
+    F = Functor({x: braided.Ty('x')}, {}, cod=braided.Diagram)
+    assert F(x @ x) == braided.Ty('x', 'x')
 
 
-def test_Layer_level():
-    from discopy import braided
-    x, y = Ty('x'), braided.Ty('y')
-    f = braided.Box('f', y, y)
-    assert Layer.level(braided.Ty, braided.Box) is None
-    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
-    assert Layer.level(braided.Nat, braided.Box) is None
-    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
-        assert Layer.level(*kinds) is braided.Ty
-    layer = Layer(x, f, x)
-    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
-    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
-    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
-
-
-def test_Functor_reads_a_higher_level_type_as_itself():
-    """ A functor of a lower level than the types of a box reads each of them
-    as itself, so that its images compose and a dict keyed on the type finds
-    it (next#703). """
+def test_Functor_reads_no_type_of_another_level():
+    """ A functor of a lower level than the types of a box raises on them,
+    rather than reading each of them as itself (next#703). """
     from discopy import rigid, symmetric
     for x in (rigid.Ty('x'), symmetric.Ty('x')):
-        f, F = Box('f', x, x), Functor.id(Diagram)
-        assert F(x) == x and F(f).dom == F(f.dom) and F(f >> f) == f >> f
-        assert Functor({x: Ty('y')}, {})(x @ x) == Ty('y', 'y')
+        with raises(TypeError, match="Expected a type of monoidal.Ty"):
+            Functor.id(Diagram)(x)
     G = rigid.Functor({rigid.Ty('y'): rigid.Ty('z')}, {})
-    F = Functor(lambda _: G(rigid.Wire('y')), {})  # G reads its own level
+    F = Functor(lambda _: G(rigid.Wire('y')), {}, cod=rigid.Diagram)
     assert F(Ty('x')) == rigid.Ty('z')
 
 

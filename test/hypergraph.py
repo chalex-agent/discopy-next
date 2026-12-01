@@ -586,6 +586,7 @@ def test_subclass_to_hypergraph():
     @factory
     class Circuit(frobenius.Diagram):
         """ A frobenius diagram with hypergraphs of its own category. """
+        ob = frobenius.Ty
 
     class Gate(frobenius.Box, Circuit):
         """ A gate is a box in a circuit. """
@@ -1128,7 +1129,9 @@ def test_decoder():
     assert decoder.beside((1, 2), (0, 1), ()) == 1
     assert decoder.beside((1, 2), (), (2, 0)) == 0
     assert decoder.beside((1, 2), (1, 0), (2, )) is None
-    for box in (f, symmetric.Box('h', x, x) + symmetric.Box('k', x, x)):
+    sx = symmetric.Ty('x')
+    for box in (symmetric.Box('f', sx, sx),
+                symmetric.Box('h', sx, sx) + symmetric.Box('k', sx, sx)):
         decoded = Hypergraph[symmetric.Diagram].from_box(box).to_diagram()
         assert type(decoded) is symmetric.Diagram and decoded.boxes == [box]
     t = Tensor([1, 2, 3, 4, 5, 6], Dim(2), Dim(3))

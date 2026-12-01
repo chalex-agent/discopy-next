@@ -157,9 +157,10 @@ def test_symmetric_diagram_to_map_encodes_swap_as_wiring():
     assert cm.boxes == ()
     assert cm.edges == (3, 2, 1, 0)
 
-    x = symmetric.Ty("x")
     with raises(AxiomError):
+        x = monoidal.Ty("x")
         monoidal.CMap(x @ x, x @ x, (), (3, 2, 1, 0)).to_diagram()
+    x = symmetric.Ty("x")
     assert symmetric.CMap(x @ x, x @ x, (), (3, 2, 1, 0))\
         == symmetric.CMap.swap(x, x)
 
@@ -411,7 +412,8 @@ def test_explicit_trace_on_a_subclass():
 
     @factory
     class Recipe(sym.Diagram):
-        """ A user subclass of a symmetric category. """
+        """ A user subclass of a symmetric category, on its types. """
+        ob = sym.Ty
 
     class Step(sym.Box, Recipe):
         """ A box in a recipe. """
