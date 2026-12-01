@@ -49,8 +49,8 @@ applied to a Python function is the abstraction.
   stack is refused.
 - `U.trace(lambda w: e)` is a `Trace` from `traced` and `feedback` up: it binds `w : U` in `e`,
   `w : U.delay()` at the feedback levels, and feeds the last `U` outputs of `e` back into it, the
-  letrec of Hasegawa, "Recursion from cyclic sharing" (1997), so that `x(lambda a: u.trace(lambda w: f(a, w)))` evaluates to
-  `f.trace()`. Those levels get hand-written terms instead of generated ones; in `frobenius` a
+  letrec of Hasegawa, "Recursion from cyclic sharing" (1997), so that
+  `x(lambda a: u.trace(lambda w: f(a, w)))` evaluates to `f.trace()`. Those levels get hand-written terms instead of generated ones; in `frobenius` a
   `Trace` is sugar, which `desugar()` compiles to a pop of the outputs fed back into `w`, then a
   push.
 - `Application(func, args)` is the one node for applying a term, a box applied to values
