@@ -5,4 +5,4 @@
 
 - [x] Pin the declared domain of the left and right sides with Diagram.Runs
 - [x] State rewrite_sound against the host: its map with the image replaced
-- [WIP] @T-01a23155-2026-12-01 11:56 Reword the README bullet
+- [x] Reword the README bullet
