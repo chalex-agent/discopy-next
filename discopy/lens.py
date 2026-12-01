@@ -747,8 +747,10 @@ class Comarkov(Markov, MarkovCategory):
             n : The number of copies.
         """
         cls.assert_iscomarkov()
-        return cls.lift(cls.category.copy(x.positive, n),
-                        cls.category.merge(x.negative, n))
+        return cls.lift(
+            cls.category.copy(x.positive, n),
+            cls.category.merge(
+                x.negative, n))  # ty: ignore[invalid-argument-type]
 
 
 class Prism(Symmetric):

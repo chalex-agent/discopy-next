@@ -676,12 +676,14 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     @classmethod
     def cast_ty(cls, other):
         """
-        A type of another level of the hierarchy read as one of this level:
-        the types of two levels with the same :attr:`Atom` are
+        A type of a level below this one read as one of this level: the
+        types of two levels with the same :attr:`Atom` are
         lists of the same wires, so that it is the type with the same
         wires, a natural number being read as one of this level, see
         :attr:`Nat`. A type of a level above this one is one of this
-        level already, and anything else is unchanged.
+        level already, and anything else is unchanged: a type of a level
+        that is neither above nor below, which a box of this level then
+        refuses as the tensor of the two types does.
 
         Example
         -------
@@ -693,12 +695,20 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         >>> assert symmetric.Ty.cast_ty(Ty('x')) == x
         >>> from discopy import rigid
         >>> assert rigid.Ty.cast_ty(Ty('x')) == Ty('x') != rigid.Ty('x')
+        >>> from discopy import markov, comarkov
+        >>> y = comarkov.Ty('y')
+        >>> assert markov.Ty.cast_ty(y) is y
+        >>> markov.Box('f', y, y)
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Wire, got comarkov.Ty instead.
         """
         if type(other) is cls or not isinstance(other, Ty):
             return other
         level = cls.Nat if isinstance(other, Nat) else cls
-        if not isinstance(other, level) and issubclass(
-                other.Atom, level.Atom):
+        if type(other) is not level and issubclass(level, type(other))\
+                and issubclass(
+                    other.Atom, level.Atom):
             return level(inside=other.inside, dom=other.dom, cod=other.cod)
         return other
 

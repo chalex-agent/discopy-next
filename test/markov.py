@@ -36,11 +36,9 @@ def test_Copy_dagger():
 
 
 def test_deprecated_merge():
-    x = Ty('x')
     with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
         assert markov.Merge is comarkov.Merge
-    with warns(DeprecationWarning, match="use discopy.comarkov.Diagram.merge"):
-        assert Diagram.merge(x) == comarkov.Merge(x)
+    assert not hasattr(Diagram, "merge")
     with raises(AttributeError):
         markov.Codiagonal
     with warnings.catch_warnings():
@@ -122,9 +120,10 @@ def test_copy_serialisation():
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(x) >> Discard(x) @ x)) == Copy(x) >> Discard(x) @ x
     assert repr(Copy(x, 3)) == "markov.Copy(markov.Ty(monoidal.Wire('x')), 3)"
-    tree = dumps(comarkov.Merge(x, 3)).replace("comarkov.Merge", "markov.Merge")
+    merge = comarkov.Merge(comarkov.Ty('x'), 3)
+    tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
-        assert loads(tree) == comarkov.Merge(x, 3)
+        assert loads(tree) == merge
 
 
 def test_copy_factory():
