@@ -255,7 +255,7 @@ of this space is not just a basis of states: it is the *encoding isometry*
 from the logical space into the physical one.
 
 ```python {.marimo}
-V2 = Representation[D2].direct_sum(toric)
+V2 = Representation[D2].oplus(*toric)
 vacuum = toric[0]
 code = Intertwiner[D2].chart(vacuum, V2 @ V2)
 logical = code.eval(dtype=complex).array.size // 16

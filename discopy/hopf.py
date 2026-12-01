@@ -51,7 +51,7 @@ unlink.
 >>> assert H.is_valid() and H.dim == 4
 >>> e = Representation[H].anyon(0, -1)
 >>> m = Representation[H].anyon(1, 1)
->>> V = Representation[H].direct_sum([e, m])
+>>> V = e | m
 >>> x = ribbon.Ty('x')
 >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[H])
 >>> braid = ribbon.Braid(x, x)
@@ -718,7 +718,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
-    >>> V = Representation[D].direct_sum([e, m])
+    >>> V = e | m
     >>> assert V.algebra == D
     >>> assert V == Dim(2)
     >>> ty = V.action.cod
@@ -960,18 +960,20 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         return cls(Dim(n), Box[complex](
             'ρ', H.ty @ Dim(n), Dim(n), array.reshape(-1).tolist()))
 
-    @classmethod
-    def direct_sum(cls, reps):
+    def oplus(self, *others: Representation) -> Representation:
         """
-        The direct sum of modules over one algebra, acting block-diagonally.
+        The direct sum of modules over one algebra, acting block-diagonally,
+        also written ``|``: the sum of a rig category, beside the product
+        :meth:`tensor`.
 
         >>> from discopy.group import Cyclic
         >>> D = Double(GroupAlgebra(Cyclic[2]))
         >>> e = Representation[D].anyon(0, -1)
         >>> m = Representation[D].anyon(1, 1)
-        >>> V = Representation[D].direct_sum([e, m])
-        >>> assert V.is_module() and V == Dim(2)
+        >>> V = e | m
+        >>> assert V.is_module() and V == Dim(2) and V == e.oplus(m)
         """
+        cls, reps = type(self), (self, *others)
         H = cls.algebra
         dims = [product(rep.inside) for rep in reps]
         d = sum(dims)
@@ -986,6 +988,8 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         action = Box[complex](
             'ρ', H.ty @ Dim(d), Dim(d), array.reshape(-1).tolist())
         return cls(Dim(d), action)
+
+    __or__ = oplus
 
 
 @factory
@@ -1033,7 +1037,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
-    >>> V = Representation[D].direct_sum([e, m])
+    >>> V = e | m
     >>> action = (V @ V).action
     >>> braid = Intertwiner[D].braid(V, V)
     >>> assert (braid >> braid).dom == V @ V
@@ -1346,9 +1350,9 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
 
         >>> from discopy.group import Cyclic
         >>> D = Double(GroupAlgebra(Cyclic[2]))
-        >>> V = Representation[D].direct_sum(
-        ...     [Representation[D].anyon(f, c) for f in (0, 1)
-        ...      for c in (1, -1)])
+        >>> V = Representation[D].oplus(
+        ...     *(Representation[D].anyon(f, c) for f in (0, 1)
+        ...       for c in (1, -1)))
         >>> Q = Intertwiner[D].chart(V @ V, V)
         >>> assert Q.dom == Dim(16, 4, 4) and Q.cod == Dim(4)
 
@@ -1417,7 +1421,7 @@ class Functor(ribbon.Functor):
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
-    >>> V = Representation[D].direct_sum([e, m])
+    >>> V = e | m
     >>> x = ribbon.Ty('x')
     >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     >>> network = F(ribbon.Braid(x, x).trace(left=True))

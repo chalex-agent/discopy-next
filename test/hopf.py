@@ -19,7 +19,7 @@ hopf_link = lambda x: (ribbon.Braid(x, x) >> ribbon.Braid(x, x)).trace(n=2)
 def double_and_module():
     D = Double(GroupAlgebra(Cyclic[2]))
     e, m = Representation[D].anyon(0, -1), Representation[D].anyon(1, 1)
-    return D, Representation[D].direct_sum([e, m])
+    return D, e | m
 
 
 taft = Algebra.taft(3)
@@ -255,7 +255,7 @@ def test_intertwiner_trace_zero_is_identity():
 
 
 def test_representation_is_module():
-    """The direct-sum module axiom is checked in the direct_sum doctest."""
+    """The direct-sum module axiom is checked in the oplus doctest."""
     D, V = double_and_module()
     assert V == Dim(2)
     assert Representation[D].regular().is_module()
@@ -359,8 +359,8 @@ def test_twist_is_the_trace_of_the_braid():
         for diagram in [ribbon.Twist(x), ribbon.Braid(x, x).trace(),
                         ribbon.Braid(x, x).trace(left=True)]:
             assert np.isclose(complex(F(diagram).eval(dtype=complex)), theta)
-    V = Representation[D3].direct_sum([
-        Representation[D3].anyon(flux, omega) for flux in (1, 2)])
+    V = Representation[D3].oplus(*(
+        Representation[D3].anyon(flux, omega) for flux in (1, 2)))
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D3])
     for diagram in [ribbon.Twist(x), ribbon.Braid(x, x).trace(),
                     ribbon.Braid(x, x).trace(left=True)]:
@@ -509,7 +509,7 @@ def test_drinfeld_element():
 def double_and_four_anyons():
     D = Double(GroupAlgebra(Cyclic[2]))
     anyons = [Representation[D].anyon(f, c) for f in (0, 1) for c in (1, -1)]
-    return D, anyons, Representation[D].direct_sum(anyons)
+    return D, anyons, Representation[D].oplus(*anyons)
 
 
 def test_chart_fusion_dimensions():

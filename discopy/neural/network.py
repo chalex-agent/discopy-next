@@ -138,6 +138,17 @@ class Dims(monoidal.Ty):
         super().__init__(
             *(Dim(x) if isinstance(x, int) else x for x in inside), **kwargs)
 
+    def oplus(self, *others: Dims) -> Dims:
+        """
+        The sum of the rig, also written ``|``: the concatenation of the
+        legs, which ``@`` computes too, beside the product ``*``.
+
+        >>> assert Dims(2) | Dims(3) == Dims(2) @ Dims(3) == Dims(2, 3)
+        """
+        return self.tensor(*others)
+
+    __or__ = oplus
+
     def __mul__(self, other: Dims) -> Dims:
         assert_isinstance(other, Dims)
         return type(self)(*(x @ y for x in self.inside for y in other.inside))

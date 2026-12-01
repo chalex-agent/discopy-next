@@ -5,6 +5,7 @@ discopy error messages.
 """
 
 TYPE_ERROR = "Expected {}, got {} instead."
+NO_OPLUS = "{} has no oplus: {}"
 NOT_COMPOSABLE = "{} does not compose with {}: {} != {}."
 NO_COMPOSITE = (
     "{} composes with no functor but the identity, as its maps do not "

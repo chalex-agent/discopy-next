@@ -49,7 +49,8 @@ from typing import Literal, Callable, TYPE_CHECKING
 
 from discopy import config, messages
 from discopy.abc import (
-    ComarkovCategory, DaggerMonoidalCategory, MarkovCategory, Nat)
+    CMonCategory, ComarkovCategory, DaggerMonoidalCategory, MarkovCategory,
+    Nat)
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
     factory,
@@ -68,7 +69,7 @@ if TYPE_CHECKING:
 
 @factory
 class Matrix[dtype](
-        MarkovCategory, ComarkovCategory, DaggerMonoidalCategory,
+        MarkovCategory, ComarkovCategory, DaggerMonoidalCategory, CMonCategory,
         TestableGeneric, Serialisable):
     """
     A matrix is an ``array`` with natural numbers as ``dom`` and ``cod``.
@@ -509,6 +510,22 @@ and 'Matrix[int]'
                 j += columns
             array = np.concatenate(blocks, axis=0)
         return cls(array, dom, cod)
+
+    def oplus(self, *others: Matrix) -> Matrix:
+        """
+        The direct sum of matrices, also written ``|``: the sum of the rig
+        category of matrices, a biproduct, which is what :meth:`tensor` and
+        ``@`` compute on matrices too. The entrywise ``+`` is the sum of
+        parallel matrices, which the direct sum gives through the copy and
+        the merge.
+
+        >>> f, g = Matrix([1, 2], 1, 2), Matrix([3, 4], 1, 2)
+        >>> assert f | g == f @ g == Matrix([1, 2, 0, 0, 0, 0, 3, 4], 2, 4)
+        >>> assert f + g == Matrix.copy(1) >> (f | g) >> Matrix.merge(2)
+        """
+        return Matrix.tensor(self, *others)
+
+    __or__ = oplus
 
     def __add__(self, other):
         assert_isinstance(other, self.ar)
