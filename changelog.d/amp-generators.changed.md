@@ -13,8 +13,8 @@ rebuilds, prints and serialises as any other, and its tree changes accordingly.
 `feedback.structural_boxes` is gone with the `Wait`, `Feedback`, `Feedforward`
 and `Trace` factories. The class attribute `factory` that the `@factory`
 decorator sets is now spelled `ar`, as it already was too, freeing the name for
-`@Diagram.factory`. The objects `ob` of a diagram category and the `Atom`
-of a type are factories too, so that a level whose type adds nothing writes
+`@Diagram.factory`. The objects `ob` of a diagram category, the `Atom`
+of a type and its `Nat` are factories too, so that a level whose type adds nothing writes
 none, and a class assigned in a level's body to the name of a factory it
 inherits extends it rather than hiding it from the levels below. A functor
 sends a box missing from its `ar_map` to the box of its codomain with the same

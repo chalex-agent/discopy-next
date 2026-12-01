@@ -66,7 +66,8 @@ class Wire(symmetric.Wire, closed.markov.Wire):
 
 
 @factory
-class Ty(closed.markov.Ty, markov.Ty, symmetric.Ty):
+class Ty(  # ty: ignore[inconsistent-mro]
+        closed.markov.Ty, markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     Atom = Wire
 

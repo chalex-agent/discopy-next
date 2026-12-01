@@ -173,8 +173,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     cod: ob  # ty: ignore[invalid-type-form]
     forward: category
     backward: category
-    # ty: ignore[invalid-assignment]
-    residual: category.ob = None
+    residual: category.ob = None  # ty: ignore[invalid-type-form]
 
     @classmethod
     def Equation(cls, *terms: Symmetric) -> AbstractEquation:

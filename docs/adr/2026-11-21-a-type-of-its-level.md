@@ -46,7 +46,11 @@ level, where the term used to be built and to fail when evaluated
   breaks. So does a type of lenses over Markov diagrams written `lens.Ty(x, y)`: it is
   `lens.Markov.ob(x, y)`.
 - A tree or a pickle written with the shared types loads with those of its level.
-- A level needs its `Nat` to be found from its `Ty`, hence `Ty.nat_factory`.
+- A level needs its `Nat` to be found from its `Ty`, hence `Ty.Nat`.
+- Since [#763](https://github.com/rel-int/discopy-next/pull/763), the `ob` of a `Diagram` and the
+  `Nat` of a `Ty` are factories: a level whose types add no behaviour writes neither class, and
+  its `Diagram.ob` and `Ty.Nat` are built on first access, with the bases above, so that only the
+  levels whose types add something, e.g. `rigid.Ty` with its adjoints, write them.
 - `cat.kappa_calculus` gives a module its terms and points the `ob` of its `Diagram` to them, so
   two modules that share a class of types would each overwrite the pointer of the other: the
   packages `feedback`, `linear` and `dataflow`

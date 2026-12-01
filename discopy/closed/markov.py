@@ -107,7 +107,8 @@ class Wire(closed.symmetric.Wire):
 
 
 @factory
-class Ty(markov.Ty, closed.symmetric.Ty):
+class Ty(  # ty: ignore[inconsistent-mro]
+        markov.Ty, closed.symmetric.Ty):
     """
     A closed Markov type is a symmetric closed type, i.e. where left and
     right exponentials coincide, `X << Y == X ** Y == Y >> X`, with products.

@@ -1066,9 +1066,9 @@ which to_drawing recomputes.
         drawing, built on the symmetric wires its labels name, then given the
         wires of the drawing ``dom`` and their permutation as boundaries.
         """
-        from discopy.symmetric import Permutation, Ty, Wire
-        box = Permutation(
-            Ty(*(Wire(x.name, x.dom, x.cod) for x in dom.inside)), perm)
+        from discopy.symmetric import Diagram, Permutation, Wire
+        wires = (Wire(x.name, x.dom, x.cod) for x in dom.inside)
+        box = Permutation(Diagram.ob(*wires), perm)
         box.dom, box.cod = dom, dom[:0].tensor(*(dom[i] for i in box.perm))
         return box
 
