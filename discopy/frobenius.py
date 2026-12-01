@@ -188,7 +188,7 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         :class:`TermBase`: it binds the variables, see :meth:`exists`, then
         pops the stack into them, the last variable first, as the head of
         the stack is its last wire. A string is a constant, as in
-        :class:`discopy.closed.monoidal.Ty`.
+        :class:`~discopy.closed.monoidal.Ty`.
 
         Parameters:
             function : The body, as a function of the variables.
@@ -368,7 +368,7 @@ class Diagram(
         The term of the relational machine calculus of the diagram, in
         normal form and of any number of outputs, see
         :meth:`TermBase.from_diagram`, rather than the lambda term of
-        :meth:`discopy.closed.markov.Diagram.to_term`.
+        :meth:`~discopy.closed.markov.Diagram.to_term`.
 
         >>> x = Ty('x')
         >>> print(Spider(2, 0, x).to_term())
@@ -1213,7 +1213,7 @@ class TermBase(Serialisable):
     machine on spiders rather than values, see :class:`Machine`: the sum-free,
     star-free terms with no box are the free hypergraph category, Theorem
     6.5, except that a variable bound and never used is a spider with no
-    leg, as in :class:`discopy.markov.TermBase` a discard is kept, and that
+    leg, as in :class:`~discopy.markov.TermBase` a discard is kept, and that
     the laws of unification hold of the values but not of the boxes they
     evaluate to. A diagram reads back as a term in normal form, see
     :meth:`from_diagram`, with any number of outputs.
