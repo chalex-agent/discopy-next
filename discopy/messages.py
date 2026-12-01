@@ -31,6 +31,9 @@ NOT_FEEDBACK = (
 STREAM_WAIT = (
     "A morphism slides through the wait of streams only up to extensional "
     "equivalence: f >> wait runs each step of f a step before wait >> f.d.")
+STREAM_SYMMETRY = (
+    "A stream compares its steps on the nose, so a box slides through a swap "
+    "or a scalar through a box only up to the equality of their diagrams.")
 STREAM_SLIDING = (
     "A morphism slides along the feedback of streams only up to extensional "
     "equivalence, see discopy.feedback.")

@@ -114,7 +114,7 @@ from functools import cache
 from discopy import messages, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, DelayCategory, FeedbackCategory, MarkovCategory,
-    NamedGeneric)
+    NamedGeneric, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -476,7 +476,7 @@ def up_to_memory(term: Stream):
 
 
 @dataclass
-class Stream[category](FeedbackCategory, TestableGeneric):
+class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
     """
     Monoidal streams over an underlying `category`.
 
@@ -584,6 +584,10 @@ class Stream[category](FeedbackCategory, TestableGeneric):
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)
     wait_naturality = DelayCategory.wait_naturality.failing(
         messages.STREAM_WAIT)
+    braid_naturality = SymmetricCategory.braid_naturality.failing(
+        messages.STREAM_SYMMETRY)
+    scalar_sliding = SymmetricCategory.scalar_sliding.failing(
+        messages.STREAM_SYMMETRY)
 
     @classmethod
     def wait(cls, dom: Ty) -> Stream:
