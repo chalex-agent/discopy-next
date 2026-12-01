@@ -1737,6 +1737,9 @@ class Hypergraph[category](
             return False
         if not self.is_parallel(other):
             return False
+        if (self.boxes, self.wires, self.spider_types, self.phases) == (
+                other.boxes, other.wires, other.spider_types, other.phases):
+            return True
         self_ok, other_ok = self.is_fast_eligible, other.is_fast_eligible
         if self_ok != other_ok:
             return False

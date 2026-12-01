@@ -912,7 +912,8 @@ ONE = Number()
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph):
+class Hypergraph(
+        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
     """
     A ZX diagram as a hypergraph, graph-like in the sense of
     :cite:t:`DuncanEtAl20`: its spiders are the green spiders, each with its

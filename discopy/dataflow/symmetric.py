@@ -568,7 +568,8 @@ class Functor(symmetric.Functor):
             and self.cod.has_dagger() else result
 
 
-class Hypergraph(hypergraph.Hypergraph):
+class Hypergraph(
+        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and

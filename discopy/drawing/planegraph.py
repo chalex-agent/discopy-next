@@ -224,7 +224,8 @@ from discopy import messages
 from discopy.drawing import backend, Node, Point
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
-from discopy.abc import DaggerMonoidalCategory, TracedCategory
+from discopy.abc import (
+    DaggerMonoidalCategory, SymmetricCategory, TracedCategory)
 from discopy.python import finset
 from discopy.utils import (
     assert_isinstance, assert_iscomposable, unbiased, factory, RichDisplay)
@@ -358,6 +359,7 @@ def swap_colours(wire):
 @factory
 @dataclass
 class Drawing(
+        SymmetricCategory["monoidal.Ty", "Drawing"],
         TracedCategory["monoidal.Ty", "Drawing"],
         DaggerMonoidalCategory["monoidal.Ty", "Drawing"], RichDisplay):
     """
@@ -1025,6 +1027,17 @@ which to_drawing recomputes.
         right_dom = Node("dom", i=len(self.dom) - 1, x=self.dom[-1])
         target, = self.graph.successors(right_dom)
         return target.kind == "cod" and target.i == len(self.cod) - 1
+
+    @classmethod
+    def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Drawing:
+        """
+        Draw the swap of two types, as the permutation of two blocks.
+
+        >>> from discopy.monoidal import Ty
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Drawing.swap(x, y) == Drawing.permutation([1, 0], [x, y])
+        """
+        return cls.permutation([1, 0], [left, right])
 
     @classmethod
     def permutation(cls, xs: Sequence[int], doms) -> Drawing:
