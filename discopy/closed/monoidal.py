@@ -117,6 +117,16 @@ if TYPE_CHECKING:
     from hypothesis import strategies as st
 
 
+class Wire(monoidal.Wire):
+    """
+    A biclosed object is a self-dagger :class:`monoidal.Wire`, i.e. its left
+    and right colours always match. Exponentials do not interact meaningfully
+    with colours, so for now we assume nothing is coloured.
+    """
+    def dagger(self) -> Wire:
+        return self
+
+
 @factory
 class Ty(monoidal.Ty):
     """
@@ -130,6 +140,7 @@ class Ty(monoidal.Ty):
     Applying a biclosed type to a callable yields a :class:`Abstraction`,
     applying it to a string yields a :class:`Constant`.
     """
+    Atom = Wire
     Variable: ClassVar[type["Variable"]]
     Constant: ClassVar[type["Constant"]]
     Application: ClassVar[Callable[..., "Application"]]
@@ -219,22 +230,9 @@ class Ty(monoidal.Ty):
         ...
         TypeError: Expected closed.monoidal.Wire, got monoidal.Wire instead.
         """
-        # pylint: disable-next=unidiomatic-typecheck  # not its subclasses
-        if self.Atom is monoidal.Wire and (
-                isinstance(x, str) or type(x) is cat.Ob):
-            return Wire(getattr(x, "name", x))
         x = super().cast_wire(x)
-        # pylint: disable-next=unidiomatic-typecheck  # not their subclasses
-        if type(x) is monoidal.Wire:
-            raise TypeError(messages.TYPE_ERROR.format(
-                factory_name(Wire), factory_name(monoidal.Wire)))
         # pylint: disable-next=unidiomatic-typecheck  # not its subclasses
         return Exp(x.base, x.exponent) if type(x) is Exp else x
-
-    def __setstate__(self, state):
-        super().__setstate__(state)
-        if self.Atom is monoidal.Wire:
-            self.inside = tuple(map(self.cast_wire, self.inside))
 
     @property
     def is_exp(self):
@@ -283,16 +281,6 @@ class Ty(monoidal.Ty):
         "The exponent of an exponential type, assumes ``self.is_exp``."
         assert self.is_exp
         return self.inside[0].exponent
-
-
-class Wire(monoidal.Wire):
-    """
-    A biclosed object is a self-dagger :class:`monoidal.Wire`, i.e. its left
-    and right colours always match. Exponentials do not interact meaningfully
-    with colours, so for now we assume nothing is coloured.
-    """
-    def dagger(self) -> Wire:
-        return self
 
 
 class Exp(Wire):

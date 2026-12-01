@@ -1113,15 +1113,15 @@ which to_drawing recomputes.
         from discopy.monoidal import Box
         box_dom, box_cod = box.dom.to_drawing(), box.cod.to_drawing()
         old_box = box
-        is_permutation = hasattr(old_box, "perm")
-        box = Drawing.permutation_box(box_dom, old_box.perm)\
-            if is_permutation else Box(
+        perm = getattr(old_box, "perm", None)
+        box = Drawing.permutation_box(box_dom, perm)\
+            if perm is not None else Box(
                 old_box.name, box_dom, box_cod,
                 is_dagger=old_box.is_dagger)
-        if is_permutation:
+        if perm is not None:
             box.cod = box_cod
             for i, obj in enumerate(box.cod.inside):
-                if old_box.perm[i] == i:
+                if perm[i] == i:
                     obj.skip_label = True
 
         for attr, default in BOX_DRAWING_ATTRIBUTES.items():

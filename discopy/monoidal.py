@@ -628,7 +628,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             return x
         if isinstance(x, str):
             return self.Atom(x)
-        if self.Atom is Wire and type(x) is cat.Ob:
+        if issubclass(self.Atom, Wire) and type(x) is cat.Ob:
             return self.Atom(x.name)
         raise TypeError(messages.TYPE_ERROR.format(
             factory_name(self.Atom), factory_name(type(x))))
@@ -641,7 +641,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
         for obj in inside:
             assert_isinstance(obj, (str, self.Atom) + (
-                (cat.Ob, ) if self.Atom is Wire else ()))
+                (cat.Ob, ) if issubclass(self.Atom, Wire) else ()))
         inside = tuple(map(self.cast_wire, inside))
         if dom is None and inside:
             dom = inside[0].dom
@@ -846,6 +846,8 @@ instead.
             state["inside"] = state['_objects']
             del state['_objects']
         cat.Ob.__setstate__(self, uncolour_state(state))
+        for x in self.inside:
+            self.cast_wire(x)  # raises on a wire of another level
 
     def to_tree(self):
         tree = {
@@ -1542,6 +1544,9 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             state |= {
                 'dom': state['_dom'], 'cod': state['_cod'],
                 'inside': tuple(state['_layers'])}
+        for key in ("dom", "cod"):
+            if key in state:
+                self.ob.cast(state[key])  # raises on another level
         super().__setstate__(state)
 
     def __init__(
