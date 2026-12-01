@@ -2,7 +2,7 @@
 Castle and Heijltjes (LICS 2024): a value used as a term is its push, its
 `dagger` its pop, `N << M` a `Sequence` that runs `M` then `N`, `+` a `Choice`,
 `.star()` a `Star`, `A.exists(lambda x: ...)` an `Exists`, `A(lambda x: ...)`
-kappa abstraction, `let` its redex and `t.at('a')` a push on another location.
+a `Kappa`, compiled to an `Exists` and pops only by `desugar()`, `let` its redex and `t.at('a')` a push on another location.
 The head of a stack is its first wire, so that a term reads from left to right
 as its outputs do and the terms a level below prints read at this one. A term
 evaluates by running the machine on spiders into a `Hypergraph`, in the
