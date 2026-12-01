@@ -48,4 +48,4 @@
 - [ ] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go
 - [x] toumix: every level its own Wire, ribbon and compact included, old trees cast to it
 - [x] test/cat.py: the BROKEN dagger list of test_every_box is stale
-- [ ] toumix: a diagram holds types of its own level, tighten the casting #763 touches, list where levels still mix
+- [x] toumix: a diagram holds types of its own level, tighten the casting #763 touches, list where levels still mix
