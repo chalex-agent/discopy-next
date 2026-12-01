@@ -88,7 +88,6 @@ the Frobenius axioms.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Sized
 from dataclasses import dataclass
 from inspect import Parameter, Signature, signature
@@ -301,26 +300,6 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         if cls.function_factory.ar is cls:
             return cls.function_factory(dom, func)
         return super().from_function(func, dom)
-
-    @classmethod
-    def merge(cls, x: monoidal.Ty, n=2) -> Diagram:
-        """
-        Deprecated: a Markov diagram has no merge, see
-        :meth:`~discopy.comarkov.Diagram.merge`, which a diagram that is
-        also comarkov, e.g. :class:`~discopy.frobenius.Diagram`, inherits.
-
-        Parameters:
-            x : The type to merge.
-            n : The number of copies.
-        """
-        if issubclass(cls, ComarkovCategory):
-            return super().merge(x, n)
-        warnings.warn(
-            f"{factory_name(cls)}.merge is deprecated, "
-            "use discopy.comarkov.Diagram.merge instead.",
-            DeprecationWarning, stacklevel=2)
-        from discopy import comarkov
-        return comarkov.Diagram.merge(x, n)  # ty: ignore[invalid-return-type]
 
     @property
     def is_deterministic(self) -> bool:
