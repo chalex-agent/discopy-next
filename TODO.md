@@ -8,7 +8,7 @@
 - [x] Laws in the property matrix: eta, normal forms, reading, dagger, functoriality
 - [x] Changelog fragment, ADR 2026-11-25, the paper's examples as a test
 - [x] State β and ν as laws, which needs substitution on terms
-- [WIP] @T-aa6d903b-2026-12-01 16:21 Draw choices into the strategy, and compare formal sums up to their hypergraphs
+- [x] Draw choices into the strategy, and compare formal sums up to their hypergraphs
 - [ ] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis
 - [ ] Review of the syntax and the design by toumix and Joseph Fourment
 - [x] The head of the stack is the first wire and a sequence is written `N << M`, `>>` the other spelling (toumix 12-01, PR comment 7312788241): nested kappas agree with markov
