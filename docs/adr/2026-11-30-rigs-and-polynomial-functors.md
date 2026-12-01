@@ -23,7 +23,12 @@ lattice enrichment, not CMon-enrichment, which is what Sum is currently. this is
 another day". daydream6728 then ruled that a rig category is given by its two monoidal
 categories, each with a single product, combined a posteriori, and that their sharing is stated
 by type annotations, and that the module of scalars is `discopy.scalar`, defining "the
-strongest implemented algebraic structures for each scalar type". The plan is
+strongest implemented algebraic structures for each scalar type". A sum of arrows had crept
+into the plan, because a one-object CMon-enriched category and a discrete rig category are both
+a rig; daydream6728 asked to tell enrichment and bimonoidal structure apart, with an `oplus`
+method, and toumix proposed "the pipe symbol | as oplus and keep + for enrichment, the two are
+related in that you can get commutative monoid enrichment from any biproduct with f + g given by
+copy >> (f | g) >> merge". The plan is
 [Plan: rigs, rig categories and polynomial functors](https://ampcode.com/artifacts/plan-rigs-rig-categories-and-polynomial-functors-out-of-pr-7-7255a542-3821-4190-8ccb-a6fc03f81124).
 
 ## Decision
@@ -49,8 +54,8 @@ strongest implemented algebraic structures for each scalar type". The plan is
 
   The shared `C0` and `C1` are the whole of the sharing condition. The two views are subclasses
   of one arrow class that differ in their product alone, so an arrow moves from one view to the
-  other by its class. `RigCategory` adds no operator and no method of its own besides its
-  coherence maps and its laws: `@` is the `tensor` of whichever view is in hand.
+  other by its class. Besides its coherence maps and its laws, `RigCategory` adds only `oplus`,
+  written `|`, the `tensor` of `additive()`; `@` is the `tensor` of whichever view is in hand.
 - The multiplicative view is a `MonoidalCategory`, which `abc` reads as strict premonoidal
   unless it declares `bifunctoriality`. This admits rig categories whose ⊗ fails to interchange,
   `Network` among them.
@@ -61,12 +66,20 @@ strongest implemented algebraic structures for each scalar type". The plan is
   and the Laplaza conditions that a strategy can draw.
 - There is no `RingCategory`: the term has no standard definition (toumix, 2026-11-30), and its
   only examples, Mat(R) and `Tensor`, are rig categories whose additive view is a biproduct and
-  whose homs are abelian groups. A rig category
-  whose additive view has a copy and a merge states `sum_biproduct`: the `+` of two arrows is
-  the copy of ⊕, then their ⊕, then the merge of ⊕.
-- `+` stays the sum of arrows, the CMon-enrichment, and nothing else: ⊕ is never written `+`.
-  `cat.Sum` stays as it is, and its commutativity cell is declared failing until sums are
-  unified.
+  whose homs are abelian groups.
+- Enrichment and bimonoidal structure are two operations with two names. `+`, `zero(dom, cod)`
+  and `-` are the enrichment: they act on the parallel arrows of one hom, and live on
+  `CMonCategory`. `oplus`, written `|`, is the bimonoidal structure: it acts on objects and on
+  arrows, its unit is `oplus()` with no argument, and it lives on `RigCategory` as the `tensor`
+  of its `additive()` view. ⊕ is never written `+` and a sum of arrows is never written `|`.
+  They meet in a biproduct alone, where `f + g == copy >> (f | g) >> merge`, `sum_biproduct`.
+- Formal sums, `cat.Sum` and its subclasses, are enrichment and stay out of this decision:
+  `cat.Arrow` is not enrolled as a `CMonCategory`, and making its sum commutative is left to the
+  work that unifies sums. `Matrix`, `Tensor` and the scalars are enrolled.
+- An operation that is ⊕ under another name becomes `oplus`: `hopf.Representation.direct_sum`
+  is renamed, without an alias. A class whose `@` already is ⊕, e.g. `Matrix` and `Dims`, keeps
+  it and gains `oplus` and `|` beside it. `quantum.channel.CQ.__add__`, an alias of the tensor
+  of objects written `+`, is removed.
 - `discopy.scalar` gives each scalar type the strongest structure of `abc` it implements: the
   booleans under ∨ and ∧, the natural numbers and the tropical and Viterbi semirings are `Rig`s,
   the integers, floats and complex numbers are `Ring`s. A field is not a class of `abc`, so no
@@ -74,7 +87,10 @@ strongest implemented algebraic structures for each scalar type". The plan is
 - Polynomial and analytic functors live in `discopy.polynomial`, which imports `monoidal` and
   `group` and never `neural`. A polynomial has natural-number exponents, as in
   Joyal's species, not Spivak's exponentials. An analytic functor is a polynomial with a
-  subgroup of the symmetric group on each exponent.
+  subgroup of the symmetric group on each exponent. Of the products of species, the sum is
+  their `oplus` and the Cauchy product their `tensor`, the two that evaluate pointwise, so that
+  they form a rig category; substitution is `compose`, a monoidal product of its own whose
+  monoids are operads; the Hadamard product is a method; functor composition is left out.
 - What #740 puts in `neural` that is not neural moves out: the tied folds and the lax algebras
   to `para`, coalgebras to `polynomial`, and `ToStream` to `stream`.
 
