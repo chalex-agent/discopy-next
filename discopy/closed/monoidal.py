@@ -205,20 +205,29 @@ class Ty(monoidal.Ty):
 
     def cast_wire(self, x: str | cat.Ob) -> cat.Ob:
         """
-        Turn a constructor argument into an atom of the type: any monoidal
-        wire, as a rigid type is a biclosed type.
+        Turn a constructor argument into an atom of the type: a wire of this
+        level or an exponential, as a rigid type is a biclosed type.
 
-        A name gives a :class:`Wire`, and so do a plain ``cat.Ob`` and a
-        :class:`monoidal.Wire` with one colour on both sides, colour kept, as
-        dumps, pickles and printed text from before hold them. A pickled
-        :class:`Exp` of no side becomes the ``over`` of its base.
+        A name gives a :class:`Wire`, and so does a plain ``cat.Ob``, as
+        dumps from before hold it, but a :class:`monoidal.Wire` is a wire of
+        another level, which raises. A pickled :class:`Exp` of no side
+        becomes the ``over`` of its base.
 
-        >>> assert Ty(cat.Ob('x')) == Ty(monoidal.Wire('x')) == Ty(Wire('x'))
+        >>> assert Ty(cat.Ob('x')) == Ty('x') == Ty(Wire('x'))
+        >>> Ty(monoidal.Wire('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected closed.monoidal.Wire, got monoidal.Wire instead.
         """
+        # pylint: disable-next=unidiomatic-typecheck  # not its subclasses
+        if self.Atom is monoidal.Wire and (
+                isinstance(x, str) or type(x) is cat.Ob):
+            return Wire(getattr(x, "name", x))
         x = super().cast_wire(x)
         # pylint: disable-next=unidiomatic-typecheck  # not their subclasses
-        if type(x) is monoidal.Wire and x.dom == x.cod:
-            return Wire(x.name, x.dom, x.cod)
+        if type(x) is monoidal.Wire:
+            raise TypeError(messages.TYPE_ERROR.format(
+                factory_name(Wire), factory_name(monoidal.Wire)))
         # pylint: disable-next=unidiomatic-typecheck  # not its subclasses
         return Exp(x.base, x.exponent) if type(x) is Exp else x
 

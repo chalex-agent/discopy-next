@@ -914,7 +914,8 @@ class Functor(balanced.Functor):
     >>> assert Functor.id(Diagram)(Swap(x, y)) == Swap(x, y)
     >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
     >>> assert G(Swap(x, y) @ z) == G(Swap(x, y)) @ G(z)
-    >>> F = Functor({x: x, y: y, z: z}, {}, cod=balanced.Diagram)
+    >>> bx, by, bz = map(balanced.Ty, "xyz")
+    >>> F = Functor({x: bx, y: by, z: bz}, {}, cod=balanced.Diagram)
     >>> print(F(Swap(x, y) @ z))
     Braid(x, y) @ z
     """

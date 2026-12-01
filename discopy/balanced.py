@@ -372,7 +372,8 @@ class DualRail(Functor):
             if width is None else width
         self.colour = colour
         super().__init__(
-            ob_map=lambda x: double_rail(x, self.width, self.colour),
+            ob_map=lambda x: self.cod.ob(
+                *double_rail(x, self.width, self.colour).inside),
             ar_map=lambda f: self.cod.Box(
                 f.name, self(f.dom), self(f.cod)))
 

@@ -63,6 +63,7 @@ from discopy.abc import (
     BraidedCategory,
     CompactCategory,
     DaggerMonoidalCategory,
+    HypergraphCategory,
     MarkovCategory,
     PivotalCategory,
     Pregroup,
@@ -1314,6 +1315,21 @@ class CMap[category](
             ((i, size + size - 1 - i) for i in range(size)),
             2 * size)
         return cls(cls.ob(), left @ right, (), edge, check=False)
+
+    @classmethod
+    def levels(cls, category=None) -> tuple[type, ...]:
+        """
+        The levels of ``category`` that a map over it is a category of
+        besides compact ones: hypergraph categories when it is one, whose
+        spiders the map keeps as boxes, see :meth:`spiders`.
+
+        >>> from discopy import abc, frobenius, symmetric
+        >>> assert issubclass(CMap[frobenius.Diagram], abc.HypergraphCategory)
+        >>> assert not issubclass(
+        ...     CMap[symmetric.Diagram], abc.HypergraphCategory)
+        """
+        return (HypergraphCategory, ) if isinstance(category, type)\
+            and issubclass(category, HypergraphCategory) else ()
 
     @classmethod
     def is_planar_rigid(cls) -> bool:

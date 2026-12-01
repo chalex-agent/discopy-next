@@ -231,7 +231,7 @@ from discopy.utils import (
     assert_isinstance, assert_iscomposable, unbiased, factory, RichDisplay)
 
 if TYPE_CHECKING:
-    from discopy import monoidal, symmetric
+    from discopy import monoidal
 
 
 def trailing_margin(ob) -> float:
@@ -1060,16 +1060,26 @@ which to_drawing recomputes.
         return Drawing.from_box(Drawing.permutation_box(dom, wires))
 
     @staticmethod
-    def permutation_box(dom: "monoidal.Ty", perm) -> "symmetric.Permutation":
+    def permutation_box(dom: "monoidal.Ty", perm) -> "monoidal.Box":
         """
-        The :class:`Permutation <discopy.symmetric.Permutation>` box of a
-        drawing, built on the symmetric wires its labels name, then given the
-        wires of the drawing ``dom`` and their permutation as boundaries.
+        The box of a permutation in a drawing: a box on the wires of the
+        drawing ``dom``, of its level, that holds the permutation ``perm``
+        and is drawn as its wires, as a
+        :class:`Permutation <discopy.symmetric.Permutation>` is.
+
+        >>> from discopy.monoidal import Ty
+        >>> box = Drawing.permutation_box(Ty('x', 'y'), [1, 0])
+        >>> assert box.cod == Ty('y', 'x') and list(box.perm) == [1, 0]
         """
+        from discopy.monoidal import Box
         from discopy.symmetric import Diagram, Permutation, Wire
         wires = (Wire(x.name, x.dom, x.cod) for x in dom.inside)
-        box = Permutation(Diagram.ob(*wires), perm)
-        box.dom, box.cod = dom, dom[:0].tensor(*(dom[i] for i in box.perm))
+        drawn = Permutation(Diagram.ob(*wires), perm)
+        box = Box(
+            drawn.name, dom, dom[:0].tensor(*(dom[i] for i in drawn.perm)))
+        vars(box).update((attr, value) for attr, value in vars(drawn).items()
+                         if attr in BOX_DRAWING_ATTRIBUTES)
+        box.perm = drawn.perm
         return box
 
     @staticmethod
@@ -1101,15 +1111,14 @@ which to_drawing recomputes.
             :align: center
         """
         from discopy.monoidal import Box
-        from discopy.symmetric import Permutation
         box_dom, box_cod = box.dom.to_drawing(), box.cod.to_drawing()
         old_box = box
+        is_permutation = hasattr(old_box, "perm")
         box = Drawing.permutation_box(box_dom, old_box.perm)\
-            if isinstance(old_box, Permutation)\
-            else Box(
+            if is_permutation else Box(
                 old_box.name, box_dom, box_cod,
                 is_dagger=old_box.is_dagger)
-        if isinstance(old_box, Permutation):
+        if is_permutation:
             box.cod = box_cod
             for i, obj in enumerate(box.cod.inside):
                 if old_box.perm[i] == i:
@@ -1425,12 +1434,10 @@ which to_drawing recomputes.
 
     def dagger(self) -> Drawing:
         """ The reflection of a drawing along the the horizontal axis. """
-        from discopy.symmetric import Permutation
-
         def box_dagger(box):
             # A box with is_dagger=None is self-adjoint: it reflects to itself.
             result = Drawing.permutation_box(box.cod, box.perm.dagger())\
-                if isinstance(box, Permutation) else box.rebuild(
+                if hasattr(box, "perm") else box.rebuild(
                     dom=box.cod, cod=box.dom) if box.is_dagger is None\
                 else box.dagger()
             for attr in BOX_DRAWING_ATTRIBUTES:
@@ -1717,7 +1724,8 @@ which to_drawing recomputes.
     @staticmethod
     def zero(dom, cod):
         from discopy.monoidal import Box
-        result = Box("zero", dom, cod).to_drawing()
+        result = Box(
+            "zero", dom.to_drawing(), cod.to_drawing()).to_drawing()
         result.zero_drawing = True
         return result
 

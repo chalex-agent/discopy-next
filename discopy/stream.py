@@ -881,8 +881,8 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         Construct a stream of diagonal morphisms, a discard when ``n == 0``.
 
         >>> from discopy.markov import Diagram
-        >>> x = Ty.sequence('x')
-        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(Ty())
+        >>> x = Stream[Diagram].ob.sequence('x')
+        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """
         now = cls.category.copy(dom.now, n)
         cod = dom ** n if n else type(dom)()
