@@ -1,20 +1,13 @@
 > another crazy idea we've been discussing for while with @Joseph_Fourment is to implement discopy.frobenius.Term based on the relational machine calculus https://arxiv.org/abs/2405.10801 — we could even restrict it to compact, pivotal, etc.
 
-> discussing with @user_01M60ZNDDTYM6A278J514WBXK5, i think we want to preserve the fact that `A(lambda x: e)` means lambda-abstraction, while other sorts of binders would require an extra method on `Ty`, like `A.exists(lambda x: e)`. this way terms from one level would also work on higher levels of the hierarchy, but now as syntactic sugar. i also think we want locations from the beginning, so that we can more easily implement compilation to frobenius terms.
+> make it into a second PR so we keep them small
+> can we mix kappa and RMC as one term language with equations that decompose lambda into exists + push?
 
-- [x] Read the paper and agree the design and the syntax with toumix and Joseph Fourment
-- [x] `frobenius.TermBase`: values, push, pop, sequence, choice, star, exists, locations
-- [x] Evaluation by the machine on spiders, `from_diagram`, `normal_form`, `Diagram.converse`
-- [x] Laws in the property matrix: eta, normal forms, reading, dagger, functoriality
-- [x] Changelog fragment, ADR 2026-11-25, the paper's examples as a test
-- [x] State β and ν as laws, which needs substitution on terms
-- [x] Draw choices into the strategy, and compare formal sums up to their hypergraphs
-- [ ] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis
-- [ ] Review of the syntax and the design by toumix and Joseph Fourment
-- [x] The head of the stack is the first wire and a sequence is written `N << M`, `>>` the other spelling (toumix 12-01, PR comment 7312788241): nested kappas agree with markov
-- [x] Review 11-30 (PR comment 7277680761), 1: failure has every type, `M + TermBase.zero()`
-- [x] Review 2: `to_term()` and a kappa on the subclasses of `frobenius.Diagram` (tensor, zx, pregroup), `Ty.term_factory`
-- [x] Review 4: `let` and a kappa applied to values, so the terms markov prints read here
-- [x] Review 5 and 6: `normal_form` keeps the locations, a chain of sequences composes its typing once
-- [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
-- [ ] Review 11-30, left open: `Sum.to_term()` (no reading of a choice), a term for a spider with a phase (zx) or one joining a wire to its adjoint (a pregroup cup), `converse()` of a pregroup diagram, the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, one union-find for `Machine` and `hypergraph`
+Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a compilation of the kappa terms of the levels below, not as new classes competing with `symmetric.TermBase` and `markov.TermBase`.
+
+- [ ] Agree the plan with toumix and Joseph Fourment: one RMC language, the kappa terms a sublanguage compiled into it (kappa to exists and pop, application to pushes then the box, `let` to a redex)
+- [ ] The compilation `markov.TermBase` to `frobenius.TermBase` (and the levels below through it), with its law in the property matrix: compile then evaluate equals evaluate then map
+- [ ] Each level as a check on how a term uses its variables: symmetric (each popped once and pushed once, no pop of a box), markov (popped once, pushed any number of times), comarkov (its dual), compact (two occurrences each, a pop of a box allowed)
+- [ ] The laws per level: the compiled kappa terms pass its check, a term that passes it evaluates into the category of that level
+- [ ] Pivotal and rigid as a hypothesis: whether a stack discipline on one location gives planarity, a counterexample or a check
+- [ ] Changelog fragment, and the ADR 2026-11-25 amended for the restrictions
