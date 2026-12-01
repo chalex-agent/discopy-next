@@ -467,6 +467,17 @@ def test_a_box_loads_its_own_tree(box):
     assert loads(dumps(box @ box)) == box @ box
 
 
+def test_a_free_box_keeps_its_fields():
+    """A free channel box keeps the args of a bubble in its tree and the
+    time step of a delay in its representation."""
+    from discopy.utils import dumps, loads
+    f = optyx.channel.Box("f", qubit, qubit)
+    for box in (f.bubble(name="g"), f.delay(),
+                optyx.channel.Box("h", qubit, qubit, env=diagram.mode)):
+        assert loads(dumps(box)) == box
+        assert eval(repr(box), {"optyx": optyx}) == box
+
+
 def test_a_core_diagram_traces_through_its_own_cup():
     """`trace` of an optyx core diagram bends a wire with its own cup and
     cap rather than calling its delayed `feedback` (next#744)."""

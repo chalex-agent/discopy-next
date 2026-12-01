@@ -2424,17 +2424,12 @@ class Box(Channel):
     >>> for box in (f, f.bubble(name="g"), h):
     ...     assert eval(repr(box), context) == box
     """
+    serialised_attrs = (
+        "name", "dom", "cod", "*", "is_dagger", "data", "args", "method",
+        "env", "time_step")
+
     def __init__(self, name, dom, cod, **params):
         super().__init__(name, dom=dom, cod=cod, **params)
-
-    def __repr__(self):
-        if isinstance(self, Structural):
-            return super().__repr__()
-        env = f", env={self.env!r}" if self.env else ""
-        args = f", args={self.args!r}" if self.args else ""
-        method = "" if self.method == "bubble" else f", method={self.method!r}"
-        return factory_name(type(self))\
-            + f"({self.name!r}, {self.dom!r}, {self.cod!r}{env}{args}{method})"
 
     @classmethod
     # pylint: disable-next=arguments-differ  # a terminal strategy
