@@ -1169,6 +1169,8 @@ __getattr__ = deprecated_alias(__name__, {
 })
 
 TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa
 
 
 Bubble = Box.from_args

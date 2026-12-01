@@ -315,6 +315,8 @@ class Equation(monoidal.Equation):
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
 TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa
 
 
 Bubble = Diagram.Box.from_args
