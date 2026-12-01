@@ -433,7 +433,13 @@ class QuantumGate(Box):
         return super().__repr__()[:-1] + self_adjoint + ")"
 
     def to_tree(self) -> dict:
-        """ The tree of a gate, with ``is_dagger: None`` if self-adjoint. """
+        """
+        The tree of a gate, with ``is_dagger: None`` if self-adjoint.
+
+        >>> from discopy.utils import from_tree
+        >>> assert Y.to_tree()['is_dagger'] is None
+        >>> assert from_tree(Y.to_tree()) == Y
+        """
         tree = super().to_tree()
         if self.is_dagger is None:
             tree['is_dagger'] = None
