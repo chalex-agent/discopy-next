@@ -60,12 +60,27 @@ from discopy.cat import factory, kappa_calculus
 
 @factory
 class Ty(monoidal.Ty):
-    """ A spacial type: applied to a function, a term of this module. """
+    """
+    A spacial type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
 
 
 @factory
 class Nat(monoidal.Nat, Ty):
-    """ A natural number ``n`` seen as a spacial type of length ``n``. """
+    """
+    A natural number ``n`` seen as a spacial type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
 
 
 Ty.nat_factory = Nat

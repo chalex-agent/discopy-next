@@ -57,6 +57,13 @@ class Ty(markov.Ty, symmetric.Ty):
     """
     A markov feedback type: applied to a function, a term of this
     module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
     """
 
 
@@ -65,6 +72,10 @@ class Nat(markov.Nat, symmetric.Nat, Ty):
     """
     A natural number ``n`` seen as a markov feedback type of length
     ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
     """
 
 

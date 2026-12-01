@@ -104,12 +104,28 @@ class Ty(pivotal.Ty, traced.Ty):
     """
     A ribbon type, i.e. a pivotal type and a balanced closed feedback one,
     as a ribbon diagram is of each.
+
+    Its diagrams read as the kappa terms of
+    :mod:`~discopy.feedback.balanced`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = f.to_term()
+    >>> assert isinstance(term, feedback.balanced.Kappa) and term.eval() == f
     """
 
 
 @factory
 class Nat(pivotal.Nat, feedback.balanced.Nat, Ty):
-    """ A natural number ``n`` seen as a ribbon type of length ``n``. """
+    """
+    A natural number ``n`` seen as a ribbon type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
 
 
 Ty.nat_factory = Nat

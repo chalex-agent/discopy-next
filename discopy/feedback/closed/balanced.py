@@ -67,6 +67,16 @@ class Ty(planar.Ty, balanced.Ty):
     """
     A balanced closed feedback type is a closed feedback type and a balanced
     feedback one, as its diagrams are.
+
+    Its diagrams read as the kappa terms of
+    :mod:`~discopy.feedback.balanced`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = f.to_term()
+    >>> assert isinstance(term, balanced.Kappa) and term.eval() == f
     """
     generator_factory = Wire
 

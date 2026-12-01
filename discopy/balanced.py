@@ -138,12 +138,27 @@ def double_rail(
 
 @factory
 class Ty(braided.Ty):
-    """ A balanced type: applied to a function, a term of this module. """
+    """
+    A balanced type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
 
 
 @factory
 class Nat(braided.Nat, Ty):
-    """ A natural number ``n`` seen as a balanced type of length ``n``. """
+    """
+    A natural number ``n`` seen as a balanced type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
 
 
 Ty.nat_factory = Nat

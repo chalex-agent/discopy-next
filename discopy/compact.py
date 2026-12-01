@@ -111,7 +111,13 @@ class Ty(ribbon.Ty, traced.Ty):
 
 @factory
 class Nat(ribbon.Nat, feedback.symmetric.Nat, Ty):
-    """ A natural number ``n`` seen as a compact type of length ``n``. """
+    """
+    A natural number ``n`` seen as a compact type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
 
 
 Ty.nat_factory = Nat

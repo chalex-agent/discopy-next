@@ -68,13 +68,27 @@ from discopy.linear.monoidal import BangOb  # noqa: F401
 
 @factory
 class Ty(markov.Ty, swaps.Ty):
-    """ A Markov linear type: applied to a function, a term of this module. """
+    """
+    A Markov linear type: applied to a function, a term of
+    :mod:`~discopy.linear.symmetric`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: f(a))
+    >>> assert isinstance(term, swaps.Kappa) and term.eval() == f
+    """
 
 
 @factory
 class Nat(markov.Nat, swaps.Nat, Ty):
     """
     A natural number ``n`` seen as a Markov linear type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
     """
 
 
