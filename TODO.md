@@ -29,7 +29,7 @@
 > > **test/quantum/gates.py** (4755517549): P3: This assertion changes the test to verify generic fallback mapping, but the docstring still says the functor does not map the rotation. Update the test description to explain the fallback behavior so it does not mislead readers about the contract.
 
 - [x] optyx/term.py: restore Digging and Laxator
-- [ ] optyx/channel.py: Encode.internal_states round-trips through its tree
+- [x] optyx/channel.py: Encode.internal_states round-trips through its tree
 - [x] cat.py: rebuild forwarding dom into constructors that derive it
 - [ ] neural/propagation.py: Network.Trace
 - [x] testable.py: a legacy assignment of None counts
