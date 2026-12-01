@@ -461,11 +461,16 @@ class Create(ZWBox):
 
     draw_as_spider = True
     color = "blue"
+    serialised_attrs = (
+        "*photons", "internal_states", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self,
                  *photons: int,
                  internal_states: tuple[list[int]] = None):
         self.photons = photons or (1,)
+        if isinstance(internal_states, list) and internal_states\
+                and isinstance(internal_states[0], list):
+            internal_states = tuple(internal_states)  # read from a tree
 
         if internal_states is not None:
             # we define an internal state for each photon

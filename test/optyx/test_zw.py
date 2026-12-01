@@ -673,3 +673,10 @@ def test_zbox_fuses_merged_photons():
     merged = Create(1, 1, 1, 1) >> W(2).dagger() @ W(2).dagger()
     array = (merged >> ZBox(2, 1, lambda _: 1)).to_tensor().eval().array
     assert np.allclose(array, [0, 0, 2])
+
+
+@pytest.mark.parametrize("create", [
+    Create(1, 1, internal_states=([1, 0], [0, 1])), Create(2), Create()])
+def test_create_loads_its_own_tree(create):
+    from discopy.utils import dumps, loads
+    assert loads(dumps(create)) == create
