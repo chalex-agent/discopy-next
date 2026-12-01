@@ -358,7 +358,7 @@ class Diagram(
             ob_map=lambda x: x, ar_map=lambda f:
                 f.unfuse() if isinstance(f, Spider)
                 else f.to_spiders().unfuse() if isinstance(f, Cospan) else f,
-            dom=self.ar, cod=self.ar)
+            dom=compact.Diagram, cod=self.ar)
         return F(self)
 
 
@@ -1017,6 +1017,7 @@ def coherence(cls: type, factory: Callable
 CMap = cmap.CMap[Diagram]
 
 Diagram.map_agreement = vars(markov.Diagram)["map_agreement"]
+Diagram.TermBase = markov.Diagram.TermBase
 # Frobenius diagrams make no generators of their own for the plumbing their
 # spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
 Diagram.Cospan = Cospan
