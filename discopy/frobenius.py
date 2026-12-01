@@ -227,6 +227,11 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         """
         A variable for each wire of the type, named by the parameters of a
         Python function, and the term the function returns on them.
+
+        >>> x = Ty('x')
+        >>> variables, body = (x @ x).bind(lambda a, b: b >> a)
+        >>> assert variables == (Variable('a', x), Variable('b', x))
+        >>> assert body == variables[1] >> variables[0]
         """
         names = list(signature(function).parameters)
         if len(names) != len(self):
@@ -1315,12 +1320,16 @@ class TermBase(Serialisable):
         >>> x, y = Ty('x'), Ty('y')
         >>> first, second = {DEFAULT: (x @ y, x @ x)}, {DEFAULT: (y, x)}
         >>> assert TermBase.join(first, second) == first
+        >>> TermBase.join({DEFAULT: (x, y)}, {})
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected Ty() -> Ty() to extend to x -> y at ''.
         """
         empty = (Ty(), Ty())
         typing = {}
         for location in sorted(set(first) | set(second)):
             (dom, cod), (other_dom, other_cod) = sorted(
-                (typing.get(location, empty) for typing in (first, second)),
+                (pair.get(location, empty) for pair in (first, second)),
                 key=lambda pair: -len(pair[0]))
             below = dom[:len(dom) - len(other_dom)]
             if (dom, cod) != (below @ other_dom, below @ other_cod):
@@ -1599,6 +1608,10 @@ class Value(TermBase):
     An algebraic term of the relational machine calculus, a value the
     machine pushes and pops: a :class:`Variable` or an :class:`Application`.
     Used as a term, a value is its push on the default stack.
+
+    >>> x = Ty('x')
+    >>> a = Variable('a', x)
+    >>> assert a.dom == Ty() and a.cod == x and a.at('b') == Push(a, 'b')
     """
 
     @property
@@ -1628,6 +1641,10 @@ class Value(TermBase):
 class Variable(Value):
     """
     A variable of a type of one wire, a spider when the machine runs.
+
+    >>> x = Ty('x')
+    >>> a = Variable('a', x)
+    >>> assert Equation((a >> a).eval(), Spider(0, 2, x))
 
     Parameters:
         name : The name of the variable.
@@ -1751,6 +1768,11 @@ class Pop(TermBase):
     The pop :math:`a \\langle t \\rangle` of a value from a location, the
     :meth:`dagger` of its push: the head of the stack is unified with it.
 
+    >>> x = Ty('x')
+    >>> a = Variable('a', x)
+    >>> assert a.dagger() == Pop(a) and Pop(a).dagger() == a
+    >>> assert Pop(a, 'b').dom == x and Pop(a, 'b').cod == Ty()
+
     Parameters:
         value : The value popped.
         location : The name of the stack, the default one if none.
@@ -1783,6 +1805,12 @@ class Sequence(TermBase):
     """
     The sequence :math:`M_1 ; \\dots ; M_n` of terms, ``M1 >> ... >> Mn``,
     of none or at least two, flat: skip :math:`\\star` when empty.
+
+    >>> x = Ty('x')
+    >>> a, b = Variable('a', x), Variable('b', x)
+    >>> assert a >> b == Sequence((a, b)) and (a >> b).cod == x @ x
+    >>> assert TermBase.id() == Sequence() and (a >> b).dagger() \\
+    ...     == b.dagger() >> a.dagger()
 
     Parameters:
         terms : The terms in order.
@@ -1824,6 +1852,13 @@ class Choice(TermBase):
     of none or at least two, flat: failure :math:`0` when empty. It
     evaluates to the formal sum of the diagrams of its branches.
 
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Box('f', x, y), Box('g', x, y)
+    >>> term = x(lambda a: f(a)) + x(lambda a: g(a))
+    >>> assert isinstance(term, Choice) and term.eval() == Sum((
+    ...     x(lambda a: f(a)).eval(), x(lambda a: g(a)).eval()))
+    >>> assert TermBase.zero() == Choice()
+
     Parameters:
         terms : The terms to choose from.
     """
@@ -1836,7 +1871,8 @@ class Choice(TermBase):
                              "terms, see TermBase.__add__.")
         self.terms = tuple(map(self.cast, terms))
         self.typing = reduce(
-            self.join, (term.typing for term in self.terms), {})
+            self.join, (term.typing for term in self.terms))\
+            if self.terms else {}
         self.dom, self.cod = self.boundary(self.typing)
 
     def __str__(self):
@@ -1993,6 +2029,16 @@ class Machine:
 
     Parameters:
         dom : The stack each location starts with, one spider per wire.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> machine = Machine({DEFAULT: x @ x})
+    >>> machine.unify(*machine.stack(DEFAULT)[-2:])
+    >>> graph = machine.to_hypergraph()
+    >>> assert graph.n_spiders == 1 and Equation(
+    ...     graph.to_diagram(), Spider(2, 2, x))
+
 
     Attributes:
         parent (list[int]) : The spider each spider was merged into, if any.
