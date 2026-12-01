@@ -1731,7 +1731,7 @@ which JSON cannot hold.
         if isinstance(other, Box) and not other.is_dagger\
                 and (rule := getattr(other, "rule", None)) is not None\
                 and isinstance(level := getattr(
-                    type(self).dom, rule.name, None), Rule)\
+                    self.dom, rule.name, None), Rule)\
                 and hasattr(self.cod, level.operation):
             return level.bind(self.cod)(**{
                 key: self(value) if isinstance(value, Ob)

@@ -63,6 +63,12 @@ def test_functor_factory():
     assert F(Braid(x, y).dagger()) == Braid(y, x).dagger()
 
 
+def test_functor_reads_the_rules_of_its_domain():
+    from discopy import balanced, monoidal
+    F = monoidal.Functor({x: x, y: y}, {}, dom=Diagram, cod=balanced.Diagram)
+    assert F(Braid(x, y)) == balanced.Braid(x, y)
+
+
 def test_Braid_to_tree():
     from discopy.utils import dumps, loads
     for braid in (Braid(x, y), Braid(x, y).dagger()):
