@@ -6,7 +6,7 @@
 Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a compilation of the kappa terms of the levels below, not as new classes competing with `symmetric.TermBase` and `markov.TermBase`.
 
 - [x] Agree the plan with toumix and Joseph Fourment: one RMC language, the kappa terms a sublanguage compiled into it (a kappa to a frobenius `Kappa`, which only `desugar()` compiles further to exists and pops, as toumix ruled on 12-01; an application to pushes then the box; `let` to a redex)
-- [ ] The compilation `markov.TermBase` to `frobenius.TermBase` (and the levels below through it), with its law in the property matrix: compile then evaluate equals evaluate then map
+- [WIP] @T-aa6d903b-2026-12-01 16:35 The compilation `markov.TermBase` to `frobenius.TermBase` (and the levels below through it), with its law in the property matrix: compile then evaluate equals evaluate then map
 - [ ] Each level as a check on how a term uses its variables: symmetric (each popped once and pushed once, no pop of a box), markov (popped once, pushed any number of times), comarkov (its dual), compact (two occurrences each, a pop of a box allowed)
 - [ ] The laws per level: the compiled kappa terms pass its check, a term that passes it evaluates into the category of that level
 - [ ] Pivotal and rigid as a hypothesis: whether a stack discipline on one location gives planarity, a counterexample or a check
