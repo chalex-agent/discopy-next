@@ -149,8 +149,8 @@ class Function(function.Function, ComarkovCategory, TracedCategory):
         doms = list(map(cls.ob.cast, doms))
         xs = finset.Permutation(xs, len(doms))
         inverse = xs.dagger()
-        offsets = [sum(len(doms[i]) for i in xs[:inverse[block]])
-                   for block in range(len(doms))]
+        starts = list(accumulate((len(doms[i]) for i in xs), initial=0))
+        offsets = [starts[inverse[block]] for block in range(len(doms))]
         phi = [offsets[block] + tag for block, dom in enumerate(doms)
                for tag in range(len(dom))]
         dom = cls.ob().tensor(*doms)
