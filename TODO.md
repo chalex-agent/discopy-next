@@ -47,3 +47,4 @@
 - [ ] cubic 6135602977 changelog: a factory builds the subclass a level needs
 - [ ] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go
 - [ ] toumix: every level its own Wire, ribbon and compact included, old trees cast to it
+- [ ] test/cat.py: the BROKEN dagger list of test_every_box is stale
