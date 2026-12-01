@@ -1575,7 +1575,14 @@ def test_types_of_two_levels():
         'x') @ u
     with raises(TypeError, match="one level above the others, got markov.Ty"):
         markov.Ty('x') @ comarkov.Ty('y')
-    assert markov.Box('f', comarkov.Ty('x'), u).dom == markov.Ty('x')
+    incomparable = comarkov.Ty('x')
+    assert markov.Ty.cast_ty(incomparable) is incomparable
+    for refuse in (lambda: markov.Box('f', incomparable, u),
+                   lambda: markov.Diagram.id(incomparable),
+                   lambda: incomparable @ markov.Box('f', u, u),
+                   lambda: comarkov.Merge(markov.Ty('x'))):
+        with raises(TypeError, match="got (co)?markov.Ty"):
+            refuse()
     for nat in (markov.Nat, comarkov.Nat):
         assert isinstance(frobenius.Nat(2), nat)
         assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
