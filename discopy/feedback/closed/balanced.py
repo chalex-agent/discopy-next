@@ -64,25 +64,6 @@ from discopy.utils import export
 
 
 @factory
-class Ty(planar.Ty, balanced.Ty):
-    """
-    A balanced closed feedback type is a closed feedback type and a balanced
-    feedback one, as its diagrams are.
-
-    Its diagrams read as the kappa terms of
-    :mod:`~discopy.feedback.balanced`.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = f.to_term()
-    >>> assert isinstance(term, balanced.Kappa) and term.eval() == f
-    """
-    Atom = Wire
-
-
-@factory
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
     """
@@ -94,7 +75,6 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
 
 
