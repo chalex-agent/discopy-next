@@ -23,36 +23,76 @@ form each:
 - a value used as a term is its push, either a `Variable` or a box applied to values, an
   `Application`; `t.at(a)` pushes it on location `a`, a `Push`
 - `t.dagger()` is its pop, a `Pop`
-- `M >> N` is a `Sequence`, and `M + N` and `M.star()` are a `Choice` and a `Star`
+- `N << M` is a `Sequence`, the `M ; N` of the paper, also written `M >> N`, and `M + N` and
+  `M.star()` are a `Choice` and a `Star`
 - `A.exists(lambda x: M)` is an `Exists`
 
-`A(lambda x: e)` is kappa abstraction at every level, here `∃x. ⟨x⟩ ; e`. So a term written at a
-lower level reads at this one as sugar, and the binders the lower levels lack get methods of their
-own.
+Three rulings shaped the syntax. The first two are from the thread, the third from the review of
+the pull request:
+
+> i think we want to preserve the fact that `A(lambda x: e)` means lambda-abstraction, while other
+> sorts of binders would require an extra method on `Ty`, like `A.exists(lambda x: e)`. this way
+> terms from one level would also work on higher levels of the hierarchy, but now as syntactic
+> sugar. i also think we want locations from the beginning, so that we can more easily implement
+> compilation to frobenius terms.
+
+(daydream6728, 2026-11-25.) So `A(lambda x: e)` is kappa abstraction at every level, here
+`∃x. ⟨x⟩ ; e`, `let` is the kappa of what an expression pushes applied to it, and a term applied
+to values runs on the stack they push: the strings the levels below print read at this one.
+
+> this option sounds better honestly, can we use `<<` instead so terms do read left to right?
+
+(toumix, 2026-12-01, on which wire the outer of two kappas binds.) So **the head of a stack is its
+first wire, and a sequence is written from right to left** as functions compose:
+
+- `x(lambda a: y(lambda b: g(a, b)))` is `g`, of domain `x @ y`, as at `markov`. With the head the
+  last wire, as the pull request first had it, it was `Swap(y, x) >> g`.
+- `b << a` pushes `a` then `b` and its codomain is `b.cod @ a.cod`: a term reads from left to
+  right as its outputs do.
+- `(x @ y)(lambda a, b: M)` is `∃a b. M << b.dagger() << a.dagger()`: the first wire is popped
+  first.
+- what a term does not touch lies to the right: the `k ⊗ M` of the paper is `M @ k`.
+
+It is the mirror image of the paper's convention, so every law of the paper holds as it is stated.
 
 A term evaluates by running the machine on spiders rather than values: a pop merges spiders and a
-box applies to the head of the stack. What the machine builds is the `Hypergraph` of the term, and
-a hypergraph reads back as a term in normal form. The pop of an `Application` applies the box
-backwards, its `Diagram.converse`, so the dagger of a term evaluates to the converse of its diagram.
+box applies to the head of the stack. What the machine builds is the `Hypergraph` of the term, in
+the category of its boxes, and a hypergraph reads back as a term in normal form. The pop of an
+`Application` applies the box backwards, its `Diagram.converse`, so the dagger of a term evaluates
+to the converse of its diagram.
 
 Locations are there from the start, so that other models compile to these terms. A location is a
 `str`, the empty one the default stack. The domain of a term is one block per location, the default
-first and then the others by name, with the head of each stack the last wire of its block.
+first and then the others by name.
 
 ## Consequences
 
 - `frobenius.Ty('x')(lambda a: ...)` is no longer a `closed.monoidal` lambda term, and
-  `frobenius.Diagram.to_term()` gives a term for every diagram, of any number of outputs.
+  `frobenius.Diagram.to_term()` gives a term for every diagram, of any number of outputs. A string
+  applied to a type, `x('c')`, is the box of that name with no input applied to no value.
 - A frobenius box applied to values is an `Application`, unless a class below it calls boxes
   otherwise, as `Diagram.from_callable` does while it runs.
+- The classes that subclass `frobenius.Diagram` inherit the terms: a term keeps the types of its
+  variables and evaluates in the category of its boxes, e.g. `tensor.Diagram`. A term with no box
+  evaluates in `frobenius.Diagram`. A hypergraph with a phase on a spider, as those of
+  `quantum.zx`, has no term yet, nor has one whose spider joins a wire to its adjoint, as a cup of
+  `lambek.pregroup` does: a variable has one type.
 - A variable bound and never used is a spider with no leg, which `frobenius.Equation` does not
   remove: DisCoPy's spiders are special but not extra, so the ν law `∃x. ⋆ = ⋆` fails.
-- The laws of unification hold of values but not of the boxes they evaluate to, so a term with
-  boxes evaluates soundly for β, η and ν only.
-- A `Star` has no diagram, and a `Choice` evaluates to the formal sum of its branches.
+- Nothing is assumed of a box, which need not commute with copies and discards. So β,
+  `∃x. N ; [t] ; ⟨x⟩ ; M = {t/x}(N ; M)`, holds of a value `t` with any number of boxes only when `x`
+  occurs once in `N` and `M`: used twice, the substitution writes the boxes twice where the term
+  copies their output, and never used it drops them. It is the choice `markov.TermBase` makes. The
+  laws of unification hold of values but not of the boxes they evaluate to.
+- A normal form is a section of evaluation, not a canonical form: a term of the same hypergraph at
+  the same locations, so two terms the laws equate may have normal forms that list their boxes in
+  another order.
+- A `Star` has no diagram, and a `Choice` evaluates to the formal sum of its branches. Failure, the
+  empty choice, has every type.
 - The levels from `compact` down to `symmetric` are restrictions of how a variable is pushed and
   popped. They are not built yet.
 
 ## Status
 
-Accepted on 2026-11-25, carried out by the pull request that adds this record.
+Accepted on 2026-11-25 and carried out by the pull request that adds this record, which the ruling
+of 2026-12-01 amended before it landed.
