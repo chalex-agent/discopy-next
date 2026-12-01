@@ -34,7 +34,7 @@
 - [ ] neural/propagation.py: Network.Trace
 - [x] testable.py: a legacy assignment of None counts
 - [ ] symmetric.py: Permutation.premises and swaps on the level's Nat (already fixed, reply)
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:43 peirce/beta.py: a daggered Cut keeps its flags in repr and tree
+- [x] peirce/beta.py: a daggered Cut keeps its flags in repr and tree
 - [x] monoidal.py: Functor.default on Nat(1)
 - [x] feedback/closed/balanced.py: Exp export
 - [x] lambek/pregroup.py: legacy factory assignment after export
