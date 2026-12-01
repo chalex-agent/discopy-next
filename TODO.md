@@ -43,7 +43,7 @@
 - [x] test/quantum/gates.py: docstring of the fallback test
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:45 cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
 - [ ] cubic 6135602977 changelog: braided categories do not derive permuting
-- [ ] cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:48 cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
 - [ ] cubic 6135602977 changelog: a factory builds the subclass a level needs
 - [ ] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go
 - [ ] toumix: every level its own Wire, ribbon and compact included, old trees cast to it
