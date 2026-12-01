@@ -798,7 +798,7 @@ class BinaryMatrix(ControlChannel):
     serialised_attrs = ("matrix", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, matrix):
-        self.matrix = matrix
+        self.matrix = np.asarray(matrix).tolist()
         box = control.BinaryMatrixBox(matrix)
         super().__init__(
             box.name,
