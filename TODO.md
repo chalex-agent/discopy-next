@@ -41,7 +41,7 @@
 - [x] linear/symmetric.py: export Variable, Constant, Application
 - [x] closed/monoidal.py: Eval into a codomain with ev but no closed level
 - [x] test/quantum/gates.py: docstring of the fallback test
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:45 cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
+- [x] cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:51 cubic 6135602977 changelog: braided categories do not derive permuting
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:48 cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:51 cubic 6135602977 changelog: a factory builds the subclass a level needs
