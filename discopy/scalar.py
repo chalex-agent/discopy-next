@@ -137,6 +137,10 @@ class Boolean(Scalar):
     mul = staticmethod(operator.and_)
     zero_value, one_value, values = False, True, (False, True)
 
+    def __post_init__(self):
+        if not isinstance(self.value, bool):
+            raise ValueError(f"Expected a boolean, got {self.value!r}.")
+
 
 class Natural(Scalar):
     """
@@ -167,6 +171,10 @@ class Tropical(Scalar):
     add, mul = staticmethod(min), staticmethod(operator.add)
     zero_value, one_value, values = inf, 0, (inf, 0, 1, 2, 3)
 
+    def __post_init__(self):
+        if not self.value > -inf:
+            raise ValueError(f"Expected a number or inf, got {self.value}.")
+
 
 class Viterbi(Scalar):
     """
@@ -178,6 +186,10 @@ class Viterbi(Scalar):
     """
     add = staticmethod(max)
     zero_value, one_value, values = 0., 1., (0., .25, .5, 1.)
+
+    def __post_init__(self):
+        if not 0 <= self.value <= 1:
+            raise ValueError(f"Expected a probability, got {self.value}.")
 
 
 class Integer(RingScalar):

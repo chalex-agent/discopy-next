@@ -1,4 +1,6 @@
-from pytest import mark
+from math import inf, nan
+
+from pytest import mark, raises
 
 from discopy.abc import Rig, Ring
 from discopy.scalar import (
@@ -20,3 +22,11 @@ def test_tropical_shortest_path():
     # Paths a -> c: directly at cost 7, or through b at cost 2 + 3.
     ab, bc, ac = map(Tropical, (2, 3, 7))
     assert ab * bc + ac == Tropical(5)
+
+
+@mark.parametrize("scalar, value", [
+    (Boolean, 2), (Natural, -1), (Natural, .5), (Tropical, -inf),
+    (Tropical, nan), (Viterbi, -1), (Viterbi, 2), (Viterbi, nan)])
+def test_values_outside_the_carrier_are_refused(scalar, value):
+    with raises((ValueError, TypeError)):
+        scalar(value)
