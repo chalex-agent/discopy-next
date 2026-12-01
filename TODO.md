@@ -2,5 +2,5 @@
 
 - [x] name=None in testable.Equation, through repr, str, equality, hashing and cat.Equation's tree
 - [x] monoidal.Equation and every level inherit it; Axiom.canonical names its schema
-- [ ] neural.torch.Law takes the name of its equation
+- [x] neural.torch.Law takes the name of its equation
 - [ ] tests, docs and a changelog fragment
