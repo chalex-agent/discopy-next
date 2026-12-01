@@ -20,12 +20,10 @@ Summary
     Braid
     Twist
     Feedback
+    Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
-    Bubble
     Functor
     DualRail
     DualRailBraid
@@ -94,29 +92,51 @@ cap becomes a ribbon folding back.
 
 from typing import ClassVar
 
-from discopy import rigid, pivotal, balanced, feedback
+from discopy import pivotal, balanced, feedback
+from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory
 from discopy.utils import from_tree
 
 
 @factory
-class Ty(pivotal.Ty, balanced.Ty):
-    """ A ribbon type, i.e. a pivotal type and a balanced one. """
+class Ty(pivotal.Ty, traced.Ty):
+    """
+    A ribbon type, i.e. a pivotal type and a balanced closed feedback one,
+    as a ribbon diagram is of each.
+
+    Its diagrams read as the kappa terms of
+    :mod:`~discopy.feedback.balanced`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = f.to_term()
+    >>> assert isinstance(term, feedback.balanced.Kappa) and term.eval() == f
+    """
 
 
 @factory
-class Nat(pivotal.Nat, balanced.Nat, Ty):
-    """ A natural number ``n`` seen as a ribbon type of length ``n``. """
+class Nat(pivotal.Nat, feedback.balanced.Nat, Ty):
+    """
+    A natural number ``n`` seen as a ribbon type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
 
 
 Ty.nat_factory = Nat
 
 
 @factory
-class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """
-    A ribbon diagram is a pivotal diagram and a balanced diagram.
+    A ribbon diagram is a pivotal diagram and a balanced closed feedback
+    diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -132,24 +152,6 @@ class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
     twist_factory: ClassVar[type["Twist"]]
     sum_factory: ClassVar[type["Sum"]]
     dual_rail_factory: ClassVar[type["DualRail"]]
-
-    def trace(self, n=1, left=False):
-        """
-        The trace of a ribbon diagram.
-
-        Parameters:
-            n : The number of wires to trace.
-            left : Whether to trace the wires on the left or right.
-        """
-        if not n:
-            return self
-        if left:
-            return self.caps(self.dom[:n].r, self.dom[:n]) @ self.dom[n:]\
-                >> self.dom[:n].r @ self\
-                >> self.cups(self.cod[:n].r, self.cod[:n]) @ self.cod[n:]
-        return self.dom[:-n] @ self.caps(self.dom[-n:], self.dom[-n:].r)\
-            >> self @ self.dom[-n:].r\
-            >> self.cod[:-n] @ self.cups(self.cod[-n:], self.cod[-n:].r)
 
     def cup(self, x, y):
         """
@@ -183,7 +185,7 @@ class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
                 the diagram as is, i.e. without doubling it into dual rails.
             colour : The name of the colour filling the inside of each ribbon
                 (or a function from object to colour name), see
-                :func:`discopy.balanced.double_rail`.
+                :func:`~discopy.balanced.double_rail`.
 
         Example
         -------
@@ -193,10 +195,13 @@ class Diagram(pivotal.Diagram, balanced.Diagram, RibbonCategory):
 
         .. image:: /_static/balanced/twist_dual_rail.svg
         """
-        return self.to_braided(width, colour)
+        if width == 0:
+            return self
+        return self.open_traces().to_braided(width, colour)
 
 
-class Box(pivotal.Box, balanced.Box, Diagram):
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Box(pivotal.Box, traced.Box, Diagram):
     """
     A ribbon box is a pivotal and balanced box in a ribbon diagram.
 
@@ -227,7 +232,7 @@ class Cap(pivotal.Cap, Box):
     """
 
 
-class Braid(balanced.Braid, Box):
+class Braid(traced.Braid, Box):
     """
     A ribbon braid is a balanced braid in a ribbon diagram.
 
@@ -257,7 +262,7 @@ class DualRailBraid(balanced.DualRailBraid, Box):
 
     See also
     --------
-    :class:`discopy.balanced.DualRailBraid`
+    :class:`~discopy.balanced.DualRailBraid`
     """
 
     def rotate(self, left=False):
@@ -271,7 +276,7 @@ class DualRailTwist(balanced.DualRailTwist, Box):
 
     See also
     --------
-    :class:`discopy.balanced.DualRailTwist`
+    :class:`~discopy.balanced.DualRailTwist`
     """
 
     def rotate(self, left=False):
@@ -372,7 +377,7 @@ class DualRailCap(Box):
         return cls(left, right, is_dagger=tree.get('is_dagger', False))
 
 
-class Twist(balanced.Twist, Box):
+class Twist(traced.Twist, Box):
     """
     Balanced twist in a ribbon category.
 
@@ -386,7 +391,7 @@ class Twist(balanced.Twist, Box):
         return type(self)(self.dom.r, self.is_dagger)
 
 
-class Sum(rigid.Sum, feedback.Sum, Box):
+class Sum(pivotal.Sum, traced.Sum, Box):
     """
     A ribbon sum is a sum of ribbon diagrams.
 
@@ -397,13 +402,7 @@ class Sum(rigid.Sum, feedback.Sum, Box):
     """
 
 
-class Bubble(pivotal.Bubble, balanced.Bubble, Box):
-    """
-    A ribbon bubble is a pivotal and balanced bubble and a ribbon box.
-    """
-
-
-class Functor(pivotal.Functor, balanced.Functor):
+class Functor(pivotal.Functor, traced.Functor):
     """
     A ribbon functor is both a pivotal functor and a balanced functor.
 
@@ -424,7 +423,7 @@ class Functor(pivotal.Functor, balanced.Functor):
 class DualRail(balanced.DualRail, Functor):
     """
     The functor sending a ribbon diagram to its dual rail encoding, extending
-    :class:`discopy.balanced.DualRail` with the folding of :class:`Cup` and
+    :class:`~discopy.balanced.DualRail` with the folding of :class:`Cup` and
     :class:`Cap` into a single box each and the doubling of a generator into a
     box on the rails of its ribbons.
 
@@ -441,11 +440,11 @@ class DualRail(balanced.DualRail, Functor):
             return DualRailCup(self(other.dom[:1]), self(other.dom[1:]))
         if isinstance(other, Cap):
             return DualRailCap(self(other.cod[:1]), self(other.cod[1:]))
-        if isinstance(other, (Braid, Twist)):
+        if isinstance(other, (balanced.Braid, Twist)):
             return super().__call__(other)  # A single dual rail box crossing.
-        if isinstance(other, Box) and not other.time_step and not isinstance(
-                other, (Sum, Bubble, feedback.Feedback, feedback.FollowedBy,
-                        feedback.Head, feedback.Tail)):
+        if isinstance(other, Box) and not other.time_step\
+                and not other.args and not isinstance(
+                    other, (Sum, feedback.Wait)):
             # A generator is doubled into a box on the rails of its ribbons;
             # self doubles its domain and codomain per object.
             return Box(other.name, self(other.dom), self(other.cod),
@@ -453,14 +452,12 @@ class DualRail(balanced.DualRail, Functor):
         return super().__call__(other)
 
 
-Feedback, Trace, FollowedBy, Head, Tail = feedback.structural_boxes(
-    Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.braid_factory, Diagram.functor_factory = Braid, Functor
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
-Diagram.bubble_factory = Bubble
 Diagram.dual_rail_factory = DualRail
 
 Id = Diagram.id
@@ -468,3 +465,6 @@ Id = Diagram.id
 
 class Equation(pivotal.Equation):
     """ The :class:`pivotal.Equation` of ribbon diagrams. """
+
+
+Bubble = Box.from_args

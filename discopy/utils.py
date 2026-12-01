@@ -3,7 +3,7 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`discopy.cat.factory` and :func:`discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.factory` and :func:`~discopy.hypergraph.pushout` live here
 too, documented where they are used.
 
 Summary
@@ -50,7 +50,7 @@ import inspect
 import json
 import sys
 from fractions import Fraction
-from functools import lru_cache, reduce, wraps
+from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
 from operator import or_
 from pathlib import Path
@@ -176,8 +176,8 @@ def identity(x: KT) -> KT:
     """
     The identity function, which every identity functor and transformation is
     built from so that it can be recognised, see
-    :meth:`discopy.cat.Functor.then` and
-    :meth:`discopy.cat.Transformation.then`.
+    :meth:`Functor.then <discopy.cat.Functor.then>` and
+    :meth:`Transformation.then <discopy.cat.Transformation.then>`.
 
     Example
     -------
@@ -209,7 +209,7 @@ def get_origin(typ):
         return typ
 
 
-@lru_cache(maxsize=None)
+@cache
 def keywords(function: Callable) -> frozenset[str] | None:
     """
     The names a function takes by keyword, ``None`` when it takes any, i.e.
@@ -319,13 +319,6 @@ class NamedGeneric:
     >>> from discopy import frobenius
     >>> frobenius.Hypergraph.__name__
     'Hypergraph[frobenius.Diagram]'
-
-    A class with a ``subscript_bases`` classmethod also subclasses the
-    bases it returns for the values, e.g. a :class:`Sum <discopy.sum.Sum>`
-    of diagrams is a box of them:
-
-    >>> from discopy.sum import Sum
-    >>> assert issubclass(Sum[frobenius.Diagram], frobenius.Box)
     """
     if TYPE_CHECKING:
         #: The names of the type parameters in DisCoPy, declared so that
@@ -358,19 +351,18 @@ class NamedGeneric:
                 values[0] if len(values) == 1 else values)
         if hasattr(cls, "__is_named_generic__"):
             cls = cls.__bases__[0]
-        owner = next((c for c in cls.__mro__ if c.__type_params__), None)
-        if owner is None:
+        attributes = next((
+            [param.__name__ for param in c.__type_params__]
+            for c in cls.__mro__ if c.__type_params__), None)
+        if attributes is None:
             raise TypeError(messages.NO_TYPE_PARAMETER.format(cls))
-        attributes = [param.__name__ for param in owner.__type_params__]
         cls_values = tuple(getattr(cls, attr, None) for attr in attributes)
         if cls not in NamedGeneric._cache:
             NamedGeneric._cache[cls] = {cls_values: cls}
         if values not in NamedGeneric._cache[cls]:
             origin = get_origin(cls)
-            bases = origin.subscript_bases(*values)\
-                if "subscript_bases" in vars(owner) else ()
 
-            class C(origin, *bases):
+            class C(origin):
                 __is_named_generic__ = True
 
                 def __reduce__(self):
@@ -436,7 +428,7 @@ def product(xs: Sequence, unit=1):
     return unit if not xs else product(xs[1:], unit * xs[0])
 
 
-def deprecated_alias(module_name: str, aliases: dict[str, str | type]):
+def deprecated_alias(module_name: str, aliases: dict[str, str]):
     """
     The module-level ``__getattr__`` of a module with one or more classes
     that were renamed, returning each new class with a
@@ -445,8 +437,7 @@ def deprecated_alias(module_name: str, aliases: dict[str, str | type]):
     Parameters:
         module_name : The ``__name__`` of the module deprecating names.
         aliases : A mapping from each deprecated name to its new name, in
-            the same module, or to its new dotted path when it moved, or to
-            the new class itself when it has no name, e.g. a subscript.
+            the same module, or to its new dotted path when it moved.
 
     Example
     -------
@@ -460,31 +451,20 @@ def deprecated_alias(module_name: str, aliases: dict[str, str | type]):
     discopy.rigid.PRO is deprecated, use discopy.rigid.Nat instead.
     >>> print(w[1].message)
     discopy.markov.Merge is deprecated, use discopy.comarkov.Merge instead.
-    >>> from discopy import monoidal
-    >>> with warnings.catch_warnings(record=True) as w:
-    ...     warnings.simplefilter("always")
-    ...     assert monoidal.Sum is monoidal.Diagram.sum_factory
-    >>> print(w[0].message)
-    discopy.monoidal.Sum is deprecated, use sum.Sum[monoidal.Diagram] instead.
     """
     def __getattr__(name):
-        if name not in aliases:
-            raise AttributeError(
-                f"module {module_name!r} has no attribute {name!r}")
-        import warnings
-        from importlib import import_module
-        alias = aliases[name]
-        if isinstance(alias, str):
-            new_module, _, new_name = alias.rpartition('.')
+        if name in aliases:
+            import warnings
+            from importlib import import_module
+            new_module, _, new_name = aliases[name].rpartition('.')
             new_module = new_module or module_name
-            new_path = f"{new_module}.{new_name}"
-            alias = getattr(import_module(new_module), new_name)
-        else:
-            new_path = factory_name(alias)
-        warnings.warn(
-            f"{module_name}.{name} is deprecated, use {new_path} instead.",
-            DeprecationWarning, stacklevel=2)
-        return alias
+            warnings.warn(
+                f"{module_name}.{name} is deprecated, "
+                f"use {new_module}.{new_name} instead.",
+                DeprecationWarning, stacklevel=2)
+            return getattr(import_module(new_module), new_name)
+        raise AttributeError(
+            f"module {module_name!r} has no attribute {name!r}")
     return __getattr__
 
 
@@ -638,6 +618,7 @@ def resolve_factory(name: str) -> type:
         raise AttributeError(messages.NO_SUCH_TYPE.format(factory))
     module = sys.modules.get(".".join(["discopy", *modules]))
     cls = getattr(module, factory, None)
+    cls = getattr(cls, "__self__", cls)  # an alias, e.g. Box.from_args
     if not is_discopy_class(cls):
         raise AttributeError(messages.NO_SUCH_CLASS.format(name))
     return cls
@@ -1422,7 +1403,7 @@ def factory(cls):
     ----
     The factory method pattern (`FMP`_) is used all over DisCoPy. For
     backward compatibility, the factory is also available as the class
-    property ``cls.ar``, see :class:`discopy.abc.Category`. A subscript of
+    property ``cls.ar``, see :class:`~discopy.abc.Category`. A subscript of
     a factory, e.g. ``Tensor[complex]``, is its own factory, see
     :class:`NamedGeneric`.
 
@@ -1514,7 +1495,7 @@ def assert_istraceable(arg, n=1, left=False):
             messages.NOT_TRACEABLE.format(traced_dom, traced_cod))
 
 
-class classproperty(object):
+class classproperty:
     """ Adapted from https://stackoverflow.com/a/5192374/18783670 """
     def __init__(self, f):
         self.f = f
@@ -1571,8 +1552,8 @@ class RichDisplay:
     https://ipython.readthedocs.io/en/stable/config/integrating.html
 
     Any DisCoPy object with a :meth:`to_drawing` method, e.g. a
-    :class:`discopy.monoidal.Diagram`, a :class:`discopy.drawing.Drawing`
-    or an :class:`discopy.drawing.Equation`, is displayed as an SVG image
+    :class:`~discopy.monoidal.Diagram`, a :class:`~discopy.drawing.Drawing`
+    or an :class:`~discopy.drawing.Equation`, is displayed as an SVG image
     (with a PNG fallback in the mimebundle) when it is the output of a cell
     in Jupyter, marimo and other frontends that support the protocol.
     :meth:`to_widget` shows it as a widget instead, on demand.
@@ -1594,6 +1575,8 @@ class RichDisplay:
         """ Draw as a standalone SVG string. """
         from io import StringIO
         buffer = StringIO()
+        params.setdefault("left_to_right", getattr(
+            type(self), "draw_left_to_right", False))
         self.to_drawing().draw(
             path=buffer, format="svg", show=False, **params)
         return buffer.getvalue()
@@ -1602,6 +1585,8 @@ class RichDisplay:
         """ Draw as PNG bytes. """
         from io import BytesIO
         buffer = BytesIO()
+        params.setdefault("left_to_right", getattr(
+            type(self), "draw_left_to_right", False))
         self.to_drawing().draw(
             path=buffer, format="png", show=False, **params)
         return buffer.getvalue()
@@ -1611,7 +1596,7 @@ class RichDisplay:
 
     def to_widget(self, **params):
         """
-        Draw as a :class:`discopy.drawing.widget.DiagramWidget`, which needs
+        Draw as a :class:`~discopy.drawing.widget.DiagramWidget`, which needs
         `anywidget <https://anywidget.dev>`_.
 
         Parameters:

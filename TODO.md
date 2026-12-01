@@ -6,7 +6,7 @@
 - [x] `frobenius.TermBase`: values, push, pop, sequence, choice, star, exists, locations
 - [x] Evaluation by the machine on spiders, `from_diagram`, `normal_form`, `Diagram.converse`
 - [x] Laws in the property matrix: eta, normal forms, reading, dagger, functoriality
-- [x] Changelog, ADR 12, the paper's examples as a test
+- [x] Changelog fragment, ADR 2026-11-25, the paper's examples as a test
 - [ ] State β and ν as laws, which needs substitution on terms
 - [ ] Draw choices into the strategy, and compare formal sums up to their hypergraphs
 - [ ] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis

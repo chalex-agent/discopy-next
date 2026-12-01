@@ -345,3 +345,9 @@ def test_relational_machine_calculus():
     assert Equation(cells.eval(), Swap(x, y))
     with raises(TypeError):
         x(lambda a: R(a) >> a.dagger())
+
+
+def test_Ty_is_a_closed_markov_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.markov.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)

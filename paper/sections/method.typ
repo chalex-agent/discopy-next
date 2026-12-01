@@ -57,8 +57,8 @@ except NoSuchExample:
 A law can also be read as a schema, with a generating object for each
 variable and a box for each premise. The snake equations of a rigid
 category, stated once in `abc.RigidCategory`, give @fig:snake on the free
-rigid category: the figure is drawn from the statement of the law, not
-from a diagram written for the paper.
+rigid category, with the equation named after the law: the figure is drawn
+from the statement of the law, not from a diagram written for the paper.
 
 ```python
 from discopy import rigid
@@ -66,7 +66,7 @@ from discopy import rigid
 snake = rigid.Diagram.snake_equations.canonical()
 assert str(snake) == (
     "Equation(X @ Cap(X.r, X) >> Cup(X, X.r) @ X, Id(X), "
-    "Cap(X, X.l) @ X >> X @ Cup(X.l, X))")
+    "Cap(X, X.l) @ X >> X @ Cup(X.l, X), name='snake_equations')")
 ```
 
 #drawing("snake", caption: [
@@ -121,12 +121,13 @@ knows about a law, in one line, with one of four words.
   smaller level of the hierarchy.
 
 The yanking equation of a traced category shows two of these at once.
-The free balanced diagrams are lists of layers where a trace is a bubble,
-and yanking is false on them, on the smallest term there is. The same law
-holds on symmetric diagrams modulo their translation to hypergraphs.
+The free balanced traced diagrams of `discopy.feedback.balanced` are
+lists of layers where a trace is a bubble, and yanking is false on them,
+on the smallest term there is. The same law holds on symmetric diagrams
+modulo their translation to hypergraphs.
 
 ```python
-from discopy import balanced, symmetric
+from discopy.feedback import balanced, symmetric
 from discopy.testable import AxiomFailure
 
 counterexample = balanced.Diagram.yanking.falsify()

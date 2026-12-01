@@ -1,0 +1,1 @@
+`neural.torch.Law` turns an equation between networks into a loss, the mean distance between the outputs of its terms on the same inputs, so that a functor from a category presented by generators and equations, e.g. CycleGAN's `G >> F = id`, `F >> G = id`, is learned by penalising each equation (arXiv:2009.06837).

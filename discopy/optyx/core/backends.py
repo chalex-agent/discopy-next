@@ -6,7 +6,7 @@ Overview
 Back-end abstraction layer for **Optyx** diagram evaluation.
 
 This module gathers several numerical engines under a single
-interface so that any :class:`discopy.optyx.channel.Diagram` can be reduced
+interface so that any :class:`~discopy.optyx.channel.Diagram` can be reduced
 to concrete data - amplitudes, density matrices or classical probability
 distributions.
 
@@ -181,7 +181,7 @@ class EvalResult:
         """
         if self.state_type != StateType.AMP:
             raise TypeError(
-                (f"Cannot get amplitudes from {self.state_type}.")
+                f"Cannot get amplitudes from {self.state_type}."
             )
         if len(self.tensor.dom) != 0:
             raise ValueError(
@@ -809,7 +809,7 @@ class PercevalBackend(AbstractBackend):
 
         witness = max(result, key=lambda key: abs(result[key]))
         if not result[witness]:
-            return {key: 0j for key in result}
+            return dict.fromkeys(result, 0j)
 
         factor = self._amplitude(
             sim, perceval_state, pcvl.BasicState(list(witness))

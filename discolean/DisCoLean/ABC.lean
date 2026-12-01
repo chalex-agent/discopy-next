@@ -7,20 +7,23 @@ rules, axioms and abstract methods, untyped as in the Python, each rule its
 typing law and each axiom a `def`, all of them in its `Laws`. The classes it
 does not compile yet:
 
-- `FeedbackCategory`: it calls feedback with keywords ['mem']
-- `TracedCategory`: it extends FeedbackCategory
-- `BiclosedCategory`: it takes the length of a symbol
+- `TracedCategory`: it takes the length of a symbol
+- `ClosedMonoidalCategory`: it takes the length of a symbol
 - `LinearCategory`: it slices a symbol
-- `RigidCategory`: it extends BiclosedCategory
+- `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
 - `SymmetricCategory`: N is not an object
 - `PROP`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
 - `ComarkovCategory`: it extends SymmetricCategory
-- `ClosedCategory`: it extends BiclosedCategory, MarkovCategory
-- `BalancedCategory`: it extends TracedCategory
-- `RibbonCategory`: it extends PivotalCategory, BalancedCategory
-- `CompactCategory`: it extends RibbonCategory, SymmetricCategory
+- `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
+- `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
+- `BalancedCategory`: ob is not declared
+- `BalancedTracedCategory`: it extends BalancedCategory, TracedCategory
+- `SymmetricFeedbackCategory`: it extends SymmetricCategory
+- `RibbonCategory`: it extends PivotalCategory, BalancedTracedCategory
+- `GoISituation`: it extends LinearCategory, TracedCategory, SymmetricCategory
+- `CompactCategory`: it extends RibbonCategory, ClosedSymmetricCategory
 - `HypergraphCategory`: it extends CompactCategory, MarkovCategory, ComarkovCategory
 -/
 
@@ -216,6 +219,163 @@ structure PRO.Laws (cat : PRO Hom) : Prop extends toMonoidalCategory : MonoidalC
 /-- A functor of `PRO`: it preserves each of its operations. -/
 structure PRO.Functor (cat : PRO Hom) (cat' : PRO Hom') extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
+/-- `discopy.abc.DelayCategory`: A delay category is a `Category` with an endofunctor `delay`, the part of a `FeedbackCategory` that needs no tensor. `discopy.feedback.cat` is the free one. -/
+structure DelayCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
+  wait : Ob → Hom
+  delay : Hom → Nat → Hom
+  /-- `waiting`: The wait on an object, from it to its delay. -/
+  waiting : ∀ (X : Ob), dom (wait X) = X ∧ cod (wait X) = dom (delay (id X) 1)
+  /-- `delaying`: The delay of a morphism by one time step. -/
+  delaying : ∀ (A B : Ob) (f : Hom), dom f = A → cod f = B → dom (delay f 1) = dom (delay (id A) 1) ∧ cod (delay f 1) = dom (delay (id B) 1)
+
+/-- The wait is natural: a morphism slides through it. -/
+def DelayCategory.wait_naturality (cat : DelayCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.comp f (cat.wait (cat.cod f)) = cat.comp (cat.wait (cat.dom f)) (cat.delay f 1)
+
+/-- Delaying by no time step is the identity. -/
+def DelayCategory.delay_unit (cat : DelayCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.delay f 0 = f
+
+/-- Delaying twice is delaying by two time steps. -/
+def DelayCategory.delay_composition (cat : DelayCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.delay (cat.delay f 1) 1 = cat.delay f 2
+
+/-- The laws of `DelayCategory`. -/
+structure DelayCategory.Laws (cat : DelayCategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  wait_naturality : cat.wait_naturality
+  delay_unit : cat.delay_unit
+  delay_composition : cat.delay_composition
+
+/-- A functor of `DelayCategory`: it preserves each of its operations. -/
+structure DelayCategory.Functor (cat : DelayCategory Ob Hom) (cat' : DelayCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_wait : ∀ (X : Ob), map (cat.wait X) = cat'.wait (ob X)
+  map_delay : ∀ (f : Hom) (n : Nat), map (cat.delay f n) = cat'.delay (map f) n
+
+/-- `discopy.abc.FeedbackCategory`: A feedback category is a `MonoidalCategory` and a `DelayCategory` whose delay is monoidal, with an operator `feedback` from morphisms `x @ m.delay() -> y @ m` to morphisms `x -> y`, see `KatisEtAl02` and `DiLavoreEtAl22`. -/
+structure FeedbackCategory (Ob : Type u) (Hom : Type v) extends DelayCategory Ob Hom, MonoidalCategory Ob Hom where
+  feedbackMem : Hom → Ob → Hom
+  feedback : Hom → Nat → Hom
+  feedbackDomCodMem : Hom → Ob → Ob → Ob → Hom
+  /-- `feedback_right`: The feedback of a memory on the right. -/
+  feedback_right : ∀ (Γ Δ M : Ob) (f : Hom), dom f = tensorOb Γ (dom (delay (id M) 1)) → cod f = tensorOb Δ M → dom (feedbackMem f M) = Γ ∧ cod (feedbackMem f M) = Δ
+
+/-- Feeding back the unit does nothing. -/
+def FeedbackCategory.vanishing (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.feedback f 0 = f
+
+/-- Feeding back a tensor is feeding back its factors in turn. -/
+def FeedbackCategory.joining (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (X Y M N : Ob) (f : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id (cat.tensorOb M N)) 1)) → cat.cod f = cat.tensorOb (cat.tensorOb Y M) N → cat.feedbackDomCodMem f X Y (cat.tensorOb M N) = cat.feedbackDomCodMem (cat.feedbackDomCodMem f (cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1))) (cat.tensorOb Y M) N) X Y M
+
+/-- Feedback commutes with tensoring a morphism on the left. -/
+def FeedbackCategory.strength (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (U V X Y M : Ob) (e f : Hom), cat.dom e = U → cat.cod e = V → cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y M → cat.tensor e (cat.feedbackDomCodMem f X Y M) = cat.feedbackDomCodMem (cat.tensor e f) (cat.tensorOb (cat.dom e) X) (cat.tensorOb (cat.cod e) Y) M
+
+/-- Feedback is natural in its domain and its codomain. -/
+def FeedbackCategory.tightening (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (W X Y Z M : Ob) (f g h : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y M → cat.dom g = W → cat.cod g = X → cat.dom h = Y → cat.cod h = Z → cat.feedbackDomCodMem (cat.comp (cat.comp (cat.tensor g (cat.delay (cat.id M) 1)) f) (cat.tensor h (cat.id M))) (cat.dom g) (cat.cod h) M = cat.comp (cat.comp g (cat.feedbackDomCodMem f X Y M)) h
+
+/-- A morphism slides around the feedback, delayed on its way back in: the memory is its codomain on one side and its domain on the other. -/
+def FeedbackCategory.sliding (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (X Y M N : Ob) (f k : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y N → cat.dom k = N → cat.cod k = M → cat.feedbackDomCodMem (cat.comp f (cat.tensor (cat.id Y) k)) X Y (cat.cod k) = cat.feedbackDomCodMem (cat.comp (cat.tensor (cat.id X) (cat.delay k 1)) f) X Y (cat.dom k)
+
+/-- The laws of `FeedbackCategory`. -/
+structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends toDelayCategory : DelayCategory.Laws cat.toDelayCategory, toMonoidalCategory : MonoidalCategory.Laws cat.toMonoidalCategory where
+  vanishing : cat.vanishing
+  joining : cat.joining
+  strength : cat.strength
+  tightening : cat.tightening
+  sliding : cat.sliding
+
+/-- A functor of `FeedbackCategory`: it preserves each of its operations. -/
+structure FeedbackCategory.Functor (cat : FeedbackCategory Ob Hom) (cat' : FeedbackCategory Ob' Hom') extends toDelayCategory : DelayCategory.Functor cat.toDelayCategory cat'.toDelayCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
+  map_feedbackMem : ∀ (Γ Δ M : Ob) (f : Hom), cat.dom f = cat.tensorOb Γ (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Δ M → map (cat.feedbackMem f M) = cat'.feedbackMem (map f) (ob M)
+  map_feedback : ∀ (f : Hom) (n : Nat), map (cat.feedback f n) = cat'.feedback (map f) n
+  map_feedbackDomCodMem : ∀ (f : Hom) (X Y Z : Ob), map (cat.feedbackDomCodMem f X Y Z) = cat'.feedbackDomCodMem (map f) (ob X) (ob Y) (ob Z)
+
+/-- `discopy.abc.DataflowCategory`: A dataflow category is a `FeedbackCategory` with two monoidal endofunctors `head` and `tail`, on its objects and its morphisms, and a natural isomorphism `followed_by` from `x.head @ x.tail.delay()` to `x`, see `DiLavoreEtAl22`: a morphism is a process on streams, its head the first step and its tail the steps after it, which the followed-by, the `fby` of Lucid, puts back together. -/
+structure DataflowCategory (Ob : Type u) (Hom : Type v) extends FeedbackCategory Ob Hom where
+  headOb : Ob → Ob
+  head : Hom → Hom
+  tailOb : Ob → Ob
+  tail : Hom → Hom
+  followed_by : Ob → Hom
+
+/-- The head is a monoidal endofunctor. -/
+def DataflowCategory.head_monoidality (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X Y A B C U V : Ob) (f g h : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.dom h = U → cat.cod h = V → (cat.headOb (cat.tensorOb X Y), cat.headOb cat.unitOb, cat.head (cat.id X), cat.head (cat.comp f g), cat.head (cat.tensor f h)) = (cat.tensorOb (cat.headOb X) (cat.headOb Y), cat.unitOb, cat.id (cat.headOb X), cat.comp (cat.head f) (cat.head g), cat.tensor (cat.head f) (cat.head h))
+
+/-- The tail is a monoidal endofunctor. -/
+def DataflowCategory.tail_monoidality (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X Y A B C U V : Ob) (f g h : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.dom h = U → cat.cod h = V → (cat.tailOb (cat.tensorOb X Y), cat.tailOb cat.unitOb, cat.tail (cat.id X), cat.tail (cat.comp f g), cat.tail (cat.tensor f h)) = (cat.tensorOb (cat.tailOb X) (cat.tailOb Y), cat.unitOb, cat.id (cat.tailOb X), cat.comp (cat.tail f) (cat.tail g), cat.tensor (cat.tail f) (cat.tail h))
+
+/-- `H∘H = H`: the head of a head is itself. -/
+def DataflowCategory.head_idempotence (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → (cat.headOb (cat.headOb X), cat.head (cat.head f)) = (cat.headOb X, cat.head f)
+
+/-- `T∘H = 1`: a head is over after its first step. -/
+def DataflowCategory.tail_of_head (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → (cat.tailOb (cat.headOb X), cat.tail (cat.head f)) = (cat.unitOb, cat.id cat.unitOb)
+
+/-- `H∘D = 1`: a delay does nothing at its first step. -/
+def DataflowCategory.head_of_delay (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → (cat.headOb (cat.dom (cat.delay (cat.id X) 1)), cat.head (cat.delay f 1)) = (cat.unitOb, cat.id cat.unitOb)
+
+/-- `T∘D = Id`: after its first step, a delay is what it delays. -/
+def DataflowCategory.tail_of_delay (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → (cat.tailOb (cat.dom (cat.delay (cat.id X) 1)), cat.tail (cat.delay f 1)) = (X, f)
+
+/-- The followed-by is natural: a morphism is its head then tail. -/
+def DataflowCategory.followed_by_naturality (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.comp (cat.tensor (cat.head f) (cat.delay (cat.tail f) 1)) (cat.followed_by (cat.cod f)) = cat.comp (cat.followed_by (cat.dom f)) f
+
+/-- The followed-by of a delay is its identity, its domain being the unit followed by the delay. -/
+def DataflowCategory.followed_by_delay (cat : DataflowCategory Ob Hom) : Prop :=
+  ∀ (X : Ob), cat.followed_by (cat.dom (cat.delay (cat.id X) 1)) = cat.id (cat.dom (cat.delay (cat.id X) 1))
+
+/-- The laws of `DataflowCategory`. -/
+structure DataflowCategory.Laws (cat : DataflowCategory Ob Hom) : Prop extends toFeedbackCategory : FeedbackCategory.Laws cat.toFeedbackCategory where
+  head_monoidality : cat.head_monoidality
+  tail_monoidality : cat.tail_monoidality
+  head_idempotence : cat.head_idempotence
+  tail_of_head : cat.tail_of_head
+  head_of_delay : cat.head_of_delay
+  tail_of_delay : cat.tail_of_delay
+  followed_by_naturality : cat.followed_by_naturality
+  followed_by_delay : cat.followed_by_delay
+
+/-- A functor of `DataflowCategory`: it preserves each of its operations. -/
+structure DataflowCategory.Functor (cat : DataflowCategory Ob Hom) (cat' : DataflowCategory Ob' Hom') extends toFeedbackCategory : FeedbackCategory.Functor cat.toFeedbackCategory cat'.toFeedbackCategory where
+  ob_headOb : ∀ (X : Ob), ob (cat.headOb X) = cat'.headOb (ob X)
+  map_head : ∀ (f : Hom), map (cat.head f) = cat'.head (map f)
+  ob_tailOb : ∀ (X : Ob), ob (cat.tailOb X) = cat'.tailOb (ob X)
+  map_tail : ∀ (f : Hom), map (cat.tail f) = cat'.tail (map f)
+  map_followed_by : ∀ (X : Ob), map (cat.followed_by X) = cat'.followed_by (ob X)
+
+/-- `discopy.abc.DaggerDataflowCategory`: A dagger dataflow category is a `DaggerMonoidalCategory` and a `DataflowCategory` whose head and tail commute with the dagger, and whose followed-by is unitary, i.e. its dagger is its inverse. -/
+structure DaggerDataflowCategory (Ob : Type u) (Hom : Type v) extends DaggerMonoidalCategory Ob Hom, DataflowCategory Ob Hom where
+
+/-- The head commutes with the dagger. -/
+def DaggerDataflowCategory.head_dagger (cat : DaggerDataflowCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.dagger (cat.head f) = cat.head (cat.dagger f)
+
+/-- The tail commutes with the dagger. -/
+def DaggerDataflowCategory.tail_dagger (cat : DaggerDataflowCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.dagger (cat.tail f) = cat.tail (cat.dagger f)
+
+/-- The dagger of the followed-by is its inverse, in both orders. -/
+def DaggerDataflowCategory.followed_by_unitarity (cat : DaggerDataflowCategory Ob Hom) : Prop :=
+  ∀ (X : Ob), (cat.comp (cat.followed_by X) (cat.dagger (cat.followed_by X)), cat.comp (cat.dagger (cat.followed_by X)) (cat.followed_by X)) = (cat.id (cat.dom (cat.followed_by X)), cat.id X)
+
+/-- The laws of `DaggerDataflowCategory`. -/
+structure DaggerDataflowCategory.Laws (cat : DaggerDataflowCategory Ob Hom) : Prop extends toDaggerMonoidalCategory : DaggerMonoidalCategory.Laws cat.toDaggerMonoidalCategory, toDataflowCategory : DataflowCategory.Laws cat.toDataflowCategory where
+  head_dagger : cat.head_dagger
+  tail_dagger : cat.tail_dagger
+  followed_by_unitarity : cat.followed_by_unitarity
+
+/-- A functor of `DaggerDataflowCategory`: it preserves each of its operations. -/
+structure DaggerDataflowCategory.Functor (cat : DaggerDataflowCategory Ob Hom) (cat' : DaggerDataflowCategory Ob' Hom') extends toDaggerMonoidalCategory : DaggerMonoidalCategory.Functor cat.toDaggerMonoidalCategory cat'.toDaggerMonoidalCategory, toDataflowCategory : DataflowCategory.Functor cat.toDataflowCategory cat'.toDataflowCategory where
+
 /-- `discopy.abc.ResiduatedMonoid`: A monoid is residuated when it comes with methods `over` and `under` with syntactic sugar `<<` and `>>`. -/
 structure ResiduatedMonoid (Ob : Type u) (Hom : Type v) extends ColouredMonoid Ob Hom where
   over : Hom → Hom → Hom
@@ -228,6 +388,53 @@ structure ResiduatedMonoid.Laws (cat : ResiduatedMonoid Ob Hom) : Prop extends t
 structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : ResiduatedMonoid Ob' Hom') extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
   map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
   map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
+
+/-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a comonad `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
+structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
+  bang : Hom → Hom
+  bangedOb : Ob → Ob
+  dereliction : Ob → Hom
+  digging : Ob → Hom
+
+/-- The bang of an identity is the identity. -/
+def ComonadCategory.bang_identity (cat : ComonadCategory Ob Hom) : Prop :=
+  ∀ (X : Ob), cat.bang (cat.id X) = cat.id (cat.bangedOb X)
+
+/-- The bang of a composition is the composition of the bangs. -/
+def ComonadCategory.bang_composition (cat : ComonadCategory Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.bang (cat.comp f g) = cat.comp (cat.bang f) (cat.bang g)
+
+/-- The dereliction is natural. -/
+def ComonadCategory.dereliction_naturality (cat : ComonadCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.comp (cat.bang f) (cat.dereliction (cat.cod f)) = cat.comp (cat.dereliction (cat.dom f)) f
+
+/-- The digging is natural. -/
+def ComonadCategory.digging_naturality (cat : ComonadCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.comp (cat.bang f) (cat.digging (cat.cod f)) = cat.comp (cat.digging (cat.dom f)) (cat.bang (cat.bang f))
+
+/-- Digging then derelicting either bang is the identity. -/
+def ComonadCategory.comonad_counit (cat : ComonadCategory Ob Hom) : Prop :=
+  ∀ (X : Ob), cat.comp (cat.digging X) (cat.dereliction (cat.bangedOb X)) = cat.id (cat.bangedOb X) ∧ cat.id (cat.bangedOb X) = cat.comp (cat.digging X) (cat.bang (cat.dereliction X))
+
+/-- Digging twice is digging either bang. -/
+def ComonadCategory.comonad_coassociativity (cat : ComonadCategory Ob Hom) : Prop :=
+  ∀ (X : Ob), cat.comp (cat.digging X) (cat.digging (cat.bangedOb X)) = cat.comp (cat.digging X) (cat.bang (cat.digging X))
+
+/-- The laws of `ComonadCategory`. -/
+structure ComonadCategory.Laws (cat : ComonadCategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  bang_identity : cat.bang_identity
+  bang_composition : cat.bang_composition
+  dereliction_naturality : cat.dereliction_naturality
+  digging_naturality : cat.digging_naturality
+  comonad_counit : cat.comonad_counit
+  comonad_coassociativity : cat.comonad_coassociativity
+
+/-- A functor of `ComonadCategory`: it preserves each of its operations. -/
+structure ComonadCategory.Functor (cat : ComonadCategory Ob Hom) (cat' : ComonadCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_bang : ∀ (f : Hom), map (cat.bang f) = cat'.bang (map f)
+  ob_bangedOb : ∀ (X : Ob), ob (cat.bangedOb X) = cat'.bangedOb (ob X)
+  map_dereliction : ∀ (X : Ob), map (cat.dereliction X) = cat'.dereliction (ob X)
+  map_digging : ∀ (X : Ob), map (cat.digging X) = cat'.digging (ob X)
 
 /-- `discopy.abc.Pregroup`: A pregroup is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
 structure Pregroup (Ob : Type u) (Hom : Type v) extends ResiduatedMonoid Ob Hom where

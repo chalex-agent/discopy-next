@@ -11,7 +11,8 @@ from discopy.frobenius import Box, CMap, Ty
 from discopy.neural.signature import (
     Orbit, Signature, Sym, from_incidence, from_relation)
 from discopy.neural.wiring import (
-    Routing, from_map, memberships, primal, routing, table_of)
+    Routing, Span, edges, from_map, memberships, primal, routing, table_of,
+    triplets)
 
 MESSAGE, STATE = Ty("message"), Ty("state")
 
@@ -160,3 +161,19 @@ def test_blocks_errors():
         decompose(((1, ), (0, ), ()), ((2, 2), ))
     with raises(ValueError, match="off the 4 points"):
         families(((0, 4), ), ((2, 2), ))
+
+
+def test_spans():
+    assert Span(2, ((1, 0), ), ()).tables(2) == (((0, 2, 1, 3), ), (0, ) * 4)
+    inputs, outputs = triplets().tables(3)
+    assert len(outputs) == 27 and outputs[5] == 5 and outputs[9 + 5] == 5
+    assert inputs[-1][9 + 5] == 5 and inputs[1][9 + 5] == 1
+    with raises(ValueError, match="an axis is not one of 2"):
+        Span(2, ((2, ), ), (1, )).tables(2)
+    with raises(ValueError, match="keep is not increasing"):
+        Span(2, ((0, ), ), (1, 0)).tables(2)
+    with raises(ValueError, match="reads an axis twice"):
+        Span(2, ((1, 1), ), (1, )).check()
+    with raises(ValueError, match="no argument reads axis 1"):
+        Span(2, ((0, ), ), (0, )).check()
+    assert edges().ranks == (0, 1, 1, 2)

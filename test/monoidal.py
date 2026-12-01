@@ -558,15 +558,16 @@ def test_Bubble_dagger():
 def test_Bubble_every_level():
     from discopy import (
         spacial, feedback, braided, balanced, symmetric, markov, comarkov,
-        biclosed, closed, rigid, pivotal, ribbon, compact, frobenius)
+        closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
             spacial, feedback, braided, balanced, symmetric, markov,
-            comarkov, biclosed, closed, rigid, pivotal, ribbon, compact,
-            frobenius, pregroup, categorial, abstract):
-        assert module.Diagram.bubble_factory is module.Bubble, module
+            comarkov, closed.monoidal, closed.symmetric, closed.markov,
+            rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
+            abstract):
         x, y = module.Ty('x'), module.Ty('y')
         bubble = module.Box('f', x, y).bubble(name="N")
+        assert type(bubble) is module.Box and bubble.args, module
         diagram = bubble >> module.Box('h', y, y)
         assert isinstance(diagram, module.Diagram) and diagram.cod == y
         assert module.Functor.id(module.Diagram)(diagram) == diagram
@@ -582,7 +583,7 @@ def test_Bubble_data():
     named = f.bubble(name="b", method="frame")
     for b in (from_tree(named.to_tree()), loads(dumps(named))):
         assert b == named and (b.name, b.method) == ("b", "frame")
-    assert "method" not in bubble.to_tree() and "name" not in bubble.to_tree()
+    assert "method" not in bubble.to_tree() and not bubble.to_tree()["name"]
     from discopy import monoidal
     assert (eval(repr(bubble)).data, eval(repr(bubble)).is_dagger) == (42, True)
 
@@ -594,8 +595,6 @@ def test_Bubble_identity_Functor():
     image = Functor.id(Diagram)(bubble)
     assert image == bubble and (image.drawing_name, image.draw_as_frame)\
         == ("L", True) and (image.data, image.is_dagger) == (42, True)
-    empty = Bubble(dom=Ty('x'), cod=Ty('y'))
-    assert Functor.id(Diagram)(empty) == empty
 
 
 def test_Box_globularity():
@@ -994,13 +993,13 @@ def test_Sum():
     x = Ty('x')
     f = Box('f', x, x)
     with raises(ValueError):
-        Diagram.sum_factory(())
+        Sum(())
     with raises(AxiomError):
-        Diagram.sum_factory((f, ), dom=Ty())
+        Sum((f, ), dom=Ty())
     with raises(AxiomError):
         f + Box('g', Ty(), x)
-    assert Diagram.sum_factory([f]) == f
-    assert {Diagram.sum_factory([f]): 42}[Diagram.sum_factory([f])] == 42
+    assert Sum([f]) == f
+    assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(x).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
     assert Id(Ty()).tensor(*(3 * (f + f, ))) == sum(8 * [f @ f @ f])
 
@@ -1219,8 +1218,7 @@ def test_box_factory():
     circuits and the networks. """
     from discopy import (
         cat, monoidal, braided, balanced, symmetric, traced, markov, rigid,
-        pivotal, ribbon, biclosed, closed, compact, frobenius, feedback,
-        tensor)
+        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1229,8 +1227,9 @@ def test_box_factory():
     assert network.Network.box_factory is network.Box
     for module in (
             monoidal, braided, balanced, symmetric, traced, markov, rigid,
-            pivotal, ribbon, biclosed, closed, compact, frobenius, feedback,
-            tensor, categorial, abstract, pregroup, zx):
+            pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.markov, compact, frobenius, feedback, tensor, categorial,
+            abstract, pregroup, zx):
         assert module.Diagram.box_factory is module.Box, module
 
 
@@ -1307,18 +1306,24 @@ def test_Equation_modulo_keeps_space():
 
 def test_Equation_eq_and_repr_keep_space():
     f = Box('f', Ty('x'), Ty('x'))
-    equation = Equation(f, f, symbol="->", space=2)
-    assert repr(equation).endswith(", symbols=('->',), space=2)")
+    equation = Equation(f, f, symbol="->", space=2, name="e")
+    assert repr(equation).endswith(", symbols=('->',), name='e', space=2)")
     assert eval(repr(equation), Diagram.environment()) == equation
     assert loads(dumps(equation)) == equation
-    assert equation != Equation(f, f, symbol="->")
-    assert hash(Equation(f, f, symbol="->", space=2)) == hash(equation)
+    assert equation != Equation(f, f, symbol="->", name="e")
+    assert equation != Equation(f, f, symbol="->", space=2)
+    assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
+        == hash(equation)
+    assert Equation(f, f, name="e").modulo(len).name == "e"
 
 
 def test_Equation_repr_without_terms():
-    equation = Equation(space=2)
-    assert repr(equation) == "monoidal.Equation(space=2)"
-    assert eval(repr(equation), Diagram.environment()) == equation
+    for equation, expected in [
+            (Equation(space=2), "monoidal.Equation(space=2)"),
+            (Equation(space=2, name="e"),
+             "monoidal.Equation(name='e', space=2)")]:
+        assert repr(equation) == expected
+        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 x, y, z = map(Ty, "xyz")
@@ -1339,13 +1344,13 @@ def test_one_output():
 
 
 def test_pack():
-    X, Y, Z = map(closed.Ty, "XYZ")
-    left, right = closed.Box('f', X, Y), closed.Box('g', X, Z)
+    X, Y, Z = map(closed.markov.Ty, "XYZ")
+    left, right = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
     with raises(ValueError):
         TermBase.from_diagram(left @ right)
-    diagram = left @ right >> closed.Pack(Y * Z)
+    diagram = left @ right >> closed.markov.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
-    assert term.eval() == diagram and term.category is closed.Diagram
+    assert term.eval() == diagram and term.category is closed.markov.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1550,7 +1555,7 @@ def test_laws():
 
 
 def test_types_of_two_levels():
-    from discopy import braided, comarkov, frobenius, markov
+    from discopy import braided, comarkov, feedback, frobenius, markov
     x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
     assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast_ty(x) @ y
     assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
@@ -1576,7 +1581,44 @@ def test_types_of_two_levels():
         assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
             1) @ frobenius.Nat(2)
         assert nat.cast_ty(frobenius.Nat(2)) == frobenius.Nat(2)
-    for mixed in (lambda: x @ u, lambda: u @ x, lambda: x @ Nat(1),
-                  lambda: Nat(1) @ x, lambda: symmetric.Box('f', x, x)):
+    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
+    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
+    delayed = feedback.Ty('x')
+    assert type(delayed.inside[0]) is not type(x.inside[0])
+    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
+        'x', 'x')
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
+                  lambda: x @ delayed, lambda: u @ delayed,
+                  lambda: feedback.symmetric.Ty('x') @ u,
+                  lambda: feedback.Box('f', x, x)):
         with raises(TypeError):
             mixed()
+
+
+def test_Functor_reads_a_higher_level_type_as_itself():
+    """ A functor of a lower level than the types of a box reads each of them
+    as itself, so that its images compose and a dict keyed on the type finds
+    it (next#703). """
+    from discopy import rigid, symmetric
+    for x in (rigid.Ty('x'), symmetric.Ty('x')):
+        f, F = Box('f', x, x), Functor.id(Diagram)
+        assert F(x) == x and F(f).dom == F(f.dom) and F(f >> f) == f >> f
+        assert Functor({x: Ty('y')}, {})(x @ x) == Ty('y', 'y')
+    G = rigid.Functor({rigid.Ty('y'): rigid.Ty('z')}, {})
+    F = Functor(lambda _: G(rigid.Wire('y')), {})  # G reads its own level
+    assert F(Ty('x')) == rigid.Ty('z')
+
+
+def test_box_with_args_keeps_its_drawing_name():
+    f = Box('f', Ty('x'), Ty('x'))
+    bubble = f.bubble(drawing_name="g")
+    assert bubble[::-1].drawing_name == "g"
+    assert bubble[::-1][::-1].drawing_name == "g"
+    assert bubble.rebuild(drawing_name="").drawing_name == ""
+
+
+def test_rebuild_keeps_a_name_derived_from_new_data():
+    from pytest import importorskip
+    phi = importorskip("sympy.abc").phi
+    from discopy.quantum.zx import Scalar
+    assert Scalar(phi).lambdify(phi)(2).drawing_name == Scalar(2).drawing_name
