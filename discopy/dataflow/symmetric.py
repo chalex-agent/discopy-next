@@ -275,7 +275,7 @@ Wire.head_factory, Wire.tail_factory = HeadOb, TailOb
 
 
 @factory
-class Ty(feedback.Ty):
+class Ty(symmetric.Ty):
     """ A dataflow type is a feedback type with a head and a tail. """
     generator_factory = Wire
 

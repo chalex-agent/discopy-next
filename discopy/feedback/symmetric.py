@@ -14,6 +14,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -52,9 +54,39 @@ from discopy.abc import (
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import balanced
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty, Nat)
+    Wire)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
+
+
+@factory
+class Ty(symmetric.Ty, balanced.Ty):
+    """
+    A symmetric feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(symmetric.Nat, balanced.Nat, Ty):
+    """
+    A natural number ``n`` seen as a symmetric feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 class Layer(symmetric.Layer, feedback.Layer):

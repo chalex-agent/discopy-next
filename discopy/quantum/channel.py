@@ -43,16 +43,17 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 
 from __future__ import annotations
 
-from discopy import frobenius, tensor
+from discopy import frobenius, messages, tensor
 from discopy.cat import factory
 from discopy.frobenius import Box
 from discopy.matrix import backend
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
+from discopy.testable import Serialisable
 from discopy.utils import (
     assert_isinstance, assert_iscomposable, factory_name, from_tree,
-    unbiased)
+    product, unbiased)
 
 
 class CQ:
@@ -71,6 +72,41 @@ class CQ:
     """
     def __init__(self, classical=Dim(1), quantum=Dim(1)):
         self.classical, self.quantum = classical, quantum
+
+    @classmethod
+    def strategy(cls):
+        """
+        Generate the unit, a classical bit or a qubit, so that the arrays of
+        three of them stay small.
+
+        >>> from hypothesis import find
+        >>> assert find(CQ.strategy(), lambda x: x.quantum) == Q(Dim(2))
+        """
+        from hypothesis import strategies as st
+
+        return st.sampled_from((cls(), C(Dim(2)), Q(Dim(2))))
+
+    @classmethod
+    def generator_strategy(cls):
+        """
+        Generate the types of one wire: a classical bit or a qubit.
+
+        >>> from hypothesis import find
+        >>> assert find(CQ.generator_strategy(), lambda _: True) == C(Dim(2))
+        """
+        from hypothesis import strategies as st
+
+        return st.sampled_from((C(Dim(2)), Q(Dim(2))))
+
+    @property
+    def is_atomic(self) -> bool:
+        """
+        Whether the type is one wire, either classical or quantum.
+
+        >>> assert C(Dim(2)).is_atomic and Q(Dim(3)).is_atomic
+        >>> assert not CQ().is_atomic and not CQ(Dim(2), Dim(2)).is_atomic
+        """
+        return len(self.classical) + len(self.quantum) == 1
 
     def to_dim(self) -> Dim:
         """
@@ -179,6 +215,48 @@ class Channel(Tensor):
     """
     ob = CQ
     dtype = complex
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        Complex channels, the only ones: the class is its own subscript.
+
+        >>> assert Channel[Channel.checked_params()] is Channel
+        """
+        return (complex, )
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, dom=None, cod=None, max_entries=None):
+        """
+        Generate channels between the types of :meth:`CQ.strategy`, with
+        entries zero or one, at most ``max_entries`` of them if given.
+
+        Parameters:
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+            max_entries : The most entries a channel has.
+
+        >>> from hypothesis import find
+        >>> channel = find(Channel.strategy(dom=Q(Dim(2))), lambda _: True)
+        >>> assert channel.dom == Q(Dim(2))
+        """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def channels(draw):
+            x = draw(CQ.strategy()) if dom is None else dom
+            y = draw(CQ.strategy()) if cod is None else cod
+            size = product((x.to_dim() @ y.to_dim()).inside)
+            array = draw(st.lists(
+                st.integers(0, 1), min_size=size, max_size=size))
+            return cls(array, x, y)
+
+        return channels() if max_entries is None else channels().filter(
+            lambda channel: channel.array.size <= max_entries)
+
+    pickling = Serialisable.pickling.failing(messages.CQ_CHANNEL)
+    copying = Serialisable.copying.failing(messages.CQ_CHANNEL)
 
     def __init__(self, array, dom: CQ, cod: CQ):
         assert_isinstance(dom, CQ)
@@ -338,6 +416,14 @@ class Channel(Tensor):
             array = np.tensordot(
                 np.ones(dom.classical.inside), Tensor.id(dom.quantum).array, 0)
         return cls(array, dom, CQ())
+
+
+for law in (
+        "merge_associativity", "merge_commutativity", "merge_unitality",
+        "merge_coherence", "copy_counitality", "copy_coassociativity",
+        "copy_cocommutativity", "discard_coherence", "copy_coherence",
+        "multiplication", "comultiplication"):
+    setattr(Channel, law, getattr(Tensor, law).failing(messages.CQ_CHANNEL))
 
 
 class Functor(tensor.Functor):

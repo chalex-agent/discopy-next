@@ -12,6 +12,7 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
     Diagram
     Box
     Function
@@ -116,10 +117,24 @@ from discopy.cat import factory, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
 from discopy.dataflow.symmetric import (  # noqa: F401
-    Wire, HeadOb, TailOb, Ty)
+    Wire, HeadOb, TailOb)
 from discopy.feedback import markov
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Diagram as MarkovDiagram, Equation)
+
+
+@factory
+class Ty(markov.Ty, symmetric.Ty):
+    """
+    A Markov dataflow type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
 
 
 @factory

@@ -3,6 +3,7 @@ import DisCoLean.Statements.Premonoidal
 import DisCoLean.Statements.English
 import DisCoLean.Statements.Coherence
 import DisCoLean.Statements.Terms
+import DisCoLean.Statements.Rewriting
 
 /-!
 # What is proved about the model of `discopy.egraph`

@@ -104,6 +104,7 @@ from typing import (
 from discopy import messages
 from discopy.utils import (
     AxiomError,
+    assert_isinstance,
     NamedGeneric,
     classproperty,
     dumps,
@@ -144,6 +145,9 @@ class Equation[T]:
             fewer than the terms, overriding ``symbol``.
         up_to : The function up to which ``bool(equation)`` compares its
             terms, overriding the subclass' :attr:`up_to` if given.
+        name : The name of the equation, ``None`` by default. A named
+            equation is a generating 2-cell between its terms, so the name
+            counts in equality as the name of a box does.
 
     Example
     -------
@@ -156,12 +160,22 @@ class Equation[T]:
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
+
+    A name labels an equation without changing whether it holds:
+
+    >>> involution = Equation(f >> f, Box('id', x, x), name="involution")
+    >>> print(involution)
+    Equation(f >> f, id, name='involution')
+    >>> assert involution != Equation(*involution.terms)
     """
     up_to = None
     symbol = "="
 
-    def __init__(self, *terms, symbol=None, symbols=None, up_to=None):
-        self.terms = terms
+    def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
+                 name: str | None = None):
+        if name is not None:
+            assert_isinstance(name, str)
+        self.terms, self.name = terms, name
         gaps = max(len(terms) - 1, 0)
         symbol = self.symbol if symbol is None else symbol
         self.symbols = gaps * (symbol, ) if symbols is None\
@@ -191,28 +205,30 @@ class Equation[T]:
 
     def __eq__(self, other):
         """
-        Two equations are equal when they have the same type, terms and
-        symbols, and the same ``up_to``: a callable is the same only if it
-        is identical, as when both equations take it from their type.
-        Whether an equation holds is :meth:`__bool__`, not this.
+        Two equations are equal when they have the same type, terms,
+        symbols and name, and the same ``up_to``: a callable is the same
+        only if it is identical, as when both equations take it from their
+        type. Whether an equation holds is :meth:`__bool__`, not this.
 
         >>> from discopy.cat import Ob, Box, Equation
         >>> x = Ob('x')
         >>> f, g = Box('f', x, x), Box('g', x, x)
         >>> assert Equation(f, g) == Equation(f, g) != Equation(g, f)
         >>> assert Equation(f, g) != Equation(f, g, symbol="->")
+        >>> assert Equation(f, g, name="e") != Equation(f, g, name="d")
         >>> assert Equation(f, g).modulo(len) == Equation(f, g).modulo(len)
         >>> assert Equation(f, g).modulo(lambda term: term)\\
         ...     != Equation(f, g).modulo(lambda term: term)
         """
         return type(self) is type(other) and self.terms == other.terms\
-            and self.symbols == other.symbols and self.up_to is other.up_to
+            and self.symbols == other.symbols and self.name == other.name\
+            and self.up_to is other.up_to
 
     def __hash__(self):
         """
-        The hash of the type, terms and symbols, so that equal equations
-        have equal hashes: as for a tuple, an equation is hashable when
-        its terms are.
+        The hash of the type, terms, symbols and name, so that equal
+        equations have equal hashes: as for a tuple, an equation is
+        hashable when its terms are.
 
         >>> from discopy.cat import Ob, Equation
         >>> assert hash(Equation(Ob('x'))) == hash(Equation(Ob('x')))
@@ -221,28 +237,32 @@ class Equation[T]:
         ...
         TypeError: unhashable type: 'list'
         """
-        return hash((factory_key(type(self)), self.terms, self.symbols))
+        return hash((
+            factory_key(type(self)), self.terms, self.symbols, self.name))
 
     def __repr__(self):
         """
         The terms, then the symbols unless they are all the :attr:`symbol`
-        of the class, so that
+        of the class, then the name unless it is ``None``, so that
         an equation reads back from its representation, unless it was given
         an ``up_to`` of its own, a callable with no representation.
 
         >>> from discopy.cat import Ob, Box, Equation
         >>> Equation(Box('f', Ob('x'), Ob('x')))
         cat.Equation(cat.Box('f', cat.Ob('x'), cat.Ob('x')))
-        >>> Equation(Ob('x'), Ob('y'), symbol="->")
-        cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',))
+        >>> Equation(Ob('x'), Ob('y'), symbol="->", name="e")
+        cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
         """
-        symbols = "" if all(symbol == self.symbol for symbol in self.symbols)\
-            else f", symbols={self.symbols!r}"
+        symbols = () if all(symbol == self.symbol for symbol in self.symbols)\
+            else (f"symbols={self.symbols!r}", )
+        name = () if self.name is None else (f"name={self.name!r}", )
         return factory_name(type(self))\
-            + f"({', '.join(map(repr, self.terms))}{symbols})"
+            + f"({', '.join((*map(repr, self.terms), *symbols, *name))})"
 
     def __str__(self):
-        return f"{type(self).__name__}({', '.join(map(str, self.terms))})"
+        name = () if self.name is None else (f"name={self.name!r}", )
+        return f"{type(self).__name__}"\
+            f"({', '.join((*map(str, self.terms), *name))})"
 
     def __bool__(self):
         terms = self.terms if self.up_to is None\
@@ -1010,9 +1030,11 @@ class Axiom[**P, T](Declaration[P, T]):
         objects take no name, e.g. the shapes of a network, has none and
         raises ``TypeError``.
 
+        The equation is named after the law, the generating 2-cell it states:
+
         >>> from discopy.cat import Arrow
         >>> print(Arrow.associativity.canonical())
-        Equation(f >> g >> h, f >> g >> h)
+        Equation(f >> g >> h, f >> g >> h, name='associativity')
         """
         try:
             self.category.ob("A")
@@ -1040,11 +1062,15 @@ class Axiom[**P, T](Declaration[P, T]):
         # pylint: disable-next=import-outside-toplevel  # off the package
         from hypothesis.errors import UnsatisfiedAssumption
         try:
-            return self(**arguments)  # ty: ignore[invalid-return-type]
+            equation = self(**arguments)
         except AxiomFailure as failure:
-            return failure.equation
+            equation = failure.equation
         except UnsatisfiedAssumption:
             return NotImplemented
+        if isinstance(equation, Equation) and equation.name is None:
+            equation = copy(equation)
+            equation.name = self.name
+        return equation  # ty: ignore[invalid-return-type]
 
     def draw(self, **params):
         """
@@ -1294,9 +1320,13 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         but not a structural box, e.g. a braid, which
         :func:`assert_structural_boxes` checks instead.
         A :class:`TestableGeneric` is checked on the subscripts by the
-        parameters its ``checked_params`` names, and on no other.
+        parameters its ``checked_params`` names, and on no other, while a
+        class of its own that subclasses a subscript, e.g. a circuit, a
+        tensor diagram of complex numbers, is checked as any other class.
 
         >>> from discopy.cat import Arrow, Box
+        >>> from discopy.quantum.circuit import Circuit
+        >>> assert Circuit in Testable.enrolled()
         >>> from discopy.monoidal import Ty
         >>> from discopy.closed.monoidal import TermBase
         >>> assert Arrow in Testable.enrolled() and Ty in Testable.enrolled()
@@ -1319,6 +1349,11 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
                 and getattr(testable, "box_factory", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_subscripted(testable):
+            return "__is_named_generic__" not in vars(testable) and any(
+                "__is_named_generic__" in vars(base)
+                for base in testable.__mro__[1:])
+
         checked = {
             generic[param] for generic in TestableGeneric.subclasses()[1:]
             if "__is_named_generic__" not in vars(generic)
@@ -1326,7 +1361,8 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         return tuple(sorted((
             testable for testable in cls.subclasses()
             if (testable in checked
-                or not issubclass(testable, TestableGeneric))
+                or not issubclass(testable, TestableGeneric)
+                or is_subscripted(testable))
             and own_terms(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
