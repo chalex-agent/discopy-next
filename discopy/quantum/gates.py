@@ -388,6 +388,19 @@ class QuantumGate(Box):
         """ Avoid checking for equality of matrices when comparing gates. """
         return (repr(self), )
 
+    def to_tree(self) -> dict:
+        """
+        The tree of a gate, with ``is_dagger: None`` if self-adjoint.
+
+        >>> from discopy.utils import from_tree
+        >>> assert Y.to_tree()['is_dagger'] is None
+        >>> assert from_tree(Y.to_tree()) == Y
+        """
+        tree = super().to_tree()
+        if self.is_dagger is None:
+            tree['is_dagger'] = None
+        return tree
+
     @property
     def is_deterministic(self) -> bool:
         """
@@ -452,6 +465,16 @@ class Copy(ClassicalGate):
         """
         return type(self)(self.time_step + n_steps)
 
+    def __str__(self):
+        """
+        A copy prints as its constructor, which reads back.
+
+        >>> print(Copy(), Match(time_step=1))
+        Copy() Match(time_step=1)
+        """
+        time_step = f"time_step={self.time_step}" if self.time_step else ""
+        return f"{type(self).__name__}({time_step})"
+
     def dagger(self):
         return Match(self.time_step)
 
@@ -472,7 +495,7 @@ class Match(ClassicalGate):
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay = Copy.delay
+    delay, __str__ = Copy.delay, Copy.__str__
 
     def dagger(self):
         return Copy(self.time_step)

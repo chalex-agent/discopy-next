@@ -101,9 +101,6 @@ class Diagram(tensor.Diagram[complex]):
     and scalars as boxes, see :meth:`Box.strategy`.
     """
 
-    drawing_dagger_involution = frobenius.Diagram.drawing_dagger_involution\
-        .failing(messages.SELF_ADJOINT_DRAWING)
-
     @classmethod
     def dim(cls, typ: Nat) -> Dim:
         """ The wires of a ZX diagram are qubits, i.e. ``Dim(2)`` each. """

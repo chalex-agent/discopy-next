@@ -271,7 +271,9 @@ def test_failing_raises_only_on_a_counterexample():
 
 def test_canonical():
     assert str(Arrow.associativity.canonical()) \
-        == "Equation(f >> g >> h, f >> g >> h)"
+        == "Equation(f >> g >> h, f >> g >> h, name='associativity')"
+    broken = trivial.bind(Arrow).failing("A box is no identity.")
+    assert broken.canonical().name == "trivial"
     equation = rigid.Diagram.dagger_involution.canonical()
     assert equation.terms[1] == rigid.Box('f', rigid.Ty('A'), rigid.Ty('B'))
 

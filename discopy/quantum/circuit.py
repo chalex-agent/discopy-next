@@ -79,7 +79,6 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
-from discopy.testable import Serialisable
 from discopy.utils import (
     export, assert_isinstance, deprecated_alias, factory_name, product)
 
@@ -252,12 +251,6 @@ class Circuit(tensor.Diagram[complex]):
             name: value for name, value in vars(gates).items()
             if not name.startswith("_")}
 
-    repr_transparency = Serialisable.repr_transparency.failing(
-        messages.GATE_STRING)
-    str_transparency = Serialisable.str_transparency.failing(
-        messages.GATE_STRING)
-    pickling = Serialisable.pickling.failing(messages.CIRCUIT_PICKLE)
-    copying = Serialisable.copying.failing(messages.CIRCUIT_PICKLE)
     waiting = DelayCategory.waiting.failing(messages.CIRCUIT_WAIT)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.CIRCUIT_WAIT)
@@ -1262,9 +1255,6 @@ for law in (
         "reidemeister_1_cup"):
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_CUP))
-Circuit.drawing_dagger_involution = frobenius.Diagram\
-    .drawing_dagger_involution.failing(messages.SELF_ADJOINT_DRAWING)
-
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
 

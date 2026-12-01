@@ -142,7 +142,7 @@ class Law(torch.nn.Module):
     ...     ob_map={A: x, B: x},
     ...     ar_map={G: Box('G', x, x, module=g), F: Box('F', x, x, module=f)},
     ...     cod=Network)
-    >>> law = Law(cat.Equation(G >> F, cat.Id(A)), H)
+    >>> law = Law(cat.Equation(G >> F, cat.Id(A), name="cycle_A"), H)
     >>> sorted(name for name, _ in law.named_parameters())
     ['terms.0.boxes.0.bias', 'terms.0.boxes.0.weight', \
 'terms.0.boxes.1.bias', 'terms.0.boxes.1.weight']
@@ -151,6 +151,17 @@ class Law(torch.nn.Module):
     ...     f.bias.copy_(-f.weight @ g.bias)  # doctest: +ELLIPSIS
     Parameter...
     >>> assert law(torch.randn(5, 2)) < 1e-5
+
+    The law takes the name of its equation, which labels its loss, e.g. in
+    a log of each law's loss:
+
+    >>> law  # doctest: +ELLIPSIS
+    Law(
+      name='cycle_A'
+      (terms): ModuleList(...)
+    )
+    >>> {law.name: bool(law(torch.randn(5, 2)) < 1e-5)}
+    {'cycle_A': True}
 
     Terms that do not share their domain and codomain are no equation:
 
@@ -184,7 +195,21 @@ Dims(Dim(2)).
                 + ", ".join(f"{term.dom} -> {term.cod}" for term in terms)
                 + ".")
         self.terms = torch.nn.ModuleList(map(Module, terms))
-        self.distance = distance
+        self.distance, self.name = distance, equation.name
+
+    def extra_repr(self) -> str:
+        """
+        The name of the law, which :class:`torch.nn.Module` shows in its
+        representation, nothing when it is ``None``.
+
+        >>> from discopy.neural.network import Dims
+        >>> f = Network.id(Dims(2))
+        >>> Law(cat.Equation(f, f, name="e")).extra_repr()
+        "name='e'"
+        >>> Law(cat.Equation(f, f)).extra_repr()
+        ''
+        """
+        return "" if self.name is None else f"name={self.name!r}"
 
     def forward(self, *tensors: torch.Tensor) -> torch.Tensor:
         first, *others = (tuplify(term(*tensors)) for term in self.terms)

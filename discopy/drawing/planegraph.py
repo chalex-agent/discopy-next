@@ -1415,8 +1415,11 @@ which to_drawing recomputes.
         from discopy.symmetric import Permutation
 
         def box_dagger(box):
+            # A box with is_dagger=None is self-adjoint: it reflects to itself.
             result = Drawing.permutation_box(box.cod, box.perm.dagger())\
-                if isinstance(box, Permutation) else box.dagger()
+                if isinstance(box, Permutation) else box.rebuild(
+                    dom=box.cod, cod=box.dom) if box.is_dagger is None\
+                else box.dagger()
             for attr in BOX_DRAWING_ATTRIBUTES:
                 if not hasattr(result, attr):
                     setattr(result, attr, getattr(box, attr))

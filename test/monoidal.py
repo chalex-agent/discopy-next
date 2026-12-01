@@ -1306,18 +1306,24 @@ def test_Equation_modulo_keeps_space():
 
 def test_Equation_eq_and_repr_keep_space():
     f = Box('f', Ty('x'), Ty('x'))
-    equation = Equation(f, f, symbol="->", space=2)
-    assert repr(equation).endswith(", symbols=('->',), space=2)")
+    equation = Equation(f, f, symbol="->", space=2, name="e")
+    assert repr(equation).endswith(", symbols=('->',), name='e', space=2)")
     assert eval(repr(equation), Diagram.environment()) == equation
     assert loads(dumps(equation)) == equation
-    assert equation != Equation(f, f, symbol="->")
-    assert hash(Equation(f, f, symbol="->", space=2)) == hash(equation)
+    assert equation != Equation(f, f, symbol="->", name="e")
+    assert equation != Equation(f, f, symbol="->", space=2)
+    assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
+        == hash(equation)
+    assert Equation(f, f, name="e").modulo(len).name == "e"
 
 
 def test_Equation_repr_without_terms():
-    equation = Equation(space=2)
-    assert repr(equation) == "monoidal.Equation(space=2)"
-    assert eval(repr(equation), Diagram.environment()) == equation
+    for equation, expected in [
+            (Equation(space=2), "monoidal.Equation(space=2)"),
+            (Equation(space=2, name="e"),
+             "monoidal.Equation(name='e', space=2)")]:
+        assert repr(equation) == expected
+        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 x, y, z = map(Ty, "xyz")

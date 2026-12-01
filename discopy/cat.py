@@ -1969,8 +1969,8 @@ class Equation(AbstractEquation[Arrow]):
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,
-        unless it compares them up to a function given to it, which has no
-        tree.
+        and its name unless it is ``None``, unless it compares its terms up to
+        a function given to it, which has no tree.
 
         Example
         -------
@@ -1978,6 +1978,8 @@ class Equation(AbstractEquation[Arrow]):
         >>> x = Ob('x')
         >>> equation = loads(dumps(Equation(Box('f', x, x), Id(x))))
         >>> assert equation.terms == (Box('f', x, x), Id(x))
+        >>> named = Equation(Box('f', x, x), Id(x), name="unit")
+        >>> assert loads(dumps(named)) == named != equation
         >>> dumps(Equation(Id(x), up_to=len))
         Traceback (most recent call last):
         ...
@@ -1995,14 +1997,16 @@ which JSON cannot hold.
             assert_isinstance(symbol, str)
         return {'factory': factory_name(type(self)),
                 'terms': [term.to_tree() for term in self.terms],
-                'symbols': list(self.symbols)}
+                'symbols': list(self.symbols)} | (
+                    {} if self.name is None else {'name': self.name})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
         """ Decode a serialised equation, see :meth:`to_tree`. """
         for symbol in tree['symbols']:
             assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'])
+        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'],
+                   name=tree.get('name'))
 
 
 Ob.Equation = Equation
