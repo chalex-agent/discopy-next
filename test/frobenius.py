@@ -361,7 +361,7 @@ def test_term_head_of_the_stack_is_the_first_wire():
     lower = mx(lambda a: my(lambda b: mg(a, b)))
     assert str(lower) == str(nested) and lower.eval().dom == mx @ my
     a, b = Variable('a', x), Variable('b', y)
-    assert (b << a).cod == y @ x and b << a == a >> b == b(a)
+    assert (b << a).cod == y @ x and b << a == a >> b == b(a).desugar()
     assert str(nested.dagger()) == (
         "x.exists(lambda a: a << y.exists(lambda b: b << g(a, b).dagger()))")
 

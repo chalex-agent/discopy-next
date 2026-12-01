@@ -59,6 +59,7 @@ Summary
     Star
     Exists
     Kappa
+    Call
     Machine
 
 .. admonition:: Functions
@@ -122,7 +123,8 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.feedback.closed import markov as traced
 from discopy.python import finset
-from discopy.testable import Equation as AbstractEquation, Serialisable, axiom
+from discopy.testable import (
+    Equation as AbstractEquation, Serialisable, Var, axiom)
 from discopy.utils import (
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
     factory_name, from_tree)
@@ -1463,17 +1465,17 @@ class TermBase(Serialisable):
     def __call__(self, *arguments: TermBase) -> TermBase:
         """
         The term applied to arguments, i.e. run on the stack they push,
-        the first of them its head: ``M(s, t)`` is ``M << s << t``.
+        the first of them its head, see :class:`Call`.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> f, g = Box('f', x, y), Box('g', y @ y, x)
         >>> a = Variable('a', x)
         >>> redex = y(lambda b: g(b, b))(f(a))
-        >>> assert redex == y(lambda b: g(b, b)) << f(a)
+        >>> assert redex.desugar() == y(lambda b: g(b, b)).desugar() << f(a)
         >>> assert Equation(x(lambda a: redex).eval(),
         ...                 f >> Spider(1, 2, y) >> g)
         """
-        return self.id().then(*reversed(arguments), self)
+        return Call(self, arguments) if arguments else self
 
     def __add__(self, other: TermBase) -> Choice:
         """ The choice between two terms, see :class:`Choice`. """
@@ -1632,6 +1634,92 @@ class TermBase(Serialisable):
     def draw(self, **params):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
+
+    @staticmethod
+    def kappa_functor() -> markov.Functor:
+        """
+        The functor from :mod:`~discopy.markov` diagrams to frobenius ones
+        that :meth:`from_kappa` compiles boxes with: each wire and each box
+        to one of the same name, a copy, a discard or a swap to a spider or
+        a swap.
+
+        >>> x = markov.Ty('x')
+        >>> F = TermBase.kappa_functor()
+        >>> assert F(markov.Box('f', x, x)) == Box('f', Ty('x'), Ty('x'))
+        >>> assert F(markov.Diagram.copy(x)) == Spider(1, 2, Ty('x'))
+        """
+        def ob_map(wire):
+            return Ty(str(wire))
+
+        def ar_map(box):
+            return Box(box.name, functor(box.dom), functor(box.cod))
+        functor = markov.Functor(ob_map=ob_map, ar_map=ar_map, cod=Diagram)
+        return functor
+
+    @classmethod
+    def from_kappa(cls, term: markov.TermBase,
+                   functor: markov.Functor | None = None) -> TermBase:
+        """
+        The compilation of a kappa term of :mod:`~discopy.markov`, or of a
+        level below it, keeping its sugar: a kappa to a :class:`Kappa`, an
+        application to a :class:`Call`, a ``let`` to the ``let`` here, a
+        box applied to values to an :class:`Application`. A box goes
+        through a functor, :meth:`kappa_functor` by default, and a
+        structural box, e.g. a copy, to the term of its image, see
+        :meth:`from_diagram`.
+
+        Parameters:
+            term : The kappa term.
+            functor : From the diagrams of the term to frobenius ones.
+
+        Example
+        -------
+        >>> x, y = markov.Ty('x'), markov.Ty('y')
+        >>> f = markov.Constant(markov.Box('f', x, y @ y))
+        >>> g = markov.Constant(markov.Box('g', y @ y, x))
+        >>> term = x(lambda a: markov.let(f(a), lambda b, c: g(c, b)))
+        >>> F = TermBase.kappa_functor()
+        >>> print(TermBase.from_kappa(term))
+        x(lambda a: let(f(a), lambda b, c: g(c, b)))
+        >>> assert Equation(TermBase.from_kappa(term).eval(), F(term.eval()))
+
+        A kappa whose variables join the stack at its back pops the stack
+        first, and pushes it back for the body:
+
+        >>> h = markov.Constant(markov.Box('h', x @ y, x))
+        >>> back = y(lambda b: x(lambda a: h(a, b)))
+        >>> print(TermBase.from_kappa(back))
+        (x @ y)(lambda s0, b: let(s0, lambda a: h(a, b)))
+        >>> assert Equation(TermBase.from_kappa(back).eval(), F(back.eval()))
+        """
+        functor = functor or cls.kappa_functor()
+        if isinstance(term, markov.Variable):
+            return Variable(term.name, functor(term.cod))
+        if isinstance(term, markov.Constant):
+            image = functor(term.box)
+            return Application(image) if type(image) is Box\
+                else cls.from_diagram(image)
+        if isinstance(term, markov.Application):
+            head, arguments = term.spine
+            head = cls.from_kappa(head, functor)
+            args = tuple(cls.from_kappa(arg, functor) for arg in arguments)
+            if isinstance(head, Application) and not head.args and all(
+                    isinstance(arg, Value) and not arg.dom for arg in args):
+                return Application(head.box, args)
+            return Call(head, args)
+        variables = tuple(
+            cls.from_kappa(variable, functor) for variable in term.variables)
+        body = cls.from_kappa(term.body, functor)
+        if not variables:
+            return body
+        if term.front or not body.dom:
+            return Kappa(variables, body)
+        taken = {str(atom) for atom in body.atoms()} | {
+            variable.name for variable in variables}
+        names = (name for name in (f"s{i}" for i in count())
+                 if name not in taken)
+        stack = tuple(map(Variable, names, body.dom))
+        return Kappa(stack + variables, Call(body, stack))
 
     @classmethod
     def from_hypergraph(
@@ -1913,6 +2001,22 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         "not the empty diagram, as a discard is kept in markov.")
 
     @axiom
+    def compilation[T: markov.TermBase](
+            cls, term: Var[markov.TermBase, T]) -> AbstractEquation:
+        """
+        Compiling a closed kappa term of :mod:`~discopy.markov` then
+        evaluating it is evaluating it then mapping its diagram, see
+        :meth:`from_kappa`, and so is desugaring it first.
+        """
+        if term.freevars:
+            # pylint: disable-next=import-outside-toplevel  # off the domain
+            from hypothesis import reject
+            return reject()
+        compiled = cls.from_kappa(term)
+        return Equation(compiled.eval(), compiled.desugar().eval(),
+                        cls.kappa_functor()(term.eval()))
+
+    @axiom
     def normal_form_soundness(cls, term: Self) -> AbstractEquation:
         """ A term and its normal form evaluate to equal diagrams. """
         return Equation(term.normal_form().eval(), term.eval())
@@ -1983,8 +2087,12 @@ class Value(TermBase):
 
     @property
     def typing(self) -> Typing:
-        """ A value pushes its type on the default stack. """
-        return {DEFAULT: (self.cod[:0], self.cod)}
+        """
+        A value pushes its type on the default stack, having popped the
+        inputs of a box it does not apply to arguments, see
+        :class:`Application`.
+        """
+        return {DEFAULT: (self.dom, self.cod)}
 
     def at(self, location: str = DEFAULT) -> TermBase:
         """ The push of the value on a location, see :class:`Push`. """
@@ -2048,14 +2156,20 @@ class Application(Value):
     pop pops the outputs of the box and unifies its inputs with the
     arguments, i.e. applies its :meth:`Diagram.converse`.
 
+    A box applied to fewer arguments than it takes, as a constant of the
+    kappa calculus is, pops the rest of its inputs, its pop pushes them.
+
     Parameters:
         box : The box.
-        args : The values it is applied to, as many wires as it takes.
+        args : The values it is applied to, with no input, the first wires
+            it takes.
 
     Example
     -------
     >>> x, y = Ty('x'), Ty('y')
     >>> f, a, b = Box('f', x @ y, x), Box('a', Ty(), x), Box('b', Ty(), y)
+    >>> assert f(a()).dom == y and f().dom == x @ y
+    >>> assert Equation(f(a()).eval(), a @ y >> f)
     >>> unify = (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
     >>> print(unify)
     (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
@@ -2066,11 +2180,11 @@ class Application(Value):
 
     def __init__(self, box: monoidal.Box, args: tuple[Value, ...] = ()):
         dom = box.dom[:0].tensor(*(arg.cod for arg in args))
-        if dom != box.dom:
+        if box.dom[:len(dom)] != dom or any(arg.dom for arg in args):
             raise TypeError(f"Expected arguments of type {box.dom} for "
                             f"{box}, got {dom} instead.")
         self.box, self.args = box, tuple(args)
-        self.dom, self.cod = box.dom[:0], box.cod
+        self.dom, self.cod = box.dom[len(dom):], box.cod
 
     def __str__(self):
         return f"{self.box}({', '.join(map(str, self.args))})"
@@ -2118,7 +2232,7 @@ class Push(TermBase):
     @property
     def typing(self) -> Typing:
         """ A push pushes the type of its value on its location. """
-        return {self.location: (self.value.cod[:0], self.value.cod)}
+        return {self.location: (self.value.dom, self.value.cod)}
 
     def __str__(self):
         return f"{self.value}.at({self.location!r})"
@@ -2156,7 +2270,7 @@ class Pop(TermBase):
     @property
     def typing(self) -> Typing:
         """ A pop pops the type of its value from its location. """
-        return {self.location: (self.value.cod, self.value.cod[:0])}
+        return {self.location: (self.value.cod, self.value.dom)}
 
     def __str__(self):
         return f"{self.value.at(self.location)}.dagger()"
@@ -2463,8 +2577,75 @@ class Kappa(Exists):
         self.desugar().run(machine, scope)
 
 
+class Call(TermBase):
+    """
+    A term applied to arguments, ``M(s1, ..., sn)``, see
+    :meth:`TermBase.__call__`: it prints as such, or as a ``let`` when it
+    is a kappa applied to one term that pushes all it pops, and
+    :meth:`desugar` compiles it to the sequence ``M << s1 << ... << sn``,
+    which runs the last argument first so that the first is the head of
+    the stack.
+
+    Parameters:
+        func : The term applied.
+        args : The terms it is applied to, at least one.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Box('f', x, y @ y), Box('g', y @ y, x)
+    >>> term = x(lambda a: let(f(a), lambda b, c: g(c, b)))
+    >>> print(term)
+    x(lambda a: let(f(a), lambda b, c: g(c, b)))
+    >>> print(term.desugar())
+    x.exists(lambda a: (y @ y).exists(lambda b, c: g(c, b) \
+<< c.dagger() << b.dagger()) << f(a) << a.dagger())
+    >>> assert Equation(term.eval(), f >> Swap(y, y) >> g)
+    """
+    serialised_attrs = ("func", "args")
+
+    def __init__(self, func: TermBase, args: tuple[TermBase, ...]):
+        if not args:
+            raise ValueError("Expected at least one argument.")
+        self.func, self.args = self.cast(func), tuple(map(self.cast, args))
+        self.typing = self.id().then(*reversed(self.args), self.func).typing
+        self.dom, self.cod = self.boundary(self.typing)
+
+    def __str__(self):
+        arg, = self.args if len(self.args) == 1 else (None, )
+        if isinstance(self.func, Kappa) and arg is not None\
+                and self.func.location == DEFAULT and not arg.dom\
+                and self.func.dom == arg.cod and self.func.body.dom\
+                == self.func.body.cod[:0]:
+            _, names = self.func.names
+            return f"let({arg}, lambda {names}: {self.func.body})"
+        return f"{self.func}({', '.join(map(str, self.args))})"
+
+    @property
+    def is_zero(self):
+        return self.func.is_zero or any(arg.is_zero for arg in self.args)
+
+    def atoms(self):
+        return self.func.atoms() + [
+            atom for arg in self.args for atom in arg.atoms()]
+
+    def desugar(self):
+        return self.id().then(*(
+            arg.desugar() for arg in reversed(self.args)), self.func.desugar())
+
+    def dagger(self):
+        return self.desugar().dagger()
+
+    def branches(self):
+        return [branch for term in [self.desugar()]
+                for branch in term.branches()]
+
+    def run(self, machine, scope):
+        self.desugar().run(machine, scope)
+
+
 type Term = Variable | Application | Push | Pop | Sequence | Choice | Star\
-    | Exists | Kappa
+    | Exists | Kappa | Call
 
 
 def let(expression: TermBase, body: Callable, offset: int | None = None
@@ -2491,8 +2672,11 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
     >>> x = Ty('x')
     >>> f, g = Box('f', x @ x, x), Box('g', x, x)
     >>> assert Equation(eval(string).eval(), f >> g)
-    >>> assert let(f(Variable('a', x), Variable('b', x)), lambda c: g(c))\\
-    ...     == x(lambda c: g(c)) << f(Variable('a', x), Variable('b', x))
+    >>> a, b = Variable('a', x), Variable('b', x)
+    >>> print(let(f(a, b), lambda c: g(c)))
+    let(f(a, b), lambda c: g(c))
+    >>> assert let(f(a, b), lambda c: g(c)).desugar()\\
+    ...     == x(lambda c: g(c)).desugar() << f(a, b)
     """
     del offset
     return expression.cod(body)(expression)
