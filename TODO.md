@@ -1,0 +1,17 @@
+> mmmh this makes me think we should split Term and Diagram altogether so there's no confusion possible: any good reason why we should keep Term a subclass of Box? at first it was mostly so that we could keep a single Functor class acting on both, but that's also possible with separate hierarchies
+
+> the main use case would be the other way around: a functor that sends a constant to a diagram
+>
+> but yes this is way cleaner without the weird confusion that Term is a subclass of Box
+>
+> for Kappa vs Abstraction maybe they are useful to keep separate if we give them two separate translations to diagram? Kappa over X goes to a diagram with dom X and cod Y while Abstraction gives empty dom and cod X >> Y? In that case we'd better rename Abstraction to Lambda
+
+Terms and diagrams as separate hierarchies at every level: no term is a `Box`, `eval` (a functor sending each constant to a diagram) is the only bridge.
+
+- [ ] `closed.monoidal.TermBase` and `closed.markov.TermBase` stop subclassing `Box`; a term keeps its context type and its `cod`, `>>` and `<<` on terms are no longer diagram composition
+- [ ] `Functor` on terms: a functor whose `ar_map` sends a constant to a diagram evaluates a term, at every level, `cat` up; a term-to-term branch only where the codomain declares a term factory
+- [ ] Rename `Abstraction` to `Lambda`, with a deprecated alias: a `Lambda` over `X` evaluates to a diagram of empty domain and codomain `X >> Y`, a `Kappa` over `X` to one of domain `X` and codomain `Y`
+- [ ] Decide the spelling of each at the closed levels: `A(lambda x: e)` is a `Lambda` there, so the `Kappa` a level below prints needs its own, e.g. `A.kappa(lambda x: e)`
+- [ ] Update `lambek` (categorial, abstract, proof nets), `kleisli.token` and the notebooks that use `Abstraction` or a term as a box
+- [ ] Laws in the property matrix: `eval` is a functor on closed terms; the `Lambda` and the `Kappa` of a term are equal up to currying
+- [ ] Changelog fragment and an ADR: terms are not boxes
