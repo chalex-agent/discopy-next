@@ -233,9 +233,6 @@ CIRCUIT_SPIDER = (
 CIRCUIT_CUP = (
     "The cups, caps and traces of a circuit are gates, so the laws of duals "
     "and traces hold only once it is evaluated (next#807).")
-SELF_ADJOINT_DRAWING = (
-    "Reflecting a self-adjoint box twice draws it with is_dagger=False "
-    "(next#808).")
 OPTYX_FEEDBACK = (
     "An optyx feedback takes its memory undelayed and no number, so the wait "
     "raises (next#803).")
