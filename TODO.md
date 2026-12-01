@@ -9,7 +9,7 @@
 - [x] Changelog fragment, ADR 2026-11-25, the paper's examples as a test
 - [x] State β and ν as laws, which needs substitution on terms
 - [x] Draw choices into the strategy, and compare formal sums up to their hypergraphs
-- [ ] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis
+- [x] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis, filed as #833
 - [ ] Review of the syntax and the design by toumix and Joseph Fourment
 - [x] The head of the stack is the first wire and a sequence is written `N << M`, `>>` the other spelling (toumix 12-01, PR comment 7312788241): nested kappas agree with markov
 - [x] Review 11-30 (PR comment 7277680761), 1: failure has every type, `M + TermBase.zero()`
