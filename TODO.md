@@ -144,4 +144,4 @@
 - [x] linear.symmetric binds Ty.TermBase (4) and braided.Term comes back (29)
 - [x] Functor: rule lookup on self.dom (6), Function boxes with no rule under markov (3); check bubbles keep their args (16)
 - [x] optyx and quantum serialisation and atoms: And/Or time_step (7), channel Box serialised_attrs (20), BinaryMatrix copy (24), ZX spider and ControlledRotation atoms (21 31)
-- [ ] Answer the rest with their trace: Feedforward exists (5), Twist repr (17), optyx trees change by ruling (14 26 30), stream Box lookup (9), ADR and prose wording (19 22 32 33)
+- [x] Answer the rest with their trace: Feedforward exists (5), Twist repr (17), optyx trees change by ruling (14 26 30), stream Box lookup (9), ADR and prose wording (19 22 32 33)
