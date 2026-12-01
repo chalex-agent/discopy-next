@@ -400,17 +400,25 @@ def test_repr_of_constants_keeps_their_data():
 
 
 def test_Wire_of_another_level_raises():
-    """ The objects of a biclosed type are biclosed wires: a name reads as one,
-    and the plain monoidal wires of dumps, pickles and printed text from
-    before raise, as types of two levels never mix. """
+    """ The objects of a biclosed type are biclosed wires: a name or a plain
+    ``cat.Ob`` reads as one, in a pickle too, and the plain monoidal wires of
+    dumps, pickles and printed text from before raise, in categorial types
+    too, as types of two levels never mix. """
+    import copy
+    import pickle
     from discopy import closed, rigid
     x = Ty('x')
     assert Ty(Wire('x')) == x == Ty(cat.Ob('x')) and type(x.inside[0]) is Wire
+    old = copy.copy(x)
+    old.inside = (cat.Ob('x'), )
+    assert type(pickle.loads(pickle.dumps(old)).inside[0]) is Wire
     wire = '{"factory": "monoidal.Wire", "name": "x"}'
     red = monoidal.Colour('red')
     for old in (
             lambda: eval("closed.monoidal.Ty(monoidal.Wire('x'))"),
             lambda: loads('{"factory": "closed.monoidal.Ty", "inside": ['
+                          + wire + ']}'),
+            lambda: loads('{"factory": "lambek.categorial.Ty", "inside": ['
                           + wire + ']}'),
             lambda: Ty(monoidal.Wire('x', red, red)),
             lambda: closed.markov.Ty(monoidal.Wire('x'))):

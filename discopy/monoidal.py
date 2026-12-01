@@ -845,9 +845,10 @@ instead.
         if 'inside' not in state and "_objects" in state:
             state["inside"] = state['_objects']
             del state['_objects']
-        cat.Ob.__setstate__(self, uncolour_state(state))
-        for x in self.inside:
-            self.cast_wire(x)  # raises on a wire of another level
+        state = uncolour_state(state)
+        if "inside" in state:  # a wire of another level raises
+            state["inside"] = tuple(map(self.cast_wire, state["inside"]))
+        cat.Ob.__setstate__(self, state)
 
     def to_tree(self):
         tree = {
