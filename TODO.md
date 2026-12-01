@@ -33,7 +33,7 @@
 - [x] cat.py: rebuild forwarding dom into constructors that derive it
 - [x] neural/propagation.py: Network.Trace
 - [x] testable.py: a legacy assignment of None counts
-- [ ] symmetric.py: Permutation.premises and swaps on the level's Nat (already fixed, reply)
+- [x] symmetric.py: Permutation.premises and swaps on the level's Nat (already fixed, reply)
 - [x] peirce/beta.py: a daggered Cut keeps its flags in repr and tree
 - [x] monoidal.py: Functor.default on Nat(1)
 - [x] feedback/closed/balanced.py: Exp export
