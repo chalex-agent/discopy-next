@@ -64,8 +64,9 @@ level, where the term used to be built and to fail when evaluated
 - A box used to read a type of a level neither above nor below its own, e.g.
   `markov.Box('f', comarkov.Ty('x'), ...)`, which the deprecated `markov.Diagram.merge` relied
   on to return a comarkov diagram from a Markov type. toumix ruled on 2026-12-01 that this was
-  "too much of a hack": the box raises a `TypeError` and `markov.Diagram.merge` is removed, the
-  merge of a diagram that is also comarkov, e.g. a `frobenius` one, being that of `comarkov`.
+  "too much of a hack": the box raises a `TypeError` and `markov.Diagram.merge` is removed. The
+  merge is `comarkov.Diagram.merge` on a `comarkov.Ty`, and a diagram that is also comarkov,
+  e.g. a `frobenius` one, keeps its own.
 
 ## Status
 
