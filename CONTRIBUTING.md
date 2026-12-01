@@ -122,7 +122,7 @@ minutes and its score moves by a few hundredths with the order it reads the modu
 unused imports and variables on every pull request, but not unused arguments, which only
 pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
-declares the `category` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
+declares the `category` member a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
 category of messages the code is not going to follow is disabled there with its reason, as
 `cyclic-import` is: the package imports every module. CI lints on Python 3.14 only, and

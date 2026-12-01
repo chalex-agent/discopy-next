@@ -18,7 +18,9 @@ behaviour is accepted.
 ## Decision
 
 A functor sends a box missing from its `ar_map` to the box of its codomain with the same name,
-the same data and the image of its boundary, `cod.Box(name, F(dom), F(cod), data=data)`, and an
+the same data and the image of its boundary, `cod.Box(name, F(dom), F(cod), data=data)`, unless
+the box concludes a rule of its domain, e.g. a braid or a cup, which goes to that rule of its
+codomain on the image of its premises, and an
 atom missing from its `ob_map` to the atom of its codomain with the same name and the image of
 its colours. `ob_map` and `ar_map` only override these defaults. A functor raises `KeyError`
 only when its codomain has no constructor to send the generator to: no `Box`, e.g. `Matrix` or
