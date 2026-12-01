@@ -16,3 +16,4 @@ Terms and diagrams as separate hierarchies at every level: no term is a `Box`, `
 - [ ] Laws in the property matrix: `eval` is a functor on closed terms; the `Lambda` and the `Kappa` of a term are equal up to currying
 - [ ] Changelog fragment and an ADR: terms are not boxes
 - [ ] Below `closed`, refuse a kappa of no variables over a body with a stack, e.g. `Ty()(lambda: x(lambda a: h(a)))`: from `closed` up the same term is the `Lambda` of its body (toumix, 12-01); `test/monoidal.py::test_kappa_errors` asserts it is accepted today
+- [ ] One reading per abstraction (toumix, 12-01): `A(lambda x: e)` is a kappa only as the outermost abstraction of a term or the head of a redex (`let`), a lambda anywhere else from `closed` up, refused anywhere else below it; this drops the kappas that join the stack at its back (`Kappa.front`, `head is None`) and the nested-kappa test of #734
