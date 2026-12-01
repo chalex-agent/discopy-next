@@ -10,4 +10,4 @@
 >
 > > ah yes lists of objects is fine actually forget what i say no deprecation
 
-- [ ] discopy/cat.py and test/cat.py: upper-case objects named after their labels, map(Ob, ...) to declare several, double quotes; doctest outputs follow
+- [x] discopy/cat.py and test/cat.py: upper-case objects named after their labels, map(Ob, ...) to declare several, double quotes; doctest outputs follow
