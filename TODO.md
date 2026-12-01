@@ -45,3 +45,4 @@
 - [ ] cubic 6135602977 changelog: braided categories do not derive permuting
 - [ ] cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
 - [ ] cubic 6135602977 changelog: a factory builds the subclass a level needs
+- [ ] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go
