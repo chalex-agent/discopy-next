@@ -18,4 +18,4 @@
 - [x] Review 5 and 6: `normal_form` keeps the locations, a chain of sequences composes its typing once
 - [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
 - [ ] Review 11-30, left open: `Sum.to_term()` (no reading of a choice), a term for a spider with a phase (zx) or one joining a wire to its adjoint (a pregroup cup), `converse()` of a pregroup diagram, the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, one union-find for `Machine` and `hypergraph`
-- [WIP] @T-aa6d903b-2026-12-01 15:56 Explicit kappa abstraction: `A(lambda x: e)` is a `Kappa` printed as such, compiled to exists and pops only by `desugar()` (toumix, 12-01)
+- [x] Explicit kappa abstraction: `A(lambda x: e)` is a `Kappa` printed as such, compiled to exists and pops only by `desugar()` (toumix, 12-01)
