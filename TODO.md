@@ -44,3 +44,4 @@
 - [ ] cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
 - [ ] cubic 6135602977 changelog: braided categories do not derive permuting
 - [ ] cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
+- [ ] cubic 6135602977 changelog: a factory builds the subclass a level needs
