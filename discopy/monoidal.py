@@ -901,6 +901,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         return offsets
 
 
+@Ty.factory
 @factory
 class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     """
@@ -1022,9 +1023,6 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     @classmethod
     def from_tree(cls, tree):
         return cls(tree['n'])
-
-
-Ty.Nat = Nat
 
 
 @factory

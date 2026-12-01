@@ -1374,11 +1374,17 @@ class Factory[**P, T](Declaration[P, T]):
     def resolve(self, level: type) -> type[T]:
         """
         The factory at a ``level``, built unless it is the category declaring
-        it, the subscript of a generic level or a level assigning its
-        ``*_factory`` by hand.
+        it, the subscript of a generic level, a level assigning its
+        ``*_factory`` by hand or one that is an instance of the factory, e.g.
+        the natural numbers of a level, which are their own.
+
+        >>> from discopy import braided
+        >>> assert braided.Ty.Nat.Nat is braided.Ty.Nat
         """
         if level is self.category:
             return self.function
+        if issubclass(level, self.function):
+            return level
         legacy = legacy_name(self.name)
         for klass in level.__mro__:
             value = vars(klass).get(legacy)
