@@ -104,6 +104,7 @@ Speciality
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections import Counter
 from collections.abc import Callable
 from copy import copy
 from functools import reduce
@@ -1052,6 +1053,19 @@ class Sum(compact.Sum, traced.Sum, comarkov.Sum, Box):
         dom (Ty) : The domain of the formal sum.
         cod (Ty) : The codomain of the formal sum.
     """
+    def converse(self) -> Sum:
+        """
+        The sum of the :meth:`Diagram.converse` of its terms.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> assert Equation((f + g).converse(), f.converse() + g.converse())
+        """
+        return type(self)(
+            tuple(term.converse() for term in self.terms),
+            self.cod, self.dom)
 
 
 class Functor(compact.Functor, traced.Functor, comarkov.Functor):
@@ -1184,8 +1198,35 @@ Id = Diagram.id
 
 
 class Equation(compact.Equation):
-    """ The :class:`compact.Equation` of Frobenius diagrams. """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    """
+    The :class:`compact.Equation` of Frobenius diagrams, which compares a
+    formal :class:`Sum` as the multiset of the hypergraphs of its terms, a
+    sum of one term as that term.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Box('f', x, y), Box('g', x, y)
+    >>> assert Equation(f + g, g + f)
+    >>> assert not Equation(f + g, f + f)
+    >>> assert Equation(f + Sum((), x, y), f)
+    """
+    @staticmethod
+    def up_to(diagram: Diagram) -> Hypergraph | frozenset:
+        """
+        The hypergraph of a diagram, the multiset of those of a sum.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> assert Equation.up_to(Sum((), x, x)) == frozenset()
+        """
+        if not isinstance(diagram, Sum):
+            return diagram.to_hypergraph()
+        if len(diagram.terms) == 1:
+            return diagram.terms[0].to_hypergraph()
+        return frozenset(Counter(
+            term.to_hypergraph() for term in diagram.terms).items())
 
 
 DEFAULT = ""
@@ -1483,6 +1524,31 @@ class TermBase(Serialisable):
         return list(dict.fromkeys(
             atom for atom in self.atoms() if isinstance(atom, Variable)))
 
+    def substitute(self, substitution: dict[Variable, Value]) -> TermBase:
+        """
+        The term with each of its free variables replaced by its value in a
+        substitution, raising :class:`ValueError` when a binder would
+        capture a variable of a value.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f = Box('f', Ty(), x)
+        >>> a, b = Variable('a', x), Variable('b', x)
+        >>> print((a << b.dagger()).substitute({a: f(), b: a}))
+        f() << a.dagger()
+        >>> print(x(lambda a: a << b).substitute({a: b, b: f()}))
+        x(lambda a: a << f())
+        >>> x(lambda a: b).substitute({b: a})
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected no capture of a in x(lambda a: b).
+        """
+        return type(self)(*(
+            part.substitute(substitution) if isinstance(part, TermBase)
+            else tuple(term.substitute(substitution) for term in part)
+            if type(part) is tuple else part for part in self.parts))
+
     def branches(self) -> list[TermBase]:
         """
         The sum-free terms whose choice is the term, raising
@@ -1609,7 +1675,18 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
 
     @classmethod
     def from_diagram(cls, diagram: Diagram) -> TermBase:
-        """ The term of a diagram, see :meth:`from_hypergraph`. """
+        """
+        The term of a diagram, see :meth:`from_hypergraph`, the choice of
+        those of its terms for a formal sum.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> assert (f + g).to_term() == f.to_term() + g.to_term()
+        >>> assert Sum((), x, y).to_term() == TermBase.zero()
+        """
+        if isinstance(diagram, Sum):
+            terms = tuple(map(cls.from_diagram, diagram.terms))
+            return terms[0] if len(terms) == 1 else Choice(terms)
         return cls.from_hypergraph(
             diagram.to_hypergraph())  # ty: ignore[invalid-argument-type]
 
@@ -1647,43 +1724,50 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
     @classmethod
     def strategy(cls, **params) -> st.SearchStrategy[TermBase]:
         """
-        Generate closed terms with no choice and no star: an :class:`Exists`
-        of variables of types ``x`` and ``y`` around pushes and pops of
-        them and of boxes applied to them, on the default stack and on
-        ``"a"``, each pop of what the stack holds.
+        Generate closed terms with no star: an :class:`Exists` of variables
+        of types ``x`` and ``y`` around pushes and pops of them and of boxes
+        applied to them, on the default stack and on ``"a"``, each pop of
+        what the stack holds, with a segment of them sometimes a choice of
+        copies of itself, with boxes of other names, or failure.
         """
         # pylint: disable=unused-argument  # the matrix passes its params
         from hypothesis import strategies as st
         wires = (Ty('x'), Ty('y'))
 
+        def render(step, prefix):
+            kind, location, i, value = step
+            if kind in ("box", "unbox"):
+                args, cod = value
+                box = Box(f"{prefix}{i}", Ty().tensor(*(
+                    arg.cod for arg in args)), Ty().tensor(*cod))
+                value = Application(box, args)
+            return value.at(location).dagger() if kind in ("pop", "unbox")\
+                else value.at(location)
+
         @st.composite
         def terms(draw):
             variables = tuple(Variable(f"v{i}", draw(st.sampled_from(wires)))
                               for i in range(draw(st.integers(1, 3))))
-            stacks, body = {DEFAULT: [], "a": []}, []
+            stacks, steps = {DEFAULT: [], "a": []}, []
             for i in range(draw(st.integers(0, 6))):
                 location = draw(st.sampled_from(sorted(stacks)))
                 stack = stacks[location]
                 kind = draw(st.sampled_from(["push", "pop", "box", "unbox"]))
                 if kind == "box" or kind == "unbox" and stack:
-                    args = draw(st.lists(st.sampled_from(variables),
-                                         max_size=2))
+                    args = tuple(draw(st.lists(
+                        st.sampled_from(variables), max_size=2)))
                     k = draw(st.integers(0, min(len(stack), 2)))
                     cod = stack[len(stack) - k:][::-1] if kind == "unbox"\
                         else draw(st.lists(st.sampled_from(wires), max_size=2))
-                    box = Box(f"f{i}", Ty().tensor(*(
-                        arg.cod for arg in args)), Ty().tensor(*cod))
-                    value = Application(box, tuple(args)).at(location)
                     if kind == "unbox":
                         del stack[len(stack) - k:]
-                        value = value.dagger()
                     else:
                         stack.extend(reversed(cod))
-                    body.append(value)
+                    steps.append((kind, location, i, (args, tuple(cod))))
                     continue
                 if kind in ("push", "unbox"):
                     variable = draw(st.sampled_from(variables))
-                    body.append(variable.at(location))
+                    steps.append(("push", location, i, variable))
                     stack.append(variable.cod)
                     continue
                 variable = draw(st.sampled_from([
@@ -1691,8 +1775,18 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
                     if not stack or variable.cod == stack[-1]] or variables))
                 if stack and variable.cod != stack[-1]:
                     continue
-                body.append(variable.at(location).dagger())
+                steps.append(("pop", location, i, variable))
                 stack[-1:] = []
+            start = draw(st.integers(0, len(steps)))
+            end = draw(st.integers(start, len(steps)))
+            copies = draw(st.sampled_from([1, 1, 0, 2, 3]))
+            choice = cls.zero() if not copies else cls.id().then(*(
+                render(step, "f") for step in steps[start:end]))\
+                if copies == 1 else Choice(tuple(cls.id().then(*(
+                    render(step, prefix) for step in steps[start:end]))
+                    for prefix in "fgh"[:copies]))
+            body = [*(render(step, "f") for step in steps[:start]), choice,
+                    *(render(step, "f") for step in steps[end:])]
             return Exists(variables, cls.id().then(*body))
         return terms()
 
@@ -1705,6 +1799,88 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         return Equation(term.expand().eval(), term.eval())
 
     @axiom
+    def beta(cls, term: Self) -> AbstractEquation:
+        """
+        Beta, :math:`\\exists x. N ; [t] ; \\langle x \\rangle ; M
+        = \\{t / x\\} (N ; M)`, cut in the middle of the body of a binding:
+        ``t`` is another variable bound there, or a box of no input when
+        ``x`` occurs exactly once, since a box does not commute with copies
+        and discards, see :class:`TermBase`.
+        """
+        # pylint: disable-next=import-outside-toplevel  # off the domain
+        from hypothesis import reject
+        if not isinstance(term, Exists):
+            return reject()
+        variable, *others = term.variables
+        steps = term.body.terms[::-1] if isinstance(term.body, Sequence)\
+            else (term.body, )
+        values = [other for other in others if other.cod == variable.cod]
+        if not values and term.body.atoms().count(variable) == 1:
+            values = [Application(Box("t", Ty(), variable.cod))]
+        if not values:
+            return reject()
+        middle = len(steps) // 2
+        redex = cls.id().then(
+            *steps[:middle], values[0], variable.dagger(), *steps[middle:])
+        reduct = term.body.substitute({variable: values[0]})
+        return Equation(
+            Exists(term.variables, redex).eval(),
+            (Exists(tuple(others), reduct) if others else reduct).eval())
+
+    @axiom
+    def extrusion(cls, term: Self) -> AbstractEquation:
+        """
+        The scope extrusion of section 4.1, :math:`M ; \\exists x. N
+        = \\exists x. (M ; N)` when :math:`x` is not free in :math:`M` and
+        its dual: the body of a binding cut in the middle, each variable
+        bound around the half it occurs in alone, if any.
+        """
+        # pylint: disable-next=import-outside-toplevel  # off the domain
+        from hypothesis import reject
+        if not isinstance(term, Exists):
+            return reject()
+        steps = term.body.terms[::-1] if isinstance(term.body, Sequence)\
+            else (term.body, )
+        halves = (cls.id().then(*steps[:len(steps) // 2]),
+                  cls.id().then(*steps[len(steps) // 2:]))
+        blocks = [tuple(variable for variable in term.variables
+                        if variable in half.freevars
+                        and variable not in other.freevars)
+                  for half, other in (halves, halves[::-1])]
+        shared = tuple(variable for variable in term.variables
+                       if not any(variable in block for block in blocks))
+        first, second = (Exists(block, half) if block else half
+                         for block, half in zip(blocks, halves))
+        extruded = first.then(second)
+        return Equation(term.eval(), (
+            Exists(shared, extruded) if shared else extruded).eval())
+
+    @axiom
+    def exchange(cls, term: Self) -> AbstractEquation:
+        """
+        :math:`\\exists x. \\exists y. M = \\exists y. \\exists x. M`: the
+        order of the variables of a binding does not matter.
+        """
+        # pylint: disable-next=import-outside-toplevel  # off the domain
+        from hypothesis import reject
+        if not isinstance(term, Exists):
+            return reject()
+        return Equation(
+            term.eval(), Exists(term.variables[::-1], term.body).eval())
+
+    @axiom
+    def garbage(cls, term: Self) -> AbstractEquation:
+        """
+        :math:`\\exists x. M = M` when :math:`x` is not free in :math:`M`.
+        """
+        fresh = Variable("fresh", Ty("x"))
+        return Equation(Exists((fresh, ), term).eval(), term.eval())
+
+    garbage = garbage.failing(
+        "A variable bound and never used is a spider with no leg, which is "
+        "not the empty diagram, as a discard is kept in markov.")
+
+    @axiom
     def normal_form_soundness(cls, term: Self) -> AbstractEquation:
         """ A term and its normal form evaluate to equal diagrams. """
         return Equation(term.normal_form().eval(), term.eval())
@@ -1713,8 +1889,13 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
     def normal_form_typing(cls, term: Self) -> AbstractEquation:
         """
         A term and its normal form pop and push the same stack at each
-        location, so that one stands for the other inside any term.
+        location, so that one stands for the other inside any term, but
+        for failure, which has every type.
         """
+        if term.is_zero or not term.branches():
+            # pylint: disable-next=import-outside-toplevel  # off the domain
+            from hypothesis import reject
+            return reject()
         return AbstractEquation(*(
             {location: pair for location, pair in form.typing.items()
              if any(pair)} for form in (term.normal_form(), term)))
@@ -1812,6 +1993,9 @@ class Variable(Value):
 
     def atoms(self):
         return [self]
+
+    def substitute(self, substitution):
+        return substitution.get(self, self)
 
     def push(self, machine, location, scope):
         machine.put(location, [machine.lookup(self, scope)])
@@ -2181,6 +2365,17 @@ class Exists(TermBase):
 
     def dagger(self):
         return Exists(self.variables, self.body.dagger())
+
+    def substitute(self, substitution):
+        inner = {variable: value for variable, value in substitution.items()
+                 if variable not in self.variables}
+        captured = [variable.name for value in inner.values()
+                    for variable in value.freevars
+                    if variable in self.variables]
+        if captured:
+            raise ValueError(
+                f"Expected no capture of {', '.join(captured)} in {self}.")
+        return Exists(self.variables, self.body.substitute(inner))
 
     def branches(self):
         return [Exists(self.variables, branch)
