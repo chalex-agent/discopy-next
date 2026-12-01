@@ -523,7 +523,7 @@ and 'Matrix[int]'
         >>> assert f | g == f @ g == Matrix([1, 2, 0, 0, 0, 0, 3, 4], 2, 4)
         >>> assert f + g == Matrix.copy(1) >> (f | g) >> Matrix.merge(2)
         """
-        return Matrix.tensor(self, *others)
+        return self.tensor(*others)
 
     __or__ = oplus
 

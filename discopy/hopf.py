@@ -972,9 +972,25 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         >>> m = Representation[D].anyon(1, 1)
         >>> V = e | m
         >>> assert V.is_module() and V == Dim(2) and V == e.oplus(m)
+
+        A plain dimension is the trivial module, as it is for :meth:`tensor`,
+        and a module over another algebra is refused.
+
+        >>> assert (e | Dim(1)).is_module() and e | Dim(1) == Dim(2)
+        >>> e | Representation[GroupAlgebra(Cyclic[2])]()
+        Traceback (most recent call last):
+        ...
+        ValueError: expected a module over ...
         """
-        cls, reps = type(self), (self, *others)
-        H = cls.algebra
+        cls, H = type(self), type(self).algebra
+        for other in others:
+            assert_isinstance(other, monoidal.Ty)
+            if isinstance(other, Representation)\
+                    and type(other).algebra is not H:
+                raise ValueError(f"expected a module over {H}, "
+                                 f"got one over {type(other).algebra}")
+        reps = [rep if isinstance(rep, Representation)
+                else cls(Dim(*rep.inside)) for rep in (self, *others)]
         dims = [product(rep.inside) for rep in reps]
         d = sum(dims)
         array = np.zeros(H.ty.inside + (d, d), dtype=complex)
