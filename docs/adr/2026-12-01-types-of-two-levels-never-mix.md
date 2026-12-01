@@ -20,8 +20,8 @@ functors into a codomain without the appropriate structure should raise".
 A type is of one level, `Ty.level`, the first level among the classes of its type that is no
 natural number, so that the natural numbers of a level are of it. Nothing reads a type of one
 level as one of another, and no type holds a wire of another level: `Ty.cast` returns a type of
-its own level as it is and raises a
-`TypeError` naming both levels on any other, and every place that cast calls it, so that the
+its own level as it is and raises a `TypeError` naming both levels on any other, and every place
+that cast a type calls it, so that the
 boundary of a box, a layer, a hypergraph or a map, the tensor of two types and the image of an
 object by a functor all raise on a type of another level, a level above or below included. The
 atom of a closed type is a closed wire, a rigid wire among them, and the bang of a linear type is
@@ -32,8 +32,9 @@ e.g. `to_ribbon`.
 
 A functor sends a box concluding a rule of its domain to that rule of its codomain, and raises a
 `TypeError` when its codomain does not declare the level of the rule, as a functor into a
-category without the structure of its domain should, unless its `ar_map` is a dictionary that
-names the box: then the image is given, e.g. a swap sent to a given permutation matrix.
+category without the structure of its domain should, unless its `ar_map` maps the box, i.e. is
+a dictionary that names it or a callable, which maps every box: then the image is given, e.g. a
+swap sent to a given permutation matrix.
 
 A user category, `@factory class Recipe(symmetric.Diagram)`, that declares no `ob` is a level
 of its own with a type of its own, so its boxes take `Recipe.ob`, not `symmetric.Ty`; one
@@ -41,8 +42,9 @@ that shares the types of its base says so with `ob = symmetric.Ty`.
 
 The lambda terms of `closed.monoidal`, `Ty.__call__`, are biclosed: a `closed.symmetric`,
 `compact` or `ribbon` type has no lambda terms of its own, and one applied to a name or a
-Python function raises, where it was read as a biclosed type and lost its structure. Its kappa
-terms are unchanged.
+Python function raises, where it was read as a biclosed type and lost its structure. It inherits
+`Ty.__call__`, which builds a `closed.monoidal.Constant` or `Abstraction`, a box of biclosed
+diagrams, and that box raises on its boundary of another level. Its kappa terms are unchanged.
 
 ## Consequences
 

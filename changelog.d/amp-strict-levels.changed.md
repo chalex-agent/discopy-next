@@ -3,9 +3,10 @@ a box, a layer, a hypergraph or a map and the image of an object by a functor
 raise a `TypeError` naming both levels on a type of another level, rather than
 reading it as one of their own, and a closed type takes no `monoidal.Wire`: its
 atoms, `rigid.Wire` included, are closed wires. A diagram moves between levels
-by a functor. A tree written while two levels shared their types, or a pickle
-holding types of two levels, no longer loads. A functor sending a box that
-concludes a rule to a codomain without the level of the rule raises, unless
-its `ar_map` names that box. A user category that declares no `ob` takes types
-of its own level, and a closed type above biclosed takes no lambda term
+by a functor. A tree or a pickle holding types or wires of two levels, e.g. one
+written while levels shared their types, no longer loads; one naming the types
+of its own level still does. A functor sending a box that concludes a rule to a
+codomain without the level of the rule raises, unless its `ar_map` maps that
+box. A user category that declares no `ob` takes types of its own level, and a
+closed type above biclosed takes no lambda term
 ([next#838](https://github.com/rel-int/discopy-next/pull/838)).
