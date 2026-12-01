@@ -217,6 +217,8 @@ class Matrix(underlying.Matrix):
                 CMonCategory.sum_associativity,
                 CMonCategory.sum_commutativity, CMonCategory.sum_unitality,
                 CMonCategory.bilinearity, CMonCategory.zero_absorption))
+    plus, nil = (CMonCategory.plus.inapplicable(PATH_SUM),
+                 CMonCategory.nil.inapplicable(PATH_SUM))
 
     dtype = complex
     sum_factory: ClassVar[type["Sum"]]
