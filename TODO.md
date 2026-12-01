@@ -37,7 +37,7 @@
 - [ ] peirce/beta.py: a daggered Cut keeps its flags in repr and tree
 - [x] monoidal.py: Functor.default on Nat(1)
 - [x] feedback/closed/balanced.py: Exp export
-- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:36 lambek/pregroup.py: legacy factory assignment after export
+- [x] lambek/pregroup.py: legacy factory assignment after export
 - [ ] linear/symmetric.py: export Variable, Constant, Application
 - [ ] closed/monoidal.py: Eval into a codomain with ev but no closed level
 - [ ] test/quantum/gates.py: docstring of the fallback test
