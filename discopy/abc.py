@@ -496,6 +496,18 @@ class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
             (cls.zero(f.dom, f.cod).then(g), f.then(cls.zero(g.dom, g.cod))),
             (cls.zero(f.dom, g.cod), cls.zero(f.dom, g.cod)))
 
+    @rule
+    def plus[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]) -> Hom[C1, A, B]:
+        """ The sum of two parallel arrows is parallel to them. """
+        return f + g
+
+    @rule
+    def nil[A: Obj[C0], B: Obj[C0]](
+            cls, a: Var[C0, A], b: Var[C0, B]) -> Hom[C1, A, B]:
+        """ The zero goes between the objects it is given. """
+        return cls.zero(a, b)
+
 
 class Rig[C1: Rig](
         CMonCategory[type(None), C1],  # ty: ignore[invalid-type-form]
@@ -541,6 +553,12 @@ class Ring[C1: Ring](Rig[C1]):
         """ An element plus its negative is the zero, on either side. """
         return cls.equation_factory(
             f + -f, cls.zero(f.dom, f.cod), -f + f)
+
+    @rule
+    def minus[A: Obj[NoneType], B: Obj[NoneType]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, A, B]:
+        """ The negative of an element is parallel to it. """
+        return -f
 
 
 @dataclass

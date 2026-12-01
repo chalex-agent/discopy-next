@@ -67,9 +67,9 @@ copy >> (f | g) >> merge". The plan is
 - There is no `RingCategory`: the term has no standard definition (toumix, 2026-11-30), and its
   only examples, Mat(R) and `Tensor`, are rig categories whose additive view is a biproduct and
   whose homs are abelian groups.
-- Enrichment and bimonoidal structure are two operations with two names. `+`, `zero(dom, cod)`
-  and `-` are the enrichment: they act on the parallel arrows of one hom, and live on
-  `CMonCategory`. `oplus`, written `|`, is the bimonoidal structure: it acts on objects and on
+- Enrichment and bimonoidal structure are two operations with two names. `+` and
+  `zero(dom, cod)` are the enrichment: they act on the parallel arrows of one hom, and live on
+  `CMonCategory`, with `-` only on the one-object `Ring`. `oplus`, written `|`, is the bimonoidal structure: it acts on objects and on
   arrows, its unit is `oplus()` with no argument, and it lives on `RigCategory` as the `tensor`
   of its `additive()` view. ⊕ is never written `+` and a sum of arrows is never written `|`.
   They meet in a biproduct alone, where `f + g == copy >> (f | g) >> merge`, `sum_biproduct`.
@@ -82,7 +82,8 @@ copy >> (f | g) >> merge". The plan is
   of objects written `+`, is removed.
 - `discopy.scalar` gives each scalar type the strongest structure of `abc` it implements: the
   booleans under ∨ and ∧, the natural numbers and the tropical and Viterbi semirings are `Rig`s,
-  the integers, floats and complex numbers are `Ring`s. A field is not a class of `abc`, so no
+  the integers and complex numbers are `Ring`s, and floats are one up to rounding, which the laws
+  avoid by drawing small integers. A field is not a class of `abc`, so no
   scalar is one until it is.
 - Polynomial and analytic functors live in `discopy.polynomial`, which imports `monoidal` and
   `group` and never `neural`. A polynomial has natural-number exponents, as in
@@ -147,7 +148,8 @@ The rig categories in the tree merge as follows, each in a pull request of its o
 
 Beyond the merges:
 
-- Nothing is removed or renamed, so every slice is an addition that can go upstream on its own.
+- Apart from the renames and removals of the Decision, `direct_sum` and `CQ.__add__`, every slice
+  is an addition that can go upstream on its own.
 - `Dims` keeps its `*` and its `@` and loses its five axioms to `abc`.
 - A sum of arrows in a biproduct runs every term. Branching on data needs a distributive
   category such as `python`.

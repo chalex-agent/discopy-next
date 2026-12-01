@@ -61,7 +61,8 @@ class Scalar(Rig):
     Example
     -------
     >>> class Max(Scalar):
-    ...     add, mul, zero_value, one_value = max, min, 0, 1
+    ...     add, mul = staticmethod(max), staticmethod(min)
+    ...     zero_value, one_value = 0, 1
     >>> assert Max(.5) + Max(.2) == Max(.5) and Max(.5) * Max(.2) == Max(.2)
     """
     value: Any
@@ -97,7 +98,7 @@ class Scalar(Rig):
     __mul__ = tensor
 
     @classmethod
-    def strategy(cls, **_):
+    def strategy(cls, dom=None, cod=None):
         """ Generate the scalars of :attr:`values`. """
         from hypothesis import strategies as st
 

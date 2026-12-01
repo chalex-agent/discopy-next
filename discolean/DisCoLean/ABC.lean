@@ -134,6 +134,10 @@ structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid
 structure CMonCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   add : Hom → Hom → Hom
   zero : Ob → Ob → Hom
+  /-- `plus`: The sum of two parallel arrows is parallel to them. -/
+  plus : ∀ (A B : Ob) (f g : Hom), dom f = A → cod f = B → dom g = A → cod g = B → dom (add f g) = A ∧ cod (add f g) = B
+  /-- `nil`: The zero goes between the objects it is given. -/
+  nil : ∀ (A B : Ob), dom (zero A B) = A ∧ cod (zero A B) = B
 
 /-- The sum of arrows is associative. -/
 def CMonCategory.sum_associativity (cat : CMonCategory Ob Hom) : Prop :=
@@ -165,8 +169,8 @@ structure CMonCategory.Laws (cat : CMonCategory Ob Hom) : Prop extends toCategor
 
 /-- A functor of `CMonCategory`: it preserves each of its operations. -/
 structure CMonCategory.Functor (cat : CMonCategory Ob Hom) (cat' : CMonCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_add : ∀ (f g : Hom), map (cat.add f g) = cat'.add (map f) (map g)
-  map_zero : ∀ (X Y : Ob), map (cat.zero X Y) = cat'.zero (ob X) (ob Y)
+  map_add : ∀ (A B : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → map (cat.add f g) = cat'.add (map f) (map g)
+  map_zero : ∀ (A B : Ob), map (cat.zero A B) = cat'.zero (ob A) (ob B)
 
 /-- `discopy.abc.Rig`: A [rig](https://ncatlab.org/nlab/show/rig), a ring without negatives, is a monoid whose elements also have a commutative sum over which the product distributes: a `CMonCategory` with a single object, as a `Group` is a `Groupoid` with one. -/
 structure Rig (Hom : Type v) extends CMonCategory Unit Hom, Monoid Hom where
@@ -180,6 +184,8 @@ structure Rig.Functor (cat : Rig Hom) (cat' : Rig Hom') extends toCMonCategory :
 /-- `discopy.abc.Ring`: A [ring](https://ncatlab.org/nlab/show/ring) is a `Rig` whose elements have negatives, their inverses for the sum. -/
 structure Ring (Hom : Type v) extends Rig Hom where
   neg : Hom → Hom
+  /-- `minus`: The negative of an element is parallel to it. -/
+  minus : ∀ (A B : Unit) (f : Hom), dom f = A → cod f = B → dom (neg f) = A ∧ cod (neg f) = B
 
 /-- An element plus its negative is the zero, on either side. -/
 def Ring.negation (cat : Ring Hom) : Prop :=
@@ -191,7 +197,7 @@ structure Ring.Laws (cat : Ring Hom) : Prop extends toRig : Rig.Laws cat.toRig w
 
 /-- A functor of `Ring`: it preserves each of its operations. -/
 structure Ring.Functor (cat : Ring Hom) (cat' : Ring Hom') extends toRig : Rig.Functor cat.toRig cat'.toRig where
-  map_neg : ∀ (f : Hom), map (cat.neg f) = cat'.neg (map f)
+  map_neg : ∀ (A B : Unit) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.neg f) = cat'.neg (map f)
 
 /-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
