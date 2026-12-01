@@ -1894,8 +1894,16 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         layer = cls.Layer(*inside, dom[position:])
         return cls((layer, ), layer.dom, layer.cod)
 
-    def to_drawing(self, functor=None) -> Drawing:
-        """ Called before :meth:`Diagram.draw`. """
+    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+        """
+        Called before :meth:`Diagram.draw`, with the class of the
+        ``functor`` that draws it, which code written before
+        :class:`~discopy.testable.Factory` passed as ``functor_factory``.
+        """
+        if functor_factory is not None:
+            warn("functor_factory is deprecated, pass functor instead.",
+                 DeprecationWarning, stacklevel=2)
+            functor = functor or functor_factory
         ob = ar = lambda x: x.to_drawing()
         dom = self.ar
         cod = Drawing

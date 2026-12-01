@@ -1637,3 +1637,12 @@ def test_rebuild_keeps_a_name_derived_from_new_data():
     phi = importorskip("sympy.abc").phi
     from discopy.quantum.zx import Scalar
     assert Scalar(phi).lambdify(phi)(2).drawing_name == Scalar(2).drawing_name
+
+
+def test_to_drawing_reads_the_legacy_functor_factory():
+    from pytest import warns
+    x = Ty('x')
+    diagram = Box('f', x, x) >> Box('g', x, x)
+    with warns(DeprecationWarning, match="functor_factory"):
+        drawing = diagram.to_drawing(functor_factory=Functor)
+    assert drawing == diagram.to_drawing()
