@@ -130,7 +130,7 @@ class Dims(monoidal.Ty):
     >>> from discopy.utils import dumps, loads
     >>> assert loads(dumps(Dims(2, Dim(2, 3)))) == Dims(2, Dim(2, 3))
     """
-    Atom = Dim
+    Atom, Nat = Dim, monoidal.Nat
     Box = None
     """ No generator of one colour is named, so there is no canonical
     instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """

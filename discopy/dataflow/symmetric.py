@@ -282,8 +282,8 @@ class Ty(symmetric.Ty):
 
     def atoms(self):
         """ The atoms of a type, one wire each, see :meth:`Wire.atoms`. """
-        return [self.ar(atom)
-                for wire in self.inside for atom in wire.atoms()]
+        return [self.ar(atom) for wire in self.inside
+                if isinstance(wire, Wire) for atom in wire.atoms()]
 
     @property
     def head(self):

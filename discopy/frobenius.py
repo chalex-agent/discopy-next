@@ -167,6 +167,7 @@ class Dim(monoidal.Dim, Ty):
     >>> assert Dim(2).unwind() == Dim(2)
     """
 
+    Nat = Ty.Nat
     l = r = property(lambda self: self.ar(*self.inside[::-1]))
 
     def unwind(self) -> Dim:
