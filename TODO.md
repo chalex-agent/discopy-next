@@ -11,3 +11,4 @@
 - [ ] Draw choices into the strategy, and compare formal sums up to their hypergraphs
 - [ ] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis
 - [ ] Review of the syntax and the design by toumix and Joseph Fourment
+- [WIP] @T-a8683332-2026-12-01 13:32 The head of the stack is the first wire and a sequence is written `N << M`, `>>` the other spelling (toumix 12-01, PR comment 7312788241): nested kappas agree with markov
