@@ -62,8 +62,6 @@ from __future__ import annotations
 from discopy import markov
 from discopy.cat import factory
 from discopy.linear import symmetric as swaps
-# pylint: disable-next=unused-import
-from discopy.linear.monoidal import BangOb  # noqa: F401
 from discopy.utils import export
 
 

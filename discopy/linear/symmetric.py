@@ -59,8 +59,6 @@ from __future__ import annotations
 from discopy import messages, symmetric
 from discopy.cat import factory
 from discopy.linear import monoidal as planar
-# pylint: disable-next=unused-import
-from discopy.linear.monoidal import BangOb  # noqa: F401
 from discopy.utils import export
 
 
