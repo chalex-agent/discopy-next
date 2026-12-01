@@ -38,7 +38,7 @@
 - [x] monoidal.py: Functor.default on Nat(1)
 - [x] feedback/closed/balanced.py: Exp export
 - [x] lambek/pregroup.py: legacy factory assignment after export
-- [ ] linear/symmetric.py: export Variable, Constant, Application
+- [x] linear/symmetric.py: export Variable, Constant, Application
 - [ ] closed/monoidal.py: Eval into a codomain with ev but no closed level
 - [x] test/quantum/gates.py: docstring of the fallback test
 - [ ] cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
