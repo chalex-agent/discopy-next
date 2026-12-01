@@ -71,6 +71,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Terms/Cat.lean`](DisCoLean/Terms/Cat.lean) | the terms of `cat`, nameless, and the five laws of `cat.TermBase` |
 | [`DisCoLean/Terms/Monoidal.lean`](DisCoLean/Terms/Monoidal.lean) | planar linear terms of `monoidal`, their diagrams and the reading of a diagram |
 | [`DisCoLean/Statements/Terms.lean`](DisCoLean/Statements/Terms.lean) | what is proved of the terms, restated |
+| [`DisCoLean/Rewriting/Runs.lean`](DisCoLean/Rewriting/Runs.lean) | the map of a diagram as the named wires its layers meet |
+| [`DisCoLean/Rewriting/Sweep.lean`](DisCoLean/Rewriting/Sweep.lean) | `CMap.sweep` and `Diagram.decode`, and that the order a sweep returns decodes to the map |
+| [`DisCoLean/Rewriting/Match.lean`](DisCoLean/Rewriting/Match.lean) | `CMap.complement`, `CMap.context`, `Match.substitute` and the soundness of the substitution |
+| [`DisCoLean/Statements/Rewriting.lean`](DisCoLean/Statements/Rewriting.lean) | what is proved of planar double-pushout rewriting, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -153,6 +157,31 @@ the model to the Python but its definitions: there is no differential test.
   included, where the Python gives none to the last. No normal form, no
   kappa with a stack or offset, no boxes of several outputs, and none of
   `symmetric` or `markov`.
+
+## Planar double-pushout rewriting is sound
+
+[`DisCoLean/Statements/Rewriting.lean`](DisCoLean/Statements/Rewriting.lean)
+models the rewriting of [`CMap`](../discopy/cmap.py) as of `dc8abfe`:
+`complement` sweeps the kept boxes with the hole as one more box, `context`
+reads the order of the sweep as a `Match`, and `Match.substitute` puts a
+diagram in the hole. A diagram has a map when its layers run from the wires
+of its domain to those of its codomain meeting its boxes, each with the names
+of its wires (`Runs`). Proved: what a sweep returns decodes to a diagram with
+the map (`encode_sound`), putting the pattern back gives the host's map
+(`match_sound`, the doctest of `CMap.match`), and putting the right side of a
+rule gives a diagram whose map is the host's with the image replaced
+(`rewrite_sound`, the double pushout).
+
+- Where a state goes, `CMap.gap`, is any function: soundness holds whatever
+  it answers. Completeness, that the sweep finds an order on every map some
+  line sweeps, rests on the faces of the planar map and is not proved, so
+  neither is that every pushout complement is found.
+- `CMap.homomorphisms` and `CMap.hole` are not modelled: the kept boxes and
+  the wires of the hole are hypotheses; `match_sound` and `rewrite_sound`
+  also assume that the boxes of the host are the kept ones and the image.
+- One box per layer, no colours, as in the premonoidal model, and no
+  scalars apart from boxes: loops and spacial components are not modelled.
+- There is no differential test against the Python.
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).

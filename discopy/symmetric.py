@@ -11,6 +11,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Permutation
     Layer
     Diagram
@@ -127,12 +129,40 @@ from discopy.testable import (
 from discopy.cat import let  # noqa: F401
 from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty, Nat)
+    Wire)
 from discopy.python import finset
 from discopy.utils import (
     export,
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
     factory_key, factory_name, from_tree)
+
+
+@factory
+class Ty(balanced.Ty):
+    """
+    A symmetric type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(balanced.Nat, Ty):
+    """
+    A natural number ``n`` seen as a symmetric type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
 
 
 class Layer(monoidal.Layer):
@@ -291,6 +321,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
     """
+    ob = Ty
     # A hypergraph is faithful from symmetric categories on.
     bifunctoriality = SymmetricCategory.bifunctoriality
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
@@ -410,7 +441,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         ...     == Permutation(x @ y @ z, [2, 0, 1])
         """
 
-        types = Nat(len(xs)) if doms is None else doms
+        types = cls.ob.Nat(len(xs)) if doms is None else doms
         size = len(types)
         nat = types if isinstance(types, Nat) else next(iter(types), None)
         unit = type(nat)() if isinstance(nat, Nat)\
@@ -495,7 +526,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         >>> assert Diagram.from_permutation(
         ...     [0, 1, 2], x @ y @ z) == Id(x @ y @ z)
         """
-        dom = Nat(len(perm)) if dom is None else dom
+        dom = cls.ob.Nat(len(perm)) if dom is None else dom
         perm = finset.Permutation(perm, len(dom))
         if perm.is_identity:
             return cls.id(dom)
@@ -1100,6 +1131,7 @@ class Kappa(TermBase, balanced.Kappa):
                  offset: int | None = None):
         # pylint: disable=super-init-not-called  # no block of variables
         assert_isinstance(body, cat.TermBase)
+        self.scan_constants(body)
         self.variables, self.body = tuple(variables), body
         self.offset = self.start(self.variables, body, offset)
         self.freevars = [x for x in body.freevars if x not in self.variables]
@@ -1139,7 +1171,7 @@ class Sampler(monoidal.Sampler):
         return bound[start:] + bound[:start]
 
 
-Diagram.TermBase, monoidal.Kappa.above = TermBase, Kappa
+Diagram.TermBase = Ty.TermBase = TermBase
 
 
 Bubble = Diagram.Box.from_args

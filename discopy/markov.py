@@ -15,6 +15,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -96,19 +98,46 @@ from typing import ClassVar, Self
 from discopy import (
     cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
-    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory,
-    Nat)
+    ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+    Wire)
 from discopy.python import finset
 from discopy.utils import (
     export,
     AxiomError, assert_isatomic, assert_iscomposable, deprecated_alias,
     factory_key, factory_name, from_tree)
+
+
+@factory
+class Ty(symmetric.Ty):
+    """
+    A markov type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a markov type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
 
 
 class Layer(symmetric.Layer):
@@ -166,6 +195,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
 
     See :mod:`~discopy.feedback.markov` for the syntax of streams.
     """
+    ob = Ty
     Copy: ClassVar[type["Copy"]]
     Discard: ClassVar[type["Discard"]]
     Function: ClassVar[type["Function"]]
@@ -362,8 +392,8 @@ class Box(symmetric.Diagram.Box, Diagram):
     >>> sample = Box('sample', p, x, is_deterministic=False)
     >>> assert sample != Box('sample', p, x)
     >>> sample
-    markov.Box('sample', monoidal.Ty(monoidal.Wire('p')), \
-monoidal.Ty(monoidal.Wire('x')), is_deterministic=False)
+    markov.Box('sample', markov.Ty(monoidal.Wire('p')), \
+markov.Ty(monoidal.Wire('x')), is_deterministic=False)
     >>> assert not sample.dagger().dagger().is_deterministic
 
     >>> f = Box('f', p, x)
@@ -507,7 +537,8 @@ class Function(Structural, Box):
         return super().__new__(cls)
 
     def __init__(self, dom: monoidal.Ty, func):
-        self.func = finset.Function(list(func), Nat(len(dom)), Nat(len(func)))
+        self.func = finset.Function(
+            list(func), finset.Nat(len(dom)), finset.Nat(len(func)))
         cod = dom[:0].tensor(*(dom[i] for i in self.func))
         Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
@@ -657,7 +688,7 @@ class Permutation(symmetric.Permutation, Box):
     >>> assert Swap(x, y) @ Copy(x) == Function(x @ y @ x, [1, 0, 2, 2])
     """
     func = property(lambda self: finset.Function(
-        list(self.perm), Nat(len(self.dom)), Nat(len(self.cod))))
+        list(self.perm), finset.Nat(len(self.dom)), finset.Nat(len(self.cod))))
     fuse, tensor = Function.fuse, Function.tensor
 
 
@@ -838,7 +869,7 @@ class Functor(symmetric.Functor):
         if isinstance(other, Function) and hasattr(
                 self.cod.ar, "Function") and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
-            sizes = [Nat(len(self(x))) for x in other.dom]
+            sizes = [finset.Nat(len(self(x))) for x in other.dom]
             return self.cod.ar.from_function(finset.Function.function(
                 other.func, sizes).inside, self(other.dom))
         if isinstance(other, Function) and hasattr(self.cod, "copy")\
@@ -1043,7 +1074,7 @@ class Sampler(symmetric.Sampler):
             else bound[1:] if kind == 2 else bound
 
 
-Diagram.TermBase, symmetric.Kappa.above = TermBase, Kappa
+Diagram.TermBase = Ty.TermBase = TermBase
 
 
 Bubble = Box.from_args

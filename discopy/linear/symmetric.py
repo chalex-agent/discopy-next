@@ -14,6 +14,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -58,8 +60,38 @@ from discopy import messages, symmetric
 from discopy.cat import factory
 from discopy.linear import monoidal as planar
 # pylint: disable-next=unused-import
-from discopy.linear.monoidal import Ty, BangOb  # noqa: F401
+from discopy.linear.monoidal import BangOb  # noqa: F401
 from discopy.utils import export
+
+
+@factory
+class Ty(planar.Ty, symmetric.Ty):
+    """
+    A symmetric linear type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: f(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a symmetric linear type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
 
 
 class Layer(symmetric.Layer):
@@ -77,6 +109,7 @@ class Diagram(planar.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
+    ob = Ty
     Layer = Layer
 
     @classmethod
@@ -160,7 +193,7 @@ class Kappa(  # ty: ignore[inconsistent-mro]
 
 
 Id = Diagram.id
-Diagram.TermBase = TermBase
+Diagram.TermBase = Ty.TermBase = TermBase
 
 Bubble = Diagram.Box.from_args
 

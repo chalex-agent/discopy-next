@@ -143,6 +143,9 @@ class Nat(rigid.Nat, Ty):
     l = r = property(lambda self: self)
 
 
+Ty.Nat = Nat
+
+
 class Layer(rigid.Layer, feedback.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 

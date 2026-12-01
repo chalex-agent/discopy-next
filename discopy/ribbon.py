@@ -11,6 +11,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
     Cup
@@ -94,9 +96,40 @@ from discopy import pivotal, balanced, feedback
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory, Structural
-from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
-    Ty, Nat)
 from discopy.utils import export
+
+
+@factory
+class Ty(pivotal.Ty, traced.Ty):
+    """
+    A ribbon type, i.e. a pivotal type and a balanced closed feedback one,
+    as a ribbon diagram is of each.
+
+    Its diagrams read as the kappa terms of
+    :mod:`~discopy.feedback.balanced`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = f.to_term()
+    >>> assert isinstance(term, feedback.balanced.Kappa) and term.eval() == f
+    """
+    Atom = pivotal.Wire
+
+
+@factory
+class Nat(pivotal.Nat, feedback.balanced.Nat, Ty):
+    """
+    A natural number ``n`` seen as a ribbon type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
 
 
 @factory
@@ -108,9 +141,10 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
 
     Parameters:
         inside(Layer) : The layers of the diagram.
-        dom (pivotal.Ty) : The domain of the diagram, i.e. its input.
-        cod (pivotal.Ty) : The codomain of the diagram, i.e. its output.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
     """
+    ob = Ty
     Box: ClassVar[type["pivotal.Box"]]
     Braid: ClassVar[type["Braid"]]
     Functor: ClassVar[type["Functor"]]
@@ -173,8 +207,8 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
     A ribbon braid is a balanced braid in a ribbon diagram.
 
     Parameters:
-        left (pivotal.Ty) : The type on the top left and bottom right.
-        right (pivotal.Ty) : The type on the top right and bottom left.
+        left (Ty) : The type on the top left and bottom right.
+        right (Ty) : The type on the top right and bottom left.
         is_dagger (bool) : Braiding over or under.
     """
 
@@ -276,7 +310,7 @@ class Twist(traced.Diagram.Twist, Diagram.Box):
     Balanced twist in a ribbon category.
 
     Parameters:
-        dom (pivotal.Ty) : The domain of the twist.
+        dom (Ty) : The domain of the twist.
         is_dagger (bool) : Whether this is the inverse twist.
     """
 
@@ -291,8 +325,8 @@ class Functor(pivotal.Functor, traced.Functor):
     A ribbon functor is both a pivotal functor and a balanced functor.
 
     Parameters:
-        ob_map (Mapping[pivotal.Ty, pivotal.Ty]) :
-            Map from atomic :class:`pivotal.Ty` to :code:`cod.ob`.
+        ob_map (Mapping[Ty, Ty]) :
+            Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """

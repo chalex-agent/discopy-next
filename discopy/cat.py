@@ -124,13 +124,12 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
-from contextlib import suppress
 from functools import cache, cached_property, total_ordering, reduce
 from inspect import Parameter, Signature, signature
 from itertools import count
 from types import FunctionType
 from typing import (
-    Any, Callable, ClassVar, Iterator, Mapping, Iterable, Self, Sequence,
+    Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
     TYPE_CHECKING)
 
 
@@ -201,15 +200,18 @@ class Ob(Serialisable["Ob"]):
         """ An object is its own atom, the generator its string names. """
         return [self]
 
-    def __call__(self, function: Callable) -> TermBase:
+    def __call__(
+            self, function: Callable, offset: int | None = None) -> TermBase:
         """
-        The kappa abstraction of a Python function from a variable of this
-        type to a term, see :class:`Kappa`, as a type of a closed category
+        The kappa abstraction of a Python function from a variable for each
+        wire of this type to a term, see :class:`Kappa`, of the module of
+        the type, see :attr:`TermBase`, as a type of a closed category
         applied to a function is a lambda abstraction, see
         :class:`~discopy.closed.monoidal.Ty`.
 
         Parameters:
-            function : The body, as a function of the variable.
+            function : The body, as a function of the variables.
+            offset : Passed to :class:`Kappa`.
 
         Example
         -------
@@ -218,7 +220,8 @@ class Ob(Serialisable["Ob"]):
         >>> assert x(lambda a: Constant(f)(Constant(f)(a))).eval()\\
         ...     == f >> f
         """
-        return Kappa.from_callable(self)(function)
+        return self.TermBase.Kappa.from_callable(
+            self, offset)(function)
 
     def __eq__(self, other):
         return isinstance(other, type(self)) and self.name == other.name
@@ -1705,8 +1708,8 @@ which JSON cannot hold.
                 and other not in self.ob_map.mapping:
             return self.default(other)
         if isinstance(other, Ob):
-            result = self.ob_map[other]
             origin = get_origin(self.cod.ob)
+            result = getattr(origin, "cast_ty", identity)(self.ob_map[other])
             if isinstance(result, origin):
                 return result
             if isinstance(result, tuple) and not issubclass(origin, Nat):
@@ -2379,7 +2382,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         Terms are equal when they are built alike from equal parts, at
         whichever level of the hierarchy: the level of a term is that of
         the boxes of its constants, and a type applied to a Python function
-        is a kappa of the level of its body, see :meth:`highest`.
+        is a kappa of the module of the type, see :meth:`Ob.__call__`.
         """
         return (type(self).__name__, ) + self.parts
 
@@ -2471,30 +2474,10 @@ class TermBase(Serialisable, AlphaEquivalence):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
 
-    @staticmethod
-    def highest(*levels: type[TermBase]) -> Callable[..., TermBase]:
-        """
-        The highest of the classes of terms of some levels of the hierarchy,
-        i.e. the one that subclasses the others: a term built from terms of
-        two levels is one of the higher, e.g. the kappa of a body with a
-        constant of a symmetric category may bind its variables in any
-        order.
-
-        Example
-        -------
-        >>> from discopy import monoidal
-        >>> assert TermBase.highest(Kappa, monoidal.Kappa) is monoidal.Kappa
-        """
-        for level in levels:
-            if all(issubclass(level, other) for other in levels):
-                return level
-        raise TypeError(messages.NO_HIGHEST_LEVEL.format(
-            ", ".join(map(factory_name, levels))))
-
     def __call__(self, *arguments: TermBase) -> TermBase:
         """ The term applied to each of the arguments in turn. """
         return reduce(
-            lambda func, arg: self.highest(
+            lambda func, arg: utils.highest(
                 func.Application, arg.Application)(func, arg),
             arguments, self)
 
@@ -2531,6 +2514,31 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         # pylint: disable=unused-argument  # a constant has no variable
         return 0
+
+    def scan_constants(self, *parts: TermBase) -> None:
+        """
+        Raise unless the constants of the parts a term is built from are
+        boxes of the category of its level, see :attr:`functor`, where it
+        evaluates: e.g. a symmetric kappa binds its variables in any order,
+        which a monoidal box has no permutation for. A part of this level
+        or of one above it was scanned when it was built.
+
+        Example
+        -------
+        >>> from discopy import monoidal, symmetric
+        >>> x = symmetric.Ty('x')
+        >>> f = monoidal.Constant(monoidal.Box('f', x, x))
+        >>> f(symmetric.Variable('a', x))
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected symmetric.Diagram, got monoidal.Box instead.
+        """
+        category = self.functor.cod
+        for part in parts:
+            if issubclass(part.functor.cod, category):
+                continue
+            for constant in part.constants:
+                assert_isinstance(constant.box, category)
 
     @property
     def context(self) -> tuple:
@@ -2852,6 +2860,7 @@ class Constant(TermBase):
 
     def __init__(self, box: Box):
         assert_isinstance(box, Box)
+        assert_isinstance(box, self.functor.cod)
         self.box, self.freevars = box, []
         self.stack, self.cod = box.dom, box.cod
         self.offset = 0 if box.dom else None
@@ -2899,6 +2908,7 @@ type y.
     def __init__(self, func: TermBase, arg: TermBase):
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
+        self.scan_constants(func, arg)
         if arg.stack or func.stack != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
                 func, func.stack, arg, arg.stack, arg.cod))
@@ -3003,11 +3013,11 @@ class Kappa(TermBase):
     """
     serialised_attrs = ("variables", "body", "offset")
     offset: int
-    above: ClassVar[type[Kappa] | None] = None
 
     def __init__(self, variables: tuple[Variable, ...], body: TermBase,
                  offset: int | None = None):
         assert_isinstance(body, TermBase)
+        self.scan_constants(body)
         variables = tuple(variables)
         if body.stack or list(variables) != body.freevars or offset:
             raise ValueError(messages.NOT_THE_VARIABLE.format(
@@ -3108,8 +3118,7 @@ class Kappa(TermBase):
                       ) -> Callable[[Callable], Kappa]:
         """
         The kappa of a Python function from a variable for each wire of
-        ``dom``, named after its parameters, to the body, at the level of
-        the body when it is higher, see :meth:`TermBase.highest`.
+        ``dom``, named after its parameters, to the body.
 
         Parameters:
             dom : The types of the variables.
@@ -3130,34 +3139,9 @@ class Kappa(TermBase):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")
             variables = tuple(map(cls.Variable, names, wires))
-            body = function(*variables)
-            level = cls.highest(cls, body.Kappa)
-            try:
-                return level(variables, body, offset)
-            except ValueError:
-                for higher in level.levels(body):
-                    with suppress(ValueError):
-                        return higher(variables, body, offset)
-                raise
+            return cls(variables, function(*variables), offset)
 
         return decorator
-
-    @classmethod
-    def levels(cls, body: TermBase) -> Iterator[type[Kappa]]:
-        """
-        The levels :attr:`above` this one where a body evaluates, lowest
-        first: those of a category that has the boxes of its constants. A
-        kappa that this level refuses is of the lowest that accepts it,
-        e.g. only a category with discards binds a variable its body does
-        not use. Each level names the one above it itself, a kappa built
-        for a level that adds no way to bind a variable inherits none.
-        """
-        level = vars(cls).get("above")
-        while level is not None and all(
-                issubclass(constant.box.ar, level.functor.cod)
-                for constant in body.constants):
-            yield level
-            level = vars(level).get("above")
 
 
 type Term = Variable | Constant | Application | Kappa
@@ -3225,6 +3209,7 @@ def kappa_calculus(diagram: type) -> type:
         f"A term of the kappa calculus of :mod:`~{module}`."))
     base.strategy = classmethod(TermBase.strategy.__func__)
     base.arrow, diagram.TermBase = diagram, base
+    diagram.ob.TermBase = base
     return base
 
 
@@ -3245,5 +3230,5 @@ class AlphaEquation(AbstractEquation):
         return term.alpha_eq(*others)
 
 
-Arrow.TermBase = TermBase
+Arrow.TermBase = Ob.TermBase = TermBase
 TermBase.Equation = AlphaEquation

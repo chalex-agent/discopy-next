@@ -19,6 +19,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
     Sum
@@ -54,9 +56,35 @@ from __future__ import annotations
 from discopy import monoidal, cmap, hypergraph, messages
 from discopy.abc import SpacialCategory
 from discopy.cat import factory, kappa_calculus
-# pylint: disable-next=unused-import
-from discopy.monoidal import Ty  # noqa: F401
 from discopy.utils import export
+
+
+@factory
+class Ty(monoidal.Ty):
+    """
+    A spacial type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(monoidal.Nat, Ty):
+    """
+    A natural number ``n`` seen as a spacial type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
 
 
 @factory
@@ -69,6 +97,7 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
+    ob = Ty
     scalar_sliding = SpacialCategory.scalar_sliding.failing(
         messages.FREE_SCALAR)
 

@@ -22,6 +22,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -90,7 +92,7 @@ from discopy.pivotal import Wire
 
 
 @factory
-class Ty(pivotal.Ty, traced.Ty):
+class Ty(ribbon.Ty, traced.Ty):
     """
     A compact type is a pivotal type and a symmetric closed feedback type,
     as a compact diagram is a pivotal diagram and a traced one.
@@ -106,6 +108,20 @@ class Ty(pivotal.Ty, traced.Ty):
     __call__ = pivotal.Ty.__call__
 
 
+@factory
+class Nat(ribbon.Nat, feedback.symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a compact type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
+
+
 class Layer(feedback.symmetric.Layer, pivotal.Layer):
     """ A compact layer with permutation plumbing and rigid rotation. """
 
@@ -119,8 +135,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
 
     Parameters:
         inside(Layer) : The layers of the diagram.
-        dom (pivotal.Ty) : The domain of the diagram, i.e. its input.
-        cod (pivotal.Ty) : The codomain of the diagram, i.e. its output.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     # A hypergraph is faithful from symmetric categories on.
     snake_equations = CompactCategory.snake_equations
@@ -153,6 +169,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
 
 for name in ("Braid", "Twist", "TermBase", "dagger_monoidality"):
     setattr(Diagram, name, vars(symmetric.Diagram)[name])
+Ty.TermBase = Diagram.TermBase
 
 
 @Diagram.extend
@@ -161,7 +178,7 @@ class Permutation(traced.Permutation, Diagram.Box):
     A compact permutation is a symmetric permutation in a compact category.
 
     Parameters:
-        dom (pivotal.Ty) : The domain, i.e. the wires to permute.
+        dom (Ty) : The domain, i.e. the wires to permute.
         perm : The permutation as a :class:`finset.Permutation` or a list.
     """
     def rotate(self, left=False):
@@ -178,8 +195,8 @@ class Functor(traced.Functor, ribbon.Functor):
     A compact functor is both a symmetric functor and a ribbon functor.
 
     Parameters:
-        ob_map (Mapping[pivotal.Ty, pivotal.Ty]) :
-            Map from atomic :class:`pivotal.Ty` to :code:`cod.ob`.
+        ob_map (Mapping[Ty, Ty]) :
+            Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """

@@ -11,6 +11,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
     Braid
@@ -62,7 +64,7 @@ from discopy import config, monoidal, braided, cmap, hypergraph, messages
 from discopy.abc import BalancedCategory
 from discopy.cat import factory, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Colour, Ty)
+    Colour)
 from discopy.utils import export, factory_name, assert_isatomic
 
 
@@ -136,6 +138,34 @@ def double_rail(
 
 
 @factory
+class Ty(braided.Ty):
+    """
+    A balanced type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(braided.Nat, Ty):
+    """
+    A natural number ``n`` seen as a balanced type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.Nat = Nat
+
+
+@factory
 class Diagram(braided.Diagram, BalancedCategory):
     """
     A balanced diagram is a braided diagram with :class:`Twist`, see
@@ -148,6 +178,8 @@ class Diagram(braided.Diagram, BalancedCategory):
     """
     twist_naturality = BalancedCategory.twist_naturality.failing(
         messages.FREE_TWIST)
+
+    ob = Ty
 
     @classmethod
     def twist(cls, dom: monoidal.Ty) -> Diagram:

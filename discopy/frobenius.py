@@ -84,7 +84,7 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    monoidal, rigid, markov, comarkov, compact, pivotal, cmap,
+    monoidal, markov, comarkov, compact, pivotal, feedback, cmap,
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
@@ -137,7 +137,7 @@ class Wire(pivotal.Wire):
 
 
 @factory
-class Ty(compact.Ty, traced.Ty):
+class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
     A frobenius type is a compact type with frobenius objects inside, and a
     closed Markov feedback type, as a frobenius diagram is a compact diagram
@@ -155,7 +155,7 @@ class Ty(compact.Ty, traced.Ty):
 
 
 @factory
-class Nat(rigid.Nat, Ty):
+class Nat(compact.Nat, feedback.markov.Nat, comarkov.Nat, Ty):
     """
     A ``Nat`` is a natural number ``n`` seen as a frobenius type with
     unnamed objects.
@@ -167,6 +167,9 @@ class Nat(rigid.Nat, Ty):
     """
 
     l = r = property(lambda self: self)
+
+
+Ty.Nat = Nat
 
 
 @factory
@@ -1017,7 +1020,7 @@ def coherence(cls: type, factory: Callable
 CMap = cmap.CMap[Diagram]
 
 Diagram.map_agreement = vars(markov.Diagram)["map_agreement"]
-Diagram.TermBase = markov.Diagram.TermBase
+Diagram.TermBase = Ty.TermBase = markov.Diagram.TermBase
 # Frobenius diagrams make no generators of their own for the plumbing their
 # spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
 Diagram.Cospan = Cospan
