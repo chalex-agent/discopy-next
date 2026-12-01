@@ -33,6 +33,8 @@ on 2026-12-01:
 > yes let's add the variable names and also draw them as wire labels eg 'x: X' for a variable x
 > of type X
 
+> also location should show on the wire label eg x: X @ loc
+
 and earlier the same day, for the terms of `frobenius`: "let's keep as much sugar as possible and
 only desugar explicitly". The ruling of 2026-11-20 stands: there is no `kappa` method, a type
 applied to a Python function is the abstraction.
@@ -60,7 +62,8 @@ applied to a Python function is the abstraction.
   not a `Colour`, which sits between wires: `eval` keeps the names, `to_term` reads them back,
   so that `t.eval().to_term() == t` on the nose, and a drawing labels such a wire `x: X`. Alpha
   equivalence is renaming wires. The location of a relational machine term,
-  [#839](https://github.com/rel-int/discopy-next/issues/839), is data on the wire of the same kind.
+  [#839](https://github.com/rel-int/discopy-next/issues/839), is data on the wire of the same kind,
+  drawn after the type: `x: X @ loc`, and `x: X` on the default location.
 - `Application(func, args)` is the one node for applying a term, a box applied to values
   included, and a sugar such as `Kappa` or `Let` stays a node until `desugar()` compiles it.
 - The law that relates the two compositions is a law of evaluation: `(t >> u).eval()` is
