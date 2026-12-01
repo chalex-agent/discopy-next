@@ -198,6 +198,17 @@ Dims(Dim(2)).
         self.distance, self.name = distance, equation.name
 
     def extra_repr(self) -> str:
+        """
+        The name of the law, which :class:`torch.nn.Module` shows in its
+        representation, nothing when it is ``None``.
+
+        >>> from discopy.neural.network import Dims
+        >>> f = Network.id(Dims(2))
+        >>> Law(cat.Equation(f, f, name="e")).extra_repr()
+        "name='e'"
+        >>> Law(cat.Equation(f, f)).extra_repr()
+        ''
+        """
         return "" if self.name is None else f"name={self.name!r}"
 
     def forward(self, *tensors: torch.Tensor) -> torch.Tensor:
