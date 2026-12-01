@@ -48,7 +48,7 @@ Summary
     Rule
     Factory
     Generator
-    Legacy
+    Deprecated
     AxiomFailure
     Constructor
     Tensor
@@ -94,7 +94,7 @@ import textwrap
 import pickle
 import sys
 import types
-from abc import ABC, abstractmethod
+from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
@@ -1222,34 +1222,62 @@ def legacy_name(name: str) -> str:
         for i, c in enumerate(name)) + "_factory"
 
 
-class Legacy:
+def modern_name(legacy: str) -> str | None:
     """
-    The ``*_factory`` attribute of a :class:`Factory` as it was named before,
-    read with a :class:`DeprecationWarning`, see :func:`legacy_name`.
+    The name that replaced a ``*_factory`` attribute, the inverse of
+    :func:`legacy_name`, or :obj:`None` for any other name.
 
-    Parameters:
-        name : The name of the factory it reads.
+    >>> assert modern_name("dual_rail_factory") == "DualRail"
+    >>> assert modern_name("swap") is None
+    """
+    if not legacy.endswith("_factory") or legacy.startswith("_"):
+        return None
+    return "".join(map(str.capitalize, legacy.split("_")[:-1]))
+
+
+class Deprecated(ABCMeta):
+    """
+    The metaclass of :class:`Testable`, which reads a ``*_factory`` attribute
+    as the name that replaced it, see :func:`modern_name`, and assigns it in
+    or after the body of a class, with a :class:`DeprecationWarning`. An
+    assignment to that of a :class:`Factory` is read by the factory, see
+    :meth:`Factory.resolve`; any other, e.g. ``equation_factory``, assigns
+    the name that replaced it.
 
     Example
     -------
     >>> import warnings
-    >>> from discopy import symmetric
-    >>> assert isinstance(vars(symmetric.Diagram)["swap_factory"], Legacy)
+    >>> from discopy import monoidal, symmetric
     >>> with warnings.catch_warnings(record=True) as caught:
     ...     warnings.simplefilter("always")
     ...     assert symmetric.Diagram.swap_factory is symmetric.Swap
-    >>> assert caught[0].category is DeprecationWarning
+    ...     equation = monoidal.Diagram.equation_factory
+    >>> assert equation == monoidal.Diagram.Equation
+    >>> assert {w.category for w in caught} == {DeprecationWarning}
     """
-    def __init__(self, name: str):
-        self.name = name
+    def __getattr__(cls, name: str):
+        modern = modern_name(name)
+        if modern is None or not hasattr(cls, modern):
+            raise AttributeError(
+                f"type object {cls.__name__!r} has no attribute {name!r}")
+        cls.deprecate(name)
+        return getattr(cls, modern)
 
-    def __get__(self, instance, owner: type):
+    def __setattr__(cls, name: str, value):
+        modern = modern_name(name)
+        if modern is not None and modern not in factories(cls)\
+                and hasattr(cls, modern):
+            cls.deprecate(name)
+            name = modern
+        super().__setattr__(name, value)
+
+    def deprecate(cls, name: str):
+        """ Warn that the ``*_factory`` attribute ``name`` is deprecated. """
         import warnings
         warnings.warn(
-            f"{factory_name(owner)}.{legacy_name(self.name)} is deprecated, "
-            f"use {factory_name(owner)}.{self.name} instead.",
-            DeprecationWarning, stacklevel=2)
-        return getattr(owner, self.name)
+            f"{factory_name(cls)}.{name} is deprecated, "
+            f"use {factory_name(cls)}.{modern_name(name)} instead.",
+            DeprecationWarning, stacklevel=3)
 
 
 @dataclass(repr=False)
@@ -1273,7 +1301,7 @@ class Factory[**P, T](Declaration[P, T]):
     ``tensor.Diagram[complex]``, subscripts the factory of its origin.
 
     Code written before factories read and assigned their ``*_factory``, see
-    :func:`legacy_name`: reading one is deprecated, and a level assigning
+    :class:`Deprecated`: reading one is deprecated, and a level assigning
     one gets it as its factory, with a :class:`DeprecationWarning`.
 
     Example
@@ -1290,8 +1318,6 @@ class Factory[**P, T](Declaration[P, T]):
 
     def __set_name__(self, owner: type, name: str):
         self.category, self.name = owner, name
-        if legacy_name(name) not in vars(owner):
-            setattr(owner, legacy_name(name), Legacy(name))
 
     def bind(self, category: type) -> Self:
         return self
@@ -1316,7 +1342,7 @@ class Factory[**P, T](Declaration[P, T]):
         legacy = legacy_name(self.name)
         for klass in level.__mro__:
             value = vars(klass).get(legacy)
-            if value is not None and not isinstance(value, Legacy):
+            if value is not None:
                 import warnings
                 warnings.warn(
                     f"{factory_name(klass)}.{legacy} is deprecated, "
@@ -1479,7 +1505,8 @@ def rule[**P, T](
     return Rule(function)
 
 
-class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
+# B024: strategy is optional, see the docstring
+class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
     """
     A testable class states axioms, which its subclasses inherit along with
     the structure they axiomatise, and says how to generate the terms those
@@ -1530,8 +1557,16 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         >>> assert "ob" not in vars(rigid.Diagram)
         >>> assert rigid.Diagram.ob is rigid.Ty
         >>> assert issubclass(pivotal.Diagram.ob, rigid.Ty)
+
+        A ``*_factory`` defined in the body, e.g. an ``equation_factory``
+        written before :meth:`~discopy.abc.Category.Equation`, defines the
+        name that replaced it, see :class:`Deprecated`.
         """
         super().__init_subclass__(**kwargs)
+        for name in [name for name in vars(cls) if modern_name(name)]:
+            value = vars(cls)[name]
+            type.__delattr__(cls, name)
+            setattr(cls, name, value)
         for name, factory in factories(cls).items():
             value = vars(cls).get(name)
             if isinstance(value, type) and factory.category is not cls\

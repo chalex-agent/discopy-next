@@ -469,3 +469,30 @@ def test_legacy_factory():
     with warns(DeprecationWarning, match="assign .*Recipe.Box instead"):
         assert Recipe.Box is Step
     assert issubclass(Recipe.Swap, Step)
+
+
+def test_legacy_method():
+    """
+    A ``*_factory`` that a method or a plain attribute replaced, rather than
+    a factory, reads it, and defining one in a body overrides it.
+    """
+    from discopy import hypergraph, monoidal
+    from discopy.tensor import Tensor
+    with warns(DeprecationWarning, match="use monoidal.Diagram.Equation"):
+        assert monoidal.Diagram.equation_factory == monoidal.Diagram.Equation
+    with warns(DeprecationWarning):
+        assert Tensor.cup_factory == Tensor.Cup
+    with warns(DeprecationWarning):
+        assert hypergraph.Hypergraph.cap_factory == hypergraph.Hypergraph.Cap
+
+    class Quotient(monoidal.Equation):
+        pass
+
+    with warns(DeprecationWarning, match="equation_factory"):
+        class Diagram(monoidal.Diagram):
+            @classmethod
+            def equation_factory(cls, *terms):
+                return Quotient(*terms)
+    assert isinstance(Diagram.Equation(Diagram.id(), Diagram.id()), Quotient)
+    with raises(AttributeError):
+        monoidal.Diagram.no_such_factory
