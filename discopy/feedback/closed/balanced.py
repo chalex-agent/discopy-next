@@ -59,7 +59,7 @@ from discopy.feedback import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
 from discopy.feedback.closed.monoidal import (  # noqa: F401
-    Wire, Equation)
+    Wire, Exp, Equation)
 from discopy.utils import export
 
 
