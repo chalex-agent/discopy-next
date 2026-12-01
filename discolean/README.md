@@ -177,8 +177,8 @@ rule gives a diagram whose map is the host's with the image replaced
   line sweeps, rests on the faces of the planar map and is not proved, so
   neither is that every pushout complement is found.
 - `CMap.homomorphisms` and `CMap.hole` are not modelled: the kept boxes and
-  the wires of the hole are hypotheses, and that the host's boxes are the
-  kept ones and the image is one of `match_sound`.
+  the wires of the hole are hypotheses; `match_sound` and `rewrite_sound`
+  also assume that the boxes of the host are the kept ones and the image.
 - One box per layer, no colours, as in the premonoidal model, and no
   scalars apart from boxes: loops and spacial components are not modelled.
 - There is no differential test against the Python.

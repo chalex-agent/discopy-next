@@ -81,15 +81,17 @@ theorem match_sound {place : List Nat → List Nat → List Nat → Option Nat}
     (h : complement place dom kept hole cod = some order)
     (hm : context τ kept hole dom order = some m)
     (hhost : host.Perm (kept ++ image))
-    {left : Diagram S} (hl : Runs τ hole.1 left.layers image hole.2) :
+    {left : Diagram S} (hl : Diagram.Runs τ left hole.1 image hole.2) :
     ∃ vs : List (Vertex S), Runs τ dom (m.substitute left) vs cod ∧ vs.Perm host := by
-  obtain ⟨vs, hr, hp, _⟩ := substitute_sound typed h hm hl
+  obtain ⟨vs, hr, hp, _⟩ := substitute_sound typed h hm hl.2
   exact ⟨vs, hr, hp.trans hhost.symm⟩
 
-/-- `rewrite_sound`, the double pushout of `CMap.rewrite`: putting the right
+/-- `rewrite_sound`, the double pushout of `CMap.rewrite`: when the vertices of
+the host are the kept ones and the image of the left side, putting the right
 side of a rule into the match gives a diagram from the domain of the host to
 its codomain, whose layers compose, and whose map is the host's with the
-image of the left side replaced by the vertices of the right side.
+image replaced by the vertices of the right side: adding the image back to
+it gives the host and the right side.
 Rules out: a substitution that whiskers the right side with the wires beside
 the hole swapped, or that drops the boxes below the hole. -/
 theorem rewrite_sound {place : List Nat → List Nat → List Nat → Option Nat}
@@ -98,11 +100,17 @@ theorem rewrite_sound {place : List Nat → List Nat → List Nat → Option Nat
     (typed : ∀ v ∈ kept, Typed τ v)
     (h : complement place dom kept hole cod = some order)
     (hm : context τ kept hole dom order = some m)
-    {right : Diagram S} {rs : List (Vertex S)} (hr : Runs τ hole.1 right.layers rs hole.2) :
-    ∃ vs : List (Vertex S), Runs τ dom (m.substitute right) vs cod ∧ vs.Perm (kept ++ rs)
+    {host image : List (Vertex S)} (hhost : host.Perm (kept ++ image))
+    {right : Diagram S} {rs : List (Vertex S)} (hr : Diagram.Runs τ right hole.1 rs hole.2) :
+    ∃ vs : List (Vertex S), Runs τ dom (m.substitute right) vs cod
+      ∧ (vs ++ image).Perm (host ++ rs)
       ∧ Composable (dom.map τ) (m.substitute right)
-      ∧ codFrom (dom.map τ) (m.substitute right) = cod.map τ :=
-  substitute_sound typed h hm hr
+      ∧ codFrom (dom.map τ) (m.substitute right) = cod.map τ := by
+  obtain ⟨vs, hrun, hp, hc⟩ := substitute_sound typed h hm hr.2
+  refine ⟨vs, hrun, ?_, hc⟩
+  have swap : (kept ++ rs ++ image).Perm (kept ++ image ++ rs) := by
+    simpa [List.append_assoc] using List.perm_append_comm.append_left kept
+  exact (hp.append_right image).trans (swap.trans (hhost.symm.append_right rs))
 
 /-- `runs_rename`: a run is kept by renaming its wires, as long as their types
 are, so that the theorems hold of any naming of the wires, the ports
