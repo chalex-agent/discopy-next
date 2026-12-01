@@ -178,8 +178,10 @@ def test_law_learns_an_inverse():
         ob_map={A: x, B: x},
         ar_map={G: Box('G', x, x, module=g), F: Box('F', x, x, module=f)},
         cod=Network)
-    laws = [Law(cat.Equation(G >> F, cat.Id(A)), H),
-            Law(cat.Equation(F >> G, cat.Id(B)), H)]
+    laws = [Law(cat.Equation(G >> F, cat.Id(A), name="cycle_A"), H),
+            Law(cat.Equation(F >> G, cat.Id(B), name="cycle_B"), H)]
+    assert [law.extra_repr() for law in laws]\
+        == ["name='cycle_A'", "name='cycle_B'"]
     optimizer = torch.optim.Adam([*g.parameters(), *f.parameters()], 1e-2)
     for _ in range(2000):
         optimizer.zero_grad()
