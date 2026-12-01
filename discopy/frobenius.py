@@ -358,7 +358,7 @@ class Diagram(
             ob_map=lambda x: x, ar_map=lambda f:
                 f.unfuse() if isinstance(f, Spider)
                 else f.to_spiders().unfuse() if isinstance(f, Cospan) else f,
-            dom=compact.Diagram, cod=self.ar)
+            dom=self.ar, cod=self.ar)
         return F(self)
 
 
