@@ -43,6 +43,8 @@ Summary
     sample
     samples
     decode
+    drawable
+    form
     equal
     coarse
     coarsen
@@ -53,6 +55,13 @@ Summary
     read
     decode_least
     crop
+
+.. autosummary::
+    :template: class.rst
+    :nosignatures:
+    :toctree:
+
+    Sample
 """
 
 from __future__ import annotations
@@ -66,13 +75,14 @@ import shutil
 import subprocess
 from contextlib import contextmanager, nullcontext
 from io import BytesIO
-from math import lcm
+from dataclasses import dataclass
+from math import ceil, lcm
 
 import networkx as nx
 import numpy as np
 
 from discopy.drawing.backend import Backend, Matplotlib
-from discopy.testable import GENERATORS
+from discopy.testable import GENERATORS, Equation, Testable, axiom
 from discopy.utils import AxiomError, Node
 
 #: The modules a picture is read in, from the fewest generators to the most.
@@ -261,8 +271,6 @@ def diagrams(module: str, seed=0, max_boxes=6, batch=100) -> Iterator:
     from hypothesis import HealthCheck, Phase, given, settings
     from hypothesis import seed as hypothesis_seed
     cls, rng = load(module).Diagram, np.random.default_rng(seed)
-    allowed = (load(module).Box, ) + tuple(
-        type(box) for box in structural_boxes(module))
     for round_ in range(1 << 30):
         found = []
 
@@ -279,15 +287,31 @@ def diagrams(module: str, seed=0, max_boxes=6, batch=100) -> Iterator:
                 diagram = elementary(found[i])
             except NotImplementedError:
                 continue
-            if len(diagram.boxes) <= max_boxes and all(
-                    type(box) in allowed for box in diagram.boxes)\
-                    and not any(kind(box) == "spider" and not (
-                        box.dom or box.cod) for box in diagram.boxes)\
-                    and all(str(x[i:i + 1]) in TYPES for x in [
-                        diagram.dom, diagram.cod] + [
-                        y for box in diagram.boxes for y in (box.dom, box.cod)]
-                        for i in range(len(x))):
+            if drawable(diagram, module, max_boxes):
                 yield diagram
+
+
+def drawable(diagram, module: str, max_boxes=6) -> bool:
+    """
+    Whether a picture can show an elementary diagram of a module: at most
+    ``max_boxes`` boxes, each a box or a structural generator of the
+    module, no spider with no legs, every wire typed in :data:`TYPES`.
+
+    >>> from discopy.symmetric import Ty, Box, Swap
+    >>> x, y = Ty('a'), Ty('y')
+    >>> assert drawable(Box('f', x, x @ x) >> Swap(x, x), "symmetric")
+    >>> assert not drawable(Box('f', y, y), "symmetric")
+    >>> assert not drawable(Swap(x, x), "monoidal")
+    """
+    allowed = (load(module).Box, ) + tuple(
+        type(box) for box in structural_boxes(module))
+    types = [diagram.dom, diagram.cod] + [
+        x for box in diagram.boxes for x in (box.dom, box.cod)]
+    return len(diagram.boxes) <= max_boxes\
+        and all(type(box) in allowed for box in diagram.boxes)\
+        and not any(kind(box) == "spider" and not (box.dom or box.cod)
+                    for box in diagram.boxes)\
+        and all(str(x[i:i + 1]) in TYPES for x in types for i in range(len(x)))
 
 
 def structural_boxes(module: str) -> list:
@@ -1002,12 +1026,75 @@ def equal(diagram, other, module: str) -> bool:
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> assert equal(f @ g >> Swap(x, x), Swap(x, x) >> g @ f, "symmetric")
     """
+    return form(diagram, module) == form(other, module)
+
+
+def form(diagram, module: str):
+    """
+    The normal form of a diagram up to the axioms of its module, see
+    :func:`equal`: its normal form for a monoidal diagram with no scalar,
+    its hypergraph otherwise.
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> x = Ty('x')
+    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> assert form(f @ g, "monoidal") == form(f @ x >> x @ g, "monoidal")
+    """
     if module == "monoidal":
         try:
-            return diagram.normal_form() == other.normal_form()
+            return diagram.normal_form()
         except NotImplementedError:
             pass  # A closed component is a scalar, which commutes.
-    return diagram.to_hypergraph() == other.to_hypergraph()
+    return diagram.to_hypergraph()
+
+
+@dataclass(frozen=True)
+class Sample(Testable):
+    """
+    A diagram of a module that a picture can show, see :func:`drawable`,
+    with the law that reading its picture gives it back: :func:`decode`
+    is a section of :func:`render`, up to the axioms of the module.
+
+    Parameters:
+        module : One of :data:`MODULES`.
+        diagram : An elementary diagram of that module.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Ty, Box, Swap
+    >>> x = Ty('a')
+    >>> sample = Sample("symmetric", Box('f', x, x @ x) >> Swap(x, x))
+    >>> assert Sample.section(sample)
+    """
+    module: str
+    diagram: object
+
+    @classmethod
+    def strategy(cls, **params):
+        """
+        A module, an elementary diagram its strategy draws that a picture
+        can show, and its boxes renamed and drawn as :func:`dress` does.
+        """
+        from hypothesis import strategies as st
+
+        def of(module):
+            return load(module).Diagram.strategy(**params).map(
+                elementary).filter(lambda d: drawable(d, module)).flatmap(
+                lambda d: st.integers(0, 2 ** 32 - 1).map(
+                    lambda seed: cls(module, dress(
+                        d, np.random.default_rng(seed)))))
+        return st.sampled_from(MODULES).flatmap(of)
+
+    @axiom
+    def section(cls, sample: Sample) -> Equation:
+        """ Reading the picture of a diagram gives it back, up to the
+        axioms of its module, the picture large enough to show it. """
+        drawing, scale = sample.diagram.to_drawing(), 24
+        size = ceil(scale * (max(drawing.width, drawing.height) + 2))
+        read = decode(render(sample.diagram, size, mask=True, scale=scale),
+                      sample.module)
+        return Equation(read, sample.diagram).modulo(
+            lambda diagram: form(diagram, sample.module))
 
 
 SHIFTS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
