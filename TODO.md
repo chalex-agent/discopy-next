@@ -15,3 +15,4 @@ Terms and diagrams as separate hierarchies at every level: no term is a `Box`, `
 - [ ] Update `lambek` (categorial, abstract, proof nets), `kleisli.token` and the notebooks that use `Abstraction` or a term as a box
 - [ ] Laws in the property matrix: `eval` is a functor on closed terms; the `Lambda` and the `Kappa` of a term are equal up to currying
 - [ ] Changelog fragment and an ADR: terms are not boxes
+- [ ] Below `closed`, refuse a kappa of no variables over a body with a stack, e.g. `Ty()(lambda: x(lambda a: h(a)))`: from `closed` up the same term is the `Lambda` of its body (toumix, 12-01); `test/monoidal.py::test_kappa_errors` asserts it is accepted today
