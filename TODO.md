@@ -11,5 +11,5 @@
 > > ah yes lists of objects is fine actually forget what i say no deprecation
 
 - [x] STYLE.md: case, naming of functors, categories and transformations, tensor-built types, British spelling, double quotes, numpydoc
-- [ ] CONTRIBUTING.md and README.md follow it, README baselines regenerated
+- [x] CONTRIBUTING.md and README.md follow it, README baselines regenerated
 - [ ] the rest, split by module: one pull request each, listed on this one
