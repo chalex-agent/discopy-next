@@ -871,6 +871,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         """ None, a tensor diagram drawing no arrays. """
         return ()
 
+    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
     sum_factory: ClassVar[type["Sum"]]
     swap_factory: ClassVar[type["Swap"]]
     permutation_factory: ClassVar[type["Permutation"]]
@@ -1088,8 +1089,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         return result
 
     # A tensor box carries an array, which the strategy of a free category
-    # does not draw: tensor diagrams, circuits and ZX diagrams stay out of
-    # the matrix.
+    # does not draw: tensor diagrams stay out of the matrix, while circuits
+    # and ZX diagrams draw their own boxes.
     strategy = no_strategy
 
 

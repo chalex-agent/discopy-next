@@ -38,10 +38,13 @@ Summary
     DaggerMonoidalCategory
     SpacialCategory
     PRO
+    DelayCategory
     FeedbackCategory
+    DataflowCategory
+    DaggerDataflowCategory
     TracedCategory
     ResiduatedMonoid
-    BiclosedCategory
+    ClosedMonoidalCategory
     ComonadCategory
     LinearCategory
     Pregroup
@@ -53,7 +56,7 @@ Summary
     PROP
     MarkovCategory
     ComarkovCategory
-    ClosedCategory
+    ClosedSymmetricCategory
     ClosedMarkovCategory
     BalancedCategory
     BalancedTracedCategory
@@ -61,6 +64,15 @@ Summary
     GoISituation
     CompactCategory
     HypergraphCategory
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        monoidality
 """
 
 from __future__ import annotations
@@ -76,8 +88,9 @@ from typing import TYPE_CHECKING, ClassVar, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Hom, L, Obj, Objs, Over, Perm, R,
-    Reflexive, Repeat, Tensor, Testable, Under, Unit, Var, axiom, rule)
+    Atom, Bang, Delay, Equation, Head, Hom, L, Obj, Objs, Over, Perm, R,
+    Reflexive, Repeat, Tail, Tensor, Testable, Under, Unit, Var, axiom,
+    rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -663,17 +676,11 @@ class PRO[C1: PRO](MonoidalCategory[Nat, C1]):
     """
 
 
-class FeedbackCategory[
-        C0: ColouredMonoid, C1: FeedbackCategory](MonoidalCategory[C0, C1]):
+class DelayCategory[C0, C1: DelayCategory](Category[C0, C1]):
     """
-    A feedback category is a :class:`MonoidalCategory` with a monoidal
-    endofunctor :meth:`delay` and an operator :meth:`feedback` from
-    morphisms ``x @ m.delay() -> y @ m`` to morphisms ``x -> y``, see
-    :cite:t:`KatisEtAl02` and :cite:t:`DiLavoreEtAl22`.
-
-    The laws of feedback are stated once here: vanishing, joining, strength,
-    tightening and sliding. A :class:`TracedCategory` is a feedback category
-    whose delay is the identity.
+    A delay category is a :class:`Category` with an endofunctor
+    :meth:`delay`, the part of a :class:`FeedbackCategory` that needs no
+    tensor. :mod:`~discopy.feedback.cat` is the free one.
     """
     def delay(self, n_steps: int = 1) -> C1:
         """
@@ -685,6 +692,65 @@ class FeedbackCategory[
         del n_steps
         return self  # ty: ignore[invalid-return-type]
 
+    @classmethod
+    def wait(cls, dom: C0) -> C1:
+        """
+        The component at ``dom`` of the wait, the natural transformation from
+        the identity to the :meth:`delay`, the identity by default as the
+        delay is: a category that delays overrides both.
+
+        Parameters:
+            dom : The object to wait on.
+        """
+        return cls.id(dom)
+
+    @axiom
+    def wait_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Delay[C1, B]]]:
+        """ The wait is natural: a morphism slides through it. """
+        return cls.equation_factory(
+            f.then(cls.wait(f.cod)), cls.wait(f.dom).then(f.delay()))
+
+    @rule
+    def waiting[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Hom[C1, X, Delay[C1, X]]:
+        """ The wait on an object, from it to its delay. """
+        return cls.wait(x)
+
+    @axiom
+    def delay_unit[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ Delaying by no time step is the identity. """
+        return cls.equation_factory(f.delay(0), f)
+
+    @axiom
+    def delay_composition[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[
+            C1, Delay[C1, Delay[C1, A]], Delay[C1, Delay[C1, B]]]]:
+        """ Delaying twice is delaying by two time steps. """
+        return cls.equation_factory(f.delay().delay(), f.delay(2))
+
+    @rule
+    def delaying[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Delay[C1, A], Delay[C1, B]]:
+        """ The delay of a morphism by one time step. """
+        return f.delay()
+
+
+class FeedbackCategory[
+        C0: ColouredMonoid, C1: FeedbackCategory](
+            DelayCategory[C0, C1], MonoidalCategory[C0, C1]):
+    """
+    A feedback category is a :class:`MonoidalCategory` and a
+    :class:`DelayCategory` whose delay is monoidal, with an operator
+    :meth:`feedback` from morphisms ``x @ m.delay() -> y @ m`` to morphisms
+    ``x -> y``, see :cite:t:`KatisEtAl02` and :cite:t:`DiLavoreEtAl22`.
+
+    The laws of feedback are stated once here: vanishing, joining, strength,
+    tightening and sliding. A :class:`TracedCategory` is a feedback category
+    whose delay is the identity.
+    """
     @abstractmethod
     def feedback(
             self, n: int | None = None, left: bool = False, *,
@@ -706,20 +772,6 @@ class FeedbackCategory[
             cod : The codomain of the feedback.
             mem : The memory to feed back.
         """
-
-    @axiom
-    def delay_unit[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
-        """ Delaying by no time step is the identity. """
-        return cls.equation_factory(f.delay(0), f)
-
-    @axiom
-    def delay_composition[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]
-    ) -> Equation[Hom[
-            C1, Delay[C1, Delay[C1, A]], Delay[C1, Delay[C1, B]]]]:
-        """ Delaying twice is delaying by two time steps. """
-        return cls.equation_factory(f.delay().delay(), f.delay(2))
 
     @axiom
     def vanishing[A: Obj[C0], B: Obj[C0]](
@@ -776,12 +828,6 @@ class FeedbackCategory[
         return cls.equation_factory(
             (f >> y @ k).feedback(dom=x, cod=y, mem=k.cod),
             (x @ k.delay() >> f).feedback(dom=x, cod=y, mem=k.dom))
-
-    @rule
-    def delaying[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Hom[C1, Delay[C1, A], Delay[C1, B]]:
-        """ The delay of a morphism by one time step. """
-        return f.delay()
 
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
@@ -897,6 +943,172 @@ class FeedbackCategory[
             return result
         method.__signature__ = signature(method, follow_wrapped=False)
         return method
+
+
+def monoidality(functor: Callable, category, x, y, unit, f, g, h) -> tuple:
+    """
+    The two sides of the laws of a monoidal endofunctor of a category, given
+    on objects and morphisms alike, e.g. ``lambda t: t.head``: it preserves
+    the tensor and the unit of objects, then the identity, the composition
+    and the tensor of morphisms.
+
+    Parameters:
+        functor : The endofunctor, on objects and morphisms.
+        category : The category it is an endofunctor of.
+        x, y : Two objects.
+        unit : The unit object.
+        f, g, h : Three morphisms, ``f`` and ``g`` composable.
+    """
+    return ((functor(x @ y), functor(unit), functor(category.id(x)),
+             functor(f >> g), functor(f @ h)),
+            (functor(x) @ functor(y), unit, category.id(functor(x)),
+             functor(f) >> functor(g), functor(f) @ functor(h)))
+
+
+class DataflowCategory[
+        C0: ColouredMonoid, C1: DataflowCategory](FeedbackCategory[C0, C1]):
+    """
+    A dataflow category is a :class:`FeedbackCategory` with two monoidal
+    endofunctors :attr:`head` and :attr:`tail`, on its objects and its
+    morphisms, and a natural isomorphism :meth:`followed_by` from
+    ``x.head @ x.tail.delay()`` to ``x``, see :cite:t:`DiLavoreEtAl22`: a
+    morphism is a process on streams, its head the first step and its tail
+    the steps after it, which the followed-by, the ``fby`` of Lucid, puts
+    back together.
+
+    Writing ``H``, ``T`` and ``D`` for the head, the tail and the delay, and
+    ``1`` for the constant functor to the unit, its laws are that ``H`` and
+    ``T`` are monoidal, the functor equations ``H∘H = H``, ``T∘H = 1``,
+    ``H∘D = 1`` and ``T∘D = Id``, each checked on an object and a morphism
+    at once, and that the followed-by is natural and the identity on a
+    delay. :mod:`~discopy.dataflow` is the free one, up to the functor into
+    :class:`~discopy.stream.Stream`.
+    """
+    @property
+    @abstractmethod
+    def head(self) -> C1:
+        """ The head of a morphism, to be instantiated. """
+
+    @property
+    @abstractmethod
+    def tail(self) -> C1:
+        """ The tail of a morphism, to be instantiated. """
+
+    @classmethod
+    @abstractmethod
+    def followed_by(cls, dom: C0) -> C1:
+        """
+        The isomorphism from ``dom.head @ dom.tail.delay()`` to ``dom``, to
+        be instantiated.
+
+        Parameters:
+            dom : The object it is the followed-by of.
+        """
+
+    @axiom
+    def head_monoidality[
+            X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0],
+            U: Obj[C0], V: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], unit: Var[C0, Unit[C0]],
+            f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
+    ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
+        """ The head is a monoidal endofunctor. """
+        return cls.equation_factory(*monoidality(
+            lambda term: term.head, cls, x, y, unit, f, g, h))
+
+    @axiom
+    def tail_monoidality[
+            X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0],
+            U: Obj[C0], V: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], unit: Var[C0, Unit[C0]],
+            f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
+    ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
+        """ The tail is a monoidal endofunctor. """
+        return cls.equation_factory(*monoidality(
+            lambda term: term.tail, cls, x, y, unit, f, g, h))
+
+    @axiom
+    def head_idempotence[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``H∘H = H``: the head of a head is itself. """
+        return cls.equation_factory(
+            (x.head.head, f.head.head), (x.head, f.head))
+
+    @axiom
+    def tail_of_head[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``T∘H = 1``: a head is over after its first step. """
+        return cls.equation_factory(
+            (x.head.tail, f.head.tail), (unit, cls.id(unit)))
+
+    @axiom
+    def head_of_delay[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``H∘D = 1``: a delay does nothing at its first step. """
+        return cls.equation_factory(
+            (cls.id(x).delay().dom.head, f.delay().head),
+            (unit, cls.id(unit)))
+
+    @axiom
+    def tail_of_delay[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``T∘D = Id``: after its first step, a delay is what it delays. """
+        return cls.equation_factory(
+            (cls.id(x).delay().dom.tail, f.delay().tail), (x, f))
+
+    @axiom
+    def followed_by_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[Head[A], Delay[C1, Tail[A]]], B]]:
+        """ The followed-by is natural: a morphism is its head then tail. """
+        return cls.equation_factory(
+            f.head @ f.tail.delay() >> cls.followed_by(f.cod),
+            cls.followed_by(f.dom) >> f)
+
+    @axiom
+    def followed_by_delay[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Equation[Hom[C1, Delay[C1, X], Delay[C1, X]]]:
+        """
+        The followed-by of a delay is its identity, its domain being the
+        unit followed by the delay.
+        """
+        delay = cls.id(x).delay().dom
+        return cls.equation_factory(cls.followed_by(delay), cls.id(delay))
+
+
+class DaggerDataflowCategory[
+        C0: ColouredMonoid, C1: DaggerDataflowCategory](
+            DaggerMonoidalCategory[C0, C1], DataflowCategory[C0, C1]):
+    """
+    A dagger dataflow category is a :class:`DaggerMonoidalCategory` and a
+    :class:`DataflowCategory` whose head and tail commute with the dagger,
+    and whose followed-by is unitary, i.e. its dagger is its inverse.
+    """
+    @axiom
+    def head_dagger[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Head[B], Head[A]]]:
+        """ The head commutes with the dagger. """
+        return cls.equation_factory(f.head.dagger(), f.dagger().head)
+
+    @axiom
+    def tail_dagger[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tail[B], Tail[A]]]:
+        """ The tail commutes with the dagger. """
+        return cls.equation_factory(f.tail.dagger(), f.dagger().tail)
+
+    @axiom
+    def followed_by_unitarity[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[tuple[C1, C1]]:
+        """ The dagger of the followed-by is its inverse, in both orders. """
+        fby = cls.followed_by(x)
+        return cls.equation_factory(
+            (fby >> fby.dagger(), fby.dagger() >> fby),
+            (cls.id(fby.dom), cls.id(x)))
 
 
 class TracedCategory[
@@ -1091,11 +1303,13 @@ class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
         return other.under(self)
 
 
-class BiclosedCategory[
-        C0: ResiduatedMonoid, C1: BiclosedCategory](MonoidalCategory[C0, C1]):
+class ClosedMonoidalCategory[
+        C0: ResiduatedMonoid, C1: ClosedMonoidalCategory](
+            MonoidalCategory[C0, C1]):
     """
-    A biclosed category is a :class:`MonoidalCategory` with methods :code:`ev`
-    and :code:`curry` for the evaluation and currying of morphisms.
+    A closed monoidal category, also called biclosed, is a
+    :class:`MonoidalCategory` with methods :code:`ev` and :code:`curry` for the
+    evaluation and currying of morphisms.
 
     We also assume the type for objects comes with methods for left and right
     exponentials :code`x << y` and :code`x >> y`.
@@ -1648,10 +1862,12 @@ class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
         return other.r @ self
 
 
-class RigidCategory[C0: Pregroup, C1: RigidCategory](BiclosedCategory[C0, C1]):
+class RigidCategory[C0: Pregroup, C1: RigidCategory](
+        ClosedMonoidalCategory[C0, C1]):
     """
-    A rigid category is a :class:`BiclosedCategory` with a :class:`Pregroup` as
-    object type and methods for :code:`cups` and :code:`caps`.
+    A rigid category is a :class:`ClosedMonoidalCategory` with a
+    :class:`Pregroup` as object type and methods for :code:`cups` and
+    :code:`caps`.
     """
     @classmethod
     @abstractmethod
@@ -1708,9 +1924,10 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](BiclosedCategory[C0, C1]):
 
     def base_and_exponent(self, n: int, left: bool) -> tuple[C0, C0]:
         """
-        Contrary to :meth:`BiclosedCategory.base_and_exponent`, a pregroup has
-        no exponential object to read the exponent off the codomain: it is the
-        ``n`` objects at the end resp. the start of the codomain, dualised.
+        Contrary to :meth:`ClosedMonoidalCategory.base_and_exponent`, a
+        pregroup has no exponential object to read the exponent off the
+        codomain: it is the ``n`` objects at the end resp. the start of the
+        codomain, dualised.
 
         Parameters:
             n : The number of objects to uncurry.
@@ -1816,7 +2033,10 @@ class PivotalCategory[
     """
     A pivotal category is a :class:`RigidCategory` where the left and right
     adjoints coincide, hence it is also a :class:`TracedCategory`, a planar
-    one with no swap to yank.
+    one with no swap to yank: a feedback category whose delay is the
+    identity by default, as the twist of a :class:`CompactCategory` is. A
+    category may choose another delay, a strong monoidal endofunctor, which
+    preserves duals.
     """
     yanking = TracedCategory.yanking.inapplicable(
         messages.PLANAR_YANKING)
@@ -1832,6 +2052,22 @@ class PivotalCategory[
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, L[B], L[A]]]:
         """ The left and right transposes are equal. """
         return cls.equation_factory(f.transpose(left=True), f.transpose())
+
+    @axiom
+    def trace_duals[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Γ, M], Tensor[Δ, M]], mem: Var[C0, M]
+    ) -> Equation[Hom[C1, Γ, Δ]]:
+        """
+        The trace is a cap, then the morphism, then a cup: the trace stays a
+        primitive, as a spider stays distinct from a cup, and this law says
+        what it is.
+        """
+        n = len(mem)
+        dom, cod = f.dom[:len(f.dom) - n], f.cod[:len(f.cod) - n]
+        return cls.equation_factory(
+            f.trace(n),
+            dom @ cls.caps(mem, mem.r) >> f @ mem.r
+            >> cod @ cls.cups(mem, mem.r))
 
 
 class BraidedCategory[
@@ -2300,13 +2536,13 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
-class ClosedCategory[
-        C0: ResiduatedMonoid, C1: ClosedCategory](
-            BiclosedCategory[C0, C1], SymmetricCategory[C0, C1]):
+class ClosedSymmetricCategory[
+        C0: ResiduatedMonoid, C1: ClosedSymmetricCategory](
+            ClosedMonoidalCategory[C0, C1], SymmetricCategory[C0, C1]):
     """
-    A closed category is a symmetric :class:`BiclosedCategory`, i.e. a
-    symmetric monoidal closed category, see :class:`ClosedMarkovCategory`
-    for one with copy and discard.
+    A closed symmetric category is a symmetric :class:`ClosedMonoidalCategory`,
+    i.e. a symmetric monoidal closed category, see
+    :class:`ClosedMarkovCategory` for one with copy and discard.
     """
 
     @axiom
@@ -2322,10 +2558,10 @@ class ClosedCategory[
 
 class ClosedMarkovCategory[
         C0: ResiduatedMonoid, C1: ClosedMarkovCategory](
-            ClosedCategory[C0, C1], MarkovCategory[C0, C1]):
+            ClosedSymmetricCategory[C0, C1], MarkovCategory[C0, C1]):
     """
-    A closed Markov category is a :class:`ClosedCategory` with copy and
-    discard, i.e. which is also a :class:`MarkovCategory`.
+    A closed Markov category is a :class:`ClosedSymmetricCategory` with copy
+    and discard, i.e. which is also a :class:`MarkovCategory`.
     """
 
 
@@ -2402,6 +2638,37 @@ class BalancedTracedCategory[
             braid.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
             cls.twist(x),
             braid.trace(mem=x))  # ty: ignore[unknown-argument]
+
+
+class SymmetricFeedbackCategory[
+        C0: ColouredMonoid, C1: SymmetricFeedbackCategory](
+            SymmetricCategory[C0, C1], FeedbackCategory[C0, C1]):
+    """
+    A symmetric feedback category is a :class:`FeedbackCategory` and a
+    :class:`SymmetricCategory` whose :meth:`wait` is the feedback of the
+    swap, the small loop equal to the big one, see :cite:t:`KatisEtAl02`
+    and :cite:t:`DiLavoreEtAl22`.
+    """
+    @classmethod
+    def wait(cls, dom: C0) -> C1:
+        """
+        The wait on an object, the feedback of its swap with its delay.
+
+        Parameters:
+            dom : The object to wait on.
+        """
+        delayed = cls.id(dom).delay().cod
+        return cls.swap(dom, delayed).feedback(
+            dom=dom, cod=delayed, mem=dom)
+
+    @axiom
+    def wait_swap[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, X, Delay[C1, X]]]:
+        """ The wait is the feedback of the swap with its delay. """
+        delayed = cls.id(x).delay().cod
+        return cls.equation_factory(
+            cls.wait(x), cls.swap(x, delayed).feedback(
+                dom=x, cod=delayed, mem=x))
 
 
 class RibbonCategory[C0: Pregroup, C1: RibbonCategory](
@@ -2571,10 +2838,10 @@ class GoISituation[C0: ColouredMonoid, C1: GoISituation](
 
 
 class CompactCategory[C0: Pregroup, C1: CompactCategory](
-        RibbonCategory[C0, C1], ClosedCategory[C0, C1]):
+        RibbonCategory[C0, C1], ClosedSymmetricCategory[C0, C1]):
     """
     A compact category is a :class:`RibbonCategory` which is also a
-    :class:`ClosedCategory`, i.e. with cups, caps and swaps and where
+    :class:`ClosedSymmetricCategory`, i.e. with cups, caps and swaps and where
     the twist is the identity. Its internal hom ``x ⊸ y`` is ``x* @ y``,
     so that evaluation and currying are cups and caps, as in a
     :class:`RigidCategory`.
@@ -2583,7 +2850,7 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
     def twist(cls, dom: C0) -> C1:
         return cls.id(dom)
 
-    currying_symmetry = ClosedCategory.currying_symmetry.inapplicable(
+    currying_symmetry = ClosedSymmetricCategory.currying_symmetry.inapplicable(
         messages.COMPACT_EXPONENTIALS)
 
     @axiom
@@ -2648,6 +2915,19 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         """ Spiders do not see the order of their legs. """
         merge = cls.spiders(2, 1, x)
         return cls.equation_factory(cls.swap(x, x) >> merge, merge)
+
+    @axiom
+    def spider_delay[X: Atom[C0], M: Nat, N: Nat](
+            cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
+    ) -> Equation[Hom[C1, Delay[C1, Repeat[X, M]], Delay[C1, Repeat[X, N]]]]:
+        """
+        The delay preserves the spiders, i.e. it is a hypergraph functor:
+        the free delay does, so does the identity delay of a semantic
+        category, and so must any other delay it chooses.
+        """
+        return cls.equation_factory(
+            cls.spiders(m, n, x).delay(),
+            cls.spiders(m, n, cls.id(x).delay().dom))
 
     @rule
     def spider[X: Atom[C0], M: Nat, N: Nat](

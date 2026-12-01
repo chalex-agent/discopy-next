@@ -7,6 +7,7 @@ A compact diagram is a symmetric closed diagram, see
 :mod:`~discopy.closed.symmetric`, with internal hom ``x ⊸ y = x* @ y``: its
 evaluation and currying are the cups and caps of :mod:`~discopy.rigid`.
 
+>>> from discopy import closed
 >>> x, y, z = map(Ty, "xyz")
 >>> f = Box('f', x @ y, z)
 >>> assert isinstance(f, closed.symmetric.Diagram)
@@ -31,9 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
     DualRail
@@ -79,25 +78,44 @@ from typing import ClassVar
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    symmetric, ribbon, pivotal, closed, feedback, cmap, hypergraph,
+    symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
     interaction)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, DaggerMonoidalCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.cat import factory
+from discopy.feedback.closed import symmetric as traced
 from discopy.utils import deprecated_alias
-from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+from discopy.pivotal import Wire
 
 
-class Layer(symmetric.Layer, pivotal.Layer):
+@factory
+class Ty(pivotal.Ty, traced.Ty):
+    """
+    A compact type is a pivotal type and a symmetric closed feedback type,
+    as a compact diagram is a pivotal diagram and a traced one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.symmetric.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.symmetric.Diagram)
+
+    Its terms are those of a biclosed type, applied to a name or a function.
+    """
+    generator_factory = Wire
+    __call__ = pivotal.Ty.__call__
+
+
+class Layer(feedback.symmetric.Layer, pivotal.Layer):
     """ A compact layer with permutation plumbing and rigid rotation. """
 
 
 @factory
-class Diagram(ribbon.Diagram, closed.symmetric.Diagram, CompactCategory):
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     """
-    A compact diagram is a ribbon diagram and a symmetric closed diagram.
+    A compact diagram is a ribbon diagram and a symmetric closed feedback
+    diagram.
 
     Parameters:
         inside(Layer) : The layers of the diagram.
@@ -131,7 +149,6 @@ class Diagram(ribbon.Diagram, closed.symmetric.Diagram, CompactCategory):
     permutation_factory: ClassVar[type["Permutation"]]
     ob = Ty
     layer_factory = Layer
-    trace_factory = classmethod(pivotal.Diagram.trace_factory.__func__)
 
 
 for name in ("braid_factory", "twist_factory", "term_factory",
@@ -139,7 +156,8 @@ for name in ("braid_factory", "twist_factory", "term_factory",
     setattr(Diagram, name, vars(symmetric.Diagram)[name])
 
 
-class Box(symmetric.Box, ribbon.Box, Diagram):
+# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+class Box(ribbon.Box, traced.Box, Diagram):
     """
     A compact box is a symmetric and ribbon box in a compact diagram.
 
@@ -170,7 +188,7 @@ class Cap(ribbon.Cap, Box):
     """
 
 
-class Permutation(symmetric.Permutation, Box):
+class Permutation(traced.Permutation, Box):
     """
     A compact permutation is a symmetric permutation in a compact category.
 
@@ -186,9 +204,9 @@ class Permutation(symmetric.Permutation, Box):
     r = property(lambda self: self.rotate(left=False))
 
 
-class Swap(Permutation, symmetric.Swap, ribbon.Braid, Box):
+class Swap(Permutation, traced.Swap, Box):
     """
-    A compact swap is a symmetric swap and a ribbon braid.
+    A compact swap is a symmetric swap in a compact diagram.
 
     Parameters:
         left (pivotal.Ty) : The type on the top left and bottom right.
@@ -196,7 +214,7 @@ class Swap(Permutation, symmetric.Swap, ribbon.Braid, Box):
     """
 
 
-class Sum(symmetric.Sum, ribbon.Sum, Box):
+class Sum(ribbon.Sum, traced.Sum, Box):
     """
     A compact sum is a sum of compact diagrams.
 
@@ -207,7 +225,7 @@ class Sum(symmetric.Sum, ribbon.Sum, Box):
     """
 
 
-class Functor(symmetric.Functor, ribbon.Functor):
+class Functor(traced.Functor, ribbon.Functor):
     """
     A compact functor is both a symmetric functor and a ribbon functor.
 
@@ -243,8 +261,7 @@ CMap = cmap.CMap[Diagram]
 
 Id = Diagram.id
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.swap_factory = Swap
 Diagram.functor_factory = Functor

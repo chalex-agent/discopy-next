@@ -689,11 +689,13 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
+    "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
     "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
     "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
-    "feedback.{Head,Tail}": "c(box(c, x, y, v), 1)",
-    "feedback.FollowedBy": "c(x, True, 1)",
+    "dataflow.{symmetric,markov}.{Head,Tail}": "c(box(c, x, y, v), 1)",
+    "dataflow.{symmetric,markov}.FollowedBy": "c(x, True, 1)",
+    "feedback.Wait feedback.cat.Wait": "c(x)",
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
@@ -717,10 +719,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.Laxator": "c(x, y)",
     "closed.monoidal.{Eval,Coeval}": "c(x << y)",
     "closed.symmetric.{Eval,Coeval} closed.markov.{Eval,Coeval}": "c(x << y)",
-    "feedback.closed.markov.{Eval,Coeval}": "c(x << y, time_step=1)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.{Eval,Coeval}":
+    "c(x << y, time_step=1)",
     "closed.{monoidal,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
-    "feedback.closed.markov.Curry":
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
     "closed.monoidal.Constant": 'c("c", x, data=v)',
     "{closed.markov,lambek.categorial}.Constant "
@@ -854,21 +857,25 @@ BROKEN = {
         "closed.markov.{Tuple,Projection,Let} lambek.categorial.{FA,BA,*TR,"
         "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
-        PIVOTALS + ".Trace": "its dagger is drawn with cups and caps",
         "*.Curry": "a curry has no dagger",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
-        "feedback.markov}"
+        "feedback.markov,linear.markov,dataflow.markov}"
         ".{Copy,Discard,Function} "
         "{comarkov,feedback.comarkov}.{Cofunction,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
     },
     "rotation": {
-        PIVOTALS + ".{Feedback,Feedforward,Trace,Head,Tail,FollowedBy}":
+        PIVOTALS + ".{Feedback,Feedforward}":
         "it has no stated rotation",
-        "*.{Feedback,Feedforward,Trace}":
+        "*.{Feedback,Feedforward} "
+        "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
+        "{feedback,feedback.closed.*,neural.network}.Wait "
+        "feedback.{balanced,symmetric,markov,comarkov}.Wait "
+        "dataflow.*.Wait "
+        + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",
         "quantum.zx.Scalar": "it takes no dom, cod or z",
     },
@@ -878,7 +885,7 @@ BROKEN = {
     "tree": {
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "lambek.categorial.TypeRaising": "its tree drops its cod",
-        "neural.network.{Box,Feedback,Feedforward,Trace,Head,Tail}":
+        "neural.network.{Box,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",
@@ -991,6 +998,13 @@ def test_Equation_tree():
         Equation.from_tree(Equation(f, f).to_tree() | {'symbols': [[1]]})
     with raises(TypeError, match="Expected str"):
         dumps(Equation(f, f, symbols=[1]))
+    assert 'name' not in equation.to_tree()
+    named = Equation(f >> f, f, name="idempotence")
+    assert loads(dumps(named)) == named != Equation(*named.terms)
+    with raises(TypeError, match="Expected str"):
+        Equation(f, f, name=1)
+    with raises(TypeError, match="Expected str"):
+        Equation.from_tree(named.to_tree() | {'name': 1})
 
 
 def test_term_sequence():

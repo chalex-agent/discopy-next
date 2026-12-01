@@ -16,8 +16,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Nat
     Dim
@@ -34,9 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Functor
     Equation
 
@@ -93,6 +89,7 @@ from discopy import (
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
 from discopy.cat import factory
+from discopy.feedback.closed import markov as traced
 from discopy.python import finset
 from discopy.utils import (
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
@@ -137,13 +134,17 @@ class Wire(pivotal.Wire):
     windings = (0, )
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(pivotal.Ty):
+class Ty(compact.Ty, traced.Ty):
     """
-    A frobenius type is a pivotal type with frobenius objects inside.
+    A frobenius type is a compact type with frobenius objects inside, and a
+    closed Markov feedback type, as a frobenius diagram is a compact diagram
+    and a traced closed Markov one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.markov.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
@@ -226,7 +227,7 @@ class Layer(compact.Layer):
 
 @factory
 class Diagram(
-        compact.Diagram, markov.Diagram, comarkov.Diagram,
+        compact.Diagram, traced.Diagram, comarkov.Diagram,
         HypergraphCategory):
     """
     A frobenius diagram is a compact, Markov and comarkov diagram.
@@ -359,7 +360,7 @@ class Diagram(
         return F(self)
 
 
-class Box(compact.Box, markov.Box, comarkov.Box, Diagram):
+class Box(traced.Box, compact.Box, comarkov.Box, Diagram):
     """
     A frobenius box is a compact, Markov and comarkov box in a frobenius
     diagram, its rotations keeping its flags as its dagger does, which hold
@@ -699,7 +700,8 @@ class Cap(compact.Cap, Box):
 
 
 class Permutation(
-        compact.Permutation, markov.Permutation, comarkov.Permutation, Box):
+        compact.Permutation, traced.Permutation, comarkov.Permutation,
+        Box):
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
@@ -713,7 +715,7 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, markov.Swap, comarkov.Swap, Box):
+class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.
@@ -872,7 +874,7 @@ class Spider(Box):
     @classmethod
     def from_tree(cls, tree: dict) -> Spider:
         return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase', None),
+                   from_tree(tree['typ']), tree.get('phase'),
                    is_dagger=tree.get('is_dagger', False))
 
     def rotate(self, left=False):
@@ -887,7 +889,7 @@ class Spider(Box):
             len(self.dom), len(self.cod), self.typ, self.phase)
 
 
-class Sum(compact.Sum, markov.Sum, comarkov.Sum, Box):
+class Sum(compact.Sum, traced.Sum, comarkov.Sum, Box):
     """
     A Frobenius sum is a sum of Frobenius diagrams.
 
@@ -898,7 +900,7 @@ class Sum(compact.Sum, markov.Sum, comarkov.Sum, Box):
     """
 
 
-class Functor(compact.Functor, markov.Functor, comarkov.Functor):
+class Functor(compact.Functor, traced.Functor, comarkov.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1007,8 +1009,7 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 for name in ("map_agreement", "term_factory"):
     setattr(Diagram, name, vars(markov.Diagram)[name])
 Diagram.box_factory = Box

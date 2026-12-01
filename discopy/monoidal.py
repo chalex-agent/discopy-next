@@ -950,8 +950,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     def delay(self, n_steps: int = 1) -> Self:
         """
-        The identity: a type whose atoms are not wires has no time step, so
-        its :attr:`head` and :attr:`tail` are itself too, see
+        The identity: a type whose atoms are not wires has no time step, see
         :class:`~discopy.feedback.Ty`.
 
         Parameters:
@@ -959,12 +958,10 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
         Example
         -------
-        >>> assert Nat(2).delay() == Nat(2).head == Nat(2).tail == Nat(2)
+        >>> assert Nat(2).delay() == Nat(2)
         """
         del n_steps
         return self
-
-    head = tail = property(lambda self: self)
 
     def to_tree(self):
         return {'factory': factory_name(type(self)), 'n': self.n}
@@ -1033,7 +1030,7 @@ class Dim(Ty):
         """
         return ", ".join(map(str, self.inside)) or "1"
 
-    delay, head, tail = Nat.delay, Nat.head, Nat.tail
+    delay = Nat.delay
 
     def to_tree(self) -> dict:
         return {'factory': factory_name(type(self)),
@@ -3009,6 +3006,7 @@ class Equation(cat.Equation, RichDisplay):
         space : The space between the terms when drawing the equation.
         up_to : The function up to which ``bool(equation)`` compares its terms,
             overriding the subclass' :attr:`up_to` if given.
+        name : The name of the equation, ``None`` by default.
 
     Example
     -------
@@ -3016,10 +3014,13 @@ class Equation(cat.Equation, RichDisplay):
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> print(Equation(f, g))
     Equation(f, g)
+    >>> print(Equation(f, g, name="e"))
+    Equation(f, g, name='e')
     """
     def __init__(self, *terms: Diagram, symbol="=", symbols=None, space=1,
-                 up_to=None):
-        super().__init__(*terms, symbol=symbol, symbols=symbols, up_to=up_to)
+                 up_to=None, name: str | None = None):
+        super().__init__(
+            *terms, symbol=symbol, symbols=symbols, up_to=up_to, name=name)
         self.space = space
 
     def __eq__(self, other):
@@ -3042,13 +3043,14 @@ class Equation(cat.Equation, RichDisplay):
 
         >>> Equation(Ty(), Ty(), space=2)
         monoidal.Equation(monoidal.Ty(), monoidal.Ty(), space=2)
-        >>> Equation(space=2)
-        monoidal.Equation(space=2)
+        >>> Equation(space=2, name="e")
+        monoidal.Equation(name='e', space=2)
         """
         if self.space == 1:
             return super().__repr__()
-        comma = ", " if self.terms else ""
-        return f"{super().__repr__()[:-1]}{comma}space={self.space!r})"
+        result = super().__repr__()[:-1]
+        comma = "" if result.endswith("(") else ", "
+        return f"{result}{comma}space={self.space!r})"
 
     def to_tree(self) -> dict:
         """

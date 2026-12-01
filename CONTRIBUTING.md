@@ -64,9 +64,10 @@ full suite.
 ```shell
 uv sync --group all
 uv run pflake8 discopy
-uv run pylint discopy
+uv run pylint discopy  # CI runs it on main only
 uv run ruff check discopy
 uv run ty check --exit-zero-on-warning
+uv run --with vulture==2.16 vulture
 uv run coverage run -m pytest -n auto
 uv run coverage combine
 uv run coverage report -m
@@ -114,9 +115,12 @@ sandbox or a latent bug is a separate question to chase down. CI on the pushed b
 authority on the real suite: claim local green only for the checks you actually ran locally.
 
 `pylint` fails on any unused import, variable or argument, and on a score below the
-`fail-under` of `.pylintrc`, which is the score of `main` when it was last raised: fix the
-finding, or disable the message on that line with the reason, and raise `fail-under` to the
-new score when your change lifts it, so that the score never goes down. A law stated with
+`fail-under` of `.pylintrc`, 9: fix the finding, or disable the message on that line with the
+reason. CI runs it on `main` after a merge, not on a pull request, since it takes some five
+minutes and its score moves by a few hundredths with the order it reads the modules in
+([#547](https://github.com/rel-int/discopy-next/issues/547)); ruff's `F` rules catch the
+unused imports and variables on every pull request, but not unused arguments, which only
+pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
 declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
@@ -128,7 +132,16 @@ pylint's score can differ slightly between Python versions, so measure the score
 `ruff check` and `ty check` gate on every rule `main` passes. The rules `main` still breaks are
 listed in `pyproject.toml`, ruff's under `ignore` and ty's as `"warn"`, which ty prints without
 failing under `--exit-zero-on-warning`: the pull request that fixes the last instance of one removes it from the list, so that
-the list only shrinks, as `fail-under` only rises.
+the list only shrinks.
+
+`vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
+`benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
+law decorated `@axiom` counts as used, since the property matrix reads it.
+`.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
+read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
+the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
+dynamically goes there, with a comment saying who reads it: adding one is a decision a
+reviewer reads, which is why the check does not forbid it.
 
 A change under `.github/` is checked by [actionlint](https://github.com/rhysd/actionlint),
 `uv run pflake8 .github` and `uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py`.
@@ -136,9 +149,12 @@ A change under `.github/` is checked by [actionlint](https://github.com/rhysd/ac
 ## Run the property tests
 
 The Hypothesis property matrix lives in `proptest/`, outside
-pytest's default `testpaths`. Run them explicitly:
+pytest's default `testpaths`. It checks the categories of `discopy.optyx`
+too, which `proptest/conftest.py` imports, so it needs the `optyx` group.
+Run them explicitly:
 
 ```shell
+uv sync --group optyx
 uv run pytest proptest/ -n auto -p no:benchmark -v
 ```
 
@@ -501,6 +517,14 @@ If you happen to find one, please [open an issue](https://github.com/discopy/dis
 
 We would be thrilled to welcome contributions in the form of examples, tests, notebooks, etc.
 We are also keen to hear if you spot any part of the documentation that you suspect is broken, outdated or plain wrong.
+
+Every public function or class a pull request adds to `discopy/` shows itself in a doctest,
+an example in its docstring, and so does a public method it adds to a class that was already
+there; the methods of a new class are shown by the class's own doctest, and a law decorated
+`@axiom` by the property matrix. The `doctests` workflow fails a pull request otherwise:
+label it `no-doctest` when a name has nothing to show, e.g. a backend hook. To see how much of
+a module shows itself, run `python3 .github/scripts/doctest_coverage.py --report $(git ls-files 'discopy/*.py')`,
+which lists the subpackages too.
 
 We use the following convention so that documentation images are generated and compared against a baseline when running doctests:
 

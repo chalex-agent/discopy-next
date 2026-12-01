@@ -154,10 +154,10 @@ class Circuit(tk.Circuit):
         n_shots = params.get("n_shots", 2**10)
         scale = params.get("scale", True)
         post_select = params.get("post_select", True)
-        compilation = params.get("compilation", None)
+        compilation = params.get("compilation")
         normalize = params.get("normalize", True)
         measure_all = params.get("measure_all", False)
-        seed = params.get("seed", None)
+        seed = params.get("seed")
         if measure_all:
             for circuit in (self, ) + others:
                 circuit.measure_all()

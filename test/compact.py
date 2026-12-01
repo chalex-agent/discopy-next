@@ -85,3 +85,9 @@ def test_feedback_is_the_trace():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_Ty_is_a_closed_symmetric_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.symmetric.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.symmetric.Diagram)

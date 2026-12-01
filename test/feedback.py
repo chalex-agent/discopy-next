@@ -7,10 +7,6 @@ from discopy.utils import AxiomError
 def test_invalid_inputs():
     with raises(NotImplementedError):
         Ty('x').delay(-1)
-    with raises(ValueError):
-        HeadOb(Wire('x').delay())
-    with raises(ValueError):
-        TailOb(Wire('x').delay())
 
 
 def test_trace_is_a_feedback_diagram():
@@ -63,30 +59,6 @@ def test_Feedback_to_tree():
     for fb in (f.feedback(mem=z), f.feedback(mem=y @ z), Feedback(f, mem=y @ z)):
         assert loads(dumps(fb)) == fb
         assert loads(dumps(fb)).mem == fb.mem
-
-
-def test_Head_Tail_FollowedBy_to_tree():
-    from discopy.utils import dumps, loads
-    x, y = Ty(Wire('x', is_constant=False)), Ty('y')
-    f = Box('f', x, y)
-    for term in (x.head, x.tail, x.head.delay(), f.head, f.tail, f.tail.delay(2),
-                 FollowedBy(x), FollowedBy(x, is_dagger=True).delay()):
-        assert loads(dumps(term)) == term
-
-
-def test_Head_Tail_dagger():
-    from itertools import product
-    from discopy.feedback import markov
-    x, y = (Ty(Wire(name, is_constant=False)) for name in "xy")
-    f, g = Box('f', x, y), Box('g', y, x)
-    h = markov.Box('h', markov.Ty('x'), markov.Ty('y'))
-    for arg, part, steps in product((f, f >> g, h), ("head", "tail"), (0, 2)):
-        term = getattr(arg, part).delay(steps)
-        dagger = getattr(arg.dagger(), part).delay(steps)
-        assert term.dagger() == term[::-1] == dagger
-        assert type(term.dagger()) is type(term)
-        assert term.dagger().dagger() == term
-    assert (f.head >> g.head).dagger() == g.dagger().head >> f.dagger().head
 
 
 def test_trace_repr():
@@ -304,7 +276,7 @@ def test_types_without_wires_are_their_own_delay():
     for x in (monoidal.Nat(2), rigid.Nat(2), Nat(2), symmetric.Nat(2),
               pivotal.Nat(2), frobenius.Nat(2), monoidal.Dim(2, 3),
               frobenius.Dim(2, 3), Dims(2, 3)):
-        assert x.delay() == x.delay(2) == x.head == x.tail == x
+        assert x.delay() == x.delay(2) == x
     f = frobenius.Box('f', frobenius.Nat(1), frobenius.Nat(1))
     assert f.delay().dom == f.dom and f.delay().time_step == 1
 
@@ -357,9 +329,35 @@ def test_delayed_pivotal_diagrams():
         assert eval(repr(box), {'pivotal': pivotal}) == box
 
 
+def test_traced_levels_with_duals():
+    from discopy import compact, frobenius, pivotal, ribbon
+    for module in (pivotal, ribbon, compact, frobenius):
+        x = module.Ty('x')
+        f = module.Box('f', x @ x, x @ x)
+        assert x.delay() != x and x.delay().r == x.r.delay()
+        assert f.trace() == f.feedback() == module.Trace(f)
+        assert f.trace(left=True) == module.Trace(f, left=True)
+        assert f.trace().open_traces() == x @ module.Diagram.caps(x, x.r)\
+            >> f @ x.r >> x @ module.Diagram.cups(x, x.r)
+        assert module.Trace(f, mem=x @ x).open_traces()\
+            == f.trace(2).open_traces()
+        assert f.delay().trace() == f.trace().delay()
+        g = module.Box('g', x @ x.delay(), x @ x)
+        assert isinstance(g.feedback(), module.Feedback)
+        assert not isinstance(g.feedback(), module.Trace)
+        assert g.feedback().open_traces() == g.feedback()
+        k = module.Box('k', x.delay() @ x @ x, x @ x @ x)
+        nested = k.trace().feedback(mem=x, left=True)
+        assert isinstance(nested, module.Feedback)
+        assert nested.open_traces()\
+            == k.trace().open_traces().feedback(mem=x, left=True)
+    spider = frobenius.Spider(1, 2, frobenius.Ty('x'))
+    assert spider.delay() == frobenius.Spider(1, 2, frobenius.Ty('x').d)
+
+
 def test_time_stepped_wires_below_feedback():
-    from discopy import pivotal, frobenius
-    from discopy.feedback import markov
+    from discopy import compact, frobenius, pivotal
+    from discopy.feedback import closed, markov
     x = markov.Ty('x')
     assert x.delay() != x and x.delay().inside[0].time_step == 1
     f = markov.Box('f', x @ x.delay(), x @ x)
@@ -371,28 +369,38 @@ def test_time_stepped_wires_below_feedback():
     assert isinstance(g.feedback(), pivotal.Feedback)
     assert g.delay().time_step == 1
     assert frobenius.Ty('z').delay().r == frobenius.Ty('z').r.delay()
-
-
-def test_FollowedBy_delay():
-    x = Ty('x')
-    for is_dagger in (False, True):
-        fby = FollowedBy(x, is_dagger)
-        assert fby.delay().delay() == fby.delay(2)\
-            == FollowedBy(x, is_dagger, time_step=2)
-        assert fby.delay(2).dom == fby.dom.delay(2)
-        assert fby.delay(2).cod == fby.cod.delay(2)
+    y = closed.monoidal.Ty('y')
+    g = closed.monoidal.Box('g', y @ y.delay(), y @ y)
+    assert isinstance(g.feedback(), closed.monoidal.Feedback)
+    assert g.delay().time_step == 1 and (y << y).delay() != y.d << y.d
+    h = closed.monoidal.Box('h', y @ y, y @ y)
+    traced = (h.curry() @ y >> closed.monoidal.Diagram.ev(y @ y, y)).trace()
+    assert traced.to_compact() == (
+        h.curry() @ y >> closed.monoidal.Diagram.ev(y @ y, y)
+    ).to_compact().trace()
+    c = h.curry()
+    assert (c + c).to_compact() == c.to_compact() + c.to_compact()
+    k = closed.monoidal.Box('k', y @ y.d, y @ y)
+    g = k.curry() @ y.d >> closed.monoidal.Diagram.ev(y @ y, y.d)
+    assert g.feedback(mem=y).to_compact() == g.to_compact().feedback(mem=y)
+    for level in (closed.monoidal, closed.markov):
+        z = level.Ty('z')
+        F = level.Functor({z: compact.Ty('z')}, {}, cod=compact.Diagram)
+        assert F(level.Eval(z << z).delay()) == F(level.Eval(z << z)).delay()
 
 
 def test_generated_boxes_at_every_level():
     import pickle
-    from discopy import compact, frobenius, pivotal, ribbon
+    from discopy import compact, dataflow, frobenius, pivotal, ribbon
     from discopy.feedback import balanced, closed, comarkov, markov, symmetric
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
     for module in (balanced, symmetric, markov, comarkov, pivotal, ribbon,
-                   compact, frobenius, closed.markov, network):
+                   compact, frobenius, closed.monoidal, closed.balanced,
+                   closed.symmetric, closed.markov, network,
+                   dataflow.symmetric, dataflow.markov):
         diagram = getattr(module, "Diagram", getattr(module, "Network", None))
-        for name in ("Feedback", "Trace", "FollowedBy", "Head", "Tail"):
+        for name in ("Feedback", "Trace"):
             cls = getattr(module, name)
             assert cls.__module__ == module.__name__ and cls.__doc__
             assert issubclass(cls, module.Box)
@@ -400,53 +408,19 @@ def test_generated_boxes_at_every_level():
             assert factory_name(cls) == module.__name__.removeprefix(
                 "discopy.") + "." + name
         assert diagram.feedback_factory is module.Feedback
-        assert diagram.head_factory is module.Head
-    for module in (balanced, symmetric, markov, comarkov):
+    for module in (balanced, symmetric, markov, comarkov,
+                   dataflow.symmetric, dataflow.markov):
         x = module.Ty('x')
         f = module.Box('f', x @ x.delay(), x @ x)
-        for box in (f.feedback(), f.head, f.tail, module.Box(
-                'g', x @ x, x @ x).trace(), module.FollowedBy(x)):
+        for box in (f.feedback(), module.Box('g', x @ x, x @ x).trace()):
             assert type(box).__module__ == module.__name__
             assert eval(repr(box), {module.__name__.split('.')[-1]: module,
                                     'feedback': __import__(
-                                        'discopy.feedback').feedback}) == box
+                                        'discopy.feedback').feedback,
+                                    'dataflow': dataflow}) == box
             assert pickle.loads(pickle.dumps(box)) == box
             assert loads(dumps(box)) == box
-    assert pivotal.Diagram.trace_factory.__func__\
-        is pivotal.Diagram.__dict__['trace_factory'].__func__
-
-
-def test_Functor_sends_equal_heads_to_equal_images():
-    """ The head and tail of a daggered wire are named after its string,
-    which shows the dagger, so that they are not those of the wire it
-    daggers, which a functor sends elsewhere (next#445). """
-    x, y, z = map(Ty, "xyz")
-    w = Ty(Wire('w', is_constant=False))
-    F = Functor({x: y @ z, w: Ty(Wire('v', is_constant=False))}, {})
-    types = [x.head, x[::-1].head, w.tail, w[::-1].tail, w.head]
-    assert len(set(types)) == len(types)
-    assert F(x.head) == (y @ z).head != (z[::-1] @ y[::-1]).head\
-        == F(x[::-1]).head == F(x[::-1].head)
-    assert F(w[::-1].tail) == F(w[::-1]).tail
-    for term in types:
-        assert eval(str(term), {'x': x, 'w': w}) == term
-
-
-def test_heads_of_pivotal_types():
-    import pickle
-    from discopy import compact, frobenius, pivotal
-    from discopy.utils import dumps, loads
-    for module in (pivotal, compact, frobenius):
-        x = module.Ty('x')
-        assert isinstance(x.head.inside[0], module.Wire)
-        assert x.head.l == x.l.head and x.head.r == x.r.head
-        assert x.head.delay().tail == x.head
-        f = module.Box('f', x, x @ x)
-        assert type(f.head).__module__ == module.Diagram.head_factory.__module__
-        assert f.head.dom == x.head and f.head.cod == (x @ x).head
-        for term in (x.head, x.head.delay(), f.head):
-            assert pickle.loads(pickle.dumps(term)) == term
-            assert loads(dumps(term)) == term
+    assert pivotal.Diagram.trace_factory is pivotal.Trace
 
 
 def test_structural_boxes_have_no_time_step():
@@ -508,7 +482,8 @@ def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     from discopy.feedback import balanced, closed, comarkov, markov, symmetric
     from discopy.utils import dumps, loads
     modules = (feedback, balanced, symmetric, markov, comarkov, pivotal,
-               ribbon, compact, frobenius, closed.markov)
+               ribbon, compact, frobenius, closed.monoidal, closed.balanced,
+               closed.symmetric, closed.markov)
     namespace = {module.__name__.split('.')[-1]: module for module in modules}
     for module in modules:
         x, y = module.Ty('x'), module.Ty('y')
@@ -540,17 +515,6 @@ def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     noisy = markov.Box('f', markov.Ty('x'), markov.Ty('x')).bubble(
         is_deterministic=False)
     assert not noisy.delay().is_deterministic
-
-
-def test_functor_preserves_the_boundary_of_FollowedBy():
-    x, y = (Ty(Wire(name, is_constant=False)) for name in "xy")
-    F, identity = Functor({x: y}, {}), Functor(lambda t: t, lambda f: f)
-    for fby in (FollowedBy(x), FollowedBy(x, is_dagger=True),
-                FollowedBy(x, is_dagger=True).delay()):
-        assert identity(fby) == fby
-        assert (F(fby).dom, F(fby).cod) == (F(fby.dom), F(fby.cod))
-    iso = FollowedBy(x) >> FollowedBy(x).dagger()
-    assert F(iso) == FollowedBy(y) >> FollowedBy(y).dagger()
 
 
 def test_Ty_has_canonical_instances():
@@ -597,9 +561,8 @@ def test_delay_types():
     for typ in (x, x << y, y >> x, x ** y, x * y, x.product(y, x),
                 Ty(Product()), U):
         delayed = typ.delay()
-        assert delayed != typ and delayed.delay(-1) == typ == delayed.tail
-        assert delayed.delay(2) == typ.delay(3) and delayed.head == Ty()
-        assert typ.head.delay().head == Ty() and typ.d.d == typ.delay(2)
+        assert delayed != typ and delayed.delay(-1) == typ
+        assert delayed.delay(2) == typ.delay(3) and typ.d.d == typ.delay(2)
         assert eval(repr(delayed), Ty.environment()) == delayed
         assert loads(dumps(delayed)) == delayed
         assert hash(delayed) == hash(typ.delay().delay(-1).delay())
@@ -690,3 +653,95 @@ def test_foliation_idempotence():
         foliated = diagram.foliation()
         assert Equation(diagram, foliated)
         assert foliated.foliation() == foliated
+
+
+def test_free_delay_category():
+    import pickle
+    from discopy.feedback import cat
+    from discopy.utils import dumps, loads
+    x, y = cat.Ob('x'), cat.Ob('y')
+    f = cat.Box('f', x, y, data=[1]).delay(2)
+    for term in (x.delay(), f, f >> f[::-1], f.bubble(name="b").delay()):
+        assert loads(dumps(term)) == term
+        assert pickle.loads(pickle.dumps(term)) == term
+    assert f.delay(-2) == cat.Box('f', x, y, data=[1]) != f
+    assert f.bubble().delay().args == (f, )
+    with raises(NotImplementedError):
+        f.delay(-3)
+    with raises(TypeError):
+        cat.Box('f', x, y, time_step=1.5)
+    g = cat.Box('g', x, y)
+    assert str(g.bubble().delay()) == "(g).bubble().d"
+    assert eval(str(g.bubble().delay()), {'g': g}) == g.bubble().delay()
+    assert g.bubble(time_step=1) == g.bubble().delay() != g.delay().bubble()
+    for time_step, error in ((-1, NotImplementedError), (1.5, TypeError)):
+        with raises(error):
+            cat.Box.from_tree(dict(f.to_tree(), time_step=time_step))
+    assert cat.Arrow.generator_factory is cat.Box
+
+
+def test_draw_the_trace_of_ribbons():
+    from discopy import config
+    from discopy.feedback import balanced
+    x = balanced.Ty('x')
+    for left in (False, True):
+        ribbon = balanced.Braid(x, x).trace(left=left).to_braided()
+        drawing = ribbon.to_drawing()
+        assert len(drawing.dom) == len(drawing.cod) == len(ribbon.dom) == 2
+        braid = balanced.Braid(x, x).to_braided().to_drawing()
+        assert drawing.width == braid.width + 1 + config.DRAWING_DEFAULT[
+            "ribbon_width"]
+
+
+def test_functor_into_matrix_delays_only_unmapped_boxes():
+    from discopy.matrix import Matrix
+    x = Ty('x')
+    f = Box('f', x, x)
+    ob = {x: 1, x.delay(): 1}
+    assert Functor(ob, {f.delay(): [[2]]}, cod=Matrix[int])(f.delay())\
+        == Matrix[int]([2], 1, 1)
+    assert Functor(ob, {f: [[3]]}, cod=Matrix[int])(f.delay())\
+        == Matrix[int]([3], 1, 1)
+    assert Functor({x: 1}, {f: [[3]]}, cod=Matrix[int])((f >> f).delay())\
+        == Matrix[int]([9], 1, 1)
+
+
+def test_functor_into_function_resets_an_unmapped_delayed_wire():
+    from discopy import python
+    x = Ty('x')
+    f = Box('f', x, x)
+    F = Functor({x: int}, {f: lambda n: n + 1}, cod=python.Function)
+    assert F(x.delay()) == F(x)
+    assert F((f >> f).delay())(1) == 3
+
+
+def test_functor_maps_a_delayed_wire_it_is_given():
+    from discopy.matrix import Matrix
+    x, y, z = map(Ty, "xyz")
+    assert Functor({x: y, x.delay(): z}, {})(x.delay()) == z
+    assert Functor({x: 1, x.delay(): 2}, {}, cod=Matrix[int])(x.delay())\
+        == Matrix[int].ob(2)
+
+
+def test_functor_keeps_the_whisker_of_a_nested_trace():
+    x = Ty('x')
+    f = Box('f', x @ x, x @ x)
+    F = Functor(lambda ob: ob, lambda box: box)
+    for d in [(f.trace() @ x).trace(), (x @ f.trace()).trace(),
+              (f.trace() >> Box('g', x, x)).trace(left=True)]:
+        assert F(d) == d
+
+
+def test_drawing_name_of_a_delayed_exponential():
+    from discopy.feedback.closed import markov, monoidal, symmetric
+    for level in (monoidal, symmetric, markov):
+        x, y = level.Ty('x'), level.Ty('y')
+        assert (x >> y).delay().to_drawing().inside[0].name == "(x >> y).d"
+
+
+def test_closed_markov_is_closed_symmetric():
+    from discopy.feedback.closed import markov, symmetric
+    x, y = markov.Ty('x'), markov.Ty('y')
+    swap = markov.Swap(x, y).delay()
+    assert isinstance(swap, symmetric.Swap) and isinstance(x, symmetric.Ty)
+    assert isinstance(markov.Box('f', x, y).curry(), symmetric.Diagram)

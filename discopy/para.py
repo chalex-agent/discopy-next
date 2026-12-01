@@ -169,8 +169,9 @@ from discopy.feedback import markov as feedback_markov
 from discopy.feedback import symmetric as traced
 from discopy.testable import Equation, TestableGeneric, quotient
 from discopy.abc import (
-    ClosedCategory, ClosedMarkovCategory, ComarkovCategory, CompactCategory,
-    FeedbackCategory,
+    ClosedSymmetricCategory, ClosedMarkovCategory, ComarkovCategory,
+    CompactCategory,
+    FeedbackCategory, SymmetricFeedbackCategory,
     HypergraphCategory, MarkovCategory, SymmetricCategory, TracedCategory)
 from discopy.utils import (
     assert_iscomposable, assert_isinstance, classproperty, factory_name,
@@ -486,19 +487,23 @@ class Closed(Markov, ClosedMarkovCategory):
     Parametric maps over a closed underlying `category` form a closed
     category, currying with the parameters swapped out of the way.
     """
-    curry_left = ClosedCategory.curry_left.failing(messages.PARA_CURRY)
-    curry_right = ClosedCategory.curry_right.failing(messages.PARA_CURRY)
-    currying_left = ClosedCategory.currying_left.failing(messages.FREE_CURRY)
-    currying_right = ClosedCategory.currying_right.failing(messages.FREE_CURRY)
-    currying_eta_left = ClosedCategory.currying_eta_left.failing(
-        messages.FREE_CURRY)
-    currying_eta_right = ClosedCategory.currying_eta_right.failing(
-        messages.FREE_CURRY)
-    currying_naturality_left = ClosedCategory.currying_naturality_left.failing(
-        messages.FREE_CURRY)
-    currying_naturality_right = ClosedCategory.currying_naturality_right\
-        .failing(messages.FREE_CURRY)
-    currying_symmetry = ClosedCategory.currying_symmetry.failing(
+    curry_left = ClosedSymmetricCategory\
+        .curry_left.failing(messages.PARA_CURRY)
+    curry_right = ClosedSymmetricCategory\
+        .curry_right.failing(messages.PARA_CURRY)
+    currying_left = ClosedSymmetricCategory\
+        .currying_left.failing(messages.FREE_CURRY)
+    currying_right = ClosedSymmetricCategory\
+        .currying_right.failing(messages.FREE_CURRY)
+    currying_eta_left = ClosedSymmetricCategory\
+        .currying_eta_left.failing(messages.FREE_CURRY)
+    currying_eta_right = ClosedSymmetricCategory\
+        .currying_eta_right.failing(messages.FREE_CURRY)
+    currying_naturality_left = ClosedSymmetricCategory\
+        .currying_naturality_left.failing(messages.FREE_CURRY)
+    currying_naturality_right = ClosedSymmetricCategory\
+        .currying_naturality_right.failing(messages.FREE_CURRY)
+    currying_symmetry = ClosedSymmetricCategory.currying_symmetry.failing(
         messages.FREE_CURRY)
     category = closed.markov.Diagram
 
@@ -547,7 +552,7 @@ class Closed(Markov, ClosedMarkovCategory):
         return type(self)(self.dom[:-n], inside.cod, inside, self.param)
 
 
-class Feedback(Markov, FeedbackCategory):
+class Feedback(Markov, SymmetricFeedbackCategory):
     """
     Parametric maps over a feedback underlying `category` form a feedback
     category, with :meth:`delay` applied to all five components.
@@ -560,6 +565,8 @@ class Feedback(Markov, FeedbackCategory):
         messages.FREE_FEEDBACK)
     tightening = FeedbackCategory.tightening.failing(
         messages.FREE_FEEDBACK)
+    wait_naturality = FeedbackCategory.wait_naturality.failing(
+        messages.FREE_WAIT)
     category = feedback_markov.Diagram
 
     def delay(self, n_steps: int = 1) -> Feedback:

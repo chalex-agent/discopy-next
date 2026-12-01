@@ -197,8 +197,21 @@ per-file-ignores = [
     "__init__.py:F401"
 ]
 
+# Dead code: what nothing in the package, its tests, its docs or benchmarks
+# uses. The whitelist holds what was there when the check began, each entry
+# removed with the code or once something uses it; a law decorated `@axiom`
+# is read by the property matrix.
+[tool.vulture]
+paths = ["discopy", "test", "proptest", "docs", "benchmark",
+         ".github/vulture_whitelist.py"]
+exclude = ["discopy/version.py", "docs/_build/"]
+ignore_decorators = ["@axiom"]
+
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "B", "PLE", "PLW", "RUF"]
+select = [
+    "E4", "E7", "E9", "F", "B", "PLE", "PLW", "RUF",
+    "ARG", "C4", "PERF", "PIE", "SIM", "UP",
+]
 # The first four are flake8's; the rest are rules `main` breaks today, each
 # removed from this list by the pull request that fixes its last instance.
 ignore = [
@@ -206,6 +219,11 @@ ignore = [
     "E741",
     "E743",
     "F811",
+    "ARG001",
+    "ARG002",
+    "ARG003",
+    "ARG004",
+    "ARG005",
     "B006",
     "B007",
     "B008",
@@ -214,6 +232,13 @@ ignore = [
     "B028",
     "B904",
     "B905",
+    "C400",
+    "C401",
+    "C408",
+    "C414",
+    "C419",
+    "PERF401",
+    "PERF402",
     "PLW0406",
     "PLW0642",
     "PLW1641",
@@ -229,16 +254,26 @@ ignore = [
     "RUF017",
     "RUF021",
     "RUF100",
+    "SIM102",
+    "SIM103",
+    "SIM105",
+    "SIM108",
+    "SIM118",
+    "SIM210",
+    "UP006",
+    "UP007",
+    "UP009",
+    "UP028",
+    "UP035",
+    "UP037",
+    "UP047",
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 
-# optyx moved in with its own history (#276) and is typed apart from the
-# rest of the package, which typechecks.
 [tool.ty.src]
 include = ["discopy"]
-exclude = ["discopy/optyx"]
 
 [tool.ty.environment]
 python-version = "3.14"
@@ -257,6 +292,22 @@ invalid-return-type = "warn"
 no-matching-overload = "warn"
 too-many-positional-arguments = "warn"
 unsupported-operator = "warn"
+
+# optyx moved in with its own history (#276): the rules it alone still breaks
+# warn there, each set back to "error" by the pull request that fixes its last
+# instance in optyx.
+[[tool.ty.overrides]]
+include = ["discopy/optyx/**"]
+
+[tool.ty.overrides.rules]
+call-non-callable = "warn"
+empty-body = "warn"
+invalid-assignment = "warn"
+invalid-attribute-override = "warn"
+invalid-type-form = "warn"
+missing-argument = "warn"
+not-iterable = "warn"
+unknown-argument = "warn"
 
 [tool.pytest.ini_options]
 pythonpath = [

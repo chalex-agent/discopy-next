@@ -20,8 +20,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Exp
     Product
@@ -42,9 +40,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
 """
@@ -61,23 +57,21 @@ from discopy.cat import factory
 from discopy.closed.markov import Equation  # noqa: F401
 from discopy.drawing import Drawing
 from discopy.feedback import markov
+from discopy.feedback.closed import symmetric
 from discopy.utils import factory_name, from_tree
 
 
-class Wire(feedback.Wire, closed.markov.Wire):
+class Wire(symmetric.Wire, closed.markov.Wire):
     """ A closed feedback object is a closed object with a time step. """
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(closed.markov.Ty, feedback.Ty):
+class Ty(closed.markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     generator_factory = Wire
 
 
-class Exp(Wire, closed.markov.Exp):
+class Exp(Wire, closed.markov.Exp, symmetric.Exp):
     """ An exponential object with a time step, delayed as a whole. """
     ob = Ty
 
@@ -116,8 +110,7 @@ class Product(closed.markov.Product, Wire):
 
     def __eq__(self, other):
         return closed.markov.Product.__eq__(self, other)\
-            and (self.time_step, self.is_constant)\
-            == (other.time_step, other.is_constant)
+            and self.time_step == other.time_step
 
     def __hash__(self):
         return hash(repr(self))
@@ -137,8 +130,7 @@ class Product(closed.markov.Product, Wire):
     @classmethod
     def from_tree(cls, tree):
         return cls(*map(from_tree, tree['factors']),
-                   time_step=tree.get('time_step', 0),
-                   is_constant=tree.get('is_constant', True))
+                   time_step=tree.get('time_step', 0))
 
 
 class Unitype(closed.markov.Unitype, Exp):
@@ -148,7 +140,6 @@ class Unitype(closed.markov.Unitype, Exp):
 
     Parameters:
         time_step : The number of times the unitype has been delayed.
-        is_constant : Whether the unitype is a constant stream.
 
     Example
     -------
@@ -156,24 +147,21 @@ class Unitype(closed.markov.Unitype, Exp):
     >>> assert U == U >> U
     >>> assert U.delay() == (U >> U).delay() != U.delay() >> U.delay()
     """
-    def __init__(self, time_step: int = 0, is_constant: bool = True):
+    def __init__(self, time_step: int = 0):
         monoidal.Wire.__init__(self, "U")
-        self.time_step, self.is_constant = time_step, is_constant
-        self.base = self.exponent = Ty(
-            Unitype(is_constant=is_constant) if time_step else self)
+        self.time_step = time_step
+        self.base = self.exponent = Ty(Unitype() if time_step else self)
 
     def __eq__(self, other):
         return isinstance(other, Exp)\
-            and (self.time_step, self.is_constant)\
-            == (other.time_step, other.is_constant)\
+            and self.time_step == other.time_step\
             and (isinstance(other, Unitype) or (
                 other.base, other.exponent) == (self.base, self.exponent))
 
     def __hash__(self):
         return hash(Exp(
             self.base,  # ty: ignore[invalid-argument-type]
-            self.exponent, time_step=self.time_step,
-            is_constant=self.is_constant))
+            self.exponent, time_step=self.time_step))
 
     def __str__(self):
         return "U" + feedback.str_delayed(self.time_step)
@@ -188,15 +176,15 @@ class Unitype(closed.markov.Unitype, Exp):
 
     def to_tree(self):
         return {'factory': factory_name(type(self)),
-                'time_step': self.time_step, 'is_constant': self.is_constant}
+                'time_step': self.time_step}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree.get('time_step', 0), tree.get('is_constant', True))
+        return cls(tree.get('time_step', 0))
 
 
 @factory
-class Diagram(closed.markov.Diagram, markov.Diagram):
+class Diagram(closed.markov.Diagram, markov.Diagram, symmetric.Diagram):
     """
     A closed feedback diagram is a closed diagram and a Markov feedback
     diagram.
@@ -240,7 +228,7 @@ class Diagram(closed.markov.Diagram, markov.Diagram):
         return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
 
 
-class Box(closed.markov.Box, markov.Box, Diagram):
+class Box(closed.markov.Box, markov.Box, symmetric.Box, Diagram):
     """ A closed feedback box is a closed and a Markov feedback box. """
     serialised_attrs = markov.Box.serialised_attrs
 
@@ -387,14 +375,17 @@ class Function(closed.markov.Function, markov.Function, Box):
     """ A function in a closed feedback diagram. """
 
 
-class Permutation(closed.markov.Permutation, markov.Permutation, Box):
+class Permutation(
+        closed.markov.Permutation, markov.Permutation, symmetric.Permutation,
+        Box):
     """ A permutation in a closed feedback diagram. """
 
 
 Function.register(Permutation)
 
 
-class Swap(Permutation, closed.markov.Swap, markov.Swap, Box):
+class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
+           Box):
     """ A swap in a closed feedback diagram. """
 
 
@@ -406,11 +397,11 @@ class Discard(closed.markov.Discard, markov.Discard, Copy):
     """ A discard in a closed feedback diagram. """
 
 
-class Sum(closed.markov.Sum, markov.Sum, Box):
+class Sum(closed.markov.Sum, markov.Sum, symmetric.Sum, Box):
     """ A closed feedback sum is a closed and a feedback sum. """
 
 
-class Functor(closed.markov.Functor, markov.Functor):
+class Functor(closed.markov.Functor, markov.Functor, symmetric.Functor):
     """
     A closed feedback functor is a closed and a feedback functor: a delayed
     wire or box goes through the delay of the codomain.
@@ -441,9 +432,8 @@ Diagram.copy_factory = Copy
 Diagram.function_factory = Function
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
-for structural in (Feedback, Feedforward, Head, Tail):
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
+for structural in (Feedback, Feedforward):
     structural.is_linear = property(lambda self: self.arg.is_linear)
 Diagram.box_factory = Box
 Diagram.pack_factory = Pack

@@ -137,6 +137,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     """
     ob = Ty
     strategy = no_strategy
+    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     def bubble(self, *args, **params) -> Cut:
         """ The :class:`Cut` of a diagram, the bubble of this category. """
@@ -355,7 +356,7 @@ class Model(alpha.Model, Testable):
         def relations(n):
             relation = st.lists(st.booleans(), min_size=n * n, max_size=n * n)
             return st.fixed_dictionaries(
-                {name: relation for name in "abcd"}).map(
+                dict.fromkeys("abcd", relation)).map(
                     lambda ar: cls(ob={'x': n}, ar=ar))
         return st.sampled_from(sizes).flatmap(relations)
 

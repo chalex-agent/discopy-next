@@ -85,7 +85,8 @@ from discopy import cat, cmap, messages
 from discopy.abc import (
     BalancedCategory, BraidedCategory, ColouredMonoid, ComarkovCategory,
     CompactCategory, DaggerMonoidalCategory, HypergraphCategory,
-    MarkovCategory, RigidCategory, SymmetricCategory, TracedCategory)
+    MarkovCategory, PivotalCategory, RigidCategory, SymmetricCategory,
+    TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -872,21 +873,22 @@ class Hypergraph[category](
 
         Note
         ----
-        When ``category.trace_factory`` is a subclass of ``category``,
-        e.g. for symmetric diagrams, then the result is just one big trace box
-        wrapped up as a hypergraph, whatever ``n``, since the trace of ``n``
-        wires of a diagram is its ``n`` one-wire traces nested, see
-        :meth:`~discopy.feedback.Diagram.feedback`. Nesting them on the diagram
-        converts the hypergraph once instead of once per wire.
+        When ``category.trace_factory`` is a subclass of ``category`` and the
+        category has no duals, e.g. for symmetric diagrams, then the result is
+        just one big trace box wrapped up as a hypergraph, whatever ``n``,
+        since the trace of ``n`` wires of a diagram is its ``n`` one-wire
+        traces nested, see :meth:`~discopy.feedback.Diagram.feedback`. Nesting
+        them on the diagram converts the hypergraph once instead of once per
+        wire.
 
-        Otherwise, we assume that the trace factory is a class method, e.g.
-        for compact diagrams, in which case we use this method to introduce
-        cup and cap boxes, one pair per wire: the cups and caps of a pivotal
-        category are atomic, so the ``n``-wire trace is the nest of ``n``
-        one-wire traces there as well. When that class method is the pivotal
-        one itself, the whole onion of ``n`` cup and cap pairs goes to one
-        constructor call rather than being composed pair by pair; a category
-        overriding it gets the nest its own factory builds.
+        Over a pivotal category, e.g. for frobenius diagrams, the trace box is
+        equal to a cap, the diagram and a cup, see
+        :meth:`~discopy.pivotal.Diagram.dual_trace`, so we introduce cup and
+        cap boxes, one pair per wire: the whole onion of ``n`` pairs goes to
+        one constructor call rather than being composed pair by pair. So does a
+        category whose ``trace_factory`` is ``dual_trace`` itself, e.g.
+        :class:`~discopy.tensor.Diagram`; one overriding it with another class
+        method gets the nest its own factory builds.
 
         >>> from discopy import frobenius
         >>> from discopy.feedback import markov
@@ -918,11 +920,14 @@ class Hypergraph[category](
                 factory_name(self.category)))
         assert_istraceable(self, n, left)
         factory = self.category.trace_factory
-        if isclass(factory) and issubclass(factory, self.category):
+        pivotal = issubclass(self.category, PivotalCategory)
+        if isclass(factory) and issubclass(factory, self.category)\
+                and not pivotal:
             return self.from_box(self.to_diagram().trace(n, left))
         # pylint: disable-next=import-outside-toplevel  # pivotal imports us
         from discopy.pivotal import Diagram as Pivotal
-        if factory.__func__ is not Pivotal.trace_factory.__func__:
+        if not isclass(factory)\
+                and factory.__func__ is not Pivotal.dual_trace.__func__:
             result = self
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
@@ -1951,7 +1956,7 @@ class Hypergraph[category](
             tuple(map(from_tree, tree['boxes'])), wires,
             tuple(map(from_tree, tree['spider_types'])),
             tuple(tree['offsets']) if 'offsets' in tree else None,
-            tree.get('phases', None))
+            tree.get('phases'))
 
     def __str__(self):
         return str(self.to_diagram())

@@ -34,6 +34,7 @@ UNIMPORTABLE = (
     "discopy/neural/kernels.py",
     "discopy/neural/cell.py", "discopy/neural/recursion.py",
     "discopy/neural/lattice.py", "discopy/neural/act.py", "discopy/neural/train.py",
+    "discopy/neural/sheaf.py",
     "discopy/drawing/widget.py",
     "discopy/drawing/vision.py")
 

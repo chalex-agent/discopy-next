@@ -323,7 +323,8 @@ class FreeCategory(Category):
         Derive the terms of a free category from its rules: a generator, or the
         conclusion of one of its :attr:`rules` chosen at random, its morphism
         premises sampled by the :meth:`strategy` of the category with one less
-        unit of ``fuel``, see
+        unit of ``fuel``, but not of a rule declared broken, which always
+        raises, see
         :meth:`Rule.strategy <discopy.testable.Rule.strategy>`. Once the fuel
         runs out, only the rules with no morphism premise are applied. A
         conclusion that misses ``dom`` or ``cod`` is composed with a generator
@@ -352,7 +353,8 @@ class FreeCategory(Category):
 
         rules = [
             rule for name, rule in cls.rules.items()
-            if rule.applicable and name in (within or cls).rules
+            if rule.applicable and not rule.broken
+            and name in (within or cls).rules
             and (fuel > 0 or not rule.is_recursive)]
 
         @st.composite
@@ -1046,13 +1048,14 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         """
         The atoms of a box: itself undaggered, and its boundary's. A box
         built from its arguments, e.g. a swap or a spider, names no
-        generator of its own: its string is a call on those arguments. A box
+        generator of its own: its string is a call on those arguments, which
+        name the atoms of the objects and arrows among them. A box
         with args has the atoms of its boundary and its args.
         """
         arguments = getattr(self, "__getnewargs__", None)
         if callable(arguments):
             return [atom for arg in arguments()
-                    if isinstance(arg, Ob) for atom in arg.atoms()]
+                    if isinstance(arg, (Ob, Arrow)) for atom in arg.atoms()]
         if self.args:
             return self.dom.atoms() + self.cod.atoms() + [
                 atom for arg in self.args for atom in arg.atoms()]
@@ -1100,7 +1103,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         if 'args' in tree or 'arg' in tree:  # 'arg': a tree from before #560
             kwargs['args'] = tuple(map(
                 from_tree, tree.get('args', [tree.get('arg')])))
-        data, is_dagger = tree.get('data', None), tree.get('is_dagger', False)
+        data, is_dagger = tree.get('data'), tree.get('is_dagger', False)
         return cls(name=tree.get('name', ""), dom=dom, cod=cod, data=data,
                    is_dagger=is_dagger, **kwargs)
 
@@ -1663,8 +1666,8 @@ class Equation(AbstractEquation[Arrow]):
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,
-        unless it compares them up to a function given to it, which has no
-        tree.
+        and its name unless it is ``None``, unless it compares its terms up to
+        a function given to it, which has no tree.
 
         Example
         -------
@@ -1672,6 +1675,8 @@ class Equation(AbstractEquation[Arrow]):
         >>> x = Ob('x')
         >>> equation = loads(dumps(Equation(Box('f', x, x), Id(x))))
         >>> assert equation.terms == (Box('f', x, x), Id(x))
+        >>> named = Equation(Box('f', x, x), Id(x), name="unit")
+        >>> assert loads(dumps(named)) == named != equation
         >>> dumps(Equation(Id(x), up_to=len))
         Traceback (most recent call last):
         ...
@@ -1689,14 +1694,16 @@ which JSON cannot hold.
             assert_isinstance(symbol, str)
         return {'factory': factory_name(type(self)),
                 'terms': [term.to_tree() for term in self.terms],
-                'symbols': list(self.symbols)}
+                'symbols': list(self.symbols)} | (
+                    {} if self.name is None else {'name': self.name})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
         """ Decode a serialised equation, see :meth:`to_tree`. """
         for symbol in tree['symbols']:
             assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'])
+        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'],
+                   name=tree.get('name'))
 
 
 Ob.equation_factory = Equation
