@@ -79,7 +79,6 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
-from discopy.testable import Serialisable
 from discopy.utils import (
     assert_isinstance, deprecated_alias, factory_name, product)
 
@@ -252,10 +251,6 @@ class Circuit(tensor.Diagram[complex]):
             name: value for name, value in vars(gates).items()
             if not name.startswith("_")}
 
-    repr_transparency = Serialisable.repr_transparency.failing(
-        messages.GATE_STRING)
-    str_transparency = Serialisable.str_transparency.failing(
-        messages.GATE_STRING)
     waiting = DelayCategory.waiting.failing(messages.CIRCUIT_WAIT)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.CIRCUIT_WAIT)
