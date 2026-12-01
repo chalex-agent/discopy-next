@@ -58,12 +58,21 @@ applied to a Python function is the abstraction.
   `x(lambda a: u.trace(lambda w: f(a, w)))` evaluates to `f.trace()`. Those levels get hand-written terms instead of generated ones; in `frobenius` a
   `Trace` is sugar, which `desugar()` compiles to a pop of the outputs fed back into `w`, then a
   push.
-- Each wire of the diagram of a term carries the name of its variable, as data on the wire and
-  not a `Colour`, which sits between wires: `eval` keeps the names, `to_term` reads them back,
-  so that `t.eval().to_term() == t` on the nose, and a drawing labels such a wire `x: X`. Alpha
-  equivalence is renaming wires. The location of a relational machine term,
-  [#839](https://github.com/rel-int/discopy-next/issues/839), is data on the wire of the same kind,
-  drawn after the type: `x: X @ loc`, and `x: X` on the default location.
+- A wire of the diagram of a term carries the name of its variable when it needs a binding: an
+  input of the kappa, or an output of a `let` that cannot be inlined, e.g. one of a box with two
+  outputs. A wire inside a tree, the output of a box of one output used once as an argument,
+  carries none and reads as a nested application: in
+  `X(lambda x: let(k(x), lambda y, w: h(f(y), w)))` the wires are `x: X`, `y: Y` and `w: Y`, and
+  the output of `f` is a bare `Z`. Types are upper case and variables lower case. The name is
+  data on the wire, not a `Colour`, which sits between wires, and a drawing labels the wire
+  `x: X`, or `x: X @ loc` on a location other than the default, the data of
+  [#839](https://github.com/rel-int/discopy-next/issues/839). Alpha equivalence is renaming wires.
+- Reading a diagram back gives the canonical form of its term,
+  `t.eval().to_term() == t.canonical_form()`, up to interchange in `monoidal`. `canonical_form`
+  rewrites lets and nothing else: it inlines a `let` whose expression has one output used once,
+  and moves a `let` nested on the left to the right. It never reduces a lambda, so it terminates
+  where `normal_form` need not, from `closed` up. `to_term` inlines every tree and nests its lets
+  on the right.
 - `Application(func, args)` is the one node for applying a term, a box applied to values
   included, and a sugar such as `Kappa` or `Let` stays a node until `desugar()` compiles it.
 - The law that relates the two compositions is a law of evaluation: `(t >> u).eval()` is
@@ -78,6 +87,9 @@ applied to a Python function is the abstraction.
   not: from `closed` up it is a lambda, which evaluates to the same diagram up to currying. This
   narrows the ruling of 2026-11-25 that `A(lambda x: e)` means a lambda abstraction to the
   abstractions that are not outermost.
+- A left- and a right-nested `let` evaluate to the same diagram on the nose, by associativity;
+  two independent lets swapped are equal only up to interchange in `monoidal`, which is why the
+  reading law holds up to it there.
 - The kappas that bind variables behind the stack (`Kappa.front`, a `head` of `None`) and the
   redexes of `cat` (`let`, `Application.contractible`) go, with the tests of them; `lambek`,
   `kleisli` and the notebooks that use `Abstraction` or a term as a box are updated, and
