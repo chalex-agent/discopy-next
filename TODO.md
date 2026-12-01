@@ -55,5 +55,5 @@
 - [x] changelog and ADR: the exception is an ar_map that maps the box, callable included
 - [x] docs/adr/2026-11-21-a-type-of-its-level.md:81 status Superseded by
 - [x] discopy/monoidal.py:850 a pickled type upgrades its cat.Ob wires
-- [ ] docs/adr/2026-12-01-types-of-two-levels-never-mix.md:43 compact and ribbon lambda terms
+- [x] docs/adr/2026-12-01-types-of-two-levels-never-mix.md:43 compact and ribbon lambda terms
 - [ ] docs/adr/2026-12-01-types-of-two-levels-never-mix.md:24 every place that calls it
