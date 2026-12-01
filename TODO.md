@@ -11,3 +11,4 @@ Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a comp
 - [ ] The laws per level: the compiled kappa terms pass its check, a term that passes it evaluates into the category of that level
 - [ ] Pivotal and rigid as a hypothesis: whether a stack discipline on one location gives planarity, a counterexample or a check
 - [ ] Changelog fragment, and the ADR 2026-11-25 amended for the restrictions
+- [ ] Restrict `Trace` at each level like the other sugars (after #837 and #734)
