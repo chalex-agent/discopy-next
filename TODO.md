@@ -44,7 +44,7 @@
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:45 cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:51 cubic 6135602977 changelog: braided categories do not derive permuting
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:48 cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
-- [ ] cubic 6135602977 changelog: a factory builds the subclass a level needs
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:51 cubic 6135602977 changelog: a factory builds the subclass a level needs
 - [ ] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go
 - [ ] toumix: every level its own Wire, ribbon and compact included, old trees cast to it
 - [x] test/cat.py: the BROKEN dagger list of test_every_box is stale
