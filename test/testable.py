@@ -467,16 +467,16 @@ def test_legacy_factory():
     class Step(symmetric.Box, Recipe):
         pass
 
-    Recipe.box_factory = Step
-    with warns(DeprecationWarning, match="assign .*Recipe.Box instead"):
-        assert Recipe.Box is Step
-    assert issubclass(Recipe.Swap, Step)
-
-    @factory
-    class Boxless(symmetric.Diagram):
-        box_factory = None
+    assert Recipe.Box is not Step
+    with warns(DeprecationWarning, match="use .*Recipe.Box instead"):
+        Recipe.box_factory = Step
+    assert Recipe.Box is Step and issubclass(Recipe.Swap, Step)
 
     with warns(DeprecationWarning):
+        @factory
+        class Boxless(symmetric.Diagram):
+            box_factory = None
+
         assert Boxless.Box is None
 
 

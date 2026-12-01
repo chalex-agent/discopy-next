@@ -1279,10 +1279,10 @@ class Deprecated(ABCMeta):
     """
     The metaclass of :class:`Testable`, which reads a ``*_factory`` attribute
     as the name that replaced it, see :func:`modern_name`, and assigns it in
-    or after the body of a class, with a :class:`DeprecationWarning`. An
-    assignment to that of a :class:`Factory` is read by the factory, see
-    :meth:`Factory.resolve`; any other, e.g. ``equation_factory``, assigns
-    the name that replaced it.
+    or after the body of a class, with a :class:`DeprecationWarning`. One
+    assigned in the body of a class is read by its :class:`Factory`, see
+    :meth:`Factory.resolve`; one assigned after it, e.g. ``box_factory`` or
+    ``equation_factory``, assigns the name that replaced it.
 
     Example
     -------
@@ -1305,8 +1305,7 @@ class Deprecated(ABCMeta):
 
     def __setattr__(cls, name: str, value):
         modern = modern_name(name)
-        if modern is not None and modern not in factories(cls)\
-                and hasattr(cls, modern):
+        if modern is not None and hasattr(cls, modern):
             cls.deprecate(name)
             name = modern
         super().__setattr__(name, value)
