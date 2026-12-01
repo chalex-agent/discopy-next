@@ -1,0 +1,63 @@
+# Types of two levels never mix
+
+## Context
+
+[Each level has its types](2026-11-21-a-type-of-its-level.md) gave every level of the hierarchy a
+`Ty` of its own, and read a type of another level as one of the level it meets, by `Ty.cast_ty`:
+at the boundary of a box, a diagram, a hypergraph or a map, in a layer, in the image of a functor,
+in a tensor of types and in a pickle written while two levels shared their types.
+[#834](https://github.com/rel-int/discopy-next/pull/834) made a box refuse a type of a level that
+is neither above nor below its own, and [#835](https://github.com/rel-int/discopy-next/pull/835)
+folded `cast_ty` into `Ty.cast`.
+
+On [#763](https://github.com/rel-int/discopy-next/pull/763), toumix ruled on 2026-12-01 that he
+sees no good reason for types of different levels to live in the same diagram, and then that
+casting between levels goes altogether: "let's be as strict as possible, same reason why
+functors into a codomain without the appropriate structure should raise".
+
+## Decision
+
+A type is of one level, `Ty.level`, the first level among the classes of its type that is no
+natural number, so that the natural numbers of a level are of it. Nothing reads a type of one
+level as one of another: `Ty.cast` returns a type of its own level as it is and raises a
+`TypeError` naming both levels on any other, and every place that cast calls it, so that the
+boundary of a box, a layer, a hypergraph or a map, the tensor of two types and the image of an
+object by a functor all raise on a type of another level, a level above or below included. A
+closed type takes no `monoidal.Wire`, and a drawing draws a permutation with a box of its own
+level. Moving a diagram from one level to another is a functor, or a method that applies one,
+e.g. `to_ribbon`.
+
+A functor sends a box concluding a rule of its domain to that rule of its codomain, and raises a
+`TypeError` when its codomain does not declare the level of the rule, as a functor into a
+category without the structure of its domain should, unless its `ar_map` is a dictionary that
+names the box: then the image is given, e.g. a swap sent to a given permutation matrix.
+
+A user category, `@factory class Recipe(symmetric.Diagram)`, that declares no `ob` is a level
+of its own with a type of its own, so its boxes take `Recipe.ob`, not `symmetric.Ty`; one
+that shares the types of its base says so with `ob = symmetric.Ty`.
+
+The lambda terms of `closed.monoidal`, `Ty.__call__`, are biclosed: a `closed.symmetric`,
+`compact` or `ribbon` type has no lambda terms of its own, and one applied to a name or a
+Python function raises, where it was read as a biclosed type and lost its structure. Its kappa
+terms are unchanged.
+
+## Consequences
+
+- A box, a type or a diagram built from types of another module raises where it was read at its
+  own level: `braided.Braid(monoidal.Ty('x'), monoidal.Ty('x'))` raises, as does
+  `monoidal.Ty('x') @ braided.Ty('y')`.
+- The image of an object by a functor is of the type of its codomain: an `ob_map` sending a type
+  to one of another level raises.
+- A pickle or a tree written while two levels shared their types, before
+  [#679](https://github.com/rel-int/discopy-next/pull/679), no longer loads, as those of a ribbon
+  or a compact diagram holding pivotal types did not after #763.
+- A functor sending a swap, a cup or another structural box to a category without that
+  structure raises, unless its `ar_map` names that very box.
+- `x(lambda a: a)` raises for `x` of a closed level above biclosed: write the term on
+  `closed.monoidal` types and apply a functor. Lambda terms at every closed level would be
+  built per level as the generators are, which is left for later.
+
+## Status
+
+Accepted, 2026-12-01. Carried out by
+[amp/strict-levels](https://github.com/rel-int/discopy-next/tree/amp/strict-levels).
