@@ -7,7 +7,7 @@
 - [x] Evaluation by the machine on spiders, `from_diagram`, `normal_form`, `Diagram.converse`
 - [x] Laws in the property matrix: eta, normal forms, reading, dagger, functoriality
 - [x] Changelog fragment, ADR 2026-11-25, the paper's examples as a test
-- [WIP] @T-aa6d903b-2026-12-01 16:21 State β and ν as laws, which needs substitution on terms
+- [x] State β and ν as laws, which needs substitution on terms
 - [WIP] @T-aa6d903b-2026-12-01 16:21 Draw choices into the strategy, and compare formal sums up to their hypergraphs
 - [ ] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis
 - [ ] Review of the syntax and the design by toumix and Joseph Fourment
