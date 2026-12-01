@@ -1002,7 +1002,7 @@ def test_Equation_tree():
     named = Equation(f >> f, f, name="idempotence")
     assert loads(dumps(named)) == named != Equation(*named.terms)
     with raises(TypeError, match="Expected str"):
-        dumps(Equation(f, f, name=1))
+        Equation(f, f, name=1)
     with raises(TypeError, match="Expected str"):
         Equation.from_tree(named.to_tree() | {'name': 1})
 

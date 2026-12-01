@@ -160,6 +160,3 @@ _.draw_measure  # unused method (discopy/drawing/backend.py:1528)
 _.draw_dual_rail_braid  # unused method (discopy/drawing/backend.py:1539)
 _.draw_dual_rail_twist  # unused method (discopy/drawing/backend.py:1565)
 _.draw_brakets  # unused method (discopy/drawing/backend.py:1639)
-
-# Live: torch.nn.Module.__repr__ calls it to show the name of a law.
-_.extra_repr  # unused method (discopy/neural/torch.py:200)

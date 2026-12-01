@@ -104,6 +104,7 @@ from typing import (
 from discopy import messages
 from discopy.utils import (
     AxiomError,
+    assert_isinstance,
     NamedGeneric,
     classproperty,
     dumps,
@@ -172,6 +173,8 @@ class Equation[T]:
 
     def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
                  name: str | None = None):
+        if name is not None:
+            assert_isinstance(name, str)
         self.terms, self.name = terms, name
         gaps = max(len(terms) - 1, 0)
         symbol = self.symbol if symbol is None else symbol

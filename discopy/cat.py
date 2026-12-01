@@ -1692,8 +1692,6 @@ which JSON cannot hold.
                 "An equation", "up_to"))
         for symbol in self.symbols:
             assert_isinstance(symbol, str)
-        if self.name is not None:
-            assert_isinstance(self.name, str)
         return {'factory': factory_name(type(self)),
                 'terms': [term.to_tree() for term in self.terms],
                 'symbols': list(self.symbols)} | (
@@ -1704,11 +1702,8 @@ which JSON cannot hold.
         """ Decode a serialised equation, see :meth:`to_tree`. """
         for symbol in tree['symbols']:
             assert_isinstance(symbol, str)
-        name = tree.get('name')
-        if name is not None:
-            assert_isinstance(name, str)
         return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'],
-                   name=name)
+                   name=tree.get('name'))
 
 
 Ob.equation_factory = Equation

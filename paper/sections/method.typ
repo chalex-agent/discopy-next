@@ -57,7 +57,7 @@ except NoSuchExample:
 A law can also be read as a schema, with a generating object for each
 variable and a box for each premise. The snake equations of a rigid
 category, stated once in `abc.RigidCategory`, give @fig:snake on the free
-rigid category, an equation named after the law: the figure is drawn
+rigid category, with the equation named after the law: the figure is drawn
 from the statement of the law, not from a diagram written for the paper.
 
 ```python
