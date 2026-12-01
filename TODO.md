@@ -15,4 +15,4 @@
 - [x] A functor into a codomain without the level of a generator's rule raises
 - [x] Tests, doctests and notebooks that relied on a cast move between levels explicitly
 - [x] ADR superseding the mixing of ADR 2026-11-21, changelog under Changed
-- [ ] Pull request onto amp/generators, CI green
+- [x] Pull request onto amp/generators, CI green
