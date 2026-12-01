@@ -137,8 +137,9 @@ Beyond the merges:
   category such as `python`.
 - Laplaza's coherence conditions are too many to state as axioms. Those that are not axioms are
   cited in the docs.
-- The generators of `RigCategory` are `Generator` slots of
-  [#763](https://github.com/rel-int/discopy-next/pull/763), so `RigCategory` lands after it.
+- The distributors and annihilators of `RigCategory` are `Generator`s of
+  [#763](https://github.com/rel-int/discopy-next/pull/763), factories declared once with the
+  rule they conclude, so `RigCategory` lands after it.
 
 ## Status
 

@@ -1,0 +1,20 @@
+from pytest import mark
+
+from discopy.abc import Rig, Ring
+from discopy.scalar import (
+    Boolean, Complex, Integer, Natural, Real, Tropical, Viterbi)
+
+
+@mark.parametrize("scalar, is_ring", [
+    (Boolean, False), (Natural, False), (Tropical, False), (Viterbi, False),
+    (Integer, True), (Real, True), (Complex, True)])
+def test_strongest_structure(scalar, is_ring):
+    assert issubclass(scalar, Rig) and issubclass(scalar, Ring) == is_ring
+    one, zero = scalar.id(), scalar.zero()
+    assert one * zero == zero == zero * one and one + zero == one
+
+
+def test_tropical_shortest_path():
+    # Paths a -> c: directly at cost 7, or through b at cost 2 + 3.
+    ab, bc, ac = map(Tropical, (2, 3, 7))
+    assert ab * bc + ac == Tropical(5)
