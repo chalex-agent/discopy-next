@@ -2,4 +2,4 @@
 
 - [x] picture.Sample, a testable whose terms are drawable diagrams of the four modules, with the law section: decode . render = id up to the axioms of the module
 - [x] the matrix imports discopy.drawing.picture so that it enrols Sample
-- [ ] changelog fragment
+- [WIP] @T-d0f4314d-2026-12-01 11:43 changelog fragment
