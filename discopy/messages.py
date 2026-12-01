@@ -256,6 +256,9 @@ OPTYX_SPIDER = (
 CQ_CHANNEL = (
     "A quantum channel neither pickles nor copies, and has no copy or merge "
     "on a CQ type (next#814).")
+CQ_COMPACT = (
+    "A CQ type is no pregroup, so the twists, traces, duals and spiders a "
+    "channel inherits from a tensor read it as a Dim and fail.")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")

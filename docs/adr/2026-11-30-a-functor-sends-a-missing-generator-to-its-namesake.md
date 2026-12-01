@@ -20,7 +20,8 @@ behaviour is accepted.
 A functor sends a box missing from its `ar_map` to the box of its codomain with the same name,
 the same data and the image of its boundary, `cod.Box(name, F(dom), F(cod), data=data)`, unless
 the box concludes a rule of its domain, e.g. a braid or a cup, which goes to that rule of its
-codomain on the image of its premises, and an
+codomain on the image of its premises when the codomain subclasses the abstract base class that
+declares the rule, `Rule.level`, e.g. `BraidedCategory` for a braid, and an
 atom missing from its `ob_map` to the atom of its codomain with the same name and the image of
 its colours. `ob_map` and `ar_map` only override these defaults. A functor raises `KeyError`
 only when its codomain has no constructor to send the generator to: no `Box`, e.g. `Matrix` or
@@ -36,6 +37,10 @@ callable is total, so it has no default.
   functor that renames a few boxes lists only those.
 - The default reads the codomain's `Box` and its type's `Atom` factories, so a level gets it by
   declaring them, as it gets its other generators.
+- Every codomain declares the level it satisfies, which the property matrix then checks: a method
+  of the same name, e.g. the `copy` of a banged wire in `linear.monoidal`, no longer receives a
+  generator. A level that depends on a parameter, e.g. `Hypergraph[C]` or `Stream[C]`, reads it
+  off `C` with `NamedGeneric.levels`.
 
 ## Status
 

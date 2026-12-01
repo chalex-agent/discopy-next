@@ -84,7 +84,8 @@ from networkx.algorithms.isomorphism import is_isomorphic
 from discopy import cat, cmap, messages
 from discopy.abc import (
     BalancedCategory, BraidedCategory, ColouredMonoid, ComarkovCategory,
-    CompactCategory, DaggerMonoidalCategory, HypergraphCategory,
+    CompactCategory, DaggerMonoidalCategory, DataflowCategory, DelayCategory,
+    HypergraphCategory,
     MarkovCategory, PivotalCategory, RigidCategory, SymmetricCategory,
     TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
@@ -332,6 +333,36 @@ class Hypergraph[category](
 
     MAX_ARITY = 3
     """ The largest number of ports :meth:`strategy` samples for a box. """
+
+    @classmethod
+    def levels(cls, category=None) -> tuple[type, ...]:
+        """
+        The abstract base classes of ``category`` that a hypergraph over it
+        is a category of, i.e. its levels below that of hypergraph
+        categories, which spiders and plumbing draw: a hypergraph over a
+        closed category is not closed, for example, and one over a
+        dataflow category is not traced, since its wires do not delay.
+
+        >>> from discopy import abc, frobenius, symmetric
+        >>> assert issubclass(
+        ...     Hypergraph[frobenius.Diagram], abc.HypergraphCategory)
+        >>> assert issubclass(
+        ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
+        >>> assert not issubclass(
+        ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
+        """
+        levels = [level for level in getattr(category, "__mro__", ())
+                  if level.__module__ == "discopy.abc"
+                  and issubclass(HypergraphCategory, level)
+                  and not issubclass(cls, level)
+                  and all(hasattr(cls, method) for method in (
+                      level.__abstractmethods__
+                      - HypergraphCategory.__abstractmethods__))
+                  and not (issubclass(category, DataflowCategory)
+                           and issubclass(level, DelayCategory))]
+        return tuple(level for level in levels if not any(
+            other is not level and issubclass(other, level)
+            for other in levels))
 
     functor = classproperty(lambda cls: cls.category.Functor)
     ob = classproperty(lambda cls: cls.category.ob)

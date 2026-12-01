@@ -1170,6 +1170,20 @@ class Rule[**P, T](Declaration[P, T], classmethod):
             for side in sides)
 
     @cached_property
+    def level(self) -> type:
+        """
+        The abstract base class declaring the rule, which a category must
+        subclass for a functor to send a generator to the rule in it, e.g.
+        :class:`~discopy.abc.BraidedCategory` for the braiding.
+
+        >>> from discopy.braided import Diagram
+        >>> from discopy.abc import BraidedCategory
+        >>> assert Diagram.braiding.level is BraidedCategory
+        """
+        return next(klass for klass in reversed(self.category.__mro__)
+                    if isinstance(vars(klass).get(self.name), Rule))
+
+    @cached_property
     def operation(self) -> str | None:
         """
         The method of the category the rule calls first, which a codomain

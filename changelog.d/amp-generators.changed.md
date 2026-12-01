@@ -24,7 +24,12 @@ when its codomain has no such generator, e.g. `Matrix`. A permutation is the
 conclusion of the rule `SymmetricCategory.permuting`, which every symmetric or
 braided category derives: `symmetric.Diagram.permutation` is one native
 `Permutation` box, `Diagram.swaps` its composite of swaps, and a functor into
-a category with braids and no permutations sends it to its swaps. The laws
+a category with braids and no permutations sends it to its swaps. A functor
+sends a generator to the rule of its codomain only when the codomain subclasses
+the level declaring it, `Rule.level`, so every codomain declares its level:
+`Matrix` and `python.additive.Function` are balanced, `Tensor` a hypergraph
+category, and `Hypergraph[C]` and `Stream[C]` inherit the levels of `C` they
+implement. The laws
 `generation` and `box_transparency` of `monoidal.Diagram`, checked on every box
 each level builds, replace `testable.assert_structural_boxes`. Reading or
 assigning an old `*_factory` still works, with a `DeprecationWarning`

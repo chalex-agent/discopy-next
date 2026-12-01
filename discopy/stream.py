@@ -112,7 +112,9 @@ from dataclasses import dataclass
 from functools import cache
 
 from discopy import messages, symmetric, testable
-from discopy.abc import DelayCategory, FeedbackCategory, NamedGeneric
+from discopy.abc import (
+    ComarkovCategory, DelayCategory, FeedbackCategory, MarkovCategory,
+    NamedGeneric)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -540,6 +542,30 @@ class Stream[category](FeedbackCategory, TestableGeneric):
         (`#533 <https://github.com/rel-int/discopy-next/issues/533>`_).
         """
         return (cls.category, )
+
+    @classmethod
+    def levels(cls, category=None) -> tuple[type, ...]:
+        """
+        The levels of ``category`` that streams over it are a category of,
+        i.e. those below Markov and comarkov categories that streams
+        implement, swapping and copying step by step: not its trace, since
+        the feedback of a stream delays.
+
+        >>> from discopy import abc, markov, python
+        >>> assert issubclass(Stream[markov.Diagram], abc.MarkovCategory)
+        >>> assert not issubclass(
+        ...     Stream[python.Function], abc.ComarkovCategory)
+        """
+        levels = [level for level in getattr(category, "__mro__", ())
+                  if level.__module__ == "discopy.abc"
+                  and (issubclass(MarkovCategory, level)
+                       or issubclass(ComarkovCategory, level))
+                  and not issubclass(cls, level)
+                  and all(hasattr(cls, method)
+                          for method in level.__abstractmethods__)]
+        return tuple(level for level in levels if not any(
+            other is not level and issubclass(other, level)
+            for other in levels))
 
     category = symmetric.Diagram
     ob = classproperty(lambda cls: Ty[cls.category.ob])

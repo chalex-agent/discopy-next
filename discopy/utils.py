@@ -390,6 +390,18 @@ class NamedGeneric:
             if not hasattr(cls, param.__name__):
                 setattr(cls, param.__name__, None)
 
+    @classmethod
+    def levels(cls, *values) -> tuple[type, ...]:
+        """
+        The levels of the hierarchy the class subscripted with ``values``
+        inherits from besides ``cls``, none by default, e.g. those of the
+        category of :class:`~discopy.hypergraph.Hypergraph`.
+
+        >>> from discopy.tensor import Tensor
+        >>> assert Tensor.levels(int) == ()
+        """
+        return ()
+
     def __class_getitem__(cls, values):
         """
         Subscripting with values builds a subclass carrying them, while
@@ -414,7 +426,7 @@ class NamedGeneric:
         if values not in NamedGeneric._cache[cls]:
             origin = get_origin(cls)
 
-            class C(origin):
+            class C(origin, *origin.levels(*values)):
                 __is_named_generic__ = True
 
                 def __reduce__(self):

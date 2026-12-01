@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 from discopy import (
     cat, monoidal, rigid, frobenius, cmap, config, hypergraph,
     messages)
+from discopy.abc import HypergraphCategory
 from discopy.cat import factory, assert_iscomposable
 from discopy.frobenius import Dim
 from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
@@ -74,7 +75,7 @@ if TYPE_CHECKING:
 
 
 @factory
-class Tensor(Matrix):
+class Tensor(Matrix, HypergraphCategory):
     """
     A tensor is a :class:`Matrix` with dimensions as domain and codomain and
     the Kronecker product as tensor.

@@ -429,6 +429,21 @@ for law in (
     setattr(Channel, law, getattr(Tensor, law).failing(messages.CQ_CHANNEL))
 
 
+for law in (
+        "adjunction", "balanced_twist", "currying_eta_left",
+        "currying_eta_right", "currying_left", "currying_naturality_left",
+        "currying_naturality_right", "currying_right", "joining", "pivotality",
+        "rotate_contravariance", "sliding", "spider_commutativity",
+        "spider_delay", "spider_fusion", "spider_specialness", "strength",
+        "tightening", "trace_dinaturality_left", "trace_dinaturality_right",
+        "trace_duals", "trace_iteration_left", "trace_iteration_right",
+        "trace_naturality_left", "trace_naturality_right",
+        "trace_superposing_left", "trace_superposing_right", "trace_vanishing",
+        "transpose_contravariance", "twist_naturality", "twist_unit",
+        "vanishing", "yanking"):
+    setattr(Channel, law, getattr(Channel, law).failing(messages.CQ_COMPACT))
+
+
 class Functor(tensor.Functor):
     """
     A channel functor is a tensor functor into classical-quantum channels.

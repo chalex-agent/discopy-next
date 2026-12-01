@@ -1732,7 +1732,7 @@ which JSON cannot hold.
                 and (rule := getattr(other, "rule", None)) is not None\
                 and isinstance(level := getattr(
                     type(self).dom, rule.name, None), Rule)\
-                and hasattr(self.cod, level.operation):
+                and issubclass(self.cod, level.level):
             return level.bind(self.cod)(**{
                 key: self(value) if isinstance(value, Ob)
                 else tuple(map(self, value)) if isinstance(value, tuple)
