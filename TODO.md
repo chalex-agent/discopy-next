@@ -20,5 +20,5 @@
 
 - [WIP] @T-8b7f6b9f-2026-12-01 17:58 vulture: @rule counts as used, as @axiom does (lint)
 - [WIP] @T-8b7f6b9f-2026-12-01 17:58 scalar: Natural refuses non-naturals, a transparent repr for infinite values (threads 4758539741, 4758539779)
-- [ ] path.Matrix: only sum_commutativity and sum_unitality inapplicable (thread 4758539659)
+- [WIP] @T-8b7f6b9f-2026-12-01 17:58 path.Matrix: only sum_commutativity and sum_unitality inapplicable (thread 4758539659)
 - [ ] ADR status names #815, changelog.changed says what is removed (threads 4758539765, 4758539706)
