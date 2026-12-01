@@ -161,5 +161,5 @@ Beyond the merges:
 
 ## Status
 
-Accepted, 2026-11-30. The pull requests that carry it out are the steps of the plan's roadmap,
-one per merge above.
+Accepted, 2026-11-30. [next#815](https://github.com/rel-int/discopy-next/pull/815) carries out
+its first slice; the later ones are the steps of the plan's roadmap, one per merge above.

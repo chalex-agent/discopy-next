@@ -73,6 +73,9 @@ class Scalar(Rig):
     values: ClassVar[tuple] = (0, 1, 2, 3)
     """ The values a law is checked on, exact under both operations. """
 
+    def __post_init__(self):
+        """ Check the value, which a subclass may restrict. """
+
     @classmethod
     def id(cls, dom=None) -> Self:
         """ The one of the rig, the unit of its product. """
@@ -86,6 +89,11 @@ class Scalar(Rig):
     def __add__(self, other: Self) -> Self:
         assert_isinstance(other, type(self))
         return type(self)(self.add(self.value, other.value))
+
+    def __repr__(self):
+        value = f"float({str(self.value)!r})" if self.value in (inf, -inf)\
+            else repr(self.value)
+        return f"{type(self).__name__}({value})"
 
     def tensor(self, *others: Self) -> Self:
         """ The product of a scalar with ``others``, also written ``*``. """
@@ -105,7 +113,6 @@ class Scalar(Rig):
         return st.sampled_from(cls.values).map(cls)
 
 
-@dataclass(frozen=True)
 class RingScalar(Scalar, Ring):
     """
     A scalar of a ring, whose negative is that of its value.
@@ -118,7 +125,6 @@ class RingScalar(Scalar, Ring):
         return type(self)(-self.value)
 
 
-@dataclass(frozen=True)
 class Boolean(Scalar):
     """
     The booleans with ``or`` as sum and ``and`` as product, the rig of
@@ -132,16 +138,21 @@ class Boolean(Scalar):
     zero_value, one_value, values = False, True, (False, True)
 
 
-@dataclass(frozen=True)
 class Natural(Scalar):
     """
     The natural numbers, the rig of counting.
 
     >>> assert Natural(2) * Natural(3) + Natural.id() == Natural(7)
+    >>> Natural(-1)
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected a natural number, got -1.
     """
+    def __post_init__(self):
+        if operator.index(self.value) < 0:
+            raise ValueError(f"Expected a natural number, got {self.value}.")
 
 
-@dataclass(frozen=True)
 class Tropical(Scalar):
     """
     The tropical rig, with ``min`` as sum and ``+`` as product, whose zero is
@@ -150,12 +161,13 @@ class Tropical(Scalar):
     >>> assert Tropical(2) + Tropical(3) == Tropical(2)
     >>> assert Tropical(2) * Tropical(3) == Tropical(5)
     >>> assert Tropical(2) + Tropical.zero() == Tropical(2)
+    >>> Tropical.zero()
+    Tropical(float('inf'))
     """
     add, mul = staticmethod(min), staticmethod(operator.add)
     zero_value, one_value, values = inf, 0, (inf, 0, 1, 2, 3)
 
 
-@dataclass(frozen=True)
 class Viterbi(Scalar):
     """
     The Viterbi rig of probabilities, with ``max`` as sum and ``*`` as
@@ -168,7 +180,6 @@ class Viterbi(Scalar):
     zero_value, one_value, values = 0., 1., (0., .25, .5, 1.)
 
 
-@dataclass(frozen=True)
 class Integer(RingScalar):
     """
     The integers, the initial ring.
@@ -177,7 +188,6 @@ class Integer(RingScalar):
     """
 
 
-@dataclass(frozen=True)
 class Real(RingScalar):
     """
     The real numbers as floats, a ring up to rounding: its laws are checked
@@ -189,7 +199,6 @@ class Real(RingScalar):
     values = (-2., -1., 0., .5, 1., 2.)
 
 
-@dataclass(frozen=True)
 class Complex(RingScalar):
     """
     The complex numbers, a ring up to rounding like :class:`Real`.

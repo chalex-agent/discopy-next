@@ -12,6 +12,8 @@ def test_strongest_structure(scalar, is_ring):
     assert issubclass(scalar, Rig) and issubclass(scalar, Ring) == is_ring
     one, zero = scalar.id(), scalar.zero()
     assert one * zero == zero == zero * one and one + zero == one
+    for x in (zero, one, *map(scalar, scalar.values)):
+        assert eval(repr(x), {scalar.__name__: scalar}) == x
 
 
 def test_tropical_shortest_path():

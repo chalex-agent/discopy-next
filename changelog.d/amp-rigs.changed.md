@@ -1,2 +1,2 @@
-`hopf.Representation.direct_sum(reps)` is `Representation.oplus(*reps)`, also written `e | m`,
-with no alias, and `quantum.channel.CQ` loses its `+`, an alias of its tensor `@`.
+`hopf.Representation.direct_sum(reps)` is removed: use `Representation.oplus(*reps)`, also written
+`e | m`. `quantum.channel.CQ.__add__`, an alias of its tensor, is removed: use `@`.

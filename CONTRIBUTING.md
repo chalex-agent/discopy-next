@@ -136,7 +136,8 @@ the list only shrinks.
 
 `vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
 `benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
-law decorated `@axiom` counts as used, since the property matrix reads it.
+law decorated `@axiom` counts as used, since the property matrix reads it, and so does a rule
+decorated `@rule`, which the strategies and `discopy.lean` read.
 `.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
 read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
 the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
