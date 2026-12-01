@@ -12,7 +12,7 @@
 - [x] ADR docs/adr/2026-11-30-rigs-and-polynomial-functors.md, with discopy.scalar
 - [x] abc.CMonCategory, AbCategory, Rig, Ring, with their axioms
 - [x] discopy.scalar: the strongest implemented structure for each scalar type
-- [WIP] @T-8b7f6b9f-2026-12-01 16:23 Matrix and Tensor enrolled as CMonCategory (not cat.Arrow); oplus written | on Matrix and Dims; hopf direct_sum renamed oplus; CQ.__add__ removed
+- [x] Matrix and Tensor enrolled as CMonCategory (not cat.Arrow); oplus written | on Matrix and Dims; hopf direct_sum renamed oplus; CQ.__add__ removed
 - [ ] python.reindex: the plumbing of python.additive and python.multiplicative as reindexings, no behaviour change
 - [ ] discopy.polynomial.Polynomial I: monomials, + * compose derivative, constructors, terms, untied Algebra
 - [ ] ABC.lean regenerated, changelog fragments, next-checks
