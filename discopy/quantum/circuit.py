@@ -1220,8 +1220,6 @@ for law in (
         "reidemeister_1_cup"):
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_CUP))
-Circuit.drawing_dagger_involution = frobenius.Diagram\
-    .drawing_dagger_involution.failing(messages.SELF_ADJOINT_DRAWING)
 Circuit.box_factory = Box
 Circuit.swap_factory, Circuit.sum_factory = Swap, Sum
 Circuit.elementwise_factory = Elementwise
