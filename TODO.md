@@ -8,7 +8,7 @@
 >
 > Where: do it in its own pull request based on amp/generators, so #763 doesn't grow, and box 18 (Exp and Product as factories) stays on #763. It merges after #763 merges, or into it if toumix prefers. Add an ADR (it supersedes the mixing parts of ADR 0008) and a changelog entry under Changed.
 
-- [ ] Ty.cast reads no type of another level, and Ty.tensor promotes none
+- [x] Ty.cast reads no type of another level, and Ty.tensor promotes none
 - [ ] Box.cast_ob, Layer.normalise and Layer.level cast nothing
 - [ ] Diagram.__setstate__, cat.Functor.__call__, the Hypergraph and CMap constructors cast nothing
 - [ ] closed.monoidal.Ty.cast_wire and planegraph's permutation box mix no levels
