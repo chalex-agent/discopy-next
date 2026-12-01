@@ -19,10 +19,13 @@ functors into a codomain without the appropriate structure should raise".
 
 A type is of one level, `Ty.level`, the first level among the classes of its type that is no
 natural number, so that the natural numbers of a level are of it. Nothing reads a type of one
-level as one of another: `Ty.cast` returns a type of its own level as it is and raises a
+level as one of another, and no type holds a wire of another level: `Ty.cast` returns a type of
+its own level as it is and raises a
 `TypeError` naming both levels on any other, and every place that cast calls it, so that the
 boundary of a box, a layer, a hypergraph or a map, the tensor of two types and the image of an
-object by a functor all raise on a type of another level, a level above or below included. A
+object by a functor all raise on a type of another level, a level above or below included. The
+atom of a closed type is a closed wire, a rigid wire among them, and the bang of a linear type is
+a `Factory`, so that the bang of a categorial type with modalities is a closed wire too; a
 closed type takes no `monoidal.Wire`, and a drawing draws a permutation with a box of its own
 level. Moving a diagram from one level to another is a functor, or a method that applies one,
 e.g. `to_ribbon`.
@@ -48,9 +51,11 @@ terms are unchanged.
   `monoidal.Ty('x') @ braided.Ty('y')`.
 - The image of an object by a functor is of the type of its codomain: an `ob_map` sending a type
   to one of another level raises.
-- A pickle or a tree written while two levels shared their types, before
+- A tree written while two levels shared their types, before
   [#679](https://github.com/rel-int/discopy-next/pull/679), no longer loads, as those of a ribbon
-  or a compact diagram holding pivotal types did not after #763.
+  or a compact diagram holding pivotal types did not after #763, and neither does a pickle that
+  holds types or wires of two levels, e.g. a tensor diagram of 0.6 with a rigid cup in it. A
+  pickle that names the types of its level loads as it did.
 - A functor sending a swap, a cup or another structural box to a category without that
   structure raises, unless its `ar_map` names that very box.
 - `x(lambda a: a)` raises for `x` of a closed level above biclosed: write the term on
