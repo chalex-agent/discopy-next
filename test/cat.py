@@ -45,8 +45,8 @@ def test_Ob_str():
 
 def test_Ob_eq():
     X, X1, Y = Ob("X"), Ob("X"), Ob("Y")
-    assert X == X1 and X != Y and X != "x"
-    assert "x" != Ob("X")
+    assert X == X1 and X != Y and X != "X"
+    assert "X" != Ob("X")
 
 
 def test_Ob_hash():
