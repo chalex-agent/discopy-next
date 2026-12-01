@@ -19,3 +19,4 @@
 - [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
 - [ ] Review 11-30, left open: `Sum.to_term()` (no reading of a choice), a term for a spider with a phase (zx) or one joining a wire to its adjoint (a pregroup cup), `converse()` of a pregroup diagram, the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, one union-find for `Machine` and `hypergraph`
 - [x] Explicit kappa abstraction: `A(lambda x: e)` is a `Kappa` printed as such, compiled to exists and pops only by `desugar()` (toumix, 12-01)
+- [ ] `Trace` in frobenius (after #837): `U.trace(lambda w: e)` as sugar, `desugar()` compiles it to a pop of the fed-back outputs into `w`, then a push
