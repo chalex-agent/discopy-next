@@ -17,3 +17,4 @@
 - [x] Review 4: `let` and a kappa applied to values, so the terms markov prints read here
 - [x] Review 5 and 6: `normal_form` keeps the locations, a chain of sequences composes its typing once
 - [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
+- [ ] Review 11-30, left open: `Sum.to_term()` (no reading of a choice), a term for a spider with a phase (zx) or one joining a wire to its adjoint (a pregroup cup), `converse()` of a pregroup diagram, the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, one union-find for `Machine` and `hypergraph`
