@@ -512,8 +512,9 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     def permute(self, *xs: int) -> Diagram:
         """
         Post-compose with a permutation written as the historical swap
-        decomposition. Use :meth:`from_permutation` to construct a native
-        :class:`Permutation` box.
+        decomposition, i.e. its :meth:`swaps`, one transposition each. Use
+        :meth:`permutation` or :meth:`from_permutation` to construct a
+        native :class:`Permutation` box.
 
         Parameters:
             xs : A list of integers representing a permutation.
@@ -521,9 +522,11 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         Examples
         --------
         >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> assert Id(x @ y @ z).permute(2, 0, 1).cod == z @ x @ y
+        >>> diagram = Id(x @ y @ z).permute(2, 0, 1)
+        >>> assert diagram.cod == z @ x @ y
+        >>> assert len(diagram) == 2
         """
-        return self >> self.permutation(list(xs), self.cod)
+        return self >> self.swaps(list(xs), self.cod)
 
     def simplify(self):
         """ Simplify by translating back and forth to hypergraph. """
