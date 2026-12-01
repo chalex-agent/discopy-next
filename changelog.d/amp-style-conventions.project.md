@@ -1,0 +1,1 @@
+`STYLE.md` states the conventions for names (upper-case types, lower-case boxes, `F, G` functors, `C, D` categories, Greek transformations), types built with tensor, British spelling, double quotes and numpydoc ([next#840](https://github.com/rel-int/discopy-next/pull/840)).
