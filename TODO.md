@@ -32,7 +32,7 @@
 - [ ] optyx/channel.py: Encode.internal_states round-trips through its tree
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:32 cat.py: rebuild forwarding dom into constructors that derive it
 - [ ] neural/propagation.py: Network.Trace
-- [ ] testable.py: a legacy assignment of None counts
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:35 testable.py: a legacy assignment of None counts
 - [ ] symmetric.py: Permutation.premises and swaps on the level's Nat (already fixed, reply)
 - [ ] peirce/beta.py: a daggered Cut keeps its flags in repr and tree
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:33 monoidal.py: Functor.default on Nat(1)
