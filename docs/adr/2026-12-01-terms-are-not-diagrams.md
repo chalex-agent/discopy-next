@@ -27,6 +27,9 @@ on 2026-12-01:
 > of course let should be its own node, and it should be introduced for monoidal not cat, cat
 > only has kappa of a single variable in the most boring way X(lambda x: f(g(h(x)))
 
+> a separate binding for trace makes a lot of sense, let's implement that! then we can desugar it
+> to pop then push
+
 and earlier the same day, for the terms of `frobenius`: "let's keep as much sugar as possible and
 only desugar explicitly". The ruling of 2026-11-20 stands: there is no `kappa` method, a type
 applied to a Python function is the abstraction.
@@ -44,6 +47,12 @@ applied to a Python function is the abstraction.
   that its terms are in normal form. `Let` is a node of its own from `monoidal` up, and beta
   reduction is the inlining of a `let`. Below `closed`, a kappa of no variable over a body with a
   stack is refused.
+- `U.trace(lambda w: e)` is a `Trace` from `traced` and `feedback` up: it binds `w : U` in `e`,
+  `w : U.delay()` at the feedback levels, and feeds the last `U` outputs of `e` back into it, the
+  letrec of Hasegawa, "Recursion from cyclic sharing" (1997), so that `x(lambda a: u.trace(lambda w: f(a, w)))` evaluates to
+  `f.trace()`. Those levels get hand-written terms instead of generated ones; in `frobenius` a
+  `Trace` is sugar, which `desugar()` compiles to a pop of the outputs fed back into `w`, then a
+  push.
 - `Application(func, args)` is the one node for applying a term, a box applied to values
   included, and a sugar such as `Kappa` or `Let` stays a node until `desugar()` compiles it.
 - The law that relates the two compositions is a law of evaluation: `(t >> u).eval()` is
