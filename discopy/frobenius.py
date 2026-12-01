@@ -58,6 +58,7 @@ Summary
     Choice
     Star
     Exists
+    Kappa
     Machine
 
 .. admonition:: Functions
@@ -130,6 +131,10 @@ if TYPE_CHECKING:
     from hypothesis import strategies as st
 
 
+DEFAULT = ""
+""" The location of a push or a pop that names none: the default stack. """
+
+
 class Wire(pivotal.Wire):
     """
     A frobenius object is a self-dual pivotal object: its adjoints are the
@@ -185,24 +190,26 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
     generator_factory = Wire
 
-    def __call__(self, function: Callable | str) -> TermBase:
+    def __call__(self, function: Callable | str,
+                 location: str = DEFAULT) -> TermBase:
         """
         The kappa abstraction of a Python function from a variable for each
         wire of the type to a term of the relational machine calculus, see
-        :class:`TermBase`: it binds the variables, see :meth:`exists`, then
-        pops the stack into them, the first variable first, as the head of
-        the stack is its first wire. So a kappa in a kappa binds the wires
-        in order, as at the levels below. A string is a constant: the box
-        of that name with no input, applied to no value.
+        :class:`Kappa`: it binds the variables and pops the stack into them,
+        the first variable first, as the head of the stack is its first
+        wire. So a kappa in a kappa binds the wires in order, as at the
+        levels below. A string is a constant: the box of that name with no
+        input, applied to no value.
 
         Parameters:
             function : The body, as a function of the variables.
+            location : The stack the variables are popped from.
 
         Example
         -------
         >>> x, y = Ty('x'), Ty('y')
         >>> copy = x(lambda a: a << a)
-        >>> assert copy == x.exists(lambda a: a << a << a.dagger())
+        >>> assert copy.desugar() == x.exists(lambda a: a << a << a.dagger())
         >>> assert Equation(copy.eval(), Spider(1, 2, x))
         >>> g = Box('g', x @ y, x)
         >>> nested = x(lambda a: y(lambda b: g(a, b)))
@@ -212,7 +219,8 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         """
         if isinstance(function, str):
             return Application(Diagram.box_factory(function, self[:0], self))
-        return Exists.kappa(*self.bind(function))
+        variables, body = self.bind(function)
+        return Kappa(variables, body, location) if variables else body
 
     def exists(self, function: Callable) -> TermBase:
         """
@@ -1229,9 +1237,6 @@ class Equation(compact.Equation):
             term.to_hypergraph() for term in diagram.terms).items())
 
 
-DEFAULT = ""
-""" The location of a push or a pop that names none: the default stack. """
-
 type Typing = dict[str, tuple[Ty, Ty]]
 """ The stack a term pops and the one it pushes, at each location. """
 
@@ -1253,7 +1258,8 @@ class TermBase(Serialisable):
       and the empty one is skip :math:`\\star`, see :meth:`id`
     - an :class:`Exists` :math:`\\exists x. M` binds a fresh variable,
       see :meth:`Ty.exists`, and a type applied to a Python function is
-      the kappa abstraction :math:`\\exists x. \\langle x \\rangle ; M`
+      a :class:`Kappa`, which :meth:`desugar` compiles to
+      :math:`\\exists x. \\langle x \\rangle ; M`
     - a :class:`Choice` :math:`M + N` is ``M + N``, the empty one is failure
       :math:`0`, see :meth:`zero`, and a :class:`Star` :math:`M^*` is
       ``M.star()``
@@ -1298,15 +1304,15 @@ class TermBase(Serialisable):
     x(lambda a: a << a << a.dagger())
     >>> assert frobenius.dom == x @ x and frobenius.cod == x @ x
     >>> assert Equation(frobenius.eval(), Spider(2, 2, x))
-    >>> assert frobenius.dagger() == frobenius
+    >>> assert Equation(frobenius.dagger().eval(), frobenius.eval())
     >>> print(x(lambda a: a << a).dagger())
-    x(lambda a: a << a.dagger())
+    x.exists(lambda a: a << a.dagger() << a.dagger())
     >>> print(Spider(1, 2, x).to_term())
     x(lambda x0: x0 << x0)
 
     >>> rotate = (x @ y @ z)(lambda a, b, c: c << a << b)
     >>> assert rotate.dom == x @ y @ z and rotate.cod == z @ x @ y
-    >>> assert rotate == (x @ y @ z).exists(
+    >>> assert rotate.desugar() == (x @ y @ z).exists(
     ...     lambda a, b, c: c << a << b
     ...     << c.dagger() << b.dagger() << a.dagger())
     """
@@ -1549,6 +1555,23 @@ class TermBase(Serialisable):
             else tuple(term.substitute(substitution) for term in part)
             if type(part) is tuple else part for part in self.parts))
 
+    def desugar(self) -> TermBase:
+        """
+        The term with each :class:`Kappa` compiled to the binding of its
+        variables and their pops, which is all a kappa means.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> print(x(lambda a: x(lambda b: a << b)).desugar())
+        x.exists(lambda a: x.exists(lambda b: a << b << b.dagger()) \
+<< a.dagger())
+        """
+        return type(self)(*(
+            part.desugar() if isinstance(part, TermBase)
+            else tuple(term.desugar() for term in part)
+            if type(part) is tuple else part for part in self.parts))
+
     def branches(self) -> list[TermBase]:
         """
         The sum-free terms whose choice is the term, raising
@@ -1633,7 +1656,7 @@ class TermBase(Serialisable):
         >>> print(TermBase.from_diagram(Box('f', x, y)))
         x(lambda x0: y.exists(lambda x1: x1 << x1.dagger() << f(x0)))
         >>> print(TermBase.from_diagram(Spider(2, 0, x)))
-        x(lambda x0: x0.dagger())
+        x.exists(lambda x0: x0.dagger() << x0.dagger())
         >>> print(Box('f', Ty('x1'), Ty('x0')).to_term())
         x1(lambda x2: x0.exists(lambda x3: x3 << x3.dagger() << f(x2)))
         >>> swap = TermBase.from_hypergraph(
@@ -1671,7 +1694,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
             variable for variable in variables if variable not in bound)
         inner = cls.id().then(*steps)
         inner = Exists(rest, inner) if rest else inner
-        return Exists.kappa(bound, inner) if bound else inner
+        return Kappa(bound, inner) if bound else inner
 
     @classmethod
     def from_diagram(cls, diagram: Diagram) -> TermBase:
@@ -1713,7 +1736,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         The term then the identity on what it pushes, as a kappa
         abstraction at each location that pops and pushes it back.
         """
-        identities = (Exists.kappa(variables, TermBase.id().then(*(
+        identities = (Kappa(variables, TermBase.id().then(*(
             variable.at(location) for variable in reversed(variables))),
             location)
             for location, (_, cod) in sorted(self.typing.items()) if cod
@@ -1728,7 +1751,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         of types ``x`` and ``y`` around pushes and pops of them and of boxes
         applied to them, on the default stack and on ``"a"``, each pop of
         what the stack holds, with a segment of them sometimes a choice of
-        copies of itself, with boxes of other names, or failure.
+        copies of itself, with boxes of other names, or failure, and the
+        first variables sometimes bound by a :class:`Kappa` instead.
         """
         # pylint: disable=unused-argument  # the matrix passes its params
         from hypothesis import strategies as st
@@ -1787,7 +1811,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
                     for prefix in "fgh"[:copies]))
             body = [*(render(step, "f") for step in steps[:start]), choice,
                     *(render(step, "f") for step in steps[end:])]
-            return Exists(variables, cls.id().then(*body))
+            body, k = cls.id().then(*body), draw(st.integers(0, 1)) and draw(
+                st.integers(1, len(variables)))
+            inner = Exists(variables[k:], body) if variables[k:] else body
+            return Kappa(variables[:k], inner) if k else inner
         return terms()
 
     @axiom
@@ -1809,6 +1836,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
+        term = term.desugar()
         if not isinstance(term, Exists):
             return reject()
         variable, *others = term.variables
@@ -1837,6 +1865,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
+        term = term.desugar()
         if not isinstance(term, Exists):
             return reject()
         steps = term.body.terms[::-1] if isinstance(term.body, Sequence)\
@@ -1863,6 +1892,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
+        term = term.desugar()
         if not isinstance(term, Exists):
             return reject()
         return Equation(
@@ -1917,8 +1947,11 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
 
     @axiom
     def dagger_involution(cls, term: Self) -> AbstractEquation:
-        """ The dagger of a term is an involution on the nose. """
-        return AbstractEquation(term.dagger().dagger(), term)
+        """
+        The dagger of a term is an involution on the nose, once its kappas
+        are desugared, since that of a kappa is not one.
+        """
+        return AbstractEquation(term.dagger().dagger(), term.desugar())
 
     @axiom
     def dagger_soundness(cls, term: Self) -> AbstractEquation:
@@ -2297,8 +2330,8 @@ class Star(TermBase):
 class Exists(TermBase):
     """
     The binding :math:`\\exists x_1 \\dots x_n. M` of fresh variables, as
-    many spiders, in a term, see :meth:`Ty.exists`, a kappa abstraction
-    when the term starts by popping them, see :meth:`kappa`.
+    many spiders, in a term, see :meth:`Ty.exists`, and a
+    :class:`Kappa` when it pops them first.
 
     Parameters:
         variables : The variables bound, at least one, each of its own name.
@@ -2328,31 +2361,16 @@ class Exists(TermBase):
         self.typing = body.typing
         self.dom, self.cod = self.boundary(self.typing)
 
-    @staticmethod
-    def kappa(variables: tuple[Variable, ...], body: TermBase,
-              location: str = DEFAULT) -> TermBase:
-        """
-        The kappa abstraction of variables in a term, which pops them from
-        a location, the first one first, then runs the term, the
-        :math:`\\kappa x. M = \\exists x. \\langle x \\rangle ; M` of
-        section 3.3, see :meth:`Ty.__call__`.
-        """
-        pops = (variable.at(location).dagger() for variable in variables)
-        term = TermBase.id().then(*pops, body)
-        return Exists(tuple(variables), term) if variables else term
-
-    def __str__(self):
-        names = ", ".join(variable.name for variable in self.variables)
+    @property
+    def names(self) -> str:
+        """ The names of the variables and their type, as they print. """
         dom = self.tensor(*(variable.cod for variable in self.variables))
         dom = str(dom) if len(dom) == 1 else f"({dom})"
-        terms = self.body.terms if isinstance(self.body, Sequence)\
-            else (self.body, )
-        pops = tuple(map(Pop, reversed(self.variables)))
-        n = len(terms) - len(pops)
-        if n < 0 or terms[n:] != pops:
-            return f"{dom}.exists(lambda {names}: {self.body})"
-        body = terms[0] if n == 1 else Sequence(terms[:n])
-        return f"{dom}(lambda {names}: {body})"
+        return dom, ", ".join(variable.name for variable in self.variables)
+
+    def __str__(self):
+        dom, names = self.names
+        return f"{dom}.exists(lambda {names}: {self.body})"
 
     @property
     def is_zero(self):
@@ -2375,10 +2393,11 @@ class Exists(TermBase):
         if captured:
             raise ValueError(
                 f"Expected no capture of {', '.join(captured)} in {self}.")
-        return Exists(self.variables, self.body.substitute(inner))
+        return type(self)(self.variables, self.body.substitute(inner),
+                          *self.parts[2:])
 
     def branches(self):
-        return [Exists(self.variables, branch)
+        return [type(self)(self.variables, branch, *self.parts[2:])
                 for branch in self.body.branches()]
 
     def run(self, machine, scope):
@@ -2387,8 +2406,63 @@ class Exists(TermBase):
             for variable in self.variables})
 
 
+class Kappa(Exists):
+    """
+    The kappa abstraction :math:`\\kappa x_1 \\dots x_n. M` of variables
+    in a term, ``A(lambda x1, ..., xn: M)``, see :meth:`Ty.__call__`: it
+    pops them from a location, the first one first, then runs the term.
+    It prints as such and is compiled, only by :meth:`desugar`, to the
+    :math:`\\exists x. \\langle x \\rangle ; M` of section 3.3, which
+    is also its :meth:`dagger`, since the dagger of a pop is a push.
+
+    Parameters:
+        variables : The variables bound, at least one, each of its own name.
+        body : The term run once they are popped.
+        location : The stack they are popped from.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> copy = x(lambda a: a << a)
+    >>> print(copy, copy.desugar(), copy.dagger(), sep='\\n')
+    x(lambda a: a << a)
+    x.exists(lambda a: a << a << a.dagger())
+    x.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> assert Equation(copy.eval(), copy.desugar().eval(), Spider(1, 2, x))
+    >>> print(x(lambda a: a, location='b'))
+    x(lambda a: a, location='b')
+    """
+    serialised_attrs = ("variables", "body", "location")
+
+    def __init__(self, variables: tuple[Variable, ...], body: TermBase,
+                 location: str = DEFAULT):
+        super().__init__(variables, body)
+        self.location = location
+        self.typing = self.id().then(*(
+            variable.at(location).dagger() for variable in self.variables),
+            self.body).typing
+        self.dom, self.cod = self.boundary(self.typing)
+
+    def __str__(self):
+        dom, names = self.names
+        location = "" if self.location == DEFAULT\
+            else f", location={self.location!r}"
+        return f"{dom}(lambda {names}: {self.body}{location})"
+
+    def desugar(self):
+        return Exists(self.variables, self.id().then(*(
+            variable.at(self.location).dagger()
+            for variable in self.variables), self.body.desugar()))
+
+    def dagger(self):
+        return self.desugar().dagger()
+
+    def run(self, machine, scope):
+        self.desugar().run(machine, scope)
+
+
 type Term = Variable | Application | Push | Pop | Sequence | Choice | Star\
-    | Exists
+    | Exists | Kappa
 
 
 def let(expression: TermBase, body: Callable, offset: int | None = None

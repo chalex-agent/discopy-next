@@ -36,8 +36,13 @@ the pull request:
 > sugar. i also think we want locations from the beginning, so that we can more easily implement
 > compilation to frobenius terms.
 
-(daydream6728, 2026-11-25.) So `A(lambda x: e)` is kappa abstraction at every level, here
-`∃x. ⟨x⟩ ; e`, `let` is the kappa of what an expression pushes applied to it, and a term applied
+(daydream6728, 2026-11-25.)
+
+> I would rather keep explicit kappa abstractions so A(lambda x: e) stays printed as such, only
+> compile it down when required explicitly
+
+(toumix, 2026-12-01.) So `A(lambda x: e)` is kappa abstraction at every level, here a `Kappa` that
+prints as such and that `desugar()` alone compiles to `∃x. ⟨x⟩ ; e`, which is also its dagger, `let` is the kappa of what an expression pushes applied to it, and a term applied
 to values runs on the stack they push: the strings the levels below print read at this one.
 
 > this option sounds better honestly, can we use `<<` instead so terms do read left to right?
