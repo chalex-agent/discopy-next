@@ -89,7 +89,7 @@
 > > [P3] The generated repr uses `Polynomial(monomials=...)`, but this initializer accepts only positional varargs, so `eval(repr(polynomial))` raises `TypeError`. Add a repr that emits positional monomials or accept the generated keyword form.
 
 - [x] ADR and changelog wording: renames listed, - on Ring only, floats up to rounding, reindex coverage, Channel.zero (threads 2, 4, 9, 10, 13)
-- [WIP] @T-8b7f6b9f-2026-12-01 17:35 oplus: Matrix.oplus dispatches to self.tensor, Representation.oplus checks its operands (threads 1, 3)
+- [x] oplus: Matrix.oplus dispatches to self.tensor, Representation.oplus checks its operands (threads 1, 3)
 - [WIP] @T-8b7f6b9f-2026-12-01 17:35 additive.Function.permutation offsets in linear time (thread 5)
 - [WIP] @T-8b7f6b9f-2026-12-01 17:35 polynomial: negative powers rejected, carrier not in coefficients, tensor docstring, repr (threads 6, 7, 11, 16)
 - [WIP] @T-8b7f6b9f-2026-12-01 17:35 abc: typed rules for the sum, the zero and the negative, ABC.lean regenerated (thread 8)
