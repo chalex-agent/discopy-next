@@ -39,7 +39,7 @@
 - [x] feedback/closed/balanced.py: Exp export
 - [x] lambek/pregroup.py: legacy factory assignment after export
 - [x] linear/symmetric.py: export Variable, Constant, Application
-- [ ] closed/monoidal.py: Eval into a codomain with ev but no closed level
+- [x] closed/monoidal.py: Eval into a codomain with ev but no closed level
 - [x] test/quantum/gates.py: docstring of the fallback test
 - [ ] cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
 - [ ] cubic 6135602977 changelog: braided categories do not derive permuting
