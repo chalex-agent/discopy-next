@@ -40,7 +40,7 @@
 - [x] lambek/pregroup.py: legacy factory assignment after export
 - [ ] linear/symmetric.py: export Variable, Constant, Application
 - [ ] closed/monoidal.py: Eval into a codomain with ev but no closed level
-- [ ] test/quantum/gates.py: docstring of the fallback test
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-01 16:44 test/quantum/gates.py: docstring of the fallback test
 - [ ] cubic 6135602977 symmetric.py: Diagram.permute keeps its swaps
 - [ ] cubic 6135602977 changelog: braided categories do not derive permuting
 - [ ] cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
