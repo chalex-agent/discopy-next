@@ -16,4 +16,4 @@
 - [x] Review 2: `to_term()` and a kappa on the subclasses of `frobenius.Diagram` (tensor, zx, pregroup), `Ty.term_factory`
 - [x] Review 4: `let` and a kappa applied to values, so the terms markov prints read here
 - [x] Review 5 and 6: `normal_form` keeps the locations, a chain of sequences composes its typing once
-- [WIP] @T-a8683332-2026-12-01 13:33 Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
+- [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
