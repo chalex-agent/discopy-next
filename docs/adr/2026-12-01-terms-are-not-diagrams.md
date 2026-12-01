@@ -35,6 +35,8 @@ on 2026-12-01:
 
 > also location should show on the wire label eg x: X @ loc
 
+then, since `@` is the tensor, he spelled it `x: X at a`, as `Value.at('a')` pushes on `a`.
+
 and earlier the same day, for the terms of `frobenius`: "let's keep as much sugar as possible and
 only desugar explicitly". The ruling of 2026-11-20 stands: there is no `kappa` method, a type
 applied to a Python function is the abstraction.
@@ -65,7 +67,7 @@ applied to a Python function is the abstraction.
   `X(lambda x: let(k(x), lambda y, w: h(f(y), w)))` the wires are `x: X`, `y: Y` and `w: Y`, and
   the output of `f` is a bare `Z`. Types are upper case and variables lower case. The name is
   data on the wire, not a `Colour`, which sits between wires, and a drawing labels the wire
-  `x: X`, or `x: X @ loc` on a location other than the default, the data of
+  `x: X`, or `x: X at a` on a location `a` other than the default, the data of
   [#839](https://github.com/rel-int/discopy-next/issues/839). Alpha equivalence is renaming wires.
 - Reading a diagram back gives the canonical form of its term,
   `t.eval().to_term() == t.canonical_form()`, up to interchange in `monoidal`. `canonical_form`
