@@ -474,12 +474,14 @@ def test_eval_infers_dtype_from_boxes():
     assert ((f >> f) + (f >> f)).eval() == Tensor([2, 0, 0, 2], Dim(2), Dim(2))
 
 
-def test_Box_pickled_before_dtype_inference():
-    """ A box pickled with its data alone gets the dtype of its class. """
+def test_diagram_pickled_by_0_6_mixes_levels():
+    """ The tensor diagram 0.6 pickled holds dimensions of rigid wires and a
+    rigid cup: types of two levels never mix (#838), so it no longer
+    loads. """
     import pickle
-    with open("test/fixtures/pickles/0.6/tensor.Box.pickle", "rb") as f:
-        box = pickle.load(f).boxes[0]
-    assert type(box) is Box[int] and box.dtype is int
+    with open("test/fixtures/pickles/0.6/tensor.Box.pickle", "rb") as f,\
+            raises(TypeError, match="got rigid.Wire"):
+        pickle.load(f)
 
 
 def test_non_numpy_eval():

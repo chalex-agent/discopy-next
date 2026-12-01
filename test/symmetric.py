@@ -301,11 +301,13 @@ def test_Functor_on_whiskered_Swap():
     from discopy import balanced
     from discopy.matrix import Matrix
     x, y, z = Ty('x'), Ty('y'), Ty('z')
-    braided = Functor({x: x, y: y, z: z}, {}, cod=balanced.Diagram)
-    assert braided(Swap(x, y) @ z) == balanced.Braid(x, y) @ z
+    bx, by, bz = map(balanced.Ty, "xyz")
+    braided = Functor({x: bx, y: by, z: bz}, {}, cod=balanced.Diagram)
+    assert braided(Swap(x, y) @ z) == balanced.Braid(bx, by) @ bz
     assert braided(Permutation(x @ y @ z, [2, 0, 1]))\
-        == x @ balanced.Braid(y, z) >> balanced.Braid(x, z) @ y
-    assert braided(Permutation(x @ y, [0, 1])) == balanced.Diagram.id(x @ y)
+        == bx @ balanced.Braid(by, bz) >> balanced.Braid(bx, bz) @ by
+    assert braided(Permutation(x @ y, [0, 1]))\
+        == balanced.Diagram.id(bx @ by)
     assert [type(box) for box in (Swap(x, y) @ z).to_braided().boxes]\
         == [balanced.DualRailBraid]
     widen = Functor({Nat(1): x @ y}, {})
@@ -577,10 +579,11 @@ def test_term_normal_form_with_exchange():
 def test_term_eval_into_a_braided_category():
     from discopy import balanced
     x, y = Ty('x'), Ty('y')
-    f, g = Box('f', y @ x @ x, x), balanced.Box('g', y @ x @ x, x)
+    bx, by = balanced.Ty('x'), balanced.Ty('y')
+    f, g = Box('f', y @ x @ x, x), balanced.Box('g', by @ bx @ bx, bx)
     diagram = Permutation(x @ x @ y, [2, 0, 1]) >> f
-    F = Functor({x: x, y: y}, {f: g}, cod=balanced.Diagram)
-    expected = x @ balanced.Braid(x, y) >> balanced.Braid(x, y) @ x >> g
+    F = Functor({x: bx, y: by}, {f: g}, cod=balanced.Diagram)
+    expected = bx @ balanced.Braid(bx, by) >> balanced.Braid(bx, by) @ bx >> g
     assert F(diagram) == expected == diagram.to_term().eval(F)
     assert diagram.to_term().eval() == diagram
 
@@ -612,9 +615,10 @@ def test_term_refuses_a_box_of_a_lower_level_when_built():
     from discopy import compact, markov
     x, y = Ty('x'), Ty('y')
     a, b = Variable('a', x), Variable('b', y)
-    box = monoidal.Box('f', x @ y, x)
+    mx, my = monoidal.Ty('x'), monoidal.Ty('y')
+    box = monoidal.Box('f', mx @ my, mx)
     low = monoidal.Constant(box)
-    planar = low(monoidal.Variable('a', x), monoidal.Variable('b', y))
+    planar = low(monoidal.Variable('a', mx), monoidal.Variable('b', my))
     assert type(planar) is monoidal.Application
     for build in (
             lambda: Constant(box), lambda: low(a), lambda: low(a, b),
