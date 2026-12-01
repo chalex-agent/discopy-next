@@ -230,8 +230,6 @@ CIRCUIT_WAIT = (
 CIRCUIT_SPIDER = (
     "A circuit has spiders on qubits with no phase alone, none on bits "
     "(next#802).")
-CIRCUIT_PICKLE = (
-    "A circuit swap has no _is_mixed, which unpickling reads (next#805).")
 CIRCUIT_CUP = (
     "The cups, caps and traces of a circuit are gates, so the laws of duals "
     "and traces hold only once it is evaluated (next#807).")

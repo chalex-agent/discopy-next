@@ -256,8 +256,6 @@ class Circuit(tensor.Diagram[complex]):
         messages.GATE_STRING)
     str_transparency = Serialisable.str_transparency.failing(
         messages.GATE_STRING)
-    pickling = Serialisable.pickling.failing(messages.CIRCUIT_PICKLE)
-    copying = Serialisable.copying.failing(messages.CIRCUIT_PICKLE)
     waiting = DelayCategory.waiting.failing(messages.CIRCUIT_WAIT)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.CIRCUIT_WAIT)
@@ -1004,9 +1002,8 @@ class Box(tensor.Box[complex], Circuit):
         tensor.Box[complex].__init__(self, name, dom, cod, data, **params)
 
     def __setstate__(self, state):
-        if "_is_mixed" not in state:
-            state["_is_mixed"] = state["_mixed"]
-            del state["_mixed"]
+        if "_mixed" in state:
+            state["_is_mixed"] = state.pop("_mixed")
         super().__setstate__(state)
 
     @property
