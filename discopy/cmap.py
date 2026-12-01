@@ -275,7 +275,7 @@ class CMap[category](
             self, dom: "Ty", cod: "Ty", boxes: "tuple[Box, ...]",
             edges: Iterable[int],
             loops: "tuple[Ty, ...]" = (), *, check: bool = True):
-        cast = self.category.ob.cast_ty
+        cast = self.category.ob.cast
         dom, cod, loops = cast(dom), cast(cod), tuple(map(cast, loops))
         assert_isinstance(dom, self.category.ob)
         assert_isinstance(cod, self.category.ob)

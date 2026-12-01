@@ -393,7 +393,7 @@ class Hypergraph[category](
             wires: Wiring, spider_types: SpiderTypes | None = None,
             offsets: tuple[int | None, ...] | None = None,
             phases: Phases | None = None, _scan: bool = True):
-        cast = self.category.ob.cast_ty
+        cast = self.category.ob.cast
         self.dom, self.cod, self.boxes = cast(dom), cast(cod), boxes
         dom_wires, box_wires, cod_wires = wires
         if _scan:

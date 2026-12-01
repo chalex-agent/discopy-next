@@ -578,7 +578,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     """
     Nat: ClassVar[type["Nat"]]
     """ The natural numbers of the level, i.e. the :class:`Nat` of its
-    module, that of another level being read as one, see :meth:`cast_ty`. """
+    module, that of another level being read as one, see :meth:`cast`. """
 
     @classmethod
     def typeparams(cls) -> tuple[type, type]:
@@ -663,72 +663,60 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     @classmethod
     def cast(cls, atoms) -> Self:
         """
-        The type of a tuple of wires or of a single one, a type of another
-        level being read as one of this level, see :meth:`cast_ty`.
-
-        Example
-        -------
-        >>> from discopy import braided
-        >>> assert braided.Ty.cast(Ty('x')) == braided.Ty.cast('x')
-        """
-        return super().cast(cls.cast_ty(atoms))
-
-    @classmethod
-    def cast_ty(cls, other):
-        """
-        A type of a level below this one read as one of this level: the
-        types of two levels with the same :attr:`Atom` are
-        lists of the same wires, so that it is the type with the same
-        wires, a natural number being read as one of this level, see
-        :attr:`Nat`. A type of a level above this one is one of this
-        level already, and anything else is unchanged: a type of a level
-        that is neither above nor below, which a box of this level then
-        refuses as the tensor of the two types does.
+        The type of a tuple of wires or of a single one, and a type of a
+        level below this one read as one of this level: the types of two
+        levels with the same :attr:`Atom` are lists of the same
+        wires, so that it is the type with the same wires, a natural number
+        being read as one of this level, see :attr:`Nat`. A type of
+        a level below over other wires is refused, one of a level above is
+        of this level already, and one of a level that is neither above nor
+        below is refused as a wire, as the tensor of the two types is.
 
         Example
         -------
         >>> from discopy import braided, symmetric
-        >>> assert braided.Ty.cast_ty(Ty('x')) == braided.Ty('x')
-        >>> assert braided.Ty.cast_ty(Nat(2)) == braided.Nat(2)
+        >>> assert braided.Ty.cast('x') == braided.Ty('x')
+        >>> assert braided.Ty.cast(Ty('x')) == braided.Ty('x')
+        >>> assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
         >>> x = symmetric.Ty('x')
-        >>> assert braided.Ty.cast_ty(x) is x
-        >>> assert symmetric.Ty.cast_ty(Ty('x')) == x
-        >>> from discopy import rigid
-        >>> assert rigid.Ty.cast_ty(Ty('x')) == Ty('x') != rigid.Ty('x')
+        >>> assert braided.Ty.cast(x) is x
+        >>> assert symmetric.Ty.cast(Ty('x')) == x
+        >>> Nat.cast(Ty('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Nat, got monoidal.Ty instead.
         >>> from discopy import markov, comarkov
-        >>> y = comarkov.Ty('y')
-        >>> assert markov.Ty.cast_ty(y) is y
-        >>> markov.Box('f', y, y)
+        >>> markov.Ty.cast(comarkov.Ty('y'))
         Traceback (most recent call last):
         ...
         TypeError: Expected monoidal.Wire, got comarkov.Ty instead.
         """
-        if type(other) is cls or not isinstance(other, Ty):
-            return other
-        level = cls.Nat if isinstance(other, Nat) else cls
-        if type(other) is not level and issubclass(level, type(other))\
-                and issubclass(
-                    other.Atom, level.Atom):
-            return level(inside=other.inside, dom=other.dom, cod=other.cod)
-        return other
+        level = cls.Nat if isinstance(atoms, Nat) else cls
+        if not isinstance(atoms, Ty) or type(atoms) is level\
+                or not issubclass(level, type(atoms)):
+            return super().cast(atoms)
+        if not issubclass(atoms.Atom, level.Atom):
+            raise TypeError(messages.TYPE_ERROR.format(
+                factory_name(level), factory_name(type(atoms))))
+        return level(inside=atoms.inside, dom=atoms.dom, cod=atoms.cod)
 
     def tensor(self, *others: "Ty") -> Self:
         """
         The tensor of types, of the highest of their levels, see
-        :meth:`cast_ty`.
+        :meth:`cast`.
 
         Example
         -------
         >>> from discopy import braided
         >>> x, y = Ty('x'), braided.Ty('y')
-        >>> assert x @ y == braided.Ty('x', 'y') == y.cast_ty(x) @ y
+        >>> assert x @ y == braided.Ty('x', 'y') == y.cast(x) @ y
         """
         if all(type(other) is type(self) for other in others):
             return cat.FreeCategory.then(self, *others)
         if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
         level = highest(*dict.fromkeys(x.ar for x in (self, *others)))
-        return cat.FreeCategory.then(*map(level.cast_ty, (self, *others)))
+        return cat.FreeCategory.then(*map(level.cast, (self, *others)))
 
     then = tensor
 
@@ -1299,7 +1287,7 @@ class Layer(cat.Box, ColouredMonoid):
     def level(cls, *kinds: type) -> type[Ty] | None:
         """
         The level that a layer with components of the given classes reads
-        its types at, see :meth:`Ty.cast_ty`: that of its boxes, and
+        its types at, see :meth:`Ty.cast`: that of its boxes, and
         ``None`` when its types are of that level already.
 
         Parameters:
@@ -1326,14 +1314,14 @@ class Layer(cat.Box, ColouredMonoid):
         into an identity, e.g. a spider with one leg on each side, leaves
         its type behind, and any other diagram leaves the two apart. A
         type of another level is read as one of the level of the boxes, see
-        :meth:`Ty.cast_ty`, e.g. when it was written while the two levels
+        :meth:`Ty.cast`, e.g. when it was written while the two levels
         shared their types.
         """
         result, inside = [], tuple(inside)
         ob = cls.level(*dict.fromkeys(map(type, inside)))
-        for value in (
-                x for x in (map(ob.cast_ty, inside) if ob else inside)
-                if not isinstance(x, Ty) or x):
+        if ob:
+            inside = (ob.cast(x) if isinstance(x, Ty) else x for x in inside)
+        for value in (x for x in inside if not isinstance(x, Ty) or x):
             if not result or not cls.is_plumbing_component(value)\
                     or not cls.is_plumbing_component(result[-1]):
                 result.append(value)
@@ -1559,7 +1547,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             state |= {
                 'dom': state['_dom'], 'cod': state['_cod'],
                 'inside': tuple(state['_layers'])}
-        state |= {key: self.ob.cast_ty(state[key]) for key in (
+        state |= {key: self.ob.cast(state[key]) for key in (
             "dom", "cod") if key in state}  # types shared between levels
         super().__setstate__(state)
 
@@ -1578,7 +1566,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     def cast_ob(cls, x):
         """
         Turn a boundary argument into a type of ``cls.ob``, a type of
-        another level being read as one of this level, see :meth:`Ty.cast_ty`.
+        another level being read as one of this level, see :meth:`Ty.cast`.
 
         Example
         -------
@@ -1586,8 +1574,9 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         >>> x = Ty('x')
         >>> assert braided.Braid(x, x).dom == braided.Ty('x', 'x')
         """
-        return x if isinstance(x, cls.ob)\
-            else super().cast_ob(cls.ob.cast_ty(x))
+        if isinstance(x, cls.ob) or not isinstance(x, Ty):
+            return super().cast_ob(x)
+        return cls.ob.cast(x)
 
     @classproperty
     # pylint: disable-next=no-self-argument  # a property of the class
