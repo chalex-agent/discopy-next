@@ -16,8 +16,8 @@ Summary
     FreeCategory
     Arrow
     Box
+    Sum
     Id
-    Bubble
     Functor
     Transformation
     Equation
@@ -65,8 +65,8 @@ We can create dagger functors from the free category to itself:
 >>> assert F(arrow) == (h >> f >> g)[::-1]
 
 The dagger is a contravariant involutive identity-on-objects endofunctor,
-see :meth:`discopy.abc.DaggerCategory.dagger_involution` and
-:meth:`discopy.abc.DaggerCategory.dagger_contravariance`:
+see :meth:`~discopy.abc.DaggerCategory.dagger_involution` and
+:meth:`~discopy.abc.DaggerCategory.dagger_contravariance`:
 
 >>> assert f[::-1][::-1] == f
 >>> assert Id(x)[::-1] == Id(x)
@@ -103,26 +103,28 @@ let(f(a), lambda y: let(g(y), lambda z: h(z)))
 >>> assert statement.normal_form() == e(d(c(a)))
 >>> assert statement.eval() == arrow
 
-Every module of the hierarchy below :mod:`discopy.biclosed` has terms of its
-own, each a variant of the kappa calculus: planar and linear in
-:mod:`discopy.monoidal`, linear in :mod:`discopy.symmetric`, with copy and
-discard in :mod:`discopy.markov`. A module that adds no way to bind a
-variable, e.g. :mod:`discopy.braided`, gets its terms from
-:func:`kappa_calculus`, with its structural boxes as constants. From
-:mod:`discopy.biclosed` up, terms are those of the lambda calculus.
+Every module of the hierarchy below
+:mod:`closed.monoidal <discopy.closed.monoidal>` has terms of its own, each a
+variant of the kappa calculus: planar and linear in :mod:`~discopy.monoidal`,
+linear in :mod:`~discopy.symmetric`, with copy and discard in
+:mod:`~discopy.markov`. A module that adds no way to bind a variable, e.g.
+:mod:`~discopy.braided`, gets its terms from :func:`kappa_calculus`, with its
+structural boxes as constants. From
+:mod:`closed.monoidal <discopy.closed.monoidal>` up, terms are those of the
+lambda calculus.
 
 Every module up the hierarchy has terms of its own, subclasses of these
 which say what a context is: one variable in a category, a list of variables
 each used once and in order in a monoidal one, see
-:class:`discopy.monoidal.TermBase`. Below :mod:`discopy.biclosed`, which
-adds the abstraction of the lambda calculus, they are variants of the kappa
-calculus.
+:class:`~discopy.monoidal.TermBase`. Below
+:mod:`closed.monoidal <discopy.closed.monoidal>`, which adds the abstraction
+of the lambda calculus, they are variants of the kappa calculus.
 """
 
 from __future__ import annotations
 
 from abc import abstractmethod
-from functools import total_ordering, reduce
+from functools import cached_property, total_ordering, reduce
 from inspect import signature
 from itertools import count
 from typing import (
@@ -147,6 +149,7 @@ from discopy.utils import (  # noqa: F401
     MappingOrCallable,
     assert_isinstance,
     assert_iscomposable,
+    assert_isparallel,
     get_origin,
     identity,
 )
@@ -202,7 +205,7 @@ class Ob(Serialisable["Ob"]):
         wire of this type to a term, see :class:`Kappa`, of the module of
         the type, see :attr:`term_factory`, as a type of a closed category
         applied to a function is a lambda abstraction, see
-        :class:`discopy.biclosed.Ty`.
+        :class:`~discopy.closed.monoidal.Ty`.
 
         Parameters:
             function : The body, as a function of the variables.
@@ -323,8 +326,10 @@ class FreeCategory(Category):
         Derive the terms of a free category from its rules: a generator, or the
         conclusion of one of its :attr:`rules` chosen at random, its morphism
         premises sampled by the :meth:`strategy` of the category with one less
-        unit of ``fuel``, see :meth:`discopy.testable.Rule.strategy`. Once the
-        fuel runs out, only the rules with no morphism premise are applied. A
+        unit of ``fuel``, but not of a rule declared broken, which always
+        raises, see
+        :meth:`Rule.strategy <discopy.testable.Rule.strategy>`. Once the fuel
+        runs out, only the rules with no morphism premise are applied. A
         conclusion that misses ``dom`` or ``cod`` is composed with a generator
         from or to it, so that both are honoured, with no filtering, whenever
         the :meth:`generator_strategy` reads them: that of a type does not,
@@ -336,7 +341,7 @@ class FreeCategory(Category):
             cod : The codomain, sampled if ``None``.
             fuel : How deep the rules nest.
             within : The class whose rules a term is derived from, e.g.
-                :class:`discopy.abc.MonoidalCategory` for the terms of the
+                :class:`~discopy.abc.MonoidalCategory` for the terms of the
                 underlying monoidal category, the category itself if
                 ``None``.
 
@@ -351,7 +356,8 @@ class FreeCategory(Category):
 
         rules = [
             rule for name, rule in cls.rules.items()
-            if rule.applicable and name in (within or cls).rules
+            if rule.applicable and not rule.broken
+            and name in (within or cls).rules
             and (fuel > 0 or not rule.is_recursive)]
 
         @st.composite
@@ -460,8 +466,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
     see :class:`monoidal.Nat`.
     """
     box_factory: ClassVar[type["Box"]]
-    sum_factory: ClassVar[type[formal_sum.Sum]]
-    bubble_factory: ClassVar[type["Bubble"]]
+    sum_factory: ClassVar[type["Sum"]]
     ob = Ob
 
     @classmethod
@@ -470,7 +475,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         The strategy the property matrix samples the terms of a free category
         from: its :meth:`search`, which a category with a combinatorial
         representation mixes with the :meth:`quotient_strategy` of it, e.g.
-        :meth:`discopy.symmetric.Diagram.strategy`.
+        :meth:`~discopy.symmetric.Diagram.strategy`.
 
         Parameters are those of :meth:`search`.
         """
@@ -590,7 +595,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         >>> assert Arrow.id() == Id() == Id(Ob())
         >>> assert Arrow.id('x') == Id('x') == Id(Ob('x'))
         """
-        if any(isinstance(other, formal_sum.Sum) for other in others):
+        if any(isinstance(other, Sum) for other in others):
             return self.sum_factory((self, )).then(*others)
         return super().then(*others)
 
@@ -610,8 +615,8 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         """
         The algebra of a monad on the arrows from ``dom`` to ``cod``, by which
         a functor into arrows extends to the change of base of its domain,
-        see :class:`discopy.enriched.Functor`: the formal
-        :class:`~discopy.sum.Sum` of a list of arrows, for the
+        see :class:`~discopy.enriched.Functor`: the formal
+        :class:`Sum` of a list of arrows, for the
         :attr:`~discopy.kleisli.monad.List` monad.
 
         Parameters:
@@ -649,9 +654,12 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
             f"sum {dom} -> {cod}", cls,
             lambda arrows: sum(arrows, cls.zero(dom, cod)))
 
-    def bubble(self, *args, **kwargs) -> Bubble:
-        """ Unary operator on homsets. """
-        return self.bubble_factory(self, *args, **kwargs)
+    def bubble(self, *args, **kwargs) -> Box:
+        """
+        The box with this arrow and some others as ``args``, i.e. an operator
+        on homsets, see :meth:`Box.from_args`.
+        """
+        return self.box_factory.from_args(self, *args, **kwargs)
 
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
@@ -722,7 +730,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
 
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
 
         Example
         -------
@@ -753,7 +761,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
         """
-        Decode a serialised DisCoPy arrow, see :func:`discopy.utils.loads`.
+        Decode a serialised DisCoPy arrow, see :func:`~discopy.utils.loads`.
 
         Parameters:
             tree : DisCoPy serialisation.
@@ -772,6 +780,11 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
 class Box(Arrow):
     """
     A box is an arrow with a :code:`name` and the tuple of just itself inside.
+    It is an operation symbol of arity n: it takes n arrows :code:`args` and
+    gives an arrow from :code:`dom` to :code:`cod`, a generator being a box of
+    arity zero. A box with args, also called a bubble, is sent by a
+    :class:`Functor` to the call of its :code:`method` on the images of its
+    args.
 
     Parameters:
         name : The name of the box.
@@ -779,6 +792,8 @@ class Box(Arrow):
         cod : The codomain of the box, i.e. the output.
         data (any) : Extra data in the box, default is :code:`None`.
         is_dagger : Whether the box is dagger.
+        args : The arrows inside the box, none for a generator.
+        method : The method a functor calls on the images of the args.
 
     Note
     ----
@@ -797,9 +812,22 @@ class Box(Arrow):
 
     >>> x, y = Ob('x'), Ob('y')
     >>> f = Box('f', x, y, data=[42])
-    >>> assert f.inside == (f, )
+    >>> assert f.inside == (f, ) and f.args == ()
+
+    A box with args is built by :meth:`Arrow.bubble`, its boundary that of
+    its args by default, or by :meth:`from_args`.
+
+    >>> bubble = f.bubble(name="b")
+    >>> assert bubble == Box("b", x, y, args=(f, ))
+    >>> assert bubble == Box.from_args(f, name="b")
+    >>> print(bubble)
+    (f).bubble(name='b')
+    >>> bubble
+    cat.Box('b', cat.Ob('x'), cat.Ob('y'), args=(cat.Box('f', cat.Ob('x'), \
+cat.Ob('y'), data=[42]),))
     """
-    serialised_attrs = ("name", "dom", "cod", "*", "is_dagger", "data")
+    serialised_attrs = (
+        "name", "dom", "cod", "*", "is_dagger", "data", "args", "method")
 
     @classmethod
     def strategy(
@@ -823,11 +851,70 @@ class Box(Arrow):
             del state['_name'], state['_data'], state['_dagger']
         super().__setstate__(state)
 
+    args: tuple[Arrow, ...] = ()
+    method = "bubble"
+
     def __init__(
-            self, name: str, dom: Ob, cod: Ob, data=None, is_dagger=False):
+            self, name: str, dom: Ob, cod: Ob, data=None, is_dagger=False,
+            args: tuple[Arrow, ...] = (), method="bubble"):
         assert_isinstance(name, str)
         self.name, self.data, self.is_dagger = name, data, is_dagger
+        self.args, self.method = tuple(args), method
         Arrow.__init__(self, (self, ), dom, cod, _scan=False)
+
+    @classmethod
+    def from_args(cls, *args: Arrow, dom: Ob | None = None,
+                  cod: Ob | None = None, name="", **params) -> Self:
+        """
+        The box with some ``args``, its boundary that of its args unless
+        given.
+
+        Parameters:
+            args : The arrows inside the box.
+            dom : The domain of the box, default is that of its args.
+            cod : The codomain of the box, default is that of its args.
+            name : The name of the box, empty by default.
+            params : Passed to the constructor, e.g. :code:`method`.
+
+        Raises:
+            ValueError : When dom (resp. cod) is None and the args do not all
+                have the same dom (resp. cod).
+
+        Example
+        -------
+        >>> x, y = Ob('x'), Ob('y')
+        >>> Box.from_args(Box('f', x, x), Box('g', y, x))
+        Traceback (most recent call last):
+        ...
+        ValueError: A bubble needs a dom given when its args do not all share \
+one, they have [cat.Ob('x'), cat.Ob('y')].
+        """
+        dom, cod = (
+            given if given is not None else cls.common(args, attr)
+            for attr, given in [("dom", dom), ("cod", cod)])
+        return cls(name, dom, cod, args=args, **params)
+
+    @staticmethod
+    def common(args: tuple[Arrow, ...], attr: str) -> Ob:
+        """ The domain or codomain the args all share. """
+        values = list(dict.fromkeys(getattr(arg, attr) for arg in args))
+        if len(values) != 1:
+            raise ValueError(messages.NO_COMMON_BOUNDARY.format(
+                attr, ", ".join(map(repr, values))))
+        return values[0]
+
+    @property
+    def arg(self):
+        """ The arrow inside the box if there is exactly one. """
+        if len(self.args) == 1:
+            return self.args[0]
+        raise ValueError(f"{self} has {len(self.args)} args.")
+
+    @property
+    def is_id_on_objects(self):
+        """ Whether the box has one arg, with its boundary. """
+        return len(self.args) == 1 and (
+            self.dom, self.cod) == (self.arg.dom, self.arg.cod)
 
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
@@ -841,20 +928,33 @@ class Box(Arrow):
                 if not hasattr(data, "shape") or data.shape != ():
                     return set().union(*map(recursive_free_symbols, data))
             return getattr(data, "free_symbols", set())
-        return recursive_free_symbols(self.data)
+        return recursive_free_symbols(self.data).union(
+            *[f.free_symbols for f in self.args])
 
     def subs(self, *args) -> Box:
         if not self.free_symbols:
             return self
-        return self.rebuild(data=rsubs(self.data, *args))
+        changes = {"data": rsubs(self.data, *args)}\
+            if self.data is not None or not self.args else {}
+        if self.args:
+            changes["args"] = tuple(arg.subs(*args) for arg in self.args)
+        return self.rebuild(**changes)
 
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         if not self.free_symbols & set(symbols):
             return lambda *xs: self
-        return lambda *xs: self.rebuild(
-            data=rsubs(self.data, dict(zip(symbols, xs)), **kwargs))
+        args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
 
-    def rebuild(self, **changes) -> Box:
+        def function(*xs):
+            changes = {"data": rsubs(
+                self.data, dict(zip(symbols, xs)), **kwargs)}\
+                if self.data is not None or not self.args else {}
+            if self.args:
+                changes["args"] = tuple(f(*xs) for f in args)
+            return self.rebuild(**changes)
+        return function
+
+    def rebuild(self, **changes) -> Self:
         """
         The box of the same type with the same :code:`serialised_attrs`, but
         for some ``changes``.
@@ -874,6 +974,9 @@ class Box(Arrow):
         args = [fields.pop(name) for name in attrs[:star]]
         args += fields.pop(attrs[star][1:], ())
         names = utils.keywords(type(self).__init__)
+        if names is not None and not self.args:
+            for name in {"args", "method"} - names:
+                fields.pop(name, None)
         later = {} if names is None else {
             name: fields.pop(name) for name in attrs[star + 1:]
             if name not in names and name not in Box.serialised_attrs}
@@ -883,8 +986,22 @@ class Box(Arrow):
         return box
 
     def dagger(self) -> Box:
+        """
+        The dagger of a box, that of its args too. Bubbling and daggering do
+        not commute, as :meth:`__str__` prints them: the dagger of a bubble is
+        not the bubble of a dagger, so that a functor cannot separate equal
+        bubbles, e.g. into :class:`~discopy.tensor.Elementwise` where the two
+        have different arrays.
+
+        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> assert f.bubble().dagger() != f.dagger().bubble()
+        >>> assert f.bubble().dagger().dagger() == f.bubble()
+        """
+        changes = {"args": tuple(arg.dagger() for arg in self.args)}\
+            if self.args else {}
         return self.rebuild(
-            dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
+            dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
+            **changes)
 
     def __getitem__(self, key):
         if key == slice(None, None, -1):
@@ -895,34 +1012,73 @@ class Box(Arrow):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
         str_data = '' if self.data is None else ", data=" + repr(self.data)
+        str_data += f", args={self.args!r}" if self.args else ""
+        str_data += "" if self.method == "bubble"\
+            else f", method={self.method!r}"
         return factory_name(type(self))\
             + f"({repr(self.name)}, {repr(self.dom)}, " \
               f"{repr(self.cod)}{str_data})"
 
     def __str__(self):
-        return str(self.name) + ("[::-1]" if self.is_dagger else '')
+        """
+        A box prints as its name, a box with args as a call on them, a
+        daggered one as the dagger of the box: bubbling and daggering need
+        not commute, so printing the dagger on the args would read back as
+        the other value, e.g. in :class:`~discopy.tensor.Elementwise`.
+
+        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> print(f.bubble().dagger())
+        (f).bubble()[::-1]
+        >>> print(f.dagger().bubble())
+        (f[::-1]).bubble()
+        >>> print(f.bubble(data=1))
+        (f).bubble(data=1)
+        """
+        if not self.args:
+            return str(self.name) + ("[::-1]" if self.is_dagger else '')
+        if self.is_dagger:
+            return f"{self.dagger()}[::-1]"
+        str_args = ",".join(map(str, self.args))
+        str_kwargs = [] if self.is_id_on_objects else [
+            f"dom={self.dom}", f"cod={self.cod}"]
+        str_kwargs += [f"name={self.name!r}"] if self.name else []
+        str_kwargs += [] if self.method == "bubble"\
+            else [f"method={self.method!r}"]
+        str_kwargs += [] if self.data is None else [f"data={self.data!r}"]
+        return f"({str_args}).bubble({', '.join(str_kwargs)})"
 
     def atoms(self) -> list:
         """
         The atoms of a box: itself undaggered, and its boundary's. A box
         built from its arguments, e.g. a swap or a spider, names no
-        generator of its own: its string is a call on those arguments.
+        generator of its own: its string is a call on those arguments, which
+        name the atoms of the objects and arrows among them. A box
+        with args has the atoms of its boundary and its args.
         """
         arguments = getattr(self, "__getnewargs__", None)
         if callable(arguments):
             return [atom for arg in arguments()
-                    if isinstance(arg, Ob) for atom in arg.atoms()]
+                    if isinstance(arg, (Ob, Arrow)) for atom in arg.atoms()]
+        if self.args:
+            return self.dom.atoms() + self.cod.atoms() + [
+                atom for arg in self.args for atom in arg.atoms()]
         return [self.dagger() if self.is_dagger else self]\
             + self.dom.atoms() + self.cod.atoms()
 
     def setoid(self):
         """
         The equality and hash of a box is given by hashing its type as well as
-        its internal attributes `name, dom, cod, is_dagger` and `data`. In
-        particular if the `data` is not hashable then neither is the `Box`.
+        its internal attributes `name, dom, cod, is_dagger` and `data`, its
+        `method` and its `args`. In particular if the `data` is not hashable
+        then neither is the `Box`.
+
+        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> assert f.bubble(data=1) != f.bubble(data=2)
+        >>> assert f.bubble(method="m") != f.bubble()
         """
-        attributes = self.name, self.dom, self.cod, self.is_dagger, self.data
-        return (factory_key(type(self)), ) + attributes
+        args = tuple(f.setoid() for f in self.args)
+        return (factory_key(type(self)), self.name, self.dom, self.cod,
+                self.is_dagger, self.method, args, self.data)
 
     def __lt__(self, other):
         return self.name < other.name
@@ -937,195 +1093,165 @@ class Box(Arrow):
             tree['is_dagger'] = True
         if self.data is not None:
             tree['data'] = self.data
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Box:
-        name = tree['name']
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        data, is_dagger = tree.get('data', None), tree.get('is_dagger', False)
-        return cls(name=name, dom=dom, cod=cod, data=data, is_dagger=is_dagger)
-
-
-class Bubble(Box):
-    """
-    A bubble is a box with arrow :code:`args` inside and an optional pair of
-    objects :code:`dom` and :code:`cod`.
-
-    Parameters:
-        args : The arrows inside the bubble.
-        dom : The domain of the bubble, default is that of :code:`args`.
-        cod : The codomain of the bubble, default is that of :code:`args`.
-        name (str) : An optional name for the bubble.
-        method (str) : The method to call when a functor is applied to it.
-        kwargs : Passed to the `__init__` of :class:`Box`.
-
-    Raises:
-        ValueError : When dom (resp. cod) is None and the args do not all
-            have the same dom (resp. cod).
-
-    Example
-    -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> Bubble(Box('f', x, x), Box('g', y, x))
-    Traceback (most recent call last):
-    ...
-    ValueError: A bubble needs a dom given when its args do not all share \
-one, they have [cat.Ob('x'), cat.Ob('y')].
-    """
-    serialised_attrs = (
-        "*args", "dom", "cod", "name", "method", "is_dagger", "data")
-
-    def __init__(
-            self, *args: Arrow, dom: Ob | None = None,
-            cod: Ob | None = None, name="", method="bubble", **kwargs):
-        dom, cod = (
-            given if given is not None else self.common(args, attr)
-            for attr, given in [("dom", dom), ("cod", cod)])
-        self.args, self.method = args, method
-        Box.__init__(self, name, dom, cod, **kwargs)
-
-    @staticmethod
-    def common(args: tuple[Arrow, ...], attr: str) -> Ob:
-        """ The domain or codomain the args all share. """
-        values = list(dict.fromkeys(getattr(arg, attr) for arg in args))
-        if len(values) != 1:
-            raise ValueError(messages.NO_COMMON_BOUNDARY.format(
-                attr, ", ".join(map(repr, values))))
-        return values[0]
-
-    @property
-    def arg(self):
-        """ The arrow inside the bubble if there is exactly one. """
-        if len(self.args) == 1:
-            return self.args[0]
-        raise ValueError(f"{self} has multiple args.")
-
-    @property
-    def is_id_on_objects(self):
-        """ Whether the bubble is identity on objects. """
-        return len(self.args) == 1 and (
-            self.dom, self.cod) == (self.arg.dom, self.arg.cod)
-
-    def setoid(self):
-        """
-        Ensure that bubbles are equal if they have the same type, their `args`
-        are equal as well as their attributes `dom, cod, name, method,
-        is_dagger` and `data`, as for a :class:`Box`: if the `data` is not
-        hashable then neither is the bubble. Its string prints the `data`, so
-        that it reads back.
-
-        >>> f = Box('f', Ob('x'), Ob('y'))
-        >>> assert f.bubble(data=1) != f.bubble(data=2)
-        >>> print(f.bubble(data=1))
-        (f).bubble(data=1)
-
-        Bubbling and daggering do not commute, as :meth:`__str__` prints
-        them: the dagger of a bubble is not the bubble of a dagger, so that
-        a functor cannot separate equal bubbles, e.g. into
-        :class:`discopy.tensor.Bubble` where the two have different arrays.
-
-        >>> assert f.bubble().dagger() != f.dagger().bubble()
-        >>> assert f.bubble().dagger().dagger() == f.bubble()
-        """
-        args_data = tuple(f.setoid() for f in self.args)
-        return (factory_key(type(self)), ) + args_data + tuple(
-            getattr(self, x)
-            for x in ("dom", "cod", "name", "method", "is_dagger", "data"))
-
-    def __str__(self):
-        """
-        A bubble prints as a call on its args, a daggered one as the dagger
-        of the bubble inside it: bubbling and daggering need not commute, so
-        printing the dagger on the args would read back as the other value,
-        e.g. in :class:`discopy.tensor.Bubble`.
-
-        >>> f = Box('f', Ob('x'), Ob('y'))
-        >>> print(f.bubble().dagger())
-        (f).bubble()[::-1]
-        >>> print(f.dagger().bubble())
-        (f[::-1]).bubble()
-        """
-        if self.is_dagger:
-            return f"{self.dagger()}[::-1]"
-        str_args = ",".join(map(str, self.args))
-        str_kwargs = [] if self.is_id_on_objects else [
-            f"dom={self.dom}", f"cod={self.cod}"]
-        str_kwargs += [f"name={self.name!r}"] if self.name else []
-        str_kwargs += [] if self.method == "bubble"\
-            else [f"method={self.method!r}"]
-        str_kwargs += [] if self.data is None else [f"data={self.data!r}"]
-        return f"({str_args}).bubble({', '.join(str_kwargs)})"
-
-    def atoms(self) -> list:
-        """ The atoms of a bubble: those of its boundary and arguments. """
-        return self.dom.atoms() + self.cod.atoms() + [
-            atom for arg in self.args for atom in arg.atoms()]
-
-    def __repr__(self):
-        repr_args = ", ".join(map(repr, self.args))
-        repr_kwargs = "" if self.is_id_on_objects else (
-            f", dom={repr(self.dom)}, cod={repr(self.cod)}")
-        repr_kwargs += f", name={repr(self.name)}" if self.name else ""
-        repr_kwargs += "" if self.method == "bubble"\
-            else f", method={repr(self.method)}"
-        repr_kwargs += "" if self.data is None else f", data={self.data!r}"
-        repr_kwargs += ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + (f"({repr_args}{repr_kwargs})")
-
-    @property
-    def free_symbols(self):
-        return super().free_symbols.union(*[f.free_symbols for f in self.args])
-
-    def subs(self, *args) -> Bubble:
-        if not self.free_symbols:
-            return self
-        changes = {"args": tuple(arg.subs(*args) for arg in self.args)}
-        if self.data is not None:
-            changes["data"] = rsubs(self.data, *args)
-        return self.rebuild(**changes)
-
-    def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
-        if not set(symbols) & self.free_symbols:
-            return lambda *xs: self
-        args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
-
-        def function(*xs):
-            changes = {"args": tuple(f(*xs) for f in args)}
-            if self.data is not None:
-                changes["data"] = rsubs(
-                    self.data, dict(zip(symbols, xs)), **kwargs)
-            return self.rebuild(**changes)
-        return function
-
-    def dagger(self) -> Bubble:
-        return self.rebuild(
-            args=tuple(arg.dagger() for arg in self.args),
-            dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
-
-    def to_tree(self):
-        tree = {
-            'factory': factory_name(type(self)),
-            'args': [f.to_tree() for f in self.args],
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        if self.data is not None:
-            tree['data'] = self.data
-        if self.name:
-            tree['name'] = self.name
+        if self.args:
+            tree['args'] = [f.to_tree() for f in self.args]
         if self.method != "bubble":
             tree['method'] = self.method
         return tree
 
     @classmethod
-    def from_tree(cls, tree):
-        args = [tree['arg']] if 'args' not in tree else tree['args']
+    def from_tree(cls, tree: dict) -> Box:
         dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        kwargs = {k: tree[k] for k in ('data', 'is_dagger', 'name', 'method')
-                  if k in tree}
-        return cls(*map(from_tree, args), dom=dom, cod=cod, **kwargs)
+        kwargs = {k: tree[k] for k in ('method', ) if k in tree}
+        if 'args' in tree or 'arg' in tree:  # 'arg': a tree from before #560
+            kwargs['args'] = tuple(map(
+                from_tree, tree.get('args', [tree.get('arg')])))
+        data, is_dagger = tree.get('data'), tree.get('is_dagger', False)
+        return cls(name=tree.get('name', ""), dom=dom, cod=cod, data=data,
+                   is_dagger=is_dagger, **kwargs)
+
+
+class Sum(Box):
+    """
+    A sum is a tuple of arrows :code:`terms` with the same domain and
+    codomain, a box of the free category enriched in monoids.
+
+    Composition distributes over the sum: the terms of ``f >> g`` are the
+    composites of a term of ``f`` with a term of ``g``, and the unit is the
+    empty sum of a given type, the zero arrow. A sum of one term is equal to
+    that term, and a functor sends a sum to the sum of the images of its
+    terms.
+
+    Parameters:
+        terms : The terms of the formal sum.
+        dom : The domain of the formal sum.
+        cod : The codomain of the formal sum.
+
+    Example
+    -------
+    >>> x, y, z = Ob('x'), Ob('y'), Ob('z')
+    >>> f, g = Box('f', x, y), Box('g', y, z)
+    >>> zero = Sum((), x, y)
+    >>> assert f + zero == f == zero + f
+    >>> assert f >> (g + g) == (f >> g) + (f >> g) == (f + f) >> g
+    >>> print(f + f)
+    (f) + (f)
+    >>> f + f
+    cat.Sum(terms=(cat.Box('f', cat.Ob('x'), cat.Ob('y')), \
+cat.Box('f', cat.Ob('x'), cat.Ob('y'))))
+
+    Important
+    ---------
+    Domain and codomain are optional only if the terms are non-empty.
+
+    Note
+    ----
+    The sum is non-commutative, i.e. :code:`Sum([f, g]) != Sum([g, f])`.
+    """
+    serialised_attrs = ("terms", "dom", "cod")
+
+    def __init__(
+            self, terms: tuple[Arrow, ...],
+            dom: Ob | None = None, cod: Ob | None = None):
+        terms = tuple(terms)
+        if not terms and (dom is None or cod is None):
+            raise ValueError(messages.MISSING_TYPES_FOR_EMPTY_SUM)
+        dom = terms[0].dom if dom is None else dom
+        cod = terms[0].cod if cod is None else cod
+        unit = self.sum_factory((), dom, cod) if terms else None
+        for arrow in terms:
+            assert_isparallel(unit, arrow)  # ty: ignore[invalid-argument-type]
+        self.terms = terms
+        super().__init__("", dom, cod)
+        del self.name
+
+    @cached_property
+    def name(self):  # pylint: disable=method-hidden  # deleted by __init__
+        """ The name of a sum is its :code:`repr`, computed when needed. """
+        str_args = "" if self.terms\
+            else f", dom={repr(self.dom)}, cod={repr(self.cod)}"
+        return factory_name(type(self))\
+            + f"(terms={repr(self.terms)}{str_args})"
+
+    @property
+    def is_generator(self):
+        return len(self.terms) == 1 and self.terms[0].is_generator
+
+    @property
+    def generator(self):
+        return self.terms[0].generator if self.is_generator else None
+
+    def setoid(self):
+        """ Ensure that a singleton sum is in fact equal to its only term. """
+        return self.terms[0].setoid() if len(self.terms) == 1 else (
+            factory_key(type(self)), self.terms, self.dom, self.cod)
+
+    def __repr__(self):
+        return self.name
+
+    def __str__(self):
+        return " + ".join(f"({arrow})" for arrow in self.terms)\
+            if self.terms else\
+            f"{factory_name(type(self))}((), {self.dom}, {self.cod})"
+
+    def atoms(self) -> list:
+        """ The atoms of a sum: those of its boundary and of its terms. """
+        return self.dom.atoms() + self.cod.atoms() + [
+            atom for term in self.terms for atom in term.atoms()]
+
+    def __add__(self, other):
+        assert_isparallel(self, other)
+        other = other if isinstance(other, Sum)\
+            else self.sum_factory((other, ))
+        return self.sum_factory(
+            (*self.terms, *other.terms), self.dom, self.cod)
+
+    def __iter__(self):
+        yield from self.terms
+
+    def __len__(self):
+        return len(self.terms)
+
+    @unbiased
+    def then(self, other):
+        assert_iscomposable(self, other)
+        other = other if isinstance(other, Sum)\
+            else self.sum_factory((other, ))
+        terms = tuple(f.then(g) for f in self.terms for g in other.terms)
+        return self.sum_factory(terms, self.dom, other.cod)
+
+    def dagger(self):
+        terms = tuple(f.dagger() for f in self.terms)
+        return self.sum_factory(terms, self.cod, self.dom)
+
+    @property
+    def free_symbols(self):
+        return {x for box in self.terms for x in box.free_symbols}
+
+    def subs(self, *args):
+        terms = tuple(f.subs(*args) for f in self.terms)
+        return self.sum_factory(terms, self.dom, self.cod)
+
+    def lambdify(self, *symbols, **kwargs):
+        return lambda *xs: self.sum_factory(
+            tuple(box.lambdify(*symbols, **kwargs)(*xs) for box in self.terms),
+            dom=self.dom, cod=self.cod)
+
+    def to_tree(self):
+        return {
+            'factory': factory_name(type(self)),
+            'terms': [t.to_tree() for t in self.terms],
+            'dom': self.dom.to_tree(),
+            'cod': self.cod.to_tree()}
+
+    @classmethod
+    def from_tree(cls, tree):
+        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
+        terms = tuple(map(from_tree, tree['terms']))
+        return cls(terms=terms, dom=dom, cod=cod)
+
+
+Bubble = Box.from_args
 
 
 @factory
@@ -1175,11 +1301,12 @@ class Functor(Category[type, "Functor"]):
     A daggered box is mapped as the dagger of the image of the box, when the
     codomain is a :class:`~discopy.abc.DaggerCategory` that
     :meth:`~discopy.abc.DaggerCategory.has_dagger`. When it is not, e.g.
-    a functor into :class:`discopy.stream.Stream`,
-    :class:`discopy.python.Function`,
-    :class:`discopy.python.additive.Function` or integer diagrams over
-    :class:`discopy.python.Function`, the image of a daggered box
-    is read off :code:`ar_map` like that of any other box.
+    a functor into :class:`~discopy.stream.Stream`,
+    :class:`python.Function <discopy.python.Function>`,
+    :class:`additive.Function <discopy.python.additive.Function>` or integer
+    diagrams over :class:`python.Function <discopy.python.Function>`, the
+    image of a daggered box is read off :code:`ar_map` like that of any other
+    box.
 
     >>> from discopy import python
     >>> F = Functor(
@@ -1198,7 +1325,7 @@ class Functor(Category[type, "Functor"]):
     def id(cls, dom: type | None = None) -> Self:
         """
         The identity functor on a given category ``dom``, with the shared
-        :func:`discopy.utils.identity` as both of its maps.
+        :func:`~discopy.utils.identity` as both of its maps.
 
         Parameters:
             dom : The domain of the functor.
@@ -1230,7 +1357,7 @@ class Functor(Category[type, "Functor"]):
         The composite sends each object and box to its image under ``other``
         of its image under ``self``: it is the composite of two functors that
         their maps determine. A functor that its maps do not determine, e.g.
-        :class:`discopy.balanced.DualRail`, has ``composes`` false: apply the
+        :class:`~discopy.balanced.DualRail`, has ``composes`` false: apply the
         two in turn instead.
 
         Example
@@ -1343,20 +1470,21 @@ which JSON cannot hold.
 
     def __call__(self, other):
         if isinstance(other, Ob):
-            result = self.ob_map[other]
             origin = get_origin(self.cod.ob)
+            result = getattr(origin, "cast_ty", identity)(self.ob_map[other])
             if isinstance(result, origin):
                 return result
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
-        if isinstance(other, formal_sum.Sum):
+        if isinstance(other, Sum):
             return sum(map(self, other.terms),
                        self.cod.zero(self(other.dom), self(other.cod)))
-        if isinstance(other, Bubble) and hasattr(self.cod, other.method):
+        if isinstance(other, Box) and other.args\
+                and hasattr(self.cod, other.method):
             dom, cod = map(self, (other.dom, other.cod))
             if other.method == "bubble" and issubclass(self.cod, Arrow):
-                return self.cod.bubble_factory(
+                return self.cod.bubble(
                     *map(self, other.args), dom=dom, cod=cod, name=other.name,
                     data=other.data, is_dagger=other.is_dagger)
             return getattr(self.cod, other.method)(
@@ -1389,7 +1517,7 @@ class Transformation(Category[Functor, "Transformation"]):
         components :
             A mapping from objects ``x`` in the domain category to arrows
             ``components[x] : dom(x) -> cod(x)`` in the codomain category,
-            or :func:`discopy.utils.identity` for the identity, see
+            or :func:`~discopy.utils.identity` for the identity, see
             :meth:`id`.
         dom : The domain functor.
         cod : The codomain functor.
@@ -1452,7 +1580,7 @@ class Transformation(Category[Functor, "Transformation"]):
         The identity transformation on a given functor ``dom``, i.e. the
         transformation whose component at each object ``x`` is the
         identity arrow on ``dom(x)``, with the shared
-        :func:`discopy.utils.identity` as its components. A component is read
+        :func:`~discopy.utils.identity` as its components. A component is read
         by calling the transformation, as ``alpha(x)``: ``components[x]`` is
         what was given, i.e. ``x`` itself for the identity.
 
@@ -1541,8 +1669,8 @@ class Equation(AbstractEquation[Arrow]):
     def to_tree(self) -> dict:
         """
         Serialise an equation by its terms and symbols, which are strings,
-        unless it compares them up to a function given to it, which has no
-        tree.
+        and its name unless it is ``None``, unless it compares its terms up to
+        a function given to it, which has no tree.
 
         Example
         -------
@@ -1550,6 +1678,8 @@ class Equation(AbstractEquation[Arrow]):
         >>> x = Ob('x')
         >>> equation = loads(dumps(Equation(Box('f', x, x), Id(x))))
         >>> assert equation.terms == (Box('f', x, x), Id(x))
+        >>> named = Equation(Box('f', x, x), Id(x), name="unit")
+        >>> assert loads(dumps(named)) == named != equation
         >>> dumps(Equation(Id(x), up_to=len))
         Traceback (most recent call last):
         ...
@@ -1567,19 +1697,21 @@ which JSON cannot hold.
             assert_isinstance(symbol, str)
         return {'factory': factory_name(type(self)),
                 'terms': [term.to_tree() for term in self.terms],
-                'symbols': list(self.symbols)}
+                'symbols': list(self.symbols)} | (
+                    {} if self.name is None else {'name': self.name})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
         """ Decode a serialised equation, see :meth:`to_tree`. """
         for symbol in tree['symbols']:
             assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'])
+        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'],
+                   name=tree.get('name'))
 
 
 Ob.equation_factory = Equation
 Arrow.equation_factory = Equation  # ty: ignore[invalid-assignment]
-Arrow.bubble_factory = Bubble
+Arrow.sum_factory = Sum
 Arrow.functor_factory = Functor
 Id = Arrow.id
 
@@ -1675,10 +1807,10 @@ class Canonical[factory](TestableGeneric, tuple):
 
 class AlphaEquivalence(Equivalence):
     """
-    Terms with bound variables, an :class:`discopy.testable.Equivalence` up
+    Terms with bound variables, an :class:`~discopy.testable.Equivalence` up
     to their names, see :meth:`alpha_eq`: the terms of the kappa calculus,
     see :class:`TermBase`, and those of the lambda calculus, see
-    :class:`discopy.biclosed.TermBase`.
+    :class:`closed.monoidal.TermBase <discopy.closed.monoidal.TermBase>`.
 
     """
     def alpha_eq(self, *others: Term) -> bool:
@@ -1896,7 +2028,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     are its arrows, see :meth:`normal_form_completeness`.
 
     The modules up the hierarchy subclass these terms and relax what a
-    context is, e.g. a :class:`discopy.monoidal.TermBase` has a list of
+    context is, e.g. a :class:`~discopy.monoidal.TermBase` has a list of
     variables, each used once and in order, around a stack of many inputs.
 
     Attributes:
@@ -2068,7 +2200,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         The number of free occurrences of a variable: at most one in a
         linear term, any number where variables are copied and discarded,
-        see :class:`discopy.markov.TermBase`.
+        see :class:`~discopy.markov.TermBase`.
 
         Example
         -------
@@ -2184,20 +2316,22 @@ class TermBase(Serialisable, AlphaEquivalence):
 
     @classmethod
     def generate(cls, cod: Ob, choices: Sequence[int], types: Sequence[Ob],
-                 letters: Sequence[str]) -> TermBase:
+                 letters: Sequence[str | None]) -> TermBase:
         """
         Build a term of codomain ``cod`` from a sequence of ``choices``, one
         per node and leaves once it runs out: a variable, free and named
         ``v0`` or bound by a kappa, under fresh constants ``c0, c1, ...``,
         each one applied or the body of a statement. The variable bound at
         each level is named by the letter at that level, so that one
-        sequence of choices under two namings gives alpha-equivalent terms.
+        sequence of choices under two namings gives alpha-equivalent terms,
+        see :meth:`bound_name`.
 
         Parameters:
             cod : The codomain of the term.
             choices : The choices, consumed one per node.
             types : The types the variables are drawn from.
-            letters : The letters naming the bound variables.
+            letters : The letters naming the bound variables, see
+                :meth:`bound_name`.
 
         Example
         -------
@@ -2207,6 +2341,8 @@ class TermBase(Serialisable, AlphaEquivalence):
         x(lambda a0: let(c1(a0), lambda b1: c0(b1)))
         >>> print(TermBase.generate(y, [0, 1, 1], [x, y], "ab"))
         c0(v0)
+        >>> print(TermBase.generate(y, choices, [x, y], [None]))
+        x(lambda x0: let(c1(x0), lambda x0: c0(x0)))
         """
         left, fresh = iter(choices), count()
 
@@ -2225,16 +2361,50 @@ class TermBase(Serialisable, AlphaEquivalence):
             if kind == "apply":
                 return constant(typ, cod)(state(variable, typ, level))
             bound = cls.variable_factory(
-                f"{letters[level % len(letters)]}{level}", typ)
+                cls.bound_name(letters, level, variable), typ)
             return cls.kappa_factory(
                 (bound, ), state(bound, cod, level + 1))(
                     state(variable, typ, level))
 
         dom = choose(types)
         if choose((True, False)):
-            variable = cls.variable_factory(f"{letters[0]}0", dom)
+            variable = cls.variable_factory(cls.bound_name(letters, 0), dom)
             return cls.kappa_factory((variable, ), state(variable, cod, 1))
         return state(cls.variable_factory("v0", dom), cod, 0)
+
+    @staticmethod
+    def bound_name(letters: Sequence[str | None], level: int,
+                   shadowed: Variable | None = None) -> str:
+        """
+        The name of the variable bound at a level: its letter and the level,
+        or the name of the variable it ``shadowed`` when the letter is
+        ``None``, i.e. one the expression of its :func:`let` uses up, which
+        the body cannot see, so that the term is alpha-equivalent to the one
+        of any other letter.
+
+        Example
+        -------
+        >>> x = Variable('x0', Ob('x'))
+        >>> assert TermBase.bound_name("ab", 1, x) == "b1"
+        >>> assert TermBase.bound_name([None], 1, x) == "x0"
+        >>> assert TermBase.bound_name([None], 1) == "x1"
+        """
+        letter = letters[level % len(letters)]
+        if letter is None and shadowed is not None:
+            return shadowed.name
+        return f"{'x' if letter is None else letter}{level}"
+
+    @classmethod
+    def namings(cls) -> st.SearchStrategy[list[str | None]]:
+        """
+        Generate the letters naming the bound variables, one per level, or
+        ``None`` to shadow a variable, see :meth:`bound_name`: as often as
+        not, every variable that can shadow one does.
+        """
+        from hypothesis import strategies as st
+
+        return st.just([None]) | st.lists(
+            st.sampled_from(("x", "y", "z", None)), min_size=1, max_size=3)
 
     @classmethod
     def shapes(cls, *, types=None, cod=None) -> st.SearchStrategy[tuple]:
@@ -2476,12 +2646,14 @@ type y.
     def contractible(func: TermBase, arg: TermBase) -> bool:
         """
         Whether a function applied to an argument is a redex to contract:
-        the kappa of a variable of the type of the argument, binding none
-        of its free variables.
+        the kappa of a variable of the type of the argument, whose other
+        variables, still bound once it is substituted, capture none of the
+        free variables of the argument. The variable itself may be one of
+        them, which it shadows, e.g. in ``let(f(a), lambda a: g(a))``.
         """
         return isinstance(func, Kappa) and func.head is not None\
-            and func.head.cod == arg.cod\
-            and not set(func.variables).intersection(arg.freevars)
+            and func.head.cod == arg.cod and not set(func.variables)\
+            .difference([func.head]).intersection(arg.freevars)
 
     def normal_form(self):
         func, arg = self.func.normal_form(), self.arg.normal_form()
@@ -2512,7 +2684,7 @@ class Kappa(TermBase):
         variables : The variables to bind, the one of the body.
         body : The term in which they are bound.
         offset : The number of free variables left of the stack, none in a
-            category, see :class:`discopy.monoidal.Kappa`.
+            category, see :class:`~discopy.monoidal.Kappa`.
 
     Note
     ----
@@ -2691,11 +2863,11 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
 
 
 TERMS = {
-    "TermBase": "A term of the kappa calculus of :mod:`discopy.{}`.",
-    "Variable": "A variable of the terms of :mod:`discopy.{}`.",
-    "Constant": "A box of :mod:`discopy.{}` as a term.",
-    "Application": "An application of terms of :mod:`discopy.{}`.",
-    "Kappa": "A kappa abstraction of terms of :mod:`discopy.{}`."}
+    "TermBase": "A term of the kappa calculus of :mod:`~discopy.{}`.",
+    "Variable": "A variable of the terms of :mod:`~discopy.{}`.",
+    "Constant": "A box of :mod:`~discopy.{}` as a term.",
+    "Application": "An application of terms of :mod:`~discopy.{}`.",
+    "Kappa": "A kappa abstraction of terms of :mod:`~discopy.{}`."}
 
 
 def kappa_calculus(
@@ -2709,11 +2881,11 @@ def kappa_calculus(
     generated with its boxes and read its structural boxes, e.g. a braid,
     as constants like any other.
 
-    This is for the levels below :mod:`discopy.biclosed`: from there up a
-    type applied to a Python function is a lambda abstraction, see
-    :class:`discopy.biclosed.Ty`, and a diagram reads with the kappa terms
-    of the level it subclasses, e.g. a compact one with those of
-    :mod:`discopy.symmetric`.
+    This is for the levels below :mod:`~discopy.closed.monoidal`: from there up
+    a type applied to a Python function is a lambda abstraction, see
+    :class:`~discopy.closed.monoidal.Ty`, and a diagram reads with the kappa
+    terms of the level it subclasses, e.g. a compact one with those of
+    :mod:`~discopy.symmetric`.
 
     Parameters:
         diagram : The diagram class of the level.
@@ -2770,8 +2942,3 @@ Arrow.term_factory = Ob.term_factory = TermBase
 TermBase.equivalence_factory = AlphaEquation
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
-
-# pylint: disable-next=wrong-import-position,ungrouped-imports  # a cat.Box
-from discopy import sum as formal_sum  # noqa: E402
-
-__getattr__ = utils.deprecated_alias(__name__, {"Sum": "discopy.sum.Sum"})

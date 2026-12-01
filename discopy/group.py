@@ -2,9 +2,11 @@
 
 """
 Finite groups as normal forms, built from cyclic and symmetric groups by
-direct and wreath products, and their actions on finite sets.
+direct and wreath products, and their actions on finite sets; compact groups
+with their Haar measure, the orthogonal groups among them, homomorphisms and
+linear actions on arrays.
 
-A group is a :class:`discopy.abc.Group`, i.e. a groupoid with one object:
+A group is a :class:`~discopy.abc.Group`, i.e. a groupoid with one object:
 its elements are its arrows, ``g >> h`` multiplies them in diagrammatic
 order, first ``g`` then ``h``, and ``g.dagger()`` is the inverse. A
 :class:`FiniteGroup` comes with its :meth:`FiniteGroup.generators`, the
@@ -16,7 +18,7 @@ for a wreath product, so that a group with a trillion elements is as cheap
 as its factors.
 
 An :class:`Action` of a group on ``range(size)`` is a functor into
-:class:`discopy.python.finset.Permutation`, given by the images of the
+:class:`~discopy.python.finset.Permutation`, given by the images of the
 generators and extended along words. Each group acts on a set of its own,
 :meth:`FiniteGroup.action`, and a product or a wreath product acts through
 actions of its factors. The :meth:`Action.orbits` are computed from the
@@ -31,12 +33,16 @@ Summary
     :nosignatures:
     :toctree:
 
+    CompactGroup
     FiniteGroup
     Cyclic
     Symmetric
     Product
     Wreath
+    Orthogonal
     Action
+    Homomorphism
+    LinearAction
 
 .. admonition:: Functions
 
@@ -46,6 +52,7 @@ Summary
         :toctree:
 
         kronecker
+        gram_schmidt
 
 Example
 -------
@@ -76,8 +83,11 @@ import random
 from abc import abstractmethod
 from inspect import isabstract
 from collections.abc import Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar, Self
+
+import numpy
 
 from discopy import abc
 from discopy.testable import Serialisable, TestableGeneric
@@ -110,7 +120,26 @@ def kronecker(left: Permutation, right: Permutation) -> Permutation:
         len(left) * m)
 
 
-class FiniteGroup(Serialisable, abc.Group):
+class CompactGroup(abc.Group):
+    """
+    A compact group, which comes with its Haar measure: the one probability
+    measure on its elements that each element leaves invariant, by
+    :meth:`sample`. A finite group is compact, its Haar measure uniform.
+
+    Example
+    -------
+    >>> assert issubclass(FiniteGroup, CompactGroup)
+    >>> assert issubclass(Orthogonal[2], CompactGroup)
+    >>> Cyclic[3].sample(random.Random(0))
+    Cyclic[3](1)
+    """
+    @classmethod
+    @abstractmethod
+    def sample(cls, rng: random.Random) -> Self:
+        """ An element drawn from the Haar measure. """
+
+
+class FiniteGroup(Serialisable, CompactGroup):
     """
     A finite group whose elements are normal forms.
 
@@ -591,11 +620,114 @@ class Wreath[base, top](FiniteGroup, TestableGeneric):
                       tuple(map(image, cls.generators())))
 
 
+def gram_schmidt(z):
+    """
+    The Gram-Schmidt orthonormalisation of the columns of a square matrix,
+    i.e. the orthogonal factor ``q`` of its QR decomposition with the
+    diagonal of ``r`` made positive, batched over leading axes and computed
+    in the framework of ``z``: NumPy, PyTorch or JAX. Applied to a matrix of
+    standard normal entries, it draws from the Haar measure of the
+    orthogonal group :cite:p:`Mezzadri07`, section 5: without the signs the
+    QR decomposition of LAPACK is biased.
+
+    Parameters:
+        z : A square matrix, or a batch of them, of full rank.
+
+    Example
+    -------
+    The first column is normalised, the second made orthogonal to it:
+
+    >>> q = gram_schmidt(numpy.array([[3., 1.], [4., 2.]]))
+    >>> assert numpy.allclose(q, [[.6, -.8], [.8, .6]])
+    """
+    framework = type(z).__module__.partition(".")[0]
+    xp = {"torch": "torch", "jax": "jax.numpy", "jaxlib": "jax.numpy"}.get(
+        framework, "numpy")
+    xp = __import__(xp, fromlist=["linalg"])
+    q, r = xp.linalg.qr(z)
+    return q * xp.sign(xp.linalg.diagonal(r))[..., None, :]
+
+
+class Orthogonal[d](CompactGroup, TestableGeneric):
+    """
+    The orthogonal group of the matrices ``q`` with ``q.T @ q`` the
+    identity, each acting on :math:`\\mathbb{R}^d` by multiplication on the
+    left: ``g >> h`` is the matrix ``h.matrix @ g.matrix``, first ``g`` then
+    ``h``, as for :class:`Action`. Its Haar measure is :func:`gram_schmidt`
+    of a matrix of standard normal entries.
+
+    Parameters:
+        inside : The rows of the matrix, the identity by default.
+
+    Note
+    ----
+    The entries are floats, so a product equals another only up to rounding:
+    the group is not enrolled in the property tests, its laws being checked
+    with ``numpy.allclose`` instead.
+
+    Example
+    -------
+    >>> rng = random.Random(0)
+    >>> g, h = Orthogonal[3].sample(rng), Orthogonal[3].sample(rng)
+    >>> assert numpy.allclose((g >> h).matrix, h.matrix @ g.matrix)
+    >>> assert numpy.allclose((g >> g.dagger()).matrix, numpy.eye(3))
+    """
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None: its products are equal up to rounding only. """
+        return ()
+
+    d: ClassVar[int]
+
+    def __init__(self, inside=None):
+        if self.d is None:
+            raise TypeError(
+                f"Expected a subscript, e.g. {type(self).__name__}[2].")
+        matrix = numpy.eye(self.d) if inside is None\
+            else numpy.asarray(inside, dtype=float)
+        if matrix.shape != (self.d, self.d):
+            raise ValueError(
+                f"Expected a {self.d} x {self.d} matrix, got {matrix.shape}.")
+        if not numpy.allclose(matrix.T @ matrix, numpy.eye(self.d)):
+            raise ValueError("Expected an orthogonal matrix.")
+        self.inside = tuple(map(tuple, matrix.tolist()))
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.inside!r})"
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.inside == other.inside
+
+    def __hash__(self):
+        return hash(self.inside)
+
+    @property
+    def matrix(self) -> numpy.ndarray:
+        """ The matrix of the element, as a NumPy array. """
+        return numpy.array(self.inside)
+
+    def tensor(self, *others: Self) -> Self:
+        result = self
+        for other in others:
+            assert_ismember(other, type(self))
+            result = type(self)(other.matrix @ result.matrix)
+        return result
+
+    def dagger(self):
+        return type(self)(self.matrix.T)
+
+    @classmethod
+    def sample(cls, rng):
+        z = numpy.array([[rng.gauss(0., 1.) for _ in range(cls.d)]
+                         for _ in range(cls.d)])
+        return cls(gram_schmidt(z))
+
+
 @dataclass(frozen=True)
 class Action:
     """
     An action of a group on ``range(size)``, i.e. a functor from the group
-    to :class:`discopy.python.finset.Permutation`, given by the images of
+    to :class:`~discopy.python.finset.Permutation`, given by the images of
     its generators: an element acts by the product of the images along its
     :meth:`FiniteGroup.word`. It is a functor exactly when the images satisfy
     the relations between the generators.
@@ -637,6 +769,25 @@ class Action:
             result = result.then(self.images[i])
         return result
 
+    def matrix(self, element: FiniteGroup) -> numpy.ndarray:
+        """
+        The permutation matrix of an element, sending the basis vector ``i``
+        to ``self(element)[i]``: the action on :math:`\\mathbb{R}^{size}`
+        permuting coordinates, which :class:`LinearAction` extends to arrays.
+
+        Parameters:
+            element : The element of the group acting.
+
+        Example
+        -------
+        >>> action = Cyclic[3].action()
+        >>> action.matrix(Cyclic[3](1)) @ numpy.array([1., 2., 3.])
+        array([3., 1., 2.])
+        """
+        matrix = numpy.zeros((self.size, self.size))
+        matrix[list(self(element)), range(self.size)] = 1.
+        return matrix
+
     def tensor(self, *others: Action) -> Action:
         """
         The action on the tuples of points, acting on each coordinate, i.e.
@@ -665,3 +816,153 @@ class Action:
         for point in range(self.size):
             orbits.setdefault(quotient[point], []).append(point)
         return tuple(map(tuple, orbits.values()))
+
+
+@dataclass(frozen=True)
+class Homomorphism:
+    """
+    A homomorphism from a finite group to a group, i.e. a functor between
+    one-object categories, given by the images of the generators of its
+    domain and extended along words, as an :class:`Action` is. It is a
+    homomorphism exactly when the images satisfy the relations between the
+    generators, which :meth:`is_homomorphism` checks on every pair.
+
+    Parameters:
+        dom : The finite group it maps from.
+        cod : The group it maps into.
+        images : The image of each generator of ``dom``.
+
+    Example
+    -------
+    The cyclic group of order four is the rotations among the permutations of
+    four points: the cosets of its image are the :math:`4! / 4 = 6` ways of
+    placing four points on a circle.
+
+    >>> rotate = Homomorphism(
+    ...     Cyclic[4], Symmetric[4], (Symmetric[4]((1, 2, 3, 0)), ))
+    >>> assert rotate.is_homomorphism()
+    >>> rotate(Cyclic[4](2))
+    Symmetric[4]((2, 3, 0, 1))
+    >>> len(rotate.cosets()), len(Homomorphism.trivial(Symmetric[4]).cosets())
+    (6, 24)
+    """
+    dom: type[FiniteGroup]
+    cod: type[abc.Group]
+    images: tuple
+
+    def __post_init__(self):
+        object.__setattr__(self, "images", tuple(self.images))
+        if len(self.images) != len(self.dom.generators()):
+            raise ValueError(
+                f"Expected an image for each generator of {self.dom}.")
+        for image in self.images:
+            assert_ismember(image, self.cod)
+
+    @classmethod
+    def trivial(cls, cod: type[abc.Group]) -> Homomorphism:
+        """
+        The homomorphism from the trivial group ``Cyclic[1]``, along which
+        symmetrising makes any map equivariant.
+
+        Parameters:
+            cod : The group it maps into.
+        """
+        return cls(
+            Cyclic[1], cod, (cod(), ))  # ty: ignore[invalid-type-form]
+
+    def __call__(self, element: FiniteGroup):
+        assert_ismember(element, self.dom)
+        result = self.cod()
+        for i in element.word():
+            result = result >> self.images[i]
+        return result
+
+    def is_homomorphism(self) -> bool:
+        """ Whether the image of every product is the product of images. """
+        images = {g: self(g) for g in self.dom.elements()}
+        return all(images[g >> h] == images[g] >> images[h]
+                   for g in images for h in images)
+
+    def cosets(self) -> tuple[tuple, ...]:
+        """
+        The left cosets of the image in a finite codomain, i.e. the classes
+        of ``g`` under ``g ~ self(h) >> g``, ``g`` acting after ``self(h)``:
+        each in the order of the codomain's elements, its first element the
+        section of the coset map, and the cosets in the order of their first
+        element.
+        """
+        image = {self(h) for h in self.dom.elements()}
+        cosets, first = {}, {}
+        for g in self.cod.elements():
+            if g not in first:
+                for x in (h >> g for h in image):
+                    first[x] = g
+            cosets.setdefault(first[g], []).append(g)
+        return tuple(map(tuple, cosets.values()))
+
+
+@dataclass(frozen=True)
+class LinearAction:
+    """
+    A linear action on arrays of a group of orthogonal matrices, such as
+    :class:`Orthogonal` or the permutation matrices of an :class:`Action`:
+    ``act(g, x)`` is :math:`g \\cdot x`, where ``g`` is a matrix and both
+    may carry leading batch axes; :attr:`both_sides` takes a pair, as a
+    tuple or as an array stacking the two on its third axis from the end.
+    The inverse acts by the transposes.
+
+    Parameters:
+        name : The name of the action.
+        act : The function from a matrix and an array to an array.
+
+    Example
+    -------
+    The orthogonal group acts on covariance matrices by conjugation, and its
+    square on the matrices to invert from both sides
+    :cite:p:`Cornish24`, section 7.3:
+
+    >>> rng = random.Random(0)
+    >>> q, r = (Orthogonal[3].sample(rng).matrix for _ in range(2))
+    >>> a = numpy.arange(9.).reshape(3, 3) + numpy.eye(3)
+    >>> assert numpy.allclose(LinearAction.conjugate.inverse(
+    ...     q, LinearAction.conjugate(q, a)), a)
+    >>> assert numpy.allclose(
+    ...     numpy.linalg.inv(LinearAction.both_sides((q, r), a)),
+    ...     LinearAction.both_sides((r, q), numpy.linalg.inv(a)))
+    """
+    name: str
+    act: Callable
+
+    left: ClassVar[LinearAction]
+    conjugate: ClassVar[LinearAction]
+    both_sides: ClassVar[LinearAction]
+
+    def __repr__(self):
+        return f"LinearAction.{self.name}"
+
+    def __call__(self, g, x):
+        return self.act(g, x)
+
+    def inverse(self, g, x):
+        """
+        The action of the inverse, i.e. of the transposes.
+
+        Parameters:
+            g : A matrix, or a tuple of them.
+            x : The array acted on.
+        """
+        transpose = tuple(m.swapaxes(-1, -2) for m in g)\
+            if isinstance(g, tuple) else g.swapaxes(-1, -2)
+        return self.act(transpose, x)
+
+
+LinearAction.left = LinearAction("left", lambda g, x: g @ x)
+""" :math:`q \\cdot a = q a`, e.g. on the columns of a sample. """
+LinearAction.conjugate = LinearAction(
+    "conjugate", lambda g, x: g @ x @ g.swapaxes(-1, -2))
+""" :math:`q \\cdot a = q a q^T`, e.g. on a covariance matrix. """
+LinearAction.both_sides = LinearAction(
+    "both_sides", lambda g, x: (g[0] @ x @ g[1].swapaxes(-1, -2))
+    if isinstance(g, tuple)
+    else g[..., 0, :, :] @ x @ g[..., 1, :, :].swapaxes(-1, -2))
+""" :math:`(q, r) \\cdot a = q a r^T`, e.g. on a matrix to invert. """

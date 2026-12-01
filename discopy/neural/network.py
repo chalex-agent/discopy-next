@@ -13,10 +13,10 @@ of the next, tensor ``@`` runs two side by side, :meth:`Network.copy` sends
 an activation to several layers, :meth:`Network.discard` drops one and
 :meth:`Network.trace` feeds an output back into an input, as a recurrent
 network does. Networks form the free traced Markov and comarkov category on
-their boxes, see :mod:`discopy.markov`, :mod:`discopy.comarkov` and
-:mod:`discopy.feedback`. A feedforward network
+their boxes, see :mod:`~discopy.feedback.markov` and
+:mod:`~discopy.feedback.comarkov`. A feedforward network
 compiles to a function on tensors with :meth:`Network.to_function`, which
-:mod:`discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
+:mod:`~discopy.neural.torch` wraps as a PyTorch module and ``jax.jit`` takes
 as it is, and to its reverse derivative with :meth:`Network.to_lens`, a
 :class:`Lens` whose ``put`` is backpropagation.
 
@@ -40,10 +40,9 @@ Summary
     Discard
     Noise
     Feedback
+    Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Functor
     Unroll
     Lens
@@ -59,6 +58,7 @@ Summary
 
         tape
         autodiff
+        add
         zeros
         namespace
 
@@ -87,12 +87,12 @@ from __future__ import annotations
 import importlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
+from functools import partial, reduce
 from typing import Self
 
 from discopy import (
-    comarkov, feedback, lens, markov, messages, monoidal, para, python,
-    testable)
+    feedback, lens, messages, monoidal, para, python, testable)
+from discopy.feedback import comarkov, markov
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
 from discopy.cat import factory
@@ -132,7 +132,7 @@ class Dims(monoidal.Ty):
     generator_factory = Dim
     box_factory = None
     """ No generator of one colour is named, so there is no canonical
-    instance of a law, see :meth:`discopy.testable.Axiom.canonical`. """
+    instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
     def __init__(self, *inside: int | Dim, **kwargs):
         inside = kwargs.pop('inside', inside)
@@ -196,7 +196,7 @@ class Dims(monoidal.Ty):
 
     __str__ = __repr__
 
-    delay, head, tail = Dim.delay, Dim.head, Dim.tail
+    delay = Dim.delay
 
     def check(self, *tensors) -> None:
         """
@@ -279,7 +279,7 @@ class Network(markov.Diagram, comarkov.Diagram):
         the functor sending every leg to ``tensor`` and every box to its
         :meth:`Box.forward`, with the copy, discard and swap of
         :class:`python.Function`. The function is what ``jax.jit`` compiles
-        and :class:`discopy.neural.torch.Module` runs.
+        and :class:`~discopy.neural.torch.Module` runs.
 
         Parameters:
             tensor : The type of the tensors on the legs, e.g. ``jax.Array``
@@ -344,9 +344,15 @@ class Network(markov.Diagram, comarkov.Diagram):
         return Unroll(rounds)(self)
 
     def assert_isfeedforward(self) -> None:
-        """ Raise ``NotImplementedError`` on a trace or a dagger: neither
-        compiles to a function on tensors. """
-        if any(isinstance(box, Trace) for box in self.boxes):
+        """ Raise ``NotImplementedError`` on a trace, a wait or a dagger: none
+        compiles to a function on tensors.
+
+        >>> Network.wait(Dims(2)).to_function()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: Wait(...) has a trace, ...
+        """
+        if any(isinstance(box, (Trace, Wait)) for box in self.boxes):
             raise NotImplementedError(
                 f"{self} has a trace, only feedforward networks compile.")
         for box in self.boxes:
@@ -681,6 +687,9 @@ class Unroll(Functor):
         super().__init__(ob_map=lambda leg: leg, ar_map=lambda box: box)
 
     def __call__(self, other):
+        if isinstance(other, Wait):
+            wait = Network.swap(other.arg, other.arg).trace(mem=other.arg)
+            return self(wait.dagger() if other.is_dagger else wait)
         if not isinstance(other, Trace):
             return super().__call__(other)
         mem, x, y, body = other.mem, other.dom, other.cod, self(other.arg)
@@ -701,7 +710,7 @@ class Lens(lens.Symmetric, MarkovCategory):
     network and returns its outputs then the tape, i.e. its residual,
     ``backward`` takes the tape and the gradients of the outputs to the
     gradients of the inputs. They form a Markov category as those of
-    :class:`discopy.lens.Comarkov` do, with the sum of the gradients as
+    :class:`~discopy.lens.Comarkov` do, with the sum of the gradients as
     merge and zero as its unit.
 
     Parameters:
@@ -730,9 +739,9 @@ class Lens(lens.Symmetric, MarkovCategory):
     Note
     ----
     The tape of a composition is the tensor of the tapes, see
-    :meth:`discopy.lens.Symmetric.then`, so that the backward pass of a
+    :meth:`~discopy.lens.Symmetric.then`, so that the backward pass of a
     network runs each layer forward once, where the ``put`` of a
-    :class:`discopy.lens.Markov` runs the ``get`` of what comes first again,
+    :class:`~discopy.lens.Markov` runs the ``get`` of what comes first again,
     once per layer after it.
     """
     category = python.Function
@@ -752,19 +761,30 @@ class Lens(lens.Symmetric, MarkovCategory):
     def copy(cls, x: lens.Ty, n: int = 2) -> Lens:
         """
         The copy of a pair ``n`` times: ``forward`` copies the tensors onto
-        the tape too, ``backward`` sums the ``n`` gradients of each, zero
-        when there is none.
+        the tape too, ``backward`` sums the ``n`` gradients of each with
+        :func:`add`, zero when there is none: over booleans that is the sum
+        of :math:`\\mathbb{Z}_2`, i.e. XOR.
 
         Parameters:
             x : The pair of types to copy.
             n : The number of copies.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> bits = Lens.ob((np.ndarray, ), (np.ndarray, ))
+        >>> one = np.array([True, False])
+        >>> Lens.copy(bits, 3).put(one, one, one, ~one)
+        array([False,  True])
+        >>> Lens.discard(bits).put(one)
+        array([False, False])
         """
         width = len(x.positive)
 
         def backward(*tensors):
             inputs, gradients = tensors[:width], tensors[width:]
             return untuplify(tuple(
-                sum(gradients[i::width], 0 * tensor)
+                reduce(add, gradients[i::width], add(tensor, tensor, -1))
                 for i, tensor in enumerate(inputs)))
 
         return cls(x, x ** n, cls.category.copy(x.positive, n + 1),
@@ -777,7 +797,10 @@ class Lens(lens.Symmetric, MarkovCategory):
         Gradient descent at a learning ``rate``, the lens into a pair ``x``
         of weights and gradients from the pair of the weights and their
         new values: ``get`` is the identity, ``put`` subtracts ``rate``
-        times its gradient from each weight :cite:p:`CruttwellEtAl22`.
+        times its gradient from each weight :cite:p:`CruttwellEtAl22`, by
+        :func:`add`. Over booleans, where minus is plus, a step at rate
+        ``True`` adds the gradient by XOR: that is reverse derivative ascent
+        :cite:p:`WilsonZanasi21`.
 
         Parameters:
             x : The pair of the types of the weights and of their gradients.
@@ -788,12 +811,17 @@ class Lens(lens.Symmetric, MarkovCategory):
         >>> x = Lens.ob((float, ), (float, ))
         >>> assert Lens.descent(x, rate=.5).get(3.) == 3.
         >>> assert Lens.descent(x, rate=.5).put(3., 2.) == 2.
+        >>> import numpy as np
+        >>> bits = Lens.ob((np.ndarray, ), (np.ndarray, ))
+        >>> Lens.descent(bits, rate=True).put(
+        ...     np.array([True, True]), np.array([True, False]))
+        array([False,  True])
         """
         weights = x.positive
 
         def put(*tensors):
             return untuplify(tuple(
-                weight - rate * gradient for weight, gradient in zip(
+                add(weight, rate * gradient, -1) for weight, gradient in zip(
                     tensors[:len(weights)], tensors[len(weights):])))
 
         return cls(cls.ob(weights, weights), x, cls.category.copy(weights),
@@ -1001,6 +1029,33 @@ def namespace(like):
     return importlib.import_module("numpy")
 
 
+def add(tensor, other, sign: int = 1):
+    """
+    The sum of a ``tensor`` and ``sign`` times an ``other``, as gradients
+    are summed: over booleans it is the sum of :math:`\\mathbb{Z}_2`, i.e.
+    XOR, where minus is plus.
+
+    Parameters:
+        tensor : The tensor to add to.
+        other : The tensor to add, of the same type.
+        sign : One to add, minus one to subtract.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> add(np.array([1, 2]), np.array([3, 3]), -1)
+    array([-2, -1])
+    >>> add(np.array([True, True]), np.array([True, False]), -1)
+    array([False,  True])
+    >>> add(True, True * True, -1), add(True, 2 * True, -1)
+    (False, True)
+    """
+    if str(getattr(tensor, "dtype", type(tensor).__name__)) in (
+            "bool", "torch.bool"):
+        return tensor ^ (other % 2 != 0)
+    return tensor + other if sign == 1 else tensor - other
+
+
 def autodiff(module, inputs: tuple, gradients: tuple) -> tuple:
     """
     The vector-Jacobian product of a ``module`` at its ``inputs``, applied
@@ -1024,8 +1079,7 @@ def autodiff(module, inputs: tuple, gradients: tuple) -> tuple:
 Id = Network.id
 Equation = markov.Equation
 
-Feedback, Trace, FollowedBy, Head, Tail = feedback.structural_boxes(
-    Network, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Network, Box)
 Network.box_factory = Box
 Network.functor_factory = Functor
 Network.copy_factory, Network.merge_factory = Copy, Merge

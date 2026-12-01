@@ -82,12 +82,13 @@ edge to node: {tying(nodes, edges).max() + 1} weights
 ## Architectures are parametric maps
 
 In the 2-category $\mathbf{Para}$, a map $A \to B$ is a pair of a parameter object $P$ and a map $P \times A \to B$, drawn with $P$ as one more wire.
-[`discopy.para`](../../_api/discopy.para.html) implements it over any symmetric category, here the free Markov category of [`discopy.markov`](../../_api/discopy.markov.html).
+[`discopy.para`](../../_api/discopy.para.html) implements it over any symmetric category, here the free Markov category with feedback of [`discopy.feedback.markov`](../../_api/discopy.feedback.markov.html).
 Composition puts the parameters side by side (Figure 4):
 
 ```python {.marimo}
-from discopy import markov, para
-from discopy.markov import Box, Diagram, Ty
+from discopy import para
+from discopy.feedback import markov
+from discopy.feedback.markov import Box, Diagram, Ty
 from discopy.monoidal import Equation
 
 Para = para.Markov[Diagram]
@@ -201,7 +202,8 @@ recurrent
 Its semantics are [monoidal streams](../../_api/discopy.stream.html), the final coalgebra: a functor sends it to a stream of boxes, one per time step, and unrolling the stream gives the first steps as a finite diagram (Figure 13):
 
 ```python {.marimo}
-from discopy import stream, symmetric
+from discopy import stream
+from discopy.feedback import symmetric
 
 sequences = {x: stream.Ty.sequence(str(x)) for x in (I, O, S)}
 to_stream = markov.Functor(
@@ -228,29 +230,33 @@ in_time(unrolled).reparam(Diagram.copy(P, 4)).inside.simplify()
 ```
 
 That ties the weights of a finite prefix, chosen after unrolling.
-To tie them across every time step, the parameter becomes a constant stream: read once at time zero, then followed by its own copy, i.e. [`FollowedBy`](../../_api/discopy.feedback.FollowedBy.html) from `P.head @ P.delay()` to `P` and a `copy` fed back.
+To tie them across every time step, the parameter becomes a constant stream: read once at time zero, then followed by its own copy.
+A wire with a head and a tail is a [dataflow](../../_api/discopy.dataflow.html) wire, so the cell is drawn in `dataflow.markov`, with [`FollowedBy`](../../_api/discopy.dataflow.markov.FollowedBy.html) from `P.head @ P.delay()` to `P` and a `copy` fed back.
 The cell reads it at every step like any other input:
 
 ```python {.marimo}
-from discopy.markov import FollowedBy
+from discopy.dataflow import markov as dataflow
 
-always = (FollowedBy(P) >> Diagram.copy(P)).feedback(
-    dom=P.head, cod=P, mem=P)
-weighted = Box("mealy", I @ P @ S.delay(), O @ S)
-tied_in_time = I @ always >> weighted.feedback(dom=I @ P, cod=O, mem=S)
+In, Out, State, Param = map(dataflow.Ty, "IOSP")
+always = (dataflow.FollowedBy(Param) >> dataflow.Diagram.copy(Param)).feedback(
+    dom=Param.head, cod=Param, mem=Param)
+weighted = dataflow.Box("mealy", In @ Param @ State.delay(), Out @ State)
+tied_in_time = In @ always >> weighted.feedback(
+    dom=In @ Param, cod=Out, mem=State)
 tied_in_time
 ```
 
 Over streams, `P` is a constant stream of types, and unrolling gives a network with one parameter, copied to every step:
 
 ```python {.marimo}
-P_always = stream.Ty(symmetric.Ty("P"))
-to_streams = markov.Functor(
-    ob_map=sequences | {P: P_always},
-    ar_map={weighted: stream.Stream[Diagram].sequence(
-        "mealy", sequences[I] @ P_always @ sequences[S].delay(),
-        sequences[O] @ sequences[S])},
-    cod=stream.Stream[Diagram])
+Streams = stream.Stream[Diagram]
+I_s, O_s, S_s = (Streams.ob.sequence(str(x)) for x in (I, O, S))
+P_always = Streams.ob(Ty("P"))
+to_streams = dataflow.Functor(
+    ob_map={In: I_s, Out: O_s, State: S_s, Param: P_always},
+    ar_map={weighted: Streams.sequence(
+        "mealy", I_s @ P_always @ S_s.delay(), O_s @ S_s)},
+    cod=Streams)
 everywhere = to_streams(tied_in_time).unroll(2).now
 assert [str(x) for x in everywhere.dom] == ["I0", "P", "I1", "I2"]
 everywhere.foliation()
@@ -279,9 +285,30 @@ moore = (I @ Diagram.copy(S.delay()) >> I @ output @ S.delay()
 Equation(unfold, moore, symbol=",")
 ```
 
+## Equivariant layers are boxes
+
+The weight tying above is computed by hand, as a dense matrix.
+For the symmetric group acting on every axis of a tensor at once, [`neural.geometric.equivariant`](../../_api/discopy.neural.geometric.equivariant.html) is the layer as a box, with one weight per set partition of the $k + l$ axes and no matrix: each partition is a diagonal of the input, a sum over the blocks with no output, a weight and a copy over the blocks with no input.
+Two layers from a graph to a graph and then to a number, the network of Maron et al. (arXiv:1812.09902), have $B_4 = 15$ and $B_2 = 2$ weights per pair of channels, and the network does not see the order of the nodes:
+
+```python {.marimo}
+import torch
+
+from discopy.neural.geometric import equivariant
+from discopy.neural.torch import Module
+
+graph_layer = equivariant("edges", 2, 2, 1, 4)
+readout = equivariant("readout", 2, 0, 4, 1, mean=True)
+graph_net = Module(graph_layer >> readout).double()
+adjacency = (torch.rand(1, 6, 6, 1) < .5).double()
+relabel = torch.randperm(6)
+assert torch.allclose(graph_net(adjacency[:, relabel][:, :, relabel]),
+                      graph_net(adjacency))
+mo.vstack([graph_layer >> readout, mo.md(
+    f"weights: {len(graph_layer.module.weight)} and {len(readout.module.weight)}")])
+```
+
 ## What is missing
 
 Everything above runs on today's DisCoPy.
-Writing it hit one gap:
-
-* **Equivariant layers as boxes.** The weight tying above is computed by hand: a box whose module is the matrix tied on orbitals, or better factorised along the construction of the group, is slice 3 of [#121](https://github.com/rel-int/discopy-next/issues/121).
+Equivariant layers for a group other than the symmetric group on every axis, factorised along the construction of the group, are still tied by hand: slice 3 of [#121](https://github.com/rel-int/discopy-next/issues/121).

@@ -26,14 +26,16 @@ exit 1 on any FAIL. What the lines do not say:
   collected) is a SKIP.
   A change to `test/plugin.py`, `test/fixtures/` or a conftest only gets a collection check:
   run `--full` (~10 min locally, the whole suite under coverage, failures diffed with base).
-- `changelog` SKIPs when no bullet was added, even if other lines changed: add one if the
-  change is user-facing.
-  It names any of base's lines the branch removes, since a bad merge drops main's bullets.
+- `changelog` SKIPs when no `changelog.d/` fragment was added or changed: add one if the
+  change is user-facing, as CI's `changelog` workflow asks of any change to `discopy/`.
+  It fails on a misnamed fragment or a conflict marker.
 - SKIP is not PASS: say which gates skipped when you report.
 
-Cost: pylint takes ~5 min, serially, whenever `discopy/`, `.pylintrc`, `pyproject.toml` or
+pylint is left out by default, as CI runs it only on `main`; include it with `--only`, e.g.
+`--only pylint`. Cost: it takes ~5 min,
+serially, whenever `discopy/`, `.pylintrc`, `pyproject.toml` or
 `uv.lock` changed since its last run (results are cached under `~/.cache/next-checks/` by
-content). While iterating, use `--only flake8,ruff,ty,tests`; run everything once before pushing.
+content). While iterating, use `--only flake8,ruff,ty,tests`; run the default gates once before pushing.
 
 On FAIL the line names the first finding. For more, grep the log, never cat it:
 `grep -n -m 20 '^FAILED\|^ERROR' <dir>/tests.log`, or grep `<dir>/pylint-head.json` for a
