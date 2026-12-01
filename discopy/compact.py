@@ -91,7 +91,7 @@ from discopy.utils import export, deprecated_alias
 
 
 @factory
-class Ty(ribbon.Ty, traced.Ty):
+class Ty(ribbon.Ty, traced.Ty):  # ty: ignore[inconsistent-mro]
     """
     A compact type is a pivotal type and a symmetric closed feedback type,
     as a compact diagram is a pivotal diagram and a traced one.
