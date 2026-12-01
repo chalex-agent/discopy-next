@@ -1751,8 +1751,9 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         of types ``x`` and ``y`` around pushes and pops of them and of boxes
         applied to them, on the default stack and on ``"a"``, each pop of
         what the stack holds, with a segment of them sometimes a choice of
-        copies of itself, with boxes of other names, or failure, and the
-        first variables sometimes bound by a :class:`Kappa` instead.
+        copies of itself, with boxes of other names, or itself then failure,
+        which keeps its type, and the first variables sometimes bound by a
+        :class:`Kappa` instead.
         """
         # pylint: disable=unused-argument  # the matrix passes its params
         from hypothesis import strategies as st
@@ -1804,11 +1805,12 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
             start = draw(st.integers(0, len(steps)))
             end = draw(st.integers(start, len(steps)))
             copies = draw(st.sampled_from([1, 1, 0, 2, 3]))
-            choice = cls.zero() if not copies else cls.id().then(*(
-                render(step, "f") for step in steps[start:end]))\
-                if copies == 1 else Choice(tuple(cls.id().then(*(
-                    render(step, prefix) for step in steps[start:end]))
-                    for prefix in "fgh"[:copies]))
+            segment = [render(step, "f") for step in steps[start:end]]
+            choice = cls.id().then(*segment, cls.zero()) if not copies\
+                else cls.id().then(*segment) if copies == 1 else Choice(
+                    tuple(cls.id().then(*(
+                        render(step, prefix) for step in steps[start:end]))
+                        for prefix in "fgh"[:copies]))
             body = [*(render(step, "f") for step in steps[:start]), choice,
                     *(render(step, "f") for step in steps[end:])]
             body, k = cls.id().then(*body), draw(st.integers(0, 1)) and draw(
