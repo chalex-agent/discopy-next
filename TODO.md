@@ -15,4 +15,4 @@
 - [x] Matrix and Tensor enrolled as CMonCategory (not cat.Arrow); oplus written | on Matrix and Dims; hopf direct_sum renamed oplus; CQ.__add__ removed
 - [x] python.reindex: the plumbing of python.additive and python.multiplicative as reindexings, no behaviour change
 - [x] discopy.polynomial.Polynomial I: monomials, + * compose derivative, constructors, terms, untied Algebra
-- [WIP] @T-8b7f6b9f-2026-12-01 16:46 ABC.lean regenerated, changelog fragments, next-checks
+- [x] ABC.lean regenerated, changelog fragments, next-checks
