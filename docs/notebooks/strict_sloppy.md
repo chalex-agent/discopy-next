@@ -49,8 +49,8 @@ maps agree. The basis copy is not a coproduct of either Fock space; the
 paper brings it in as a choice, and so does this notebook.
 
 Each reading is first a term of `discopy.lambek.modality`, the Lambek
-calculus `!L*` of the paper: its words have the types of §3.3, a type
-called on a function, `N.bang()(lambda x: ...)`, binds `x`, and a variable
+calculus `!L*` of the paper: its words have the types of §3.3, a statement
+`let(e, lambda x: ...)` binds `x` to the output of `e`, and a variable
 of banged type `!A` used twice is copied by a `Contraction` and read by a
 `Dereliction`. A monoidal functor then sends the term to an optyx diagram
 of photons, made of the boxes of `discopy.optyx.core.zw`: `Create`, `W` and
@@ -71,6 +71,7 @@ from discopy.closed.monoidal import Exp
 from discopy.lambek.modality import (
     Ty, Box, Eval, Contraction, Dereliction, Exchange)
 from discopy import monoidal
+from discopy.monoidal import let
 from discopy.matrix import OptEinsum
 from discopy.optyx.core.diagram import Diagram, Mode
 from discopy.optyx.core.zw import W, ZBox, Create, Select, Endo
@@ -392,8 +393,8 @@ k-extension the paper finds
 `sleeps(ε(John)) ⊗ snores(He(k)) + sleeps(ε(k)) ⊗ snores(He(John))`.
 
 ```python {.marimo}
-anaphora = N.bang()(lambda john: stop(
-    ba(der(john), sleeps()), ba(ba(john, He()), snores())))(John())
+anaphora = let(John(), lambda john: stop(
+    ba(der(john), sleeps()), ba(ba(john, He()), snores())))
 anaphora.eval().draw(figsize=(6, 6))
 ```
 
@@ -417,9 +418,8 @@ With k-extension the paper finds
 `pg = plays(guitar)`.
 
 ```python {.marimo}
-ellipsis = VP.bang()(lambda vp: stop(
-    ba(John(), der(vp)), ba(Mary(), ba(vp, does_too()))))(
-    fa(der(plays()), guitar()))
+ellipsis = let(fa(der(plays()), guitar()), lambda vp: stop(
+    ba(John(), der(vp)), ba(Mary(), ba(vp, does_too()))))
 ellipsis.eval().draw(figsize=(6, 6))
 ```
 
@@ -453,9 +453,9 @@ John's code* is used twice, once for *John* and once for *does too* and
 *Bill*.
 
 ```python {.marimo}
-strict = N.bang()(lambda john: VP.bang()(lambda vp: stop(
-    ba(john, der(vp)), ba(Bill(), ba(vp, does_too()))))(
-    fa(der(likes()), ba(john, der(fa(his(), code()))))))(John())
+strict = let(John(), lambda john: let(
+    fa(der(likes()), ba(john, der(fa(his(), code())))), lambda vp: stop(
+        ba(john, der(vp)), ba(Bill(), ba(vp, does_too())))))
 mo.md(f"`{strict}`")
 ```
 
@@ -470,11 +470,10 @@ first uses them; it is planar, and the copies are brought where they are
 read by exchanges.
 
 ```python {.marimo}
-sloppy = (N.bang() @ likes.cod @ H.bang() @ N.bang())(
-    lambda john, verb, h, bill: stop(
+sloppy = let(John(), lambda john: let(likes(), lambda verb: let(
+    fa(his(), code()), lambda h: let(Bill(), lambda bill: stop(
         ba(john, der(fa(der(verb), ba(john, der(h))))),
-        ba(bill, ba(fa(der(verb), ba(bill, der(h))), does_too()))))(
-    John(), likes(), fa(his(), code()), Bill())
+        ba(bill, ba(fa(der(verb), ba(bill, der(h))), does_too())))))))
 mo.md(f"`{sloppy}`")
 ```
 
