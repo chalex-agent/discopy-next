@@ -97,7 +97,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import pivotal, balanced, feedback, messages
+from discopy import pivotal, balanced, braided, feedback, messages
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory
@@ -136,6 +136,19 @@ class Nat(pivotal.Nat, feedback.balanced.Nat, Ty):
 Ty.nat_factory = Nat
 
 
+class Layer(pivotal.Layer):
+    """
+    A ribbon layer is a pivotal layer whose plumbing is a :class:`Tangle`
+    when it is not the identity.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> tangle = Tangle(Braid(x, y))
+    >>> assert Layer(tangle, x) == Layer(Tangle(Braid(x, y) @ x))
+    """
+
+
 @factory
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
@@ -155,6 +168,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     cup_factory: ClassVar[type["Cup"]]
     cap_factory: ClassVar[type["Cap"]]
     twist_factory: ClassVar[type["Twist"]]
+    tangle_factory: ClassVar[type["Tangle"]]
+    layer_factory = Layer
     sum_factory: ClassVar[type["Sum"]]
     dual_rail_factory: ClassVar[type["DualRail"]]
 
@@ -415,19 +430,6 @@ class Twist(traced.Twist, Box):
         return type(self)(self.dom.r, self.is_dagger)
 
 
-class Layer(pivotal.Layer):
-    """
-    A ribbon layer is a pivotal layer whose plumbing is a :class:`Tangle`
-    when it is not the identity.
-
-    Example
-    -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> tangle = Tangle(Braid(x, y))
-    >>> assert Layer(tangle, x) == Layer(Tangle(Braid(x, y) @ x))
-    """
-
-
 class Tangle(Box):
     """
     A framed oriented tangle, i.e. a morphism of the free ribbon category on
@@ -484,7 +486,7 @@ class Tangle(Box):
         super().__init__(name, dom, cod, draw_as_wires=True)
 
     @staticmethod
-    def letters(diagram: Diagram) -> list:
+    def letters(diagram: braided.Diagram) -> list:
         """
         The generators of a diagram with their offsets, one after the other,
         those of a tangle, a braid word or a matching unfolded.
@@ -750,7 +752,7 @@ Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail
-Diagram.layer_factory, Diagram.tangle_factory = Layer, Tangle
+Diagram.tangle_factory = Tangle
 Diagram.plumbing_factory = classproperty(lambda cls: cls.tangle_factory)
 Layer.plumbing = (Ty, Tangle)
 

@@ -1,3 +1,5 @@
+import pytest
+
 from discopy.ribbon import *
 
 
@@ -185,6 +187,7 @@ def test_structural_boxes():
     assert_structural_boxes(Diagram)
 
 
+@pytest.mark.slow
 def test_Tangle_against_the_toric_code():
     import random
     import numpy as np
