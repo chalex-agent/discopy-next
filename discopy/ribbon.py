@@ -440,14 +440,18 @@ class Tangle(Box):
     * a crossing or a twist followed by its inverse is removed,
     * a cap followed by a cup that yanks it straight, a snake, is removed,
     * a generator below one that ends to the left of it is slid up past it,
-      unless both are crossings,
+      unless both are crossings, and a cap only when it is strictly to the
+      left, so that two loops one above the other do not swap forever,
     * a run of crossings is the word of its :class:`BraidWord`, i.e. of its
       Garside normal form.
 
-    Two tangles in the same form are equal, so ``==`` is sound: ``True``
-    means equal. It is not complete: ``False`` does not prove them
-    different, e.g. a twist slid through a crossing is not seen to be
-    equal to itself, nor a Reidemeister move 1 with a twist undone.
+    The rewrites stop at a word they leave as it is or, should they
+    cycle, at the least word of the cycle by its ``repr``, all of whose
+    words are the same tangle. Two tangles in the same form are equal,
+    so ``==`` is sound: ``True`` means equal. It is not complete:
+    ``False`` does not prove them different, e.g. a twist slid through a
+    crossing is not seen to be equal to itself, nor a Reidemeister move 1
+    with a twist undone.
 
     A :class:`Layer` stores a tangle as plumbing, and the identity tangle
     is the identity diagram. :class:`Braid`, :class:`Cup`, :class:`Cap`
@@ -520,12 +524,11 @@ class Tangle(Box):
         >>> assert Tangle.normal_form(Braid(x, x) >> Braid(x, x)[::-1])\\
         ...     == Id(x @ x)
         """
-        letters, dom = cls.letters(diagram), diagram.dom
-        for _ in range(10 * len(letters) ** 2 + 10):
-            step = cls.rewrite(letters, dom)
-            if step == letters:
-                break
-            letters = step
+        letters, dom, seen = cls.letters(diagram), diagram.dom, []
+        while letters not in seen:
+            seen.append(letters)
+            letters = cls.rewrite(letters, dom)
+        letters = min(seen[seen.index(letters):], key=repr)
         result = diagram.id(dom)
         for box, offset in letters:
             cod = result.cod
@@ -540,7 +543,7 @@ class Tangle(Box):
                     or isinstance(f, Cap) and isinstance(g, Cup)\
                     and j in (i - 1, i + 1):
                 return letters[:k] + letters[k + 2:]
-            if j + len(g.dom) <= i and not (
+            if j + len(g.dom) <= i and (g.dom or j < i) and not (
                     isinstance(f, Braid) and isinstance(g, Braid)):
                 moved = (f, i - len(g.dom) + len(g.cod))
                 return letters[:k] + [(g, j), moved] + letters[k + 2:]
