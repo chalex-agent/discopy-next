@@ -33,7 +33,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
 
 .. autodata:: Position
 .. autodata:: String
@@ -355,7 +355,7 @@ class Ty(closed.markov.Ty):
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[type["Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
 
     @classmethod
     def from_categorial(cls, old: categorial.Ty) -> Ty:
@@ -716,11 +716,16 @@ class Application(TermBase, closed.markov.Application):
     "The application of an abstract term to another."
 
 
-class Abstraction(TermBase, closed.markov.Abstraction):
-    "The abstraction of a variable in an abstract term."
+class Lambda(TermBase, closed.markov.Lambda):
+    """
+    The abstraction of a variable in an abstract term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (X >> Y)("f")(x)), Lambda)
+    """
 
 
-type Term = Constant | Variable | Application | Abstraction
+type Term = Constant | Variable | Application | Lambda
 
 Id = Diagram.id
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
@@ -737,7 +742,7 @@ Ty.under_factory = Ty.over_factory = staticmethod(Exp)
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):

@@ -8,7 +8,7 @@ from random import Random
 from pytest import raises
 
 from discopy.lambek.abstract import proofnet
-from discopy.lambek.abstract import Ty, Variable, Abstraction
+from discopy.lambek.abstract import Ty, Variable, Lambda
 from discopy.lambek.abstract.proofnet import *
 from discopy.utils import AxiomError
 
@@ -47,11 +47,11 @@ def test_round_trip():
     for term, normal in [
             (loves(Bob)(Alice), loves(Bob)(Alice)),
             (every(unicorn)(sleeps),
-             every(unicorn)(Abstraction(x, sleeps(x)))),
-            (Abstraction(Variable("y", np), sleeps(Variable("y", np)))(
+             every(unicorn)(Lambda(x, sleeps(x)))),
+            (Lambda(Variable("y", np), sleeps(Variable("y", np)))(
                 np("John")), sleeps(np("John"))),
             (a(lambda y: y),
-             Abstraction(Variable("x1", a), Variable("x1", a)))]:
+             Lambda(Variable("x1", a), Variable("x1", a)))]:
         net = ProofNet.from_term(term)
         assert net.to_term() == normal and ProofNet.from_term(normal) == net
 
@@ -121,7 +121,7 @@ def test_switchings():
                  [(1, 2), (3, 0)]).to_term()
     x = Variable("x1", a)
     assert ProofNet(identity, [(0, 2), (3, 1)]).to_term()\
-        == Abstraction(x, f(x))
+        == Lambda(x, f(x))
 
 
 def test_count():

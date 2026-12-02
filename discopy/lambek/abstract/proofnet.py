@@ -129,7 +129,7 @@ import numpy as np
 from discopy import closed
 from discopy.testable import Equation, Testable, axiom
 from discopy.lambek.abstract import (
-    Ty, Constant, Variable, Application, Abstraction, Term, TermBase)
+    Ty, Constant, Variable, Application, Lambda, Term, TermBase)
 from discopy.utils import AxiomError
 
 Port = tuple[Ty, bool]
@@ -563,7 +563,7 @@ class ProofNet(Testable):
         constants, edges, wires = [], [], itertools.count()
 
         def visit(term, scope):
-            if isinstance(term, Abstraction):
+            if isinstance(term, Lambda):
                 bound = [("wire", next(wires)) for _ in ports(term.var.cod)]
                 return bound + visit(term.body, scope | {term.var: bound})
             if isinstance(term, Application):
@@ -689,7 +689,7 @@ class ProofNet(Testable):
                     raise AxiomError(f"{variable} is not used in its scope.")
                 del heads[head]
             return reduce(
-                lambda body, variable: Abstraction(variable, body),
+                lambda body, variable: Lambda(variable, body),
                 reversed(variables), body)
 
         for word, offset in zip(self.sequent.words, self.sequent.offsets):

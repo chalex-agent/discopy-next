@@ -25,7 +25,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
     Compound
     Tuple
     Projection
@@ -129,7 +129,7 @@ class Ty(markov.Ty, closed.symmetric.Ty):
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[Callable[..., "Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
 
     def __mul__(self, other: Ty) -> Ty:
         return self.product(other)
@@ -655,7 +655,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         var = self.cod.variable_factory.fresh(
             "x", self.cod.exponent, *terms)
         body = reduce(lambda argument, func: func(argument), terms, var)
-        return self.cod.abstraction_factory(var, body)
+        return self.cod.lambda_factory(var, body)
 
     def weaken(self, functor: Functor, context=None) -> Diagram:
         """
@@ -768,7 +768,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         Note
         ----
         This method is inherited by :class:`Constant`, :class:`Variable`,
-        :class:`Application` and :class:`Abstraction`, i.e. every closed
+        :class:`Application` and :class:`Lambda`, i.e. every closed
         :class:`Term`.
 
         Example
@@ -892,7 +892,7 @@ X(lambda x: x)(x).
         return tree.to_term(len(self.freevars))
 
 
-type Term = Constant | Variable | Application | Abstraction\
+type Term = Constant | Variable | Application | Lambda\
     | Tuple | Projection | Let
 
 
@@ -977,18 +977,22 @@ class Application(TermBase, closed.monoidal.Application):
             self.argument.substitute(substitution))
 
 
-class Abstraction(TermBase, closed.monoidal.Abstraction):
+class Lambda(TermBase, closed.monoidal.Lambda):
     """
     The abstraction ``var.cod(lambda var: body)`` of a variable in a term,
     which need not occur in it or may occur several times.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> term = X(lambda x: Tuple(x, x))
+    >>> assert isinstance(term, Lambda) and term.cod == X >> X * X
     """
-    serialised_attrs = closed.monoidal.Abstraction.serialised_attrs
+    serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable
     body: Term
 
     def __init__(self, var: Variable, body: Term, left: bool = False):
         # pylint: disable=unused-argument  # a closed category is symmetric
-        closed.monoidal.Abstraction.__init__(self, var, body)
+        closed.monoidal.Lambda.__init__(self, var, body)
 
     def __check_dom__(self):
         self.freevars = [x for x in self.body.freevars if x != self.var]
@@ -1572,7 +1576,7 @@ class BohmTree:
             result = result(self[i].to_term(len(self.variables)))
         for var in reversed(self.variables[n:]):
             if not isinstance(var, Constant):
-                result = var.cod.abstraction_factory(var, result)
+                result = var.cod.lambda_factory(var, result)
         return result  # ty: ignore[invalid-return-type]
 
     def __repr__(self):
@@ -1616,7 +1620,7 @@ class Strategy:
         """
         scope: list[Variable | Constant] = list(variables)
         spine = []
-        while isinstance(term, (Application, Abstraction)):
+        while isinstance(term, (Application, Lambda)):
             if isinstance(term, Application):
                 spine.append(term.argument)
                 term = term.function
@@ -1704,7 +1708,7 @@ class RightmostFirst(LeftmostOutermost):
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
 Ty.product_factory = Product
 TermBase.strategy_factory = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)

@@ -66,7 +66,7 @@ def test_Term():
     f, a = (x >> y)("f"), x("a")
     assert type(f) is Constant is Word and f.cod == x >> y
     assert type(f(a)) is Application and f(a).cod == y
-    assert type(x(lambda v: f(v))) is Abstraction
+    assert type(x(lambda v: f(v))) is Lambda
     assert x(lambda v: f(v)).cod == x >> y and a(f, left=True) == f(a)
     assert eval(str(f(a)), dict(locals())) == f(a)
     scope = {"lambek": lambek, "cat": cat, "closed": closed}

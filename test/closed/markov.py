@@ -188,7 +188,7 @@ def test_substitution():
     assert s(f(x)) == f(z)
     assert s(Tuple(x, f(x))) == Tuple(z, f(z))
     assert s(Projection(Tuple(x, x), 0)) == Projection(Tuple(z, z), 0)
-    assert s(Abstraction(x, f(x))) == Abstraction(x, f(x))
+    assert s(Lambda(x, f(x))) == Lambda(x, f(x))
     assert s(let(f(x), lambda y: y)) == let(f(z), lambda y: y)
 
 
@@ -200,17 +200,17 @@ def test_substitution_capture():
     assert Substitution({x: z})(t) == let(g(z), lambda y: Tuple(y, z))
     y_ = Variable("y_", X)
     assert Substitution({x: y})(t) == let(g(z), lambda y_: Tuple(y_, y))
-    assert Substitution({x: y})(Abstraction(y, Tuple(y, x)))\
-        == Abstraction(y_, Tuple(y_, y))
-    captured = Substitution({x: y})(Abstraction(y, g(x)))
-    assert captured.alpha_eq(Abstraction(z, g(y)))
-    assert not captured.alpha_eq(Abstraction(y, g(y)))
+    assert Substitution({x: y})(Lambda(y, Tuple(y, x)))\
+        == Lambda(y_, Tuple(y_, y))
+    captured = Substitution({x: y})(Lambda(y, g(x)))
+    assert captured.alpha_eq(Lambda(z, g(y)))
+    assert not captured.alpha_eq(Lambda(y, g(y)))
 
 
 def test_substitution_bind_ignores_unused_replacements():
     X = Ty("X")
     x, y, z = (Variable(name, X) for name in "xyz")
-    term = Abstraction(y, x)
+    term = Lambda(y, x)
     assert Substitution({z: y})(term) == term
 
 
@@ -363,7 +363,7 @@ def test_normal_form_idempotent():
     body = y
     for _ in range(8):
         body = x(body)
-    assert result == Abstraction(x, Abstraction(y, body))
+    assert result == Lambda(x, Lambda(y, body))
 
 
 def test_reduce_budget():
@@ -494,7 +494,7 @@ def test_substitution_under_binder():
     z, y_ = Variable("z", X), Variable("y_", X)
     term = X(lambda y: f(y))
     assert Substitution({f: h(y)(z)})(term)\
-        == Abstraction(y_, h(y)(z)(y_))
+        == Lambda(y_, h(y)(z)(y_))
 
 
 def test_Application_without_freevars():
@@ -612,14 +612,14 @@ def test_discard():
 
 def test_abstraction_eval_context():
     """
-    Both branches of `Abstraction.eval` curry on the right, so an
+    Both branches of `Lambda.eval` curry on the right, so an
     abstraction applied to an argument sharing a free variable evaluates
     to a diagram with the type of the term (regression test for #562).
     """
     X, Y = Ty("X"), Ty("Y")
     x, f = Variable('x', X), Variable('f', X >> Y)
     g = Constant('g', X >> (X >> Y))
-    t = Abstraction(x, Abstraction(f, f(x))(g(x)))
+    t = Lambda(x, Lambda(f, f(x))(g(x)))
     assert t.eval().dom == t.dom and t.eval().cod == t.cod
 
     from discopy.python import Function
@@ -633,8 +633,8 @@ def test_abstraction_eval_left():
     """ A left abstraction evaluates as its right counterpart WLOG. """
     X, Y = Ty("X"), Ty("Y")
     x, f = Variable('x', X), Variable('f', X >> Y)
-    assert Abstraction(x, f(x), left=True).eval()\
-        == Abstraction(x, f(x)).eval()
+    assert Lambda(x, f(x), left=True).eval()\
+        == Lambda(x, f(x)).eval()
 
 
 def test_draw_copy_and_swap():
@@ -771,8 +771,8 @@ def test_Substitution():
     assert sub(f) == f
     assert sub(v) == a and sub(w) == w
     assert sub(f(v)) == f(a)
-    assert sub(Abstraction(v, f(v))) == Abstraction(v, f(v))
-    assert sub(Abstraction(w, f(v))) == Abstraction(w, f(a))
+    assert sub(Lambda(v, f(v))) == Lambda(v, f(v))
+    assert sub(Lambda(w, f(v))) == Lambda(w, f(a))
     with raises(TypeError):
         Substitution({a: v})
     with raises(ValueError):
@@ -796,7 +796,7 @@ def test_eval_with_context_and_composite_binders():
     g, h = (Y >> X)("g"), (Y >> (X >> Z))("h")
 
     for left in [False, True]:
-        abstraction = Abstraction(x, h(y)(x), left=left)
+        abstraction = Lambda(x, h(y)(x), left=left)
         argument = g(y)
         application = argument(abstraction, left=True)\
             if left else abstraction(argument)
@@ -806,8 +806,8 @@ def test_eval_with_context_and_composite_binders():
 
     XY, var = X @ Y, Variable("var", X @ Y)
     for term in [
-            Abstraction(var, (XY >> Z)("f")(var)),
-            Abstraction(var, Z("z"))]:
+            Lambda(var, (XY >> Z)("f")(var)),
+            Lambda(var, Z("z"))]:
         assert (term.eval().dom, term.eval().cod) == (term.dom, term.cod)
 
     nested = X(lambda x: (X >> Z)(lambda f: f(x)))

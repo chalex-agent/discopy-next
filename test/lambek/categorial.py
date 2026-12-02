@@ -115,7 +115,7 @@ def test_terms_simplify_and_eval():
     f_right = Constant("f", X >> Y)
     g_right = Constant("g", Y >> Z)
     var = Variable("x", X)
-    abstraction = Abstraction(var, f_left(var))
+    abstraction = Lambda(var, f_left(var))
 
     assert x.simplify() is x
     assert var.simplify() is var
@@ -126,7 +126,7 @@ def test_terms_simplify_and_eval():
     for term in [FTR(Y, x), BTR(Y, x)]:
         assert term.freevars == []
         assert str(term) == f"{type(term).__name__}({Y}, {x})"
-        assert isinstance(term.simplify(), Abstraction)
+        assert isinstance(term.simplify(), Lambda)
         assert term.eval() == term.simplify().eval()
     assert FTR(Y, x).cod == Y << (X >> Y)
     assert BTR(Y, x).cod == (Y << X) >> Y
@@ -135,8 +135,8 @@ def test_terms_simplify_and_eval():
     assert fc.freevars == []
     assert str(fc) == f"FC({g_left}, {f_left})"
     x_var = Variable("x", X)
-    assert fc.simplify() == Abstraction(x_var, g_left(f_left(x_var)))
-    assert bc.simplify() == Abstraction(
+    assert fc.simplify() == Lambda(x_var, g_left(f_left(x_var)))
+    assert bc.simplify() == Lambda(
         x_var, x_var(f_right, left=True)(g_right, left=True), left=True)
     assert fc.eval() == fc.simplify().eval()
     assert bc.eval() == bc.simplify().eval()
@@ -150,7 +150,7 @@ def test_term_to_tree():
     x, var = Constant("x", X), Variable("v", X)
     f_left, g_left = Constant("f", Y << X), Constant("g", Z << Y)
     f_right, g_right = Constant("f", X >> Y), Constant("g", Y >> Z)
-    for term in (x, var, Abstraction(var, f_left(var)), FA(f_left, x),
+    for term in (x, var, Lambda(var, f_left(var)), FA(f_left, x),
                  BA(x, f_right), FTR(Y, x), BTR(Y, x), FC(g_left, f_left),
                  BC(f_right, g_right), FX(g_left, f_right),
                  BX(f_left, g_right)):
@@ -342,10 +342,10 @@ def test_alpha_eq():
     X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
     f, g = Constant("f", Y << X), Constant("g", X << Z)
     x, w = Variable("x", X), Variable("w", X)
-    assert FC(Abstraction(x, f(x)), g).alpha_eq(FC(Abstraction(w, f(w)), g))
-    assert not FC(Abstraction(x, f(x)), g).alpha_eq(FTR(Y, Abstraction(x, f(x))))
-    assert FTR(Y, Abstraction(x, f(x))).alpha_eq(FTR(Y, Abstraction(w, f(w))))
-    assert not FTR(Y, Abstraction(x, f(x))).alpha_eq(FTR(Z, Abstraction(x, f(x))))
+    assert FC(Lambda(x, f(x)), g).alpha_eq(FC(Lambda(w, f(w)), g))
+    assert not FC(Lambda(x, f(x)), g).alpha_eq(FTR(Y, Lambda(x, f(x))))
+    assert FTR(Y, Lambda(x, f(x))).alpha_eq(FTR(Y, Lambda(w, f(w))))
+    assert not FTR(Y, Lambda(x, f(x))).alpha_eq(FTR(Z, Lambda(x, f(x))))
 
 
 
