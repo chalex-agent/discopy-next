@@ -8,7 +8,7 @@ the same order, and a module below the closed ones has a `Nat` built the
 same way, found as `Ty.nat_factory`, so that `Diagram.permutation` with no
 types is also defined on `compact` and `frobenius` diagrams. A type of
 another level with the same wires is read as one of the level it meets, see
-`monoidal.Ty.cast_ty`: at the boundary of a box, of a diagram, of a
+`monoidal.Ty.cast`: at the boundary of a box, of a diagram, of a
 `Hypergraph` or of a `CMap`, in a layer, as the image of a functor, and in a
 tensor of types, which is of the higher of the two levels, `utils.highest`.
 A tree or a pickle written with the shared types loads with those of its

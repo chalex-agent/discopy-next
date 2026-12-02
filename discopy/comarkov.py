@@ -79,8 +79,8 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, assert_isatomic, assert_iscomposable, factory_key,
-    factory_name, from_tree)
+    BinaryBoxConstructor, AxiomError, assert_isatomic, assert_iscomposable,
+    factory_key, factory_name, from_tree)
 
 
 @factory
@@ -445,7 +445,7 @@ class Permutation(symmetric.Permutation, Box):
 Cofunction.register(Permutation)
 
 
-class Swap(Permutation, symmetric.Swap, Box):
+class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
     """
     Symmetric swap in a comarkov diagram.
 

@@ -34,6 +34,12 @@ STREAM_WAIT = (
 STREAM_SLIDING = (
     "A morphism slides along the feedback of streams only up to extensional "
     "equivalence, see discopy.feedback.")
+STREAM_HEAD = (
+    "A stream whose first step {} writes the memory {} has no head: "
+    "{} cannot discard it.")
+STREAM_HEAD_MEMORY = (
+    "A stream whose first step {} reads the memory {} has no head: no step "
+    "before it writes that memory.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -228,8 +234,8 @@ CIRCUIT_WAIT = (
     "The wait on a circuit type is a frobenius.Feedback, not a circuit "
     "(next#801).")
 CIRCUIT_SPIDER = (
-    "A circuit has spiders on qubits with no phase alone, none on bits "
-    "(next#802).")
+    "The spiders of a circuit are gates, so their laws hold only once it is "
+    "evaluated (next#807), and a phased spider raises (next#802).")
 CIRCUIT_CUP = (
     "The cups, caps and traces of a circuit are gates, so the laws of duals "
     "and traces hold only once it is evaluated (next#807).")
@@ -253,8 +259,8 @@ OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
 CQ_CHANNEL = (
-    "A quantum channel neither pickles nor copies, and has no copy or merge "
-    "on a CQ type (next#814).")
+    "A quantum channel has no copy or merge on a CQ type (next#814, "
+    "next#831).")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")

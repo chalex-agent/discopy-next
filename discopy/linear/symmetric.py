@@ -57,6 +57,7 @@ swap of its codomain.
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import messages, symmetric
 from discopy.cat import factory
 from discopy.linear import monoidal as planar
@@ -157,7 +158,7 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric linear diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, Box):
+class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
     """ A swap in a symmetric linear diagram. """
 
 

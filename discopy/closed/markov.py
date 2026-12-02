@@ -95,7 +95,8 @@ from discopy.testable import Serialisable
 from discopy.cat import factory
 from discopy.drawing import Drawing
 from discopy.utils import (
-    AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
+    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_key,
+    factory_name, from_tree)
 
 
 class Wire(closed.symmetric.Wire):
@@ -502,7 +503,8 @@ class Permutation(markov.Permutation, closed.symmetric.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, closed.symmetric.Swap, Box):
+class Swap(Permutation, markov.Swap, closed.symmetric.Swap,
+           BinaryBoxConstructor, Box):
     "Symmetric swap in a closed diagram."
 
 

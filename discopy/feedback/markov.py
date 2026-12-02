@@ -43,6 +43,7 @@ See :mod:`~discopy.dataflow` for the head and the tail of streams.
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, feedback, hypergraph, markov, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
@@ -144,7 +145,8 @@ class Permutation(markov.Permutation, symmetric.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, markov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a Markov feedback diagram. """
 
 

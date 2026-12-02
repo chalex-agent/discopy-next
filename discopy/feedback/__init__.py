@@ -574,6 +574,15 @@ class Box(monoidal.Box, Diagram):
         cod (monoidal.Ty) : The codomain of the box, i.e. its output.
         time_step (int) : The number of times the box has been delayed, as
             :attr:`time_step` reads it, ``None`` for a structural box.
+
+    A boundary with a wire below the box's ``time_step`` is read as the
+    boundary of the box at time step zero, so it is delayed, as in
+    :meth:`from_args`, given by position, by keyword or as a string:
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f = Box('f', x, y, time_step=1)
+    >>> assert f == Box('f', x, y).delay() and f.reset() == Box('f', x, y)
+    >>> assert Box('f', dom=x, cod=y, time_step=1) == f
     """
     serialised_attrs = monoidal.Box.serialised_attrs + ("time_step", )
 
@@ -597,6 +606,16 @@ class Box(monoidal.Box, Diagram):
 
     def __init__(self, *args, time_step: int = 0, **params):
         self._time_step = time_step
+        if time_step:
+            def delayed(x):
+                x = self.cast_ob(x)
+                return x.delay(time_step) if any(
+                    getattr(wire, "time_step", time_step) < time_step
+                    for wire in x.inside) else x
+            args = tuple(
+                delayed(x) if i in (1, 2) else x for i, x in enumerate(args))
+            params = {key: delayed(x) if key in ("dom", "cod") else x
+                      for key, x in params.items()}
         super().__init__(*args, **params)
 
     @time_step.setter

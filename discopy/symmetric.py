@@ -131,8 +131,8 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, assert_iscomposable, assert_isinstance, classproperty,
-    factory_key, factory_name, from_tree)
+    AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
+    classproperty, factory_key, factory_name, from_tree)
 
 
 @factory
@@ -799,7 +799,7 @@ class Permutation(Box):
 Layer.plumbing = (monoidal.Ty, Permutation)
 
 
-class Swap(Permutation, balanced.Braid, Box):
+class Swap(Permutation, balanced.Braid, BinaryBoxConstructor, Box):
     """
     The permutation ``[1, 0]`` of two atomic types.
 

@@ -99,7 +99,8 @@ from discopy.cat import factory
 from discopy.monoidal import Dim
 from discopy.testable import axiom
 from discopy.utils import (
-    AxiomError, assert_isinstance, factory_name, tuplify, untuplify)
+    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_name, tuplify,
+    untuplify)
 
 
 @factory
@@ -597,7 +598,7 @@ Function.register(Permutation)
 Cofunction.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, Box):
+class Swap(Permutation, markov.Swap, BinaryBoxConstructor, Box):
     """
     The swap of two legs.
 
