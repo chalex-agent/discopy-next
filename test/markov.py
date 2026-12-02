@@ -36,11 +36,9 @@ def test_Copy_dagger():
 
 
 def test_deprecated_merge():
-    x = Ty('x')
     with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
         assert markov.Merge is comarkov.Merge
-    with warns(DeprecationWarning, match="use discopy.comarkov.Diagram.merge"):
-        assert Diagram.merge(x) == comarkov.Merge(x)
+    assert not hasattr(Diagram, "merge")
     with raises(AttributeError):
         markov.Codiagonal
     with warnings.catch_warnings():
@@ -121,10 +119,11 @@ def test_copy_serialisation():
     for box in (Copy(x), Copy(x, 3), Discard(x)):
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(x) >> Discard(x) @ x)) == Copy(x) >> Discard(x) @ x
-    assert repr(Copy(x, 3)) == "markov.Copy(monoidal.Ty(monoidal.Wire('x')), 3)"
-    tree = dumps(comarkov.Merge(x, 3)).replace("comarkov.Merge", "markov.Merge")
+    assert repr(Copy(x, 3)) == "markov.Copy(markov.Ty(monoidal.Wire('x')), 3)"
+    merge = comarkov.Merge(comarkov.Ty('x'), 3)
+    tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
-        assert loads(tree) == comarkov.Merge(x, 3)
+        assert loads(tree) == merge
 
 
 def test_copy_factory():
@@ -310,7 +309,7 @@ def test_Box_flags():
     assert Box('sample', p, x) != sample
     assert hash(sample) == hash(Box('sample', p, x, is_deterministic=False))
     assert repr(Box('f', p, x)) == "markov.Box('f', "\
-        "monoidal.Ty(monoidal.Wire('p')), monoidal.Ty(monoidal.Wire('x')))"
+        "markov.Ty(monoidal.Wire('p')), markov.Ty(monoidal.Wire('x')))"
     for box in (sample, condition, sample.dagger(), sample @ condition):
         assert eval(repr(box)) == box
         assert loads(dumps(box)) == box == pickle.loads(pickle.dumps(box))
@@ -480,10 +479,14 @@ def test_term_kappa_discards_what_its_body_does_not_use():
     with raises(ValueError, match="distinct variables to bind in f.a."):
         Kappa((a, a), f(a))
     low = symmetric.Constant(symmetric.Box('f', x, y))
-    with raises(ValueError, match="distinct free variables"):
+    with raises(TypeError, match="Expected markov.Diagram"):
         (y @ x)(lambda b, a: low(a))
     assert type((y @ x)(lambda b, a: a)) is Kappa
-    assert type(x(lambda a: a)) is monoidal.Kappa
+    assert type(x(lambda a: a)) is Kappa
+    x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    low = symmetric.Constant(symmetric.Box('f', x, y))
+    with raises(ValueError, match="distinct free variables"):
+        (y @ x)(lambda b, a: low(a))
 
 
 def test_term_substitute_under_a_kappa_of_no_variable():

@@ -27,6 +27,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -57,11 +59,41 @@ Example
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import markov
 from discopy.cat import factory
 from discopy.linear import symmetric as swaps
 # pylint: disable-next=unused-import
-from discopy.linear.monoidal import Ty, BangOb  # noqa: F401
+from discopy.linear.monoidal import BangOb  # noqa: F401
+
+
+@factory
+class Ty(markov.Ty, swaps.Ty):
+    """
+    A Markov linear type: applied to a function, a term of
+    :mod:`~discopy.linear.symmetric`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: f(a))
+    >>> assert isinstance(term, swaps.Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(markov.Nat, swaps.Nat, Ty):
+    """
+    A natural number ``n`` seen as a Markov linear type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory, Ty.term_factory = Nat, swaps.Ty.term_factory
 
 
 class Layer(markov.Layer, swaps.Layer):
@@ -136,7 +168,7 @@ class Permutation(markov.Permutation, swaps.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, swaps.Swap, Box):
+class Swap(Permutation, markov.Swap, swaps.Swap, BinaryBoxConstructor, Box):
     """ A swap in a Markov linear diagram. """
 
 

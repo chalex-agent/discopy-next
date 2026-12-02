@@ -61,6 +61,32 @@ def test_shift_past_the_grid_reads_zero():
                            torch.zeros_like(x))
 
 
+def test_stencil_reads_every_neighbour():
+    torch = importorskip("torch")
+    from itertools import product
+    from discopy.neural.geometric import stencil
+    shape, x = (3, 4), torch.rand(2, 12, 5, dtype=torch.float64)
+    grid = x.view(2, 3, 4, 5)
+    for wrap, radius in product((False, True), (1, 2)):
+        out = stencil(shape, x, radius, wrap).view(2, 3, 4, -1, 5)
+        offsets = list(product(range(-radius, radius + 1), repeat=2))
+        for (i, j), (k, (di, dj)) in product(
+                product(range(3), range(4)), enumerate(offsets)):
+            a, b = i + di, j + dj
+            if wrap:
+                expected = grid[:, a % 3, b % 4]
+            elif 0 <= a < 3 and 0 <= b < 4:
+                expected = grid[:, a, b]
+            else:
+                expected = torch.zeros(2, 5, dtype=x.dtype)
+            assert torch.equal(out[:, i, j, k], expected)
+    rolled = torch.roll(grid, (1, -2), (1, 2)).reshape(2, 12, 5)
+    assert torch.equal(
+        stencil(shape, rolled, wrap=True).view(2, 3, 4, 9, 5),
+        torch.roll(stencil(shape, x, wrap=True).view(2, 3, 4, 9, 5),
+                   (1, -2), (1, 2)))
+
+
 def test_peer_and_factor():
     torch = importorskip("torch")
     from discopy.neural.geometric import Factors, Geometric, Peers

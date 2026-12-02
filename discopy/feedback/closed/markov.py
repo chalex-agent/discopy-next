@@ -58,7 +58,7 @@ from discopy.closed.markov import Equation  # noqa: F401
 from discopy.drawing import Drawing
 from discopy.feedback import markov
 from discopy.feedback.closed import symmetric
-from discopy.utils import factory_name, from_tree
+from discopy.utils import BinaryBoxConstructor, factory_name, from_tree
 
 
 class Wire(symmetric.Wire, closed.markov.Wire):
@@ -66,7 +66,7 @@ class Wire(symmetric.Wire, closed.markov.Wire):
 
 
 @factory
-class Ty(closed.markov.Ty, symmetric.Ty):
+class Ty(closed.markov.Ty, markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     generator_factory = Wire
 
@@ -385,7 +385,7 @@ Function.register(Permutation)
 
 
 class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
-           Box):
+           BinaryBoxConstructor, Box):
     """ A swap in a closed feedback diagram. """
 
 

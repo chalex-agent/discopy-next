@@ -60,6 +60,7 @@ Summary
 
         view
         unview
+        stencil
         pool
         spread
         pairs
@@ -99,6 +100,7 @@ peer network does.
 
 from __future__ import annotations
 
+from itertools import product
 from math import prod
 from typing import NamedTuple
 
@@ -152,6 +154,46 @@ def unview(block: Block, y: torch.Tensor) -> torch.Tensor:
     axes = (0, *(i + 1 for i in inverse), len(block.shape) + 1)
     return y.reshape(rows, *(block.shape[a] for a in block.order),
                      width).permute(axes).reshape(rows, -1, width)
+
+
+def stencil(shape: tuple[int, ...], x: torch.Tensor, radius: int = 1,
+            wrap: bool = False) -> torch.Tensor:
+    """
+    The neighbourhood of every point of a grid, ``(B, N, (2r + 1)^d, h)``:
+    the translations of ``x`` by every offset in ``{-r, ..., r}^d``, in
+    lexicographic order, zero off the grid or read around a torus when
+    ``wrap``. A layer that mixes them with one weight per offset is a
+    convolution, the perception of a neural cellular automaton; one weight
+    per point and offset is its \"fixed attention\".
+
+    Parameters:
+        shape : The shape of the grid.
+        x : A tensor on its points, ``(B, N, h)``.
+        radius : The radius ``r``, 1 for the Moore neighbourhood.
+        wrap : Whether the grid is a torus.
+
+    Example
+    -------
+    >>> x = torch.arange(1., 5.).view(1, 4, 1)
+    >>> stencil((2, 2), x)[0, 0].flatten().tolist()
+    [0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 0.0, 3.0, 4.0]
+    >>> stencil((2, 2), x, wrap=True)[0, 0].flatten().tolist()
+    [4.0, 3.0, 4.0, 2.0, 1.0, 2.0, 4.0, 3.0, 4.0]
+    """
+    rows, width = x.shape[0], x.shape[-1]
+    grid = x.reshape(rows, *shape, width)
+    axes = tuple(range(1, len(shape) + 1))
+    moved = []
+    for offset in product(range(-radius, radius + 1), repeat=len(shape)):
+        if wrap:
+            moved.append(torch.roll(grid, [-o for o in offset], axes))
+            continue
+        y = grid
+        for axis, step in enumerate(offset):
+            y = Shift(shape, axis, step)(y.reshape(rows, -1, width)).reshape(
+                rows, *shape, width)
+        moved.append(y)
+    return torch.stack(moved, -2).reshape(rows, -1, len(moved), width)
 
 
 def pool(block: Block, x: torch.Tensor, mean: bool = False) -> torch.Tensor:

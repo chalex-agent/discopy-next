@@ -22,6 +22,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -85,12 +87,13 @@ from discopy.abc import (
     RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
-from discopy.utils import deprecated_alias
-from discopy.pivotal import Wire
+from discopy.utils import BinaryBoxConstructor, deprecated_alias
+from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
+    Wire)
 
 
 @factory
-class Ty(pivotal.Ty, traced.Ty):
+class Ty(ribbon.Ty, traced.Ty):
     """
     A compact type is a pivotal type and a symmetric closed feedback type,
     as a compact diagram is a pivotal diagram and a traced one.
@@ -106,6 +109,20 @@ class Ty(pivotal.Ty, traced.Ty):
     __call__ = pivotal.Ty.__call__
 
 
+@factory
+class Nat(ribbon.Nat, feedback.symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a compact type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
+
+
 class Layer(feedback.symmetric.Layer, pivotal.Layer):
     """ A compact layer with permutation plumbing and rigid rotation. """
 
@@ -119,8 +136,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
 
     Parameters:
         inside(Layer) : The layers of the diagram.
-        dom (pivotal.Ty) : The domain of the diagram, i.e. its input.
-        cod (pivotal.Ty) : The codomain of the diagram, i.e. its output.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     # A hypergraph is faithful from symmetric categories on.
     snake_equations = CompactCategory.snake_equations
@@ -154,6 +171,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
 for name in ("braid_factory", "twist_factory", "term_factory",
              "dagger_monoidality"):
     setattr(Diagram, name, vars(symmetric.Diagram)[name])
+Ty.term_factory = Diagram.term_factory
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
@@ -163,8 +181,8 @@ class Box(ribbon.Box, traced.Box, Diagram):
 
     Parameters:
         name (str) : The name of the box.
-        dom (pivotal.Ty) : The domain of the box, i.e. its input.
-        cod (pivotal.Ty) : The codomain of the box, i.e. its output.
+        dom (Ty) : The domain of the box, i.e. its input.
+        cod (Ty) : The codomain of the box, i.e. its output.
     """
 
 
@@ -173,8 +191,8 @@ class Cup(ribbon.Cup, Box):
     A compact cup is a ribbon cup in a compact diagram.
 
     Parameters:
-        left (pivotal.Ty) : The atomic type.
-        right (pivotal.Ty) : Its adjoint.
+        left (Ty) : The atomic type.
+        right (Ty) : Its adjoint.
     """
 
 
@@ -183,8 +201,8 @@ class Cap(ribbon.Cap, Box):
     A compact cap is a ribbon cap in a compact diagram.
 
     Parameters:
-        left (pivotal.Ty) : The atomic type.
-        right (pivotal.Ty) : Its adjoint.
+        left (Ty) : The atomic type.
+        right (Ty) : Its adjoint.
     """
 
 
@@ -193,7 +211,7 @@ class Permutation(traced.Permutation, Box):
     A compact permutation is a symmetric permutation in a compact category.
 
     Parameters:
-        dom (pivotal.Ty) : The domain, i.e. the wires to permute.
+        dom (Ty) : The domain, i.e. the wires to permute.
         perm : The permutation as a :class:`finset.Permutation` or a list.
     """
     def rotate(self, left=False):
@@ -204,13 +222,13 @@ class Permutation(traced.Permutation, Box):
     r = property(lambda self: self.rotate(left=False))
 
 
-class Swap(Permutation, traced.Swap, Box):
+class Swap(Permutation, traced.Swap, ribbon.Braid, BinaryBoxConstructor, Box):
     """
     A compact swap is a symmetric swap in a compact diagram.
 
     Parameters:
-        left (pivotal.Ty) : The type on the top left and bottom right.
-        right (pivotal.Ty) : The type on the top right and bottom left.
+        left (Ty) : The type on the top left and bottom right.
+        right (Ty) : The type on the top right and bottom left.
     """
 
 
@@ -230,8 +248,8 @@ class Functor(traced.Functor, ribbon.Functor):
     A compact functor is both a symmetric functor and a ribbon functor.
 
     Parameters:
-        ob_map (Mapping[pivotal.Ty, pivotal.Ty]) :
-            Map from atomic :class:`pivotal.Ty` to :code:`cod.ob`.
+        ob_map (Mapping[Ty, Ty]) :
+            Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """

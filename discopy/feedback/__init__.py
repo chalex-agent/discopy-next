@@ -391,6 +391,9 @@ class Nat(monoidal.Nat, Ty):
     """
 
 
+Ty.nat_factory = Nat
+
+
 class Layer(monoidal.Layer):
     """ A feedback layer is a monoidal layer with a `delay` method. """
     def delay(self, n_steps=1):
@@ -570,6 +573,15 @@ class Box(monoidal.Box, Diagram):
         cod (monoidal.Ty) : The codomain of the box, i.e. its output.
         time_step (int) : The number of times the box has been delayed, as
             :attr:`time_step` reads it, ``None`` for a structural box.
+
+    A boundary with a wire below the box's ``time_step`` is read as the
+    boundary of the box at time step zero, so it is delayed, as in
+    :meth:`from_args`, given by position, by keyword or as a string:
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f = Box('f', x, y, time_step=1)
+    >>> assert f == Box('f', x, y).delay() and f.reset() == Box('f', x, y)
+    >>> assert Box('f', dom=x, cod=y, time_step=1) == f
     """
     serialised_attrs = monoidal.Box.serialised_attrs + ("time_step", )
 
@@ -584,16 +596,25 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> from discopy.feedback.markov import Copy
-        >>> x = Ty('x')
+        >>> x = markov.Ty('x')
         >>> assert Box('f', x, x).delay(42).time_step == 42
-        >>> copy = Copy(x).delay(42)
+        >>> copy = markov.Copy(x).delay(42)
         >>> assert copy.time_step is None and copy.dom == x.delay(42)
         """
         return None if hasattr(self, "__getnewargs__") else self._time_step
 
     def __init__(self, *args, time_step: int = 0, **params):
         self._time_step = time_step
+        if time_step:
+            def delayed(x):
+                x = self.cast_ob(x)
+                return x.delay(time_step) if any(
+                    getattr(wire, "time_step", time_step) < time_step
+                    for wire in x.inside) else x
+            args = tuple(
+                delayed(x) if i in (1, 2) else x for i, x in enumerate(args))
+            params = {key: delayed(x) if key in ("dom", "cod") else x
+                      for key, x in params.items()}
         super().__init__(*args, **params)
 
     @time_step.setter

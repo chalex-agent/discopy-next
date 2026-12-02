@@ -82,7 +82,8 @@ from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.utils import (
-    AxiomError, assert_isinstance, factory_name, from_tree)
+    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_name,
+    from_tree)
 
 
 class Wire(feedback.Wire):
@@ -275,7 +276,7 @@ Wire.head_factory, Wire.tail_factory = HeadOb, TailOb
 
 
 @factory
-class Ty(feedback.Ty):
+class Ty(symmetric.Ty):
     """ A dataflow type is a feedback type with a head and a tail. """
     generator_factory = Wire
 
@@ -438,7 +439,7 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric dataflow diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, Box):
+class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
     """ A swap in a symmetric dataflow diagram. """
 
 

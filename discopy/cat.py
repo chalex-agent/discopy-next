@@ -49,17 +49,17 @@ Axioms
 
 We can create boxes with objects as domain and codomain:
 
->>> x, y, z = Ob('x'), Ob('y'), Ob('z')
->>> f, g, h = Box('f', x, y), Box('g', y, z), Box('h', z, x)
+>>> X, Y, Z = map(Ob, "XYZ")
+>>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
 
 We can create arbitrary arrows with identity and composition:
 
->>> arrow = Arrow.id(x).then(f, g, h)
+>>> arrow = Arrow.id(X).then(f, g, h)
 >>> assert arrow == f >> g >> h == h << g << f
 
 We can create dagger functors from the free category to itself:
 
->>> ob = {x: z, y: y, z: x}
+>>> ob = {X: Z, Y: Y, Z: X}
 >>> ar = {f: g[::-1], g: f[::-1], h: h[::-1]}
 >>> F = Functor(ob, ar)
 >>> assert F(arrow) == (h >> f >> g)[::-1]
@@ -69,12 +69,12 @@ see :meth:`~discopy.abc.DaggerCategory.dagger_involution` and
 :meth:`~discopy.abc.DaggerCategory.dagger_contravariance`:
 
 >>> assert f[::-1][::-1] == f
->>> assert Id(x)[::-1] == Id(x)
+>>> assert Id(X)[::-1] == Id(X)
 >>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
 
 We can check the axioms of dagger functors.
 
->>> assert F(Id(x)) == Id(F(x))
+>>> assert F(Id(X)) == Id(F(X))
 >>> assert F(f >> g) == F(f) >> F(g)
 >>> assert F(f[::-1]) == F(f)[::-1]
 >>> assert F(f.dom) == F(f).dom and F(f.cod) == F(f).cod
@@ -90,13 +90,13 @@ An arrow also reads as a term of the kappa calculus, see :class:`TermBase`:
 a variable for its domain under the sequence of its boxes.
 
 >>> print(arrow.to_term())
-x(lambda x0: h(g(f(x0))))
+X(lambda x0: h(g(f(x0))))
 >>> assert arrow.to_term().eval() == arrow
 
 A statement :func:`let` names the output of a box, and the normal form of a
 term has none: the terms of a category are its arrows, i.e. sequences.
 
->>> a, (c, d, e) = Variable('a', x), map(Constant, (f, g, h))
+>>> a, (c, d, e) = Variable("a", X), map(Constant, (f, g, h))
 >>> statement = let(c(a), lambda y: let(d(y), lambda z: e(z)))
 >>> print(statement)
 let(f(a), lambda y: let(g(y), lambda z: h(z)))
@@ -124,12 +124,11 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
-from contextlib import suppress
 from functools import cached_property, total_ordering, reduce
 from inspect import signature
 from itertools import count
 from typing import (
-    Any, Callable, ClassVar, Iterator, Mapping, Iterable, Self, Sequence,
+    Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
     TYPE_CHECKING)
 
 
@@ -174,8 +173,8 @@ class Ob(Serialisable["Ob"]):
 
     Example
     -------
-    >>> x, x_, y = Ob('x'), Ob('x'), Ob('y')
-    >>> assert x == x_ and x != y
+    >>> X, X_, Y = Ob("X"), Ob("X"), Ob("Y")
+    >>> assert X == X_ and X != Y
     """
     equation_factory: ClassVar[type["Equation"]]
 
@@ -199,24 +198,28 @@ class Ob(Serialisable["Ob"]):
         """ An object is its own atom, the generator its string names. """
         return [self]
 
-    def __call__(self, function: Callable) -> TermBase:
+    def __call__(
+            self, function: Callable, offset: int | None = None) -> TermBase:
         """
-        The kappa abstraction of a Python function from a variable of this
-        type to a term, see :class:`Kappa`, as a type of a closed category
+        The kappa abstraction of a Python function from a variable for each
+        wire of this type to a term, see :class:`Kappa`, of the module of
+        the type, see :attr:`term_factory`, as a type of a closed category
         applied to a function is a lambda abstraction, see
         :class:`~discopy.closed.monoidal.Ty`.
 
         Parameters:
-            function : The body, as a function of the variable.
+            function : The body, as a function of the variables.
+            offset : Passed to :class:`Kappa`.
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> f = Box('f', x, x)
-        >>> assert x(lambda a: Constant(f)(Constant(f)(a))).eval()\\
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> assert X(lambda a: Constant(f)(Constant(f)(a))).eval()\\
         ...     == f >> f
         """
-        return Kappa.from_callable(self)(function)
+        return self.term_factory.kappa_factory.from_callable(
+            self, offset)(function)
 
     def __eq__(self, other):
         return isinstance(other, type(self)) and self.name == other.name
@@ -240,10 +243,10 @@ class Ob(Serialisable["Ob"]):
 
         Example
         -------
-        >>> Ob('x').to_tree()
-        {'factory': 'cat.Ob', 'name': 'x'}
+        >>> Ob("X").to_tree()
+        {'factory': 'cat.Ob', 'name': 'X'}
         """
-        return {'factory': factory_name(type(self)), 'name': self.name}
+        return {"factory": factory_name(type(self)), "name": self.name}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ob:
@@ -255,10 +258,10 @@ class Ob(Serialisable["Ob"]):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> assert Ob.from_tree(x.to_tree()) == x
+        >>> X = Ob("X")
+        >>> assert Ob.from_tree(X.to_tree()) == X
         """
-        return cls(tree['name'])
+        return cls(tree["name"])
 
 
 class FreeCategory(Category):
@@ -345,9 +348,9 @@ class FreeCategory(Category):
         Example
         -------
         >>> from hypothesis import find
-        >>> x, y = Ob('x'), Ob('y')
-        >>> term = find(Arrow.search(dom=x, cod=y), lambda f: len(f) > 2)
-        >>> assert (term.dom, term.cod) == (x, y)
+        >>> X, Y = map(Ob, "XY")
+        >>> term = find(Arrow.search(dom=X, cod=Y), lambda f: len(f) > 2)
+        >>> assert (term.dom, term.cod) == (X, Y)
         """
         from hypothesis import strategies as st
 
@@ -441,10 +444,10 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
     For code clarity, it is recommended not to initialise arrows directly but
     to use :meth:`Arrow.id` and :meth:`Arrow.then` instead. For example:
 
-    >>> x, y, z = map(Ob, "xyz")
-    >>> f, g = Box('f', x, y), Box('g', y, z)
-    >>> arrow = Arrow.id(x).then(f, g)  # Do this...
-    >>> arrow_ = Arrow((f, g), x, z)    # ...rather than that!
+    >>> X, Y, Z = map(Ob, "XYZ")
+    >>> f, g = Box("f", X, Y), Box("g", Y, Z)
+    >>> arrow = Arrow.id(X).then(f, g)  # Do this...
+    >>> arrow_ = Arrow((f, g), X, Z)    # ...rather than that!
     >>> assert arrow == arrow_
 
     Note
@@ -484,10 +487,10 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls.box_factory.strategy(dom=dom, cod=cod)
 
     def __setstate__(self, state):
-        if '_dom' in state:  # Backward compatibility
+        if "_dom" in state:  # Backward compatibility
             self.dom, self.cod, self.inside = (
-                state['_dom'], state['_cod'], tuple(state['_boxes']))
-            del state['_dom'], state['_cod'], state['_boxes']
+                state["_dom"], state["_cod"], tuple(state["_boxes"]))
+            del state["_dom"], state["_cod"], state["_boxes"]
         self.__dict__.update(state)
 
     def __repr__(self):
@@ -497,7 +500,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return ' >> '.join(map(str, self.inside)) or f"Id({self.dom})"
+        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
 
     def atoms(self) -> list:
         """
@@ -516,12 +519,12 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
 
         Example
         -------
-        >>> x, y, z = Ob('x'), Ob('y'), Ob('z')
-        >>> f, g = Box('f', x, y), Box('g', y, z)
+        >>> X, Y, Z = map(Ob, "XYZ")
+        >>> f, g = Box("f", X, Y), Box("g", Y, Z)
         >>> print((f >> g).to_term())
-        x(lambda x0: g(f(x0)))
-        >>> print(Arrow.id(x).to_term())
-        x(lambda x0: x0)
+        X(lambda x0: g(f(x0)))
+        >>> print(Arrow.id(X).to_term())
+        X(lambda x0: x0)
         >>> assert (f >> g).to_term().eval() == f >> g
         """
         return self.term_factory.from_diagram(self)
@@ -554,7 +557,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         the type `Arrow` quotiented by `f.setoid() == g.setoid()` so that the
         equivalence class satisfies the axioms of category theory e.g.
 
-        >>> f = Box('f', Ob("X"), Ob("Y"))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> f_ = f >> Id(f.cod)
         >>> assert f.setoid() == f_.setoid()
         >>> assert f is not f_ and f == f_
@@ -590,7 +593,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         Example
         -------
         >>> assert Arrow.id() == Id() == Id(Ob())
-        >>> assert Arrow.id('x') == Id('x') == Id(Ob('x'))
+        >>> assert Arrow.id("X") == Id("X") == Id(Ob("X"))
         """
         if any(isinstance(other, Sum) for other in others):
             return self.sum_factory((self, )).then(*others)
@@ -627,17 +630,17 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         Example
         -------
         >>> from discopy.kleisli.monad import List
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f, g = Box('f', x, y), Box('g', x, y)
-        >>> total = Arrow.algebra(List, x, y)
-        >>> assert total([f, g]) == f + g and total([]) == Arrow.zero(x, y)
+        >>> X, Y = map(Ob, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
+        >>> total = Arrow.algebra(List, X, Y)
+        >>> assert total([f, g]) == f + g and total([]) == Arrow.zero(X, Y)
         >>> assert total.unitality(f) and total.associativity([[f], [], [g]])
 
         The algebra is named by its homset, so that two homsets have two:
 
         >>> total
-        monad.algebra.Algebra[List]('sum x -> y', cat.Arrow)
-        >>> assert total != Arrow.algebra(List, y, x)
+        monad.algebra.Algebra[List]('sum X -> Y', cat.Arrow)
+        >>> assert total != Arrow.algebra(List, Y, X)
         """
         # pylint: disable-next=import-outside-toplevel  # they import cat
         from discopy.kleisli.monad import List
@@ -667,10 +670,10 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         -------
 
         >>> from sympy.abc import phi, psi  # doctest: +EXTRA
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y, data={"Alice": [phi + 1]})
-        >>> g = Box('g', y, x, data={"Bob": [psi / 2]})
-        >>> diagram = (f >> g).bubble() + Id(x)
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y, data={"Alice": [phi + 1]})
+        >>> g = Box("g", Y, X, data={"Bob": [psi / 2]})
+        >>> diagram = (f >> g).bubble() + Id(X)
         >>> assert diagram.free_symbols == {phi, psi}
         """
         return {x for box in self.inside for x in box.free_symbols}
@@ -691,9 +694,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         Example
         -------
         >>> from sympy.abc import phi, psi  # doctest: +EXTRA
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y, data={"Alice": [phi + 1]})
-        >>> g = Box('g', y, x, data={"Bob": [psi / 2]})
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y, data={"Alice": [phi + 1]})
+        >>> g = Box("g", Y, X, data={"Bob": [psi / 2]})
         >>> assert (f >> g).subs(phi, phi + 1) == f.subs(phi, phi + 1) >> g
         >>> assert (f >> g).subs(phi, 1) == f.subs(phi, 1) >> g
         >>> assert (f >> g).subs(psi, 1) == f >> g.subs(psi, 1)
@@ -715,11 +718,11 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         Example
         -------
         >>> from sympy.abc import phi, psi  # doctest: +EXTRA
-        >>> x, y, z = Ob('x'), Ob('y'), Ob('z')
-        >>> f, g = Box('f', x, y, data=phi), Box('g', y, z, data=psi)
+        >>> X, Y, Z = map(Ob, "XYZ")
+        >>> f, g = Box("f", X, Y, data=phi), Box("g", Y, Z, data=psi)
         >>> assert f.lambdify(psi)(42) == f
         >>> assert (f >> g).lambdify(phi, psi)(42, 43)\\
-        ...     == Box('f', x, y, data=42) >> Box('g', y, z, data=43)
+        ...     == Box("f", X, Y, data=42) >> Box("g", Y, Z, data=43)
         """
         return lambda *xs: self.ar(
             dom=self.dom, cod=self.cod, inside=tuple(
@@ -733,27 +736,27 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         -------
         >>> from pprint import PrettyPrinter
         >>> pprint = PrettyPrinter(indent=4, width=70, sort_dicts=False).pprint
-        >>> f = Box('f', 'x', 'y', data=42)
+        >>> f = Box("f", "X", "Y", data=42)
         >>> pprint((f >> f[::-1]).to_tree())
         {   'factory': 'cat.Arrow',
             'inside': [   {   'factory': 'cat.Box',
                               'name': 'f',
-                              'dom': {'factory': 'cat.Ob', 'name': 'x'},
-                              'cod': {'factory': 'cat.Ob', 'name': 'y'},
+                              'dom': {'factory': 'cat.Ob', 'name': 'X'},
+                              'cod': {'factory': 'cat.Ob', 'name': 'Y'},
                               'data': 42},
                           {   'factory': 'cat.Box',
                               'name': 'f',
-                              'dom': {'factory': 'cat.Ob', 'name': 'y'},
-                              'cod': {'factory': 'cat.Ob', 'name': 'x'},
+                              'dom': {'factory': 'cat.Ob', 'name': 'Y'},
+                              'cod': {'factory': 'cat.Ob', 'name': 'X'},
                               'is_dagger': True,
                               'data': 42}],
-            'dom': {'factory': 'cat.Ob', 'name': 'x'},
-            'cod': {'factory': 'cat.Ob', 'name': 'x'}}
+            'dom': {'factory': 'cat.Ob', 'name': 'X'},
+            'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
         return {
-            'factory': factory_name(type(self)),
-            'inside': [box.to_tree() for box in self.inside],
-            'dom': self.dom.to_tree(), 'cod': self.cod.to_tree()}
+            "factory": factory_name(type(self)),
+            "inside": [box.to_tree() for box in self.inside],
+            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -765,11 +768,11 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
 
         Example
         -------
-        >>> f = Box('f', 'x', 'y', data=42)
+        >>> f = Box("f", "X", "Y", data=42)
         >>> assert Arrow.from_tree((f >> f[::-1]).to_tree()) == f >> f[::-1]
         """
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        inside = tuple(map(from_tree, tree['inside']))
+        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
+        inside = tuple(map(from_tree, tree["inside"]))
         return cls(inside, dom, cod, _scan=False)
 
 
@@ -807,21 +810,21 @@ class Box(Arrow):
     Example
     -------
 
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y, data=[42])
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y, data=[42])
     >>> assert f.inside == (f, ) and f.args == ()
 
     A box with args is built by :meth:`Arrow.bubble`, its boundary that of
     its args by default, or by :meth:`from_args`.
 
     >>> bubble = f.bubble(name="b")
-    >>> assert bubble == Box("b", x, y, args=(f, ))
+    >>> assert bubble == Box("b", X, Y, args=(f, ))
     >>> assert bubble == Box.from_args(f, name="b")
     >>> print(bubble)
     (f).bubble(name='b')
     >>> bubble
-    cat.Box('b', cat.Ob('x'), cat.Ob('y'), args=(cat.Box('f', cat.Ob('x'), \
-cat.Ob('y'), data=[42]),))
+    cat.Box('b', cat.Ob('X'), cat.Ob('Y'), args=(cat.Box('f', cat.Ob('X'), \
+cat.Ob('Y'), data=[42]),))
     """
     serialised_attrs = (
         "name", "dom", "cod", "*", "is_dagger", "data", "args", "method")
@@ -842,10 +845,10 @@ cat.Ob('y'), data=[42]),))
             lambda args: cls(f"f_{args[0].hex}", args[1], args[2]))
 
     def __setstate__(self, state):
-        if '_name' in state:  # Backward compatibility
+        if "_name" in state:  # Backward compatibility
             self.name, self.data, self.is_dagger = (
-                state['_name'], state['_data'], state['_dagger'])
-            del state['_name'], state['_data'], state['_dagger']
+                state["_name"], state["_data"], state["_dagger"])
+            del state["_name"], state["_data"], state["_dagger"]
         super().__setstate__(state)
 
     args: tuple[Arrow, ...] = ()
@@ -879,12 +882,12 @@ cat.Ob('y'), data=[42]),))
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> Box.from_args(Box('f', x, x), Box('g', y, x))
+        >>> X, Y = map(Ob, "XY")
+        >>> Box.from_args(Box("f", X, X), Box("g", Y, X))
         Traceback (most recent call last):
         ...
         ValueError: A bubble needs a dom given when its args do not all share \
-one, they have [cat.Ob('x'), cat.Ob('y')].
+one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         dom, cod = (
             given if given is not None else cls.common(args, attr)
@@ -961,8 +964,8 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
-        >>> assert f.rebuild(data=43) == Box('f', Ob('x'), Ob('y'), data=43)
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
+        >>> assert f.rebuild(data=43) == Box("f", Ob("X"), Ob("Y"), data=43)
         """
         attrs = (*self.serialised_attrs, "*")
         star = next(i for i, attr in enumerate(attrs) if attr[0] == "*")
@@ -990,7 +993,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         bubbles, e.g. into :class:`~discopy.tensor.Elementwise` where the two
         have different arrays.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> assert f.bubble().dagger() != f.dagger().bubble()
         >>> assert f.bubble().dagger().dagger() == f.bubble()
         """
@@ -1008,7 +1011,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
     def __repr__(self):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
-        str_data = '' if self.data is None else ", data=" + repr(self.data)
+        str_data = "" if self.data is None else ", data=" + repr(self.data)
         str_data += f", args={self.args!r}" if self.args else ""
         str_data += "" if self.method == "bubble"\
             else f", method={self.method!r}"
@@ -1023,7 +1026,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         not commute, so printing the dagger on the args would read back as
         the other value, e.g. in :class:`~discopy.tensor.Elementwise`.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> print(f.bubble().dagger())
         (f).bubble()[::-1]
         >>> print(f.dagger().bubble())
@@ -1032,7 +1035,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         (f).bubble(data=1)
         """
         if not self.args:
-            return str(self.name) + ("[::-1]" if self.is_dagger else '')
+            return str(self.name) + ("[::-1]" if self.is_dagger else "")
         if self.is_dagger:
             return f"{self.dagger()}[::-1]"
         str_args = ",".join(map(str, self.args))
@@ -1069,7 +1072,7 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
         `method` and its `args`. In particular if the `data` is not hashable
         then neither is the `Box`.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> assert f.bubble(data=1) != f.bubble(data=2)
         >>> assert f.bubble(method="m") != f.bubble()
         """
@@ -1082,29 +1085,29 @@ one, they have [cat.Ob('x'), cat.Ob('y')].
 
     def to_tree(self) -> dict:
         tree = {
-            'factory': factory_name(type(self)),
-            'name': self.name,
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
+            "factory": factory_name(type(self)),
+            "name": self.name,
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree()}
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         if self.data is not None:
-            tree['data'] = self.data
+            tree["data"] = self.data
         if self.args:
-            tree['args'] = [f.to_tree() for f in self.args]
+            tree["args"] = [f.to_tree() for f in self.args]
         if self.method != "bubble":
-            tree['method'] = self.method
+            tree["method"] = self.method
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        kwargs = {k: tree[k] for k in ('method', ) if k in tree}
-        if 'args' in tree or 'arg' in tree:  # 'arg': a tree from before #560
-            kwargs['args'] = tuple(map(
-                from_tree, tree.get('args', [tree.get('arg')])))
-        data, is_dagger = tree.get('data'), tree.get('is_dagger', False)
-        return cls(name=tree.get('name', ""), dom=dom, cod=cod, data=data,
+        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
+        kwargs = {k: tree[k] for k in ("method", ) if k in tree}
+        if "args" in tree or "arg" in tree:  # 'arg': a tree from before #560
+            kwargs["args"] = tuple(map(
+                from_tree, tree.get("args", [tree.get("arg")])))
+        data, is_dagger = tree.get("data"), tree.get("is_dagger", False)
+        return cls(name=tree.get("name", ""), dom=dom, cod=cod, data=data,
                    is_dagger=is_dagger, **kwargs)
 
 
@@ -1126,16 +1129,16 @@ class Sum(Box):
 
     Example
     -------
-    >>> x, y, z = Ob('x'), Ob('y'), Ob('z')
-    >>> f, g = Box('f', x, y), Box('g', y, z)
-    >>> zero = Sum((), x, y)
+    >>> X, Y, Z = map(Ob, "XYZ")
+    >>> f, g = Box("f", X, Y), Box("g", Y, Z)
+    >>> zero = Sum((), X, Y)
     >>> assert f + zero == f == zero + f
     >>> assert f >> (g + g) == (f >> g) + (f >> g) == (f + f) >> g
     >>> print(f + f)
     (f) + (f)
     >>> f + f
-    cat.Sum(terms=(cat.Box('f', cat.Ob('x'), cat.Ob('y')), \
-cat.Box('f', cat.Ob('x'), cat.Ob('y'))))
+    cat.Sum(terms=(cat.Box('f', cat.Ob('X'), cat.Ob('Y')), \
+cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     Important
     ---------
@@ -1236,15 +1239,15 @@ cat.Box('f', cat.Ob('x'), cat.Ob('y'))))
 
     def to_tree(self):
         return {
-            'factory': factory_name(type(self)),
-            'terms': [t.to_tree() for t in self.terms],
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
+            "factory": factory_name(type(self)),
+            "terms": [t.to_tree() for t in self.terms],
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        terms = tuple(map(from_tree, tree['terms']))
+        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
+        terms = tuple(map(from_tree, tree["terms"]))
         return cls(terms=terms, dom=dom, cod=cod)
 
 
@@ -1264,11 +1267,11 @@ class Functor(Category[type, "Functor"]):
 
     Example
     -------
-    >>> x, y, z = Ob('x'), Ob('y'), Ob('z')
-    >>> f, g = Box('f', x, y), Box('g', y, z)
-    >>> ob_map, ar_map = {x: y, y: z, z: y}, {f: g, g: g[::-1]}
+    >>> X, Y, Z = map(Ob, "XYZ")
+    >>> f, g = Box("f", X, Y), Box("g", Y, Z)
+    >>> ob_map, ar_map = {X: Y, Y: Z, Z: Y}, {f: g, g: g[::-1]}
     >>> F = Functor(ob_map, ar_map)
-    >>> assert F(x) == y and F(f) == g
+    >>> assert F(X) == Y and F(f) == g
 
     Tip
     ---
@@ -1280,7 +1283,7 @@ class Functor(Category[type, "Functor"]):
     >>> ob_map = lambda x: x
     >>> ar_map = lambda f: Box(f.name, f.dom, f.cod, data=f.data + 1)
     >>> F = Functor(ob_map, ar_map)
-    >>> h = Box('h', x, x, data=42)
+    >>> h = Box("h", X, X, data=42)
     >>> assert F(h).data == 43 and F(F(h)).data == 44
 
     If :attr:`Box.data` is a mutable object, then so can be the image of a
@@ -1288,7 +1291,7 @@ class Functor(Category[type, "Functor"]):
 
     >>> ar_map = lambda f: f if all(f.data) else f[::-1]
     >>> F = Functor(ob_map, ar_map)
-    >>> m = Box('m', x, x, data=[True])
+    >>> m = Box("m", X, X, data=[True])
     >>> assert F(m) == m
     >>> m.data.append(False)
     >>> assert F(m) == m[::-1]
@@ -1307,7 +1310,7 @@ class Functor(Category[type, "Functor"]):
 
     >>> from discopy import python
     >>> F = Functor(
-    ...     ob_map={x: int, y: int},
+    ...     ob_map={X: int, Y: int},
     ...     ar_map=lambda f: (lambda n: n - 1) if f.is_dagger
     ...                      else (lambda n: n + 1),
     ...     cod=python.Function)
@@ -1359,10 +1362,10 @@ class Functor(Category[type, "Functor"]):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> F, G = Functor({x: y}, {}), Functor({y: x}, {})
+        >>> X, Y = map(Ob, "XY")
+        >>> F, G = Functor({X: Y}, {}), Functor({Y: X}, {})
         >>> print(F >> G)
-        cat.Functor(ob_map={cat.Ob('x'): cat.Ob('x')}, ar_map={})
+        cat.Functor(ob_map={cat.Ob('X'): cat.Ob('X')}, ar_map={})
         >>> assert Functor.id() >> F == F == F >> Functor.id()
         """
         assert_isinstance(other, Functor)
@@ -1416,9 +1419,9 @@ class Functor(Category[type, "Functor"]):
         Example
         -------
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y)
-        >>> F = Functor({x: y, y: x}, {f: f[::-1]})
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y)
+        >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
         >>> assert loads(dumps(F)) == F
         >>> dumps(Functor(lambda x: x, {}))
         Traceback (most recent call last):
@@ -1430,21 +1433,21 @@ which JSON cannot hold.
             if not utils.is_discopy_class(category):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
                     type(category).__name__))
-        tree = {'factory': factory_name(type(self))}
+        tree = {"factory": factory_name(type(self))}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
             if not isinstance(mapping, Mapping):
                 raise TypeError(messages.NO_TREE_CALLABLE.format(
                     "A functor", attr))
             for key in mapping:
-                if not hasattr(key, 'to_tree'):
+                if not hasattr(key, "to_tree"):
                     raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
                         type(key).__name__))
             tree[attr] = [[key.to_tree(), value.to_tree()
-                           if hasattr(value, 'to_tree') else value]
+                           if hasattr(value, "to_tree") else value]
                           for key, value in mapping.items()]
         return tree | {
-            'dom': factory_name(self.dom), 'cod': factory_name(self.cod)}
+            "dom": factory_name(self.dom), "cod": factory_name(self.cod)}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Functor:
@@ -1455,10 +1458,10 @@ which JSON cannot hold.
         """
         ob_map, ar_map = ({
             from_tree(key): from_tree(value)
-            if isinstance(value, dict) and 'factory' in value
+            if isinstance(value, dict) and "factory" in value
             else value for key, value in tree[attr]}
             for attr in ("ob_map", "ar_map"))
-        dom, cod = map(resolve_factory, (tree['dom'], tree['cod']))
+        dom, cod = map(resolve_factory, (tree["dom"], tree["cod"]))
         for category in (dom, cod):
             if not utils.is_discopy_class(category):
                 raise AttributeError(messages.NO_SUCH_CLASS.format(
@@ -1467,10 +1470,11 @@ which JSON cannot hold.
 
     def __call__(self, other):
         if isinstance(other, Ob):
-            result = self.ob_map[other]
-            origin = get_origin(self.cod.ob)
+            origin, result = get_origin(self.cod.ob), self.ob_map[other]
             if isinstance(result, origin):
                 return result
+            if isinstance(result, Ob) and hasattr(origin, "cast"):
+                return self.cod.ob.cast(result)
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
@@ -1521,13 +1525,13 @@ class Transformation(Category[Functor, "Transformation"]):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
-    >>> F, G = Functor.id(), Functor({x: y, y: x}, {})
-    >>> alpha = Transformation({x: f, y: f[::-1]}, F, G)
-    >>> assert alpha(x) == f and alpha(y) == f[::-1]
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y)
+    >>> F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+    >>> alpha = Transformation({X: f, Y: f[::-1]}, F, G)
+    >>> assert alpha(X) == f and alpha(Y) == f[::-1]
     >>> beta = Transformation.id(G)
-    >>> assert (alpha >> beta)(x) == alpha(x) >> beta(x)
+    >>> assert (alpha >> beta)(X) == alpha(X) >> beta(X)
     """
     ob = Functor
 
@@ -1555,13 +1559,13 @@ class Transformation(Category[Functor, "Transformation"]):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y)
-        >>> F, G = Functor.id(), Functor({x: y, y: x}, {})
-        >>> alpha = Transformation({x: f, y: f[::-1]}, F, G)
-        >>> alpha(x)
-        cat.Box('f', cat.Ob('x'), cat.Ob('y'))
-        >>> assert alpha(x).dom == F(x) and alpha(x).cod == G(x)
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y)
+        >>> F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+        >>> alpha = Transformation({X: f, Y: f[::-1]}, F, G)
+        >>> alpha(X)
+        cat.Box('f', cat.Ob('X'), cat.Ob('Y'))
+        >>> assert alpha(X).dom == F(X) and alpha(X).cod == G(X)
         """
         component = self.dom.cod.id(self.dom(x))\
             if self.components.mapping is identity else self.components[x]
@@ -1586,12 +1590,12 @@ class Transformation(Category[Functor, "Transformation"]):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> F = Functor({x: y, y: x}, {})
+        >>> X, Y = map(Ob, "XY")
+        >>> F = Functor({X: Y, Y: X}, {})
         >>> alpha = Transformation.id(F)
-        >>> alpha(x)
-        cat.Arrow.id(cat.Ob('y'))
-        >>> assert alpha(x) == F.cod.id(F(x)) and alpha.components[x] == x
+        >>> alpha(X)
+        cat.Arrow.id(cat.Ob('Y'))
+        >>> assert alpha(X) == F.cod.id(F(X)) and alpha.components[X] == X
         >>> assert Transformation.id(F) == Transformation.id(F)
         """
         return cls(identity, dom, dom)
@@ -1614,13 +1618,13 @@ class Transformation(Category[Functor, "Transformation"]):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y)
-        >>> F, G = Functor.id(), Functor({x: y, y: x}, {})
-        >>> alpha = Transformation({x: f, y: f[::-1]}, F, G)
-        >>> beta = Transformation({x: f[::-1], y: f}, G, F)
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y)
+        >>> F, G = Functor.id(), Functor({X: Y, Y: X}, {})
+        >>> alpha = Transformation({X: f, Y: f[::-1]}, F, G)
+        >>> beta = Transformation({X: f[::-1], Y: f}, G, F)
         >>> assert (alpha >> beta).components == {
-        ...     x: f >> f[::-1], y: f[::-1] >> f}
+        ...     X: f >> f[::-1], Y: f[::-1] >> f}
         >>> idF, idG = Transformation.id(F), Transformation.id(G)
         >>> assert idF >> alpha == alpha == alpha >> idG
         >>> assert (alpha >> beta) >> alpha == alpha >> (beta >> alpha)
@@ -1657,8 +1661,8 @@ class Equation(AbstractEquation[Arrow]):
 
     Example
     -------
-    >>> x = Ob('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> X = Ob("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
@@ -1672,38 +1676,38 @@ class Equation(AbstractEquation[Arrow]):
         Example
         -------
         >>> from discopy.utils import dumps, loads
-        >>> x = Ob('x')
-        >>> equation = loads(dumps(Equation(Box('f', x, x), Id(x))))
-        >>> assert equation.terms == (Box('f', x, x), Id(x))
-        >>> named = Equation(Box('f', x, x), Id(x), name="unit")
+        >>> X = Ob("X")
+        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
+        >>> assert equation.terms == (Box("f", X, X), Id(X))
+        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
         >>> assert loads(dumps(named)) == named != equation
-        >>> dumps(Equation(Id(x), up_to=len))
+        >>> dumps(Equation(Id(X), up_to=len))
         Traceback (most recent call last):
         ...
         TypeError: An equation has no tree: its up_to is a Python callable, \
 which JSON cannot hold.
-        >>> dumps(Equation(Id(x), Id(x), symbols=[1]))
+        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
         Traceback (most recent call last):
         ...
         TypeError: Expected str, got int instead.
         """
-        if 'up_to' in vars(self):
+        if "up_to" in vars(self):
             raise TypeError(messages.NO_TREE_CALLABLE.format(
                 "An equation", "up_to"))
         for symbol in self.symbols:
             assert_isinstance(symbol, str)
-        return {'factory': factory_name(type(self)),
-                'terms': [term.to_tree() for term in self.terms],
-                'symbols': list(self.symbols)} | (
-                    {} if self.name is None else {'name': self.name})
+        return {"factory": factory_name(type(self)),
+                "terms": [term.to_tree() for term in self.terms],
+                "symbols": list(self.symbols)} | (
+                    {} if self.name is None else {"name": self.name})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
         """ Decode a serialised equation, see :meth:`to_tree`. """
-        for symbol in tree['symbols']:
+        for symbol in tree["symbols"]:
             assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree['terms']), symbols=tree['symbols'],
-                   name=tree.get('name'))
+        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
+                   name=tree.get("name"))
 
 
 Ob.equation_factory = Equation
@@ -1822,13 +1826,13 @@ class AlphaEquivalence(Equivalence):
 
         Example
         -------
-        >>> x, y = Ob("x"), Ob("y")
-        >>> f = Constant(Box("f", x, y))
-        >>> a, b = Variable("a", x), Variable("b", x)
-        >>> assert x(lambda a: f(a)).alpha_eq(
-        ...     x(lambda b: f(b)), x(lambda c: f(c)))
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Constant(Box("f", X, Y))
+        >>> a, b = Variable("a", X), Variable("b", X)
+        >>> assert X(lambda a: f(a)).alpha_eq(
+        ...     X(lambda b: f(b)), X(lambda c: f(c)))
         >>> assert f(a).eval() == f(b).eval() and not f(a).alpha_eq(f(b))
-        >>> assert not x(lambda a: a).alpha_eq(y(lambda a: a))
+        >>> assert not X(lambda a: a).alpha_eq(Y(lambda a: a))
         """
         scopes = [{} for _ in (self, *others)]
         return self.alpha_eq_under(scopes, list(others))
@@ -1867,9 +1871,9 @@ class AlphaEquivalence(Equivalence):
 
         Example
         -------
-        >>> x = Ob("x")
-        >>> a, b = Variable("a", x), Variable("b", x)
-        >>> c, d = Constant(Box("c", x, x)), Constant(Box("d", x, x))
+        >>> X = Ob("X")
+        >>> a, b = Variable("a", X), Variable("b", X)
+        >>> c, d = Constant(Box("c", X, X)), Constant(Box("d", X, X))
         >>> assert a.alpha_eq_under([{a: 0}, {b: 0}], [b])
         >>> assert not a.alpha_eq_under([{a: 0}, {b: 1}], [b])
         >>> assert not a.alpha_eq_under([{a: 0}, {}], [b])
@@ -1893,9 +1897,9 @@ class AlphaEquivalence(Equivalence):
 
         Example
         -------
-        >>> x, y = Ob("x"), Ob("y")
-        >>> f, v, w = Constant(Box("f", x, y)), Variable("v", x), \\
-        ...     Variable("w", x)
+        >>> X, Y = map(Ob, "XY")
+        >>> f, v, w = Constant(Box("f", X, Y)), Variable("v", X), \\
+        ...     Variable("w", X)
         >>> scopes = [{v: 0}, {}]
         >>> assert TermBase.alpha_eq_bound(scopes, [f(v), f(w)], [[v], [w]])
         >>> assert scopes == [{v: 0}, {}]
@@ -2037,13 +2041,13 @@ class TermBase(Serialisable, AlphaEquivalence):
 
     Example
     -------
-    >>> x, y, z = Ob('x'), Ob('y'), Ob('z')
-    >>> f, g = Box('f', x, y), Box('g', y, z)
+    >>> X, Y, Z = map(Ob, "XYZ")
+    >>> f, g = Box("f", X, Y), Box("g", Y, Z)
     >>> term = (f >> g).to_term()
     >>> print(term)
-    x(lambda x0: g(f(x0)))
+    X(lambda x0: g(f(x0)))
     >>> assert term.eval() == f >> g
-    >>> a = Variable('a', x)
+    >>> a = Variable("a", X)
     >>> statement = let(Constant(f)(a), lambda b: Constant(g)(b))
     >>> assert statement.normal_form() == Constant(g)(Constant(f)(a))
     """
@@ -2075,7 +2079,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         Terms are equal when they are built alike from equal parts, at
         whichever level of the hierarchy: the level of a term is that of
         the boxes of its constants, and a type applied to a Python function
-        is a kappa of the level of its body, see :meth:`highest`.
+        is a kappa of the module of the type, see :meth:`Ob.__call__`.
         """
         return (type(self).__name__, ) + self.parts
 
@@ -2131,7 +2135,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         default: that of its module when it has no constant.
 
         >>> from discopy import monoidal
-        >>> f = monoidal.Box('f', monoidal.Ty('x'), monoidal.Ty('y'))
+        >>> f = monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("Y"))
         >>> assert Constant(f).category is monoidal.Diagram
         """
         return next((
@@ -2151,11 +2155,11 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f, g = Box('f', x, y), Box('g', y, x)
-        >>> term = x(lambda a: Constant(g)(Constant(f)(a)))
+        >>> X, Y = map(Ob, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y, X)
+        >>> term = X(lambda a: Constant(g)(Constant(f)(a)))
         >>> assert term.eval() == f >> g
-        >>> F = Functor({x: y, y: x}, {f: g, g: f})
+        >>> F = Functor({X: Y, Y: X}, {f: g, g: f})
         >>> assert term.eval(F) == g >> f
         """
 
@@ -2167,30 +2171,10 @@ class TermBase(Serialisable, AlphaEquivalence):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
 
-    @staticmethod
-    def highest(*levels: type[TermBase]) -> Callable[..., TermBase]:
-        """
-        The highest of the classes of terms of some levels of the hierarchy,
-        i.e. the one that subclasses the others: a term built from terms of
-        two levels is one of the higher, e.g. the kappa of a body with a
-        constant of a symmetric category may bind its variables in any
-        order.
-
-        Example
-        -------
-        >>> from discopy import monoidal
-        >>> assert TermBase.highest(Kappa, monoidal.Kappa) is monoidal.Kappa
-        """
-        for level in levels:
-            if all(issubclass(level, other) for other in levels):
-                return level
-        raise TypeError(messages.NO_HIGHEST_LEVEL.format(
-            ", ".join(map(factory_name, levels))))
-
     def __call__(self, *arguments: TermBase) -> TermBase:
         """ The term applied to each of the arguments in turn. """
         return reduce(
-            lambda func, arg: self.highest(
+            lambda func, arg: utils.highest(
                 func.application_factory, arg.application_factory)(func, arg),
             arguments, self)
 
@@ -2205,9 +2189,9 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> f, a, b = Constant(Box('f', x, x)), Variable('a', x), \\
-        ...     Variable('b', x)
+        >>> X = Ob("X")
+        >>> f, a, b = Constant(Box("f", X, X)), Variable("a", X), \\
+        ...     Variable("b", X)
         >>> assert f(a).substitute({a: f(b)}) == f(f(b))
         """
         # pylint: disable=unused-argument  # a constant has no variable
@@ -2221,12 +2205,37 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
-        >>> assert f(a).count(a) == 1 and x(lambda a: f(a)).count(a) == 0
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> assert f(a).count(a) == 1 and X(lambda a: f(a)).count(a) == 0
         """
         # pylint: disable=unused-argument  # a constant has no variable
         return 0
+
+    def scan_constants(self, *parts: TermBase) -> None:
+        """
+        Raise unless the constants of the parts a term is built from are
+        boxes of the category of its level, see :attr:`functor`, where it
+        evaluates: e.g. a symmetric kappa binds its variables in any order,
+        which a monoidal box has no permutation for. A part of this level
+        or of one above it was scanned when it was built.
+
+        Example
+        -------
+        >>> from discopy import monoidal, symmetric
+        >>> X = symmetric.Ty("X")
+        >>> f = monoidal.Constant(monoidal.Box("f", X, X))
+        >>> f(symmetric.Variable("a", X))
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected symmetric.Diagram, got monoidal.Box instead.
+        """
+        category = self.functor.cod
+        for part in parts:
+            if issubclass(part.functor.cod, category):
+                continue
+            for constant in part.constants:
+                assert_isinstance(constant.box, category)
 
     @property
     def context(self) -> tuple:
@@ -2247,9 +2256,9 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> a = Variable('a', x)
-        >>> assert TermBase.bind([a], a) == x(lambda a: a)
+        >>> X = Ob("X")
+        >>> a = Variable("a", X)
+        >>> assert TermBase.bind([a], a) == X(lambda a: a)
         """
         factory, variables = cls.kappa_factory, tuple(variables)
         if factory.place(variables, body) is not None:
@@ -2266,8 +2275,8 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
         >>> assert let(f(a), lambda b: f(b)).normal_form() == f(f(a))
         """
         return self
@@ -2280,9 +2289,9 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> f = Constant(Box('f', x, x))
-        >>> assert f.expand() == x(lambda x: f(x))
+        >>> X = Ob("X")
+        >>> f = Constant(Box("f", X, X))
+        >>> assert f.expand() == X(lambda x: f(x))
         """
         variables: list[Variable] = []
         for typ in self.wires(self.stack):
@@ -2327,14 +2336,14 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
+        >>> X, Y = map(Ob, "XY")
         >>> choices = [0, 0, 2, 1, 1, 1, 0, 1, 0]
-        >>> print(TermBase.generate(y, choices, [x, y], "ab"))
-        x(lambda a0: let(c1(a0), lambda b1: c0(b1)))
-        >>> print(TermBase.generate(y, [0, 1, 1], [x, y], "ab"))
+        >>> print(TermBase.generate(Y, choices, [X, Y], "ab"))
+        X(lambda a0: let(c1(a0), lambda b1: c0(b1)))
+        >>> print(TermBase.generate(Y, [0, 1, 1], [X, Y], "ab"))
         c0(v0)
-        >>> print(TermBase.generate(y, choices, [x, y], [None]))
-        x(lambda x0: let(c1(x0), lambda x0: c0(x0)))
+        >>> print(TermBase.generate(Y, choices, [X, Y], [None]))
+        X(lambda x0: let(c1(x0), lambda x0: c0(x0)))
         """
         left, fresh = iter(choices), count()
 
@@ -2376,7 +2385,7 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> x = Variable('x0', Ob('x'))
+        >>> x = Variable("x0", Ob("X"))
         >>> assert TermBase.bound_name("ab", 1, x) == "b1"
         >>> assert TermBase.bound_name([None], 1, x) == "x0"
         >>> assert TermBase.bound_name([None], 1) == "x1"
@@ -2467,8 +2476,8 @@ class Variable(TermBase):
 
     Example
     -------
-    >>> a = Variable('a', Ob('x'))
-    >>> assert a.eval() == Arrow.id(Ob('x')) and a.freevars == [a]
+    >>> a = Variable("a", Ob("X"))
+    >>> assert a.eval() == Arrow.id(Ob("X")) and a.freevars == [a]
     """
     serialised_attrs = ("name", "cod")
 
@@ -2515,9 +2524,9 @@ class Variable(TermBase):
 
         Example
         -------
-        >>> x = Ob("x")
-        >>> assert Variable.fresh("v", x, Variable("v", x))\\
-        ...     == Variable("v_", x)
+        >>> X = Ob("X")
+        >>> assert Variable.fresh("v", X, Variable("v", X))\\
+        ...     == Variable("v_", X)
         """
         names = {
             variable.name for term in terms for variable in term.freevars}
@@ -2536,16 +2545,17 @@ class Constant(TermBase):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Constant(Box('f', x, y))
-    >>> assert f.stack == x and f.cod == y and not f.freevars
-    >>> print(f(Variable('a', x)))
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Constant(Box("f", X, Y))
+    >>> assert f.stack == X and f.cod == Y and not f.freevars
+    >>> print(f(Variable("a", X)))
     f(a)
     """
     serialised_attrs = ("box", )
 
     def __init__(self, box: Box):
         assert_isinstance(box, Box)
+        assert_isinstance(box, self.functor.cod)
         self.box, self.freevars = box, []
         self.stack, self.cod = box.dom, box.cod
         self.offset = 0 if box.dom else None
@@ -2576,22 +2586,23 @@ class Application(TermBase):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
-    >>> a = Variable('a', x)
+    >>> X, Y = map(Ob, "XY")
+    >>> f, g = Constant(Box("f", X, Y)), Constant(Box("g", Y, X))
+    >>> a = Variable("a", X)
     >>> assert g(f(a)).eval() == f.box >> g.box
     >>> assert g(f(a)).freevars == [a] and g(f(a)).stack is None
     >>> f(f(a))
     Traceback (most recent call last):
         ...
-    ValueError: f of stack x does not apply to f(a) of stack None and \
-type y.
+    ValueError: f of stack X does not apply to f(a) of stack None and \
+type Y.
     """
     serialised_attrs = ("func", "arg")
 
     def __init__(self, func: TermBase, arg: TermBase):
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
+        self.scan_constants(func, arg)
         if arg.stack or func.stack != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
                 func, func.stack, arg, arg.stack, arg.cod))
@@ -2683,23 +2694,23 @@ class Kappa(TermBase):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f, a = Constant(Box('f', x, y)), Variable('a', x)
+    >>> X, Y = map(Ob, "XY")
+    >>> f, a = Constant(Box("f", X, Y)), Variable("a", X)
     >>> term = Kappa((a, ), f(a))
-    >>> assert term == x(lambda a: f(a)) and term.eval() == f.box
-    >>> assert term.stack == x and not term.freevars
-    >>> Kappa((Variable('b', x), ), f(a))
+    >>> assert term == X(lambda a: f(a)) and term.eval() == f.box
+    >>> assert term.stack == X and not term.freevars
+    >>> Kappa((Variable("b", X), ), f(a))
     Traceback (most recent call last):
         ...
     ValueError: Expected the free variable of f(a), with no stack, got b.
     """
     serialised_attrs = ("variables", "body", "offset")
     offset: int
-    above: ClassVar[type[Kappa] | None] = None
 
     def __init__(self, variables: tuple[Variable, ...], body: TermBase,
                  offset: int | None = None):
         assert_isinstance(body, TermBase)
+        self.scan_constants(body)
         variables = tuple(variables)
         if body.stack or list(variables) != body.freevars or offset:
             raise ValueError(messages.NOT_THE_VARIABLE.format(
@@ -2800,8 +2811,7 @@ class Kappa(TermBase):
                       ) -> Callable[[Callable], Kappa]:
         """
         The kappa of a Python function from a variable for each wire of
-        ``dom``, named after its parameters, to the body, at the level of
-        the body when it is higher, see :meth:`TermBase.highest`.
+        ``dom``, named after its parameters, to the body.
 
         Parameters:
             dom : The types of the variables.
@@ -2809,12 +2819,12 @@ class Kappa(TermBase):
 
         Example
         -------
-        >>> x = Ob('x')
-        >>> f = Constant(Box('f', x, x))
-        >>> @Kappa.from_callable(x)
+        >>> X = Ob("X")
+        >>> f = Constant(Box("f", X, X))
+        >>> @Kappa.from_callable(X)
         ... def term(a):
         ...     return f(f(a))
-        >>> assert term == x(lambda a: f(f(a)))
+        >>> assert term == X(lambda a: f(f(a)))
         """
         def decorator(function):
             names, wires = list(signature(function).parameters), cls.wires(dom)
@@ -2822,33 +2832,9 @@ class Kappa(TermBase):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")
             variables = tuple(map(cls.variable_factory, names, wires))
-            body = function(*variables)
-            level = cls.highest(cls, body.kappa_factory)
-            try:
-                return level(variables, body, offset)
-            except ValueError:
-                for higher in level.levels(body):
-                    with suppress(ValueError):
-                        return higher(variables, body, offset)
-                raise
+            return cls(variables, function(*variables), offset)
 
         return decorator
-
-    @classmethod
-    def levels(cls, body: TermBase) -> Iterator[type[Kappa]]:
-        """
-        The levels :attr:`above` this one where a body evaluates, lowest
-        first: those of a category that has the boxes of its constants. A
-        kappa that this level refuses is of the lowest that accepts it,
-        e.g. only a category with discards binds a variable its body does
-        not use.
-        """
-        level = cls.above
-        while level is not None and all(
-                issubclass(constant.box.ar, level.functor.cod)
-                for constant in body.constants):
-            yield level
-            level = level.above
 
 
 type Term = Variable | Constant | Application | Kappa
@@ -2867,10 +2853,10 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
-    >>> term = let(f(Variable('a', x)), lambda b: g(b))
-    >>> assert term == y(lambda b: g(b))(f(Variable('a', x)))
+    >>> X, Y = map(Ob, "XY")
+    >>> f, g = Constant(Box("f", X, Y)), Constant(Box("g", Y, X))
+    >>> term = let(f(Variable("a", X)), lambda b: g(b))
+    >>> assert term == Y(lambda b: g(b))(f(Variable("a", X)))
     >>> assert term.eval() == f.box >> g.box
     """
     kappa = expression.kappa_factory.from_callable(expression.cod, offset)
@@ -2908,18 +2894,18 @@ def kappa_calculus(
     Example
     -------
     >>> from discopy.braided import Ty, Box, Braid, Diagram, Kappa, Constant
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', y @ x, x)
-    >>> term = (Braid(x, y) >> f).to_term()
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", Y @ X, X)
+    >>> term = (Braid(X, Y) >> f).to_term()
     >>> print(term)
-    (x @ y)(lambda x0, x1: let(Braid(x, y)(x0, x1), lambda x2, x3: f(x2, x3)))
-    >>> assert isinstance(term, Kappa) and term.eval() == Braid(x, y) >> f
+    (X @ Y)(lambda x0, x1: let(Braid(X, Y)(x0, x1), lambda x2, x3: f(x2, x3)))
+    >>> assert isinstance(term, Kappa) and term.eval() == Braid(X, Y) >> f
     >>> assert Kappa.__mro__[2].__module__ == "discopy.monoidal"
     """
     parents: list = list(dict.fromkeys(
         base.term_factory for base in diagram.__bases__
         if hasattr(base, "term_factory")))
-    module, level = diagram.__module__, diagram.__module__.split('.')[-1]
+    module, level = diagram.__module__, diagram.__module__.split(".")[-1]
     base = subclass("TermBase", parents, module, TERMS["TermBase"].format(
         level))
     base.strategy = classmethod(TermBase.strategy.__func__)
@@ -2930,7 +2916,7 @@ def kappa_calculus(
             getattr(parent, attr) for parent in parents
         ], module, TERMS[name].format(level))
         setattr(base, attr, former)
-    base.kappa_factory.above, diagram.term_factory = None, base
+    diagram.term_factory = diagram.ob.term_factory = base
     return (base, base.variable_factory, base.constant_factory,
             base.application_factory, base.kappa_factory)
 
@@ -2942,10 +2928,10 @@ class AlphaEquation(AbstractEquation):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Constant(Box('f', x, y))
-    >>> assert AlphaEquation(x(lambda a: f(a)), x(lambda b: f(b)))
-    >>> assert not AlphaEquation(f(Variable('a', x)), f(Variable('b', x)))
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Constant(Box("f", X, Y))
+    >>> assert AlphaEquation(X(lambda a: f(a)), X(lambda b: f(b)))
+    >>> assert not AlphaEquation(f(Variable("a", X)), f(Variable("b", X)))
     """
     def __bool__(self):
         term, *others = self.terms
@@ -2953,7 +2939,7 @@ class AlphaEquation(AbstractEquation):
 
 
 TermBase.functor = Functor.id(Arrow)
-Arrow.term_factory = TermBase
+Arrow.term_factory = Ob.term_factory = TermBase
 TermBase.equivalence_factory = AlphaEquation
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
