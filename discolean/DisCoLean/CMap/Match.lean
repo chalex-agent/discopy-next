@@ -1,4 +1,4 @@
-import DisCoLean.Rewriting.Sweep
+import DisCoLean.CMap.Sweep
 
 /-!
 # Matches, and the soundness of planar double-pushout rewriting
@@ -19,8 +19,8 @@ one whose map is the host's with the image replaced (`rewrite_sound`): the
 double pushout.
 -/
 
-namespace Rewriting
-open Premonoidal
+namespace DisCoLean.CMap
+open DisCoLean.Monoidal
 
 variable {S : Signature}
 
@@ -33,10 +33,10 @@ def cutAfter (ws : List Wires) : List Nat → List (Nat × Nat) → List Nat
     | none => cut
 
 theorem Sweeps.cutAfter {ws : List Wires} {X Y : List Nat} {order : List (Nat × Nat)}
-    (h : Sweeps ws X order Y) : Rewriting.cutAfter ws X order = Y := by
+    (h : Sweeps ws X order Y) : CMap.cutAfter ws X order = Y := by
   induction h with
   | nil => rfl
-  | cons hk _ _ ih => simp [Rewriting.cutAfter, hk, ih]
+  | cons hk _ _ ih => simp [CMap.cutAfter, hk, ih]
 
 /-- A diagram with a hole, `Match` in `discopy.monoidal`: the substitution
 of `target` is `above >> left @ target @ right >> below`. -/
@@ -49,7 +49,7 @@ structure Match (S : Signature) where
 /-- `Match.substitute`: the layers of `above`, those of `target` with `left`
 and `right` beside each, then those of `below`. -/
 def Match.substitute (m : Match S) (target : Diagram S) : List (Layer S) :=
-  m.above ++ target.layers.map (Runs.whisker m.left m.right) ++ m.below
+  m.above ++ target.inside.map (Runs.whisker m.left m.right) ++ m.below
 
 /-- `CMap.complement`: sweep the kept vertices with the hole as the last. -/
 def complement (place : List Nat → List Nat → List Nat → Option Nat) (dom : List Nat)
@@ -99,7 +99,7 @@ theorem substitute_runs {place : List Nat → List Nat → List Nat → Option N
     (typed : ∀ v ∈ kept, Typed τ v)
     (h : complement place dom kept hole cod = some order)
     (hm : context τ kept hole dom order = some m)
-    {target : Diagram S} {ps : List (Vertex S)} (ht : Runs τ hole.1 target.layers ps hole.2) :
+    {target : Diagram S} {ps : List (Vertex S)} (ht : Runs τ hole.1 target.inside ps hole.2) :
     ∃ above below : List (Vertex S),
       Runs τ dom (m.substitute target) (above ++ ps ++ below) cod ∧ (above ++ below).Perm kept := by
   obtain ⟨hs, hp⟩ := sweep_spec h
@@ -176,7 +176,7 @@ theorem substitute_sound {place : List Nat → List Nat → List Nat → Option 
     (typed : ∀ v ∈ kept, Typed τ v)
     (h : complement place dom kept hole cod = some order)
     (hm : context τ kept hole dom order = some m)
-    {target : Diagram S} {ps : List (Vertex S)} (ht : Runs τ hole.1 target.layers ps hole.2) :
+    {target : Diagram S} {ps : List (Vertex S)} (ht : Runs τ hole.1 target.inside ps hole.2) :
     ∃ vs : List (Vertex S), Runs τ dom (m.substitute target) vs cod ∧ vs.Perm (kept ++ ps)
       ∧ Composable (dom.map τ) (m.substitute target)
       ∧ codFrom (dom.map τ) (m.substitute target) = cod.map τ := by
@@ -187,4 +187,4 @@ theorem substitute_sound {place : List Nat → List Nat → List Nat → Option 
       (List.perm_append_comm (l₁ := ps) (l₂ := below)).append_left above
   exact this.trans (hp.append_right ps)
 
-end Rewriting
+end DisCoLean.CMap
