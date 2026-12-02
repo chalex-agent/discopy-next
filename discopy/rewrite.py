@@ -226,7 +226,7 @@ class Layer[category](cat.Box, TestableGeneric):
         index, at = {}, 0
         for k, layer in enumerate(self.context.inside):
             if len(layer.boxes) != 1:
-                raise AxiomError(messages.IN_A_HOLE.format(i, self))
+                raise AxiomError(messages.NOT_ONE_BOX_IN.format(k, self))
             if isinstance(layer.boxes[0].data, Step):
                 at += len(layer.boxes[0].data.cod)
             else:
