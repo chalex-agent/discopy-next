@@ -2551,6 +2551,62 @@ let(e(x2), lambda: h(x1), offset=1)))
             result = result >> step
         return result
 
+    def interchanges_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
+        """
+        A rewrite by interchangers from the diagram to ``other``, equal to it
+        up to interchange: down to their normal form and back up, without
+        the loops, i.e. no diagram is passed twice. It is not the shortest.
+
+        This is the witness of a planar match, see
+        :meth:`discopy.cmap.CMap.match`: from a diagram to the one where the
+        left side of the rule is a subdiagram, the match with the left side
+        substituted. Finding the match does not build it.
+
+        Parameters:
+            other : The diagram to rewrite into.
+            left : Passed to :meth:`normalization`.
+
+        Raises:
+            NotImplementedError : When either diagram is not
+                boundary-connected, see :meth:`normal_form`.
+            AxiomError : When the two are not equal up to interchange.
+
+        Example
+        -------
+        The caps of the spiral look nested, but two of them can be pulled
+        side by side, once the spiral is partly unrolled.
+
+        >>> from discopy.drawing import spiral
+        >>> diagram = spiral(3)
+        >>> cap = diagram.boxes[1]
+        >>> match = list(diagram.to_map().match((cap @ cap).to_map()))[1]
+        >>> target = match.substitute(cap @ cap)
+        >>> rewrite = diagram.interchanges_to(target)
+        >>> assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        >>> len(rewrite.inside)
+        28
+        >>> x = Ty('x')
+        >>> Box('f', x, x).interchanges_to(Box('g', x, x))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: f and g are not equal up to interchange.
+        """
+        down = self.normalization(left=left)
+        up = other.normalization(left=left).dagger()
+        if down.cod != up.dom:
+            raise AxiomError(messages.NOT_INTERCHANGED.format(self, other))
+        layers, seen = [], {self: 0}
+        for layer in (down >> up).inside:
+            if layer.cod in seen:
+                del layers[seen[layer.cod]:]
+                seen = {
+                    diagram: i for diagram, i in seen.items()
+                    if i <= len(layers)}
+            else:
+                layers.append(layer)
+                seen[layer.cod] = len(layers)
+        return self.rewrite_factory(tuple(layers), self, other)
+
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``, one move

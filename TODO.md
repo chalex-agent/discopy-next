@@ -10,3 +10,4 @@
 - [x] Rewrite: `normalization` returns a `Rewrite`, `Rewrite.to_gif` plays the laxators, and `Equation.path` and `Equation.to_gif` go
 - [x] Rewrite: `rigid.Unsnake`, the step of `snake_equations` with its own frames, and `normalization` made of interchangers and unsnakes
 - [x] Rewrite: braided Reidemeister moves, `braided.Unbraid` for `braid_then_inverse` (II) and `Slide` of a braid through a wire drawn as a triple point (III)
+- [x] Rewrite: `Diagram.interchanges_to`, the interchangers that make a planar DPO match a subdiagram, optional so that `CMap.match` stays fast
