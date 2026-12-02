@@ -23,7 +23,7 @@ Summary
     Curry
     Copy
     Discard
-    Function
+    Cofunction
     Permutation
     Swap
     Sum
@@ -495,10 +495,10 @@ class Discard(closed.markov.Discard, Copy):
     "The discard of an abstract type, i.e. a copy with zero legs."
 
 
-class Function(closed.markov.Function, Box):
+class Cofunction(closed.markov.Cofunction, Box):
     """
-    A markov function in an abstract diagram, which copies or discards, so
-    that plumbing tensors into a function of this level rather than of
+    A Markov cofunction in an abstract diagram, which copies or discards, so
+    that plumbing tensors into a cofunction of this level rather than of
     :mod:`~discopy.closed`.
 
     >>> x = Ty('x')
@@ -510,7 +510,7 @@ class Permutation(closed.markov.Permutation, Box):
     "A permutation of abstract types."
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
 class Swap(Permutation, closed.markov.Swap, BinaryBoxConstructor, Box):
@@ -724,7 +724,7 @@ type Term = Constant | Variable | Application | Abstraction
 Id = Diagram.id
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.permutation_factory = Permutation
 Diagram.swap_factory = Swap
 Diagram.curry_factory = Curry

@@ -10,9 +10,9 @@
 >
 > Do not keep the old names as aliases. Make the docstrings state the convention plainly: in a comarkov category plumbing is a function, in a Markov category it is a cofunction. Run the full test suite including doctests and lint. Do the work yourself; do not create another thread.
 
-- [ ] `python.finset.Function` -> `Cofunction`, FinSet kept as `op.Comarkov[Cofunction]`
-- [ ] `markov.Function` -> `Cofunction`, `comarkov.Cofunction` -> `Function`, at every level
-- [ ] factories, `from_*`, `abc` methods, attributes, tree keys, doctest images
-- [ ] docstrings state the convention
-- [ ] changelog fragment
-- [ ] unit tests, doctests and lint
+- [x] `python.finset.Function` -> `Cofunction`, FinSet kept as `op.Comarkov[Cofunction]`
+- [x] `markov.Function` -> `Cofunction`, `comarkov.Cofunction` -> `Function`, at every level
+- [x] factories, `from_*`, `abc` methods, attributes, tree keys, doctest images
+- [x] docstrings state the convention
+- [x] changelog fragment
+- [x] unit tests, doctests and lint

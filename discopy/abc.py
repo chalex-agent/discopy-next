@@ -2343,34 +2343,36 @@ class MarkovCategory[
         return cls.copy(x, 0)
 
     @classmethod
-    def function(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
+    def cofunction(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
         """
-        Copy, discard and permute the objects in ``doms`` so that output
-        ``i`` is a copy of ``doms[xs[i]]``: the copies of each object, as
-        many as the outputs that read it, then the permutation that puts
-        each copy in its place, see
-        :meth:`~discopy.python.finset.Function.factorise`.
+        The cofunction that copies, discards and permutes the objects in
+        ``doms`` so that output ``i`` is a copy of ``doms[xs[i]]``, i.e. the
+        function ``xs`` from outputs to inputs read backwards: the copies of
+        each object, as many as the outputs that read it, then the
+        permutation that puts each copy in its place, see
+        :meth:`~discopy.python.finset.Cofunction.factorise`.
 
         Parameters:
             xs : The object of ``doms`` that each output reads.
             doms : The objects to copy, discard and permute.
         """
-        from discopy.python.finset import Function
+        from discopy.python.finset import Cofunction
         doms = list(doms)
-        counts, perm = Function(
+        counts, perm = Cofunction(
             list(xs), Nat(len(doms)), Nat(len(xs))).factorise()
         copies = list(map(cls.copy, doms, counts)) or [cls.id(cls.ob())]
         return copies[0].tensor(*copies[1:]) >> cls.permutation(
             perm, [dom for dom, n in zip(doms, counts) for _ in range(n)])
 
     @classmethod
-    def from_function(cls, func: Sequence[int], dom: C0) -> C1:
+    def from_cofunction(cls, cofunc: Sequence[int], dom: C0) -> C1:
         """
-        The function on the atomic objects of ``dom`` by :meth:`function`;
-        a free category overrides it with a native box, see
-        :meth:`~discopy.markov.Diagram.from_function`.
+        The cofunction on the atomic objects of ``dom`` by
+        :meth:`cofunction`; a free category overrides it with a native box,
+        see :meth:`~discopy.markov.Diagram.from_cofunction`.
         """
-        return cls.function(func, [dom[i:i + 1] for i in range(len(dom))])
+        return cls.cofunction(
+            cofunc, [dom[i:i + 1] for i in range(len(dom))])
 
     @axiom
     def copy_counitality[X: Obj[C0]](
@@ -2460,11 +2462,11 @@ class ComarkovCategory[
         return cls.merge(x, 0)
 
     @classmethod
-    def cofunction(cls, xs: Sequence[int], cods: Sequence[C0]) -> C1:
+    def function(cls, xs: Sequence[int], cods: Sequence[C0]) -> C1:
         """
-        Permute, merge and add noise to the objects in ``cods`` so that
-        input ``i`` goes to ``cods[xs[i]]``, the dual of
-        :meth:`MarkovCategory.function`: the permutation that puts the
+        The function that permutes, merges and adds noise to the objects in
+        ``cods`` so that input ``i`` goes to ``cods[xs[i]]``, the dual of
+        :meth:`MarkovCategory.cofunction`: the permutation that puts the
         inputs in place then the merges of each object, as many as the
         inputs that go to it.
 
@@ -2472,22 +2474,22 @@ class ComarkovCategory[
             xs : The object of ``cods`` that each input goes to.
             cods : The objects to merge into.
         """
-        from discopy.python.finset import Function
+        from discopy.python.finset import Cofunction
         cods = list(cods)
-        counts, perm = Function(
+        counts, perm = Cofunction(
             list(xs), Nat(len(cods)), Nat(len(xs))).factorise()
         merges = list(map(cls.merge, cods, counts)) or [cls.id(cls.ob())]
         return cls.permutation(perm.dagger(), [cods[i] for i in xs])\
             >> merges[0].tensor(*merges[1:])
 
     @classmethod
-    def from_cofunction(cls, cofunc: Sequence[int], cod: C0) -> C1:
+    def from_function(cls, func: Sequence[int], cod: C0) -> C1:
         """
-        The cofunction on the atomic objects of ``cod`` by
-        :meth:`cofunction`; a free category overrides it with a native box,
-        see :meth:`~discopy.comarkov.Diagram.from_cofunction`.
+        The function on the atomic objects of ``cod`` by :meth:`function`;
+        a free category overrides it with a native box, see
+        :meth:`~discopy.comarkov.Diagram.from_function`.
         """
-        return cls.cofunction(cofunc, [cod[i:i + 1] for i in range(len(cod))])
+        return cls.function(func, [cod[i:i + 1] for i in range(len(cod))])
 
     @axiom
     def merge_associativity[X: Obj[C0]](
@@ -2951,12 +2953,12 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             right : The object of ``apexes`` that each output reads.
             apexes : The objects of the apex.
         """
-        from discopy.python.finset import Function
+        from discopy.python.finset import Cofunction
         apexes = list(apexes)
         n = Nat(len(apexes))
-        ins, gather = Function(
+        ins, gather = Cofunction(
             list(left), n, Nat(len(left))).factorise()
-        outs, scatter = Function(
+        outs, scatter = Cofunction(
             list(right), n, Nat(len(right))).factorise()
         spiders = list(map(cls.spiders, ins, outs, apexes))\
             or [cls.id(cls.ob())]

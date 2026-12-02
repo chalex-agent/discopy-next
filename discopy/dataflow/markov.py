@@ -15,7 +15,7 @@ Summary
     Ty
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -174,15 +174,15 @@ class Box(markov.Box, symmetric.Box, Diagram):
     """
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov dataflow diagram. """
+class Cofunction(markov.Cofunction, Box):
+    """ A cofunction in a Markov dataflow diagram. """
 
 
 class Permutation(markov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a Markov dataflow diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
 class Swap(Permutation, markov.Swap, symmetric.Swap,
@@ -190,7 +190,7 @@ class Swap(Permutation, markov.Swap, symmetric.Swap,
     """ A swap in a Markov dataflow diagram. """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """ A copy in a Markov dataflow diagram. """
 
 
@@ -232,7 +232,7 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.discard_factory = Discard

@@ -89,7 +89,7 @@ from discopy.abc import (
     TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
-from discopy.python.finset import Function, Permutation
+from discopy.python.finset import Cofunction, Permutation
 from discopy.utils import (
     factory_name,
     from_tree,
@@ -732,7 +732,8 @@ class Hypergraph[category](
         cod = cls.ob.tensor(*(doms[i] for i in xs)) if dom else cls.ob.unit()
         boxes = ()
         dom_wires = tuple(range(len(dom)))
-        cod_wires = tuple(Function.permutation(xs, [len(typ) for typ in doms]))
+        cod_wires = tuple(Cofunction.permutation(
+            xs, [len(typ) for typ in doms]))
         return cls(dom, cod, boxes, (dom_wires, (), cod_wires))
 
     @classmethod

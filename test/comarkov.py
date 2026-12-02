@@ -30,16 +30,16 @@ def test_Merge_takes_index():
     from discopy.abc import Nat
     x = Ty('x')
     assert Merge(x, int64(3)) == Merge(x, Nat(3)) == Merge(x, 3)
-    assert Cofunction(x, int64([0, 0, 0])) == Merge(x, 3)
+    assert Function(x, int64([0, 0, 0])) == Merge(x, 3)
     zero = type("Zero", (), {"__index__": lambda _: 0})()
-    for box in (Merge(x, zero), Cofunction(x, int64([]))):
+    for box in (Merge(x, zero), Function(x, int64([]))):
         assert isinstance(box, Noise) and box == Noise(x)
 
 
-def test_Cofunction_takes_index():
+def test_Function_takes_index():
     from numpy import int64
     x, y = Ty('x'), Ty('y')
-    assert Cofunction(x @ y, int64([1, 0, 0])) == Cofunction(x @ y, [1, 0, 0])
+    assert Function(x @ y, int64([1, 0, 0])) == Function(x @ y, [1, 0, 0])
 
 
 def test_Noise():
@@ -163,27 +163,27 @@ def test_CMap():
     assert Merge(x).to_map().to_diagram() == Merge(x)
 
 
-def test_Cofunction():
+def test_Function():
     x, y = Ty('x'), Ty('y')
-    f = Cofunction(x @ y, [1, 0, 0])
+    f = Function(x @ y, [1, 0, 0])
     assert f.dom == y @ x @ x and f.size == 1
-    assert Cofunction(x, [0, 0, 0]) == Merge(x, 3)
+    assert Function(x, [0, 0, 0]) == Merge(x, 3)
     with raises(ValueError):
-        Cofunction(x, [1])
-    assert isinstance(Swap(x, y), Cofunction)
-    assert isinstance(Merge(x), Cofunction)
+        Function(x, [1])
+    assert isinstance(Swap(x, y), Function)
+    assert isinstance(Merge(x), Function)
     assert Diagram.merge(x @ y, 0) == Noise(x) @ Noise(y)
     assert Equation(f, y @ Merge(x) >> Swap(y, x))
-    assert f.cofunc == op.Comarkov(finset.Function([1, 0, 0], 2, 3))
+    assert f.func == op.Comarkov(finset.Cofunction([1, 0, 0], 2, 3))
     for box in (f, Merge(x), Swap(x, y)):
         assert eval(repr(box), dict(
             comarkov=comarkov, monoidal=monoidal)) == box
         assert loads(dumps(box)) == box
 
 
-def test_Cofunction_Functor():
+def test_Function_Functor():
     x, y = Ty('x'), Ty('y')
-    f = Cofunction(x @ y, [1, 0, 0])
+    f = Function(x @ y, [1, 0, 0])
     F = Functor({x: int, y: str}, {}, cod=additive.Function)
     assert F(f)("a", 0) == ("a", 1)
     assert F(f)(7, 1) == F(f)(7, 2) == (7, 0)
@@ -191,18 +191,18 @@ def test_Cofunction_Functor():
     assert diagram.to_hypergraph().to_diagram() == diagram
 
 
-def test_Functor_sends_a_Cofunction_to_one_Cofunction():
+def test_Functor_sends_a_Function_to_one_Function():
     x, y = Ty('x'), Ty('y')
-    f = Cofunction(x @ y, [1, 0, 0])
+    f = Function(x @ y, [1, 0, 0])
     assert Functor.id(Diagram)(f) == f
     G = Functor({x: x @ y, y: x}, {})
-    assert G(f) == Cofunction(x @ y @ x, [2, 0, 1, 0, 1])
+    assert G(f) == Function(x @ y @ x, [2, 0, 1, 0, 1])
 
 
 def test_Layer():
     x, y = Ty('x'), Ty('y')
     assert Layer(Merge(x), Merge(y)).boxes_or_types == (
-        Cofunction(x @ y, [0, 0, 1, 1]), )
+        Function(x @ y, [0, 0, 1, 1]), )
     diagram = Noise(x) @ y @ x >> x @ Swap(y, x) >> Merge(x) @ y
     assert diagram.foliation() == Swap(y, x)
 
@@ -211,10 +211,10 @@ def test_dagger():
     from discopy import frobenius, markov
     from discopy.neural.network import Cofunction as C, Dims, Function as F
     x, y = Dims(2), Dims(3)
-    assert F(x @ y, [1, 0, 0]).dagger() == C(x @ y, [1, 0, 0])
     assert C(x @ y, [1, 0, 0]).dagger() == F(x @ y, [1, 0, 0])
+    assert F(x @ y, [1, 0, 0]).dagger() == C(x @ y, [1, 0, 0])
     with raises(AxiomError):
-        Cofunction(Ty('x') @ Ty('y'), [1, 0, 0]).dagger()
+        Function(Ty('x') @ Ty('y'), [1, 0, 0]).dagger()
 
 
 def test_structural_boxes():

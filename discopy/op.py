@@ -27,17 +27,17 @@ Summary
 
 Example
 -------
-A :class:`~discopy.python.finset.Function` is a function between finite sets
-read backwards, from the outputs it reads to the inputs, so that the copy is
-an arrow from ``1`` to ``2``. Its opposite is the category of finite sets and
-functions, where the merge of two elements is the function from ``2`` to
-``1``:
+A :class:`~discopy.python.finset.Cofunction` is a function between finite
+sets read backwards, from the outputs it reads to the inputs, so that the
+copy is an arrow from ``1`` to ``2``. Its opposite is the category of finite
+sets and functions, where the merge of two elements is the function from
+``2`` to ``1``:
 
 >>> from discopy.abc import Nat
->>> from discopy.python.finset import Function
->>> FinSet = Comarkov[Function]
+>>> from discopy.python.finset import Cofunction
+>>> FinSet = Comarkov[Cofunction]
 >>> merge = FinSet.merge(Nat(1))
->>> assert merge == FinSet(Function.copy(Nat(1)))
+>>> assert merge == FinSet(Cofunction.copy(Nat(1)))
 >>> assert (merge.dom, merge.cod) == (Nat(2), Nat(1))
 
 Composition is that of the underlying category in the other order:
@@ -217,14 +217,14 @@ class Symmetric(Monoidal, SymmetricCategory):
 class Comarkov(Symmetric, ComarkovCategory):
     """
     An arrow of the opposite of a Markov ``category``, whose merges are the
-    copies of the category: the opposite of :class:`finset.Function
-    <discopy.python.finset.Function>` by default, i.e. finite sets and
-    functions.
+    copies of the category: the opposite of :class:`finset.Cofunction
+    <discopy.python.finset.Cofunction>` by default, i.e. finite sets and
+    functions, the free comarkov category on one object.
 
     Parameters:
         inside (category) : The arrow of the category, the other way round.
     """
-    category = finset.Function
+    category = finset.Cofunction
 
     @classmethod
     def merge(cls, x, n: int = 2) -> Comarkov:
@@ -243,12 +243,12 @@ class Markov(Symmetric, MarkovCategory):
     """
     An arrow of the opposite of a comarkov ``category``, whose copies are the
     merges of the category: the opposite of :class:`Comarkov` by default,
-    i.e. :class:`finset.Function <discopy.python.finset.Function>` again.
+    i.e. :class:`finset.Cofunction <discopy.python.finset.Cofunction>` again.
 
     Parameters:
         inside (category) : The arrow of the category, the other way round.
     """
-    category = Comarkov[finset.Function]
+    category = Comarkov[finset.Cofunction]
 
     @classmethod
     def copy(cls, x, n: int = 2) -> Markov:

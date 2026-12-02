@@ -1469,7 +1469,7 @@ which to_drawing recomputes.
         """
         doms = list(doms)
         dom = cls.ob().tensor(*doms)
-        wires = finset.Permutation(finset.Function.permutation(
+        wires = finset.Permutation(finset.Cofunction.permutation(
             xs, [len(block) for block in doms]).inside)
         if wires.is_identity:
             return Drawing.id(dom)

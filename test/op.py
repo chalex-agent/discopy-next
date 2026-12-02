@@ -4,7 +4,7 @@ from discopy import op
 from discopy.abc import Nat
 from discopy.testable import Testable
 from discopy.matrix import Matrix
-from discopy.python.finset import Function
+from discopy.python.finset import Cofunction
 
 
 def test_enrolled():
@@ -16,9 +16,9 @@ def test_enrolled():
 
 
 def test_FinSet():
-    FinSet, one, two = op.Comarkov[Function], Nat(1), Nat(2)
-    assert FinSet.merge(one) == FinSet(Function([0, 0], 1, 2))
-    assert FinSet.swap(one, two) == FinSet(Function.swap(two, one))
+    FinSet, one, two = op.Comarkov[Cofunction], Nat(1), Nat(2)
+    assert FinSet.merge(one) == FinSet(Cofunction([0, 0], 1, 2))
+    assert FinSet.swap(one, two) == FinSet(Cofunction.swap(two, one))
     assert FinSet.noise(two).dom == Nat(0) and FinSet.noise(two).cod == two
     assert op.Markov.copy(one).inside == FinSet.merge(one)
 
@@ -32,6 +32,6 @@ def test_transparency():
 
 def test_wrong_category():
     with raises(TypeError):
-        op.Comarkov[Function](Matrix[int].id(1))
+        op.Comarkov[Cofunction](Matrix[int].id(1))
     with raises(TypeError):
         op.Comarkov[Matrix[int]].id(1) >> op.Markov[Matrix[int]].id(1)
