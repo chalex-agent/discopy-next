@@ -89,7 +89,7 @@ from dataclasses import dataclass
 from functools import wraps
 from inspect import signature
 from operator import index
-from types import NoneType
+from types import FunctionType, NoneType
 from typing import TYPE_CHECKING, ClassVar, SupportsIndex
 
 from discopy import messages
@@ -2536,20 +2536,43 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](
         The view whose tensor is the product: a subclass of ``cls`` whose
         :meth:`tensor` is :meth:`otimes`, made once and bound in the module
         of ``cls``, so that its arrows read back from their ``repr``. It is
-        no category of its own in the property matrix, whose laws type the
-        tensor of objects as their ``@``, the sum: the laws of the product
-        are those of ``cls``.
+        only monoidal: the structure ``cls`` has beyond a monoidal category,
+        e.g. its symmetry, and the sum raise ``NotImplementedError`` there,
+        being that of the sum. It is no category of its own in the property
+        matrix, whose laws type the tensor of objects as their ``@``, the
+        sum: the laws of the product are those of ``cls``.
+
+        Example
+        -------
+        >>> from discopy.python.finset import Function
+        >>> Function.multiplicative().swap(1, 2)
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: MultiplicativeFunction has no swap...
         """
         if "multiplicative_view" not in vars(cls):
             def tensor(self, *others):
                 return view.view(cls.view(self).otimes(*map(cls.view, others)))
 
-            def strategy(_, **__):
-                raise NotImplementedError
+            def unavailable(name):
+                def method(*_, **__):
+                    raise NotImplementedError(messages.NOT_MULTIPLICATIVE
+                                              .format(view.__name__, name,
+                                                      cls.__name__))
+                return method
 
+            structure = {
+                name: unavailable(name) for base in cls.__mro__
+                if base.__module__ == __name__ and issubclass(base, Category)
+                and not issubclass(MonoidalCategory, base)
+                and base is not RigCategory
+                for name, attr in vars(base).items()
+                if isinstance(attr, (classmethod, FunctionType))}
             view = type(f"Multiplicative{cls.__name__}", (cls, ), {
+                **structure, "oplus": unavailable("oplus"),
+                "__or__": unavailable("oplus"),
+                "strategy": unavailable("strategy"),
                 "__module__": cls.__module__, "tensor": tensor,
-                "strategy": classmethod(strategy),
                 "__doc__": f"The multiplicative view of {cls.__name__}."})
             setattr(sys.modules[cls.__module__], view.__name__, view)
             cls.multiplicative_view = view

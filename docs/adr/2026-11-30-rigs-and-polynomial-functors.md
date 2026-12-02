@@ -65,13 +65,15 @@ copy >> (f | g) >> merge". The plan is
   `Matrix`, `Dims` and `Network` already compute ⊕ with it. Those whose `@` is ⊗,
   `hopf.Representation`, `quantum.channel.Channel` and the multiplicative halves of `python` and
   `kleisli`, change it when they are made rig categories, and `Tensor`, on `Dim`, stays outside.
-- Every declaration of `RigCategory` is typed with `discopy.testable`: `otimes` by the rule
+- The rules and laws of `RigCategory` are typed with `discopy.testable`: `otimes` by the rule
   `times`, `Hom[C1, A, B] × Hom[C1, C, D] → Hom[C1, Times[C1, A, C], Times[C1, B, D]]`, the left
   distributor by `distribute`, and the laws of the product (`times_associativity`,
   `times_unitality` with its unit `one()`, `times_identity`), the strict right distributivity,
   the naturality of the left distributor and the annihilation by the zero. `Times` reads the
   product of objects off `otimes`. The multiplicative view is not enrolled on its own, as its
-  tensor of objects is not `@`: the laws of the product on the class stand for it.
+  tensor of objects is not `@`: the laws of the product on the class stand for it. It is only
+  monoidal: the structure it inherits beyond that, e.g. the symmetry and the copy of `Function`,
+  is that of the sum, so it raises `NotImplementedError` there.
 - The first instance is `python.finset.Function`, the skeleton of finite sets read backwards,
   with the disjoint union as `@` and the cartesian product as `otimes`. `finset.Permutation` is
   a rig category in the same way. A permutation reads its list as an action, the inverse of the
