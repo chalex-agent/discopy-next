@@ -719,8 +719,9 @@ class Functor(monoidal.Functor):
 
     Note
     ----
-    When the codomain has terms, i.e. its constants are its arrows, the functor
-    sends terms to terms rather than evaluating them to morphisms:
+    When the codomain has terms and the functor sends the constants of a term
+    to terms, it sends the term to a term rather than evaluating it to a
+    morphism:
 
     >>> X, Y = Ty("X"), Ty("Y")
     >>> f, x = (Y << X)("f"), X("x")
@@ -728,18 +729,10 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
-    A :class:`CMap` has no terms, so a term is evaluated into it. Nor has a
-    :class:`~discopy.hypergraph.Hypergraph`, nor even :meth:`Diagram.ev`, so a
-    term is sent there as the image of its diagram:
-
-    >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
-
-    A :class:`Drawing` has neither, but a term is drawn as the box it is,
-    labelled with its name, inside a diagram as well as on its own: only
-    :meth:`TermBase.draw` draws its evaluation.
-
-    >>> assert [str(box) for box in (f(x) @ X).to_drawing().boxes] == [
-    ...     str(f(x))]
+    Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
+    diagram, so it is never a box inside one, and a codomain with no
+    :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
+    the image of the diagram of the term.
 
     The image of a term is checked to have the image of its type:
 
@@ -751,12 +744,13 @@ class Functor(monoidal.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, TermBase) and self.cod is not Drawing:
+        if isinstance(other, TermBase):
             if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
                     and not isinstance(other, Constant):
                 return self(other.eval())
-            if issubclass(get_origin(self.cod.ob), Ty) and issubclass(
-                    self.cod.ob.constant_factory, get_origin(self.cod)):
+            if issubclass(get_origin(self.cod.ob), Ty) and all(
+                    isinstance(self.ar_map[constant], TermBase)
+                    for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
@@ -893,11 +887,13 @@ class Normalising(Testable):
             for strategy in cls.reduction_strategies))
 
 
-class TermBase(Box, AlphaEquivalence):
+class TermBase(Serialisable, AlphaEquivalence):
     """
     A term in the internal language of biclosed categories, an
     :class:`~discopy.testable.Equivalence` up to the names of its bound
-    variables, see :meth:`alpha_eq`.
+    variables, see :meth:`alpha_eq`. A term is not a diagram: it evaluates to
+    one, see :meth:`eval`, by a :class:`Functor` that sends each constant to
+    a diagram.
 
     Attributes:
         dom (Ty): The tensor of the types for each free variable.
@@ -925,7 +921,8 @@ class TermBase(Box, AlphaEquivalence):
     >>> f_, g_ = X(lambda y, left=True: y(f, left=True)), X(lambda y: g(y))
     >>> assert f.cod == f_.cod == X >> Y and g.cod == g_.cod == Y << X
 
-    Terms are required to be linear and planar, they can be drawn as diagrams:
+    Terms are required to be linear and planar, they are drawn as the diagram
+    they evaluate to:
 
     >>> N, S = Ty("N"), Ty("S")
     >>> Alice, loves, Bob = N("Alice"), ((N >> S) << N)("loves"), N("Bob")
@@ -937,6 +934,45 @@ class TermBase(Box, AlphaEquivalence):
     cod: Ty
     freevars: list[Variable]
     functor: ClassVar[Functor] = Functor.id(Diagram)
+    ob: ClassVar[type[Ty]] = Ty
+
+    def __init__(self, name: str, dom: Ty, cod: Ty, data=None,
+                 is_dagger: bool = False):
+        self.name, self.dom, self.cod = name, dom, cod
+        self.data, self.is_dagger = data, is_dagger
+
+    def __str__(self):
+        return str(self.name)
+
+    def setoid(self):
+        """
+        Terms are equal when they are of the same class, with the same name,
+        boundary and data, unless a term former says otherwise, e.g.
+        :meth:`Application.setoid`.
+        """
+        return (factory_key(type(self)), self.name, self.dom, self.cod,
+                self.is_dagger, self.data)
+
+    def __eq__(self, other):
+        return isinstance(other, TermBase) and self.setoid() == other.setoid()
+
+    def __hash__(self):
+        return hash(self.setoid())
+
+    def to_tree(self) -> dict:
+        """
+        The tree of a term: its factory, name and type.
+
+        >>> X = Ty("X")
+        >>> assert X("x").to_tree()["name"] == "x"
+        """
+        tree = {"factory": factory_name(type(self)), "name": self.name,
+                "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        if self.is_dagger:
+            tree["is_dagger"] = True
+        if self.data is not None:
+            tree["data"] = self.data
+        return tree
 
     @abstractmethod
     def eval(self, functor: Functor | None = None) -> ClosedMonoidalCategory:
@@ -955,10 +991,7 @@ class TermBase(Box, AlphaEquivalence):
         """
 
     def draw(self, **kwargs):
-        """
-        Drawing a term by evaluating it in the free biclosed category, whereas
-        inside a diagram a term is drawn as one box, see :class:`Functor`.
-        """
+        """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**kwargs)
 
     def to_closed(self):
@@ -1077,7 +1110,21 @@ class Constant(TermBase):
         return self.cod.atoms()
 
     def eval(self, functor=None):
-        return cat.Functor.__call__(functor or self.functor, self)
+        """
+        The image of the constant under a functor: its box, a state of its
+        type, under the identity functor, which sends it to itself.
+
+        >>> X = Ty("X")
+        >>> assert X("x").eval() == Box("x", Ty(), X)
+        """
+        functor = functor or self.functor
+        result = functor.ar_map[self]
+        if isinstance(result, TermBase):
+            return functor.cod.box_factory(
+                result.name, functor(result.dom), functor(result.cod),
+                data=result.data, is_dagger=result.is_dagger)
+        return result if isinstance(result, functor.cod)\
+            else functor.cod(result, functor(self.dom), functor(self.cod))
 
     def map(self, functor, context):
         return functor.ar_map[self]
@@ -1323,12 +1370,6 @@ class Abstraction(TermBase):
 
 
 type Term = Constant | Variable | Application | Abstraction
-
-
-for law in sorted(
-        set(Box.axioms) - set(Serialisable.axioms) | set(Box.rules)):
-    setattr(TermBase, law, getattr(Box, law).inapplicable(
-        messages.TERM_IS_A_BOX))
 
 
 @dataclass

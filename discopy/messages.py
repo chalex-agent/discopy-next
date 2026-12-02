@@ -210,8 +210,6 @@ NOT_AN_INDEX = "Expected an index in range({}), got {} instead."
 WRONG_NUMBER_OF_WIRES = "Expected {} wires for {}, got {} instead."
 WRONG_NUMBER_OF_BOUNDARIES = \
     "Expected one boundary of wires for each of {} boxes, got {} instead."
-TERM_IS_A_BOX = \
-    "A term is a box: the laws and rules of its category are the diagram's."
 MISSING_BOXES_AND_OFFSETS = (
     "Decoding needs either boxes and offsets, or the two of them zipped.")
 OVERLAPPING_BOXES = (

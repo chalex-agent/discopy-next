@@ -261,12 +261,16 @@ class Functor(closed.monoidal.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(Box, closed.monoidal.TermBase):
+class TermBase(closed.monoidal.TermBase, Box):
     """
-    A term in the internal language of a categorial grammar.
+    A term in the internal language of a categorial grammar, also a box of
+    its derivations: the term's own methods come first.
     """
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     freevars = None
+
+    def __init__(self, name: str, dom: Ty, cod: Ty, **params):
+        Box.__init__(self, name, dom, cod, **params)
 
     def __call__(self, other, left=False):
         return BA(self, other) if left else FA(self, other)
@@ -293,6 +297,10 @@ class Constant(TermBase, closed.monoidal.Constant):
 
 class Variable(TermBase, closed.monoidal.Variable):
     serialised_attrs = closed.monoidal.Variable.serialised_attrs
+
+    def __init__(self, name: str, cod: Ty):
+        closed.monoidal.Variable.__init__(self, name, cod)
+        TermBase.__init__(self, self.name, self.dom, self.cod)
 
     def simplify(self):
         return self

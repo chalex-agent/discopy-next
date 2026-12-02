@@ -595,7 +595,7 @@ Ty.under_factory = Ty.over_factory = staticmethod(Exp)
 Id = Diagram.id
 
 
-class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
+class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
     """
     A term in the internal language of a closed category, i.e. a lambda term
     which need not be linear: this module implements closed markov categories
@@ -618,7 +618,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
     >>> f, x = (X >> Y)("f"), X("x")
     >>> assert x(f, left=True) == f(x)
     """
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     str_transparency = Serialisable.str_transparency
 
     def __call__(self, other, left=False):
@@ -736,6 +736,16 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
             return result
         return result >> functor(
             Unpack(self.cod))  # ty: ignore[invalid-argument-type]
+
+    @property
+    def is_linear(self) -> bool:
+        """
+        Whether each variable occurs once: a constant or a variable is.
+
+        >>> X = Ty("X")
+        >>> assert X("x").is_linear and Variable("v", X).is_linear
+        """
+        return True
 
     def occurrences(self, variable: Variable) -> int:
         "The number of free occurrences of a variable in the term."
@@ -1699,11 +1709,6 @@ Ty.abstraction_factory = Abstraction
 Ty.product_factory = Product
 TermBase.strategy_factory = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
-
-for law in sorted(
-        set(Box.axioms) - set(Serialisable.axioms) | set(Box.rules)):
-    setattr(TermBase, law, getattr(Box, law).inapplicable(
-        messages.TERM_IS_A_BOX))
 
 
 class Equation(markov.Equation):

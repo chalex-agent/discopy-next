@@ -726,18 +726,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "c(box(c, x @ y, x, v), 1, False)",
     "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
-    "closed.monoidal.Constant": 'c("c", x, data=v)',
-    "{closed.markov,lambek.categorial}.Constant "
-    "closed.{monoidal,markov}.Variable":
-    'c("c", x)',
-    "closed.{monoidal,markov}.Application lambek.categorial.FA": "c(f, a)",
-    "{closed.monoidal,closed.markov,lambek.categorial}.Abstraction":
-    "c(u, f(u))",
+    "lambek.categorial.{Constant,Variable}": 'c("c", x)',
+    "lambek.categorial.FA": "c(f, a)",
+    "lambek.categorial.Abstraction": "c(u, f(u))",
     "closed.markov.{Pack,Unpack}": "c(x * y)",
     "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
-    "closed.markov.Tuple": "c(a, u)",
-    "closed.markov.Projection": "c(closed.markov.Tuple(a, u), 1)",
-    "closed.markov.Let": "c(closed.markov.Tuple(a), [u], u)",
     "lambek.categorial.BA": 'c(a, cg.Constant("f", y >> x))',
     "lambek.categorial.{FTR,BTR}": "c(y, a)",
     "lambek.categorial.TypeRaising": "c(y, a, y << (x >> y))",
@@ -854,8 +847,7 @@ BROKEN = {
         "it is built from its type alone",
     },
     "dagger": {
-        "*.{Constant,Variable,Abstraction,Application} "
-        "closed.markov.{Tuple,Projection,Let} lambek.categorial.{FA,BA,*TR,"
+        "lambek.categorial.{Constant,Variable,Abstraction,FA,BA,*TR,"
         "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",

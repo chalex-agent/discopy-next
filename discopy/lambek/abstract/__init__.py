@@ -694,9 +694,9 @@ class Lexicon(Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(Box, closed.markov.TermBase):
+class TermBase(closed.markov.TermBase):
     "A term in the internal language of an abstract categorial grammar."
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     strategy = classmethod(closed.markov.TermBase.strategy.__func__)
 
 
