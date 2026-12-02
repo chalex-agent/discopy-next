@@ -1586,7 +1586,8 @@ class Backend(ABC):
             left = dom[0]
             width = min(1, after - left - .25)
             cross, radius = left + .3 * width, .3 * width
-            centre, arc, slope = left + width - radius, .552 * radius, .15
+            centre, arc = left + width - radius, .552 * radius
+            slope = .15 * width
             self.draw_wire(dom, (left, top), adaptive=adaptive)
             self.draw_wire((left, bottom), cod, adaptive=adaptive)
             for points in [
