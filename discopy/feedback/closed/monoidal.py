@@ -263,19 +263,6 @@ class Curry(Timed, closed.monoidal.Curry):
         """ The arguments of the constructor, which a delay reads. """
         return self.arg, self.n, self.left
 
-    def to_drawing(self):
-        """
-        A delayed curry is drawn as the delay of its argument followed by the
-        delay of the coevaluation, traced over the delayed wires it curries.
-        """
-        if not self.time_step:
-            return super().to_drawing()
-        if not self.n:
-            return self.arg.delay(self.time_step).to_drawing()
-        coeval = self.coeval_factory(self.reset().cod, left=self.left)
-        return (self.arg >> coeval).delay(self.time_step).to_drawing()\
-            .trace(self.n, left=not self.left)
-
 
 class Sum(closed.monoidal.Sum, feedback.Sum, Box):
     """ A closed feedback sum is a closed and a feedback sum. """

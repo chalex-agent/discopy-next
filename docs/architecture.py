@@ -10,47 +10,42 @@ import importlib
 from pathlib import Path
 
 from discopy import monoidal
+from discopy.drawing import Drawing
 
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
 
 HEAD = [
-    ("plain", None, ""), ("linear", "linear", "a bang"),
-    ("feedback", "feedback", "a delay and a trace"),
-    ("dataflow", "dataflow", "head, tail, fby"),
+    ("plain", None, ""), ("feedback", "feedback", "a delay and a trace"),
     ("closed", "closed", "exponentials"),
-    ("feedback.closed", "feedback.closed", "both"),
     ("duals", None, "trace = cups at delay 0")]
 GRID = [
-    [["cat"], ["linear.cat"], ["feedback.cat"], [], [], [], []],
-    [["monoidal"], ["linear.monoidal"], ["feedback"], [],
-     ["closed.monoidal"], ["feedback.closed.monoidal"], ["pivotal"]],
-    [["spacial"], [], [], [], ["rigid"], [], []],
-    [["braided"], [], [], [], [], [], []],
-    [["balanced"], [], ["feedback.balanced"], [], [],
-     ["feedback.closed.balanced"], ["ribbon"]],
-    [["symmetric"], ["linear.symmetric"], ["feedback.symmetric"],
-     ["dataflow.symmetric"], ["closed.symmetric"],
-     ["feedback.closed.symmetric"], ["compact"]],
-    [["markov", "comarkov"], ["linear.markov"],
-     ["feedback.markov", "feedback.comarkov"], ["dataflow.markov"],
-     ["closed.markov"], ["feedback.closed.markov"], ["frobenius"]],
+    [["cat"], ["feedback.cat"], [], []],
+    [["monoidal"], ["feedback"], ["closed.monoidal"], ["pivotal"]],
+    [["spacial"], [], ["rigid"], []],
+    [["braided"], [], [], []],
+    [["balanced"], ["feedback.balanced"], [], ["ribbon"]],
+    [["symmetric"], ["feedback.symmetric"], ["closed.symmetric"],
+     ["compact"]],
+    [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
+     ["closed.markov"], ["frobenius"]],
 ]
-LABELS = {
-    "<<": "ev", ">>": "ev", "**": "ev", "__call__": "ev", "lambda": "λ",
-    "FollowedBy(x)": "fby"}
+LABELS = {"<<": "ev", ">>": "ev", "**": "ev", "__call__": "ev"}
 
 
 def picture(name):
-    """ The equation that defines a module, drawn by itself. """
+    """ The equation that defines a module, drawn by itself; that of
+    ``cat`` is put together from drawings, with the identity a longer wire,
+    since composing with the identity diagram draws nothing. """
     m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "linear.cat": "linear.monoidal",
-        "feedback.cat": "feedback"}.get(name, name))
+        "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
     if name == "cat":
-        return eq(m.Id(x) >> f, f, f >> m.Id(x))
+        wire = Drawing.id(x).stretch(1)
+        lhs, rhs = wire >> f.to_drawing(), f.to_drawing() >> wire
+        return lhs.add(f.to_drawing(), "=").add(rhs, "=")
     if name == "monoidal":
         return eq(f @ x >> x @ g, x @ g >> f @ x)
     if name == "spacial":
@@ -67,20 +62,6 @@ def picture(name):
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
     if name == "comarkov":
         return eq(x @ m.Merge(x, 0) >> m.Merge(x), m.Id(x))
-    if name == "linear.cat":
-        return eq(
-            m.Digging(x) >> m.Dereliction(x.bang()), m.Id(x.bang()))
-    if name == "linear.monoidal":
-        return eq(m.Diagram.contraction(x)
-                  >> x.bang() @ m.Diagram.weakening(x), m.Id(x.bang()))
-    if name == "linear.symmetric":
-        contraction = m.Diagram.contraction(x)
-        return eq(
-            contraction >> m.Diagram.exchange(x, x.bang()), contraction)
-    if name == "linear.markov":
-        dereliction = m.Dereliction(x)
-        return eq(dereliction >> m.Copy(x),
-                  m.Copy(x.bang()) >> dereliction @ dereliction)
     if name == "feedback.cat":
         f = m.Box("f", x, y)
         return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())
@@ -99,21 +80,9 @@ def picture(name):
     if name == "feedback.comarkov":
         cofix = (m.Merge(x) >> f).trace()
         return eq(cofix, f >> cofix)
-    if name.startswith("dataflow."):
-        x = m.Ty(m.Wire("x", is_constant=False))
-        fby, head, tail = m.FollowedBy(x), x.head, x.tail.delay()
-        if name == "dataflow.symmetric":
-            return eq(fby.dagger() >> fby, m.Id(x))
-        return eq(fby >> m.Copy(x), m.Copy(head) @ m.Copy(tail)
-                  >> head @ m.Swap(head, tail) @ tail >> fby @ fby)
     if name.startswith("closed."):
         exp = x << y if name == "closed.monoidal" else x ** y
         return eq(m.Eval(exp).curry(), m.Id(exp))
-    if name.startswith("feedback.closed."):
-        exp = x << x if name.endswith(("monoidal", "balanced")) else x ** x
-        ev = m.Eval(exp)
-        h = m.Box("h", x @ x, x @ exp @ x)
-        return eq((h >> x @ ev).trace(), (x @ ev >> h).trace(2))
     if name == "rigid":
         return eq(x @ m.Cap(x.r, x) >> m.Cup(x, x.r) @ x, m.Id(x))
     if name == "pivotal":
@@ -133,8 +102,7 @@ def picture(name):
 
 
 def draw(name):
-    """ Draw the picture of a module, with ``ev``, ``λ`` and ``fby`` as
-    labels. """
+    """ Draw the picture of a module, with ``ev`` as label. """
     drawing = picture(name).to_drawing()
     for node in drawing.nodes:
         if node.kind == "box":

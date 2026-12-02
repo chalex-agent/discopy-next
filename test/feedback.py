@@ -615,7 +615,6 @@ def test_Curry_of_no_wire_maps_as_its_argument():
                            (Curry(f, 0, left).delay(), f.delay())]:
             assert Functor.id(Diagram)(curry) == arg
             assert curry.to_compact() == arg.to_compact()
-            assert curry.to_drawing() == arg.to_drawing()
 
 
 def test_foliation_with_traces_and_permutations():

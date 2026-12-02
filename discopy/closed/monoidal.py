@@ -587,7 +587,7 @@ class Coeval(Box):
     exponent to be dualisable: a biclosed category has no such morphism
     unless its exponential is read at a reflexive object, see `Zeilberger
     (2016) <https://arxiv.org/abs/1512.06751>`_. It is used by
-    :meth:`Curry.to_drawing` and :meth:`Diagram.to_compact`.
+    :meth:`~discopy.feedback.closed.monoidal.Diagram.to_compact`.
     """
     serialised_attrs = ("x", "left")
     drawing_name = "lambda"
@@ -661,17 +661,6 @@ class Curry(Box):
 
     def __str__(self):
         return self.name
-
-    def to_drawing(self):
-        """
-        A curry is drawn as its argument followed by a coevaluation, traced
-        over the ``n`` wires it curries; a curry of no wire is drawn as its
-        argument, as :meth:`Diagram.curry` of no wire is the diagram itself.
-        """
-        if not self.n:
-            return self.arg.to_drawing()
-        f, e = self.arg, self.coeval_factory(self.cod, left=self.left)
-        return (f >> e).to_drawing().trace(self.n, left=not self.left)
 
     def dagger(self):
         """
