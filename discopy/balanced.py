@@ -244,7 +244,12 @@ class Box(braided.Box, Diagram):
 
 
 class BraidWord(braided.BraidWord, Box):
-    """ A braid word in a balanced diagram. """
+    """
+    A braid word in a balanced diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
+    """
 
 
 class Braid(braided.Braid, Box):
