@@ -1888,41 +1888,6 @@ class CMap[category](
             check=False)
         return result.explicit_trace(n_traces)
 
-    def to_compact(self) -> "CMap":
-        """
-        Open every curry bubble into its argument followed by the dagger of
-        :meth:`ev`, traced over the curried wires: the map is decoded and
-        the image of each box is glued back, like :meth:`from_diagram`.
-
-        Example
-        -------
-        >>> from discopy.closed.markov import Ty, Box, CMap
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.to_map().curry().to_compact()\\
-        ...     == (f.to_map() >> CMap.ev(z, y).dagger()).trace()
-        """
-        curry_factory = self.category.curry_factory
-        if not any(isinstance(box, curry_factory) for box in self.boxes):
-            return self
-        functor = self.functor(
-            ob_map=lambda typ: typ, ar_map=type(self).from_box,
-            dom=self.category, cod=type(self))
-
-        def image(box):
-            if not isinstance(box, curry_factory):
-                return functor(box)
-            exponent = box.cod.exponent
-            return (type(self).from_diagram(box.arg).to_compact()
-                    >> self.ev(box.cod.base, exponent, box.left).dagger()
-                    ).trace(len(exponent), left=not box.left)
-
-        diagram = self.to_diagram()
-        return type(self).from_glued(diagram.dom, diagram.cod, [
-            (image(box), offset)
-            for layer in diagram.inside
-            for box, offset in layer.boxes_and_offsets])
-
     def eval(self, *args, **params):
         """
         Evaluate the map directly with the ``eval`` of the host category,
