@@ -40,6 +40,9 @@ from discopy.abc import (
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
+__all__ = [  # noqa: F822, Cofunction is built by __getattr__
+    "Cofunction", "Cospan", "Function", "Permutation"]
+
 
 @dataclass
 class Function(ComarkovCategory[Nat, "Function"], Sequence):
