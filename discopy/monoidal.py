@@ -29,6 +29,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     InterchangeEquation
     Sampler
 
@@ -174,8 +175,6 @@ from warnings import warn
 from discopy import abc, cat, drawing, hypergraph, cmap, messages, testable
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
-# pylint: disable-next=unused-import  # the redex a term prints as
-from discopy.cat import let  # noqa: F401
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Hom, Obj, TestableGeneric,
     Var, axiom)
@@ -3267,7 +3266,14 @@ class TermBase(cat.TermBase):
     cod: Ty
     sampler_factory: ClassVar[type[Sampler]]
 
+    let_factory: ClassVar[type[Let]]
+
     strategy = classmethod(cat.TermBase.strategy.__func__)
+
+    @classmethod
+    def environment(cls) -> dict:
+        """ The :func:`let` a statement prints as, in any module of terms. """
+        return {**super().environment(), "let": let}
 
     @staticmethod
     def wires(typ: Ty) -> list[Ty]:
@@ -3316,7 +3322,8 @@ class TermBase(cat.TermBase):
         result, = wires
         for expression, outputs, offset in reversed(steps):
             result = expression if outputs == [result]\
-                else cls.bind(outputs, result, offset)(expression)
+                else cls.let_factory(cls.bind(outputs, result, offset),
+                                     expression)
         return cls.bind(inputs, result) if inputs else result
 
     @classmethod
@@ -3608,7 +3615,107 @@ f(c, b), which has no stack to say where it stands.
         return start
 
 
-type Term = Variable | Constant | Application | Kappa
+class Let(Application):
+    """
+    The statement ``let x = c in e``: a :class:`Kappa` of the variables
+    ``x``, over a body ``e`` with no stack, applied to an expression ``c``
+    of their types, with no stack either. It binds as many variables as
+    the expression has outputs, so that it names the outputs of a box with
+    several, and it evaluates as the application it is: the expression,
+    then the body.
+
+    Beta reduction is the inlining of a statement, see :meth:`normal_form`:
+    a term of :mod:`~discopy.cat` has none, since a sequence of boxes needs
+    no name for the output of one.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+    >>> a = Variable('a', x)
+    >>> term = let(f(a), lambda b: g(b))
+    >>> assert term == Let(y(lambda b: g(b)), f(a))
+    >>> print(term)
+    let(f(a), lambda b: g(b))
+    >>> assert term.eval() == f.box >> g.box
+    >>> assert term.normal_form() == g(f(a))
+    >>> Let(Constant(Box('k', y @ y, x)), f(a))
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected the kappa of a body with no stack, of the type of \
+f(a), got k.
+    """
+    func: Kappa
+
+    def __init__(self, func: Kappa, arg: cat.TermBase):
+        if not isinstance(func, cat.Kappa) or func.body.stack\
+                or func.stack != arg.cod:
+            raise ValueError(messages.NOT_A_LET.format(arg, func))
+        super().__init__(func, arg)
+
+    def __str__(self):
+        return f"let({self.arg}, {self.func.function})"
+
+    @staticmethod
+    def contractible(func: Kappa, arg: cat.TermBase) -> bool:
+        """
+        Whether a statement is a redex to contract: it binds one variable,
+        which joins its stack at the front, and the other variables of its
+        kappa, still bound once it is substituted, capture none of the free
+        variables of the expression. The variable itself may be one of
+        them, which it shadows, e.g. in ``let(f(a), lambda a: g(a))``.
+        """
+        return func.head is not None and len(func.variables) == 1\
+            and not set(func.variables).difference([func.head])\
+            .intersection(arg.freevars)
+
+    def normal_form(self):
+        """
+        Inline the expression of the statement in place of its variable,
+        when it binds one, see :meth:`contractible`: the substitution is
+        kept only when it keeps the context of the term, so that nothing
+        crosses.
+        """
+        func, arg = self.func.normal_form(), self.arg.normal_form()
+        redex = type(self)(func, arg)
+        if not self.contractible(func, arg):
+            return redex
+        result = func.body.substitute({func.head: arg})
+        return result if result.context == redex.context else redex
+
+
+type Term = Variable | Constant | Application | Kappa | Let
+
+
+def let(expression: cat.TermBase, body: Callable,
+        offset: int | None = None) -> Let:
+    """
+    Bind the outputs of an ``expression`` in the ``body`` of a Python
+    function, a variable for each output named after its parameters, see
+    :class:`Let`.
+
+    Parameters:
+        expression : The term that is evaluated, with no stack.
+        body : A function from a variable for each output to a term.
+        offset : Passed to :class:`Kappa`, for an expression of no output.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
+    >>> term = let(k(Variable('a', x)), lambda b, c: h(b, c))
+    >>> print(term)
+    let(k(a), lambda b, c: h(b, c))
+    >>> assert term.eval() == k.box >> h.box
+    """
+    kappa = expression.kappa_factory.from_callable(
+        expression.cod, offset)(body)
+    return highest(
+        kappa.let_factory, expression.let_factory)(kappa, expression)
 
 
 class InterchangeEquation(Equation):
@@ -3802,13 +3909,15 @@ class Sampler:
         expression = self.state(types[0], middle, level) if len(types) == 1\
             else self.spine(types, middle)
         body = self.state(cod, inside, level + len(types))
-        return self.terms.bind(variables, body, len(left))(expression)
+        return self.terms.let_factory(
+            self.terms.bind(variables, body, len(left)), expression)
 
 
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
 Diagram.term_factory = Ty.term_factory = TermBase
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 
 __getattr__ = deprecated_alias(__name__, {"PRO": "Nat"})
 

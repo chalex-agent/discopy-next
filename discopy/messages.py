@@ -326,6 +326,8 @@ STRETCH_LENGTHS = (
     "the width and the height of each box.")
 NOT_ONE_OUTPUT = "Expected exactly one output, got {}: a term has one."
 NOT_APPLICABLE = "{} of stack {} does not apply to {} of stack {} and type {}."
+NOT_A_LET = (
+    "Expected the kappa of a body with no stack, of the type of {}, got {}.")
 NOT_A_BLOCK = "Expected a block of variables next to the stack of {}, got {}."
 STATEMENTS_DO_NOT_COMMUTE = (
     "A statement binding several outputs or none stays in a normal form, "

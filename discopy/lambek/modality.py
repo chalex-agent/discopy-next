@@ -41,6 +41,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -205,6 +206,10 @@ class Kappa(TermBase, bang.Kappa):
     """ A kappa abstraction of ``!L*``. """
 
 
+class Let(Application, bang.Let):
+    """ A statement of ``!L*``, see :class:`~discopy.monoidal.Let`. """
+
+
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
 Diagram.eval_factory, Diagram.coeval_factory = Eval, Coeval
 Diagram.curry_factory, Diagram.bang_factory = Curry, Bang
@@ -216,4 +221,5 @@ Diagram.exchange_factory, Diagram.laxator_factory = Exchange, Laxator
 TermBase.functor = Functor.id(Diagram)
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase

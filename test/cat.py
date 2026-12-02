@@ -1029,19 +1029,14 @@ def test_term_normal_form():
     f, g, h = (Constant(box) for box in (
         Box('f', x, y), Box('g', y, z), Box('h', z, x)))
     a = Variable('a', x)
-    statement = let(f(a), lambda b: let(g(b), lambda c: h(c)))
-    assert str(statement) == "let(f(a), lambda b: let(g(b), lambda c: h(c)))"
-    assert statement.normal_form() == h(g(f(a)))
-    assert statement.eval() == f.box >> g.box >> h.box
+    sequence = x(lambda a: h(g(f(a))))
+    assert sequence.normal_form() == sequence
+    assert sequence.eval() == f.box >> g.box >> h.box
     closed = y(lambda b: g(b))
     assert closed.normal_form() == closed and closed.eval() == g.box
-    assert x(lambda a: closed(f(a))).normal_form()\
-        == x(lambda a: g(f(a)))
+    assert closed.expand() == closed
     assert g.expand() == y(lambda x: g(x)) and a.expand() == a
-    k = Constant(Box('k', x, x))
-    shadowed = x(lambda a: let(k(a), lambda a: k(a)))
-    assert shadowed.normal_form() == x(lambda a: k(k(a)))
-    for term in (statement, closed, g, a, h(g(f(a))), shadowed):
+    for term in (sequence, closed, g, a, h(g(f(a)))):
         assert TermBase.normal_form_completeness(term)
         assert TermBase.eta(term) and TermBase.reading(term)
         assert loads(dumps(term)) == term
@@ -1056,7 +1051,7 @@ def test_term_alpha_and_substitute():
     assert AlphaEquation(first, second) and not AlphaEquation(f(a), f(b))
     assert not first.alpha_eq(f) and not f(a).alpha_eq(a)
     assert not a.alpha_eq(f(a))
-    assert not let(a, lambda c: f(c)).alpha_eq(f(a))
+    assert not x(lambda c: f(c)).alpha_eq(f(a))
     assert f(a).substitute({a: b}) == f(b) and f.substitute({a: b}) == f
     assert first.substitute({a: b}) == first
     assert Variable.fresh("a", x, f(a)) == Variable("a_", x)

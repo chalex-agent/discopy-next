@@ -41,7 +41,6 @@ Summary
         factory
         dumps
         loads
-        let
         kappa_calculus
 
 Axioms
@@ -93,15 +92,13 @@ a variable for its domain under the sequence of its boxes.
 x(lambda x0: h(g(f(x0))))
 >>> assert arrow.to_term().eval() == arrow
 
-A statement :func:`let` names the output of a box, and the normal form of a
-term has none: the terms of a category are its arrows, i.e. sequences.
+A term of a category is a kappa of one variable around a sequence of
+applications, so that it is already in normal form: its terms are its arrows,
+i.e. sequences. A statement ``let`` naming the output of a box is a term of
+:mod:`~discopy.monoidal` and up, see :class:`~discopy.monoidal.Let`.
 
 >>> a, (c, d, e) = Variable('a', x), map(Constant, (f, g, h))
->>> statement = let(c(a), lambda y: let(d(y), lambda z: e(z)))
->>> print(statement)
-let(f(a), lambda y: let(g(y), lambda z: h(z)))
->>> assert statement.normal_form() == e(d(c(a)))
->>> assert statement.eval() == arrow
+>>> assert x(lambda a: e(d(c(a)))).eval() == arrow
 
 Every module of the hierarchy below
 :mod:`closed.monoidal <discopy.closed.monoidal>` has terms of its own, each a
@@ -2022,10 +2019,10 @@ class TermBase(Serialisable, AlphaEquivalence):
     - a :class:`Kappa` :math:`\\kappa x. e` moves the variable to the stack:
       it is the identity on arrows
 
-    A statement ``let x = c in e`` is the redex :math:`(\\kappa x. e)(c)`,
-    see :func:`let`, and a term in :meth:`normal_form` has none: it is a
-    variable under a sequence of boxes, so that the terms of a category
-    are its arrows, see :meth:`normal_form_completeness`.
+    A term of a category is a variable under a sequence of boxes, so that
+    its terms are its arrows, see :meth:`normal_form_completeness`: a
+    statement ``let x = c in e`` is a term of a monoidal category and up,
+    see :class:`~discopy.monoidal.Let`.
 
     The modules up the hierarchy subclass these terms and relax what a
     context is, e.g. a :class:`~discopy.monoidal.TermBase` has a list of
@@ -2046,9 +2043,6 @@ class TermBase(Serialisable, AlphaEquivalence):
     >>> print(term)
     x(lambda x0: g(f(x0)))
     >>> assert term.eval() == f >> g
-    >>> a = Variable('a', x)
-    >>> statement = let(Constant(f)(a), lambda b: Constant(g)(b))
-    >>> assert statement.normal_form() == Constant(g)(Constant(f)(a))
     """
     freevars: list[Variable]
     stack: Any
@@ -2062,11 +2056,6 @@ class TermBase(Serialisable, AlphaEquivalence):
     kappa_factory: ClassVar[type[Kappa]]
 
     strategy = classmethod(AlphaEquivalence.strategy.__func__)
-
-    @classmethod
-    def environment(cls) -> dict:
-        """ The :func:`let` a redex prints as, in any module of terms. """
-        return {**super().environment(), "let": let}
 
     @property
     def parts(self) -> tuple:
@@ -2267,16 +2256,16 @@ class TermBase(Serialisable, AlphaEquivalence):
 
     def normal_form(self) -> TermBase:
         """
-        The beta normal form of the term: every redex
-        :math:`(\\kappa x. e)(c)` with :math:`c` of the type of :math:`x`
-        is contracted to :math:`e[c / x]`, in one pass since a linear
-        substitution creates no redex, see :meth:`normal_form_soundness`.
+        The beta normal form of the term: the term itself in a category,
+        whose terms have no statement, every statement inlined where it can
+        be from :mod:`~discopy.monoidal` up, see
+        :meth:`~discopy.monoidal.Let.normal_form`.
 
         Example
         -------
         >>> x = Ob('x')
         >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
-        >>> assert let(f(a), lambda b: f(b)).normal_form() == f(f(a))
+        >>> assert f(f(a)).normal_form() == f(f(a))
         """
         return self
 
@@ -2320,11 +2309,10 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         Build a term of codomain ``cod`` from a sequence of ``choices``, one
         per node and leaves once it runs out: a variable, free and named
-        ``v0`` or bound by a kappa, under fresh constants ``c0, c1, ...``,
-        each one applied or the body of a statement. The variable bound at
-        each level is named by the letter at that level, so that one
-        sequence of choices under two namings gives alpha-equivalent terms,
-        see :meth:`bound_name`.
+        ``v0`` or bound by a kappa, under fresh constants ``c0, c1, ...``
+        applied in turn. The variable bound is named by the letter of the
+        first level, so that one sequence of choices under two namings gives
+        alpha-equivalent terms, see :meth:`bound_name`.
 
         Parameters:
             cod : The codomain of the term.
@@ -2336,13 +2324,13 @@ class TermBase(Serialisable, AlphaEquivalence):
         Example
         -------
         >>> x, y = Ob('x'), Ob('y')
-        >>> choices = [0, 0, 2, 1, 1, 1, 0, 1, 0]
+        >>> choices = [0, 0, 1, 0, 1, 0]
         >>> print(TermBase.generate(y, choices, [x, y], "ab"))
-        x(lambda a0: let(c1(a0), lambda b1: c0(b1)))
+        x(lambda a0: c0(c1(a0)))
         >>> print(TermBase.generate(y, [0, 1, 1], [x, y], "ab"))
         c0(v0)
         >>> print(TermBase.generate(y, choices, [x, y], [None]))
-        x(lambda x0: let(c1(x0), lambda x0: c0(x0)))
+        x(lambda x0: c0(c1(x0)))
         """
         left, fresh = iter(choices), count()
 
@@ -2352,25 +2340,18 @@ class TermBase(Serialisable, AlphaEquivalence):
         def constant(dom, cod):
             return cls.constant_factory(Box(f"c{next(fresh)}", dom, cod))
 
-        def state(variable, cod, level):
-            kind = choose(("leaf", "apply", "let"))
-            if kind == "leaf":
+        def state(variable, cod):
+            if choose(("leaf", "apply")) == "leaf":
                 return variable if variable.cod == cod\
                     else constant(variable.cod, cod)(variable)
             typ = choose(types)
-            if kind == "apply":
-                return constant(typ, cod)(state(variable, typ, level))
-            bound = cls.variable_factory(
-                cls.bound_name(letters, level, variable), typ)
-            return cls.kappa_factory(
-                (bound, ), state(bound, cod, level + 1))(
-                    state(variable, typ, level))
+            return constant(typ, cod)(state(variable, typ))
 
         dom = choose(types)
         if choose((True, False)):
             variable = cls.variable_factory(cls.bound_name(letters, 0), dom)
-            return cls.kappa_factory((variable, ), state(variable, cod, 1))
-        return state(cls.variable_factory("v0", dom), cod, 0)
+            return cls.kappa_factory((variable, ), state(variable, cod))
+        return state(cls.variable_factory("v0", dom), cod)
 
     @staticmethod
     def bound_name(letters: Sequence[str | None], level: int,
@@ -2378,9 +2359,9 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         The name of the variable bound at a level: its letter and the level,
         or the name of the variable it ``shadowed`` when the letter is
-        ``None``, i.e. one the expression of its :func:`let` uses up, which
-        the body cannot see, so that the term is alpha-equivalent to the one
-        of any other letter.
+        ``None``, i.e. one the expression of its
+        :func:`~discopy.monoidal.let` uses up, which the body cannot see, so
+        that the term is alpha-equivalent to the one of any other letter.
 
         Example
         -------
@@ -2618,9 +2599,6 @@ type y.
 
     def __str__(self):
         head, arguments = self.spine
-        if isinstance(head, Kappa) and len(arguments) == 1\
-                and not head.body.stack and head.stack == self.arg.cod:
-            return f"let({self.arg}, {head.function})"
         return f"{head}({', '.join(map(str, arguments))})"
 
     def atoms(self) -> list:
@@ -2642,28 +2620,8 @@ type y.
     def count(self, variable):
         return self.func.count(variable) + self.arg.count(variable)
 
-    @staticmethod
-    def contractible(func: TermBase, arg: TermBase) -> bool:
-        """
-        Whether a function applied to an argument is a redex to contract:
-        the kappa of a variable of the type of the argument, whose other
-        variables, still bound once it is substituted, capture none of the
-        free variables of the argument. The variable itself may be one of
-        them, which it shadows, e.g. in ``let(f(a), lambda a: g(a))``.
-        """
-        return isinstance(func, Kappa) and func.head is not None\
-            and func.head.cod == arg.cod and not set(func.variables)\
-            .difference([func.head]).intersection(arg.freevars)
-
     def normal_form(self):
-        func, arg = self.func.normal_form(), self.arg.normal_form()
-        redex = type(self)(func, arg)
-        if not self.contractible(func, arg):
-            return redex
-        rest = tuple(x for x in func.variables if x != func.head)
-        body = func.body.substitute({func.head: arg})
-        result = func.kappa_factory(rest, body) if rest else body
-        return result if result.context == redex.context else redex
+        return type(self)(self.func.normal_form(), self.arg.normal_form())
 
     def alpha_eq_under(self, scopes, others, depth=0):
         """ Applications with functions and arguments alike. """
@@ -2789,6 +2747,19 @@ class Kappa(TermBase):
     def count(self, variable):
         return 0 if variable in self.variables else self.body.count(variable)
 
+    def expand(self):
+        """
+        The eta expansion of a kappa: itself when its body has no stack,
+        which binds every input already, see :meth:`TermBase.expand`.
+
+        Example
+        -------
+        >>> x = Ob('x')
+        >>> f = Constant(Box('f', x, x))
+        >>> assert x(lambda a: f(a)).expand() == x(lambda a: f(a))
+        """
+        return super().expand() if self.body.stack else self
+
     def normal_form(self):
         return type(self)(
             self.variables, self.body.normal_form(), self.offset)
@@ -2839,47 +2810,26 @@ class Kappa(TermBase):
 type Term = Variable | Constant | Application | Kappa
 
 
-def let(expression: TermBase, body: Callable, offset: int | None = None
-        ) -> TermBase:
-    """
-    Bind the outputs of an ``expression`` in the ``body`` of a Python
-    function, i.e. the redex of its :class:`Kappa` applied to it.
-
-    Parameters:
-        expression : The term that is evaluated, with no stack.
-        body : A function from a variable for each output to a term.
-        offset : Passed to :class:`Kappa`, for an expression of no output.
-
-    Example
-    -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
-    >>> term = let(f(Variable('a', x)), lambda b: g(b))
-    >>> assert term == y(lambda b: g(b))(f(Variable('a', x)))
-    >>> assert term.eval() == f.box >> g.box
-    """
-    kappa = expression.kappa_factory.from_callable(expression.cod, offset)
-    return kappa(body)(expression)
-
-
 TERMS = {
     "TermBase": "A term of the kappa calculus of :mod:`~discopy.{}`.",
     "Variable": "A variable of the terms of :mod:`~discopy.{}`.",
     "Constant": "A box of :mod:`~discopy.{}` as a term.",
     "Application": "An application of terms of :mod:`~discopy.{}`.",
-    "Kappa": "A kappa abstraction of terms of :mod:`~discopy.{}`."}
+    "Kappa": "A kappa abstraction of terms of :mod:`~discopy.{}`.",
+    "Let": "A statement of terms of :mod:`~discopy.{}`."}
 
 
 def kappa_calculus(
-        diagram: type) -> tuple[type, type, type, type, type]:
+        diagram: type) -> tuple[type, type, type, type, type, type]:
     """
     The :class:`TermBase`, :class:`Variable`, :class:`Constant`,
-    :class:`Application` and :class:`Kappa` of a level of the hierarchy
-    that adds no way to bind a variable, generated rather than written by
-    hand: each subclasses the one of every level ``diagram`` subclasses and
-    lives in its module. The terms evaluate in ``diagram`` by default, are
-    generated with its boxes and read its structural boxes, e.g. a braid,
-    as constants like any other.
+    :class:`Application`, :class:`Kappa` and
+    :class:`~discopy.monoidal.Let` of a level of the hierarchy above
+    :mod:`~discopy.monoidal` that adds no way to bind a variable, generated
+    rather than written by hand: each subclasses the one of every level
+    ``diagram`` subclasses and lives in its module. The terms evaluate in
+    ``diagram`` by default, are generated with its boxes and read its
+    structural boxes, e.g. a braid, as constants like any other.
 
     This is for the levels below :mod:`~discopy.closed.monoidal`: from there up
     a type applied to a Python function is a lambda abstraction, see
@@ -2892,13 +2842,14 @@ def kappa_calculus(
 
     Example
     -------
-    >>> from discopy.braided import Ty, Box, Braid, Diagram, Kappa, Constant
+    >>> from discopy.braided import Ty, Box, Braid, Kappa, Let
     >>> x, y = Ty('x'), Ty('y')
     >>> f = Box('f', y @ x, x)
     >>> term = (Braid(x, y) >> f).to_term()
     >>> print(term)
     (x @ y)(lambda x0, x1: let(Braid(x, y)(x0, x1), lambda x2, x3: f(x2, x3)))
     >>> assert isinstance(term, Kappa) and term.eval() == Braid(x, y) >> f
+    >>> assert isinstance(term.body, Let)
     >>> assert Kappa.__mro__[2].__module__ == "discopy.monoidal"
     """
     parents: list = list(dict.fromkeys(
@@ -2909,15 +2860,16 @@ def kappa_calculus(
         level))
     base.strategy = classmethod(TermBase.strategy.__func__)
     base.functor = diagram.functor_factory.id(diagram)
-    for name in ("Variable", "Constant", "Application", "Kappa"):
+    for name in ("Variable", "Constant", "Application", "Kappa", "Let"):
         attr = f"{name.lower()}_factory"
-        former = subclass(name, [base] + [
-            getattr(parent, attr) for parent in parents
+        former = subclass(name, [
+            base.application_factory if name == "Let" else base] + [
+                getattr(parent, attr) for parent in parents
         ], module, TERMS[name].format(level))
         setattr(base, attr, former)
     diagram.term_factory = diagram.ob.term_factory = base
     return (base, base.variable_factory, base.constant_factory,
-            base.application_factory, base.kappa_factory)
+            base.application_factory, base.kappa_factory, base.let_factory)
 
 
 class AlphaEquation(AbstractEquation):

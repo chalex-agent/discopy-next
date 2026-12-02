@@ -36,6 +36,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -308,6 +309,17 @@ class Kappa(TermBase, symmetric.Kappa, planar.Kappa):
     above, unbound = None, messages.NOT_FREE_OR_BANGED
 
 
+class Let(Application, planar.Let, symmetric.Let):
+    """
+    The statement ``let x = c in e`` of a symmetric linear category, see
+    :class:`~discopy.linear.monoidal.Let`.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+    """
+
+
 Id = Diagram.id
 Diagram.box_factory = Box
 Diagram.sum_factory = Sum
@@ -324,6 +336,7 @@ Diagram.functor_factory = Functor
 TermBase.functor = Functor.id(Diagram)
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase
 
 Bubble = Box.from_args

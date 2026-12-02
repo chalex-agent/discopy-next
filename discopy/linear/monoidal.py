@@ -37,6 +37,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -721,15 +722,6 @@ class Application(TermBase, monoidal.Application):
                 ", ".join(x.name for x in shared)))
         return list(dict.fromkeys(variables))
 
-    @staticmethod
-    def contractible(func, arg):
-        """
-        Whether a function applied to an argument is a redex to contract:
-        one that uses its variable exactly once, which is not copied.
-        """
-        return monoidal.Application.contractible(func, arg)\
-            and func.body.count(func.head) == 1
-
     def eval(self, functor=None):
         functor = self.identity(functor)
         left, _, right = self.func.context
@@ -838,9 +830,30 @@ got a, b.
         return self.wire(functor, wiring, self.dom) >> body.eval(functor)
 
 
+class Let(Application, monoidal.Let):
+    """
+    The statement ``let x = c in e`` of a linear category, see
+    :class:`~discopy.monoidal.Let`, inlined only when it uses its variable
+    exactly once, which is then not copied.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+    """
+    @staticmethod
+    def contractible(func, arg):
+        """
+        Whether a statement is a redex to contract: one that uses its
+        variable exactly once, which is not copied.
+        """
+        return monoidal.Let.contractible(func, arg)\
+            and func.body.count(func.head) == 1
+
+
 TermBase.functor = Functor.id(Diagram)
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase
 
 

@@ -27,6 +27,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     Sampler
 
 Terms
@@ -125,11 +126,9 @@ from discopy.abc import (
     SymmetricCategory)
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
-# pylint: disable-next=unused-import  # the redex a term prints as
-from discopy.cat import let  # noqa: F401
 from discopy.cat import factory
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, let)
 from discopy.python import finset
 from discopy.utils import (
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
@@ -1162,7 +1161,18 @@ class Kappa(TermBase, balanced.Kappa):  # ty: ignore[unsupported-base]
         return self.wire(functor, wiring, self.dom) >> body.eval(functor)
 
 
-type Term = Variable | Constant | Application | Kappa
+class Let(Application, balanced.Let):  # ty: ignore[unsupported-base]
+    """
+    The statement ``let x = c in e`` of a symmetric category, see
+    :class:`~discopy.monoidal.Let`.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+    """
+
+
+type Term = Variable | Constant | Application | Kappa | Let
 
 
 @dataclass
@@ -1188,6 +1198,7 @@ class Sampler(monoidal.Sampler):
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase
 
 

@@ -1373,7 +1373,7 @@ def test_eval_partial_application():
     assert term.freevars == [a, b, c] and term.offset == 2
     assert term.stack == z and term.dom == x @ x @ z @ x
     assert term.eval() == x @ f @ z @ x >> k.box
-    assert term.normal_form() == z(lambda w: k(a, Constant(f)(b), w, c))
+    assert term.normal_form() == term and not isinstance(term, Let)
 
 
 def test_functor():
@@ -1476,11 +1476,11 @@ def test_interchange_equation():
 
 def test_substitute_avoids_capture():
     m, n = Constant(Box('m', x @ x, x)), Constant(Box('n', x, x))
-    term = let(n(b), lambda a: x(lambda b: m(a, b)))
-    normal_form = term.normal_form()
-    assert normal_form.freevars == term.freevars == [b]
-    assert str(normal_form) == "x(lambda b_: m(n(b), b_))"
-    assert normal_form.eval() == term.eval() == n.box @ x >> m.box
+    term = x(lambda b: m(a, b))
+    substituted = term.substitute({a: n(b)})
+    assert substituted.freevars == [b]
+    assert str(substituted) == "x(lambda b_: m(n(b), b_))"
+    assert substituted.eval() == n.box @ x >> m.box
     assert x(lambda b: m(a, b)).substitute({c: d})\
         == x(lambda b: m(a, b))
 
