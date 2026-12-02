@@ -35,8 +35,8 @@ def picture(name):
     """ The equation that defines a module, drawn by itself; that of
     ``cat`` is put together from drawings, with the identity a longer wire,
     since composing with the identity diagram draws nothing, and the left of
-    ``balanced`` twists one wide ribbon, which stands for the two wires that
-    the right braids and twists one by one. """
+    ``balanced`` turns two ribbons over as one band, which the right braids
+    and twists one by one. """
     m = importlib.import_module("discopy." + {
         "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
@@ -54,10 +54,8 @@ def picture(name):
     if name == "braided":
         return eq(f @ x >> m.Braid(x, x), m.Braid(x, x) >> x @ f)
     if name == "balanced":
-        twist = m.Twist(m.Ty("x @ x")).to_braided(width=1.25)
-        for box in twist.boxes:
-            if isinstance(box, m.DualRailTwist):
-                box.height = 3
+        twist = m.DualRailTwist(m.double_rail(x @ x))
+        twist.height = 3
         rhs = (m.Braid(x, x) >> m.Twist(x) @ m.Twist(x)
                >> m.Braid(x, x)).to_braided().foliation()
         return twist.to_drawing().stretch(.5).add(
@@ -87,8 +85,16 @@ def picture(name):
         cofix = (m.Merge(x) >> f).trace()
         return eq(cofix, f >> cofix)
     if name.startswith("closed."):
-        exp = x << y if name == "closed.monoidal" else x ** y
-        return eq(m.Eval(exp).curry(), m.Id(exp))
+        z = m.Ty("z")
+        f = m.Box("f", x @ y, z)
+    if name == "closed.monoidal":
+        return eq(f.curry() @ y >> m.Eval(z << y), f,
+                  x @ f.curry(left=False) >> m.Eval(x >> z, left=False))
+    if name == "closed.symmetric":
+        return eq(f.curry(), (m.Swap(y, x) >> f).curry(left=False))
+    if name == "closed.markov":
+        return eq(x @ m.Copy(y) >> f.curry() @ y @ y >> m.Eval(z << y) @ y,
+                  x @ m.Copy(y) >> f @ y)
     if name == "rigid":
         return eq(x @ m.Cap(x.r, x) >> m.Cup(x, x.r) @ x, m.Id(x))
     if name == "pivotal":
