@@ -439,7 +439,8 @@ class Tangle(Box):
     * a crossing or a twist followed by its inverse is removed,
     * a cap followed by a cup that yanks it straight, a snake, is removed,
     * a generator below one that ends to the left of it is slid up past it,
-      unless both are crossings,
+      unless both are crossings, and a cap only when it is strictly to the
+      left, so that two loops one above the other do not swap forever,
     * a run of crossings is the word of its :class:`BraidWord`, i.e. of its
       Garside normal form.
 
@@ -544,7 +545,7 @@ class Tangle(Box):
                     or isinstance(f, Cap) and isinstance(g, Cup)\
                     and j in (i - 1, i + 1):
                 return letters[:k] + letters[k + 2:]
-            if j + len(g.dom) <= i and not (
+            if j + len(g.dom) <= i and (g.dom or j < i) and not (
                     isinstance(f, Braid) and isinstance(g, Braid)):
                 moved = (f, i - len(g.dom) + len(g.cod))
                 return letters[:k] + [(g, j), moved] + letters[k + 2:]
