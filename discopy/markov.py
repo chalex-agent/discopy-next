@@ -531,7 +531,8 @@ class Cofunction(Box):
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):
         if dom is None or cls is not cls.ar.cofunction_factory:
             return super().__new__(cls)
-        cofunc = list(getattr(cofunc, "inside", cofunc))
+        cofunc = list(getattr(  # ty: ignore[invalid-argument-type]
+            cofunc, "inside", cofunc))
         if sorted(cofunc) == list(range(len(dom))):
             return cls.ar.permutation_factory(dom, cofunc)
         if len(dom) == 1 and not any(cofunc):

@@ -235,7 +235,8 @@ class Markov(Symmetric, MarkovCategory):
             x : The object to copy.
             n : The number of copies.
         """
-        return cls(cls.category.merge(x, n))
+        return cls(
+            cls.category.merge(x, n))  # ty: ignore[invalid-argument-type]
 
 
 class Comarkov(Symmetric, ComarkovCategory):
@@ -258,5 +259,4 @@ class Comarkov(Symmetric, ComarkovCategory):
             x : The object to merge.
             n : The number of copies.
         """
-        return cls(
-            cls.category.copy(x, n))  # ty: ignore[invalid-argument-type]
+        return cls(cls.category.copy(x, n))
