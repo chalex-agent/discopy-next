@@ -11,7 +11,7 @@
 > One pull request per level.
 
 - [x] plumbing generic in `monoidal.Layer` and `monoidal.Diagram`, `symmetric` setting `Layer.plumbing` alone
-- [ ] `braided.BraidWord`: Garside left normal form, `Layer.plumbing`; `Braid` stays a generator, `foliation` fuses braid runs (toumix, option 2, 12-02)
+- [x] `braided.BraidWord`: Garside left normal form, `Layer.plumbing`; `Braid` stays a generator, `foliation` fuses braid runs (toumix, option 2, 12-02)
 - [x] a `BraidWord` per braided level: `balanced`, `feedback.balanced`, `feedback.closed.balanced`, `ribbon`
 - [x] `braided.Functor` maps a `BraidWord` by one call into a free braided codomain
 - [x] drawn as its crossings, from the left fraction; docs images unchanged
