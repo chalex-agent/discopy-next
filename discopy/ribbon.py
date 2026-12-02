@@ -450,10 +450,13 @@ class Tangle(Box):
     evaluated. A loop may be knotted, linked with others or twisted, so
     no rewrite takes it out of the word.
 
-    Two tangles in the same form are equal, so ``==`` is sound: ``True``
-    means equal. It is not complete: ``False`` does not prove them
-    different, e.g. a twist slid through a crossing is not seen to be
-    equal to itself, nor a Reidemeister move 1 with a twist undone.
+    The rewrites stop at a word they leave as it is or, should they
+    cycle, at the least word of the cycle by its ``repr``, all of whose
+    words are the same tangle. Two tangles in the same form are equal,
+    so ``==`` is sound: ``True`` means equal. It is not complete:
+    ``False`` does not prove them different, e.g. a twist slid through a
+    crossing is not seen to be equal to itself, nor a Reidemeister move 1
+    with a twist undone.
 
     A :class:`Layer` stores a tangle as plumbing, and the identity tangle
     is the identity diagram. :class:`Braid`, :class:`Cup`, :class:`Cap`
@@ -526,12 +529,11 @@ class Tangle(Box):
         >>> assert Tangle.normal_form(Braid(x, x) >> Braid(x, x)[::-1])\\
         ...     == Id(x @ x)
         """
-        letters, dom = cls.letters(diagram), diagram.dom
-        for _ in range(10 * len(letters) ** 2 + 10):
-            step = cls.rewrite(letters, dom)
-            if step == letters:
-                break
-            letters = step
+        letters, dom, seen = cls.letters(diagram), diagram.dom, []
+        while letters not in seen:
+            seen.append(letters)
+            letters = cls.rewrite(letters, dom)
+        letters = min(seen[seen.index(letters):], key=repr)
         result = diagram.id(dom)
         for box, offset in letters:
             cod = result.cod
