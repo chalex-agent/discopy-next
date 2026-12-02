@@ -1516,7 +1516,7 @@ class Layer(cat.Box, ColouredMonoid):
         unfolded = value.to_generators()
         return unfolded if len(unfolded.inside) == 1 else value
 
-    def merge(self, other: "Layer") -> "Layer":
+    def merge(self, other: "Layer", fuse: bool = True) -> "Layer":
         """
         Merge two layers into one or raise :class:`AxiomError`,
         used by :meth:`Diagram.foliation`: two layers merge when their
@@ -1525,6 +1525,7 @@ class Layer(cat.Box, ColouredMonoid):
 
         Parameters:
             other : The other layer with which to merge.
+            fuse : Whether to fuse plumbing, see :meth:`fuse`.
 
         Example
         -------
@@ -1545,7 +1546,7 @@ class Layer(cat.Box, ColouredMonoid):
         >>> assert layer0.merge(layer1) == Layer(
         ...     Permutation(x @ y @ z, [1, 2, 0]))
         """
-        fused = self.fuse(other)
+        fused = self.fuse(other) if fuse else None
         if fused is not None:
             if len(fused.inside) != 1:
                 raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
@@ -2205,15 +2206,16 @@ let(e(x2), lambda: h(x1), offset=1)))
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
         to bottom and merges layers eagerly, which fuses adjacent plumbing,
-        see :meth:`Layer.fuse`.
+        see :meth:`Layer.fuse`. A diagram with plumbing, e.g. a
+        :class:`~discopy.symmetric.Permutation`, merges its layers alone, as a
+        hypergraph forgets that plumbing is native.
 
         >>> from discopy.braided import Ty, Braid, Id
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        if self.plumbing_factory is not None:
-            return self.merge_layers()
-        if not isinstance(self, abc.SymmetricCategory):
+        if self.is_plumbing or self.plumbing_factory is not None\
+                or not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
         graph = self.to_hypergraph()
         if graph.is_monogamous and graph.is_causal\
@@ -2225,7 +2227,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     plumbing_factory: ClassVar[type | None] = None
 
-    def merge_layers(self):
+    def merge_layers(self, fuse: bool = True):
         """
         Merge adjacent layers eagerly, see :meth:`Layer.merge`, dropping two
         layers of plumbing alone that fuse to the identity, which is the
@@ -2235,14 +2237,18 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
         >>> perm = Permutation(x @ y @ z, [1, 2, 0])
         >>> assert (perm >> perm[::-1] >> perm).merge_layers() == perm
+
+        Parameters:
+            fuse : Whether to fuse plumbing, see :meth:`Layer.fuse`, which
+                ``to_generators`` turns off to stay in generators.
         """
         diagram, i = self, 0
         while i < len(diagram.inside) - 1:
             first, second = diagram.inside[i:i + 2]
             try:
-                merged = (first.merge(second), )
+                merged = (first.merge(second, fuse), )
             except AxiomError:
-                fused = first.fuse(second)
+                fused = first.fuse(second) if fuse else None
                 if fused is None or fused.inside:
                     i += 1
                     continue

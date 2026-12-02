@@ -102,3 +102,60 @@ def test_Ty_is_a_closed_symmetric_type():
     from discopy import closed
     assert isinstance(Ty('x'), closed.symmetric.Ty)
     assert isinstance(Diagram.id(Ty('x')), closed.symmetric.Diagram)
+
+
+def test_Brauer_against_hypergraphs():
+    import random
+    rng = random.Random(0)
+    x, y = Ty('x'), Ty('y')
+    atoms = [x, x.r, y, y.r]
+
+    def matching(dom, cod):
+        points, wire = list(range(len(dom) + len(cod))), (dom @ cod).inside
+        rng.shuffle(points)
+        pairs = []
+        while points:
+            i = points.pop()
+            j = next((j for j in points if (
+                (i < len(dom)) == (j < len(dom))) != (wire[i] == wire[j])
+                and (wire[i] == wire[j] or Ty(wire[i]).r == Ty(wire[j]))),
+                None)
+            if j is None:
+                return None
+            points.remove(j)
+            pairs.append((i, j))
+        return Brauer(dom, cod, pairs)
+
+    found = equal = 0
+    for _ in range(2000):
+        dom = Ty().tensor(*rng.choices(atoms, k=rng.randint(0, 3)))
+        cod = Ty().tensor(*rng.choices(atoms, k=rng.randint(0, 3)))
+        left, right = matching(dom, cod), matching(dom, cod)
+        if left is None or right is None:
+            continue
+        found, equal = found + 1, equal + (left == right)
+        assert (left == right) == bool(Equation(
+            left.to_generators(), right.to_generators()))
+        assert Equation(left.to_generators(), left.to_generators().foliation())
+        assert Functor.id(Diagram)(left)\
+            == left.to_generators().merge_layers()
+    assert found > 100 and equal > 10
+
+
+def test_Brauer_whiskered_stays_Brauer():
+    a = Ty('a')
+    cup = Brauer(a @ a.r, Ty(), [(0, 1)])
+    assert isinstance(a @ cup, Brauer) and isinstance(cup @ a, Brauer)
+    f = Box('f', a @ a @ a.r, a)
+    diagram = a @ Cap(a, a.r) >> a @ a @ Cap(a.r, a) @ a.r >> f @ a @ a.r
+    assert Equation(diagram.foliation(), diagram)
+
+
+def test_Brauer_and_TemperleyLieb_do_not_mix():
+    from discopy import pivotal
+    x, px = Ty('x'), pivotal.Ty('x')
+    brauer = Brauer(x @ x.r, Ty(), [(0, 1)])
+    matching = pivotal.TemperleyLieb(px @ px.r, pivotal.Ty(), [(0, 1)])
+    for left, right in ((brauer, matching), (matching, brauer)):
+        with raises(TypeError):
+            left @ right

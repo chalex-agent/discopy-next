@@ -65,7 +65,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from copy import copy
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from discopy import cat, cmap, messages, monoidal, rigid, feedback
 from discopy.abc import (
@@ -429,6 +429,7 @@ class TemperleyLieb(Box):
         :align: center
     """
     serialised_attrs = ("dom", "cod", "pairs")
+    planar = True
 
     def __init__(self, dom: Ty, cod: Ty, pairs: Iterable[Sequence[int]]):
         n, m = len(dom), len(cod)
@@ -437,18 +438,29 @@ class TemperleyLieb(Box):
         if points != list(range(n + m)):
             raise ValueError(messages.NOT_A_MATCHING.format(n, m, self.pairs))
         wire = lambda i: dom[i:i + 1] if i < n else cod[i - n:i - n + 1]
-        position = lambda i: i if i < n else 2 * n + m - 1 - i
         for i, j in self.pairs:
             if (i < n) != (j < n) and wire(i) != wire(j):
                 raise AxiomError(messages.NOT_COMPOSABLE.format(
                     wire(i), wire(j), wire(i), wire(j)))
             if (i < n) == (j < n):
                 wire(i).assert_isadjoint(wire(j))
-        chords = [sorted(map(position, pair)) for pair in self.pairs]
-        if any(a < c < b < d for a, b in chords for c, d in chords):
-            raise ValueError(messages.NOT_PLANAR.format(self.pairs))
-        name = f"TemperleyLieb({list(map(list, self.pairs))})"
+        name = f"{type(self).__name__}({list(map(list, self.pairs))})"
         super().__init__(name, dom, cod, draw_as_wires=True)
+        if self.planar and not self.is_planar:
+            raise ValueError(messages.NOT_PLANAR.format(self.pairs))
+
+    @property
+    def is_planar(self) -> bool:
+        """
+        Whether no two strands cross, going round the boundary.
+
+        >>> x = Ty('x')
+        >>> assert TemperleyLieb(x, x, [(0, 1)]).is_planar
+        """
+        n, m = len(self.dom), len(self.cod)
+        position = lambda i: i if i < n else 2 * n + m - 1 - i
+        chords = [sorted(map(position, pair)) for pair in self.pairs]
+        return not any(a < c < b < d for a, b in chords for c, d in chords)
 
     @property
     def is_identity(self) -> bool:
@@ -475,7 +487,7 @@ class TemperleyLieb(Box):
             f"{list(map(list, self.pairs))})"
 
     def __str__(self):
-        return f"TemperleyLieb({self.dom}, {self.cod}, "\
+        return f"{type(self).__name__}({self.dom}, {self.cod}, "\
             f"{list(map(list, self.pairs))})"
 
     @classmethod
@@ -507,7 +519,7 @@ class TemperleyLieb(Box):
             result = result.juxtapose(part)
         return result
 
-    def juxtapose(self, other: TemperleyLieb) -> TemperleyLieb:
+    def juxtapose(self, other: TemperleyLieb) -> Self:
         """
         The matching of the two side by side, ``self`` on the left.
 
@@ -521,7 +533,7 @@ class TemperleyLieb(Box):
             tuple(map(index, pair)) for pair in self.pairs] + [
             tuple(map(shift, pair)) for pair in other.pairs])
 
-    def compose(self, other: TemperleyLieb) -> TemperleyLieb | None:
+    def compose(self, other: TemperleyLieb) -> Self | None:
         """
         The matching of ``self`` then ``other``, following each strand
         through the middle, ``None`` when it closes a loop.
@@ -669,13 +681,14 @@ class TemperleyLieb(Box):
         """
         result, i = self, 0
         while i < len(others) and (
-                isinstance(others[i], (TemperleyLieb, rigid.Ty))
+                type(others[i]) is type(self)
+                or isinstance(others[i], rigid.Ty)
                 or isinstance(others[i], Diagram) and not others[i].inside):
             other, i = others[i], i + 1
             other = other.dom if isinstance(other, Diagram)\
-                and not isinstance(other, TemperleyLieb) else other
+                and not isinstance(other, type(self)) else other
             result = result.juxtapose(other if isinstance(
-                other, TemperleyLieb) else self.temperley_lieb_factory(
+                other, type(self)) else type(self)(
                     other, other, [(j, len(other) + j)
                                    for j in range(len(other))]))
         rest = others[i:]
@@ -685,7 +698,7 @@ class TemperleyLieb(Box):
     def __rmatmul__(self, other):
         if not isinstance(other, rigid.Ty):
             return super().__rmatmul__(other)
-        return self.temperley_lieb_factory(other, other, [
+        return type(self)(other, other, [
             (j, len(other) + j) for j in range(len(other))]).juxtapose(self)
 
 
