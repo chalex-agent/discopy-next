@@ -726,18 +726,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "c(box(c, x @ y, x, v), 1, False)",
     "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
-    "lambek.categorial.{Constant,Variable}": 'c("c", x)',
-    "lambek.categorial.FA": "c(f, a)",
-    "lambek.categorial.Abstraction": "c(u, f(u))",
     "closed.markov.{Pack,Unpack}": "c(x * y)",
     "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
-    "lambek.categorial.BA": 'c(a, cg.Constant("f", y >> x))',
-    "lambek.categorial.{FTR,BTR}": "c(y, a)",
-    "lambek.categorial.TypeRaising": "c(y, a, y << (x >> y))",
-    "lambek.categorial.FC": 'c(f, cg.Constant("g", y << x))',
-    "lambek.categorial.BC":
-    'c(cg.Constant("f", x >> y), cg.Constant("g", y >> x))',
-    "lambek.categorial.{FX,BX}": 'c(f, cg.Constant("g", x >> y))',
     "lambek.categorial.ForwardCrossedComposition": "c(x << y, x >> y)",
     "lambek.categorial.BackwardCrossedComposition": "c(y << x, y >> x)",
     "lambek.thue.Rule": 'c(x @ y, x, "r", data=v)',
@@ -767,8 +757,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
 
 def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
-    from discopy import closed, monoidal, tensor
-    from discopy.lambek import categorial as cg
+    from discopy import monoidal, tensor
     from discopy.neural.network import Dims
     from discopy.quantum import circuit, gates
     from discopy.rigid import Nat
@@ -787,13 +776,9 @@ def example(cls, value):
         else (Nat(1), Nat(1)) if ob is Nat else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Box):
         x, y = circuit.qubit, circuit.qubit
-    terms = getattr(ob, "constant_factory", None) and (
-        ob.constant_factory("f", x << y), ob.constant_factory("a", y),
-        ob.variable_factory("u", y))
-    f, a, u = terms or (None, None, None)
     return eval(templates[factory_name(base)], dict(
-        c=cls, x=x, y=y, v=value, f=f, a=a, u=u, sys=sys, closed=closed,
-        cg=cg, gates=gates, box=lambda c, x, y, v: c.ar.box_factory(
+        c=cls, x=x, y=y, v=value, sys=sys, gates=gates,
+        box=lambda c, x, y, v: c.ar.box_factory(
             "f", x, y, data=v)))
 
 
@@ -847,8 +832,6 @@ BROKEN = {
         "it is built from its type alone",
     },
     "dagger": {
-        "lambek.categorial.{Constant,Variable,Abstraction,FA,BA,*TR,"
-        "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
@@ -877,7 +860,6 @@ BROKEN = {
     },
     "tree": {
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
-        "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
