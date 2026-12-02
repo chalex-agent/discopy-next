@@ -1565,8 +1565,9 @@ class Backend(ABC):
     def draw_loop(self, positions, node, **params):
         """
         Draws a box as its wires, each with a small loop: the feedback of the
-        swap of the wire with its delay, the crossing then the wire going
-        down, round and back up over it, in a unit square right of the wire.
+        swap of the wire with its delay, the wire crossing itself at a right
+        angle then going round a circle and back, with no corner, in a unit
+        square right of the wire.
         It is the :class:`~discopy.feedback.Wait` of a type, which the big
         loop of the feedback of the swap is equal to.
         """
@@ -1583,21 +1584,24 @@ class Backend(ABC):
         nexts = [dom[0] for dom, _ in wires[1:]] + [float("inf")]
         for (dom, cod), after in zip(wires, nexts):
             left = dom[0]
-            right = left + min(1, after - left - .25)
-            cross = left + .4 * (right - left)
+            width = min(1, after - left - .25)
+            cross, radius = left + .3 * width, .3 * width
+            centre, arc, slope = left + width - radius, .552 * radius, .15
             self.draw_wire(dom, (left, top), adaptive=adaptive)
             self.draw_wire((left, bottom), cod, adaptive=adaptive)
             for points in [
-                    [(left, top), (left, mid), (cross, mid),
-                     (cross, mid - .2)],
-                    [(cross, mid - .2), (cross, bottom), (right, bottom),
-                     (right, mid - .2)],
-                    [(right, mid - .2), (right, mid - .1), (right, mid + .1),
-                     (right, mid + .2)],
-                    [(right, mid + .2), (right, top), (cross, top),
-                     (cross, mid + .2)],
-                    [(cross, mid + .2), (cross, mid), (left, mid),
-                     (left, bottom)]]:
+                    [(left, top), (left, mid + .25),
+                     (cross - slope, mid + slope), (cross, mid)],
+                    [(cross, mid), (cross + slope, mid - slope),
+                     (centre - arc, mid - radius), (centre, mid - radius)],
+                    [(centre, mid - radius), (centre + arc, mid - radius),
+                     (centre + radius, mid - arc), (centre + radius, mid)],
+                    [(centre + radius, mid), (centre + radius, mid + arc),
+                     (centre + arc, mid + radius), (centre, mid + radius)],
+                    [(centre, mid + radius), (centre - arc, mid + radius),
+                     (cross + slope, mid + slope), (cross, mid)],
+                    [(cross, mid), (cross - slope, mid - slope),
+                     (left, mid - .25), (left, bottom)]]:
                 self.draw_bezier(points, adaptive=adaptive)
 
     def draw_measure(self, positions, node, **params):
