@@ -749,7 +749,7 @@ class Functor(monoidal.Functor):
                     and not isinstance(other, Constant):
                 return self(other.eval())
             if issubclass(get_origin(self.cod.ob), Ty) and all(
-                    isinstance(self.ar_map[constant], TermBase)
+                    isinstance(self.ar_map[constant.box], TermBase)
                     for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
@@ -1112,25 +1112,31 @@ class Constant(TermBase):
         """ A constant prints as its type called on its name: its atoms. """
         return self.cod.atoms()
 
-    def eval(self, functor=None):
+    @property
+    def box(self) -> Box:
         """
-        The image of the constant under a functor: its box, a state of its
-        type, under the identity functor, which sends it to itself.
+        The box the constant stands for, a state of its type: what a
+        :class:`Functor` maps, keyed in its :code:`ar_map`.
 
         >>> X = Ty("X")
-        >>> assert X("x").eval() == Box("x", Ty(), X)
+        >>> assert X("x").box == Box("x", Ty(), X)
         """
-        functor = functor or self.functor
-        result = functor.ar_map[self]
-        if isinstance(result, TermBase):
-            return functor.cod.box_factory(
-                result.name, functor(result.dom), functor(result.cod),
-                data=result.data, is_dagger=result.is_dagger)
-        return result if isinstance(result, functor.cod)\
-            else functor.cod(result, functor(self.dom), functor(self.cod))
+        return self.functor.cod.box_factory(
+            self.name, self.cod[:0], self.cod,
+            data=self.data, is_dagger=self.is_dagger)
+
+    def eval(self, functor=None):
+        """
+        The image of the constant under a functor: the image of its
+        :attr:`box`, the box itself under the identity functor.
+
+        >>> X = Ty("X")
+        >>> assert X("x").eval() == X("x").box
+        """
+        return (functor or self.functor)(self.box)
 
     def map(self, functor, context):
-        return functor.ar_map[self]
+        return functor.ar_map[self.box]
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"
