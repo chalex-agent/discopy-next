@@ -681,7 +681,8 @@ class TemperleyLieb(Box):
         """
         result, i = self, 0
         while i < len(others) and (
-                isinstance(others[i], (type(self), rigid.Ty))
+                type(others[i]) is type(self)
+                or isinstance(others[i], rigid.Ty)
                 or isinstance(others[i], Diagram) and not others[i].inside):
             other, i = others[i], i + 1
             other = other.dom if isinstance(other, Diagram)\

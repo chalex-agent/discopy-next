@@ -149,3 +149,13 @@ def test_Brauer_whiskered_stays_Brauer():
     f = Box('f', a @ a @ a.r, a)
     diagram = a @ Cap(a, a.r) >> a @ a @ Cap(a.r, a) @ a.r >> f @ a @ a.r
     assert Equation(diagram.foliation(), diagram)
+
+
+def test_Brauer_and_TemperleyLieb_do_not_mix():
+    from discopy import pivotal
+    x, px = Ty('x'), pivotal.Ty('x')
+    brauer = Brauer(x @ x.r, Ty(), [(0, 1)])
+    matching = pivotal.TemperleyLieb(px @ px.r, pivotal.Ty(), [(0, 1)])
+    for left, right in ((brauer, matching), (matching, brauer)):
+        with raises(TypeError):
+            left @ right
