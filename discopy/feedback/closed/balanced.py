@@ -40,6 +40,7 @@ Summary
     Eval
     Coeval
     Curry
+    BraidWord
     Braid
     Twist
     Feedback
@@ -94,6 +95,7 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
+    layer_factory = balanced.Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
 
 
@@ -111,6 +113,15 @@ class Coeval(planar.Coeval, Box):
 
 class Curry(planar.Curry, Box):
     """ The currying of a balanced closed feedback diagram. """
+
+
+class BraidWord(balanced.BraidWord, Box):
+    """
+    A braid word in a balanced closed feedback diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
+    """
 
 
 class Braid(balanced.Braid, Box):
@@ -152,6 +163,7 @@ Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
 Diagram.coeval_factory = Coeval
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 

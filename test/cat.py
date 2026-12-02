@@ -689,6 +689,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
+    "braided.BraidWord": "c(x @ y @ x, [1, -2])",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
@@ -853,8 +854,8 @@ def globs(patterns: str) -> list[str]:
 PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
 BROKEN = {
     "rebuild": {
-        "{monoidal,symmetric,feedback,feedback.*,linear.*,markov,comarkov,"
-        "rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
+        "{monoidal,braided,symmetric,feedback,feedback.*,linear.*,markov,"
+        "comarkov,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
         "*.Merge *.Noise": "it keeps neither x nor n",
         "*.Cofunction": "it keeps its cofunc in an op",
         "*.Cospan": "it keeps left and right as legs",
