@@ -9,6 +9,6 @@ Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a comp
 - [x] The compilation `markov.TermBase` to `frobenius.TermBase` (and the levels below through it), with its law in the property matrix: compile then evaluate equals evaluate then map
 - [ ] Each level as a check on how a term uses its variables: symmetric (each popped once and pushed once, no pop of a box), markov (popped once, pushed any number of times), comarkov (its dual), compact (two occurrences each, a pop of a box allowed)
 - [ ] The laws per level: the compiled kappa terms pass its check, a term that passes it evaluates into the category of that level
-- [ ] Pivotal and rigid as a hypothesis: whether a stack discipline on one location gives planarity, a counterexample or a check
+- [ ] Pivotal and rigid only on self-dual types (toumix, 12-02: "RMC only makes sense for pivotal categories if it's self dual"): a check that a term uses one location as a stack discipline, on types with `x.l == x.r == x`; adjoint wires stay refused
 - [ ] Changelog fragment, and the ADR 2026-11-25 amended for the restrictions
 - [ ] Restrict `Trace` at each level like the other sugars (after #837 and #734)
