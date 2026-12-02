@@ -1,13 +1,11 @@
 import DisCoLean.Cat
 
 /-!
-# What is proved of the terms of `discopy.cat` and `discopy.monoidal`
+# What is proved of the terms of `discopy.cat`
 
 The model of `discopy.cat.TermBase` is its kappa calculus, nameless since a
 context has one variable: `Open S a b` is `x : a ⊢ e : b`, `Closed S a b` is
-`⊢ e : a → b`. That of `discopy.monoidal.TermBase` is its planar linear
-kappa calculus on boxes of one output, for terms with no stack: `Open S Γ b`
-is `Γ ⊢ e : b`, nameless too, a variable being where it stands in `Γ`. The definitions are restated by `rfl` and each theorem names
+`⊢ e : a → b`. The definitions are restated by `rfl` and each theorem names
 one broken implementation it rules out. `Audit.lean` covers this file. The
 model is not linked to the Python by a test: it mirrors `discopy/cat.py`.
 -/

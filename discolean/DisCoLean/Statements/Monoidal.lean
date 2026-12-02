@@ -10,7 +10,7 @@ as `Diagram.encode` writes it. Morphisms are untyped, with `dom` and `cod` as
 the Python has, so every law is a plain equality; a law about `f ≫ g` assumes
 `cod f = dom g`. The definitions are restated by `rfl` and each theorem names
 one broken implementation it rules out. `Audit.lean` covers this file, and
-`test_premonoidal.py` links the model to the Python, not a proof.
+`test_monoidal.py` links the model to the Python, not a proof.
 -/
 
 namespace DisCoLean.Statements.Monoidal
@@ -158,6 +158,12 @@ theorem lift_unique (C : StrictPremonoidal) (F G : Functor (Diagram.premonoidal 
   Functor.unique F G ob ar
 
 end DisCoLean.Statements.Monoidal
+
+/-! ## The terms of `discopy.monoidal`
+
+The model of `discopy.monoidal.TermBase` is its planar linear kappa calculus on
+boxes of one output, for terms with no stack: `Open S Γ b` is `Γ ⊢ e : b`,
+nameless, a variable being where it stands in `Γ`. -/
 
 namespace DisCoLean.Statements.Monoidal.Term
 open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal
