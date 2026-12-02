@@ -1,0 +1,7 @@
+> @amp Fix the setup action in its own pull request, as #836 proposes
+
+- [ ] Reproduce #836 on a real apt: a timeout that fires while dpkg configures leaves a state the retry cannot leave
+- [ ] The setup action downloads Graphviz under the timeout and lets dpkg install it with no clock on it
+- [ ] The paper workflow's LaTeX step, the same shape at 600 s, the same way
+- [ ] A test in .github/tests that runs both steps on stubs: nothing that runs dpkg is under timeout, and a failed download is retried after an update
+- [ ] A project changelog fragment; actionlint, pflake8 .github and .github/tests pass
