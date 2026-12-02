@@ -574,13 +574,14 @@ class Box(monoidal.Box, Diagram):
         time_step (int) : The number of times the box has been delayed, as
             :attr:`time_step` reads it, ``None`` for a structural box.
 
-    A boundary given with a ``time_step`` that one of its wires is below is
-    the boundary of the box at time step zero, so it is delayed, as in
-    :meth:`from_args`:
+    A boundary with a wire below the box's ``time_step`` is read as the
+    boundary of the box at time step zero, so it is delayed, as in
+    :meth:`from_args`, given by position, by keyword or as a string:
 
     >>> x, y = Ty('x'), Ty('y')
     >>> f = Box('f', x, y, time_step=1)
     >>> assert f == Box('f', x, y).delay() and f.reset() == Box('f', x, y)
+    >>> assert Box('f', dom=x, cod=y, time_step=1) == f
     """
     serialised_attrs = monoidal.Box.serialised_attrs + ("time_step", )
 
@@ -604,13 +605,17 @@ class Box(monoidal.Box, Diagram):
 
     def __init__(self, *args, time_step: int = 0, **params):
         self._time_step = time_step
-        if time_step and len(args) >= 3:
-            name, dom, cod, *rest = args
-            dom, cod = (
-                x.delay(time_step) if isinstance(x, monoidal.Ty) and any(
-                    getattr(wire, "time_step", time_step) < time_step
-                    for wire in x.inside) else x for x in (dom, cod))
-            args = (name, dom, cod, *rest)
+        if time_step:
+            args = list(args)
+            for i, key in ((1, "dom"), (2, "cod")):
+                where, at = (params, key) if key in params else (args, i)
+                if where is args and len(args) <= i:
+                    continue
+                x = self.cast_ob(where[at])
+                if any(getattr(wire, "time_step", time_step) < time_step
+                       for wire in x.inside):
+                    x = x.delay(time_step)
+                where[at] = x
         super().__init__(*args, **params)
 
     @time_step.setter
