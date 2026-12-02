@@ -13,13 +13,15 @@ Summary
 
     Ty
     Nat
+    Layer
     Diagram
     Box
     Cup
     Cap
-    BraidWord
     Braid
+    BraidWord
     Twist
+    Tangle
     Feedback
     Feedforward
     Trace
@@ -91,13 +93,15 @@ cap becomes a ribbon folding back.
     :align: center
 """
 
+from __future__ import annotations
+
 from typing import ClassVar
 
-from discopy import pivotal, balanced, feedback
+from discopy import pivotal, balanced, braided, feedback, messages
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory
-from discopy.utils import from_tree
+from discopy.utils import classproperty, factory_key, factory_name, from_tree
 
 
 @factory
@@ -132,6 +136,19 @@ class Nat(pivotal.Nat, feedback.balanced.Nat, Ty):
 Ty.nat_factory = Nat
 
 
+class Layer(pivotal.Layer):
+    """
+    A ribbon layer is a pivotal layer whose plumbing is a :class:`Tangle`
+    when it is not the identity.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> tangle = Tangle(Braid(x, y))
+    >>> assert Layer(tangle, x) == Layer(Tangle(Braid(x, y) @ x))
+    """
+
+
 @factory
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
@@ -152,6 +169,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     cup_factory: ClassVar[type["Cup"]]
     cap_factory: ClassVar[type["Cap"]]
     twist_factory: ClassVar[type["Twist"]]
+    tangle_factory: ClassVar[type["Tangle"]]
+    layer_factory = Layer
     sum_factory: ClassVar[type["Sum"]]
     dual_rail_factory: ClassVar[type["DualRail"]]
 
@@ -251,6 +270,20 @@ class BraidWord(traced.BraidWord, Box):
 
     l = property(lambda self: self.rotate(left=True))
     r = property(lambda self: self.rotate(left=False))
+
+    def tensor(self, *others):
+        """
+        Tensoring a braid word as :meth:`.braided.BraidWord.tensor` does,
+        or as a :class:`Tangle` when a tangle is beside it.
+
+        >>> x = Ty('x')
+        >>> braid = BraidWord(x @ x, [1])
+        >>> assert braid @ Tangle(Twist(x)) == Tangle(braid @ Twist(x))
+        """
+        if any(isinstance(other, Tangle) for other in others):
+            empty = self.tangle_factory(self.id(self.dom[:0]))
+            return empty.tensor(self, *others)
+        return super().tensor(*others)
 
 
 class Braid(traced.Braid, Box):
@@ -412,6 +445,265 @@ class Twist(traced.Twist, Box):
         return type(self)(self.dom.r, self.is_dagger)
 
 
+class Tangle(Box):
+    """
+    A framed oriented tangle, i.e. a morphism of the free ribbon category on
+    no boxes, stored as a ribbon diagram of crossings, cups, caps and twists,
+    one in each layer, put in a form by sound rewrites alone:
+
+    * a crossing or a twist followed by its inverse is removed,
+    * a cap followed by a cup that yanks it straight, a snake, is removed,
+    * a generator below one that ends to the left of it is slid up past it,
+      unless both are crossings, and a cap only when it is strictly to the
+      left, so that two loops one above the other do not swap forever,
+    * a run of crossings is the word of its :class:`BraidWord`, i.e. of its
+      Garside normal form.
+
+    A closed loop is a scalar, which the free ribbon category does not
+    delete: it is kept as data, a cap then a cup in the word, and never
+    evaluated. A loop may be knotted, linked with others or twisted, so
+    no rewrite takes it out of the word.
+
+    The rewrites stop at a word they leave as it is or, should they
+    cycle, at the least word of the cycle by its ``repr``, all of whose
+    words are the same tangle. Two tangles in the same form are equal,
+    so ``==`` is sound: ``True`` means equal. It is not complete:
+    ``False`` does not prove them different, e.g. a twist slid through a
+    crossing is not seen to be equal to itself, nor a Reidemeister move 1
+    with a twist undone.
+
+    A :class:`Layer` stores a tangle as plumbing, and the identity tangle
+    is the identity diagram. :class:`Braid`, :class:`Cup`, :class:`Cap`
+    and :class:`Twist` stay generators, and
+    :meth:`~discopy.monoidal.Diagram.foliation` fuses runs of them, of
+    braid words and of matchings into one tangle.
+
+    Parameters:
+        generators : A ribbon diagram of crossings, cups, caps and twists.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
+    >>> twists = Twist(x) >> Twist(x)[::-1]
+    >>> assert (snake >> twists).foliation() == Id(x)
+    >>> loop = Cap(x, x.r) >> Twist(x) @ x.r >> Cup(x, x.r)
+    >>> assert loop.foliation() == Tangle(loop)
+    >>> left = Braid(x, y) @ x >> y @ Braid(x, x) >> Braid(y, x) @ x
+    >>> right = x @ Braid(y, x) >> Braid(x, x) @ y >> x @ Braid(x, y)
+    >>> assert Tangle(left) == Tangle(right)
+
+    A tangle draws as its generators.
+
+    >>> Tangle(Cap(x, x.r) >> Twist(x) @ x.r >> Braid(x, x.r)).draw(
+    ...     doctest='docs/_static/ribbon/tangle.svg', figsize=(2, 3))
+
+    .. image:: /_static/ribbon/tangle.svg
+        :align: center
+    """
+    serialised_attrs = ("generators", )
+
+    def __init__(self, generators: Diagram):
+        dom, cod = generators.dom, generators.cod
+        self.generators = self.normal_form(generators)
+        name = f"Tangle({self.generators})"
+        super().__init__(name, dom, cod, draw_as_wires=True)
+
+    @staticmethod
+    def letters(diagram: braided.Diagram) -> list:
+        """
+        The generators of a diagram with their offsets, one after the other,
+        those of a tangle, a braid word or a matching unfolded.
+
+        Parameters:
+            diagram : A ribbon diagram of plumbing.
+        """
+        result = []
+        for layer in diagram.inside:
+            for box, offset in layer.boxes_and_offsets:
+                if isinstance(box, (Braid, Cup, Cap, Twist)):
+                    result.append((box, offset))
+                elif hasattr(box, "to_generators"):
+                    result += [(inner, offset + i) for inner, i in
+                               Tangle.letters(box.to_generators())]
+                else:
+                    raise ValueError(messages.NOT_PLUMBING.format(box))
+        return result
+
+    @classmethod
+    def normal_form(cls, diagram: Diagram) -> Diagram:
+        """
+        The form of a ribbon diagram of plumbing by the rewrites of
+        :class:`Tangle`, one generator in each layer.
+
+        Parameters:
+            diagram : A ribbon diagram of plumbing.
+
+        >>> x = Ty('x')
+        >>> assert Tangle.normal_form(Braid(x, x) >> Braid(x, x)[::-1])\\
+        ...     == Id(x @ x)
+        """
+        letters, dom, seen = cls.letters(diagram), diagram.dom, []
+        while letters not in seen:
+            seen.append(letters)
+            letters = cls.rewrite(letters, dom)
+        letters = min(seen[seen.index(letters):], key=repr)
+        result = diagram.id(dom)
+        for box, offset in letters:
+            cod = result.cod
+            result >>= cod[:offset] @ box @ cod[offset + len(box.dom):]
+        return result
+
+    @staticmethod
+    def rewrite(letters: list, dom: Ty) -> list:
+        """ One step of each rewrite of :class:`Tangle`, see its docstring. """
+        for k, ((f, i), (g, j)) in enumerate(zip(letters, letters[1:])):
+            if i == j and isinstance(f, (Braid, Twist)) and g == f.dagger()\
+                    or isinstance(f, Cap) and isinstance(g, Cup)\
+                    and j in (i - 1, i + 1):
+                return letters[:k] + letters[k + 2:]
+            if j + len(g.dom) <= i and (g.dom or j < i) and not (
+                    isinstance(f, Braid) and isinstance(g, Braid)):
+                moved = (f, i - len(g.dom) + len(g.cod))
+                return letters[:k] + [(g, j), moved] + letters[k + 2:]
+        typ, start, result = dom, None, []
+        for k, (box, offset) in enumerate(letters + [(None, 0)]):
+            if isinstance(box, Braid):
+                start = (k, typ) if start is None else start
+            elif start is not None:
+                (begin, before), start = start, None
+                word = [-i - 1 if f.is_dagger else i + 1
+                        for f, i in letters[begin:k]]
+                braid = BraidWord(before, word).to_generators()
+                result += [(f, i) for f, i in Tangle.letters(braid)]
+            if box is None:
+                break
+            if not isinstance(box, Braid):
+                result.append((box, offset))
+            typ = typ[:offset] @ box.cod @ typ[offset + len(box.dom):]
+        return result
+
+    @classmethod
+    def from_layer(cls, layer: Layer) -> Tangle | None:
+        """
+        The tangle of a layer of types and plumbing, ``None`` when it has a
+        generator other than a crossing, a cup, a cap or a twist.
+
+        Parameters:
+            layer : The layer.
+
+        >>> x = Ty('x')
+        >>> assert Tangle.from_layer(Layer(x, Twist(x)))\\
+        ...     == Tangle(x @ Twist(x))
+        """
+        diagram = Diagram((layer, ), layer.dom, layer.cod)
+        try:
+            return cls(diagram)
+        except ValueError:
+            return None
+
+    def compose(self, other: Tangle) -> Tangle:
+        """
+        The tangle of ``self`` then ``other``.
+
+        Parameters:
+            other : The tangle below.
+        """
+        return type(self)(self.generators >> other.generators)
+
+    def to_generators(self) -> Diagram:
+        """
+        The crossings, cups, caps and twists of the tangle.
+
+        >>> x = Ty('x')
+        >>> assert Tangle(Twist(x)).to_generators() == Twist(x)
+        """
+        return self.generators
+
+    @property
+    def is_identity(self) -> bool:
+        """
+        Whether the tangle is the identity, as far as its form shows.
+
+        >>> x = Ty('x')
+        >>> assert Tangle(Twist(x) >> Twist(x)[::-1]).is_identity
+        """
+        return not self.generators.inside
+
+    def setoid(self):
+        if self.is_identity:
+            return (), self.dom, self.cod
+        return factory_key(type(self)), self.dom, self.cod, tuple(
+            (box, offset) for layer in self.generators.inside
+            for box, offset in layer.boxes_and_offsets)
+
+    def __getnewargs__(self):
+        return (self.generators, )
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.generators!r})"
+
+    def __str__(self):
+        return f"Tangle({self.generators})"
+
+    def to_drawing(self):
+        """ Draw as its generators. """
+        return self.generators.to_drawing()
+
+    def to_tree(self) -> dict:
+        """
+        Serialise a tangle by its generators.
+
+        >>> from discopy.utils import dumps, loads
+        >>> x = Ty('x')
+        >>> tangle = Tangle(Cap(x, x.r) >> Twist(x) @ x.r)
+        >>> assert loads(dumps(tangle)) == tangle
+        """
+        return dict(factory=factory_name(type(self)),
+                    generators=self.generators.to_tree())
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Tangle:
+        return cls(from_tree(tree['generators']))
+
+    def dagger(self) -> Tangle:
+        return type(self)(self.generators.dagger())
+
+    def rotate(self, left=False):
+        return type(self)(self.generators.rotate(left))
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
+
+    def tensor(self, *others):
+        """
+        Tensoring a tangle with tangles, braid words and types gives one
+        wider tangle.
+        A generator interrupts the run, from which point the layers are
+        those of an ordinary :meth:`.monoidal.Diagram.tensor`.
+
+        >>> x = Ty('x')
+        >>> assert Tangle(Twist(x)).tensor(x) == Tangle(Twist(x) @ x)
+        """
+        generators, i = self.generators, 0
+        while i < len(others) and (
+                isinstance(others[i], (Tangle, BraidWord, Ty))
+                or isinstance(others[i], Diagram) and not others[i].inside):
+            other, i = others[i], i + 1
+            generators = generators @ (
+                other.to_generators() if isinstance(other, (
+                    Tangle, BraidWord)) else other)
+        result = self if i == 0 else self.tangle_factory(generators)
+        rest = others[i:]
+        return result if not rest\
+            else super(Tangle, result).tensor(*rest)
+
+    def __rmatmul__(self, other):
+        if not isinstance(other, Ty):
+            return super().__rmatmul__(other)
+        return self.tangle_factory(other @ self.generators)
+
+
 class Sum(pivotal.Sum, traced.Sum, Box):
     """
     A ribbon sum is a sum of ribbon diagrams.
@@ -436,6 +728,10 @@ class Functor(pivotal.Functor, traced.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
+        if isinstance(other, Tangle):
+            result = self(other.to_generators())
+            return result.merge_layers()\
+                if isinstance(result, Diagram) else result
         if isinstance(other, Braid):
             return balanced.Functor.__call__(self, other)
         return pivotal.Functor.__call__(self, other)
@@ -463,6 +759,8 @@ class DualRail(balanced.DualRail, Functor):
             return DualRailCap(self(other.cod[:1]), self(other.cod[1:]))
         if isinstance(other, (balanced.Braid, Twist)):
             return super().__call__(other)  # A single dual rail box crossing.
+        if isinstance(other, (Tangle, BraidWord)):
+            return Functor.__call__(self, other)
         if isinstance(other, Box) and not other.time_step\
                 and not other.args and not isinstance(
                     other, (Sum, feedback.Wait)):
@@ -481,6 +779,9 @@ Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail
+Diagram.tangle_factory = Tangle
+Diagram.plumbing_factory = classproperty(lambda cls: cls.tangle_factory)
+Layer.plumbing = (Ty, Tangle, BraidWord)
 
 Id = Diagram.id
 
