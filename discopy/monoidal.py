@@ -3472,6 +3472,7 @@ type y.
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
         self.scan_constants(func, arg)
+        self.outermost(func, arg)
         if arg.stack or func.offset is None\
                 or func.stack[:len(arg.cod)] != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
@@ -3505,9 +3506,11 @@ type y.
 class Kappa(TermBase, cat.Kappa):
     """
     The abstraction of a block of ``variables`` of the ``body``, contiguous
-    in its context and next to its stack if it has one: they join the stack
-    where they stand, at its front if they are left of it and at its back
-    otherwise, so that the kappa of a term is the same diagram.
+    in its context and left of its stack if it has one: they join the stack
+    at its front, so that the kappa of a term is the same diagram. A kappa
+    is the outermost abstraction of a term or the head of a :class:`Let`,
+    see :meth:`~discopy.cat.Application.outermost`, and one of no variable
+    has a body with no stack.
 
     Parameters:
         variables : The variables to bind, in the order of the context.
@@ -3529,7 +3532,18 @@ class Kappa(TermBase, cat.Kappa):
     >>> term = Kappa((b, ), f(a, b))
     >>> assert term.freevars == [a] and term.stack == y
     >>> assert term == y(lambda b: f(a, b)) and term.eval() == f.box
-    >>> assert Kappa((a, ), term).stack == x @ y == Kappa((a, ), f(a)).stack
+    >>> assert Kappa((a, ), f(a)).stack == x @ y
+    >>> Kappa((a, ), term)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a kappa outermost or bound by a let, got \
+y(lambda b: f(a, b)): below closed, there is no exponential to type an \
+abstraction anywhere else.
+    >>> Kappa((), f(a), 1)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a variable to bind over the stack of f(a): a kappa \
+of no variable has nothing to join it.
     >>> Kappa((b, a), f(a, b))
     Traceback (most recent call last):
         ...
@@ -3574,13 +3588,13 @@ f(c, b), which has no stack to say where it stands.
         start = self.start(variables, body, offset)
         stop = start + len(variables)
         if tuple(body.freevars[start:stop]) != variables\
-                or body.offset not in (None, start, stop):
+                or body.offset not in (None, stop):
             raise ValueError(self.unbound.format(
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body, self.offset = variables, body, start
         self.freevars = body.freevars[:start] + body.freevars[stop:]
-        self.cod, bound = body.cod, body.types(variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
+        self.cod = body.cod
+        self.stack = body.types(variables) @ body.stack
 
     @staticmethod
     def binds(variables: tuple, body: cat.TermBase) -> bool:
@@ -3600,6 +3614,10 @@ f(c, b), which has no stack to say where it stands.
         ``offset``, which is refused when it says otherwise.
         """
         names = ", ".join(x.name for x in variables) or "no variable"
+        if isinstance(body, cat.Kappa):
+            raise ValueError(messages.NOT_OUTERMOST.format(body))
+        if not variables and body.stack:
+            raise ValueError(messages.NOTHING_TO_BIND.format(body))
         if not cls.binds(variables, body):
             raise ValueError(cls.unbound.format(body, names))
         expected = cls.place(variables, body)
@@ -3650,6 +3668,7 @@ class Let(Application):
 f(a), got k.
     """
     func: Kappa
+    statement = True
 
     def __init__(self, func: Kappa, arg: cat.TermBase):
         if not isinstance(func, cat.Kappa) or func.body.stack\
@@ -3664,14 +3683,11 @@ f(a), got k.
     def contractible(func: Kappa, arg: cat.TermBase) -> bool:
         """
         Whether a statement is a redex to contract: it binds one variable,
-        which joins its stack at the front, and the other variables of its
-        kappa, still bound once it is substituted, capture none of the free
-        variables of the expression. The variable itself may be one of
-        them, which it shadows, e.g. in ``let(f(a), lambda a: g(a))``.
+        which may be free in the expression, which it shadows, e.g. in
+        ``let(f(a), lambda a: g(a))``.
         """
-        return func.head is not None and len(func.variables) == 1\
-            and not set(func.variables).difference([func.head])\
-            .intersection(arg.freevars)
+        # pylint: disable=unused-argument  # any expression is substituted
+        return len(func.variables) == 1
 
     def normal_form(self):
         """

@@ -1369,11 +1369,12 @@ def test_eval():
 def test_eval_partial_application():
     k = Constant(Box('k', x @ y @ z @ x, x))
     v, w = Variable('v', y), Variable('w', z)
-    term = Kappa((v, w), k(a, v, w, c))(Constant(f)(b))
-    assert term.freevars == [a, b, c] and term.offset == 2
-    assert term.stack == z and term.dom == x @ x @ z @ x
-    assert term.eval() == x @ f @ z @ x >> k.box
-    assert term.normal_form() == term and not isinstance(term, Let)
+    kappa = Kappa((v, w), k(a, v, w, c))
+    assert kappa.stack == y @ z and kappa.eval() == k.box
+    with raises(ValueError, match="outermost or bound by a let"):
+        kappa(Constant(f)(b))
+    with raises(ValueError, match="outermost or bound by a let"):
+        Kappa((a, ), kappa)
 
 
 def test_functor():
@@ -1524,12 +1525,13 @@ def test_kappa_errors():
         Kappa((), m(a, b, c), 4)
     with raises(ValueError, match="offset 0 for the abstraction of a .* 1"):
         Kappa((a, ), m(a, b, c), 1)
-    with raises(ValueError, match="offset 2 .* no variable in m.a, b., got 1"):
+    with raises(ValueError, match="nothing to join"):
         Kappa((), m(a, b), 1)
     with raises(ValueError, match="block of variables .*, got d"):
         Kappa((d, ), m(a, b, c))
     assert Kappa((b, ), m(a, b)).stack == x @ x
-    assert Kappa((), m(a, b), 2).stack == x
+    with raises(ValueError, match="nothing to join"):
+        Kappa((), m(a, b), 2)
     assert Kappa((a, ), m(a, b, c), 0) == Kappa((a, ), m(a, b, c))
     with raises(ValueError):
         (x @ x)(lambda a: a)

@@ -326,6 +326,12 @@ STRETCH_LENGTHS = (
     "the width and the height of each box.")
 NOT_ONE_OUTPUT = "Expected exactly one output, got {}: a term has one."
 NOT_APPLICABLE = "{} of stack {} does not apply to {} of stack {} and type {}."
+NOT_OUTERMOST = (
+    "Expected a kappa outermost or bound by a let, got {}: below closed, "
+    "there is no exponential to type an abstraction anywhere else.")
+NOTHING_TO_BIND = (
+    "Expected a variable to bind over the stack of {}: a kappa of no "
+    "variable has nothing to join it.")
 NOT_A_LET = (
     "Expected the kappa of a body with no stack, of the type of {}, got {}.")
 NOT_A_BLOCK = "Expected a block of variables next to the stack of {}, got {}."

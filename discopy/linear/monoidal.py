@@ -800,32 +800,20 @@ got a, b.
         start = self.start(variables, body, offset)
         stop = start + len(used)
         if tuple(body.freevars[start:stop]) != used\
-                or body.offset not in (None, start, stop):
+                or body.offset not in (None, stop):
             raise ValueError(self.unbound.format(
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body, self.offset = variables, body, start
         self.freevars = body.freevars[:start] + body.freevars[stop:]
-        self.cod, bound = body.cod, body.types(variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
-
-    @property
-    def front(self) -> bool:
-        """
-        Whether the variables join the stack at its front: they do unless
-        the ones the body uses stand right of its stack.
-        """
-        right = self.body.context[2] if self.body.stack else []
-        return not any(
-            x in right for x in self.used(self.variables, self.body)[:1])
+        self.cod = body.cod
+        self.stack = body.types(variables) @ body.stack
 
     def eval(self, functor=None):
         functor, body = self.identity(functor), self.body
         stack = list(range(len(body.stack)))
-        bound = list(self.variables)
         left, _, right = body.context
-        source = self.freevars[:self.offset] + (
-            bound + stack if self.front else stack + bound
-        ) + self.freevars[self.offset:]
+        source = self.freevars[:self.offset] + list(self.variables) + stack\
+            + self.freevars[self.offset:]
         wiring = [source.index(wire) for wire in left + stack + right]
         return self.wire(functor, wiring, self.dom) >> body.eval(functor)
 

@@ -2578,11 +2578,13 @@ class Application(TermBase):
 type y.
     """
     serialised_attrs = ("func", "arg")
+    statement: ClassVar[bool] = False
 
     def __init__(self, func: TermBase, arg: TermBase):
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
         self.scan_constants(func, arg)
+        self.outermost(func, arg)
         if arg.stack or func.stack != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
                 func, func.stack, arg, arg.stack, arg.cod))
@@ -2622,6 +2624,28 @@ type y.
 
     def normal_form(self):
         return type(self)(self.func.normal_form(), self.arg.normal_form())
+
+    def outermost(self, func: TermBase, arg: TermBase) -> None:
+        """
+        Raise unless the function and the argument are not kappas, but for
+        the function of a :attr:`statement`: a kappa is the outermost
+        abstraction of a term, or the head of a ``let``, see
+        :class:`~discopy.monoidal.Let`.
+
+        Example
+        -------
+        >>> x = Ob('x')
+        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
+        >>> x(lambda b: f(b))(a)
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a kappa outermost or bound by a let, got \
+x(lambda b: f(b)): below closed, there is no exponential to type an \
+abstraction anywhere else.
+        """
+        for term in ((arg, ) if self.statement else (func, arg)):
+            if isinstance(term, Kappa):
+                raise ValueError(messages.NOT_OUTERMOST.format(term))
 
     def alpha_eq_under(self, scopes, others, depth=0):
         """ Applications with functions and arguments alike. """
@@ -2687,19 +2711,9 @@ class Kappa(TermBase):
         return 0
 
     @property
-    def front(self) -> bool:
-        """
-        Whether the variables join the stack at its front: they do unless
-        they stand right of the stack of the body, which a category has
-        none of.
-        """
-        right = self.body.context[2] if self.body.stack else []
-        return not any(x in right for x in self.variables[:1])
-
-    @property
     def head(self) -> Variable | None:
         """ The variable the first input of the stack binds, if any. """
-        return self.variables[0] if self.variables and self.front else None
+        return self.variables[0] if self.variables else None
 
     @property
     def function(self) -> str:
@@ -2750,7 +2764,8 @@ class Kappa(TermBase):
     def expand(self):
         """
         The eta expansion of a kappa: itself when its body has no stack,
-        which binds every input already, see :meth:`TermBase.expand`.
+        which binds every input already, else the kappa of fresh variables
+        too, which the body is applied to, see :meth:`TermBase.expand`.
 
         Example
         -------
@@ -2758,7 +2773,14 @@ class Kappa(TermBase):
         >>> f = Constant(Box('f', x, x))
         >>> assert x(lambda a: f(a)).expand() == x(lambda a: f(a))
         """
-        return super().expand() if self.body.stack else self
+        if not self.body.stack:
+            return self
+        variables: list[Variable] = []
+        for typ in self.wires(self.body.stack):
+            variables.append(self.variable_factory.fresh(
+                "x", typ, self.body, *variables))
+        return self.kappa_factory(
+            self.variables + tuple(variables), self.body(*variables))
 
     def normal_form(self):
         return type(self)(
