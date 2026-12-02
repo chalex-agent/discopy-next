@@ -251,3 +251,12 @@ def test_ribbon_cups_and_caps_are_not_matchings():
         == DualRail()(tangle.to_generators()).merge_layers()
     word = BraidWord(x @ x, [1, 1])
     assert DualRail()(word) == DualRail()(word.to_generators())
+
+
+def test_Tangle_of_stacked_loops_is_a_fixed_point():
+    from discopy.utils import dumps, loads
+    x = Ty('x')
+    loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
+    tangle = Tangle(loop(x.r) >> loop(x))
+    assert Tangle(tangle.generators).generators == tangle.generators
+    assert loads(dumps(tangle)) == tangle
