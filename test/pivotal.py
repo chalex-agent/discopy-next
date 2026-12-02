@@ -44,3 +44,44 @@ def test_Bubble_rotate():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+
+def test_TemperleyLieb_against_compact_hypergraphs():
+    import random
+    from discopy import compact
+
+    def build(steps):
+        x, y = Ty('x'), Ty('y')
+        result = Id(x @ y)
+        for kind, i, atom in steps:
+            cod = result.cod
+            if kind == "cup" and i + 1 < len(cod) and cod[i].r == cod[i + 1]:
+                cup = Cup(cod[i:i + 1], cod[i + 1:i + 2])
+                result >>= cod[:i] @ cup @ cod[i + 2:]
+            elif kind == "cap" and i <= len(cod):
+                wire = (x, y)[atom]
+                result >>= cod[:i] @ Cap(wire, wire.r) @ cod[i:]
+        return result
+
+    def to_compact(diagram):
+        unfolded = Id(diagram.dom)
+        for layer in diagram.inside:
+            unfolded >>= layer[0].to_cups_and_caps()\
+                if isinstance(layer[0], TemperleyLieb)\
+                else Diagram((layer, ), layer.dom, layer.cod)
+        return eval(repr(unfolded).replace("pivotal.", "compact."),
+                    {"compact": compact})
+
+    rng, fused = random.Random(0), 0
+    for _ in range(300):
+        diagram = build([(rng.choice(["cup", "cap"]), rng.randint(0, 4),
+                          rng.randint(0, 1)) for _ in range(rng.randint(2, 7))])
+        result = diagram.foliation()
+        fused += any(isinstance(layer[0], TemperleyLieb)
+                     for layer in result.inside)
+        assert compact.Equation(to_compact(diagram), to_compact(result))
+    assert fused > 50
+    x = Ty('x')
+    assert not compact.Equation(
+        to_compact(Cap(x, x.r) >> Cup(x, x.r)), to_compact(Id(Ty())))
