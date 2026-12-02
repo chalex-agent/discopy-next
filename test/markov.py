@@ -1,7 +1,6 @@
 from __future__ import annotations
 import warnings
 from inspect import Parameter, signature
-from random import Random
 
 from pytest import importorskip, raises, warns
 
@@ -37,11 +36,9 @@ def test_Copy_dagger():
 
 
 def test_deprecated_merge():
-    x = Ty('x')
     with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
         assert markov.Merge is comarkov.Merge
-    with warns(DeprecationWarning, match="use discopy.comarkov.Diagram.merge"):
-        assert Diagram.merge(x) == comarkov.Merge(x)
+    assert not hasattr(Diagram, "merge")
     with raises(AttributeError):
         markov.Codiagonal
     with warnings.catch_warnings():
@@ -122,10 +119,11 @@ def test_copy_serialisation():
     for box in (Copy(x), Copy(x, 3), Discard(x)):
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(x) >> Discard(x) @ x)) == Copy(x) >> Discard(x) @ x
-    assert repr(Copy(x, 3)) == "markov.Copy(monoidal.Ty(monoidal.Wire('x')), 3)"
-    tree = dumps(comarkov.Merge(x, 3)).replace("comarkov.Merge", "markov.Merge")
+    assert repr(Copy(x, 3)) == "markov.Copy(markov.Ty(monoidal.Wire('x')), 3)"
+    merge = comarkov.Merge(comarkov.Ty('x'), 3)
+    tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
-        assert loads(tree) == comarkov.Merge(x, 3)
+        assert loads(tree) == merge
 
 
 def test_copy_factory():
@@ -210,21 +208,6 @@ def test_from_callable():
         Layer(x, f, x), Layer(x, Discard(y), x), Layer(f)), x @ x, y)
 
 
-def test_stream_Diagram_repr():
-    from discopy.feedback.markov import (
-        Box, Copy, Diagram, Feedback, FollowedBy, Swap, Ty)
-    x = Ty('x')
-    plus = Box('plus', x @ x, x)
-    zero = Box('zero', Ty(), x.head)
-    zero, one = Box('zero', Ty(), x.head), Box('one', Ty(), x.head)
-    fib =  ((
-            Copy(x) >> one @ Diagram.wait(x) @ x
-            >> FollowedBy(x) @ x >> plus).delay()
-        >> zero @ x.delay() >> FollowedBy(x) >> Copy(x)).feedback()
-    assert eval(str(fib)) == fib
-    assert eval(repr(fib)) == fib
-
-
 def test_functor_python_stream():
     from discopy.feedback.markov import Box, Diagram, Functor, Ty
     x = Ty('x')
@@ -234,63 +217,6 @@ def test_functor_python_stream():
         ar_map={zero: lambda: 0},
         cod=stream.Stream[python.Function])
     assert F(wait @ zero).unroll(2).now(1, 2, 3) == (0, ) + (1, 0) + (2, 0) + (3, )
-
-
-def test_walk():
-    from discopy.feedback.markov import Box, Diagram, FollowedBy, Functor, Ty
-    rng = Random(420)
-    X, fby = Ty('X'), FollowedBy(Ty('X'))
-    zero, rand, plus = Box('0', Ty(), X), Box('rand', Ty(), X), Box('+', X @ X, X)
-
-    @Diagram.feedback
-    @Diagram.from_callable(X.d, X @ X)
-    def walk(x):
-        y = fby(zero.head(), plus.d(rand.d(), x))
-        return (y, y)
-
-    F = Functor(
-        ob_map={X: int},
-        ar_map={zero: lambda: 0,
-            rand: lambda: rng.choice([-1, +1]),
-            plus: lambda x, y: x + y},
-        cod=stream.Stream[python.Function])
-
-    assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 2, 1, 0, -1, 0, 1)
-    assert F(walk).unroll(9).now()[:10] == (0, -1, -2, -1, 0, 1, 0, 1, 2, 1)
-    assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 0, 1, 0, -1, 0, -1)
-
-
-def test_fibonacci():
-    from discopy.feedback.markov import (
-        Box, Copy, Diagram, Equation, FollowedBy, Functor, Swap, Ty)
-    X = Ty('X')
-    fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
-    zero, one = Box('0', Ty(), X), Box('1', Ty(), X)
-    copy, plus = Copy(X), Box('+', X @ X, X)
-
-
-    @Diagram.feedback
-    @Diagram.from_callable(X.d, X @ X)
-    def fib(x):
-        y = fby(zero.head(), plus.d(fby.d(one.head.d(), wait.d(x)), x))
-        return (y, y)
-
-    fib_ = (
-        copy.d >> one.head.d @ wait.d @ X.d
-            >> fby.d @ X.d
-            >> plus.d
-            >> zero.head @ X.d
-            >> fby >> copy).feedback()
-    assert Equation(fib.arg, fib_.arg)
-
-    F = Functor(
-        ob_map={X: (int, )},
-        ar_map={zero: lambda: 0,
-            one: lambda: 1,
-            plus: lambda x, y: x + y},
-        cod=stream.Stream[python.Function])
-
-    assert F(fib).unroll(9).now()[:10] == (0, 1, 1, 2, 3, 5, 8, 13, 21, 34)
 
 
 def test_Permutation_delay():
@@ -383,7 +309,7 @@ def test_Box_flags():
     assert Box('sample', p, x) != sample
     assert hash(sample) == hash(Box('sample', p, x, is_deterministic=False))
     assert repr(Box('f', p, x)) == "markov.Box('f', "\
-        "monoidal.Ty(monoidal.Wire('p')), monoidal.Ty(monoidal.Wire('x')))"
+        "markov.Ty(monoidal.Wire('p')), markov.Ty(monoidal.Wire('x')))"
     for box in (sample, condition, sample.dagger(), sample @ condition):
         assert eval(repr(box)) == box
         assert loads(dumps(box)) == box == pickle.loads(pickle.dumps(box))
@@ -553,10 +479,14 @@ def test_term_kappa_discards_what_its_body_does_not_use():
     with raises(ValueError, match="distinct variables to bind in f.a."):
         Kappa((a, a), f(a))
     low = symmetric.Constant(symmetric.Box('f', x, y))
-    with raises(ValueError, match="distinct free variables"):
+    with raises(TypeError, match="Expected markov.Diagram"):
         (y @ x)(lambda b, a: low(a))
     assert type((y @ x)(lambda b, a: a)) is Kappa
-    assert type(x(lambda a: a)) is monoidal.Kappa
+    assert type(x(lambda a: a)) is Kappa
+    x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    low = symmetric.Constant(symmetric.Box('f', x, y))
+    with raises(ValueError, match="distinct free variables"):
+        (y @ x)(lambda b, a: low(a))
 
 
 def test_term_substitute_under_a_kappa_of_no_variable():

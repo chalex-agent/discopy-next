@@ -251,7 +251,7 @@ class Optimised(Drawing):
                     path=path, show=show, compare=compare, **params)
         if params.get("to_tikz", False):
             params.setdefault("backend", TikZ(
-                use_tikzstyles=params.get("use_tikzstyles", None)))
+                use_tikzstyles=params.get("use_tikzstyles")))
         else:
             aspect = params.get(
                 "aspect", "auto" if "figsize" in params else "equal")
@@ -259,7 +259,7 @@ class Optimised(Drawing):
                 figsize=params.get("figsize", None if aspect == "auto" else (
                     self.width or 1, self.height or 1)),
                 linewidth=params.get("linewidth", 1),
-                format=params.get("format", None)))
+                format=params.get("format")))
         return backend.draw(self.framed(), **params)
 
 

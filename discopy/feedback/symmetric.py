@@ -14,6 +14,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -22,9 +24,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
     DualRail
@@ -33,19 +33,61 @@ Example
 -------
 >>> x = Ty('x')
 >>> assert Equation(Swap(x, x).trace(), Id(x))
->>> assert Diagram.wait(x) == Swap(x, x.delay()).feedback()
+
+The wait, the small loop, is a primitive which a symmetric feedback category
+equates to the big loop of the feedback of the swap: the free diagrams keep
+the two apart, see
+:meth:`~discopy.abc.SymmetricFeedbackCategory.wait_swap`.
+
+>>> wait_swap = Equation(Wait(x), Swap(x, x.delay()).feedback())
+>>> wait_swap.draw(doctest="docs/_static/feedback/wait.svg")
+
+.. image:: /_static/feedback/wait.svg
+    :align: center
 """
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, symmetric
-from discopy.abc import BalancedTracedCategory, TracedCategory
+from discopy import cmap, feedback, hypergraph, messages, symmetric
+from discopy.utils import BinaryBoxConstructor
+from discopy.abc import (
+    BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import balanced
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty, Nat)
+    Wire)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
+
+
+@factory
+class Ty(symmetric.Ty, balanced.Ty):
+    """
+    A symmetric feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(symmetric.Nat, balanced.Nat, Ty):
+    """
+    A natural number ``n`` seen as a symmetric feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 class Layer(symmetric.Layer, feedback.Layer):
@@ -53,7 +95,8 @@ class Layer(symmetric.Layer, feedback.Layer):
 
 
 @factory
-class Diagram(symmetric.Diagram, balanced.Diagram):
+class Diagram(
+        symmetric.Diagram, balanced.Diagram, SymmetricFeedbackCategory):
     """
     A symmetric feedback diagram is a symmetric diagram and a balanced
     feedback diagram.
@@ -74,20 +117,8 @@ class Diagram(symmetric.Diagram, balanced.Diagram):
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
 
-    @classmethod
-    def wait(cls, dom: Ty) -> Diagram:
-        """
-        Wait one time step, i.e. `Swap(x, x.delay()).feedback()`.
-
-        Example
-        -------
-        >>> x = Ty('x')
-        >>> Diagram.wait(x).draw(doctest="docs/_static/feedback/wait.svg")
-
-        .. image:: /_static/feedback/wait.svg
-            :align: center
-        """
-        return cls.swap(dom, dom.delay()).feedback()
+    wait_swap = SymmetricFeedbackCategory.wait_swap.failing(
+        messages.FREE_WAIT_SWAP)
 
 
 class Box(symmetric.Box, balanced.Box, Diagram):
@@ -106,7 +137,8 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric feedback diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, balanced.Braid, Box):
+class Swap(Permutation, symmetric.Swap, balanced.Braid, BinaryBoxConstructor,
+           Box):
     """ A swap in a symmetric feedback diagram. """
 
 
@@ -132,8 +164,7 @@ class DualRail(symmetric.DualRail, balanced.DualRail):
     dom = Diagram
 
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.swap_factory = Swap

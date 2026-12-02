@@ -12,6 +12,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
     Braid
@@ -21,9 +23,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
     DualRail
@@ -52,7 +52,37 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty, Nat, Layer)
+    Wire, Layer)
+
+
+@factory
+class Ty(balanced.Ty, feedback.Ty):
+    """
+    A balanced feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(balanced.Nat, feedback.Nat, Ty):
+    """
+    A natural number ``n`` seen as a balanced feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 @factory
@@ -130,8 +160,7 @@ class DualRail(balanced.DualRail, Functor):
     dual_rail_braid_factory = DualRailBraid
 
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.braid_factory = Braid

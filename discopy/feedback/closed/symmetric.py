@@ -27,8 +27,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Exp
     Diagram
@@ -41,9 +39,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
 """
@@ -60,18 +56,15 @@ from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
 from discopy.symmetric import Equation  # noqa: F401
-from discopy.utils import factory_name
+from discopy.utils import BinaryBoxConstructor, factory_name
 
 
 class Wire(planar.Wire, closed.symmetric.Wire):
     """ A symmetric closed feedback object, with a time step. """
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(closed.symmetric.Ty, planar.Ty):
+class Ty(closed.symmetric.Ty, balanced.Ty, feedback.symmetric.Ty):
     """
     A symmetric closed feedback type is a symmetric closed type and a
     feedback type.
@@ -169,7 +162,7 @@ class Permutation(closed.symmetric.Permutation,
 
 
 class Swap(Permutation, closed.symmetric.Swap, feedback.symmetric.Swap,
-           Box):
+           balanced.Braid, BinaryBoxConstructor, Box):
     """ A swap in a symmetric closed feedback diagram. """
 
 
@@ -199,8 +192,7 @@ for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(
         DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval

@@ -135,12 +135,12 @@ def draw(graph: Drawing, **params):
                 width = graph.width
     figsize = params.get('figsize', None if aspect == 'auto' else (
         width or 1, height or 1))
-    backend = params.get('backend', None) or (
-        TikZ(use_tikzstyles=params.get('use_tikzstyles', None))
+    backend = params.get('backend') or (
+        TikZ(use_tikzstyles=params.get('use_tikzstyles'))
         if params.get('to_tikz', False)
         else Matplotlib(figsize=figsize,
                         linewidth=params.get('linewidth', 1),
-                        format=params.get('format', None)))
+                        format=params.get('format')))
 
     max_v = max(graph.height, graph.width, 0.01)
     params['nodesize'] = round(params.get('nodesize', 1.) / sqrt(max_v), 3)
@@ -157,13 +157,14 @@ def draw(graph: Drawing, **params):
         backend.draw_legend(graph, **params)
 
     path, compare = doctest_or_path(
-        params.get('path', None), params.get('doctest', None))
+        params.get('path'), params.get('doctest'))
     return backend.output(
         path=path,
         baseline=height / 2 or .5,
-        tikz_options=params.get('tikz_options', None),
+        tikz_options=params.get('tikz_options'),
         show=params.get('show', True), aspect=aspect,
         margins=params.get('margins', DEFAULT['margins']),
+        xlim=params.get('xlim'), ylim=params.get('ylim'),
         compare=compare,
         tol=params.get('tol', DEFAULT['plt_tol']))
 
@@ -541,6 +542,26 @@ class Backend(ABC):
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, source[0], target[0])
 
+    def draw_halo(self, points):
+        """
+        Hides what lies under the cubic Bezier with control ``points``, a
+        little wider than its stroke, so that a wire drawn under it is broken
+        by the same gap wherever it passes, e.g. under the strand over of a
+        braid or the leg of a spider sliding through it along an isotopy, see
+        :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
+        and only :class:`Matplotlib` draws it.
+
+        Example
+        -------
+        >>> points = [(0, 0), (0, .5), (1, .5), (1, 1)]
+        >>> backend = Matplotlib()
+        >>> backend.draw_halo(points)
+        >>> halo, = backend.axis.patches
+        >>> assert halo.get_linewidth() == 7 * backend.linewidth
+        >>> assert Backend.draw_halo(backend, points) is None
+        >>> plt.close(backend.axis.figure)
+        """
+
     def draw_bezier(self, points, adaptive=True):
         """ Draws a cubic Bezier curve from a list of four control points. """
         # pylint: disable=unused-argument  # the base only measures the width
@@ -581,8 +602,14 @@ class Backend(ABC):
         """
         The four control points of the cubic Bezier drawn by
         :meth:`draw_braid_strand`, i.e. a strand from ``source`` to ``target``
-        crossing the horizontal line at height ``middle``.
+        crossing the horizontal line at height ``middle``. A strand that lies
+        above or below ``middle``, e.g. in a crossing shrinking along an
+        isotopy, crosses its own middle height instead, so that it never
+        bends back.
         """
+        if not min(source[1], target[1]) <= middle <= max(
+                source[1], target[1]):
+            middle = (source[1] + target[1]) / 2
         return [
             source, Point(source[0], middle), Point(target[0], middle), target]
 
@@ -1041,7 +1068,7 @@ class Backend(ABC):
         pad_i, pad_j = params.get('textpad', DEFAULT['textpad'])
         i += pad_i
         j -= pad_j
-        fontsize = params.get('fontsize_types', params.get('fontsize', None))
+        fontsize = params.get('fontsize_types', params.get('fontsize'))
         background = self.label_background(x)
         adaptive = background is None
         color = self.readable_foreground(
@@ -1118,13 +1145,22 @@ class Backend(ABC):
 
     def draw_wires(self, graph, **params):
         # Braids, swaps and permutations are drawn as their own smooth curves.
+        # With smooth wires, the strands over, the wires that go on from them
+        # and the legs of spiders are drawn last, each over a halo, see
+        # :meth:`draw_halo`.
+        overs = [] if params.get("smooth_wires") else None
+        over_ports = set()
         for node in graph.nodes:
             if node.kind != "box":
                 continue
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
             elif node.box.is_crossing:
-                self.draw_braid(graph.positions, node)
+                self.draw_braid(graph.positions, node, overs)
+                if getattr(node.box, "draw_as_braid", False):
+                    right, left = self.crossing_wires(node)
+                    over_ports.update(
+                        left if node.box.is_dagger else right)
         for source, target in self.visible_edges(graph):
             source_position = graph.positions[source]
             target_position = graph.positions[target]
@@ -1143,11 +1179,37 @@ class Backend(ABC):
                 continue  # crossings are drawn on their own
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             is_bracket = self.is_bracket(source) or self.is_bracket(target)
+            if params.get("smooth_wires") and not (
+                    bend_out or bend_in or is_frame_boundary or is_bracket):
+                middle = (source_position[1] + target_position[1]) / 2
+                points = [source_position, (source_position[0], middle),
+                          (target_position[0], middle), target_position]
+                if overs is not None and not over_ports.isdisjoint(
+                        (source, target)):
+                    overs.append((points, self.on_neutral_canvas(typ)))
+                else:
+                    self.draw_bezier(
+                        points, adaptive=self.on_neutral_canvas(typ))
+                continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
                 style=("dotted" if is_bracket else None),
                 linewidth=(0 if is_frame_boundary else None),
                 adaptive=self.on_neutral_canvas(typ))
+            if overs is not None and (any(
+                    n.kind == "box" and n.box.draw_as_spider
+                    for n in (source, target))
+                    or not over_ports.isdisjoint((source, target))):
+                mid = (target_position[0], source_position[1]) if bend_out\
+                    else (source_position[0], target_position[1])
+                overs.append(([source_position] + [
+                    tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
+                    for end in (source_position, target_position)]
+                    + [target_position], self.on_neutral_canvas(typ)))
+        for points, _ in overs or ():
+            self.draw_halo(points)
+        for points, adaptive in overs or ():
+            self.draw_bezier(points, adaptive=adaptive)
 
     def fill_fold(self, outer, inner, color):
         """
@@ -1250,11 +1312,14 @@ class Backend(ABC):
         side = dom if getattr(box, "draw_as_dual_rail_cup", False) else cod
         return [(side[0], side[3]), (side[1], side[2])]
 
-    def draw_braid(self, positions, node):
+    def draw_braid(self, positions, node, overs=None):
         """
         Draws a braid or a swap as its two wires crossing diagonally, so that
         they meet at a right angle. A braid (over/under) breaks the wire that
-        goes under; a symmetric swap simply crosses both wires.
+        goes under; a symmetric swap simply crosses both wires. Given a list
+        ``overs``, a braid draws its strand under whole and appends the
+        control points of its strand over, for :meth:`draw_wires` to draw
+        it last over a halo.
         """
         box = node.box
         right, left = [(positions[dom], positions[cod])
@@ -1267,9 +1332,19 @@ class Backend(ABC):
             return
         # Keep the shadow roughly the same height, e.g. for a double braid,
         # by widening the (relative) gap when the braid is short.
-        gap = min(0.3, 0.1 / (left[0][1] - left[1][1]))
+        # A short braid, e.g. one shrinking along an isotopy, has a gap that
+        # shrinks with it, so that its strand under is not cut to pieces.
+        # It has no gap once the strand over it has shrunk to a point.
+        height = abs(left[0][1] - left[1][1])
         # The left wire goes under the right one unless the box is dagger.
         over, under = (left, right) if box.is_dagger else (right, left)
+        if overs is not None:
+            self.draw_braid_strand(*under, middle, adaptive=adaptive)
+            overs.append((self.braid_strand(*over, middle), adaptive))
+            return
+        gap = min(0.3, 0.1 / height, 0.9 * height, abs(
+            over[0][0] - over[1][0]) + abs(over[0][1] - over[1][1]))\
+            if height else 0
         self.draw_braid_strand(*under, middle, gap=gap, adaptive=adaptive)
         self.draw_braid_strand(*over, middle, adaptive=adaptive)
 
@@ -1291,6 +1366,7 @@ class Backend(ABC):
             ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
             ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
             ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
+            ("draw_as_loop", "draw_loop"),
             (None, "draw_box")]
         box_nodes = [node for node in graph.nodes if node.kind == "box"]
         for node in box_nodes:
@@ -1332,7 +1408,7 @@ class Backend(ABC):
                            ha='center', va='center',
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
-                           fontsize=params.get('fontsize', None),
+                           fontsize=params.get('fontsize'),
                            adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
@@ -1386,7 +1462,7 @@ class Backend(ABC):
                 box.frame_name, lx + (dx if label < 2 else -dx),
                 ly + inward * .25, ha='center', va='center',
                 color=self.readable_foreground(inside or "white"),
-                fontsize=params.get('fontsize', None),
+                fontsize=params.get('fontsize'),
                 adaptive=inside is None)
 
     @staticmethod
@@ -1514,6 +1590,44 @@ class Backend(ABC):
                 source = (left + .1 * k, height - .1 * k)
                 target = (right - .1 * k, height - .1 * k)
                 self.draw_wire(source, target)
+
+    def draw_loop(self, positions, node, **params):
+        """
+        Draws a box as its wires, each with a small loop: the feedback of the
+        swap of the wire with its delay, the crossing then the wire going
+        down, round and back up over it, in a unit square right of the wire.
+        It is the :class:`~discopy.feedback.Wait` of a type, which the big
+        loop of the feedback of the swap is equal to.
+        """
+        # pylint: disable=unused-argument  # draw_boxes passes params to all
+        box, j = node.box, node.j
+        adaptive = self.on_neutral_canvas(box.dom, box.cod)
+        mid = positions[node][1]
+        top, bottom = mid + .5, mid - .5
+        wires = [tuple(positions[Node(kind, i=k, j=j, x=x[k])]
+                       for kind, x in [("box_dom", box.dom),
+                                       ("box_cod", box.cod)])
+                 for k in range(len(box.dom))]
+        # A loop is one unit wide, narrower when another wire is in reach.
+        nexts = [dom[0] for dom, _ in wires[1:]] + [float("inf")]
+        for (dom, cod), after in zip(wires, nexts):
+            left = dom[0]
+            right = left + min(1, after - left - .25)
+            cross = left + .4 * (right - left)
+            self.draw_wire(dom, (left, top), adaptive=adaptive)
+            self.draw_wire((left, bottom), cod, adaptive=adaptive)
+            for points in [
+                    [(left, top), (left, mid), (cross, mid),
+                     (cross, mid - .2)],
+                    [(cross, mid - .2), (cross, bottom), (right, bottom),
+                     (right, mid - .2)],
+                    [(right, mid - .2), (right, mid - .1), (right, mid + .1),
+                     (right, mid + .2)],
+                    [(right, mid + .2), (right, top), (cross, top),
+                     (cross, mid + .2)],
+                    [(cross, mid + .2), (cross, mid), (left, mid),
+                     (left, bottom)]]:
+                self.draw_bezier(points, adaptive=adaptive)
 
     def draw_measure(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.circuit.Measure` box. """
@@ -1646,7 +1760,7 @@ class Backend(ABC):
                 ha='center', va='center',
                 color=self.readable_foreground(
                     "white" if adaptive else box.color),
-                fontsize=params.get('fontsize', None), adaptive=adaptive)
+                fontsize=params.get('fontsize'), adaptive=adaptive)
 
     def draw_controlled_gate(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.gates.Controlled` gate. """
@@ -1868,6 +1982,19 @@ class Transposed(Backend):
 
     def draw_bezier(self, points, adaptive=True):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive)
+
+    def draw_halo(self, points):
+        """ The halo of the parent, through the transposition.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> parent = Matplotlib()
+        >>> backend = Transposed(
+        ...     parent, Point(0, 0), Box('f', Ty('x'), Ty('x')).to_drawing())
+        >>> backend.draw_halo([(0, 0), (0, .5), (1, .5), (1, 1)])
+        >>> assert len(parent.axis.patches) == 1
+        >>> plt.close(parent.axis.figure)
+        """
+        self.parent.draw_halo(list(map(self.map, points)))
 
     def draw_filled_shape(self, start, steps, color):
         self.parent.draw_filled_shape(self.map(start), [
@@ -2228,7 +2355,7 @@ class TikZ(Backend):
 
     def output(self, path=None, show=True, **params):
         baseline = params.get("baseline", 0)
-        tikz_options = params.get("tikz_options", None)
+        tikz_options = params.get("tikz_options")
         output_tikzstyle = self.use_tikzstyles\
             and params.get("output_tikzstyle", True)
         options = f"baseline=(0.base), x={self.unit()}, y={self.unit()}"\
@@ -2352,7 +2479,7 @@ class Typst(Backend):
             f"{self.color_expr(self.format_color(color))} + {lw:g}pt")
 
     def draw_text(self, text, i, j, **params):
-        colour = params.get("color", None)
+        colour = params.get("color")
         extra: dict[str, TypstNode] = {}
         if colour and colour != "black":
             extra["fill"] = Ident(self.color_expr(self.format_color(colour)))
@@ -2367,7 +2494,7 @@ class Typst(Backend):
             extra["anchor"] = Str(f"south-{side}")
         inner, math = self.math_label(text)
         content = ContentExpr(inner, math=math)
-        fs = params.get("fontsize", None)
+        fs = params.get("fontsize")
         if fs is not None and fs != DEFAULT["fontsize"]:
             scale = Float(fs / DEFAULT["fontsize"]).render()
             text_call = Call(
@@ -2391,7 +2518,7 @@ class Typst(Backend):
                     [self.coord(i - x, j - y), self.coord(i + x, j + y)],
                     {"stroke": self.stroke(linewidth=0.5)}))
         else:
-            edge = params.get("edgecolor", None)
+            edge = params.get("edgecolor")
             self.body.append(Call(Ident("circle"), [self.coord(i, j)], {
                 "radius": Float(radius),
                 "fill": Ident(self.color_expr(
@@ -2695,7 +2822,7 @@ class Matplotlib(Backend):
             c=self.resolve(color),
             marker=SHAPES[params.get("shape", "circle")],
             s=300 * params.get("nodesize", 1),
-            edgecolors=params.get("edgecolor", None),
+            edgecolors=params.get("edgecolor"),
             gid=self.dark_gid("fill")
             if params.get("adaptive", False) else None)
         super().draw_node(i, j, **params)
@@ -2766,6 +2893,20 @@ class Matplotlib(Backend):
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
+    def draw_halo(self, points):
+        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`.
+
+        >>> backend = Matplotlib()
+        >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)])
+        >>> assert len(backend.axis.patches) == 1
+        >>> plt.close(backend.axis.figure)
+        """
+        self.axis.add_patch(PathPatch(
+            Path(list(points),
+                 [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
+            facecolor='none', edgecolor='white', capstyle='butt',
+            linewidth=7 * self.linewidth))
+
     def draw_bezier(self, points, adaptive=True):
         path = Path(
             list(points),
@@ -2826,7 +2967,7 @@ class Matplotlib(Backend):
         super().draw_spiders(graph, draw_box_labels)
 
     def output(self, path=None, show=True, **params):
-        xlim, ylim = params.get("xlim", None), params.get("ylim", None)
+        xlim, ylim = params.get("xlim"), params.get("ylim")
         margins = params.get("margins", DEFAULT['margins'])
         plt.margins(*margins)
         plt.subplots_adjust(

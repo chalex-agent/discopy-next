@@ -16,8 +16,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Nat
     Dim
@@ -34,9 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Functor
     Equation
 
@@ -88,7 +84,7 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    monoidal, rigid, markov, comarkov, compact, pivotal, feedback, cmap,
+    monoidal, markov, comarkov, compact, pivotal, feedback, cmap,
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
@@ -96,8 +92,8 @@ from discopy.cat import factory
 from discopy.feedback.closed import markov as traced
 from discopy.python import finset
 from discopy.utils import (
-    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
+    deprecated_alias, factory_key, factory_name, from_tree)
 
 
 class Wire(pivotal.Wire):
@@ -138,13 +134,17 @@ class Wire(pivotal.Wire):
     windings = (0, )
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(pivotal.Ty):
+class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
-    A frobenius type is a pivotal type with frobenius objects inside.
+    A frobenius type is a compact type with frobenius objects inside, and a
+    closed Markov feedback type, as a frobenius diagram is a compact diagram
+    and a traced closed Markov one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.markov.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
@@ -153,7 +153,7 @@ class Ty(pivotal.Ty):
 
 
 @factory
-class Nat(rigid.Nat, Ty):
+class Nat(compact.Nat, feedback.markov.Nat, comarkov.Nat, Ty):
     """
     A ``Nat`` is a natural number ``n`` seen as a frobenius type with
     unnamed objects.
@@ -165,6 +165,9 @@ class Nat(rigid.Nat, Ty):
     """
 
     l = r = property(lambda self: self)
+
+
+Ty.nat_factory = Nat
 
 
 @factory
@@ -715,7 +718,8 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap, Box):
+class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
+           BinaryBoxConstructor, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.
@@ -874,7 +878,7 @@ class Spider(Box):
     @classmethod
     def from_tree(cls, tree: dict) -> Spider:
         return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase', None),
+                   from_tree(tree['typ']), tree.get('phase'),
                    is_dagger=tree.get('is_dagger', False))
 
     def rotate(self, left=False):
@@ -1009,10 +1013,10 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 for name in ("map_agreement", "term_factory"):
     setattr(Diagram, name, vars(markov.Diagram)[name])
+Ty.term_factory = Diagram.term_factory
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap

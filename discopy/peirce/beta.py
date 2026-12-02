@@ -96,7 +96,7 @@ from discopy.peirce.alpha import white
 from discopy.tensor import Tensor
 from discopy.testable import (
     Axiom, Equation, Inequation, Testable, axiom, no_strategy)
-from discopy.utils import factory
+from discopy.utils import BinaryBoxConstructor, factory
 
 
 class Wire(frobenius.Wire):
@@ -210,7 +210,7 @@ class Cap(frobenius.Cap, Box):
     """ A beta cap is a frobenius cap on wires of one region. """
 
 
-class Swap(Permutation, frobenius.Swap, Box):
+class Swap(Permutation, frobenius.Swap, BinaryBoxConstructor, Box):
     """ A beta swap is a frobenius swap of two wires of one region. """
 
 
@@ -356,7 +356,7 @@ class Model(alpha.Model, Testable):
         def relations(n):
             relation = st.lists(st.booleans(), min_size=n * n, max_size=n * n)
             return st.fixed_dictionaries(
-                {name: relation for name in "abcd"}).map(
+                dict.fromkeys("abcd", relation)).map(
                     lambda ar: cls(ob={'x': n}, ar=ar))
         return st.sampled_from(sizes).flatmap(relations)
 

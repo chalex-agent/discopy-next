@@ -696,6 +696,36 @@ def test_spiral(n_cups=2):
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
 
 
+def test_interchanges_to_planar_match():
+    """ Every planar match of two caps in a spiral is reached from the spiral
+    by interchangers alone, with no diagram passed twice. """
+    diagram = spiral(3)
+    cap = diagram.boxes[1]
+    for match in diagram.to_map().match((cap @ cap).to_map()):
+        target = match.substitute(cap @ cap)
+        rewrite = diagram.interchanges_to(target)
+        assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        passed = [diagram] + [layer.cod for layer in rewrite.inside]
+        assert len(set(passed)) == len(passed)
+        assert all(isinstance(step, Interchange)
+                   for layer in rewrite.inside for step in layer.steps)
+
+
+def test_rewrite_to_and_normalization_edge_cases():
+    """ Two empty diagrams of different types are not one move apart, and a
+    normaliser without a name still names its steps. """
+    x, y = Ty('x'), Ty('y')
+    with raises(AxiomError):
+        Id(x).rewrite_to(Id(y))
+    f, g = Box('f', x, x), Box('g', x, x)
+
+    class Replace:
+        def __call__(self, diagram, **params):
+            yield g
+
+    assert f.normalization(normalize=Replace()).inside[0].name == "Replace"
+
+
 def test_Id_init():
     assert Id(Ty('x')) == Diagram.id(Ty('x'))
 
@@ -1306,18 +1336,24 @@ def test_Equation_modulo_keeps_space():
 
 def test_Equation_eq_and_repr_keep_space():
     f = Box('f', Ty('x'), Ty('x'))
-    equation = Equation(f, f, symbol="->", space=2)
-    assert repr(equation).endswith(", symbols=('->',), space=2)")
+    equation = Equation(f, f, symbol="->", space=2, name="e")
+    assert repr(equation).endswith(", symbols=('->',), name='e', space=2)")
     assert eval(repr(equation), Diagram.environment()) == equation
     assert loads(dumps(equation)) == equation
-    assert equation != Equation(f, f, symbol="->")
-    assert hash(Equation(f, f, symbol="->", space=2)) == hash(equation)
+    assert equation != Equation(f, f, symbol="->", name="e")
+    assert equation != Equation(f, f, symbol="->", space=2)
+    assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
+        == hash(equation)
+    assert Equation(f, f, name="e").modulo(len).name == "e"
 
 
 def test_Equation_repr_without_terms():
-    equation = Equation(space=2)
-    assert repr(equation) == "monoidal.Equation(space=2)"
-    assert eval(repr(equation), Diagram.environment()) == equation
+    for equation, expected in [
+            (Equation(space=2), "monoidal.Equation(space=2)"),
+            (Equation(space=2, name="e"),
+             "monoidal.Equation(name='e', space=2)")]:
+        assert repr(equation) == expected
+        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 x, y, z = map(Ty, "xyz")
@@ -1546,6 +1582,69 @@ def test_laws():
     term = find(TermBase.strategy(), lambda term: term.stack and "let" in str(
         term))
     assert all(law(term) for law in laws)
+
+
+def test_types_of_two_levels():
+    from discopy import braided, comarkov, feedback, frobenius, markov
+    x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
+    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
+    assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
+    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
+    f = braided.Box('f', x, y @ x)
+    assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
+    assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
+    assert braided.Box('f', u, u).dom is u
+    assert markov.Copy(u).dom == markov.Ty('u') != u
+    assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
+    assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
+    assert type(Nat(1) @ Nat(2)) is Nat
+    with raises(TypeError, match="one level above the others"):
+        markov.Nat(1) @ comarkov.Nat(1)
+    assert markov.Ty('x') @ u == markov.Ty('x', 'u') == u[:0] @ markov.Ty(
+        'x') @ u
+    with raises(TypeError, match="one level above the others, got markov.Ty"):
+        markov.Ty('x') @ comarkov.Ty('y')
+    incomparable = comarkov.Ty('x')
+    for refuse in (lambda: markov.Ty.cast(incomparable),
+                   lambda: markov.Box('f', incomparable, u),
+                   lambda: markov.Diagram.id(incomparable),
+                   lambda: incomparable @ markov.Box('f', u, u),
+                   lambda: comarkov.Merge(markov.Ty('x'))):
+        with raises(TypeError, match="got (co)?markov.Ty"):
+            refuse()
+    for nat in (markov.Nat, comarkov.Nat):
+        assert isinstance(frobenius.Nat(2), nat)
+        assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
+            1) @ frobenius.Nat(2)
+        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
+    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
+    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
+    delayed = feedback.Ty('x')
+    assert type(delayed.inside[0]) is not type(x.inside[0])
+    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
+        'x', 'x')
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
+                  lambda: x @ delayed, lambda: u @ delayed,
+                  lambda: feedback.symmetric.Ty('x') @ u,
+                  lambda: feedback.Box('f', x, x)):
+        with raises(TypeError):
+            mixed()
+
+
+def test_Layer_level():
+    from discopy import braided
+    x, y = Ty('x'), braided.Ty('y')
+    f = braided.Box('f', y, y)
+    assert Layer.level(braided.Ty, braided.Box) is None
+    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
+    assert Layer.level(braided.Nat, braided.Box) is None
+    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
+        assert Layer.level(*kinds) is braided.Ty
+    layer = Layer(x, f, x)
+    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
+    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
+    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
 
 
 def test_Functor_reads_a_higher_level_type_as_itself():

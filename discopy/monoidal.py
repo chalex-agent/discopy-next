@@ -23,6 +23,7 @@ Summary
     Sum
     Functor
     Match
+    Interchange
     Equation
     TermBase
     Variable
@@ -66,7 +67,10 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
 >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
 
-.. image:: /_static/monoidal/EckmannHilton.gif
+Two interchangers take one scalar round the other, see
+:class:`~discopy.monoidal.Interchange`:
+
+.. image:: /_static/rewrite/eckmann-hilton.gif
     :align: center
 
 Terms
@@ -163,7 +167,7 @@ from contextvars import ContextVar
 from copy import copy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from operator import index
 from types import NoneType
 from typing import (
@@ -171,7 +175,8 @@ from typing import (
     TYPE_CHECKING, cast)
 from warnings import warn
 
-from discopy import abc, cat, drawing, hypergraph, cmap, messages, testable
+from discopy import (
+    abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
 # pylint: disable-next=unused-import  # the redex a term prints as
@@ -187,6 +192,7 @@ from discopy.utils import (
     factory,
     factory_key,
     factory_name,
+    highest,
     from_tree,
     assert_isinstance,
     assert_iscomposable,
@@ -572,6 +578,9 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     The generators of a type as a free category, i.e. its wires, a
     :class:`cat.Ob` that :meth:`cast` embeds as a type of length one.
     """
+    nat_factory: ClassVar[type["Nat"]]
+    """ The natural numbers of the level, i.e. the :class:`Nat` of its
+    module, that of another level being read as one, see :meth:`cast`. """
 
     @classmethod
     def typeparams(cls) -> tuple[type, type]:
@@ -653,10 +662,63 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         """ The empty type on a colour, with no colour by default. """
         return cls.ar(inside=(), dom=dom, cod=dom, _scan=False)
 
+    @classmethod
+    def cast(cls, atoms) -> Self:
+        """
+        The type of a tuple of wires or of a single one, and a type of a
+        level below this one read as one of this level: the types of two
+        levels with the same :attr:`generator_factory` are lists of the same
+        wires, so that it is the type with the same wires, a natural number
+        being read as one of this level, see :attr:`nat_factory`. A type of
+        a level below over other wires is refused, one of a level above is
+        of this level already, and one of a level that is neither above nor
+        below is refused as a wire, as the tensor of the two types is.
+
+        Example
+        -------
+        >>> from discopy import braided, symmetric
+        >>> assert braided.Ty.cast('x') == braided.Ty('x')
+        >>> assert braided.Ty.cast(Ty('x')) == braided.Ty('x')
+        >>> assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+        >>> x = symmetric.Ty('x')
+        >>> assert braided.Ty.cast(x) is x
+        >>> assert symmetric.Ty.cast(Ty('x')) == x
+        >>> Nat.cast(Ty('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Nat, got monoidal.Ty instead.
+        >>> from discopy import markov, comarkov
+        >>> markov.Ty.cast(comarkov.Ty('y'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Wire, got comarkov.Ty instead.
+        """
+        level = cls.nat_factory if isinstance(atoms, Nat) else cls
+        if not isinstance(atoms, Ty) or type(atoms) is level\
+                or not issubclass(level, type(atoms)):
+            return super().cast(atoms)
+        if not issubclass(atoms.generator_factory, level.generator_factory):
+            raise TypeError(messages.TYPE_ERROR.format(
+                factory_name(level), factory_name(type(atoms))))
+        return level(inside=atoms.inside, dom=atoms.dom, cod=atoms.cod)
+
     def tensor(self, *others: "Ty") -> Self:
-        if any(not isinstance(other, self.factory) for other in others):
+        """
+        The tensor of types, of the highest of their levels, see
+        :meth:`cast`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> x, y = Ty('x'), braided.Ty('y')
+        >>> assert x @ y == braided.Ty('x', 'y') == y.cast(x) @ y
+        """
+        if all(type(other) is type(self) for other in others):
+            return cat.FreeCategory.then(self, *others)
+        if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
-        return cat.FreeCategory.then(self, *others)
+        level = highest(*dict.fromkeys(x.factory for x in (self, *others)))
+        return cat.FreeCategory.then(*map(level.cast, (self, *others)))
 
     then = tensor
 
@@ -730,25 +792,6 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             s = str(ob)
             parts.append(f'{name}("")' if s == '' else s)
         return ' @ '.join(parts)
-
-    def __call__(self, function: Callable, offset: int | None = None):
-        """
-        The kappa abstraction of a Python function from a variable for each
-        wire of the type to a term, see :class:`Kappa`, as a type of a
-        closed category applied to a function is a lambda abstraction.
-
-        Parameters:
-            function : The body, as a function of the variables.
-            offset : Passed to :class:`Kappa`.
-
-        Example
-        -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x)
-        >>> term = (x @ y)(lambda a, b: Constant(f)(a, b))
-        >>> assert term.eval() == f
-        """
-        return Kappa.from_callable(self, offset)(function)
 
     def atoms(self) -> list[Ty]:
         """
@@ -928,12 +971,22 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         return self.n * (1, )
 
     def tensor(self, *others: "Nat") -> "Nat":
-        for other in others:
-            if not isinstance(other, Ty):
-                return NotImplemented  # This allows whiskering on the left.
-            assert_isinstance(self, other.factory)
-            assert_isinstance(other, self.factory)
-        return self.factory(self.n + sum(other.n for other in others))
+        """
+        The sum of natural numbers, of the highest of their levels as the
+        tensor of types is, see :meth:`Ty.tensor`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> assert Nat(1) @ braided.Nat(2) == braided.Nat(3)
+        """
+        if any(not isinstance(other, Ty) for other in others):
+            return NotImplemented  # This allows whiskering on the left.
+        numbers = (self, *others)
+        level = highest(*dict.fromkeys(x.factory for x in numbers))
+        for number in numbers:
+            assert_isinstance(number, Nat)
+        return level(sum(number.n for number in numbers))
 
     then = tensor
 
@@ -951,8 +1004,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     def delay(self, n_steps: int = 1) -> Self:
         """
-        The identity: a type whose atoms are not wires has no time step, so
-        its :attr:`head` and :attr:`tail` are itself too, see
+        The identity: a type whose atoms are not wires has no time step, see
         :class:`~discopy.feedback.Ty`.
 
         Parameters:
@@ -960,12 +1012,10 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
         Example
         -------
-        >>> assert Nat(2).delay() == Nat(2).head == Nat(2).tail == Nat(2)
+        >>> assert Nat(2).delay() == Nat(2)
         """
         del n_steps
         return self
-
-    head = tail = property(lambda self: self)
 
     def to_tree(self):
         return {'factory': factory_name(type(self)), 'n': self.n}
@@ -973,6 +1023,9 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     @classmethod
     def from_tree(cls, tree):
         return cls(tree['n'])
+
+
+Ty.nat_factory = Nat
 
 
 @factory
@@ -1034,7 +1087,7 @@ class Dim(Ty):
         """
         return ", ".join(map(str, self.inside)) or "1"
 
-    delay, head, tail = Nat.delay, Nat.head, Nat.tail
+    delay = Nat.delay
 
     def to_tree(self) -> dict:
         return {'factory': factory_name(type(self)),
@@ -1235,14 +1288,44 @@ class Layer(cat.Box, ColouredMonoid):
         return isinstance(value, Ty) or cls.is_plumbing_box(value)
 
     @classmethod
+    @cache
+    def level(cls, *kinds: type) -> type[Ty] | None:
+        """
+        The level that a layer with components of the given classes reads
+        its types at, see :meth:`Ty.cast`: that of its boxes, and
+        ``None`` when its types are of that level already.
+
+        Parameters:
+            kinds : The classes of the components of a layer.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> assert Layer.level(Ty, symmetric.Box) is symmetric.Ty
+        >>> assert Layer.level(symmetric.Ty, symmetric.Box) is None
+        """
+        ob = next((x.ob for x in kinds if issubclass(x, Box)), cls.ob)
+        levels = (
+            ob.nat_factory if issubclass(x, Nat) else ob
+            for x in kinds if issubclass(x, Ty))
+        types = (x for x in kinds if issubclass(x, Ty))
+        return ob if not all(map(issubclass, types, levels)) else None
+
+    @classmethod
     def normalise(cls, inside):
         """
         The canonical word of boxes and non-empty plumbing: either we
         append or we tensor with the last element. Plumbing that tensors
         into an identity, e.g. a spider with one leg on each side, leaves
-        its type behind, and any other diagram leaves the two apart.
+        its type behind, and any other diagram leaves the two apart. A
+        type of another level is read as one of the level of the boxes, see
+        :meth:`Ty.cast`, e.g. when it was written while the two levels
+        shared their types.
         """
-        result = []
+        result, inside = [], tuple(inside)
+        ob = cls.level(*dict.fromkeys(map(type, inside)))
+        if ob:
+            inside = (ob.cast(x) if isinstance(x, Ty) else x for x in inside)
         for value in (x for x in inside if not isinstance(x, Ty) or x):
             if not result or not cls.is_plumbing_component(value)\
                     or not cls.is_plumbing_component(result[-1]):
@@ -1469,6 +1552,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             state |= {
                 'dom': state['_dom'], 'cod': state['_cod'],
                 'inside': tuple(state['_layers'])}
+        state |= {key: self.ob.cast(state[key]) for key in (
+            "dom", "cod") if key in state}  # types shared between levels
         super().__setstate__(state)
 
     def __init__(
@@ -1480,6 +1565,22 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
                 if not layer.boxes:
                     raise ValueError(messages.LAYERS_MUST_HAVE_A_BOX)
         super().__init__(inside, dom, cod, _scan=_scan)
+
+    @classmethod
+    def cast_ob(cls, x):
+        """
+        Turn a boundary argument into a type of ``cls.ob``, a type of
+        another level being read as one of this level, see :meth:`Ty.cast`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> x = Ty('x')
+        >>> assert braided.Braid(x, x).dom == braided.Ty('x', 'x')
+        """
+        if isinstance(x, cls.ob) or not isinstance(x, Ty):
+            return super().cast_ob(x)
+        return cls.ob.cast(x)
 
     @classproperty
     # pylint: disable-next=no-self-argument  # a property of the class
@@ -2413,6 +2514,154 @@ let(e(x2), lambda: h(x1), offset=1)))
             cache.add(str(diagram))
         return diagram
 
+    def normalization(
+            self, normalize: Callable | None = None, **params
+            ) -> rewrite.Rewrite:
+        """
+        The rewrite from the diagram to its :meth:`normal_form`, of its
+        :attr:`rewrite_factory`, with the same parameters and exceptions:
+        each step that keeps the number of layers is an interchanger, see
+        :meth:`Interchange.at`, any other a :class:`~discopy.rewrite.Step`
+        named after ``normalize``, e.g. a snake removal.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> rewrite = (f @ x >> x @ g >> f @ x).normalization()
+        >>> print(rewrite)
+        f @ x >> Interchange(g, f)
+        >>> assert rewrite.cod == f @ x >> f @ x >> x @ g
+        """
+        normalize = type(self).normalize if normalize is None else normalize
+        steps = []
+
+        def recorded(diagram, **params):
+            for step in normalize(diagram, **params):
+                steps.append(step)
+                yield step
+        self.normal_form(normalize=recorded, **params)
+        result = self.rewrite_factory.id(self)
+        for diagram in steps:
+            try:
+                step = result.cod.rewrite_to(
+                    diagram, params.get("left", False))
+            except AxiomError:
+                step = self.rewrite_factory.box_factory(getattr(
+                    normalize, "__name__", type(normalize).__name__),
+                    result.cod, diagram)
+            result = result >> step
+        return result
+
+    def interchanges_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
+        """
+        A rewrite by interchangers from the diagram to ``other``, equal to it
+        up to interchange: down to their normal form and back up, without
+        the loops, i.e. no diagram is passed twice. It is not the shortest.
+
+        This is the witness of a planar match, see
+        :meth:`~discopy.cmap.CMap.match`: from a diagram to the one where the
+        left side of the rule is a subdiagram, the match with the left side
+        substituted. Finding the match does not build it.
+
+        Parameters:
+            other : The diagram to rewrite into.
+            left : Passed to :meth:`normalization`.
+
+        Raises:
+            NotImplementedError : When either diagram is not
+                boundary-connected, see :meth:`normal_form`.
+            AxiomError : When the two are not equal up to interchange.
+
+        Example
+        -------
+        The caps of the spiral look nested, but two of them can be pulled
+        side by side, once the spiral is partly unrolled.
+
+        >>> from discopy.drawing import spiral
+        >>> diagram = spiral(3)
+        >>> cap = diagram.boxes[1]
+        >>> match = list(diagram.to_map().match((cap @ cap).to_map()))[1]
+        >>> target = match.substitute(cap @ cap)
+        >>> rewrite = diagram.interchanges_to(target)
+        >>> assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        >>> len(rewrite.inside)
+        28
+        >>> x = Ty('x')
+        >>> Box('f', x, x).interchanges_to(Box('g', x, x))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: f and g are not equal up to interchange.
+
+        From :mod:`~discopy.rigid` up it still only interchanges: a snake
+        is not equal to a wire up to interchange.
+
+        >>> from discopy import rigid
+        >>> snake = rigid.Diagram.id(rigid.Ty('x')).transpose()
+        >>> snake.interchanges_to(rigid.Diagram.id(rigid.Ty('x')))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: ... are not equal up to interchange.
+        """
+        down = self.normalization(normalize=Diagram.normalize, left=left)
+        up = other.normalization(
+            normalize=Diagram.normalize, left=left).dagger()
+        if down.cod != up.dom:
+            raise AxiomError(messages.NOT_INTERCHANGED.format(self, other))
+        layers, seen = [], {self: 0}
+        for layer in (down >> up).inside:
+            if layer.cod in seen:
+                del layers[seen[layer.cod]:]
+                seen = {
+                    diagram: i for diagram, i in seen.items()
+                    if i <= len(layers)}
+            else:
+                layers.append(layer)
+                seen[layer.cod] = len(layers)
+        return self.rewrite_factory(tuple(layers), self, other)
+
+    def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
+        """
+        The rewrite of one step from the diagram to ``other``, one move
+        apart: here an interchanger, see :meth:`Interchange.at`, and from
+        :mod:`~discopy.rigid` up an unsnake too, see
+        :meth:`~discopy.rigid.Diagram.rewrite_to`.
+
+        Parameters:
+            other : The diagram to rewrite into.
+            left : Whether the box above passes on the left when it can go
+                either side, as for two scalars.
+
+        Raises:
+            AxiomError : When the diagrams are not one move apart.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> print((f @ x >> x @ g).rewrite_to(x @ g >> f @ x))
+        Interchange(f, g, left=True)
+
+        When the two boxes are equal, only the lower layer changes:
+
+        >>> s = Box('s', Ty(), x)
+        >>> print((s >> s @ x).rewrite_to(s >> x @ s))
+        Interchange(s, s)
+        """
+        if len(self) == len(other) and self.inside != other.inside:
+            i = next(i for i, (layer, that) in enumerate(
+                zip(self.inside, other.inside)) if layer != that)
+            for j, side in itertools.product((i, i - 1), (left, not left)):
+                if not 0 <= j < len(self) - 1:
+                    continue
+                try:
+                    step = Interchange.at(self, j, side)
+                except AxiomError:
+                    continue
+                if step.cod == other:
+                    return step
+        raise AxiomError(messages.NOT_ONE_MOVE.format(self, other))
+
     @classmethod
     def from_tree(cls, tree):
         if "inside" not in tree:
@@ -2573,8 +2822,7 @@ class Box(cat.Box, Diagram):
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
             params.pop("draw_vertically", False))
-        dom = dom if isinstance(dom, self.ob) else self.ob(dom)
-        cod = cod if isinstance(cod, self.ob) else self.ob(cod)
+        dom, cod = map(self.cast_ob, (dom, cod))
         if (dom.dom, dom.cod) != (cod.dom, cod.cod):
             raise AxiomError(messages.NOT_GLOBULAR.format(
                 dom.dom, dom.cod, cod.dom, cod.cod))
@@ -3010,6 +3258,7 @@ class Equation(cat.Equation, RichDisplay):
         space : The space between the terms when drawing the equation.
         up_to : The function up to which ``bool(equation)`` compares its terms,
             overriding the subclass' :attr:`up_to` if given.
+        name : The name of the equation, ``None`` by default.
 
     Example
     -------
@@ -3017,10 +3266,13 @@ class Equation(cat.Equation, RichDisplay):
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> print(Equation(f, g))
     Equation(f, g)
+    >>> print(Equation(f, g, name="e"))
+    Equation(f, g, name='e')
     """
     def __init__(self, *terms: Diagram, symbol="=", symbols=None, space=1,
-                 up_to=None):
-        super().__init__(*terms, symbol=symbol, symbols=symbols, up_to=up_to)
+                 up_to=None, name: str | None = None):
+        super().__init__(
+            *terms, symbol=symbol, symbols=symbols, up_to=up_to, name=name)
         self.space = space
 
     def __eq__(self, other):
@@ -3043,13 +3295,14 @@ class Equation(cat.Equation, RichDisplay):
 
         >>> Equation(Ty(), Ty(), space=2)
         monoidal.Equation(monoidal.Ty(), monoidal.Ty(), space=2)
-        >>> Equation(space=2)
-        monoidal.Equation(space=2)
+        >>> Equation(space=2, name="e")
+        monoidal.Equation(name='e', space=2)
         """
         if self.space == 1:
             return super().__repr__()
-        comma = ", " if self.terms else ""
-        return f"{super().__repr__()[:-1]}{comma}space={self.space!r})"
+        result = super().__repr__()[:-1]
+        comma = "" if result.endswith("(") else ", "
+        return f"{result}{comma}space={self.space!r})"
 
     def to_tree(self) -> dict:
         """
@@ -3102,6 +3355,135 @@ Diagram.box_factory = Box
 Diagram.sum_factory = Sum
 Diagram.functor_factory = Functor
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Rewrite = rewrite.Rewrite[Diagram]
+Diagram.rewrite_factory = classproperty(
+    lambda cls: rewrite.Rewrite[cls.factory])
+
+
+class Interchange[category](rewrite.Step):
+    """
+    The interchanger of a box ``top`` with a box ``bottom`` under it, which
+    moves ``bottom`` above ``top``: the instance of ``bifunctoriality`` with
+    identities that :class:`Diagram` breaks, a step of the rewrites of the
+    ``category``, that of ``top`` when not given.
+
+    Parameters:
+        top : The box above, i.e. before.
+        bottom : The box below, i.e. after, with the wires between them.
+        left : Whether ``top`` is on the left of ``bottom``, else right.
+
+    When ``top`` has no output and ``bottom`` no input, e.g. two scalars,
+    both sides give the same domain and codomain and ``left`` is the side
+    ``top`` passes on: the two wind in opposite directions.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> step = Interchange(f, g, left=True)
+    >>> assert type(step) is Interchange[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    f @ x >> x @ g | x @ g >> f @ x
+    >>> assert step.dagger() == Interchange(g, f)
+    """
+    serialised_attrs = ("top", "bottom", "left")
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which an interchanger is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the box ``top``, the first argument. """
+        return (args[0] if args else kwargs["top"]).factory
+
+    def __init__(self, top: Diagram, bottom: Diagram,
+                 left=False):
+        self.top, self.bottom, self.left = top, bottom, left
+        if left:
+            dom = top @ bottom.dom >> top.cod @ bottom
+            cod = top.dom @ bottom >> top @ bottom.cod
+        else:
+            dom = bottom.dom @ top >> bottom @ top.cod
+            cod = bottom @ top.dom >> bottom.cod @ top
+        rewrite.Step.__init__(self, f"Interchange({top}, {bottom}"
+                              + (", left=True)" if left else ")"), dom, cod)
+
+    def __repr__(self):
+        return f"monoidal.Interchange({self.top!r}, {self.bottom!r}"\
+            + (", left=True)" if self.left else ")")
+
+    def dagger(self) -> Interchange:
+        return type(self)(self.bottom, self.top, not self.left)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The two boxes move apart, swap their rows and move back, ``top`` on
+        its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return self.dom.to_drawing().interpolate(
+            self.cod.to_drawing(), t, left=self.left)
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int, left=False) -> rewrite.Rewrite:
+        """
+        The interchanger of layers ``i`` and ``i + 1`` of a diagram with one
+        box in each layer, whiskered by the rest: its codomain is
+        ``diagram.interchange(i, i + 1, left)``, see
+        :meth:`Diagram.interchange`.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The layer of the box above.
+            left : Whether the box above is on the left when it can be
+                either, as for two scalars.
+
+        Raises:
+            AxiomError : When the two boxes are connected, or either layer
+                has more than one box.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> diagram = f @ x @ x >> x @ x @ g >> f @ x @ x
+        >>> step = Interchange.at(diagram, 0)
+        >>> print(step)
+        Interchange(f, x @ g, left=True) >> f @ x @ x
+        >>> assert step.cod == diagram.interchange(0, 1)
+        >>> Interchange.at(f >> g, 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Boxes f and g do not commute.
+        >>> Interchange.at((f @ g).foliation() >> f @ x, 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ x \
+do not have one box each.
+        """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (i, i + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram))
+        top, bottom = diagram.boxes[i], diagram.boxes[i + 1]
+        off0, off1 = diagram.offsets[i], diagram.offsets[i + 1]
+        wires = diagram.inside[i + 1].dom
+        is_left = off1 >= off0 + len(top.cod)
+        is_right = off0 >= off1 + len(bottom.dom)
+        if is_left and (left or not is_right):
+            start, end = off0, off1 + len(bottom.dom)
+            step = cls(top, wires[off0 + len(top.cod):off1] @ bottom, True)
+        elif is_right:
+            start, end = off1, off0 + len(top.cod)
+            step = cls(top, bottom @ wires[off1 + len(bottom.dom):off0])
+        else:
+            raise AxiomError(messages.INTERCHANGER_ERROR.format(top, bottom))
+        return step.whisker(
+            diagram[:i], diagram[i + 2:], wires[:start], wires[end:])
+
+
 Drawing.ob = Ty
 Id = Diagram.id
 
@@ -3354,6 +3736,7 @@ type y.
         # pylint: disable=super-init-not-called  # a context is a list here
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
+        self.scan_constants(func, arg)
         if arg.stack or func.offset is None\
                 or func.stack[:len(arg.cod)] != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
@@ -3451,6 +3834,7 @@ f(c, b), which has no stack to say where it stands.
                  offset: int | None = None):
         # pylint: disable=super-init-not-called  # a context is a list here
         assert_isinstance(body, cat.TermBase)
+        self.scan_constants(body)
         variables = tuple(variables)
         start = self.start(variables, body, offset)
         stop = start + len(variables)
@@ -3694,7 +4078,7 @@ class Sampler:
 
 
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
-Diagram.term_factory = TermBase
+Diagram.term_factory = Ty.term_factory = TermBase
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
 

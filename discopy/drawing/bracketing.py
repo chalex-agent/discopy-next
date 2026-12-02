@@ -87,7 +87,8 @@ from discopy.utils import classproperty, factory, unbiased
 FREE_CATEGORIES = (
     "monoidal", "spacial", "feedback", "braided", "balanced", "symmetric",
     "markov", "comarkov", "linear.monoidal", "closed.monoidal", "rigid",
-    "pivotal", "ribbon", "compact", "closed.markov", "frobenius")
+    "pivotal", "ribbon", "compact", "closed.markov", "frobenius",
+    "dataflow.symmetric")
 """
 The modules whose ``Diagram`` is a free category an axiom is drawn in, from
 the most general, see :func:`free_category`.
@@ -106,6 +107,17 @@ def vocabulary(axiom: Axiom) -> set[str]:
     >>> assert {"caps", "cups"} <= vocabulary(RigidCategory.snake_equations)
     """
     return set(inspect.unwrap(axiom.function).__code__.co_names)
+
+
+def defines(cls: type, name: str) -> bool:
+    """
+    Whether a class defines an attribute other than as a default of
+    :mod:`~discopy.abc`, i.e. in a class of another module.
+
+    >>> assert defines(Bracketed, "then") and not defines(Bracketed, "wait")
+    """
+    return any(name in vars(klass) for klass in cls.__mro__
+               if klass.__module__ != "discopy.abc")
 
 
 def delegate(free: type, name: str):
@@ -205,14 +217,16 @@ class Bracketed[free](TestableGeneric, DaggerCategory, TracedCategory):
     def __class_getitem__(cls, values):
         """
         The terms of a free category, which delegate to it every name its
-        axioms use that a term lacks, see :func:`delegate`.
+        axioms use that a term does not define itself: a default of
+        :mod:`~discopy.abc`, e.g. the wait of a traced category, is the free
+        category's to override, see :func:`delegate`.
         """
         terms, free = super().__class_getitem__(values), values
         if not isinstance(free, type):
             return terms
         names = set().union(*map(vocabulary, free.axioms.values()))
         for name in sorted(names):
-            if hasattr(free, name) and not hasattr(terms, name):
+            if hasattr(free, name) and not defines(terms, name):
                 setattr(terms, name, delegate(free, name))
         return terms
 
@@ -483,5 +497,23 @@ def equation(axiom: Axiom) -> Equation:
     if not isinstance(result, Equation):
         raise ValueError(messages.NO_DRAWING.format(axiom, result))
     if not all(isinstance(term, terms) for term in result.terms):
-        return terms.equation_factory(*map(terms.id, result.terms))
+        return terms.equation_factory(*(
+            component(terms, term) for term in result.terms))
     return result
+
+
+def component(terms: type, term) -> Bracketed:
+    """
+    The term that draws a side of a law which is not an arrow: an object as
+    its identity, e.g. in :meth:`~discopy.abc.PivotalCategory.self_dual`,
+    and a tuple, e.g. a functor's action on an object and on an arrow in
+    :meth:`~discopy.abc.DataflowCategory.head_idempotence`, as the tensor of
+    its components.
+
+    Parameters:
+        terms : The term category the law was evaluated in.
+        term : The side of the law.
+    """
+    if isinstance(term, tuple):
+        return terms.id().tensor(*(component(terms, x) for x in term))
+    return term if isinstance(term, terms) else terms.id(term)

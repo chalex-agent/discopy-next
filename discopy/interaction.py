@@ -98,7 +98,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     Integer types are parameterised by natural types, e.g.
 
     >>> from discopy.abc import Nat
-    >>> assert Ty == Ty[pivotal.Ty] and Ty[Nat].natural == Nat
+    >>> assert Ty == Ty[ribbon.Ty] and Ty[Nat].natural == Nat
 
     The prefix operator ``-`` reverses positive and negative, e.g.
 
@@ -121,7 +121,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         """ The default :attr:`natural` types, for the class itself. """
         return (cls.natural, )
 
-    natural = pivotal.Ty
+    natural = ribbon.Ty
     negatives = staticmethod(reversed)
 
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
@@ -528,6 +528,8 @@ class Diagram[natural](
 
         >>> from discopy.interaction import *
         >>> from discopy.compact import Ty, Box, Swap, Cup, Cap
+        >>> x0, y0, z0 = map(Ty, ["x0", "y0", "z0"])
+        >>> x1, y1, z1 = map(Ty, ["x1", "y1", "z1"])
         >>> f_, g_ = Box('f', x0 @ y1, x1 @ y0), Box('g', y0 @ z1, y1 @ z0)
         >>> caps = (x0 @ Cap(y1, y1.r) @ Cap(y0.r, y0) @ z1).foliation()
         >>> cups = (x1 @ Cup(y0, y0.r) @ Cup(y1.r, y1) @ z0).foliation()
