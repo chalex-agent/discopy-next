@@ -22,7 +22,7 @@
 - [x] interaction.Agent(compact.Box): one output, the principal port, its auxiliary ports as domain, typed (a rule meets an output A with an output A.r through a cup)
 - [x] interaction.Net(compact.Diagram): every box an Agent, no spiders
 - [ ] Interaction rules as compact rewrites: needs compact.Rewrite, i.e. #706 merged and extended to compact (rewrite.Rewrite[compact.Diagram]); a rule is a Step from an active pair to its right-hand side
-- [ ] interaction.System: a function from a pair of agents to their rule, or None; the symmetric interaction combinators as one, with labelled duplicators
+- [WIP] @T-cbc292e0-2026-12-02 12:51 interaction.System: a function from a pair of agents to their rule, or None; the symmetric interaction combinators as one, with labelled duplicators
 - [ ] Fast special methods on Net: active pairs and reduction on flat port lists, with the same results as the generic rewrites
 - [ ] Strong confluence (the one-step diamond) as an Axiom of interaction net rewrites, checked by the property matrix
 - [ ] The term language: the interaction calculus of Fernández and Mackie, terms, configurations and its four reduction rules, translated back and forth to Net
