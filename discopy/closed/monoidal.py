@@ -110,6 +110,7 @@ from discopy.utils import (
     factory_name,
     from_tree,
     get_origin,
+    identity,
 )
 
 if TYPE_CHECKING:
@@ -729,6 +730,11 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
+    The identity functor sends a term to itself, whose evaluation is
+    :meth:`TermBase.eval`:
+
+    >>> assert Functor.id()(f(x)) == f(x) != f(x).eval()
+
     Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
     diagram, so it is never a box inside one, and a codomain with no
     :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
@@ -745,6 +751,8 @@ class Functor(monoidal.Functor):
 
     def __call__(self, other):
         if isinstance(other, TermBase):
+            if self.ob_map.mapping is self.ar_map.mapping is identity:
+                return other
             if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
                     and not isinstance(other, Constant):
                 return self(other.eval())
