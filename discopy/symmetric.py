@@ -288,6 +288,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     permutation_factory: ClassVar[type["Permutation"]]
     sum_factory: ClassVar[type["Sum"]]
     braid_factory = classproperty(lambda cls: cls.swap_factory)
+    plumbing_factory = None
     layer_factory = Layer
     twist_factory = classmethod(lambda cls, dom: cls.id(dom))
 

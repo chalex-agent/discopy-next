@@ -83,7 +83,8 @@ from discopy.monoidal import Ty
 from discopy.python import finset
 from discopy.utils import (
     assert_isatomic, assert_iscomposable, AxiomError, BinaryBoxConstructor,
-    deprecated_alias, factory_key, factory_name, from_tree, Point)
+    classproperty, deprecated_alias, factory_key, factory_name, from_tree,
+    Point)
 
 
 class Wire(monoidal.Wire):
@@ -158,6 +159,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
     box_factory: ClassVar[type["Box"]]
     braid_factory: ClassVar[type["Braid"]]
     braid_word_factory: ClassVar[type["BraidWord"]]
+    plumbing_factory = classproperty(lambda cls: cls.braid_word_factory)
     layer_factory = Layer
     functor_factory: ClassVar[type["Functor"]]
     sum_factory: ClassVar[type["Sum"]]
@@ -201,75 +203,6 @@ class Diagram(monoidal.Diagram, BraidedCategory):
                 return self.ar(
                     inside, self.dom, self.cod, _scan=False).simplify()
         return self
-
-    def fuse_braids(self) -> Diagram:
-        """
-        Fuse each run of two or more layers of braids alone into one
-        :class:`BraidWord`, the identity when it is one, and a :class:`Braid`
-        when it is one crossing.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', z, z)
-        >>> diagram = Braid(x, y) @ z >> y @ Braid(x, z) >> y @ f @ x
-        >>> assert diagram.fuse_braids()\\
-        ...     == BraidWord(x @ y @ z, [1, 2]) >> y @ f @ x
-        >>> braid = Braid(x, y)
-        >>> assert (braid >> braid[::-1]).fuse_braids() == Id(x @ y)
-        """
-        def letters(layer):
-            word, offset = [], 0
-            for value in layer:
-                if isinstance(value, BraidWord):
-                    word += [i + offset if i > 0 else i - offset
-                             for i in value.word]
-                elif isinstance(value, Braid):
-                    word.append(-offset - 1 if value.is_dagger else offset + 1)
-                elif not isinstance(value, monoidal.Ty):
-                    return None
-                offset += len(value if isinstance(value, monoidal.Ty)
-                              else value.dom)
-            return word
-
-        def fuse(run, dom):
-            if len(run) < 2:
-                return self.ar(tuple(layer for layer, _ in run), dom, dom if
-                               not run else run[-1][0].cod)
-            braid = self.braid_word_factory(
-                dom, [i for _, word in run for i in word])
-            if braid.is_identity:
-                return self.id(dom)
-            if len(braid.word) > 1:
-                return braid
-            i = abs(braid.word[0]) - 1
-            return dom[:i] @ self.braid_factory(
-                dom[i:i + 1], dom[i + 1:i + 2], is_dagger=braid.word[0] < 0
-            ) @ dom[i + 2:]
-
-        result, run = self.id(self.dom), []
-        for layer in self.inside:
-            word = letters(layer)
-            if word is not None:
-                run.append((layer, word))
-                continue
-            result = result >> fuse(run, result.cod) >> self.ar(
-                (layer, ), layer.dom, layer.cod)
-            run = []
-        return result >> fuse(run, result.cod)
-
-    def foliation(self):
-        """
-        Fuse runs of braids, see :meth:`fuse_braids`, then merge layers.
-        A category whose layers have other plumbing, e.g. a ribbon one,
-        merges its layers alone.
-
-        >>> x, y = map(Ty, "xy")
-        >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
-        """
-        fused = self.fuse_braids() if BraidWord in getattr(
-            self.layer_factory, "plumbing", ()) else self
-        return super(Diagram, fused).foliation()
 
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
@@ -633,14 +566,14 @@ class BraidWord(Box):
     def __str__(self):
         return f"BraidWord({self.dom}, {list(self.word)})"
 
-    def to_braids(self) -> Diagram:
+    def to_generators(self) -> Diagram:
         """
         The same braid as a composition of :class:`Braid` boxes, one for
         each letter of its :attr:`word`.
 
         >>> x, y, z = map(Ty, "xyz")
         >>> braid = BraidWord(x @ y @ z, [1, -1, 2])
-        >>> assert braid.to_braids() == x @ Braid(y, z)
+        >>> assert braid.to_generators() == x @ Braid(y, z)
         """
         result = self.id(self.dom)
         for i in self.word:
@@ -651,9 +584,9 @@ class BraidWord(Box):
         return result
 
     def to_drawing(self):
-        """ Draw as the crossings of :meth:`to_braids`. """
+        """ Draw as the crossings of :meth:`to_generators`. """
         return Drawing.id(self.dom.to_drawing()) if self.is_identity\
-            else self.to_braids().to_drawing()
+            else self.to_generators().to_drawing()
 
     def to_tree(self) -> dict:
         """
@@ -674,6 +607,46 @@ class BraidWord(Box):
         return self.braid_word_factory(
             self.cod, [-i for i in self.word[::-1]])
 
+    @classmethod
+    def from_layer(cls, layer: monoidal.Layer) -> BraidWord | None:
+        """
+        The braid word of a layer of types, braids and braid words, ``None``
+        when it has any other box.
+
+        Parameters:
+            layer : The layer.
+
+        >>> x, y, z = map(Ty, "xyz")
+        >>> assert BraidWord.from_layer(Layer(x, Braid(y, z)))\\
+        ...     == BraidWord(x @ y @ z, [2])
+        """
+        word, offset = [], 0
+        for value in layer:
+            if isinstance(value, BraidWord):
+                word += [i + offset if i > 0 else i - offset
+                         for i in value.word]
+            elif isinstance(value, Braid):
+                word.append(-offset - 1 if value.is_dagger else offset + 1)
+            elif not isinstance(value, monoidal.Ty):
+                return None
+            offset += len(value if isinstance(value, monoidal.Ty)
+                          else value.dom)
+        return cls(layer.dom, word)
+
+    def compose(self, other: BraidWord) -> BraidWord:
+        """
+        The braid word of ``self`` then ``other``.
+
+        Parameters:
+            other : The braid below.
+
+        >>> x, y = map(Ty, "xy")
+        >>> assert BraidWord(x @ y, [1]).compose(BraidWord(y @ x, [-1]))\\
+        ...     .is_identity
+        """
+        assert_iscomposable(self, other)
+        return type(self)(self.dom, self.word + other.word)
+
     def fuse(self, other: BraidWord) -> Diagram:
         """
         The composite with another braid as one braid word, i.e. the identity
@@ -686,8 +659,7 @@ class BraidWord(Box):
         >>> braid = BraidWord(x @ y, [1])
         >>> assert braid.fuse(braid[::-1]) == Id(x @ y)
         """
-        assert_iscomposable(self, other)
-        result = self.braid_word_factory(self.dom, self.word + other.word)
+        result = self.compose(other)
         return self.id(self.dom) if result.is_identity else result
 
     def tensor(self, *others):
@@ -847,19 +819,9 @@ class Functor(monoidal.Functor):
 
     def __call__(self, other):
         if isinstance(other, BraidWord):
-            result = self(other.to_braids())
-            if not isinstance(result, Diagram) or any(
-                    not isinstance(box, (Braid, BraidWord))
-                    for layer in result.inside for box in layer.boxes):
-                return result.fuse_braids() if isinstance(result, Diagram)\
-                    else result
-            braid = self.cod.ar.braid_word_factory(result.dom, [
-                i + offset if i > 0 else i - offset
-                for layer in result.inside
-                for (box, offset) in layer.boxes_and_offsets
-                for i in (box.word if isinstance(box, BraidWord) else (
-                    -1 if box.is_dagger else 1, ))])
-            return result.id(result.dom) if braid.is_identity else braid
+            result = self(other.to_generators())
+            return result.fuse_plumbing(least=1)\
+                if isinstance(result, monoidal.Diagram) else result
         if isinstance(other, Braid) and not other.is_dagger\
                 and hasattr(self.cod, "braid"):
             return self.cod.braid(self(other.dom[0]), self(other.dom[1]))
