@@ -1119,7 +1119,7 @@ def test_decoder():
         decoder = Decoder(markov.Diagram, x, (0, ), fuse=fuse)
         decoder.place(markov.Copy(x), (0, ), (1, 2))
         assert len(decoder.close((2, 1)).inside) == (1 if fuse else 2)
-    state, drop = markov.Box('s', markov.Ty(), x), markov.Function(x @ x, [0])
+    state, drop = markov.Box('s', markov.Ty(), x), markov.Cofunction(x @ x, [0])
     decoder = Decoder(markov.Diagram, x, (0, ))
     decoder.place(state, (), (1, ))
     assert decoder.close((0, 1)) == x @ state

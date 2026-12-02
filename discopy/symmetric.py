@@ -398,8 +398,9 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         if xs.is_identity:
             return cls.id(dom)
         if cls.permutation_factory.ar is cls:
-            return cls.permutation_factory(dom, finset.Function.permutation(
-                xs, [len(typ) for typ in types]).inside)
+            return cls.permutation_factory(dom, finset.Permutation(
+                finset.Function.permutation(
+                    xs, [len(typ) for typ in types])).dagger())
         i = xs[0]
         left, head, right = (
             types[slice]

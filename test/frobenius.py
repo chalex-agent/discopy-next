@@ -250,7 +250,7 @@ def test_Layer_with_Cospan():
         Cospan(x @ y, [0, 1], [0, 0, 1]), box)
     assert Diagram.spiders(1, 2, x @ y) == Cospan(x @ y, [0, 1], [0, 1, 0, 1])
     assert Diagram.copy(x @ y) == Diagram.spiders(1, 2, x @ y)
-    assert Diagram.from_function([1, 0, 0], x @ y)\
+    assert Diagram.from_cofunction([1, 0, 0], x @ y)\
         == Cospan(x @ y, [0, 1], [1, 0, 0])
     d = tensor.Dim(2)
     assert not tensor.Diagram.layer_factory.is_plumbing_box(
