@@ -22,6 +22,7 @@ Summary
     Net
     Box
     Agent
+    Coagent
 
 .. admonition:: Functions
 
@@ -65,7 +66,7 @@ Example
 """
 
 from __future__ import annotations
-from typing import Self, Sequence
+from typing import Any, Self, Sequence
 from dataclasses import dataclass
 from functools import wraps
 from operator import index
@@ -1047,7 +1048,7 @@ class Agent(Box):
     """
     An agent is a box with one output, its principal port, and its
     auxiliary ports as domain. A label, e.g. the index of a duplicator, is
-    its ``data``.
+    its ``data``. Its dagger and its rotations are :class:`Coagent`.
 
     Parameters:
         name : The symbol of the agent, e.g. ``"γ"``.
@@ -1059,17 +1060,65 @@ class Agent(Box):
     >>> A = compact.Ty('A')
     >>> delta_0 = Agent('δ', A @ A, A, data=0)
     >>> assert len(delta_0.dom) == 2 and delta_0.data == 0
+    >>> assert isinstance(delta_0.dagger(), Coagent)
+    >>> assert isinstance(delta_0.r, Coagent) and delta_0.r.l == delta_0
+    >>> assert delta_0.dagger().dagger() == delta_0
     >>> Agent('f', A, A @ A)
     Traceback (most recent call last):
      ...
-    ValueError: An agent has one principal port, got A @ A.
+    ValueError: Agent has one principal port, got A @ A.
     """
+    principal = "cod"
+    opposite_factory: type[Agent]
+
     def __init__(self, name: str, dom: compact.Ty, cod: compact.Ty,
                  **params):
-        if len(cod) != 1:
+        port = cod if self.principal == "cod" else dom
+        if len(port) != 1:
             raise ValueError(
-                f"An agent has one principal port, got {cod}.")
+                f"{type(self).__name__} has one principal port, got {port}.")
         super().__init__(name, dom, cod, **params)
+
+    def opposite(self, **changes) -> Agent:
+        """
+        The box of :attr:`opposite_factory` with the fields of this one but
+        for some ``changes``, i.e. a coagent for an agent and vice versa.
+        """
+        params: dict[str, Any] = dict(
+            data=self.data, is_dagger=self.is_dagger, z=self.z,
+            time_step=self.time_step) | changes
+        dom, cod = params.pop("dom", self.dom), params.pop("cod", self.cod)
+        return self.opposite_factory(self.name, dom, cod, **params)
+
+    def dagger(self) -> Agent:
+        return self.opposite(
+            dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
+
+    def rotate(self, left=False) -> Agent:
+        dom, cod = (x.l if left else x.r for x in (self.cod, self.dom))
+        return self.opposite(dom=dom, cod=cod, z=self.z + (-1 if left else 1))
+
+
+class Coagent(Agent):
+    """
+    A coagent is an agent upside down: its principal port is its one
+    input and its auxiliary ports its codomain. An agent and a coagent
+    whose principal ports are the same wire make an active pair.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, gamma_dagger = Agent('γ', A @ A, A), Coagent('γ', A, A @ A)
+    >>> assert (gamma >> gamma_dagger).boxes == [gamma, gamma_dagger]
+    >>> Coagent('f', A @ A, A)
+    Traceback (most recent call last):
+     ...
+    ValueError: Coagent has one principal port, got A @ A.
+    """
+    principal = "dom"
+
+
+Agent.opposite_factory, Coagent.opposite_factory = Coagent, Agent
 
 
 class Cup(compact.Cup, Box):

@@ -699,6 +699,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "feedback.Wait feedback.cat.Wait": "c(x)",
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
+    "interaction.Coagent": 'c("f", x, x @ y, data=v)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
     "markov.Copy comarkov.Merge": "c(x, 3)",
@@ -868,7 +869,6 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Cofunction,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
-        "interaction.Agent": "its dagger has more than one principal port",
     },
     "rotation": {
         PIVOTALS + ".{Feedback,Feedforward}":
@@ -881,7 +881,6 @@ BROKEN = {
         + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",
         "quantum.zx.Scalar": "it takes no dom, cod or z",
-        "interaction.Agent": "its rotation has more than one principal port",
     },
     "subs": {
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
