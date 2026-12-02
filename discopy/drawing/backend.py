@@ -1685,7 +1685,16 @@ class Backend(ABC):
     def fill_twist(self, tops, bottoms, color):
         """
         Fills a ribbon turning over between the two crossings of its rails,
-        given as the Bezier controls of its two rails above and below.
+        given as the Bezier controls of its two rails above and below, e.g.
+        each of two ribbons twisted as one band.
+
+        >>> from discopy.balanced import DualRailTwist, Ty, double_rail
+        >>> DualRailTwist(double_rail(Ty('x', 'y'))).draw(
+        ...     wire_labels=False, figsize=(2, 2),
+        ...     doctest="docs/_static/balanced/twist-of-two-ribbons.svg")
+
+        .. image:: /_static/balanced/twist-of-two-ribbons.svg
+            :align: center
         """
         top0, top1 = tops
         bottom0, bottom1 = bottoms
