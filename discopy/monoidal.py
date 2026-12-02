@@ -1314,14 +1314,20 @@ class Layer(cat.Box, ColouredMonoid):
     def normalise(cls, inside):
         """
         The canonical word of boxes and non-empty plumbing: either we
-        append or we tensor with the last element. Plumbing that tensors
-        into an identity, e.g. a spider with one leg on each side, leaves
-        its type behind, and any other diagram leaves the two apart. A
+        append or we tensor with the last element. Identity plumbing is
+        read as its type, so a layer whose only component is an identity
+        permutation raises the same :class:`ValueError` as a layer without a
+        box; a box being unpickled has no data yet, hence is not an
+        identity. Plumbing that tensors into an identity, e.g. a spider
+        with one leg on each side, leaves its type behind, and any other diagram leaves the two apart. A
         type of another level is read as one of the level of the boxes, see
         :meth:`Ty.cast`, e.g. when it was written while the two levels
         shared their types.
         """
-        result, inside = [], tuple(inside)
+        result, inside = [], tuple(
+            value.dom if cls.is_plumbing_box(value)
+            and getattr(value, 'is_identity', False) else value
+            for value in inside)
         ob = cls.level(*dict.fromkeys(map(type, inside)))
         if ob:
             inside = (ob.cast(x) if isinstance(x, Ty) else x for x in inside)
@@ -1424,6 +1430,20 @@ class Layer(cat.Box, ColouredMonoid):
             and isinstance(self.boxes_or_types[0], Box)
 
     @property
+    def is_plumbing(self) -> bool:
+        """
+        Whether the layer plumbs its wires non-trivially, i.e. one of its
+        plumbing components is a box rather than a type, see
+        :meth:`is_plumbing_box`.
+
+        >>> from discopy.symmetric import Ty, Box, Layer, Permutation
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Layer(Permutation(x @ y, [1, 0])).is_plumbing
+        >>> assert not Layer(x, Box('f', x, y), y).is_plumbing
+        """
+        return any(map(self.is_plumbing_box, self))
+
+    @property
     def generator(self):
         return self.boxes_or_types[0] if self.is_generator else None
 
@@ -1469,8 +1489,27 @@ class Layer(cat.Box, ColouredMonoid):
         >>> layer0 = Layer(e,  f,  e @ c @ e)
         >>> layer1 = Layer(e @ b @ e,  g,  e)
         >>> assert layer0.merge(layer1) == Layer(e, f, e, g, e)
+
+        Two layers of plumbing alone merge by fusing it, e.g. two
+        permutations into one, see
+        :meth:`~discopy.symmetric.Permutation.fuse`,
+        and raise when they fuse to the identity, which is no layer, or to
+        more than one layer, e.g. a cap then a cup closing a loop.
+
+        >>> from discopy.symmetric import Layer, Permutation
+        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> layer0 = Layer(Permutation(x @ y @ z, [1, 0, 2]))
+        >>> layer1 = Layer(Permutation(y @ x @ z, [0, 2, 1]))
+        >>> assert layer0.merge(layer1) == Layer(
+        ...     Permutation(x @ y @ z, [1, 2, 0]))
         """
         assert_iscomposable(self, other)
+        if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
+                and self.is_plumbing and other.is_plumbing:
+            result = self.boxes_or_types[0].fuse(other.boxes_or_types[0])
+            if len(result.inside) != 1:
+                raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
+            return type(self)(*result.inside[0])
         staircases = self.boxes[0].ar(
             (self, other), self.dom, other.cod).to_staircases()
         try:
@@ -1617,6 +1656,11 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     @property
     def size(self):
         return sum(box.size for box in self.inside)
+
+    @property
+    def is_plumbing(self) -> bool:
+        """ Whether one of the layers plumbs its wires non-trivially. """
+        return any(layer.is_plumbing for layer in self.inside)
 
     @property
     def is_generator(self):
@@ -2119,14 +2163,30 @@ let(e(x2), lambda: h(x1), offset=1)))
         return self.merge_layers()
 
     def merge_layers(self):
+        """
+        Merge adjacent layers eagerly, see :meth:`Layer.merge`, dropping two
+        layers of plumbing alone that fuse to the identity, which is the
+        empty diagram rather than a layer.
+
+        >>> from discopy.symmetric import Ty, Permutation
+        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> perm = Permutation(x @ y @ z, [1, 2, 0])
+        >>> assert (perm >> perm[::-1] >> perm).merge_layers() == perm
+        """
         diagram, i = self, 0
         while i < len(diagram.inside) - 1:
+            first, second = diagram.inside[i:i + 2]
             try:
-                merged = diagram.inside[i].merge(diagram.inside[i + 1])
+                merged = (first.merge(second), )
             except AxiomError:
-                i += 1
-                continue
-            inside = diagram.inside[:i] + (merged, ) + diagram.inside[i + 2:]
+                if not (first.is_generator and first.is_plumbing
+                        and second.is_generator and second.is_plumbing
+                        and not first.generator.fuse(
+                            second.generator).inside):
+                    i += 1
+                    continue
+                merged = ()
+            inside = diagram.inside[:i] + merged + diagram.inside[i + 2:]
             diagram = diagram.ar(inside, diagram.dom, diagram.cod)
             i = max(i - 1, 0)
         return diagram
