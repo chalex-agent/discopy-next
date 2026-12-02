@@ -934,23 +934,6 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
         assert f.to_map().curry().uncurry() != f.to_map()
 
 
-def test_closed_to_compact():
-    from discopy.feedback.closed.markov import Box, Coeval, Eval, Ty
-    x, y, z = map(Ty, "xyz")
-    f = Box("f", x @ y, z)
-
-    for left in (True, False):
-        source = f.to_map().curry(left=left).uncurry(left=left)
-        result = source.to_compact()
-        exp = z << y if left else x >> z
-        assert result == f.curry(left=left).uncurry(left=left)\
-            .to_compact().to_map()
-        assert result.boxes == (
-            f,
-            Coeval(exp, left=left),
-            Eval(exp, left=left))
-
-
 def test_from_glued_agrees_with_folding():
     from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, CMap as M
     x, y = map(Ty, "xy")

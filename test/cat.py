@@ -721,9 +721,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
     "linear.monoidal.Exchange": "c(x, y, True)",
     "linear.monoidal.Laxator": "c(x, y)",
-    "closed.monoidal.{Eval,Coeval}": "c(x << y)",
-    "closed.symmetric.{Eval,Coeval} closed.markov.{Eval,Coeval}": "c(x << y)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.{Eval,Coeval}":
+    "closed.monoidal.Eval": "c(x << y)",
+    "closed.symmetric.Eval closed.markov.Eval": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.Eval":
     "c(x << y, time_step=1)",
     "closed.{monoidal,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
@@ -872,6 +872,7 @@ BROKEN = {
         "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",
+        "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
