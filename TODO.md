@@ -11,6 +11,6 @@
 > One pull request per level.
 
 - [x] `ribbon.Tangle`: generators in a form by sound rewrites, `==` sound not complete, said so
-- [ ] `ribbon.Layer.plumbing`; `foliation` fuses runs of braids, cups, caps, twists, braid words and matchings into one tangle
+- [x] `ribbon.Layer.plumbing`; `foliation` fuses runs of braids, cups, caps, twists, braid words and matchings into one tangle
 - [ ] `ribbon.Functor` maps a tangle into a free ribbon codomain by one value
 - [ ] tests: against the toric code (hopf); changelog fragment
