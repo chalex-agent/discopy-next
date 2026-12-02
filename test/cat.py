@@ -1129,7 +1129,8 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
     term = diagram.to_term()
     assert type(term) is terms.Kappa and term.category is module.Diagram
     assert term.eval() == diagram
-    assert type(X(lambda a: a)) is closed.monoidal.Lambda
+    assert type(X(lambda a: a)) is closed.monoidal.Kappa
+    assert type(module.Ty()(lambda: X(lambda a: a))) is closed.monoidal.Lambda
 
 
 def test_term_laws():

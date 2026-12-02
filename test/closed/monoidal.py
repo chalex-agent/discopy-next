@@ -156,10 +156,13 @@ def test_Term_Functor():
 def test_Abstraction_eval():
     x, y = Ty('x'), Ty('y')
     f, g = (y << x)("f"), (x >> y)("g")
-    assert x(lambda v: f(v)).eval()\
-        == (f.eval() @ Id(x) >> Diagram.ev(y, x, left=True)).curry(left=True)
-    assert x(lambda v, left=True: v(g, left=True)).eval()\
-        == (Id(x) @ g.eval() >> Diagram.ev(y, x, left=False)).curry(left=False)
+    kappa = f.eval() @ Id(x) >> Diagram.ev(y, x, left=True)
+    left_kappa = Id(x) @ g.eval() >> Diagram.ev(y, x, left=False)
+    assert x(lambda v: f(v)).eval() == kappa
+    assert x(lambda v, left=True: v(g, left=True)).eval() == left_kappa
+    assert Ty()(lambda: x(lambda v: f(v))).eval() == kappa.curry(left=True)
+    assert Ty()(lambda: x(lambda v, left=True: v(g, left=True))).eval()\
+        == left_kappa.curry(left=False)
 
 
 def test_Application_freevars_order():
@@ -306,10 +309,11 @@ def test_related():
 def test_generate():
     X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
     term = TermBase.generate(Y << X, [8, 0, 0], [X], "xy")
-    assert term == X(lambda x0: (Y << X)("c0")(x0))
+    assert term == Ty()(lambda: X(lambda x0: (Y << X)("c0")(x0)))
     assert term.alpha_eq(TermBase.generate(Y << X, [8, 0, 0], [X], "z"))
     spine = TermBase.generate((Z << Y) << X, [8, 8], [X], "x")
-    assert spine == X(lambda x0: Y(lambda x1: ((Z << Y) << X)("c0")(x0)(x1)))
+    assert spine == Ty()(lambda: X(
+        lambda x0: Y(lambda x1: ((Z << Y) << X)("c0")(x0)(x1))))
     assert spine.alpha_eq(TermBase.generate((Z << Y) << X, [8, 8], [X], "yz"))
 
 

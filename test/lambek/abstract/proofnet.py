@@ -50,10 +50,12 @@ def test_round_trip():
              every(unicorn)(Lambda(x, sleeps(x)))),
             (Lambda(Variable("y", np), sleeps(Variable("y", np)))(
                 np("John")), sleeps(np("John"))),
-            (a(lambda y: y),
+            (Ty()(lambda: a(lambda y: y)),
              Lambda(Variable("x1", a), Variable("x1", a)))]:
         net = ProofNet.from_term(term)
         assert net.to_term() == normal and ProofNet.from_term(normal) == net
+    with raises(AxiomError):
+        ProofNet.from_term(a(lambda y: y))
 
 
 def test_repeated_words():

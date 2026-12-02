@@ -721,7 +721,16 @@ class Lambda(TermBase, closed.markov.Lambda):
     The abstraction of a variable in an abstract term.
 
     >>> X, Y = Ty("X"), Ty("Y")
-    >>> assert isinstance(X(lambda x: (X >> Y)("f")(x)), Lambda)
+    >>> assert isinstance(Ty()(lambda: X(lambda x: (X >> Y)("f")(x))), Lambda)
+    """
+
+
+class Kappa(Lambda, closed.markov.Kappa):
+    """
+    The outermost abstraction of a variable in an abstract term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (X >> Y)("f")(x)), Kappa)
     """
 
 
@@ -743,6 +752,7 @@ Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
 Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):

@@ -127,13 +127,18 @@ class Ty(monoidal.Ty):
 
     Note
     ----
-    Applying a biclosed type to a callable yields a :class:`Lambda`,
-    applying it to a string yields a :class:`Constant`.
+    Applying a biclosed type to a callable yields a :class:`Kappa`, the
+    :class:`Lambda` of its variable inside another term, and applying the
+    unit to a callable of no parameter yields the term it returns, as it
+    reads inside another term: ``Ty()(lambda: X(lambda x: x))`` is the
+    lambda that ``X(lambda x: x)`` is inside a term. Applying a type to a
+    string yields a :class:`Constant`.
     """
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[Callable[..., "Application"]]
     lambda_factory: ClassVar[type["Lambda"]]
+    kappa_factory: ClassVar[type["Kappa"]]
     over_factory: ClassVar[Callable[..., "Exp"]]
     under_factory: ClassVar[Callable[..., "Exp"]]
 
@@ -178,10 +183,12 @@ class Ty(monoidal.Ty):
                 if not isinstance(left, bool):
                     raise NotImplementedError
             varnames = list(parameters.keys())
+            if not varnames and not self:
+                return arg().nested()
             if len(varnames) != 1:
                 raise NotImplementedError
             var = self.variable_factory(varnames[0], self)
-            return self.lambda_factory(var, arg(var), left)
+            return self.kappa_factory(var, arg(var), left)
         raise ValueError
 
     @classmethod
@@ -764,7 +771,7 @@ class Functor(monoidal.Functor):
         if isinstance(other, Box) and isinstance(
                 self.ar_map.mapping, Mapping) and isinstance(
                     image := self.ar_map.mapping.get(other), TermBase):
-            return image.eval()
+            return (image if other.dom else image.nested()).eval()
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
             if isinstance(other, cls):
                 base, exponent = self(other.base), self(other.exponent)
@@ -928,9 +935,14 @@ class TermBase(Serialisable, AlphaEquivalence):
     >>> xf, gx = x(f, left=True), g(x)
     >>> assert xf.cod == Y == gx.cod
 
-    Applying a biclosed type to a function yields an :class:`Lambda` e.g.
+    Applying a biclosed type to a function yields a :class:`Kappa`, the
+    outermost abstraction of a term, which evaluates to a diagram with the
+    variable as input, and a :class:`Lambda` inside another term, which
+    evaluates to its currying, e.g.
 
     >>> f_, g_ = X(lambda y, left=True: y(f, left=True)), X(lambda y: g(y))
+    >>> assert f_.cod == Y == g_.cod
+    >>> f_, g_ = Ty()(lambda: f_), Ty()(lambda: g_)
     >>> assert f.cod == f_.cod == X >> Y and g.cod == g_.cod == Y << X
 
     Terms are required to be linear and planar, they are drawn as the diagram
@@ -1005,6 +1017,31 @@ class TermBase(Serialisable, AlphaEquivalence):
         rather than a morphism.
         """
 
+    def nested(self) -> Self:
+        """
+        The term as it is inside another one: itself, but for a
+        :class:`Kappa`, which is the :class:`Lambda` of its variable there.
+
+        >>> X = Ty("X")
+        >>> assert X("x").nested() == X("x")
+        """
+        return self
+
+    def inner(self) -> str:
+        """
+        The term as printed inside another one: as itself, but for a
+        :class:`Lambda`, which prints under the kappa of no variable outside
+        any other term and bare inside one.
+
+        >>> X = Ty("X")
+        >>> f, term = (X << (X << X))("f"), Ty()(lambda: X(lambda x: x))
+        >>> assert str(term) == "Ty()(lambda: X(lambda x: x))"
+        >>> assert term.inner() == "X(lambda x: x)"
+        >>> print(f(term))
+        (X << (X << X))('f')(X(lambda x: x))
+        """
+        return str(self)
+
     def draw(self, **kwargs):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**kwargs)
@@ -1041,7 +1078,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> X, Y = Ty("X"), Ty("Y")
         >>> term = TermBase.generate(Y << X, [8, 0, 0], [X], "xy")
         >>> print(term)
-        X(lambda x0: (Y << X)('c0')(x0))
+        Ty()(lambda: X(lambda x0: (Y << X)('c0')(x0)))
         >>> assert term.alpha_eq(
         ...     TermBase.generate(Y << X, [8, 0, 0], [X], "z"))
         """
@@ -1148,7 +1185,8 @@ class Constant(TermBase):
         return (functor or self.functor)(self.box)
 
     def map(self, functor, context):
-        return functor.ar_map[self.box]
+        image = functor.ar_map[self.box]
+        return image.nested() if isinstance(image, TermBase) else image
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"
@@ -1216,6 +1254,7 @@ class Application(TermBase):
             self, function: TermBase, argument: TermBase, left: bool = False):
         assert_isinstance(function, TermBase)
         assert_isinstance(argument, TermBase)
+        function, argument = function.nested(), argument.nested()
         if not function.cod.is_exp:
             raise TypeError(
                 messages.NOT_EXPONENTIAL.format(function, function.cod))
@@ -1223,7 +1262,8 @@ class Application(TermBase):
         if function.cod.exponent != argument.cod:
             raise ValueError(
                 f"Expected {function.cod.exponent}, got {argument.cod}")
-        cod, fname, xname = function.cod.base, str(function), str(argument)
+        cod = function.cod.base
+        fname, xname = function.inner(), argument.inner()
         name = f"{xname}({fname}, left=True)" if left else f"{fname}({xname})"
         dom = self.__check_dom__(function, argument, left)
         super().__init__(name, dom, cod)
@@ -1315,13 +1355,21 @@ class Lambda(TermBase):
         body : The term in which it is bound.
         left : Whether to bind the first variable, giving ``X >> Y``.
 
+    Note
+    ----
+    Applying a type to a Python function gives the :class:`Kappa` of its
+    variable, which is a lambda inside another term: outside any, a lambda
+    prints under the kappa of no variable, see :meth:`Ty.__call__`.
+
     Example
     -------
     >>> X, Y = Ty("X"), Ty("Y")
-    >>> term = X(lambda x: (Y << X)("f")(x))
+    >>> term = Ty()(lambda: X(lambda x: (Y << X)("f")(x)))
     >>> assert isinstance(term, Lambda) and term.cod == Y << X
     >>> assert term.eval() == (Box("f", Ty(), Y << X) @ X >> Eval(Y << X))\\
     ...     .curry()
+    >>> print(term)
+    Ty()(lambda: X(lambda x: (Y << X)('f')(x)))
     """
     serialised_attrs = ("var", "body", "left")
     var: Variable
@@ -1329,12 +1377,25 @@ class Lambda(TermBase):
     left: bool = False
 
     def __init__(self, var: Variable, body: TermBase, left: bool = False):
+        body = body.nested()
         self.var, self.body, self.left = var, body, left
         left_str = ", left=True" if left else ""
-        name = f"{var.cod}(lambda {var.name}{left_str}: {body})"
+        name = f"{var.cod}(lambda {var.name}{left_str}: {body.inner()})"
         cod = var.cod >> body.cod if left else body.cod << var.cod
         dom = self.__check_dom__()
         super().__init__(name, dom, cod)
+
+    def __str__(self):
+        return f"{self.var.cod[:0]}(lambda: {self.name})"
+
+    def inner(self):
+        """
+        A lambda prints bare inside another term.
+
+        >>> X = Ty("X")
+        >>> assert Ty()(lambda: X(lambda x: x)).inner() == "X(lambda x: x)"
+        """
+        return str(self.name)
 
     def __check_dom__(self):
         body_freevars = self.body.freevars
@@ -1407,6 +1468,53 @@ class Lambda(TermBase):
         return self.alpha_eq_bound(
             scopes, [term.body for term in terms],
             [[term.var] for term in terms], depth)
+
+
+class Kappa(Lambda):
+    """
+    The kappa abstraction of the variable of one side of a term, the
+    outermost abstraction of a term: the variable stays an input, so that
+    it evaluates to the diagram of its body, from :attr:`dom`, the types of
+    its free variables and of the bound one on its side, to :attr:`cod`,
+    the codomain of the body.
+    Inside another term, it is the :class:`Lambda` of its variable, see
+    :meth:`nested`, which evaluates to the currying of the same diagram.
+
+    Parameters:
+        var : The variable to bind, the last one of the body or the first
+            one when ``left``.
+        body : The term in which it is bound.
+        left : Whether to bind the first variable.
+
+    Example
+    -------
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f = (Y << X)("f")
+    >>> term = X(lambda x: f(x))
+    >>> assert isinstance(term, Kappa) and term.cod == Y
+    >>> assert term.eval() == Box("f", Ty(), Y << X) @ X >> Eval(Y << X)
+    >>> assert X(lambda x: x).eval() == Diagram.id(X)
+    >>> assert term.nested() == Ty()(lambda: term)\\
+    ...     == Lambda(term.var, f(term.var))
+    >>> assert term.nested().eval() == term.eval().curry()
+    """
+    def __init__(self, var: Variable, body: TermBase, left: bool = False):
+        super().__init__(var, body, left)
+        self.dom, self.cod = self.body.dom, self.body.cod
+
+    def __str__(self):
+        return str(self.name)
+
+    def eval(self, functor=None):
+        return self.body.eval(functor or self.functor)
+
+    def nested(self):
+        return self.var.cod.lambda_factory(self.var, self.body, self.left)
+
+    def map(self, functor, context):
+        nested = self.nested().map(functor, context)
+        return functor.cod.ob.kappa_factory(
+            nested.var, nested.body, nested.left)
 
 
 type Term = Constant | Variable | Application | Lambda
@@ -1629,6 +1737,7 @@ Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
 Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 Ty.over_factory, Ty.under_factory = Over, Under
 
 

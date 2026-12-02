@@ -68,6 +68,14 @@ what the identity functor does to a lambda term, he ruled:
 - `A(lambda x: e)` is a `Kappa` when it is the outermost abstraction of a term, of domain `A`.
   Anywhere else it is a `Lambda` from `closed` up, of empty domain and codomain `A >> B`, and it
   is refused below `closed`, which has no exponential. `Abstraction` is renamed `Lambda`.
+  toumix restated it on 2026-12-02: "any outtermost binding is a Kappa, everything else is
+  Lambda so that in closed X(lambda x: x) now returns the identity rather than the currying of
+  the identity which is Ty()(lambda: X(lambda x: x))". A term former turns a kappa it is given
+  into the lambda of the same variable and body (`Kappa.nested`), so a lambda outside any term
+  is written, and printed, under the kappa of no variable `Ty()(lambda: ...)`. A kappa keeps its
+  variable in its domain, so that its domain is that of its diagram, and stays outermost under
+  `normal_form`. The image of a constant, or of a box with no input, is a value, so a lexicon
+  that writes it as a kappa is read as the lambda it is inside a term.
 - `cat` has the kappa of one variable around a sequence of applications and nothing else, so
   that its terms are in normal form. `Let` is a node of its own from `monoidal` up, and beta
   reduction is the inlining of a `let`. Below `closed`, a kappa of no variable over a body with a

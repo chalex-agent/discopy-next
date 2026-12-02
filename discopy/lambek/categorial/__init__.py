@@ -300,7 +300,7 @@ class Lambda(TermBase, closed.monoidal.Lambda):
     The abstraction of a variable in a categorial term.
 
     >>> X, Y = Ty("X"), Ty("Y")
-    >>> assert isinstance(X(lambda x: (Y << X)("f")(x)), Lambda)
+    >>> assert isinstance(Ty()(lambda: X(lambda x: (Y << X)("f")(x))), Lambda)
     """
     serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable
@@ -308,7 +308,16 @@ class Lambda(TermBase, closed.monoidal.Lambda):
     left: bool = False
 
     def simplify(self):
-        return Lambda(self.var, self.body.simplify(), self.left)
+        return type(self)(self.var, self.body.simplify(), self.left)
+
+
+class Kappa(Lambda, closed.monoidal.Kappa):
+    """
+    The outermost abstraction of a variable in a categorial term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (Y << X)("f")(x)), Kappa)
+    """
 
 
 class FA(TermBase, closed.monoidal.Application):
@@ -726,6 +735,7 @@ Ty.constant_factory = Constant
 Ty.application_factory =\
     lambda func, args, left=False: BA(args, func) if left else FA(func, args)
 Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 
 Ty.over_factory, Ty.under_factory = Over, Under
 

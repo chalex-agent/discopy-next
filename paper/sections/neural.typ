@@ -176,7 +176,7 @@ query, key, value, mlp = [(E >> E)(name) for name in names]
 attention = (E.product(E, E) >> E)("attention")
 term = E(lambda x: let(Tuple(query(x), key(x), value(x)),
     lambda q, k, v: let(attention(Tuple(q, k, v)), lambda a: mlp(a))))
-assert term.cod == E >> E
+assert term.cod == E
 
 q, k, v, m = [closed.markov.Box(name, E, E) for name in names]
 neural_block = closed.markov.Diagram.copy(E, 3) >> q @ k @ v\
@@ -207,7 +207,7 @@ G = closed.markov.Functor({E: x}, lambda f: Box(
     f.name, G(f.dom), G(f.cod), module=layers[f.name]), cod=Network)
 tokens = torch.randn(3, 4)
 output = Module(G(neural_block))(tokens)
-assert torch.equal(F(term)()(tokens), output)
+assert torch.equal(F(term)(tokens), output)
 assert torch.equal(F(neural_block.to_term())(tokens), output)
 ```
 
