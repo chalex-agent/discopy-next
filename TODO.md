@@ -8,4 +8,4 @@
 - [x] CMonCategory instances that break its laws: path.Matrix
 - [x] abc.RigCategory: additive() and multiplicative() views, oplus written |, distributors, annihilators, laws
 - [x] a first RigCategory instance whose subclasses all satisfy it
-- [WIP] @T-8b7f6b9f-2026-12-02 15:42 ADR, changelog, ABC.lean, next-checks
+- [x] ADR, changelog, ABC.lean, next-checks
