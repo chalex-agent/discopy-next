@@ -72,12 +72,14 @@ what the identity functor does to a lambda term, he ruled:
   that its terms are in normal form. `Let` is a node of its own from `monoidal` up, and beta
   reduction is the inlining of a `let`. Below `closed`, a kappa of no variable over a body with a
   stack is refused.
-- `U.trace(lambda w: e)` is a `Trace` from `traced` and `feedback` up: it binds `w : U` in `e`,
-  `w : U.delay()` at the feedback levels, and feeds the last `U` outputs of `e` back into it, the
-  letrec of Hasegawa, "Recursion from cyclic sharing" (1997), so that
-  `x(lambda a: u.trace(lambda w: f(a, w)))` evaluates to `f.trace()`. Those levels get hand-written terms instead of generated ones; in `frobenius` a
-  `Trace` is sugar, which `desugar()` compiles to a pop of the outputs fed back into `w`, then a
-  push.
+- `U.trace(lambda w: e)` is a `TraceTerm` from `traced` and `feedback` up: it binds `w : U` in
+  `e`, or `w : U.delay()` for a feedback with a delay, and feeds the last `U` outputs of `e` back
+  into it, the letrec of Hasegawa, "Recursion from cyclic sharing" (1997), so that
+  `x(lambda a: u.trace(lambda w: f(a, w)))` evaluates to `f.trace()`. Each of those levels writes
+  its `TraceTerm` by hand on top of the terms it generates; in `frobenius` a `TraceTerm` is sugar,
+  which `desugar()` compiles to a pop of the outputs fed back into `w`, then a push. toumix named
+  it on 2026-12-02: "letrec isn't the right name because it only makes sense for markov, not
+  monoidal traced. Trace is already taken for the diagram, so let's say TraceTerm".
 - A wire of the diagram of a term carries the name of its variable when it needs a binding: an
   input of the kappa, or an output of a `let` that cannot be inlined, e.g. one of a box with two
   outputs. A wire inside a tree, the output of a box of one output used once as an argument,

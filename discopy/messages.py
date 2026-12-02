@@ -357,3 +357,4 @@ WRONG_OFFSET = "Expected offset {} for the abstraction of {} in {}, got {}."
 MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
+NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
