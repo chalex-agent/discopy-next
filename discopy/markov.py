@@ -939,8 +939,6 @@ class TermBase(symmetric.TermBase):
     >>> f, g = Box('f', x, y), Box('g', y @ y, x)
     >>> diagram = Diagram.copy(x) >> f @ f >> g
     >>> print(diagram.to_term())
-    x(lambda x0: let(f(x0), lambda x1: let(f(x0), lambda x2: g(x1, x2))))
-    >>> print(diagram.to_term().normal_form())
     x(lambda x0: g(f(x0), f(x0)))
     >>> assert Equation(diagram.to_term().eval(), diagram)
 

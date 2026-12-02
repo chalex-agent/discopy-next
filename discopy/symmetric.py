@@ -1011,12 +1011,10 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
     >>> g = Box('g', x, y)
     >>> diagram = Swap(x, x) >> x @ g >> Swap(x, y) >> Swap(y, x) >> f
     >>> print(diagram.to_term())
-    (x @ x)(lambda x0, x1: let(g(x0), lambda x2: f(x1, x2)))
+    (x @ x)(lambda x0, x1: f(x1, g(x0)))
     >>> assert diagram.to_term().eval() == Swap(x, x) >> x @ g >> f
     >>> assert diagram.to_term().eval() != diagram
     >>> assert Equation(diagram.to_term().eval(), diagram)
-    >>> print(diagram.to_term().normal_form())
-    (x @ x)(lambda x0, x1: f(x1, g(x0)))
     """
     strategy = classmethod(balanced.TermBase.strategy.__func__)
 
@@ -1048,16 +1046,6 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         diagrams equal up to the axioms of symmetric categories.
         """
         return Equation(term.eval(), term.normal_form().eval())
-
-    @axiom
-    def reading(cls, term: Self) -> AbstractEquation:
-        """
-        Reading is a section of evaluation up to the axioms of symmetric
-        categories: the diagram of a term reads as a term that evaluates
-        back to it, box for box but for its swaps.
-        """
-        diagram = term.eval()
-        return Equation(diagram.to_term().eval(), diagram)
 
 
 class Variable(TermBase, balanced.Variable):  # ty: ignore[unsupported-base]

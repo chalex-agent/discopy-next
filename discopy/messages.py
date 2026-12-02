@@ -340,8 +340,9 @@ NOT_A_LET = (
     "Expected the kappa of a body with no stack, of the type of {}, got {}.")
 NOT_A_BLOCK = "Expected a block of variables next to the stack of {}, got {}."
 STATEMENTS_DO_NOT_COMMUTE = (
-    "A statement binding several outputs or none stays in a normal form, "
-    "and two of them do not commute.")
+    "A statement binding several outputs or none stays in a normal form "
+    "where it stands, e.g. as an argument, and two of them do not commute: "
+    "a diagram reads back as the canonical form instead.")
 NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
