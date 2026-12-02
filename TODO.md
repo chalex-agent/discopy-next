@@ -8,7 +8,7 @@
 >
 > toumix also: "permutation, function and cofunction have no scalars but the existing cospan is also affected: the cospan legs are no longer jointly surjective, not sure if we ever assumed that". Find every place in the library (cospan, hypergraph, frobenius, functors, equality, drawing) that assumes a cospan's legs are jointly surjective, and report them with file:line. Fix what is a bug; if one needs a design call, ask it on its PR with a default.
 
-- [ ] `pivotal.TemperleyLieb`: matching plus a forest of loops per region, AHU-canonical; `compose` total
+- [WIP] @amp-T-a65aea29-2026-12-02 18:28 `pivotal.TemperleyLieb`: matching plus a forest of loops per region, AHU-canonical; `compose` total
 - [ ] `compact.Brauer`: matching plus a multiset of atomic loops
 - [ ] `ribbon.Tangle`: loops stay as cap then cup, docstring; functors map a loop through its cup and cap
 - [ ] drawing: loops in the plumbing band
