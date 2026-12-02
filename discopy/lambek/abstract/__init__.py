@@ -19,7 +19,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Copy
     Discard
@@ -343,6 +342,7 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial
@@ -397,7 +397,6 @@ class Diagram(closed.markov.Diagram):
     swap_factory: ClassVar[type["Swap"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     discard_factory: ClassVar[type["Discard"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
@@ -478,10 +477,6 @@ class Eval(closed.markov.Eval, Box):
     "The evaluation of an exponential type."
 
 
-class Coeval(closed.markov.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
-
-
 class Curry(closed.markov.Curry, Box):
     "The currying of an abstract diagram."
 
@@ -512,7 +507,7 @@ class Permutation(closed.markov.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, closed.markov.Swap, Box):
+class Swap(Permutation, closed.markov.Swap, BinaryBoxConstructor, Box):
     "The symmetric swap of two abstract types."
 
 
@@ -728,7 +723,6 @@ Diagram.permutation_factory = Permutation
 Diagram.swap_factory = Swap
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.discard_factory = Discard
 Diagram.sum_factory = Sum
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)
