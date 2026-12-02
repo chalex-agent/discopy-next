@@ -137,5 +137,6 @@ def test_Brauer_against_hypergraphs():
         assert (left == right) == bool(Equation(
             left.to_generators(), right.to_generators()))
         assert Equation(left.to_generators(), left.to_generators().foliation())
-        assert Functor.id(Diagram)(left) == left
+        assert Functor.id(Diagram)(left)\
+            == left.to_generators().merge_layers()
     assert found > 100 and equal > 10
