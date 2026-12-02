@@ -7,5 +7,5 @@
 - [x] polynomial and Datatype out of this PR: module, tests, docs, changelog, ADR
 - [x] CMonCategory instances that break its laws: path.Matrix
 - [WIP] @T-8b7f6b9f-2026-12-02 15:10 abc.RigCategory: additive() and multiplicative() views, oplus written |, distributors, annihilators, laws
-- [ ] a first RigCategory instance whose subclasses all satisfy it
+- [WIP] @T-8b7f6b9f-2026-12-02 15:10 a first RigCategory instance whose subclasses all satisfy it
 - [ ] ADR, changelog, ABC.lean, next-checks
