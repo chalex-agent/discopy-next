@@ -464,6 +464,9 @@ class Cospan(Box):
 
     def __init__(self, apex: Ty, left, right):
         order = finset.Cospan.order(left, right, len(apex))
+        reached = len(set(left) | set(right))
+        order[reached:] = sorted(
+            order[reached:], key=lambda k: repr(apex[k:k + 1]))
         self.apex = apex[:0].tensor(*(apex[k:k + 1] for k in order))
         self.legs = finset.Cospan(left, right, len(apex))
         dom, cod = (self.apex[:0].tensor(*(

@@ -1475,16 +1475,14 @@ class Layer(cat.Box, ColouredMonoid):
     def fuse(self, other: "Layer") -> "Diagram | None":
         """
         The composite of two layers of plumbing alone as a diagram of at most
-        one layer, ``None`` when either has a generator or their composite
-        is no plumbing, e.g. a cap then a cup closing a loop.
+        one layer, ``None`` when either has a generator.
 
         The :attr:`~Diagram.plumbing_factory` of their diagrams, when it is
         not ``None``, reads each layer with ``from_layer``, which gives
         ``None`` on a layer with a generator, composes them with
-        ``compose``, which gives ``None`` where the composite is no
-        plumbing, and the composite stays one generator when it unfolds into
-        one layer with ``to_generators``. Otherwise each layer is one piece
-        of plumbing, which fuses with its own ``fuse``, e.g.
+        ``compose``, and the composite stays one generator when it unfolds
+        into one layer with ``to_generators``. Otherwise each layer is one
+        piece of plumbing, which fuses with its own ``fuse``, e.g.
         :meth:`~discopy.symmetric.Permutation.fuse`.
 
         Parameters:
@@ -1507,10 +1505,9 @@ class Layer(cat.Box, ColouredMonoid):
                 return self.boxes_or_types[0].fuse(other.boxes_or_types[0])
             return None
         first, second = factory.from_layer(self), factory.from_layer(other)
-        value = None if first is None or second is None\
-            else first.compose(second)
-        if value is None:
+        if first is None or second is None:
             return None
+        value = first.compose(second)
         if value.is_identity:
             return ar.id(value.dom)
         unfolded = value.to_generators()
