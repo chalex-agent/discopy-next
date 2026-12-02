@@ -8,5 +8,5 @@
 - [x] braided.py:472 Slide repr drops braid
 - [x] ADR: laxators are inferred, not data
 - [x] rewrite.py:378 to_gif default left_to_right
-- [WIP] @T-a95462d5-2026-12-02 10:47 monoidal.py:2657 rewrite_to with several boxes in a layer
+- [x] monoidal.py:2657 rewrite_to with several boxes in a layer
 - [WIP] @T-a95462d5-2026-12-02 10:47 backend.py:1181 Transposed.draw_halo
