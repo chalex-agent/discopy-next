@@ -164,6 +164,7 @@ def draw(graph: Drawing, **params):
         tikz_options=params.get('tikz_options'),
         show=params.get('show', True), aspect=aspect,
         margins=params.get('margins', DEFAULT['margins']),
+        xlim=params.get('xlim'), ylim=params.get('ylim'),
         compare=compare,
         tol=params.get('tol', DEFAULT['plt_tol']))
 
@@ -541,6 +542,26 @@ class Backend(ABC):
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, source[0], target[0])
 
+    def draw_halo(self, points):
+        """
+        Hides what lies under the cubic Bezier with control ``points``, a
+        little wider than its stroke, so that a wire drawn under it is broken
+        by the same gap wherever it passes, e.g. under the strand over of a
+        braid or the leg of a spider sliding through it along an isotopy, see
+        :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
+        and only :class:`Matplotlib` draws it.
+
+        Example
+        -------
+        >>> points = [(0, 0), (0, .5), (1, .5), (1, 1)]
+        >>> backend = Matplotlib()
+        >>> backend.draw_halo(points)
+        >>> halo, = backend.axis.patches
+        >>> assert halo.get_linewidth() == 7 * backend.linewidth
+        >>> assert Backend.draw_halo(backend, points) is None
+        >>> plt.close(backend.axis.figure)
+        """
+
     def draw_bezier(self, points, adaptive=True):
         """ Draws a cubic Bezier curve from a list of four control points. """
         # pylint: disable=unused-argument  # the base only measures the width
@@ -581,8 +602,14 @@ class Backend(ABC):
         """
         The four control points of the cubic Bezier drawn by
         :meth:`draw_braid_strand`, i.e. a strand from ``source`` to ``target``
-        crossing the horizontal line at height ``middle``.
+        crossing the horizontal line at height ``middle``. A strand that lies
+        above or below ``middle``, e.g. in a crossing shrinking along an
+        isotopy, crosses its own middle height instead, so that it never
+        bends back.
         """
+        if not min(source[1], target[1]) <= middle <= max(
+                source[1], target[1]):
+            middle = (source[1] + target[1]) / 2
         return [
             source, Point(source[0], middle), Point(target[0], middle), target]
 
@@ -1091,13 +1118,22 @@ class Backend(ABC):
 
     def draw_wires(self, graph, **params):
         # Braids, swaps and permutations are drawn as their own smooth curves.
+        # With smooth wires, the strands over, the wires that go on from them
+        # and the legs of spiders are drawn last, each over a halo, see
+        # :meth:`draw_halo`.
+        overs = [] if params.get("smooth_wires") else None
+        over_ports = set()
         for node in graph.nodes:
             if node.kind != "box":
                 continue
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
             elif node.box.is_crossing:
-                self.draw_braid(graph.positions, node)
+                self.draw_braid(graph.positions, node, overs)
+                if getattr(node.box, "draw_as_braid", False):
+                    right, left = self.crossing_wires(node)
+                    over_ports.update(
+                        left if node.box.is_dagger else right)
         for source, target in self.visible_edges(graph):
             source_position = graph.positions[source]
             target_position = graph.positions[target]
@@ -1115,10 +1151,36 @@ class Backend(ABC):
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
             bend_out, bend_in = source.kind == "box", target.kind == "box"
+            if params.get("smooth_wires") and not (
+                    bend_out or bend_in or is_frame_boundary):
+                middle = (source_position[1] + target_position[1]) / 2
+                points = [source_position, (source_position[0], middle),
+                          (target_position[0], middle), target_position]
+                if overs is not None and not over_ports.isdisjoint(
+                        (source, target)):
+                    overs.append((points, self.on_neutral_canvas(typ)))
+                else:
+                    self.draw_bezier(
+                        points, adaptive=self.on_neutral_canvas(typ))
+                continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
                 linewidth=(0 if is_frame_boundary else None),
                 adaptive=self.on_neutral_canvas(typ))
+            if overs is not None and (any(
+                    n.kind == "box" and n.box.draw_as_spider
+                    for n in (source, target))
+                    or not over_ports.isdisjoint((source, target))):
+                mid = (target_position[0], source_position[1]) if bend_out\
+                    else (source_position[0], target_position[1])
+                overs.append(([source_position] + [
+                    tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
+                    for end in (source_position, target_position)]
+                    + [target_position], self.on_neutral_canvas(typ)))
+        for points, _ in overs or ():
+            self.draw_halo(points)
+        for points, adaptive in overs or ():
+            self.draw_bezier(points, adaptive=adaptive)
 
     def fill_fold(self, outer, inner, color):
         """
@@ -1221,11 +1283,14 @@ class Backend(ABC):
         side = dom if getattr(box, "draw_as_dual_rail_cup", False) else cod
         return [(side[0], side[3]), (side[1], side[2])]
 
-    def draw_braid(self, positions, node):
+    def draw_braid(self, positions, node, overs=None):
         """
         Draws a braid or a swap as its two wires crossing diagonally, so that
         they meet at a right angle. A braid (over/under) breaks the wire that
-        goes under; a symmetric swap simply crosses both wires.
+        goes under; a symmetric swap simply crosses both wires. Given a list
+        ``overs``, a braid draws its strand under whole and appends the
+        control points of its strand over, for :meth:`draw_wires` to draw
+        it last over a halo.
         """
         box = node.box
         right, left = [(positions[dom], positions[cod])
@@ -1238,9 +1303,19 @@ class Backend(ABC):
             return
         # Keep the shadow roughly the same height, e.g. for a double braid,
         # by widening the (relative) gap when the braid is short.
-        gap = min(0.3, 0.1 / (left[0][1] - left[1][1]))
+        # A short braid, e.g. one shrinking along an isotopy, has a gap that
+        # shrinks with it, so that its strand under is not cut to pieces.
+        # It has no gap once the strand over it has shrunk to a point.
+        height = abs(left[0][1] - left[1][1])
         # The left wire goes under the right one unless the box is dagger.
         over, under = (left, right) if box.is_dagger else (right, left)
+        if overs is not None:
+            self.draw_braid_strand(*under, middle, adaptive=adaptive)
+            overs.append((self.braid_strand(*over, middle), adaptive))
+            return
+        gap = min(0.3, 0.1 / height, 0.9 * height, abs(
+            over[0][0] - over[1][0]) + abs(over[0][1] - over[1][1]))\
+            if height else 0
         self.draw_braid_strand(*under, middle, gap=gap, adaptive=adaptive)
         self.draw_braid_strand(*over, middle, adaptive=adaptive)
 
@@ -1878,6 +1953,19 @@ class Transposed(Backend):
 
     def draw_bezier(self, points, adaptive=True):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive)
+
+    def draw_halo(self, points):
+        """ The halo of the parent, through the transposition.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> parent = Matplotlib()
+        >>> backend = Transposed(
+        ...     parent, Point(0, 0), Box('f', Ty('x'), Ty('x')).to_drawing())
+        >>> backend.draw_halo([(0, 0), (0, .5), (1, .5), (1, 1)])
+        >>> assert len(parent.axis.patches) == 1
+        >>> plt.close(parent.axis.figure)
+        """
+        self.parent.draw_halo(list(map(self.map, points)))
 
     def draw_filled_shape(self, start, steps, color):
         self.parent.draw_filled_shape(self.map(start), [
@@ -2774,6 +2862,20 @@ class Matplotlib(Backend):
                 gid=self.dark_gid("stroke")
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
+
+    def draw_halo(self, points):
+        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`.
+
+        >>> backend = Matplotlib()
+        >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)])
+        >>> assert len(backend.axis.patches) == 1
+        >>> plt.close(backend.axis.figure)
+        """
+        self.axis.add_patch(PathPatch(
+            Path(list(points),
+                 [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
+            facecolor='none', edgecolor='white', capstyle='butt',
+            linewidth=7 * self.linewidth))
 
     def draw_bezier(self, points, adaptive=True):
         path = Path(
