@@ -6,7 +6,7 @@
 >
 > Regenerate the SVGs, build the docs locally and check the result visually with a screenshot. Do the work yourself, don't create another thread.
 
-- [WIP] @T-9722f7dd-2026-12-02 16:49 cat unitality: draw the identity as a longer wire on the left and right sides
+- [x] cat unitality: draw the identity as a longer wire on the left and right sides
 - [WIP] @T-9722f7dd-2026-12-02 16:49 drop the linear, dataflow and feedback.closed columns and their pictures
 - [WIP] @T-9722f7dd-2026-12-02 16:49 remove the curry-as-trace drawing of closed and feedback.closed, so no picture shows Coeval
 - [ ] regenerate the SVGs, build the docs and check a screenshot
