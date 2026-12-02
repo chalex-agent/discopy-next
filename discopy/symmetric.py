@@ -842,8 +842,9 @@ class Functor(balanced.Functor):
         if isinstance(other, Permutation) and hasattr(
                 self.cod.ar, "permutation_factory"):
             sizes = [len(self(x)) for x in other.dom]
-            return self.cod.ar.from_permutation(finset.Function.permutation(
-                other.perm, sizes).inside, self(other.dom))
+            blocks = finset.Function.permutation(other.perm, sizes)
+            return self.cod.ar.from_permutation(list(
+                finset.Permutation(blocks).dagger()), self(other.dom))
         if isinstance(other, Swap) and hasattr(self.cod.ar, "swap"):
             return self.cod.ar.swap(self(other.dom[0]), self(other.dom[1]))
         if isinstance(other, Permutation) and hasattr(

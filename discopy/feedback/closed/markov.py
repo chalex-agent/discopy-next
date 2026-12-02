@@ -31,7 +31,7 @@ Summary
     Curry
     Pack
     Unpack
-    Function
+    Cofunction
     Swap
     Permutation
     Copy
@@ -320,8 +320,13 @@ class Unpack(Timed, closed.markov.Unpack):
     to_tree, from_tree = Pack.to_tree, classmethod(Pack.from_tree.__func__)
 
 
-class Function(closed.markov.Function, markov.Function, Box):
-    """ A function in a closed feedback diagram. """
+class Cofunction(closed.markov.Cofunction, markov.Cofunction, Box):
+    """
+    A cofunction in a closed feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
 class Permutation(
@@ -330,7 +335,7 @@ class Permutation(
     """ A permutation in a closed feedback diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
 class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
@@ -338,7 +343,7 @@ class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
     """ A swap in a closed feedback diagram. """
 
 
-class Copy(closed.markov.Copy, markov.Copy, Function):
+class Copy(closed.markov.Copy, markov.Copy, Cofunction):
     """ A copy in a closed feedback diagram. """
 
 
@@ -378,7 +383,7 @@ for law in (
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
