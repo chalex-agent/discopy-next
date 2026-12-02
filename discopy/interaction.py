@@ -69,13 +69,15 @@ from operator import index
 
 from discopy import (
     balanced,
+    compact,
     pivotal,
     ribbon,
     messages
 )
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory,
-    SymmetricCategory, TracedCategory)
+    RigidCategory, SymmetricCategory, TracedCategory)
+from discopy.feedback import symmetric as feedback_symmetric
 from discopy.testable import Equation, TestableGeneric, quotient
 from discopy.cat import assert_iscomposable
 from discopy.python import finset
@@ -356,11 +358,7 @@ class Diagram[natural](
         have no normal form to compare the insides of their integer
         diagrams by yet.
         """
-        # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy import compact
-        # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy.feedback import symmetric
-        return (symmetric.Diagram, compact.Diagram)
+        return (feedback_symmetric.Diagram, compact.Diagram)
 
     ar = classproperty(lambda cls: cls)
     natural = ribbon.Diagram
@@ -990,3 +988,11 @@ for name in (
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Diagram, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))
+
+Diagram[compact.Diagram].dagger_involution_rigid\
+    = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
+Diagram[compact.Diagram].dagger_contravariance_rigid\
+    = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
+Diagram[compact.Diagram].dagger_monoidality_symmetric\
+    = DaggerMonoidalCategory.dagger_monoidality.weaken(
+        within=SymmetricCategory)

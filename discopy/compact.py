@@ -79,12 +79,9 @@ from typing import ClassVar
 
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
-from discopy import (
-    symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    interaction)
+from discopy import symmetric, ribbon, pivotal, feedback, cmap, hypergraph
 from discopy.abc import (
-    BalancedTracedCategory, CompactCategory, DaggerMonoidalCategory,
-    RigidCategory, SymmetricCategory, TracedCategory)
+    BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import BinaryBoxConstructor, deprecated_alias
@@ -289,13 +286,6 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.sum_factory = Sum
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
-interaction.Diagram[Diagram].dagger_involution_rigid\
-    = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
-interaction.Diagram[Diagram].dagger_contravariance_rigid\
-    = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
-interaction.Diagram[Diagram].dagger_monoidality_symmetric\
-    = DaggerMonoidalCategory.dagger_monoidality.weaken(
-        within=SymmetricCategory)
 
 
 class Equation(symmetric.Equation):
