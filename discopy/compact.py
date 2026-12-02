@@ -166,6 +166,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     permutation_factory: ClassVar[type["Permutation"]]
     ob = Ty
     layer_factory = Layer
+    plumbing_factory = None
 
 
 for name in ("braid_factory", "twist_factory", "term_factory",

@@ -7,7 +7,7 @@ The model of `discopy.egraph.History`: an e-graph and operations on it, what
 a search growing an e-graph does to it.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 /-- An operation on an e-graph, the name of a method and its arguments. -/
 inductive Operation where
@@ -30,4 +30,4 @@ def fold (g : Graph) (operations : List Operation) : Graph :=
 
 end Graph
 
-end EGraph
+end DisCoLean.EGraph
