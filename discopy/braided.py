@@ -365,7 +365,11 @@ class Slide[category](rewrite.Step):
 
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which a slide is one. """
+        """
+        The steps of the category, of which a slide is one.
+
+        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
         return (rewrite.Step[category], )
 
     @staticmethod
@@ -562,7 +566,11 @@ class Unbraid[category](rewrite.Step):
 
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an unbraid is one. """
+        """
+        The steps of the category, of which an unbraid is one.
+
+        >>> assert Unbraid.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
         return (rewrite.Step[category], )
 
     @staticmethod

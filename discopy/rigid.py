@@ -1211,7 +1211,11 @@ class Unsnake[category](rewrite.Step):
 
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an unsnake is one. """
+        """
+        The steps of the category, of which an unsnake is one.
+
+        >>> assert Unsnake.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
         return (rewrite.Step[category], )
 
     @staticmethod

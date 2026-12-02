@@ -421,7 +421,12 @@ h: x -> x @ x instead.
     """
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The rewrites of the category, of which a step is one. """
+        """
+        The rewrites of the category, of which a step is one.
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Step.levels(Diagram) == (Rewrite[Diagram], )
+        """
         return (Rewrite[category], )
 
     @staticmethod

@@ -3477,7 +3477,11 @@ class Interchange[category](rewrite.Step):
 
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an interchanger is one. """
+        """
+        The steps of the category, of which an interchanger is one.
+
+        >>> assert Interchange.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
         return (rewrite.Step[category], )
 
     @staticmethod
