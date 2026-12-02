@@ -40,6 +40,7 @@ Summary
     Eval
     Coeval
     Curry
+    BraidWord
     Braid
     Twist
     Feedback
@@ -94,6 +95,7 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
+    layer_factory = balanced.Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
 
 

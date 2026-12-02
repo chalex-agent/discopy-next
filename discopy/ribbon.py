@@ -17,6 +17,7 @@ Summary
     Box
     Cup
     Cap
+    BraidWord
     Braid
     Twist
     Feedback
