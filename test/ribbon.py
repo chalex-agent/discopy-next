@@ -260,3 +260,11 @@ def test_Tangle_of_stacked_loops_is_a_fixed_point():
     tangle = Tangle(loop(x.r) >> loop(x))
     assert Tangle(tangle.generators).generators == tangle.generators
     assert loads(dumps(tangle)) == tangle
+
+
+def test_Tangle_absorbs_a_braid_word_beside_it():
+    x = Ty('x')
+    tangle, word = Tangle(Twist(x)), BraidWord(x @ x, [1])
+    for diagram in (tangle @ word, word @ tangle, tangle @ x @ word):
+        assert len(diagram.inside) == 1
+        assert isinstance(diagram.inside[0].boxes[0], Tangle)
