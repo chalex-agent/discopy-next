@@ -53,7 +53,7 @@
 - [x] planegraph.py:1059 crossing predicate: draw_as_wires also covers cups and caps
 - [WIP] @T-a95462d5-2026-12-02 10:17 rewrite.py:123 Layer serialisation
 - [WIP] @T-a95462d5-2026-12-02 10:17 backend.py:2864 white halo in coloured regions
-- [WIP] @T-a95462d5-2026-12-02 10:17 drawing/__init__.py:185 reject non-positive tween
+- [x] drawing/__init__.py:185 reject non-positive tween
 - [WIP] @T-a95462d5-2026-12-02 10:17 drawing/__init__.py:198 left_to_right limits
 - [WIP] @T-a95462d5-2026-12-02 10:17 braided.py:582 Slide.at with no wire on the side
 - [WIP] @T-a95462d5-2026-12-02 10:18 monoidal.py:2594 interchanges_to on rigid diagrams records unsnakes
