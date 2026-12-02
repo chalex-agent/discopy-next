@@ -64,6 +64,13 @@ NOT_MERGEABLE = "Layers {} and {} cannot be merged."
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
+NOT_ONE_MOVE = "{} and {} are not one move apart."
+NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NO_TREE = "{} has no tree yet."
+NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
 NOT_A_SWAP = "Expected the swap [1, 0], got {}."
@@ -327,6 +334,7 @@ PLANAR_NOT_PIVOTAL = (
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
+NO_INTERPOLATION = "These drawings are not of diagrams one move apart."
 STRETCH_LENGTHS = (
     "Give a scale for each gap between columns and between rows, and for "
     "the width and the height of each box.")
