@@ -134,9 +134,10 @@ class Layer[category](cat.Box, TestableGeneric):
 
     def __init__(self, context: monoidal.Diagram):
         self.context = context
-        cat.Box.__init__(
-            self, str(context), self.fill(lambda step: step.dom),
-            self.fill(lambda step: step.cod))
+        dom = self.fill(lambda step: step.dom)
+        cod = self.fill(lambda step: step.cod)
+        cat.Box.__init__(  # its objects are diagrams, not cat.Ob
+            self, str(context), dom, cod)  # ty: ignore[invalid-argument-type]
 
     @property
     def steps(self) -> tuple[Step, ...]:
@@ -413,7 +414,9 @@ h: x -> x @ x instead.
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, name: str, dom: monoidal.Diagram,  # cat.Box's
                  cod: monoidal.Diagram, data=None, is_dagger=False):
-        cat.Box.__init__(self, name, dom, cod, data, is_dagger)
+        cat.Box.__init__(  # its objects are diagrams, not cat.Ob
+            self, name, dom, cod,  # ty: ignore[invalid-argument-type]
+            data, is_dagger)
         if (self.dom.dom, self.dom.cod) != (self.cod.dom, self.cod.cod):
             raise AxiomError(messages.NOT_PARALLEL.format(*(
                 f"{d}: {d.dom} -> {d.cod}" for d in (self.dom, self.cod))))

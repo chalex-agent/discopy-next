@@ -78,7 +78,6 @@ from discopy.cat import factory, kappa_calculus
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
 from discopy.monoidal import Ty
-from discopy.monoidal import Match
 from discopy.utils import (
     assert_isatomic, AxiomError, BinaryBoxConstructor, deprecated_alias,
     factory_name, from_tree, Point)
@@ -523,7 +522,8 @@ class Slide[category](rewrite.Step):
                 if node.kind == "box_dom" and node.j == j}
         centres = [d.positions[d.box_nodes[i]]
                    for d, i in zip((source, target), indices)]
-        centre, angle = between(*centres, t), TILT * math.sin(math.pi * t)
+        centre = between(centres[0], centres[1], t)
+        angle = TILT * math.sin(math.pi * t)
 
         def turned(p):
             dx, dy = p.x - centres[k].x, p.y - centres[k].y
@@ -579,8 +579,10 @@ class Slide[category](rewrite.Step):
         box, offset = diagram.boxes[i], diagram.offsets[i]
         dom = diagram.inside[i].dom
         left_wires, right_wires = dom[:offset], dom[offset + len(box.dom):]
-        wire = left_wires[-1] if left else right_wires[0]
-        step = cls(box, wire, left=left, down=down, braid=braid)
+        wire = left_wires[-1:] if left else right_wires[:1]
+        step = cls(
+            box, wire,  # ty: ignore[invalid-argument-type]
+            left=left, down=down, braid=braid)
         start = i if down else i - len(step.dom) + 1
         outside = (left_wires[:-1], right_wires) if left\
             else (left_wires, right_wires[1:])
@@ -687,7 +689,7 @@ class Unbraid[category](rewrite.Step):
             if node.kind == "box":
                 ports = [p for port, p in target.items()
                          if port.kind == "box_dom" and port.j == node.j]
-                target[node] = between(*ports, .5)
+                target[node] = between(ports[0], ports[1], .5)
         result = braids.relabel_nodes(positions={
             node: between(p, target[node], t)
             for node, p in braids.positions.items()}).resized(
