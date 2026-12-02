@@ -14,4 +14,4 @@
 - [x] drawing: loops in the plumbing band
 - [x] loops in the sampled terms of the property matrix and of the hypergraph cross-checks
 - [x] audit: every place assuming a cospan's legs are jointly surjective, with file:line; fix the bugs
-- [ ] changelog fragment
+- [x] changelog fragment
