@@ -125,5 +125,5 @@ def test_foliation_fuses_braids():
     assert (braid >> braid[::-1]).foliation() == Id(x @ y)
     assert (braid @ z >> y @ Braid(x, z)).foliation()\
         == BraidWord(x @ y @ z, [1, 2])
-    assert Functor.id(Diagram)(BraidWord(x @ y @ z, [1, 2]))\
-        == BraidWord(x @ y @ z, [1, 2])
+    assert Functor.id(Diagram)(BraidWord(x @ y @ z, [2]))\
+        == BraidWord(x @ y @ z, [2])

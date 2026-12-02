@@ -844,8 +844,18 @@ class Functor(monoidal.Functor):
     def __call__(self, other):
         if isinstance(other, BraidWord):
             result = self(other.to_braids())
-            return result.fuse_braids() if isinstance(result, Diagram)\
-                else result
+            if not isinstance(result, Diagram) or any(
+                    not isinstance(box, (Braid, BraidWord))
+                    for layer in result.inside for box in layer.boxes):
+                return result.fuse_braids() if isinstance(result, Diagram)\
+                    else result
+            braid = self.cod.ar.braid_word_factory(result.dom, [
+                i + offset if i > 0 else i - offset
+                for layer in result.inside
+                for (box, offset) in layer.boxes_and_offsets
+                for i in (box.word if isinstance(box, BraidWord) else (
+                    -1 if box.is_dagger else 1, ))])
+            return result.id(result.dom) if braid.is_identity else braid
         if isinstance(other, Braid) and not other.is_dagger\
                 and hasattr(self.cod, "braid"):
             return self.cod.braid(self(other.dom[0]), self(other.dom[1]))
