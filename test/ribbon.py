@@ -183,3 +183,9 @@ def test_feedback_to_ribbons_is_built_from_its_argument():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_ribbon_cups_and_caps_are_not_matchings():
+    x = Ty('x')
+    diagram = Cup(x, x.r) >> Cap(x, x.r)
+    assert {type(box) for box in diagram.foliation().boxes} == {Cup, Cap}

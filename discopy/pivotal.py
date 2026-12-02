@@ -20,6 +20,7 @@ Summary
     Box
     Cup
     Cap
+    TemperleyLieb
     Feedback
     Feedforward
     Trace
@@ -62,15 +63,18 @@ We also have its dagger and its transpose:
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar
 
-from discopy import cat, cmap, messages, rigid, feedback
+from discopy import cat, cmap, messages, monoidal, rigid, feedback
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import factory
-from discopy.utils import deprecated_alias
+from discopy.utils import (
+    AxiomError, assert_iscomposable, classproperty, deprecated_alias,
+    factory_key, factory_name, from_tree)
 
 
 class Wire(feedback.Wire, rigid.Wire):
@@ -242,6 +246,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     sum_factory: ClassVar[type["Sum"]]
     box_factory: ClassVar[type["Box"]]
     functor_factory: ClassVar[type["Functor"]]
+    plumbing_factory = classproperty(
+        lambda cls: cls.temperley_lieb_factory)
     cup_factory: ClassVar[type["Cup"]]
     cap_factory: ClassVar[type["Cap"]]
     ob = Ty
@@ -382,6 +388,307 @@ class Cap(rigid.Cap, Box):
         return self.cup_factory(self.left, self.right)
 
 
+class TemperleyLieb(Box):
+    """
+    A morphism of the free pivotal category on no boxes, i.e. a planar
+    matching of the boundary points of a rectangle: every point of the
+    domain and the codomain is joined to exactly one other, and no two
+    strands cross. A strand joins a wire of the domain to the same wire
+    of the codomain, or two wires on one side that are adjoint, as a
+    :class:`Cup` or a :class:`Cap` does. There are no closed loops: a loop
+    is a scalar, which the free pivotal category does not delete, so a cap
+    followed by a cup on the same wire is no matching, see :meth:`fuse`.
+    Two matchings are equal if and only if their pairs are.
+
+    A :class:`Layer` stores a matching as plumbing, and the identity
+    matching is the identity diagram.
+
+    Parameters:
+        dom : The domain, its points numbered ``0`` to ``len(dom) - 1``.
+        cod : The codomain, its points numbered from ``len(dom)`` on.
+        pairs : The strands, as pairs of points.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
+    >>> assert snake.foliation() == Id(x)
+    >>> loop = Cap(x, x.r) >> Cup(x, x.r)
+    >>> assert loop.foliation() == loop
+    >>> cups = Cup(x, x.r) @ y >> y @ Cap(x, x.r)
+    >>> assert cups.foliation() == TemperleyLieb(
+    ...     x @ x.r @ y, y @ x @ x.r, [(0, 1), (2, 3), (4, 5)])
+
+    A matching draws as its cups and caps, see :meth:`to_generators`, into
+    which :meth:`~discopy.monoidal.Diagram.foliation` fuses runs of them.
+
+    >>> cups.foliation().draw(
+    ...     doctest='docs/_static/pivotal/temperley-lieb.svg', figsize=(3, 2))
+
+    .. image:: /_static/pivotal/temperley-lieb.svg
+        :align: center
+    """
+    serialised_attrs = ("dom", "cod", "pairs")
+
+    def __init__(self, dom: Ty, cod: Ty, pairs: Iterable[Sequence[int]]):
+        n, m = len(dom), len(cod)
+        self.pairs = tuple(sorted(tuple(sorted(pair)) for pair in pairs))
+        points = sorted(i for pair in self.pairs for i in pair)
+        if points != list(range(n + m)):
+            raise ValueError(messages.NOT_A_MATCHING.format(n, m, self.pairs))
+        wire = lambda i: dom[i:i + 1] if i < n else cod[i - n:i - n + 1]
+        position = lambda i: i if i < n else 2 * n + m - 1 - i
+        for i, j in self.pairs:
+            if (i < n) != (j < n) and wire(i) != wire(j):
+                raise AxiomError(messages.NOT_COMPOSABLE.format(
+                    wire(i), wire(j), wire(i), wire(j)))
+            if (i < n) == (j < n):
+                wire(i).assert_isadjoint(wire(j))
+        chords = [sorted(map(position, pair)) for pair in self.pairs]
+        if any(a < c < b < d for a, b in chords for c, d in chords):
+            raise ValueError(messages.NOT_PLANAR.format(self.pairs))
+        name = f"TemperleyLieb({list(map(list, self.pairs))})"
+        super().__init__(name, dom, cod, draw_as_wires=True)
+
+    @property
+    def is_identity(self) -> bool:
+        """
+        Whether the matching is the identity.
+
+        >>> x = Ty('x')
+        >>> assert TemperleyLieb(x, x, [(0, 1)]).is_identity
+        """
+        n = len(self.dom)
+        return len(self.cod) == n\
+            and self.pairs == tuple((i, n + i) for i in range(n))
+
+    def setoid(self):
+        if self.is_identity:
+            return (), self.dom, self.cod
+        return factory_key(type(self)), self.dom, self.cod, self.pairs
+
+    def __getnewargs__(self):
+        return self.dom, self.cod, list(self.pairs)
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.dom!r}, {self.cod!r}, "\
+            f"{list(map(list, self.pairs))})"
+
+    def __str__(self):
+        return f"TemperleyLieb({self.dom}, {self.cod}, "\
+            f"{list(map(list, self.pairs))})"
+
+    @classmethod
+    def from_layer(cls, layer) -> TemperleyLieb | None:
+        """
+        The matching of a layer of types, cups, caps and matchings, ``None``
+        when it has any other box.
+
+        Parameters:
+            layer : The layer.
+
+        >>> x = Ty('x')
+        >>> assert TemperleyLieb.from_layer(Layer(x, Cup(x.r, x)))\\
+        ...     == TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
+        """
+        parts = []
+        for value in layer:
+            if isinstance(value, rigid.Ty):
+                parts.append(cls(value, value, [
+                    (i, len(value) + i) for i in range(len(value))]))
+            elif isinstance(value, (rigid.Cup, rigid.Cap)):
+                parts.append(cls(value.dom, value.cod, [(0, 1)]))
+            elif isinstance(value, TemperleyLieb):
+                parts.append(value)
+            else:
+                return None
+        result = parts[0]
+        for part in parts[1:]:
+            result = result.juxtapose(part)
+        return result
+
+    def juxtapose(self, other: TemperleyLieb) -> TemperleyLieb:
+        """
+        The matching of the two side by side, ``self`` on the left.
+
+        Parameters:
+            other : The matching on the right.
+        """
+        n, m, p = len(self.dom), len(self.cod), len(other.dom)
+        index = lambda i: i if i < n else i + p
+        shift = lambda i: i + n if i < p else i + n + m
+        return type(self)(self.dom @ other.dom, self.cod @ other.cod, [
+            tuple(map(index, pair)) for pair in self.pairs] + [
+            tuple(map(shift, pair)) for pair in other.pairs])
+
+    def compose(self, other: TemperleyLieb) -> TemperleyLieb | None:
+        """
+        The matching of ``self`` then ``other``, following each strand
+        through the middle, ``None`` when it closes a loop.
+
+        Parameters:
+            other : The matching below.
+
+        >>> x = Ty('x')
+        >>> cap, cup = TemperleyLieb(Ty(), x @ x.r, [(0, 1)]),\\
+        ...     TemperleyLieb(x @ x.r, Ty(), [(0, 1)])
+        >>> assert cap.compose(cup) is None
+        """
+        assert_iscomposable(self, other)
+        n, m, k = len(self.dom), len(self.cod), len(other.cod)
+        link = {}
+        for i, j in self.pairs:
+            a, b = [('a', i) if i < n else ('m', i - n) for i in (i, j)]
+            link.setdefault(a, []).append(b)
+            link.setdefault(b, []).append(a)
+        for i, j in other.pairs:
+            a, b = [('m', i) if i < m else ('c', i - m) for i in (i, j)]
+            link.setdefault(a, []).append(b)
+            link.setdefault(b, []).append(a)
+        seen, pairs = set(), []
+        for start in [('a', i) for i in range(n)] + [
+                ('c', i) for i in range(k)]:
+            if start in seen:
+                continue
+            previous, point = None, start
+            seen.add(start)
+            while True:
+                after = [x for x in link[point] if x != previous]\
+                    or link[point]
+                previous, point = point, after[0]
+                seen.add(point)
+                if point[0] != 'm':
+                    break
+            pairs.append(tuple(
+                i if side == 'a' else n + i for side, i in (start, point)))
+        if len(seen) < n + m + k:
+            return None
+        return type(self)(self.dom, other.cod, pairs)
+
+    def fuse(self, other: TemperleyLieb) -> Diagram:
+        """
+        The composite with another matching as one matching, i.e. the
+        identity when it is one, and the two layers as they are when they
+        close a loop.
+
+        Parameters:
+            other : The matching to compose with.
+
+        >>> x = Ty('x')
+        >>> cap = TemperleyLieb(Ty(), x @ x.r, [(0, 1)])
+        >>> assert len(cap.fuse(cap[::-1])) == 2
+        """
+        result = self.compose(other)
+        if result is None:
+            return self.ar((*self.inside, *other.inside), self.dom, other.cod)
+        return self.id(self.dom) if result.is_identity else result
+
+    def to_generators(self) -> Diagram:
+        """
+        The matching as cups below caps: the strands of the domain are
+        removed innermost first by cups, then those of the codomain are
+        added outermost first by caps.
+
+        >>> x = Ty('x')
+        >>> matching = TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
+        >>> assert matching.to_generators() == x @ Cup(x.r, x)
+        """
+        def innermost(points, matched):
+            removed = []
+            while True:
+                pair = next((i for i in range(len(points) - 1) if (
+                    points[i], points[i + 1]) in matched), None)
+                if pair is None:
+                    return removed
+                removed.append(pair)
+                del points[pair:pair + 2]
+        n = len(self.dom)
+        matched = set(self.pairs)
+        result = self.id(self.dom)
+        for i in innermost(list(range(n)), matched):
+            cod = result.cod
+            result = result >> cod[:i] @ self.cup_factory(
+                cod[i:i + 1], cod[i + 1:i + 2]) @ cod[i + 2:]
+        typ, steps = self.cod, []
+        for i in innermost(list(range(n, n + len(self.cod))), matched):
+            steps.append((i, typ[i:i + 1], typ[i + 1:i + 2]))
+            typ = typ[:i] @ typ[i + 2:]
+        for i, left, right in steps[::-1]:
+            cod = result.cod
+            result = result >> cod[:i] @ self.cap_factory(left, right)\
+                @ cod[i:]
+        return result
+
+    def to_drawing(self):
+        """ Draw as the cups and caps of :meth:`to_generators`. """
+        return self.to_generators().to_drawing()
+
+    def to_tree(self) -> dict:
+        """
+        Serialise a matching, see :func:`~discopy.utils.dumps`.
+
+        >>> from discopy.utils import dumps, loads
+        >>> x = Ty('x')
+        >>> matching = TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
+        >>> assert loads(dumps(matching)) == matching
+        """
+        return dict(factory=factory_name(type(self)), dom=self.dom.to_tree(),
+                    cod=self.cod.to_tree(), pairs=list(map(list, self.pairs)))
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> TemperleyLieb:
+        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
+        return cls(dom, cod, tree['pairs'])
+
+    def dagger(self) -> TemperleyLieb:
+        n, m = len(self.dom), len(self.cod)
+        index = lambda i: m + i if i < n else i - n
+        return type(self)(self.cod, self.dom, [
+            tuple(map(index, pair)) for pair in self.pairs])
+
+    def rotate(self, left=False):
+        n, m = len(self.dom), len(self.cod)
+        index = lambda i: m + n - 1 - i if i < n else m - 1 - (i - n)
+        dom, cod = (x.l if left else x.r for x in (self.cod, self.dom))
+        return type(self)(dom, cod, [
+            tuple(map(index, pair)) for pair in self.pairs])
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
+
+    def tensor(self, *others):
+        """
+        Tensoring a matching with matchings and types gives one wider
+        matching. A generator interrupts the run, from which point the
+        layers are those of an ordinary :meth:`.monoidal.Diagram.tensor`.
+
+        >>> x = Ty('x')
+        >>> cup = TemperleyLieb(x @ x.r, Ty(), [(0, 1)])
+        >>> assert cup.tensor(x)\\
+        ...     == TemperleyLieb(x @ x.r @ x, x, [(0, 1), (2, 3)])
+        """
+        result, i = self, 0
+        while i < len(others) and (
+                isinstance(others[i], (TemperleyLieb, rigid.Ty))
+                or isinstance(others[i], Diagram) and not others[i].inside):
+            other, i = others[i], i + 1
+            other = other.dom if isinstance(other, Diagram)\
+                and not isinstance(other, TemperleyLieb) else other
+            result = result.juxtapose(other if isinstance(
+                other, TemperleyLieb) else self.temperley_lieb_factory(
+                    other, other, [(j, len(other) + j)
+                                   for j in range(len(other))]))
+        rest = others[i:]
+        return result if not rest\
+            else super(TemperleyLieb, result).tensor(*rest)
+
+    def __rmatmul__(self, other):
+        if not isinstance(other, rigid.Ty):
+            return super().__rmatmul__(other)
+        return self.temperley_lieb_factory(other, other, [
+            (j, len(other) + j) for j in range(len(other))]).juxtapose(self)
+
+
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Sum(rigid.Sum, planar.Sum, Box):
     """
@@ -396,21 +703,36 @@ class Sum(rigid.Sum, planar.Sum, Box):
 
 class Functor(rigid.Functor, planar.Functor):
     """
-    A pivotal functor is a rigid functor on a pivotal category.
+    A pivotal functor is a rigid functor on a pivotal category. It sends a
+    :class:`TemperleyLieb` to the image of its cups and caps, fused into
+    one matching again in a free pivotal codomain.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
+
+    >>> x = Ty('x')
+    >>> matching = TemperleyLieb(x @ x.r, x @ x.r, [(0, 1), (2, 3)])
+    >>> assert Functor.id(Diagram)(matching) == matching
     """
     dom = cod = Diagram
+
+    def __call__(self, other):
+        if isinstance(other, TemperleyLieb):
+            result = self(other.to_generators())
+            return result.merge_layers()\
+                if isinstance(result, monoidal.Diagram) else result
+        return super().__call__(other)
 
 
 Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
+Diagram.temperley_lieb_factory = TemperleyLieb
+Layer.plumbing = (rigid.Ty, TemperleyLieb)
 Diagram.sum_factory = Sum
 CMap = cmap.CMap[Diagram]
 Id = Diagram.id
