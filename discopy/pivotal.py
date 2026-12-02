@@ -714,7 +714,7 @@ class Functor(rigid.Functor, planar.Functor):
         cod (Category) : The codomain of the functor.
 
     >>> x = Ty('x')
-    >>> matching = TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
+    >>> matching = TemperleyLieb(x @ x.r, x @ x.r, [(0, 1), (2, 3)])
     >>> assert Functor.id(Diagram)(matching) == matching
     """
     dom = cod = Diagram
@@ -722,7 +722,7 @@ class Functor(rigid.Functor, planar.Functor):
     def __call__(self, other):
         if isinstance(other, TemperleyLieb):
             result = self(other.to_generators())
-            return result.fuse_plumbing(least=1)\
+            return result.merge_layers()\
                 if isinstance(result, cat.Arrow) else result
         return super().__call__(other)
 
