@@ -1,8 +1,7 @@
 import DisCoLean.ABC
-import DisCoLean.Coherence
+import DisCoLean.Cat
+import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Mathlib
-import DisCoLean.Premonoidal
-import DisCoLean.Rewriting
+import DisCoLean.Monoidal
 import DisCoLean.Statements
-import DisCoLean.Terms

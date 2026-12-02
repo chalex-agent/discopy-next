@@ -124,8 +124,8 @@ from discopy.feedback.closed import markov as traced
 from discopy.python import finset
 from discopy.testable import Equation as AbstractEquation, Serialisable, axiom
 from discopy.utils import (
-    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
+    deprecated_alias, factory_key, factory_name, from_tree)
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
@@ -878,7 +878,8 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap, Box):
+class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
+           BinaryBoxConstructor, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.

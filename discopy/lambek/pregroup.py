@@ -38,7 +38,8 @@ from typing import ClassVar
 from discopy import rigid, frobenius, messages
 from discopy.testable import no_strategy
 from discopy.cat import factory
-from discopy.utils import AxiomError, deprecated_alias, factory_name
+from discopy.utils import (
+    BinaryBoxConstructor, AxiomError, deprecated_alias, factory_name)
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
@@ -215,7 +216,7 @@ class Permutation(frobenius.Permutation, Box):
     "A permutation in a pregroup diagram."
 
 
-class Swap(Permutation, frobenius.Swap, Box):
+class Swap(Permutation, frobenius.Swap, BinaryBoxConstructor, Box):
     """
     A pregroup swap is a frobenius swap in a pregroup diagram.
     """

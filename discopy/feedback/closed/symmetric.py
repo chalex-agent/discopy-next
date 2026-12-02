@@ -13,10 +13,7 @@ geometry of interaction, :cite:t:`AbramskyEtAl02`, where
 :class:`~discopy.interaction.Int` takes a traced category to a compact one.
 
 >>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x @ y, x)
 >>> assert Swap(x, x).trace().dom == x
->>> assert (Swap(y, x) >> f).curry().to_compact() == (
-...     Swap(y, x) >> f >> Coeval(x << x, left=True)).trace()
 
 Summary
 -------
@@ -32,7 +29,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Swap
     Permutation
@@ -56,7 +52,7 @@ from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
 from discopy.symmetric import Equation  # noqa: F401
-from discopy.utils import factory_name
+from discopy.utils import BinaryBoxConstructor, factory_name
 
 
 class Wire(planar.Wire, closed.symmetric.Wire):
@@ -129,7 +125,6 @@ class Diagram(
     twist_factory = vars(symmetric.Diagram)["twist_factory"]
     braid_factory = vars(symmetric.Diagram)["braid_factory"]
 
-    to_compact = planar.Diagram.to_compact
     to_drawing = planar.Diagram.to_drawing
 
 
@@ -146,12 +141,6 @@ class Eval(balanced.Eval, closed.symmetric.Eval, Box):
     __str__ = balanced.Eval.__str__
 
 
-class Coeval(balanced.Coeval, closed.symmetric.Coeval, Box):
-    """ The coevaluation of an exponential type, with a time step. """
-    serialised_attrs = closed.symmetric.Coeval.serialised_attrs\
-        + ("time_step", )
-
-
 class Curry(balanced.Curry, closed.symmetric.Curry, Box):
     """ The currying of a symmetric closed feedback diagram. """
 
@@ -162,7 +151,7 @@ class Permutation(closed.symmetric.Permutation,
 
 
 class Swap(Permutation, closed.symmetric.Swap, feedback.symmetric.Swap,
-           Box):
+           balanced.Braid, BinaryBoxConstructor, Box):
     """ A swap in a symmetric closed feedback diagram. """
 
 
@@ -196,7 +185,6 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.sum_factory = Sum

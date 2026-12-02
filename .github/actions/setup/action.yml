@@ -29,8 +29,16 @@ runs:
     if: inputs.graphviz == 'true'
     shell: bash
     run: |
-      APT="sudo timeout 120 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=10"
-      $APT install -y graphviz || { $APT update && $APT install -y graphviz; }
+      # The clock is on the download, which a mirror can hang, and not on
+      # dpkg: killed while it configures, it leaves a state that no retry
+      # gets out of (#836).
+      APT="apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=10"
+      FETCH="sudo timeout 120 $APT"
+      if ! $FETCH install -y --download-only graphviz; then
+        $FETCH update
+        $FETCH install -y --download-only graphviz
+      fi
+      sudo $APT install -y graphviz
   - name: Install
     shell: bash
     env:
