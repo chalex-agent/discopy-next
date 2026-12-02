@@ -1955,6 +1955,16 @@ class Transposed(Backend):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive)
 
     def draw_halo(self, points):
+        """ The halo of the parent, through the transposition.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> parent = Matplotlib()
+        >>> backend = Transposed(
+        ...     parent, Point(0, 0), Box('f', Ty('x'), Ty('x')).to_drawing())
+        >>> backend.draw_halo([(0, 0), (0, .5), (1, .5), (1, 1)])
+        >>> assert len(parent.axis.patches) == 1
+        >>> plt.close(parent.axis.figure)
+        """
         self.parent.draw_halo(list(map(self.map, points)))
 
     def draw_filled_shape(self, start, steps, color):
