@@ -6,6 +6,6 @@
 > > Yes, ⊕ as the default, restructure RigCategory and annotate it
 
 - [x] RigCategory(SymmetricCategory): @ is the sum, otimes the product, additive() the class, multiplicative() a generated view
-- [WIP] @T-8b7f6b9f-2026-12-02 17:37 every declaration of RigCategory annotated with discopy.testable: rules for otimes and the distributor, laws of the product
+- [x] every declaration of RigCategory annotated with discopy.testable: rules for otimes and the distributor, laws of the product
 - [WIP] @T-8b7f6b9f-2026-12-02 17:37 finset: Function and Permutation as rig categories without Product and Map
 - [ ] ADR, changelog, ABC.lean, next-checks
