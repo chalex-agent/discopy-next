@@ -95,7 +95,9 @@ applied to a Python function is the abstraction.
 - The kappas that bind variables behind the stack (`Kappa.front`, a `head` of `None`) and the
   redexes of `cat` (`let`, `Application.contractible`) go, with the tests of them; `lambek`,
   `kleisli` and the notebooks that use `Abstraction` or a term as a box are updated, and
-  `Abstraction` stays a deprecated alias.
+  `Abstraction` keeps no alias, as toumix ruled on 2026-12-02: "let's move fast and break things,
+  it takes a single prompt for anyone to update with the new syntax so breaking changes are not a
+  big deal".
 - No method compiles a term of one level into another, e.g. no `to_frobenius`: a functor does.
 
 ## Status

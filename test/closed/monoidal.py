@@ -3,7 +3,7 @@ from discopy.closed.monoidal import *
 from discopy import closed, cat, monoidal
 from discopy.testable import Related
 from discopy.utils import dumps, loads
-from pytest import mark, raises, warns
+from pytest import mark, raises
 
 
 def loads_renamed(data: bytes):
@@ -546,10 +546,3 @@ def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
 
-
-def test_Abstraction_is_a_deprecated_alias_of_Lambda():
-    from discopy import closed
-    from discopy.lambek import abstract, categorial
-    for module in (closed.monoidal, closed.markov, abstract, categorial):
-        with warns(DeprecationWarning, match="use .*Lambda instead"):
-            assert module.Abstraction is module.Lambda

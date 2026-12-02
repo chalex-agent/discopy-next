@@ -1287,9 +1287,9 @@ class Application(TermBase):
 
 class Lambda(TermBase):
     """
-    The lambda abstraction of the variable of one side of a term, renamed
-    from ``Abstraction``, which stays a deprecated alias: it evaluates to
-    the currying of its body, a diagram whose codomain is an exponential.
+    The lambda abstraction of the variable of one side of a term: it
+    evaluates to the currying of its body, a diagram whose codomain is an
+    exponential.
 
     Parameters:
         var : The variable to bind, the last one of the body or the first
@@ -1634,8 +1634,7 @@ class AlphaEquation(cat.AlphaEquation, Equation):
 
 TermBase.equivalence_factory = AlphaEquation
 
-__getattr__ = deprecated_alias(
-    __name__, {"Ob": "Wire", "Abstraction": "Lambda"})
+__getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
 
 Bubble = Box.from_args

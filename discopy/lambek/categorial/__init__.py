@@ -76,7 +76,6 @@ from discopy.lambek import thue
 from discopy.utils import (
     BinaryBoxConstructor,
     AxiomError,
-    deprecated_alias,
     factory_key,
     factory_name,
     from_tree,
@@ -732,5 +731,3 @@ Ty.over_factory, Ty.under_factory = Over, Under
 
 
 Bubble = Box.from_args
-
-__getattr__ = deprecated_alias(__name__, {"Abstraction": "Lambda"})

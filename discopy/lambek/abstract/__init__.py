@@ -343,7 +343,7 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
-from discopy.utils import BinaryBoxConstructor, deprecated_alias
+from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial
@@ -763,5 +763,3 @@ from discopy.lambek.abstract import proofnet  # noqa: E402
 
 
 Bubble = Box.from_args
-
-__getattr__ = deprecated_alias(__name__, {"Abstraction": "Lambda"})

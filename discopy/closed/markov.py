@@ -95,8 +95,8 @@ from discopy.testable import Serialisable
 from discopy.cat import factory
 from discopy.drawing import Drawing
 from discopy.utils import (
-    BinaryBoxConstructor, AxiomError, assert_isinstance, deprecated_alias,
-    factory_key, factory_name, from_tree)
+    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_key,
+    factory_name, from_tree)
 
 
 class Wire(closed.symmetric.Wire):
@@ -1719,5 +1719,3 @@ class Equation(markov.Equation):
 
 
 Bubble = Box.from_args
-
-__getattr__ = deprecated_alias(__name__, {"Abstraction": "Lambda"})
