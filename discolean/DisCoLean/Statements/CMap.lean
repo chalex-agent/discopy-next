@@ -1,4 +1,4 @@
-import DisCoLean.Rewriting
+import DisCoLean.CMap
 
 /-!
 # What is proved of planar double-pushout rewriting
@@ -23,8 +23,8 @@ The definitions are restated by `rfl` and each theorem names one broken
 implementation it rules out. `Audit.lean` covers this file.
 -/
 
-namespace Statements.Rewriting
-open _root_.Rewriting Premonoidal
+namespace DisCoLean.Statements.CMap
+open _root_.DisCoLean.CMap DisCoLean.Monoidal
 
 variable {S : Signature}
 
@@ -33,7 +33,7 @@ variable {S : Signature}
 /-- `Match.substitute` is `above >> left @ target @ right >> below`. -/
 theorem substitute_def (m : Match S) (target : Diagram S) :
     m.substitute target
-      = m.above ++ target.layers.map (Runs.whisker m.left m.right) ++ m.below := rfl
+      = m.above ++ target.inside.map (Runs.whisker m.left m.right) ++ m.below := rfl
 
 /-- `CMap.complement` sweeps the kept vertices with the hole as the last. -/
 theorem complement_def (place : List Nat → List Nat → List Nat → Option Nat)
@@ -120,4 +120,4 @@ theorem runs_rename {τ τ' : Nat → S.Ob} (f : Nat → Nat) (hf : ∀ x, τ' (
     {X Y : List Nat} {ls : List (Layer S)} {vs : List (Vertex S)} (h : Runs τ X ls vs Y) :
     Runs τ' (X.map f) ls (vs.map (Vertex.rename f)) (Y.map f) := h.rename f hf
 
-end Statements.Rewriting
+end DisCoLean.Statements.CMap

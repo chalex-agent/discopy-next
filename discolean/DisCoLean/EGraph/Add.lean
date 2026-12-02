@@ -8,7 +8,7 @@ freezes into: the hash-cons holds the first node of each key, which is the
 node the e-graph finds by going through them all.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 theorem find?_least {α : Type} (p : α → Bool) :
     ∀ (l : List α) (first : Nat) (x : α), l[first]? = some x → p x = true →
@@ -199,4 +199,4 @@ theorem append_spec {b : Builder} (h : Inv b) (head : Nat) (det : Bool) (arity :
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

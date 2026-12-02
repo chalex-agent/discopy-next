@@ -1,4 +1,4 @@
-import DisCoLean.Premonoidal.Diagram
+import DisCoLean.Monoidal.Diagram
 
 /-!
 # The map of a diagram, as the named wires its layers meet
@@ -18,8 +18,8 @@ the domain and of the box outputs are distinct, this is the equality of maps
 kept by any renaming that keeps the types (`Runs.rename`).
 -/
 
-namespace Rewriting
-open Premonoidal
+namespace DisCoLean.CMap
+open DisCoLean.Monoidal
 
 variable {S : Signature}
 
@@ -146,6 +146,6 @@ end Runs
 meeting `vs`: the diagram has the map `(dom, vs, cod)`. -/
 def Diagram.Runs (τ : Nat → S.Ob) (d : Diagram S) (dom : List Nat) (vs : List (Vertex S))
     (cod : List Nat) : Prop :=
-  d.dom = dom.map τ ∧ Rewriting.Runs τ dom d.layers vs cod
+  d.dom = dom.map τ ∧ CMap.Runs τ dom d.inside vs cod
 
-end Rewriting
+end DisCoLean.CMap
