@@ -9,4 +9,4 @@
 - [x] cat unitality: draw the identity as a longer wire on the left and right sides
 - [x] drop the linear, dataflow and feedback.closed columns and their pictures
 - [x] remove the curry-as-trace drawing of closed and feedback.closed, so no picture shows Coeval
-- [ ] regenerate the SVGs, build the docs and check a screenshot
+- [x] regenerate the SVGs, build the docs and check a screenshot
