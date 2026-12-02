@@ -8,4 +8,4 @@
 - [x] RigCategory(SymmetricCategory): @ is the sum, otimes the product, additive() the class, multiplicative() a generated view
 - [x] every declaration of RigCategory annotated with discopy.testable: rules for otimes and the distributor, laws of the product
 - [x] finset: Function and Permutation as rig categories without Product and Map
-- [ ] ADR, changelog, ABC.lean, next-checks
+- [WIP] @T-8b7f6b9f-2026-12-02 17:48 ADR, changelog, ABC.lean, next-checks
