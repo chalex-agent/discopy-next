@@ -67,7 +67,7 @@ def test_TemperleyLieb_against_compact_hypergraphs():
     def to_compact(diagram):
         unfolded = Id(diagram.dom)
         for layer in diagram.inside:
-            unfolded >>= layer[0].to_cups_and_caps()\
+            unfolded >>= layer[0].to_generators()\
                 if isinstance(layer[0], TemperleyLieb)\
                 else Diagram((layer, ), layer.dom, layer.cod)
         return eval(repr(unfolded).replace("pivotal.", "compact."),

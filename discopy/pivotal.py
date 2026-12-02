@@ -73,8 +73,8 @@ from discopy.abc import (
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import factory
 from discopy.utils import (
-    AxiomError, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    AxiomError, assert_iscomposable, classproperty, deprecated_alias,
+    factory_key, factory_name, from_tree)
 
 
 class Wire(feedback.Wire, rigid.Wire):
@@ -243,60 +243,11 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     trace_superposing_right = PivotalCategory.trace_superposing_right\
         .modulo(open_traces)
 
-    def fuse_cups(self) -> Diagram:
-        """
-        Fuse each run of two or more layers of cups, caps and matchings
-        alone into one :class:`TemperleyLieb`, the identity when it is one,
-        and the layer itself when it is one cup or one cap. A run stops
-        where it would close a loop.
-
-        Example
-        -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x, y)
-        >>> diagram = x @ Cap(x.r, x) >> Cup(x, x.r) @ x >> f
-        >>> assert diagram.fuse_cups() == f
-        """
-        result, run, matching = self.id(self.dom), [], None
-
-        def flush():
-            if len(run) < 2:
-                return self.ar(tuple(run), run[0].dom, run[0].cod)\
-                    if run else self.id(result.cod)
-            if matching.is_identity:
-                return self.id(matching.dom)
-            single = matching.to_cups_and_caps()
-            return single if len(single) == 1 else matching
-
-        for layer in self.inside:
-            this = TemperleyLieb.from_layer(layer)
-            if this is not None and run:
-                composite = matching.compose(this)
-                if composite is not None:
-                    run, matching = run + [layer], composite
-                    continue
-            result = result >> flush()
-            run, matching = ([layer], this) if this is not None else ([], None)
-            if this is None:
-                result = result >> self.ar((layer, ), layer.dom, layer.cod)
-        return result >> flush()
-
-    def foliation(self):
-        """
-        Fuse runs of cups and caps, see :meth:`fuse_cups`, then merge layers.
-        A category whose layers have other plumbing, e.g. a compact one,
-        merges its layers alone.
-
-        >>> x = Ty('x')
-        >>> assert (x @ Cap(x.r, x) >> Cup(x, x.r) @ x).foliation() == Id(x)
-        """
-        fused = self.fuse_cups() if TemperleyLieb in getattr(
-            self.layer_factory, "plumbing", ()) else self
-        return super(Diagram, fused).foliation()
-
     sum_factory: ClassVar[type["Sum"]]
     box_factory: ClassVar[type["Box"]]
     functor_factory: ClassVar[type["Functor"]]
+    plumbing_factory = classproperty(
+        lambda cls: cls.temperley_lieb_factory)
     cup_factory: ClassVar[type["Cup"]]
     cap_factory: ClassVar[type["Cap"]]
     ob = Ty
@@ -468,7 +419,8 @@ class TemperleyLieb(Box):
     >>> assert cups.foliation() == TemperleyLieb(
     ...     x @ x.r @ y, y @ x @ x.r, [(0, 1), (2, 3), (4, 5)])
 
-    A matching draws as its cups and caps, see :meth:`to_cups_and_caps`.
+    A matching draws as its cups and caps, see :meth:`to_generators`, into
+    which :meth:`~discopy.monoidal.Diagram.foliation` fuses runs of them.
 
     >>> cups.foliation().draw(
     ...     doctest='docs/_static/pivotal/temperley-lieb.svg', figsize=(3, 2))
@@ -631,7 +583,7 @@ class TemperleyLieb(Box):
             return self.ar((*self.inside, *other.inside), self.dom, other.cod)
         return self.id(self.dom) if result.is_identity else result
 
-    def to_cups_and_caps(self) -> Diagram:
+    def to_generators(self) -> Diagram:
         """
         The matching as cups below caps: the strands of the domain are
         removed innermost first by cups, then those of the codomain are
@@ -639,7 +591,7 @@ class TemperleyLieb(Box):
 
         >>> x = Ty('x')
         >>> matching = TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
-        >>> assert matching.to_cups_and_caps() == x @ Cup(x.r, x)
+        >>> assert matching.to_generators() == x @ Cup(x.r, x)
         """
         def innermost(points, matched):
             removed = []
@@ -668,8 +620,8 @@ class TemperleyLieb(Box):
         return result
 
     def to_drawing(self):
-        """ Draw as the cups and caps of :meth:`to_cups_and_caps`. """
-        return self.to_cups_and_caps().to_drawing()
+        """ Draw as the cups and caps of :meth:`to_generators`. """
+        return self.to_generators().to_drawing()
 
     def to_tree(self) -> dict:
         """
@@ -769,18 +721,9 @@ class Functor(rigid.Functor, planar.Functor):
 
     def __call__(self, other):
         if isinstance(other, TemperleyLieb):
-            result = self(other.to_cups_and_caps())
-            if not isinstance(result, Diagram):
-                return result
-            n = len(result.dom)
-            matching = self.cod.ar.temperley_lieb_factory(
-                result.dom, result.dom, [(i, n + i) for i in range(n)])
-            for layer in result.inside:
-                this = TemperleyLieb.from_layer(layer)
-                matching = None if this is None or matching is None\
-                    else matching.compose(this)
-            return result.fuse_cups() if matching is None\
-                or matching.is_identity else matching
+            result = self(other.to_generators())
+            return result.fuse_plumbing(least=1)\
+                if isinstance(result, cat.Arrow) else result
         return super().__call__(other)
 
 
