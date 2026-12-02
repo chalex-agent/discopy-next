@@ -201,12 +201,20 @@ class Function(
 
     @classmethod
     def additive(cls) -> type[Function]:
-        """ The class itself, whose tensor is the disjoint union. """
+        """
+        The class itself, whose tensor is the disjoint union.
+
+        >>> assert Function.additive() is Function
+        """
         return cls
 
     @classmethod
     def multiplicative(cls) -> type[Product]:
-        """ The view :class:`Product`, whose tensor is the product. """
+        """
+        The view :class:`Product`, whose tensor is the product.
+
+        >>> assert Function.multiplicative() is Product
+        """
         return Product
 
     @classmethod
@@ -231,6 +239,11 @@ class Function(
         Generate functions between the given sizes, or sizes up to
         ``max_size``, rejecting a non-empty codomain with an empty domain,
         between which there is none.
+
+        >>> from hypothesis import find
+        >>> f = find(Function.strategy(dom=2, cod=3),
+        ...          lambda f: len(set(f)) > 1)
+        >>> assert (f.dom, f.cod) == (Nat(2), Nat(3))
         """
         from hypothesis import reject, strategies as st
         sizes = Nat.strategy(max_size=max_size)
@@ -352,6 +365,9 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         """
         The permutation of blocks of :class:`Function`, as an action: the
         inverse of its list, since a permutation reads its list forwards.
+
+        >>> assert Permutation.permutation([1, 0], [1, 2]) == (2, 0, 1)
+        >>> assert Function.permutation([1, 0], [1, 2]).inside == [1, 2, 0]
         """
         return cls(Function.permutation(xs, doms).inside).dagger()
 
@@ -360,6 +376,8 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         """
         The left distributor of :class:`Function`, as an action: the
         inverse of its list, since a permutation reads its list forwards.
+
+        >>> assert Permutation.distributor(2, 1, 1) == (0, 2, 1, 3)
         """
         return cls(Function.distributor(x, y, z).inside).dagger()
 
@@ -382,8 +400,13 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, max_size=3):
-        """ Generate permutations of a given size, or a size up to
-        ``max_size``. """
+        """
+        Generate permutations of a given size, or a size up to ``max_size``.
+
+        >>> from hypothesis import find
+        >>> p = find(Permutation.strategy(dom=3), lambda p: p[0] == 2)
+        >>> assert p[0] == 2 and sorted(p) == [0, 1, 2]
+        """
         from hypothesis import reject, strategies as st
 
         @st.composite
