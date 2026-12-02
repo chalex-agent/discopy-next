@@ -51,7 +51,7 @@ unlink.
 >>> assert H.is_valid() and H.dim == 4
 >>> e = Representation[H].anyon(0, -1)
 >>> m = Representation[H].anyon(1, 1)
->>> V = e | m
+>>> V = Representation[H].direct_sum([e, m])
 >>> x = ribbon.Ty('x')
 >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[H])
 >>> braid = ribbon.Braid(x, x)
@@ -718,7 +718,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
-    >>> V = e | m
+    >>> V = Representation[D].direct_sum([e, m])
     >>> assert V.algebra == D
     >>> assert V == Dim(2)
     >>> ty = V.action.cod
@@ -960,37 +960,19 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         return cls(Dim(n), Box[complex](
             'ρ', H.ty @ Dim(n), Dim(n), array.reshape(-1).tolist()))
 
-    def oplus(self, *others: Representation) -> Representation:
+    @classmethod
+    def direct_sum(cls, reps):
         """
-        The direct sum of modules over one algebra, acting block-diagonally,
-        also written ``|``: the sum of a rig category, beside the product
-        :meth:`tensor`.
+        The direct sum of modules over one algebra, acting block-diagonally.
 
         >>> from discopy.group import Cyclic
         >>> D = Double(GroupAlgebra(Cyclic[2]))
         >>> e = Representation[D].anyon(0, -1)
         >>> m = Representation[D].anyon(1, 1)
-        >>> V = e | m
-        >>> assert V.is_module() and V == Dim(2) and V == e.oplus(m)
-
-        A plain dimension is the trivial module, as it is for :meth:`tensor`,
-        and a module over another algebra is refused.
-
-        >>> assert (e | Dim(1)).is_module() and e | Dim(1) == Dim(2)
-        >>> e | Representation[GroupAlgebra(Cyclic[2])]()
-        Traceback (most recent call last):
-        ...
-        ValueError: expected a module over ...
+        >>> V = Representation[D].direct_sum([e, m])
+        >>> assert V.is_module() and V == Dim(2)
         """
-        cls, H = type(self), type(self).algebra
-        for other in others:
-            assert_isinstance(other, monoidal.Ty)
-            if isinstance(other, Representation)\
-                    and type(other).algebra is not H:
-                raise ValueError(f"expected a module over {H}, "
-                                 f"got one over {type(other).algebra}")
-        reps = [rep if isinstance(rep, Representation)
-                else cls(Dim(*rep.inside)) for rep in (self, *others)]
+        H = cls.algebra
         dims = [product(rep.inside) for rep in reps]
         d = sum(dims)
         array = np.zeros(H.ty.inside + (d, d), dtype=complex)
@@ -1004,8 +986,6 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         action = Box[complex](
             'ρ', H.ty @ Dim(d), Dim(d), array.reshape(-1).tolist())
         return cls(Dim(d), action)
-
-    __or__ = oplus
 
 
 @factory
@@ -1053,7 +1033,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
-    >>> V = e | m
+    >>> V = Representation[D].direct_sum([e, m])
     >>> action = (V @ V).action
     >>> braid = Intertwiner[D].braid(V, V)
     >>> assert (braid >> braid).dom == V @ V
@@ -1366,9 +1346,9 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
 
         >>> from discopy.group import Cyclic
         >>> D = Double(GroupAlgebra(Cyclic[2]))
-        >>> V = Representation[D].oplus(
-        ...     *(Representation[D].anyon(f, c) for f in (0, 1)
-        ...       for c in (1, -1)))
+        >>> V = Representation[D].direct_sum(
+        ...     [Representation[D].anyon(f, c) for f in (0, 1)
+        ...      for c in (1, -1)])
         >>> Q = Intertwiner[D].chart(V @ V, V)
         >>> assert Q.dom == Dim(16, 4, 4) and Q.cod == Dim(4)
 
@@ -1437,7 +1417,7 @@ class Functor(ribbon.Functor):
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
-    >>> V = e | m
+    >>> V = Representation[D].direct_sum([e, m])
     >>> x = ribbon.Ty('x')
     >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     >>> network = F(ribbon.Braid(x, x).trace(left=True))

@@ -427,22 +427,6 @@ class Tensor(Matrix):
             array = np.conj(np.moveaxis(self.array, source, target))
         return type(self)(array, self.dom[::-1], self.cod[::-1])
 
-    def oplus(self, *others: Tensor) -> Tensor:
-        """
-        Raise ``TypeError``: a sum of dimensions is not a dimension, so a
-        tensor has no direct sum, which is that of :class:`Matrix` on the
-        flattened arrays.
-
-        >>> Tensor.id(Dim(2)) | Tensor.id(Dim(2))
-        Traceback (most recent call last):
-            ...
-        TypeError: tensor.Tensor[int] has no oplus: a sum of dims is not a dim.
-        """
-        raise TypeError(messages.NO_OPLUS.format(
-            factory_name(type(self)), "a sum of dims is not a dim."))
-
-    __or__ = oplus
-
     @classmethod
     def zero(cls, dom: Dim, cod: Dim) -> Tensor:
         """

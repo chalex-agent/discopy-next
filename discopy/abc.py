@@ -438,10 +438,10 @@ class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
 
     Example
     -------
-    >>> from discopy.matrix import Matrix
-    >>> f, g = Matrix([0, 1, 1, 0], 2, 2), Matrix([1, 0, 0, 1], 2, 2)
-    >>> assert f + g == g + f == Matrix([1, 1, 1, 1], 2, 2)
-    >>> assert sum([f, g]) == f + g and f + Matrix.zero(2, 2) == f
+    >>> from discopy.scalar import Natural
+    >>> f, g = Natural(2), Natural(3)
+    >>> assert f + g == g + f == Natural(5)
+    >>> assert sum([f, g]) == f + g and f + Natural.zero() == f
     """
     @abstractmethod
     def __add__(self, other: C1) -> C1:

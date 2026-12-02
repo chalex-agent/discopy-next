@@ -121,7 +121,7 @@ from discopy.group import Cyclic
 H = hopf.Double(hopf.GroupAlgebra(Cyclic[2]))
 assert H.is_valid() and H.dim == 4
 x, Rep = ribbon.Ty('x'), hopf.Representation[H]
-V = Rep.anyon(0, -1) | Rep.anyon(1, 1)
+V = Rep.direct_sum([Rep.anyon(0, -1), Rep.anyon(1, 1)])
 F = hopf.Functor({x: V}, {}, cod=hopf.Intertwiner[H])
 value = lambda link: complex(F(link).eval(dtype=complex))
 circle = ribbon.Cap(x, x.r) >> ribbon.Cup(x, x.r)

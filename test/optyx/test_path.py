@@ -123,12 +123,6 @@ def test_zero_is_the_empty_sum():
     assert zero + selected_phase(2j) == Sum((selected_phase(2j), ), 1, 1)
 
 
-def test_oplus_is_the_tensor_of_path_matrices():
-    """Its zero is a formal sum, so the blocks of ``|`` are its own."""
-    f, g = beam_splitter(), selected_phase(2j)
-    assert f | g == f @ g
-
-
 def test_a_sum_is_neither_a_unitary_nor_hashable():
     a, b = selected_phase(2j), selected_phase(5j)
     with pytest.raises(NotImplementedError, match="one unitary"):
