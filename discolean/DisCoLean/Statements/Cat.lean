@@ -1,4 +1,4 @@
-import DisCoLean.Terms
+import DisCoLean.Cat
 
 /-!
 # What is proved of the terms of `discopy.cat` and `discopy.monoidal`
@@ -12,8 +12,8 @@ one broken implementation it rules out. `Audit.lean` covers this file. The
 model is not linked to the Python by a test: it mirrors `discopy/cat.py`.
 -/
 
-namespace Statements.Terms
-open _root_.Terms.Cat
+namespace DisCoLean.Statements.Cat
+open _root_.DisCoLean.Cat.Term
 
 variable {S : Signature} {a b c : S.Ob}
 
@@ -79,7 +79,7 @@ theorem normal_iff (e : Open S a b) : e.Normal ↔ ∃ p : Path S a b, e = p.spi
 boxes of the right boundary, factors through the path of the term, and so
 beta reduction is sound under every functor.
 Rules out: an evaluation that composes a `let` body then its expression. -/
-theorem eval_factors (C : _root_.Premonoidal.Category) (ob : S.Ob → C.Ob)
+theorem eval_factors (C : _root_.DisCoLean.Cat.Category) (ob : S.Ob → C.Ob)
     (ar : S.Box → C.Hom) (hdom : ∀ f, C.dom (ar f) = ob (S.dom f))
     (hcod : ∀ f, C.cod (ar f) = ob (S.cod f)) (e : Open S a b) (t : Closed S a b) :
     e.eval C ob ar = e.toPath.eval C ob ar ∧ t.eval C ob ar = t.toPath.eval C ob ar
@@ -87,48 +87,4 @@ theorem eval_factors (C : _root_.Premonoidal.Category) (ob : S.Ob → C.Ob)
   ⟨e.eval_eq C ob ar hdom hcod, t.eval_eq C ob ar hdom hcod,
     e.eval_normalForm C ob ar hdom hcod⟩
 
-end Statements.Terms
-
-namespace Statements.Terms.Monoidal
-open _root_.Terms.Monoidal _root_.Premonoidal
-
-variable {S : _root_.Terms.Monoidal.Signature} [DecidableEq S.Ob]
-
-/-! ## Definitions: planar linear terms -/
-
-/-- A variable is an identity, a call evaluates its arguments, the last one
-first, then its box, and `let x = e in body` evaluates `e` where `x` stands,
-between the wires of `Γ₁` and `Γ₂`, then the body. -/
-theorem eval_def (x : S.Ob) (f : S.Box) (args : Args S Γ (S.dom f))
-    (e : Open S Δ a) (body : Open S (Γ₁ ++ [a] ++ Γ₂) b)
-    (e' : Open S Γ a) (rest : Args S Γ' Δ) :
-    (Open.var x).eval = Diagram.id [x]
-    ∧ (Open.call f args).eval = args.eval.comp (Diagram.box (S := S.diagrams) f)
-    ∧ (Open.letIn (Γ₁ := Γ₁) (Γ₂ := Γ₂) e body).eval
-      = (Diagram.whiskerLeft Γ₁ (e.eval.whiskerRight Γ₂)).comp body.eval
-    ∧ (Args.nil : Args S [] []).eval = Diagram.id []
-    ∧ (Args.cons e' rest).eval
-      = (Diagram.whiskerLeft Γ rest.eval).comp (e'.eval.whiskerRight Δ) :=
-  ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-! ## Theorems -/
-
-/-- A term `Γ ⊢ e : b` evaluates to a diagram from `Γ` to `b`.
-Rules out: a `let` that puts the context of its expression right of the
-context of its body. -/
-theorem boundary (e : Open S Γ b) : e.eval.dom = Γ ∧ e.eval.cod = [b] := e.boundary
-
-/-- `eta`, for a constant: a box applied to a variable for each of its inputs
-evaluates to the box.
-Rules out: arguments evaluated with their contexts in the reverse order. -/
-theorem eta (f : S.Box) :
-    (Open.call f (vars (S := S) (S.dom f))).eval = Diagram.box (S := S.diagrams) f :=
-  eval_call_vars f
-
-/-- `reading`: a diagram with one output reads as a term that evaluates back
-to it, box for box.
-Rules out: a reading that binds the outputs of a box at the wrong offset. -/
-theorem reading (d : Diagram S.diagrams) (h : d.cod = [b]) : (toTerm d h).eval = d :=
-  eval_toTerm d h
-
-end Statements.Terms.Monoidal
+end DisCoLean.Statements.Cat
