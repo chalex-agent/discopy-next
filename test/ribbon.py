@@ -232,3 +232,11 @@ def test_Tangle_against_the_toric_code():
         assert np.allclose(ev(diagram), ev(tangle.generators))
         assert np.allclose(ev(diagram), ev(diagram.foliation()))
     assert shrunk
+
+
+def test_ribbon_layer_reads_braid_words_as_plumbing():
+    x, y = Ty('x'), Ty('y')
+    word = BraidWord(x @ y, [1])
+    assert Layer.is_plumbing_box(word)
+    assert (word >> Twist(y) @ x).foliation()\
+        == Tangle(Braid(x, y) >> Twist(y) @ x)

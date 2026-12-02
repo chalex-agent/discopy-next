@@ -18,7 +18,6 @@ Summary
     Box
     Cup
     Cap
-    BraidWord
     Braid
     BraidWord
     Twist
@@ -755,7 +754,7 @@ Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail
 Diagram.tangle_factory = Tangle
 Diagram.plumbing_factory = classproperty(lambda cls: cls.tangle_factory)
-Layer.plumbing = (Ty, Tangle)
+Layer.plumbing = (Ty, Tangle, BraidWord)
 
 Id = Diagram.id
 
