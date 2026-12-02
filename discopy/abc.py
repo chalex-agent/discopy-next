@@ -2206,6 +2206,10 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
 
         Parameters:
             dom : The object on which to take the inverse twist.
+
+        >>> from discopy.ribbon import Ty, Diagram
+        >>> x = Ty('x')
+        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
         """
         return cls.twist(dom).dagger()
 
@@ -2258,6 +2262,9 @@ class SymmetricCategory[
 
         Parameters:
             dom : The object on which to take the twist.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.twist(Ty('x')) == Diagram.id(Ty('x'))
         """
         return cls.id(dom)
 
@@ -2268,6 +2275,9 @@ class SymmetricCategory[
 
         Parameters:
             dom : The object on which to take the inverse twist.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.twist_inverse(Ty('x')) == Diagram.id(Ty('x'))
         """
         return cls.id(dom)
 

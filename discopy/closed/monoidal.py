@@ -704,10 +704,7 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
-    A :class:`CMap` has no terms, so a term is evaluated into it. The
-    hypergraph of a term is that of its diagram:
-
-    >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
+    A :class:`CMap` has no terms, so a term is evaluated into it.
 
     A :class:`Drawing` has neither, but a term is drawn as the box it is,
     labelled with its name, inside a diagram as well as on its own: only
@@ -932,6 +929,10 @@ class TermBase(Diagram.Box, AlphaEquivalence):
         """
         The hypergraph of a term is that of its evaluation, whereas inside a
         diagram a term is kept as one box, as it is drawn.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, x = (Y << X)("f"), X("x")
+        >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
         """
         return self.eval().to_hypergraph()
 
