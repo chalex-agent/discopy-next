@@ -8,7 +8,7 @@
 
 Terms and diagrams as separate hierarchies at every level: no term is a `Box`, `eval` (a functor sending each constant to a diagram) is the only bridge.
 
-- [WIP] @T-e616f057-2026-12-02 09:28 `closed.monoidal.TermBase` and `closed.markov.TermBase` stop subclassing `Box`; a term keeps its context type and its `cod`, `>>` and `<<` on terms are no longer diagram composition
+- [x] `closed.monoidal.TermBase` and `closed.markov.TermBase` stop subclassing `Box`; a term keeps its context type and its `cod`, `>>` and `<<` on terms are no longer diagram composition
 - [ ] `Functor` on terms: a functor whose `ar_map` sends a constant to a diagram evaluates a term, at every level, `cat` up; a term-to-term branch only where the codomain declares a term factory
 - [ ] Rename `Abstraction` to `Lambda`, with a deprecated alias: a `Lambda` over `X` evaluates to a diagram of empty domain and codomain `X >> Y`, a `Kappa` over `X` to one of domain `X` and codomain `Y`
 - [x] Decide the spelling of each at the closed levels: `A(lambda x: e)` is a `Lambda` there, so the `Kappa` a level below prints needs its own, e.g. `A.kappa(lambda x: e)`
