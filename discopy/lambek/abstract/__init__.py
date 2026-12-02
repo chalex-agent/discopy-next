@@ -19,7 +19,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Copy
     Discard
@@ -398,7 +397,6 @@ class Diagram(closed.markov.Diagram):
     swap_factory: ClassVar[type["Swap"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     discard_factory: ClassVar[type["Discard"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
@@ -477,10 +475,6 @@ class Box(closed.markov.Box, Diagram):
 
 class Eval(closed.markov.Eval, Box):
     "The evaluation of an exponential type."
-
-
-class Coeval(closed.markov.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
 
 
 class Curry(closed.markov.Curry, Box):
@@ -729,7 +723,6 @@ Diagram.permutation_factory = Permutation
 Diagram.swap_factory = Swap
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.discard_factory = Discard
 Diagram.sum_factory = Sum
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)

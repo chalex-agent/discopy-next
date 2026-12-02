@@ -8,7 +8,7 @@ relate the spiders of one root. So `merge` and `rebuild` on the builder are
 `merge` and `rebuild` on the e-graph it freezes into.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 namespace Builder
 
@@ -217,4 +217,4 @@ theorem rebuild_spec {b : Builder} (h : Inv b) :
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

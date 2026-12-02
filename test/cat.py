@@ -689,6 +689,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
+    "braided.BraidWord": "c(x @ y @ x, [1, -2])",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
@@ -718,9 +719,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
     "linear.monoidal.Exchange": "c(x, y, True)",
     "linear.monoidal.Laxator": "c(x, y)",
-    "closed.monoidal.{Eval,Coeval}": "c(x << y)",
-    "closed.symmetric.{Eval,Coeval} closed.markov.{Eval,Coeval}": "c(x << y)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.{Eval,Coeval}":
+    "closed.monoidal.Eval": "c(x << y)",
+    "closed.symmetric.Eval closed.markov.Eval": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.Eval":
     "c(x << y, time_step=1)",
     "closed.{monoidal,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
@@ -853,8 +854,8 @@ def globs(patterns: str) -> list[str]:
 PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
 BROKEN = {
     "rebuild": {
-        "{monoidal,symmetric,feedback,feedback.*,linear.*,markov,comarkov,"
-        "rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
+        "{monoidal,braided,symmetric,feedback,feedback.*,linear.*,markov,"
+        "comarkov,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
         "*.Cospan": "it keeps left and right as legs",
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed.markov,feedback.closed.markov}.{Pack,Unpack}":
@@ -866,6 +867,7 @@ BROKEN = {
         "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",
+        "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"

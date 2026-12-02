@@ -17,6 +17,7 @@ Summary
     Box
     Cup
     Cap
+    BraidWord
     Braid
     Twist
     Feedback
@@ -230,6 +231,25 @@ class Cap(pivotal.Cap, Box):
         left (Ty) : The atomic type.
         right (Ty) : Its adjoint.
     """
+
+
+class BraidWord(traced.BraidWord, Box):
+    """
+    A braid word in a ribbon diagram, rotated by a half turn as its braids
+    are: crossing ``i`` of ``n`` wires goes to crossing ``n - i``, over
+    stays over, and the word is read backwards.
+
+    >>> x, y, z = map(Ty, "xyz")
+    >>> braid = BraidWord(x @ y @ z, [1, -2])
+    >>> assert braid.r.to_generators() == braid.to_generators().r
+    """
+    def rotate(self, left=False):
+        n, dom = len(self.dom), self.cod.l if left else self.cod.r
+        return type(self)(dom, [
+            n - i if i > 0 else -n - i for i in self.word[::-1]])
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
 
 
 class Braid(traced.Braid, Box):
@@ -455,6 +475,7 @@ class DualRail(balanced.DualRail, Functor):
 Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.braid_factory, Diagram.functor_factory = Braid, Functor
+Diagram.braid_word_factory = BraidWord
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum

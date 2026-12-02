@@ -8,7 +8,7 @@ which is what the union-find computes, as `partition_least` says of this one
 and the differential test of the two.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 /-- Relate two spiders: the greater of their classes becomes the lesser. -/
 def relate (classes : List Nat) (i j : Nat) : List Nat :=
@@ -181,4 +181,4 @@ theorem partition_least (n : Nat) (pairs : List (Nat × Nat))
   refine ⟨holds.1, fun i hi => ⟨_, holds.2 i hi, canonical.related i, fun j r => ?_⟩⟩
   exact canonical.equal i j r ▸ canonical.below j
 
-end EGraph
+end DisCoLean.EGraph

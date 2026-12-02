@@ -77,6 +77,7 @@ NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
 NOT_A_SWAP = "Expected the swap [1, 0], got {}."
+NOT_A_CROSSING = "Expected a crossing of {} wires, got {}."
 WRONG_FUNCTION = "Expected a function of length {}, got {}."
 NOT_A_FUNCTION = "Expected a function to range({}), got {}."
 ZERO_DISTANCE_CONTROLLED = "Zero-distance controlled gates are ill-defined."
@@ -227,6 +228,7 @@ MISSING_BOXES_AND_OFFSETS = (
 OVERLAPPING_BOXES = (
     "{} at offset {} overlaps the box on its left, which ends at {}.")
 CURRY_HAS_NO_DAGGER = "A curry has no dagger."
+EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 STRUCTURAL_HAS_NO_DAGGER = (

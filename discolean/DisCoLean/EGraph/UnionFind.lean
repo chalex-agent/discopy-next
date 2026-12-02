@@ -7,7 +7,7 @@ the path there. The loop of the Python runs on fuel here, the size of the
 array, which is enough when the array is a forest.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 /-- The parent of a spider, itself when it is not there. -/
 def parent (label : Array Nat) (i : Nat) : Nat := label.getD i i
@@ -350,4 +350,4 @@ theorem extend {label : Array Nat} {rank : Nat → Nat} (h : Forest label rank) 
 
 end Forest
 
-end EGraph
+end DisCoLean.EGraph

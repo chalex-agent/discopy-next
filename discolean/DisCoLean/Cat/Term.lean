@@ -1,4 +1,4 @@
-import DisCoLean.Premonoidal.Basic
+import DisCoLean.Cat.Category
 
 /-!
 # The terms of `discopy.cat`
@@ -20,7 +20,7 @@ and `toPath` is what `TermBase.eval()` computes with no functor.
 The model mirrors `discopy/cat.py` as of `b66485d`.
 -/
 
-namespace Terms.Cat
+namespace DisCoLean.Cat.Term
 
 /-- A signature of a category, i.e. a graph: generating objects, boxes, and
 for each box a domain and a codomain. -/
@@ -251,7 +251,7 @@ theorem Open.normalForm_kappa (e : Open S a b) :
 section Eval
 
 universe u v
-variable (C : Premonoidal.Category.{u, v}) (ob : S.Ob → C.Ob) (ar : S.Box → C.Hom)
+variable (C : Cat.Category.{u, v}) (ob : S.Ob → C.Ob) (ar : S.Box → C.Hom)
 
 /-- A path goes to the composite of the images of its boxes. -/
 def Path.eval : {a b : S.Ob} → Path S a b → C.Hom
@@ -342,4 +342,4 @@ theorem Open.eval_normalForm (e : Open S a b) :
 
 end Eval
 
-end Terms.Cat
+end DisCoLean.Cat.Term
