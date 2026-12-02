@@ -85,7 +85,9 @@ copy >> (f | g) >> merge". The plan is
   the integers and complex numbers are `Ring`s, and floats are one up to rounding, which the laws
   avoid by drawing small integers. A field is not a class of `abc`, so no
   scalar is one until it is.
-- Polynomial and analytic functors live in `discopy.polynomial`, which imports `monoidal` and
+- Polynomial and analytic functors are a later phase, kept out of the pull request that brings
+  in `RigCategory` (daydream6728, 2026-12-02) and written then to the theory rather than to the
+  shape of #740. They will live in `discopy.polynomial`, which imports `monoidal` and
   `group` and never `neural`. A polynomial has natural-number exponents, as in
   Joyal's species, not Spivak's exponentials. An analytic functor is a polynomial with a
   subgroup of the symmetric group on each exponent. Of the products of species, the sum is

@@ -43,7 +43,6 @@ from discopy import (
     hopf,
     group,
     scalar,
-    polynomial,
     quantum,
     lambek,
     peirce,
