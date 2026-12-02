@@ -91,7 +91,7 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, hypergraph, messages
+from discopy import cat, monoidal, cmap, messages
 from discopy.abc import (
     ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
     MonoidalCategory)
@@ -704,9 +704,8 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
-    A :class:`CMap` has no terms, so a term is evaluated into it. Nor has a
-    :class:`~discopy.hypergraph.Hypergraph`, nor even :meth:`Diagram.ev`, so a
-    term is sent there as the image of its diagram:
+    A :class:`CMap` has no terms, so a term is evaluated into it. The
+    hypergraph of a term is that of its diagram:
 
     >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
 
@@ -728,9 +727,6 @@ class Functor(monoidal.Functor):
 
     def __call__(self, other):
         if isinstance(other, TermBase) and self.cod is not Drawing:
-            if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
-                    and not isinstance(other, Constant):
-                return self(other.eval())
             if issubclass(get_origin(self.cod.ob), Ty) and issubclass(
                     self.cod.ob.Constant, get_origin(self.cod)):
                 return self.map_term(other)
@@ -931,6 +927,13 @@ class TermBase(Diagram.Box, AlphaEquivalence):
         inside a diagram a term is drawn as one box, see :class:`Functor`.
         """
         return self.eval().draw(**kwargs)
+
+    def to_hypergraph(self):
+        """
+        The hypergraph of a term is that of its evaluation, whereas inside a
+        diagram a term is kept as one box, as it is drawn.
+        """
+        return self.eval().to_hypergraph()
 
     def to_closed(self):
         """

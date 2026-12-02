@@ -22,7 +22,7 @@ from itertools import accumulate
 from typing import Self
 
 from discopy import messages
-from discopy.abc import BalancedCategory, ComarkovCategory, TracedCategory
+from discopy.abc import ComarkovCategory, TracedCategory
 from discopy.testable import values
 from discopy.utils import assert_isinstance
 from discopy.python import finset, function
@@ -30,7 +30,7 @@ from discopy.python.function import Ty
 
 
 class Function(
-        function.Function, ComarkovCategory, BalancedCategory, TracedCategory):
+        function.Function, ComarkovCategory, TracedCategory):
     """
     Python functions with disjoint union as tensor: a comarkov category,
     whose merge is the codiagonal and whose noise is the empty function.

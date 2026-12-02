@@ -311,10 +311,10 @@ class Network(markov.Diagram, comarkov.Diagram):
         if rounds is not None:
             return self.unroll(rounds).to_function(tensor)
         self.assert_isfeedforward()
-        return Network.Functor(
-            ob_map=lambda leg: (tensor, ),
+        return Network.Functor.below(python.Function)(
+            ob_map=lambda leg: python.Ty(tensor),
             ar_map=lambda box: box.assert_hasmodule().forward,
-            cod=python.Function)(self)
+            dom=Network, cod=python.Function)(self)
 
     def unroll(self, rounds: int) -> Network:
         """
@@ -417,8 +417,8 @@ class Network(markov.Diagram, comarkov.Diagram):
                                 pullback @ cod.negative, dom.negative),
                 pullback)
 
-        return Network.Functor(
-            ob_map=lambda _: leg, ar_map=reverse, cod=Lens)(self)
+        return Network.Functor.below(Lens)(
+            ob_map=lambda _: leg, ar_map=reverse, dom=Network, cod=Lens)(self)
 
 
 @Network.extend

@@ -32,9 +32,16 @@ e.g. `to_ribbon`.
 
 A functor sends a box concluding a rule of its domain to that rule of its codomain, and raises a
 `TypeError` when its codomain does not declare the level of the rule, as a functor into a
-category without the structure of its domain should, unless its `ar_map` maps the box, i.e. is
-a dictionary that names it or a callable, which maps every box: then the image is given, e.g. a
-swap sent to a given permutation matrix.
+category without the structure of its domain should, with no exception for an `ar_map` that
+names the box. A construction into a category of a lower level, e.g. drawing a closed diagram,
+its hypergraph or its map, or compiling a network to Python functions, is a plain functor of
+that level: it uses `Functor.below(cod)`, the functor of the highest level, along the method
+resolution order, whose rules `cod` has, whose `ar_map` maps the other generators as boxes,
+e.g. an evaluation drawn as a box. A map over a Markov or comarkov category is one, as a map over a
+hypergraph category is one: it keeps their copies and merges as boxes. A symmetric category is
+a balanced one whose twist is the identity, as a symmetric diagram already was a balanced
+diagram, so that a symmetric codomain, e.g. Python functions or lenses, has every level a
+symmetric functor preserves.
 
 A user category, `@factory class Recipe(symmetric.Diagram)`, that declares no `ob` is a level
 of its own with a type of its own, so its boxes take `Recipe.ob`, not `symmetric.Ty`; one
@@ -59,7 +66,12 @@ diagrams, and that box raises on its boundary of another level. Its kappa terms 
   holds types or wires of two levels, e.g. a tensor diagram of 0.6 with a rigid cup in it. A
   pickle that names the types of its level loads as it did.
 - A functor sending a swap, a cup or another structural box to a category without that
-  structure raises, unless its `ar_map` names that very box.
+  structure raises, whatever its `ar_map`.
+- `abc.SymmetricCategory` subclasses `abc.BalancedCategory`, with the identity as its twist,
+  so every symmetric category has `twist` and is checked against the laws of balanced ones, and
+  `abc.HypergraphCategory` is a `ClosedMarkovCategory`, as a compact Markov category is.
+- The hypergraph of a closed lambda term is that of its evaluation, as its drawing is; inside a
+  diagram the term is one box of the hypergraph, as it is one box of the drawing.
 - `x(lambda a: a)` raises for `x` of a closed level above biclosed: write the term on
   `closed.monoidal` types and apply a functor. Lambda terms at every closed level would be
   built per level as the generators are, which is left for later.

@@ -1703,6 +1703,33 @@ which JSON cannot hold.
                     factory_name(category)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
+    @classmethod
+    def below(cls, cod: type) -> type[Functor]:
+        """
+        The functor of the highest level, along the method resolution order,
+        whose domain has no rule that ``cod`` lacks: the plain functor that a
+        construction into a category of a lower level uses, e.g. a drawing,
+        a hypergraph or a map, whose ``ar_map`` maps the other generators as
+        boxes, e.g. an evaluation drawn as a box.
+
+        Parameters:
+            cod : The category to map into.
+
+        Example
+        -------
+        >>> from discopy import monoidal
+        >>> from discopy.closed import monoidal as closed
+        >>> from discopy.drawing import Drawing
+        >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
+        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        """
+        return next(functor for functor in cls.__mro__
+                    if issubclass(functor, Functor) and all(
+                        issubclass(cod, getattr(functor.dom, name).level)
+                        for klass in getattr(functor.dom, "__mro__", ())
+                        for name, rule in vars(klass).items()
+                        if isinstance(rule, Rule)))
+
     def __call__(self, other):
         if isinstance(other, Ob) and isinstance(self.ob_map.mapping, Mapping)\
                 and other not in self.ob_map.mapping:
@@ -1735,9 +1762,7 @@ which JSON cannot hold.
         rule = getattr(other, "rule", None)\
             if isinstance(other, Box) and not other.is_dagger else None
         level = rule and getattr(type(self).dom, rule.name, None)
-        if isinstance(level, Rule) and not issubclass(self.cod, level.level)\
-                and isinstance(self.ar_map.mapping, Mapping)\
-                and other not in self.ar_map.mapping:
+        if isinstance(level, Rule) and not issubclass(self.cod, level.level):
             raise TypeError(messages.NO_LEVEL.format(
                 factory_name(level.level), factory_name(self.cod), other))
         if isinstance(level, Rule) and issubclass(self.cod, level.level):

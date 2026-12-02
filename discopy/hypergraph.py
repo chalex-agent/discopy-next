@@ -3353,9 +3353,11 @@ class Hypergraph[category](
         rather than folding them one at a time with :meth:`then`, which
         relabels the whole hypergraph built so far at every box. The image
         of a permutation is its :meth:`permutation`, read from its ``perm``
-        rather than by mapping it wire by wire. The trace of a planar traced
-        category, which a hypergraph cannot wire, is a box of its own, as
-        decoding its argument would need swaps.
+        rather than by mapping it wire by wire, and that of a trace over a
+        symmetric category is its argument with the traced wires wired back,
+        :meth:`trace`. The trace of a planar traced category, which a
+        hypergraph cannot wire, is a box of its own, as decoding its argument
+        would need swaps.
 
         Example
         -------
@@ -3374,15 +3376,19 @@ class Hypergraph[category](
             raise AxiomError(messages.NO_SUMS.format(factory_name(factory)))
         functor = next(
             functor for functor in factory.functor.__mro__
-            if issubclass(factory, getattr(functor, "requires", object)))(
-                ob_map=lambda typ: typ, ar_map=factory.from_box,
-                dom=category, cod=factory)
+            if issubclass(factory, getattr(functor, "requires", object))
+        ).below(factory)(ob_map=lambda typ: typ, ar_map=factory.from_box,
+                         dom=category, cod=factory)
         trace = getattr(category, "Trace", ())
-        if not isclass(trace) or issubclass(category, SymmetricCategory):
+        if not isclass(trace):
             trace = ()
+        symmetric = issubclass(category, SymmetricCategory)
         permutation = getattr(category, "Permutation", ())
 
         def image(box):
+            if isinstance(box, trace) and symmetric:
+                return cls.from_diagram(box.arg).trace(
+                    len(box.arg.dom) - len(box.dom), left=box.left)
             if isinstance(box, trace):
                 return factory.from_box(box)
             if isinstance(box, permutation):

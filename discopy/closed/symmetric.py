@@ -45,7 +45,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
-from discopy.abc import BalancedCategory, ClosedSymmetricCategory
+from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import factory, Structural
 from discopy.utils import export, factory_name
 
@@ -101,8 +101,7 @@ class Exp(Wire, closed.monoidal.Exp):
 
 @factory
 class Diagram(
-        closed.monoidal.Diagram, symmetric.Diagram, ClosedSymmetricCategory,
-        BalancedCategory):
+        closed.monoidal.Diagram, symmetric.Diagram, ClosedSymmetricCategory):
     """
     A symmetric closed diagram is a biclosed diagram and a symmetric diagram.
 

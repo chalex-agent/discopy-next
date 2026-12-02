@@ -570,6 +570,8 @@ class Markov(Symmetric):
     put = property(lambda self: self.backward)
 
     unitality = Symmetric.unitality.failing(messages.LENS_NATURALITY)
+    twist_naturality = Symmetric.twist_naturality.failing(
+        messages.LENS_NATURALITY)
     associativity = Symmetric.associativity.failing(messages.LENS_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.LENS_NATURALITY)
@@ -855,6 +857,8 @@ class Prism(Symmetric):
         super().__init__(dom, cod, forward, backward, negative)
 
     unitality = Symmetric.unitality.failing(messages.PRISM_NATURALITY)
+    twist_naturality = Symmetric.twist_naturality.failing(
+        messages.PRISM_NATURALITY)
     associativity = Symmetric.associativity.failing(
         messages.PRISM_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(

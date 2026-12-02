@@ -198,6 +198,17 @@ class Ty[base](NamedGeneric):
         """ Whether a stream of type is constant. """
         return self._later is None
 
+    @property
+    def is_atomic(self) -> bool:
+        """
+        Whether a stream of types is a generator, i.e. constant and atomic.
+
+        >>> x = symmetric.Ty('x')
+        >>> assert Ty(x).is_atomic and not Ty(x @ x).is_atomic
+        >>> assert not Ty.sequence(x).is_atomic
+        """
+        return self.is_constant and self.now.is_atomic
+
     @classmethod
     def singleton(cls, x: base) -> Ty:
         """

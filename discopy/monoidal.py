@@ -1910,7 +1910,7 @@ instead.
         ob = ar = lambda x: x.to_drawing()
         dom = self.ar
         cod = Drawing
-        return (functor or Functor)(ob, ar, dom, cod)(self)
+        return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
     def to_typst(self, **params):
         """
