@@ -1370,7 +1370,7 @@ TermBase, Variable, Constant, Application, Kappa, Let = (
     kappa_calculus(Diagram))
 
 
-class TraceTerm(TermBase):
+class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
     """
     The binding of a recursive variable: ``U.trace(lambda w: e)`` binds
     ``w : U`` in a body ``e`` of no stack and feeds its last outputs, of
@@ -1403,7 +1403,8 @@ class TraceTerm(TermBase):
     """
     serialised_attrs = ("variables", "body")
 
-    def __init__(self, variables: tuple[Variable, ...], body: TermBase):
+    def __init__(self, variables: tuple[monoidal.Variable, ...],
+                 body: monoidal.TermBase):
         assert_isinstance(body, TermBase)
         self.scan_constants(body)
         variables = tuple(variables)
@@ -1420,7 +1421,7 @@ class TraceTerm(TermBase):
         self.stack, self.offset = typ[:0], None
 
     @property
-    def binder(self) -> Kappa:
+    def binder(self) -> monoidal.Kappa:
         """ The kappa of the variables fed back over the body. """
         return self.kappa_factory(self.variables, self.body)
 
