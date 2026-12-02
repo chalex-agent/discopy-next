@@ -13,4 +13,4 @@
 - [x] `pivotal.TemperleyLieb`: oriented planar matching, no loops, `Layer.plumbing`
 - [x] `Cup` and `Cap` stay generators, `foliation` fuses their runs (as #867's option 2)
 - [x] `pivotal.Functor` maps a matching into a free pivotal codomain by one value
-- [ ] tests: fused diagrams against compact hypergraphs; changelog fragment
+- [x] tests: fused diagrams against compact hypergraphs; changelog fragment
