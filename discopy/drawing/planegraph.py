@@ -420,6 +420,24 @@ class Drawing(
         .failing(messages.DRAWING_DAGGER_LAYOUT)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.DRAWING_DAGGER_LAYOUT)
+    permutation_composition = SymmetricCategory.permutation_composition\
+        .failing(messages.DRAWING_PLUMBING)
+    permutation_inverse = SymmetricCategory.permutation_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    permutation_swaps = SymmetricCategory.permutation_swaps.failing(
+        messages.DRAWING_PLUMBING)
+    swap_inverse = SymmetricCategory.swap_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+        messages.DRAWING_PLUMBING)
+    hexagon_left = SymmetricCategory.hexagon_left.failing(
+        messages.DRAWING_PLUMBING)
+    hexagon_right = SymmetricCategory.hexagon_right.failing(
+        messages.DRAWING_PLUMBING)
+    braid_naturality = SymmetricCategory.braid_naturality.failing(
+        messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
         """

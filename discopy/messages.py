@@ -95,6 +95,11 @@ DRAWING_DAGGER_LAYOUT = (
     "aligns wires from the top down and a tensor puts its left boxes first, "
     "so the reflection of a composite or a tensor can be laid out with "
     "other positions or box indices.")
+DRAWING_PLUMBING = (
+    "A drawing is compared on the nose: a permutation is drawn as one box, "
+    "so a composite of two is not the one they compose to, nor a swap then "
+    "its inverse the identity, and a box slid through a swap is drawn "
+    "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
