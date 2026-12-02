@@ -1,6 +1,6 @@
 > for now, aside from ABC and rewriting, only premonoidal diagrams are formalised in lean, start a thread to formalize all the other free diagrams (starting small, let's say with monoidal). discolean's file and type structure should match that of discopy. the diagram implementations themselves should be completely constructive (no prop, no quotient, only subtypes and results about normalization), loosely matching the python code (abstracting away idiosyncracies and QoL features) while keeping its theoretical essence. suggest a good revised scaffolding of discolean, and start working on the encoding of monoidal diagrams, and comparison up to interchange.
 
-- [ ] Propose a revised scaffolding of discolean mirroring discopy's modules and types, and agree it before moving any file
+- [WIP] @T-6b0a3467-2026-12-02 16:32 Propose a revised scaffolding of discolean mirroring discopy's modules and types, and agree it before moving any file
 - [ ] Diagram.interchange of two adjacent layers, as monoidal.Diagram.interchange, with its inverse and the relation it generates
 - [ ] Interchange is a congruence and the interchange law holds up to it for any two diagrams
 - [ ] The orbit of a diagram under interchangers, as InterchangeEquation.orbit, complete and decidable
