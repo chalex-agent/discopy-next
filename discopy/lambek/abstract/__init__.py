@@ -716,7 +716,12 @@ class Application(TermBase, closed.markov.Application):
 
 
 class Lambda(TermBase, closed.markov.Lambda):
-    "The abstraction of a variable in an abstract term."
+    """
+    The abstraction of a variable in an abstract term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (X >> Y)("f")(x)), Lambda)
+    """
 
 
 type Term = Constant | Variable | Application | Lambda

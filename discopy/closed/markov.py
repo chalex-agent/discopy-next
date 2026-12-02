@@ -981,6 +981,10 @@ class Lambda(TermBase, closed.monoidal.Lambda):
     """
     The abstraction ``var.cod(lambda var: body)`` of a variable in a term,
     which need not occur in it or may occur several times.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> term = X(lambda x: Tuple(x, x))
+    >>> assert isinstance(term, Lambda) and term.cod == X >> X * X
     """
     serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable

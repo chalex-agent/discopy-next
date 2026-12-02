@@ -1286,6 +1286,25 @@ class Application(TermBase):
 
 
 class Lambda(TermBase):
+    """
+    The lambda abstraction of the variable of one side of a term, renamed
+    from ``Abstraction``, which stays a deprecated alias: it evaluates to
+    the currying of its body, a diagram whose codomain is an exponential.
+
+    Parameters:
+        var : The variable to bind, the last one of the body or the first
+            one when ``left``.
+        body : The term in which it is bound.
+        left : Whether to bind the first variable, giving ``X >> Y``.
+
+    Example
+    -------
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> term = X(lambda x: (Y << X)("f")(x))
+    >>> assert isinstance(term, Lambda) and term.cod == Y << X
+    >>> assert term.eval() == (Box("f", Ty(), Y << X) @ X >> Eval(Y << X))\\
+    ...     .curry()
+    """
     serialised_attrs = ("var", "body", "left")
     var: Variable
     body: TermBase

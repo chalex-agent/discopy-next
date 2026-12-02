@@ -297,6 +297,12 @@ class Variable(TermBase, closed.monoidal.Variable):
 
 
 class Lambda(TermBase, closed.monoidal.Lambda):
+    """
+    The abstraction of a variable in a categorial term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (Y << X)("f")(x)), Lambda)
+    """
     serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable
     body: Term
