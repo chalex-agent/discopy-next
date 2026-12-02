@@ -261,11 +261,15 @@ class Diagram(monoidal.Diagram, BraidedCategory):
     def foliation(self):
         """
         Fuse runs of braids, see :meth:`fuse_braids`, then merge layers.
+        A category whose layers have other plumbing, e.g. a ribbon one,
+        merges its layers alone.
 
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        return super(Diagram, self.fuse_braids()).foliation()
+        fused = self.fuse_braids() if BraidWord in getattr(
+            self.layer_factory, "plumbing", ()) else self
+        return super(Diagram, fused).foliation()
 
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
