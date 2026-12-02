@@ -8,7 +8,7 @@
 > - the closed column expectedly looks boring now that we dropped the curry drawing with trace... any suggestions?
 
 - [x] drop the column subtitles
-- [ ] move rigid to the duals column
+- [x] move rigid to the duals column
 - [ ] balanced: the twist of two wires as braid, twists, braid
 - [ ] draw the wait as a round curl
 - [ ] ribbon and compact: slide through a cup
