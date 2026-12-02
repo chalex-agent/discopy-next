@@ -696,6 +696,21 @@ def test_spiral(n_cups=2):
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
 
 
+def test_interchanges_to_planar_match():
+    """ Every planar match of two caps in a spiral is reached from the spiral
+    by interchangers alone, with no diagram passed twice. """
+    diagram = spiral(3)
+    cap = diagram.boxes[1]
+    for match in diagram.to_map().match((cap @ cap).to_map()):
+        target = match.substitute(cap @ cap)
+        rewrite = diagram.interchanges_to(target)
+        assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        passed = [diagram] + [layer.cod for layer in rewrite.inside]
+        assert len(set(passed)) == len(passed)
+        assert all(isinstance(step, Interchange)
+                   for layer in rewrite.inside for step in layer.steps)
+
+
 def test_Id_init():
     assert Id(Ty('x')) == Diagram.id(Ty('x'))
 

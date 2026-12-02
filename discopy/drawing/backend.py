@@ -548,7 +548,7 @@ class Backend(ABC):
         little wider than its stroke, so that a wire drawn under it is broken
         by the same gap wherever it passes, e.g. under the strand over of a
         braid or the leg of a spider sliding through it along an isotopy, see
-        :meth:`discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
+        :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
         and only :class:`Matplotlib` draws it.
 
         Example
@@ -559,6 +559,7 @@ class Backend(ABC):
         >>> halo, = backend.axis.patches
         >>> assert halo.get_linewidth() == 7 * backend.linewidth
         >>> assert Backend.draw_halo(backend, points) is None
+        >>> plt.close(backend.axis.figure)
         """
 
     def draw_bezier(self, points, adaptive=True):
@@ -2855,6 +2856,7 @@ class Matplotlib(Backend):
         >>> backend = Matplotlib()
         >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)])
         >>> assert len(backend.axis.patches) == 1
+        >>> plt.close(backend.axis.figure)
         """
         self.axis.add_patch(PathPatch(
             Path(list(points),

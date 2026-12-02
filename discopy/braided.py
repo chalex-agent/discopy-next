@@ -187,13 +187,13 @@ class Diagram(monoidal.Diagram, BraidedCategory):
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``: an
-        interchanger, see :meth:`discopy.monoidal.Diagram.rewrite_to`, or
+        interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, or
         an :class:`Unbraid` when ``other`` is the diagram without a braid and
         its inverse, as :meth:`simplify` removes them.
 
         Parameters:
             other : The diagram to rewrite into.
-            left : Passed to :meth:`discopy.monoidal.Diagram.rewrite_to`.
+            left : Passed to :meth:`~discopy.monoidal.Diagram.rewrite_to`.
 
         Example
         -------
@@ -479,7 +479,7 @@ class Slide[category](rewrite.Step):
             self, t: float) -> Drawing:
         """
         The crossings shrink into the box and grow out of its other side,
-        see :meth:`discopy.drawing.Drawing.slide`. When the box is itself a
+        see :meth:`~discopy.drawing.Drawing.slide`. When the box is itself a
         braid, this is the third Reidemeister move, the Yang-Baxter equation:
         the braid moves in a straight line through the wire, turning by up to
         ``TILT`` radians on the way, the wire keeps its curve and only moves
@@ -597,7 +597,7 @@ class Unbraid[category](rewrite.Step):
     """
     A braid followed by its inverse pulled apart into parallel wires: the
     instance of ``braid_then_inverse``, or ``inverse_then_braid``, of
-    :class:`discopy.abc.BraidedCategory`, the second Reidemeister move, a
+    :class:`~discopy.abc.BraidedCategory`, the second Reidemeister move, a
     step of the rewrites of the ``category``, :class:`Diagram` when not
     given.
 
@@ -659,10 +659,10 @@ class Unbraid[category](rewrite.Step):
     def frame(self, t: float) -> Drawing:
         """
         The strands pull apart and shrink: each node of a strand, see
-        :meth:`discopy.drawing.Drawing.strands`, moves in a straight line to
+        :meth:`~discopy.drawing.Drawing.strands`, moves in a straight line to
         the bottom of its wire and each crossing to the middle of its
         strands, while the height goes to zero, that of wires composed with
-        other drawings, as for :meth:`discopy.rigid.Unsnake.frame`.
+        other drawings, as for :meth:`~discopy.rigid.Unsnake.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.

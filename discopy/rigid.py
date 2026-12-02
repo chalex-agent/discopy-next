@@ -694,13 +694,13 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``: an
-        interchanger, see :meth:`discopy.monoidal.Diagram.rewrite_to`, or
+        interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, or
         an :class:`Unsnake` when ``other`` is the diagram without a cap and
         the cup under it.
 
         Parameters:
             other : The diagram to rewrite into.
-            left : Passed to :meth:`discopy.monoidal.Diagram.rewrite_to`.
+            left : Passed to :meth:`~discopy.monoidal.Diagram.rewrite_to`.
 
         Example
         -------
@@ -1145,7 +1145,7 @@ Rewrite = rewrite.Rewrite[Diagram]
 class Unsnake[category](rewrite.Step):
     """
     A snake yanked into a wire: the instance of ``snake_equations`` of
-    :class:`discopy.abc.RigidCategory`, from the snake of a type ``x`` to its
+    :class:`~discopy.abc.RigidCategory`, from the snake of a type ``x`` to its
     identity, a step of the rewrites of the ``category``, :class:`Diagram`
     when not given.
 
@@ -1225,7 +1225,7 @@ class Unsnake[category](rewrite.Step):
         The snake straightens and shrinks: each node of a strand moves in
         a straight line to the bottom of its wire, and the height to zero,
         that of a wire composed with other drawings, see
-        :meth:`discopy.drawing.Drawing.then`, so that the drawing around the
+        :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
         snake closes up without a jump at ``t = 1``, where it is the drawing
         of the wire. The caps stay above the cups throughout.
 

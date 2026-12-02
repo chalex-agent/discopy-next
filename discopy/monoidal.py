@@ -68,7 +68,7 @@ We can check the Eckmann-Hilton argument, up to interchanger.
 >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
 
 Two interchangers take one scalar round the other, see
-:class:`discopy.rewrite.Interchange`:
+:class:`~discopy.monoidal.Interchange`:
 
 .. image:: /_static/rewrite/eckmann-hilton.gif
     :align: center
@@ -2520,7 +2520,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         The rewrite from the diagram to its :meth:`normal_form`, of its
         :attr:`rewrite_factory`, with the same parameters and exceptions:
         each step that keeps the number of layers is an interchanger, see
-        :meth:`Interchange.at`, any other a :class:`discopy.rewrite.Step`
+        :meth:`Interchange.at`, any other a :class:`~discopy.rewrite.Step`
         named after ``normalize``, e.g. a snake removal.
 
         Example
@@ -2558,7 +2558,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         the loops, i.e. no diagram is passed twice. It is not the shortest.
 
         This is the witness of a planar match, see
-        :meth:`discopy.cmap.CMap.match`: from a diagram to the one where the
+        :meth:`~discopy.cmap.CMap.match`: from a diagram to the one where the
         left side of the rule is a subdiagram, the match with the left side
         substituted. Finding the match does not build it.
 
@@ -2611,8 +2611,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         """
         The rewrite of one step from the diagram to ``other``, one move
         apart: here an interchanger, see :meth:`Interchange.at`, and from
-        :mod:`discopy.rigid` up an unsnake too, see
-        :meth:`discopy.rigid.Diagram.rewrite_to`.
+        :mod:`~discopy.rigid` up an unsnake too, see
+        :meth:`~discopy.rigid.Diagram.rewrite_to`.
 
         Parameters:
             other : The diagram to rewrite into.
@@ -2628,12 +2628,23 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> f, g = Box('f', x, x), Box('g', x, x)
         >>> print((f @ x >> x @ g).rewrite_to(x @ g >> f @ x))
         Interchange(f, g, left=True)
+
+        When the two boxes are equal, only the lower layer changes:
+
+        >>> s = Box('s', Ty(), x)
+        >>> print((s >> s @ x).rewrite_to(s >> x @ s))
+        Interchange(s, s)
         """
         if len(self) == len(other) and self != other:
             i = next(i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that)
-            if i + 1 < len(self):
-                step = Interchange.at(self, i, left)
+            for j, side in itertools.product((i, i - 1), (left, not left)):
+                if not 0 <= j < len(self) - 1:
+                    continue
+                try:
+                    step = Interchange.at(self, j, side)
+                except AxiomError:
+                    continue
                 if step.cod == other:
                     return step
         raise AxiomError(messages.NOT_ONE_MOVE.format(self, other))
@@ -3396,7 +3407,7 @@ class Interchange[category](rewrite.Step):
     def frame(self, t: float) -> Drawing:
         """
         The two boxes move apart, swap their rows and move back, ``top`` on
-        its side, see :meth:`discopy.drawing.Drawing.interpolate`.
+        its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.

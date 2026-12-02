@@ -4,19 +4,19 @@
 Rewrites, i.e. the 2-cells between diagrams, composed from steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
-:class:`discopy.cmap.CMap` is, and each level of the hierarchy has its own,
+:class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,
 e.g. ``monoidal.Rewrite = Rewrite[monoidal.Diagram]``, with the steps of its
 axioms defined in its module.
 
 The objects of the category :class:`Rewrite` are diagrams and its arrows are
 sequences of :class:`Layer`, each a diagram with holes, its ``context``,
 where every hole is filled by a :class:`Step`, a generating 2-cell, e.g. an
-:class:`discopy.monoidal.Interchange` or a :class:`discopy.braided.Slide` of
+:class:`~discopy.monoidal.Interchange` or a :class:`~discopy.braided.Slide` of
 a box through a braid. Each step
 of a layer happens at once, so that a rewrite can rewrite in parallel.
 
 Rewrites form a sesquicategory :cite:p:`Street96`: they compose vertically
-with ``>>``, as in :mod:`discopy.cat`, and they are whiskered by diagrams
+with ``>>``, as in :mod:`~discopy.cat`, and they are whiskered by diagrams
 (:meth:`Rewrite.whisker`) and tensored (:meth:`Rewrite.tensor`), but they do
 not satisfy the interchange law of a 2-category. Their equality is strict:
 two rewrites are equal when their layers are, so the two orders in which two
@@ -30,7 +30,7 @@ its context with each hole drawn by the frame of its step at time ``t``, see
 :meth:`Step.frame`. The last frame of a layer and the first of the next are
 both drawings of the same diagram, laid out around different holes, so they
 need not be equal: the animation plays the laxator from one to the other,
-see :meth:`discopy.drawing.Drawing.interpolate`.
+see :meth:`~discopy.drawing.Drawing.interpolate`.
 
 Summary
 -------
@@ -195,9 +195,9 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     :class:`Layer` from a diagram ``dom`` to a diagram ``cod``. Each level
     of the hierarchy has its own, its :attr:`Diagram.rewrite_factory
     <discopy.monoidal.Diagram.rewrite_factory>`, with the steps of its
-    axioms, e.g. :class:`discopy.monoidal.Interchange` from
-    :mod:`discopy.monoidal` up and :class:`discopy.braided.Slide` from
-    :mod:`discopy.braided` up.
+    axioms, e.g. :class:`~discopy.monoidal.Interchange` from
+    :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Slide` from
+    :mod:`~discopy.braided` up.
 
     Parameters:
         inside : The layers of the rewrite.
@@ -313,7 +313,7 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         domain to that of the codomain. Two drawings of one diagram need not
         be equal, e.g. the frame of a layer and the drawing of its domain:
         between them the laxator moves from one to the other in ``tween``
-        frames, see :meth:`discopy.drawing.Drawing.interpolate`.
+        frames, see :meth:`~discopy.drawing.Drawing.interpolate`.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -344,14 +344,14 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     def to_gif(self, tween: int = 1, **params):
         """
         Animate the rewrite, its :meth:`frames`, see
-        :func:`discopy.drawing.to_gif`, which loops round a rewrite that ends
+        :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
         where it starts. Every frame is stretched to the height of the
-        tallest, see :meth:`discopy.drawing.Drawing.stretch`, so that its
+        tallest, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
         boundary wires reach the top and the bottom of the gif.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
-            params : Passed to :func:`discopy.drawing.to_gif`.
+            params : Passed to :func:`~discopy.drawing.to_gif`.
         """
         frames = self.frames(tween)
         height = max(frame.height for frame in frames)
@@ -371,8 +371,8 @@ class Step[category](cat.Box, Rewrite):
 
     A step is drawn by :meth:`frame`. Its subclasses are the steps the axioms
     give, each in the module of its axiom with its own frames, e.g.
-    :class:`discopy.monoidal.Interchange` and
-    :class:`discopy.braided.Slide`, and a user's own 2-cells. Such a subclass
+    :class:`~discopy.monoidal.Interchange` and
+    :class:`~discopy.braided.Slide`, and a user's own 2-cells. Such a subclass
     takes the category from its arguments, see :meth:`category_of`.
 
     Parameters:
@@ -428,7 +428,7 @@ h: x -> x @ x instead.
     def frame(self, t: float) -> Drawing:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`discopy.drawing.Drawing.interpolate`, which raises unless
+        :meth:`~discopy.drawing.Drawing.interpolate`, which raises unless
         they are one interchanger or one slide apart.
 
         Parameters:

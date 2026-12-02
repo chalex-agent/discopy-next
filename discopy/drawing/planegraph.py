@@ -750,14 +750,14 @@ which to_drawing recomputes.
         swapped.
 
         When the plane graphs are equal, e.g. two drawings of one diagram,
-        this is a laxator of :meth:`discopy.rewrite.Rewrite.to_gif`: every
+        this is a laxator of :meth:`~discopy.rewrite.Rewrite.to_gif`: every
         node moves vertically, then horizontally. Along each half which side
         of a straight wire a node is on is linear in ``t``, so a box that is
         on the same side at both ends never crosses it, which moving both
         ways at once does not ensure.
 
         This is a planar isotopy, see
-        :class:`discopy.rewrite.Interchange`: the two boxes move apart
+        :class:`~discopy.monoidal.Interchange`: the two boxes move apart
         (:meth:`apart`), swap their rows and move back, so they never
         overlap. The box moved to the right is the one for which both ends
         pushed apart are still feasible drawings of their diagrams, see
@@ -769,7 +769,8 @@ which to_drawing recomputes.
             other : The drawing to move to.
             t : The fraction of the way, from ``0`` to ``1``.
             left : Whether the upper of the two boxes is the one on the left,
-                guessed if ``None``, see :class:`discopy.rewrite.Interchange`.
+                guessed if ``None``, see
+                :class:`~discopy.monoidal.Interchange`.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -842,7 +843,7 @@ which to_drawing recomputes.
         The drawing a fraction ``t`` of the way from ``self`` to ``other``
         when a box slides through the crossings next to it, i.e. the boxes
         drawn as a braid or as wires, as by
-        :meth:`discopy.braided.Diagram.naturality`. The crossings that move
+        :meth:`~discopy.braided.Diagram.naturality`. The crossings that move
         shrink into the box until ``t = .5``, the drawing then takes the
         edges of ``other`` and they grow out of the other side of the box,
         while every other node moves in a straight line, and a spider moves
@@ -859,7 +860,7 @@ which to_drawing recomputes.
         straight to where they are halfway, so the braid stays behind while
         the dot passes, rather than sticking to it. So a wire passing a
         spider goes under it, hidden near its legs with ``smooth_wires``,
-        see :meth:`discopy.drawing.backend.Backend.draw_halo`.
+        see :meth:`~discopy.drawing.backend.Backend.draw_halo`.
 
         Parameters:
             other : The drawing to move to.
