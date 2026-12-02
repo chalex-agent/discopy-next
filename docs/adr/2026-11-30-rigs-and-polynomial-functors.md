@@ -52,10 +52,22 @@ copy >> (f | g) >> merge". The plan is
       def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]: ...
   ```
 
-  The shared `C0` and `C1` are the whole of the sharing condition. The two views are subclasses
-  of one arrow class that differ in their product alone, so an arrow moves from one view to the
-  other by its class. Besides its coherence maps and its laws, `RigCategory` adds only `oplus`,
-  written `|`, the `tensor` of `additive()`; `@` is the `tensor` of whichever view is in hand.
+  The shared `C0` and `C1` are the whole of the sharing condition. The two views share their
+  arrows' data and differ in their product alone, so an arrow moves from one view to the other
+  by its class, `view`. Besides the left distributor and its laws, `RigCategory` adds `oplus`,
+  written `|`, the `tensor` of `additive()`, and `otimes`, the `tensor` of `multiplicative()`;
+  `@` is the `tensor` of whichever view is in hand.
+- Its laws are the strict right distributivity, the naturality of the left distributor and the
+  annihilation by the zero, with the typing rule `distribute`; they mention the two products of
+  objects as the constructors `Oplus` and `Times` of `discopy.testable`. A multiplicative view
+  is checked through them and not enrolled on its own: the laws of `MonoidalCategory` type the
+  tensor of objects as `@` on `C0`, which is the sum when the views share `C0`.
+- The first instance is `python.finset.Function`, the skeleton of finite sets read backwards: it
+  is its own additive view, its disjoint union, and `finset.Product`, the cartesian product, is
+  its multiplicative one; both extend `finset.Map`, which holds the list and the composition.
+  `finset.Permutation` is a rig category in the same way. A permutation reads its list as an
+  action, the inverse of the function with the same list, so its `permutation` and its
+  `distributor` are the inverses of those of `Function`.
 - The multiplicative view is a `MonoidalCategory`, which `abc` reads as strict premonoidal
   unless it declares `bifunctoriality`. This admits rig categories whose ⊗ fails to interchange,
   `Network` among them.
@@ -75,11 +87,12 @@ copy >> (f | g) >> merge". The plan is
   They meet in a biproduct alone, where `f + g == copy >> (f | g) >> merge`, `sum_biproduct`.
 - Formal sums, `cat.Sum` and its subclasses, are enrichment and stay out of this decision:
   `cat.Arrow` is not enrolled as a `CMonCategory`, and making its sum commutative is left to the
-  work that unifies sums. `Matrix`, `Tensor` and the scalars are enrolled.
-- An operation that is ⊕ under another name becomes `oplus`: `hopf.Representation.direct_sum`
-  is renamed, without an alias. A class whose `@` already is ⊕, e.g. `Matrix` and `Dims`, keeps
-  it and gains `oplus` and `|` beside it. `quantum.channel.CQ.__add__`, an alias of the tensor
-  of objects written `+`, is removed.
+  work that unifies sums. So is `Matrix`, whose subclass of path matrices adds formally
+  (daydream6728, 2026-12-02): only the scalars are `CMonCategory`s for now.
+- `oplus` and `|` exist only on a `RigCategory`. An operation that is ⊕ under another name, e.g.
+  `hopf.Representation.direct_sum`, `Matrix`'s and `Dims`'s `@`, becomes it when its class is
+  made a rig category, in the merges below. `quantum.channel.CQ.__add__`, an alias of the
+  tensor of objects written `+`, is removed.
 - `discopy.scalar` gives each scalar type the strongest structure of `abc` it implements: the
   booleans under ∨ and ∧, the natural numbers and the tropical and Viterbi semirings are `Rig`s,
   the integers and complex numbers are `Ring`s, and floats are one up to rounding, which the laws
@@ -137,8 +150,8 @@ The rig categories in the tree merge as follows, each in a pull request of its o
   `swap`, `merge`, `copy` and `discard` are written once, in python. Each view keeps its own
   `tensor`, `trace` and condition on the monad: commutative for ⊗, Elgot for the trace of ⊕.
 - **Representations.** `hopf.Representation` has `tensor` and `direct_sum` on objects. With a
-  direct sum of `Intertwiner`s on arrows, Rep(H) is a rig category, and `direct_sum` becomes its
-  additive view.
+  direct sum of `Intertwiner`s on arrows, Rep(H) is a rig category, and `direct_sum` becomes the
+  `oplus` of its additive view.
 - **Rigs elsewhere.** The `Powerset`, `Subdistribution` and a new `Bag` monad are one
   `Monad.free_module(rig)`. `csp.Language` over `bool` and over `int` is one language over a rig.
   The sum-product of `neural.propagation` is the generalised distributive law over a rig.
@@ -150,18 +163,19 @@ The rig categories in the tree merge as follows, each in a pull request of its o
 
 Beyond the merges:
 
-- Apart from the renames and removals of the Decision, `direct_sum` and `CQ.__add__`, every slice
-  is an addition that can go upstream on its own.
+- Apart from the removal of `CQ.__add__`, every slice is an addition that can go upstream on its
+  own.
 - `Dims` keeps its `*` and its `@` and loses its five axioms to `abc`.
 - A sum of arrows in a biproduct runs every term. Branching on data needs a distributive
   category such as `python`.
 - Laplaza's coherence conditions are too many to state as axioms. Those that are not axioms are
   cited in the docs.
-- The distributors and annihilators of `RigCategory` are `Generator`s of
-  [#763](https://github.com/rel-int/discopy-next/pull/763), factories declared once with the
-  rule they conclude, so `RigCategory` lands after it.
+- The left distributor of `RigCategory` is a classmethod, as `swap` is, until
+  [#763](https://github.com/rel-int/discopy-next/pull/763) declares factories once with the rule
+  they conclude, its `Generator`s, which it then becomes.
 
 ## Status
 
-Accepted, 2026-11-30. [next#815](https://github.com/rel-int/discopy-next/pull/815) carries out
-its first slice; the later ones are the steps of the plan's roadmap, one per merge above.
+Accepted, 2026-11-30, revised 2026-12-02.
+[next#815](https://github.com/rel-int/discopy-next/pull/815) carries out its first slice,
+`CMonCategory`, the scalars and `RigCategory` on finite sets; the later ones are the steps of the plan's roadmap, one per merge above.

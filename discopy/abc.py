@@ -57,6 +57,7 @@ Summary
     PROB
     SymmetricCategory
     PROP
+    RigCategory
     MarkovCategory
     ComarkovCategory
     ClosedSymmetricCategory
@@ -81,6 +82,7 @@ Summary
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from copy import copy
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import wraps
@@ -91,9 +93,9 @@ from typing import TYPE_CHECKING, ClassVar, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Head, Hom, L, Obj, Objs, Over, Perm, R,
-    Reflexive, Repeat, Tail, Tensor, Testable, Under, Unit, Var, axiom,
-    rule)
+    Atom, Bang, Delay, Equation, Head, Hom, L, Obj, Objs, Oplus, Over, Perm,
+    R, Reflexive, Repeat, Tail, Tensor, Testable, Times, Under, Unit, Var,
+    axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -2457,6 +2459,118 @@ class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
     A PROP is a :class:`SymmetricCategory` whose objects are the natural
     numbers :class:`Nat`, i.e. the free symmetric category on one generator.
     """
+
+
+class RigCategory[C0: ColouredMonoid, C1: RigCategory](Category[C0, C1]):
+    """
+    A `rig category <https://ncatlab.org/nlab/show/rig+category>`_, also
+    called bimonoidal, is a category with two monoidal products, the sum
+    :math:`\\oplus` and the product :math:`\\otimes`, the latter
+    distributing over the former, see :cite:t:`Laplaza72`.
+
+    It is given by two views on the same objects ``C0`` and arrows ``C1``,
+    each a category with a single product: :meth:`additive`, symmetric,
+    whose tensor is the sum, and :meth:`multiplicative`, whose tensor is
+    the product. An arrow moves from one view to the other by its class,
+    see :meth:`view`. The sum is :meth:`oplus`, written ``|``, and never
+    ``+``, which is the sum of parallel arrows of a :class:`CMonCategory`.
+
+    Its objects are sums of products in normal form: the right distributor
+    :math:`(x \\oplus y) \\otimes z \\to x \\otimes z \\oplus y
+    \\otimes z` and the annihilators are identities, the left distributor
+    :meth:`distributor` is a permutation. Of Laplaza's coherence conditions,
+    those are the ones stated as laws: the naturality of the distributors
+    and the annihilation by the zero, the unit of the sum.
+
+    Example
+    -------
+    >>> from discopy.python.finset import Function
+    >>> f, g = Function([0, 0], 1, 2), Function([1, 0], 2, 2)
+    >>> assert f | g == f @ g == Function([0, 0, 2, 1], 3, 4)
+    >>> assert (f.otimes(g)).dom == Nat(2) and f.otimes(g).cod == Nat(4)
+    """
+    @classmethod
+    @abstractmethod
+    def additive(cls) -> type[
+            SymmetricCategory[C0, C1]]:  # ty: ignore[invalid-type-arguments]
+        """ The view whose tensor is the sum, a symmetric category. """
+
+    @classmethod
+    @abstractmethod
+    def multiplicative(cls) -> type[
+            MonoidalCategory[C0, C1]]:  # ty: ignore[invalid-type-arguments]
+        """ The view whose tensor is the product, a monoidal category. """
+
+    @classmethod
+    def view(cls, arrow: C1) -> C1:
+        """
+        The same arrow seen in ``cls``, a copy of it of that class: the two
+        views share their objects and their arrows, and differ in their
+        product alone.
+        """
+        result = copy(arrow)
+        result.__class__ = cls
+        return result
+
+    def oplus(self, *others: C1) -> C1:
+        """ The sum of arrows, the tensor of the :meth:`additive` view. """
+        view = self.additive()
+        return type(self).view(view.view(self).tensor(*map(view.view, others)))
+
+    __or__ = oplus
+
+    def otimes(self, *others: C1) -> C1:
+        """ The product of arrows, the tensor of :meth:`multiplicative`. """
+        view = self.multiplicative()
+        return type(self).view(view.view(self).tensor(*map(view.view, others)))
+
+    @classmethod
+    @abstractmethod
+    def distributor(cls, x: C0, y: C0, z: C0) -> C1:
+        """
+        The left distributor :math:`x \\otimes (y \\oplus z) \\to x
+        \\otimes y \\oplus x \\otimes z`, a permutation.
+        """
+
+    @rule
+    def distribute[X: Obj[C0], Y: Obj[C0], Z: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], z: Var[C0, Z]
+    ) -> Hom[C1, Times[C1, X, Oplus[C1, Y, Z]],
+             Oplus[C1, Times[C1, X, Y], Times[C1, X, Z]]]:
+        """ The left distributor goes from a product of a sum. """
+        return cls.distributor(x, y, z)
+
+    @axiom
+    def distributivity_right[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, Oplus[C1, A, C], U],
+                      Times[C1, Oplus[C1, B, D], V]]]:
+        """ The product distributes over the sum on the right, strictly. """
+        return cls.equation_factory(
+            (f | g).otimes(h), f.otimes(h) | g.otimes(h))
+
+    @axiom
+    def distributivity_left[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, A, Oplus[C1, C, U]],
+                      Oplus[C1, Times[C1, B, D], Times[C1, B, V]]]]:
+        """ The left distributor is natural. """
+        return cls.equation_factory(
+            f.otimes(g | h) >> cls.distributor(f.cod, g.cod, h.cod),
+            cls.distributor(f.dom, g.dom, h.dom) >> (
+                f.otimes(g) | f.otimes(h)))
+
+    @axiom
+    def annihilation[A: Obj[C0], B: Obj[C0]](
+            cls, zero: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The product with the zero, the unit of the sum, is the zero. """
+        return cls.equation_factory(
+            f.otimes(cls.id(zero)), cls.id(zero), cls.id(zero).otimes(f))
 
 
 class MarkovCategory[

@@ -14,6 +14,7 @@ does not compile yet:
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
 - `SymmetricCategory`: N is not an object
 - `PROP`: it extends SymmetricCategory
+- `RigCategory`: it takes the sum of a rig category
 - `MarkovCategory`: it extends SymmetricCategory
 - `ComarkovCategory`: it extends SymmetricCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory

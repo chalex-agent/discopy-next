@@ -93,7 +93,7 @@ from collections.abc import Callable
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, replace
 from functools import cached_property, reduce, wraps
-from operator import index, matmul
+from operator import index, matmul, or_
 from types import GenericAlias, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
@@ -569,6 +569,40 @@ class Tail[Object](Constructor):
     def form(*args):
         obj, = args
         return obj.tail
+
+
+class Oplus[Coarse, *Objects](Constructor):
+    """
+    The sum of objects in a signature of a rig category ``Coarse``, read off
+    the :meth:`~discopy.abc.RigCategory.oplus` of their identities, as
+    :class:`Delay` reads an object off its identity.
+
+    >>> from discopy.abc import Nat
+    >>> from discopy.python.finset import Function
+    >>> assert Oplus[Function, Nat(2), Nat(3)] == Nat(5)
+    """
+    @staticmethod
+    def form(*args):
+        category, *objects = args
+        return reduce(or_, map(category.id, objects)).dom
+
+
+class Times[Coarse, *Objects](Constructor):
+    """
+    The product of objects in a signature of a rig category ``Coarse``, the
+    tensor of their identities in its
+    :meth:`~discopy.abc.RigCategory.multiplicative` view, cast back.
+
+    >>> from discopy.abc import Nat
+    >>> from discopy.python.finset import Function
+    >>> assert Times[Function, Nat(2), Nat(3)] == Nat(6)
+    """
+    @staticmethod
+    def form(*args):
+        category, *objects = args
+        view = category.multiplicative()
+        return reduce(matmul, (
+            view.view(category.id(x)) for x in objects)).dom
 
 
 class Bang[Coarse, Object](Constructor):

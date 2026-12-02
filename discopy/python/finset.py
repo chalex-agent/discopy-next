@@ -30,36 +30,25 @@ from dataclasses import dataclass
 from discopy import messages
 from discopy.abc import (
     DaggerMonoidalCategory, Groupoid, HypergraphCategory, MarkovCategory,
-    PROP, Nat)
+    MonoidalCategory, PROP, Nat, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
 
 @dataclass
-class Function(MarkovCategory[Nat, "Function"], Sequence):
+class Map(Sequence):
     """
-    A function between finite sets encoded as a Python list, read backwards
-    as an arrow from ``dom`` to ``cod``, i.e. an arrow of the free Markov
-    category on one object: output ``i`` is a copy of input ``inside[i]``.
-
-    Functions implement the standard Python sequence protocol.
+    A map between finite sets encoded as a Python list, read backwards as an
+    arrow from ``dom`` to ``cod``: output ``i`` reads input ``inside[i]``.
+    It has an identity and a composition, the category of :class:`Function`
+    and of :class:`Product`, which share it and differ in their tensor.
 
     Parameters:
         inside : The list from ``range(cod)`` to ``range(dom)``.
-        dom : The size of domain of the function.
-        cod : The size of codomain of the function.
+        dom : The size of domain of the map.
+        cod : The size of codomain of the map.
 
-    .. admonition:: Summary
-
-        .. autosummary::
-
-            id
-            then
-            tensor
-            swap
-            is_swap
-            copy
-            factorise
+    >>> assert Map([1, 0], 2, 2).then(Map([1, 0], 2, 2)) == Map.id(2)
     """
     inside: list[int]
     dom: Nat
@@ -86,11 +75,11 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
     def __len__(self) -> int:
         return len(self.cod)
 
-    @staticmethod
-    def id(x: int | Nat = 0):
-        return Function(list(range(x)), x, x)
+    @classmethod
+    def id(cls, x: int | Nat = 0) -> Self:
+        return cls(list(range(x)), x, x)
 
-    def then(self, *others: Function) -> Function:
+    def then(self, *others: Self) -> Self:
         """
         The composite ``self ; others``, read off backwards, i.e. each
         index of the last codomain walked back through every function.
@@ -109,8 +98,40 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         for factor in reversed(factors[:-1]):
             image = factor.inside
             inside = [image[i] for i in inside]
-        return Function(inside, self.dom, factors[-1].cod)
+        return type(self)(inside, self.dom, factors[-1].cod)
 
+
+class Function(
+        Map, MarkovCategory[Nat, "Function"], RigCategory[Nat, "Function"]):
+    """
+    A function between finite sets encoded as a Python list, read backwards
+    as an arrow from ``dom`` to ``cod``, i.e. an arrow of the free Markov
+    category on one object: output ``i`` is a copy of input ``inside[i]``.
+
+    It is a :class:`~discopy.abc.RigCategory` too, the skeleton of finite
+    sets with their disjoint union, which its :meth:`tensor` computes, as
+    sum and their cartesian product, the tensor of :class:`Product`, as
+    product, both read backwards.
+
+    Functions implement the standard Python sequence protocol.
+
+    Parameters:
+        inside : The list from ``range(cod)`` to ``range(dom)``.
+        dom : The size of domain of the function.
+        cod : The size of codomain of the function.
+
+    .. admonition:: Summary
+
+        .. autosummary::
+
+            id
+            then
+            tensor
+            swap
+            is_swap
+            copy
+            factorise
+    """
     def tensor(self, *others: Function) -> Function:
         """
         The disjoint union of ``n`` functions, i.e. their lists concatenated
@@ -178,6 +199,52 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         k, n = int(x), index(n)
         return Function([i % k for i in range(n * k)], Nat(k), Nat(n * k))
 
+    @classmethod
+    def additive(cls) -> type[Function]:
+        """ The class itself, whose tensor is the disjoint union. """
+        return cls
+
+    @classmethod
+    def multiplicative(cls) -> type[Product]:
+        """ The view :class:`Product`, whose tensor is the product. """
+        return Product
+
+    @classmethod
+    def distributor(
+            cls, x: int | Nat, y: int | Nat, z: int | Nat) -> Function:
+        """
+        The left distributor from ``x * (y + z)``, its pairs in order, to
+        ``x * y + x * z``.
+
+        >>> assert Function.distributor(2, 1, 1) == Function.permutation(
+        ...     [0, 2, 1, 3], [1, 1, 1, 1])
+        """
+        x, y, z = int(x), int(y), int(z)
+        inside = [i * (y + z) + j for i in range(x) for j in range(y)]\
+            + [i * (y + z) + y + k for i in range(x) for k in range(z)]
+        return cls.view(
+            Function(inside, Nat(x * (y + z)), Nat(x * y + x * z)))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, max_size=3):
+        """
+        Generate functions between the given sizes, or sizes up to
+        ``max_size``, rejecting a non-empty codomain with an empty domain,
+        between which there is none.
+        """
+        from hypothesis import reject, strategies as st
+        sizes = Nat.strategy(max_size=max_size)
+
+        @st.composite
+        def functions(draw):
+            m, n = (int(draw(sizes) if x is None else x) for x in (dom, cod))
+            if n and not m:
+                return reject()
+            inside = draw(st.lists(
+                st.integers(0, max(m - 1, 0)), min_size=n, max_size=n))
+            return Function(inside, Nat(m), Nat(n))
+        return functions()
+
     def factorise(self) -> tuple[list[int], Permutation]:
         """
         The copies then the permutation that the function factors as, i.e.
@@ -200,8 +267,57 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         return counts, Permutation(perm, len(self))
 
 
+class Product(
+        Map, MonoidalCategory[Nat, "Function"], RigCategory[Nat, "Function"]):
+    """
+    The multiplicative view of :class:`Function`, whose tensor is the
+    cartesian product of finite sets, its pairs in lexicographic order.
+
+    It is not in the property matrix: the laws of
+    :class:`~discopy.abc.MonoidalCategory` type the tensor of objects as
+    their ``@``, which on :class:`~discopy.abc.Nat` is the sum, and its
+    product is checked through the laws of the rig category instead.
+
+    >>> f, g = Function([0, 0], 1, 2), Function([1, 0], 2, 2)
+    >>> assert Product.view(f) @ Product.view(g) == Product.view(
+    ...     Function([1, 0, 1, 0], 2, 4))
+    """
+    @classmethod
+    def additive(cls) -> type[Function]:
+        """ The view :class:`Function`, whose tensor is the sum. """
+        return Function
+
+    @classmethod
+    def multiplicative(cls) -> type[Product]:
+        """ The class itself, whose tensor is the product. """
+        return cls
+
+    @classmethod
+    def distributor(
+            cls, x: int | Nat, y: int | Nat, z: int | Nat) -> Function:
+        """ The left distributor of :class:`Function`, in this view. """
+        return cls.view(Function.distributor(x, y, z))
+
+    def tensor(self, *others: Function) -> Product:
+        """ The product of functions: output ``(k, l)`` reads ``f[k], g[l]``.
+        """
+        result = self
+        for other in others:
+            c = int(other.dom)
+            result = Product(
+                [i * c + j for i in result.inside for j in other.inside],
+                Nat(int(result.dom) * c),
+                Nat(int(result.cod) * int(other.cod)))
+        return result
+
+
 type Cycle = Iterable[int]
 type Cycles = Iterable[Cycle]
+
+
+NO_COPY = (
+    "A copy or a discard is no bijection, so permutations inherit the copy "
+    "of a function without being closed under it.")
 
 
 class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
@@ -220,6 +336,33 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     >>> Permutation((1, 0)).is_fixpoint_free_involution()
     True
     """
+    copy_counitality, copy_coassociativity, copy_cocommutativity, \
+        discard_coherence, copy_coherence, comultiplication = (
+            law.inapplicable(NO_COPY) for law in (
+                MarkovCategory.copy_counitality,
+                MarkovCategory.copy_coassociativity,
+                MarkovCategory.copy_cocommutativity,
+                MarkovCategory.discard_coherence,
+                MarkovCategory.copy_coherence,
+                MarkovCategory.comultiplication))
+
+    @classmethod
+    def permutation(
+            cls, xs: Sequence[int], doms: Sequence[int | Nat]) -> Self:
+        """
+        The permutation of blocks of :class:`Function`, as an action: the
+        inverse of its list, since a permutation reads its list forwards.
+        """
+        return cls(Function.permutation(xs, doms).inside).dagger()
+
+    @classmethod
+    def distributor(cls, x: int | Nat, y: int | Nat, z: int | Nat) -> Self:
+        """
+        The left distributor of :class:`Function`, as an action: the
+        inverse of its list, since a permutation reads its list forwards.
+        """
+        return cls(Function.distributor(x, y, z).inside).dagger()
+
     def __init__(self, inside=(), size: int | None = None):
         if isinstance(inside, Function) and inside.dom != inside.cod:
             raise ValueError(messages.NOT_A_PERMUTATION.format(
@@ -236,6 +379,21 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         if sorted(inside) != list(range(size)):
             raise ValueError(messages.NOT_A_PERMUTATION.format(size, inside))
         super().__init__(list(inside), Nat(size), Nat(size))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, max_size=3):
+        """ Generate permutations of a given size, or a size up to
+        ``max_size``. """
+        from hypothesis import reject, strategies as st
+
+        @st.composite
+        def permutations(draw):
+            n = int(draw(Nat.strategy(max_size=max_size))
+                    if dom is None else dom)
+            if cod is not None and int(cod) != n:
+                return reject()
+            return cls(draw(st.permutations(range(n))), n)
+        return permutations()
 
     def __iter__(self):
         return (self[i] for i in range(len(self)))

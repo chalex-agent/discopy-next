@@ -193,3 +193,25 @@ def test_Functor_into_Cospan_takes_its_dagger():
     f = monoidal.Box('f', x, x @ x)
     F = monoidal.Functor({x: Nat(1)}, {f: Cospan.copy(1)}, cod=Cospan)
     assert F(f.dagger()) == Cospan.copy(1).dagger() == Cospan.merge(1)
+
+
+def test_Product_is_the_product_of_pairs():
+    from hypothesis import given
+    from discopy.python.finset import Function, Product
+
+    def pairs(f, g):
+        """ The product read off pairs, independently of Product.tensor. """
+        dom = [(i, j) for i in range(f.dom) for j in range(g.dom)]
+        cod = [(k, l) for k in range(f.cod) for l in range(g.cod)]
+        return Function(
+            [dom.index((f[k], g[l])) for k, l in cod], len(dom), len(cod))
+
+    @given(*3 * [Function.strategy()])
+    def check(f, g, h):
+        F, G, H = map(Product.view, (f, g, h))
+        assert F @ G == Product.view(pairs(f, g))
+        assert (F @ G) @ H == F @ (G @ H)
+        assert Product.id(1) @ F == F == F @ Product.id(1)
+        assert (F @ G).then(Product.id(F.cod) @ Product.id(G.cod)) == F @ G
+        assert f.otimes(g) == pairs(f, g)
+    check()
