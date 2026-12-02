@@ -13,5 +13,5 @@
 - [x] `ribbon.Tangle`: loops stay as cap then cup, docstring; functors map a loop through its cup and cap
 - [x] drawing: loops in the plumbing band
 - [x] loops in the sampled terms of the property matrix and of the hypergraph cross-checks
-- [ ] audit: every place assuming a cospan's legs are jointly surjective, with file:line; fix the bugs
+- [x] audit: every place assuming a cospan's legs are jointly surjective, with file:line; fix the bugs
 - [ ] changelog fragment
