@@ -80,8 +80,10 @@ as context, each used once and in order.
 A term has exactly one output, and the translation between diagrams and
 terms is faithful for the diagrams that have exactly one too:
 :meth:`Diagram.to_term` reads one variable for each wire
-and a ``let`` for each box but the last, which gives the output and needs
-none, and :meth:`TermBase.eval` gives the diagram back, box for box. A
+and a ``let`` for each box, inlined where the box has one output used once:
+the term is in :meth:`~discopy.cat.TermBase.canonical_form`, and
+:meth:`TermBase.eval` gives the diagram back up to interchange, see
+:class:`InterchangeEquation`. A
 diagram with any other number of outputs is refused rather than read as the
 term of a different diagram.
 
@@ -89,9 +91,8 @@ term of a different diagram.
 >>> f, g, h = Box('f', x, y), Box('g', x, z), Box('h', y @ z, x)
 >>> diagram = f @ x >> y @ g >> h
 >>> print(diagram.to_term())
-(x @ x)(lambda x0, x1: let(f(x0), lambda x2: \
-let(g(x1), lambda x3: h(x2, x3))))
->>> assert diagram.to_term().eval() == diagram
+(x @ x)(lambda x0, x1: h(f(x0), g(x1)))
+>>> assert InterchangeEquation(diagram.to_term().eval(), diagram)
 >>> (f @ g).to_term()
 Traceback (most recent call last):
     ...
@@ -111,7 +112,7 @@ closed diagram reads as a lambda term by default, see
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
->>> assert TermBase.from_diagram(packed).eval() == packed
+>>> assert InterchangeEquation(TermBase.from_diagram(packed).eval(), packed)
 
 Beta reduction :math:`(\\kappa x. e)(c) = e[c / x]` inlines the ``let`` of a
 box with one output, and :meth:`TermBase.normal_form` inlines them all. It is
@@ -1907,9 +1908,10 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         Read a diagram with exactly one output as a term of the planar
         linear kappa calculus, see :class:`TermBase`: a variable for each
         wire, ``x0, ..., x{n - 1}`` for the inputs, and a ``let`` for each
-        box in the order of the layers, but the last when it gives the
-        output, so that :meth:`TermBase.eval` gives the
-        diagram back, box for box.
+        box in the order of the layers, in its
+        :meth:`~discopy.cat.TermBase.canonical_form`: a box with one output
+        used once is inlined as the argument of another, so that
+        :meth:`TermBase.eval` gives the diagram back up to interchange.
 
         A term has one output: a diagram with any other number of them is
         refused. Every box is a constant, structural ones included, e.g. a
@@ -1928,6 +1930,9 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         x(lambda x0: let(f(x0), lambda x1, x2: \
 let(e(x2), lambda: h(x1), offset=1)))
         >>> assert (f >> g).to_term().eval() == f >> g
+        >>> k = Box('k', x, y)
+        >>> print((k @ k >> g).to_term())
+        (x @ x)(lambda x0, x1: g(k(x0), k(x1)))
         """
         return self.term_factory.from_diagram(self)
 
@@ -3320,7 +3325,8 @@ class TermBase(cat.TermBase):
             result = expression if outputs == [result]\
                 else cls.let_factory(cls.bind(outputs, result, offset),
                                      expression)
-        return cls.bind(inputs, result) if inputs else result
+        return (cls.bind(inputs, result) if inputs else result)\
+            .canonical_form()
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:
@@ -3498,6 +3504,37 @@ type y.
             self.stack @ self.types(func.freevars[func.offset:])))
         return left @ self.arg.eval(functor) @ right >> func.eval(functor)
 
+    def canonical_form(self):
+        """
+        The canonical form of an application, see
+        :meth:`~discopy.cat.TermBase.canonical_form`: a statement that is
+        the argument of a term is lifted out of it, so that the term is
+        applied in its body.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> k = Constant(Box('k', x, y @ y))
+        >>> h, g = Constant(Box('h', y @ y, x)), Constant(Box('g', x, y))
+        >>> term = g(let(k(Variable('a', x)), lambda b, c: h(b, c)))
+        >>> print(term.canonical_form())
+        let(k(a), lambda b, c: g(h(b, c)))
+        """
+        result = self.func.canonical_form()(self.arg.canonical_form())
+        if result.stack:
+            return result
+        head, arguments = result.spine
+        for i in reversed(range(len(arguments))):
+            if isinstance(statement := arguments[i], Let):
+                others = arguments[:i] + arguments[i + 1:]
+                variables, body = statement.func.rename(head, *others)
+                before = head(*arguments[:i])
+                return statement.let_factory(statement.bind(
+                    variables, before(body, *arguments[i + 1:]),
+                    before.offset + statement.func.offset),
+                    statement.arg).canonical_form()
+        return result
+
 
 class Kappa(TermBase, cat.Kappa):
     """
@@ -3628,6 +3665,36 @@ f(c, b), which has no stack to say where it stands.
                 messages.WRONG_OFFSET.format(wanted, names, body, start))
         return start
 
+    def canonical_form(self):
+        return type(self)(
+            self.variables, self.body.canonical_form(), self.offset)
+
+    def rename(self, *terms: cat.TermBase) -> tuple[tuple, cat.TermBase]:
+        """
+        The variables and the body of a kappa, its variables renamed when
+        they are free in one of the terms, so that a term it is moved into
+        captures none of them.
+
+        Parameters:
+            terms : The terms in whose scope the body is moved.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
+        >>> variables, body = x(lambda a: f(a)).rename(a)
+        >>> print(variables, body)
+        (monoidal.Variable('a_', monoidal.Ty(monoidal.Wire('x'))),) f(a_)
+        """
+        variables, body = list(self.variables), self.body
+        free = {x for term in terms for x in term.freevars}
+        for i, variable in enumerate(variables):
+            if variable in free:
+                variables[i] = self.variable_factory.fresh(
+                    variable.name, variable.cod, body, *terms)
+                body = body.substitute({variable: variables[i]})
+        return tuple(variables), body
+
 
 class Let(Application):
     """
@@ -3698,6 +3765,41 @@ f(a), got k.
             return redex
         result = func.body.substitute({func.head: arg})
         return result if result.context == redex.context else redex
+
+    def canonical_form(self):
+        """
+        Rewrite the statements of a term, and never a lambda: inline one
+        whose expression has one output used once, see :meth:`normal_form`,
+        and move one nested on the left of another to the right, the
+        commuting conversion ``let(let(e, lambda y: f), lambda u: h) ==
+        let(e, lambda y: let(f, lambda u: h))``.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
+        >>> a = Variable('a', x)
+        >>> term = let(let(k(a), lambda b, c: k(h(b, c))),
+        ...            lambda d, e: h(d, e))
+        >>> print(term.canonical_form())
+        let(k(a), lambda b, c: let(k(h(b, c)), lambda d, e: h(d, e)))
+        >>> print(let(k(a), lambda b, c: h(b, c)).canonical_form())
+        let(k(a), lambda b, c: h(b, c))
+        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> assert let(f(a), lambda b: g(b)).canonical_form() == g(f(a))
+        """
+        func, arg = self.func.canonical_form(), self.arg.canonical_form()
+        if isinstance(arg, Let):
+            variables, expression = arg.func.rename(func)
+            return type(self)(self.bind(
+                variables, type(self)(func, expression),
+                func.offset + arg.func.offset), arg.arg).canonical_form()
+        redex = type(self)(func, arg)
+        if not self.contractible(func, arg):
+            return redex
+        result = func.body.substitute({func.head: arg})
+        return result.canonical_form()\
+            if result.context == redex.context else redex
 
 
 type Term = Variable | Constant | Application | Kappa | Let

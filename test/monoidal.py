@@ -1350,7 +1350,8 @@ def test_pack():
         TermBase.from_diagram(left @ right)
     diagram = left @ right >> closed.markov.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
-    assert term.eval() == diagram and term.category is closed.markov.Diagram
+    assert InterchangeEquation(term.eval(), diagram)
+    assert term.category is closed.markov.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1385,7 +1386,7 @@ def test_functor():
     k, e = Box('k', x @ y, y), Box('e', x, Ty())
     diagram = x @ f @ x >> x @ y @ e >> k
     term = diagram.to_term()
-    assert term.eval(doubling) == doubling(diagram)
+    assert InterchangeEquation(term.eval(doubling), doubling(diagram))
     assert term.normal_form().eval(doubling).dom == x ** 6
 
 
@@ -1408,8 +1409,7 @@ def test_normal_form_interchange():
              for step in diagram.normalize(left=left)]
     assert len({str(step) for step in steps}) > 2
     for step in steps:
-        assert step.to_term() != diagram.to_term()
-        assert step.to_term().normal_form() == normal_form
+        assert step.to_term() == diagram.to_term() == normal_form
 
 
 def test_normal_form_keeps_several_outputs():

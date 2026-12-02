@@ -2270,6 +2270,46 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         return self
 
+    def canonical_form(self) -> TermBase:
+        """
+        The form a term reads back as from its diagram, see :meth:`reading`:
+        the term itself in a category, whose terms have no statement, every
+        tree of statements inlined and the others nested on the right from
+        :mod:`~discopy.monoidal` up, see
+        :meth:`~discopy.monoidal.Let.canonical_form`. It never reduces a
+        lambda, so that it terminates where :meth:`normal_form` need not.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> assert f(f(a)).canonical_form() == f(f(a))
+        """
+        return self
+
+    def closure(self) -> TermBase:
+        """
+        The eta expansion of a term, see :meth:`expand`, with its free
+        variables bound too: the term its diagram reads back as, up to
+        :meth:`canonical_form` and the names of the variables.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> print(f(a).closure())
+        X(lambda a: f(a))
+        >>> print(f.closure())
+        X(lambda x: f(x))
+        """
+        long = self.expand()
+        body, inputs = (long.body, long.variables)\
+            if isinstance(long, Kappa) else (long, ())
+        offset = len(long.freevars) if long.offset is None else long.offset
+        variables = (*long.freevars[:offset], *inputs,
+                     *long.freevars[offset:])
+        return self.bind(variables, body) if variables else body
+
     def expand(self) -> TermBase:
         """
         The eta expansion of a term: its application to a fresh variable
@@ -2431,20 +2471,19 @@ class TermBase(Serialisable, AlphaEquivalence):
         variable, so that two terms are equal up to alpha, beta and eta
         exactly when their arrows are equal.
         """
-        long = term.expand()
-        closed = cls.kappa_factory(tuple(long.freevars), long)\
-            if long.freevars else long
         return cls.equivalence_factory(
-            term.eval().to_term(), closed.normal_form())
+            term.eval().to_term(), term.closure().normal_form())
 
     @axiom
     def reading(cls, term: Self) -> AbstractEquation:
         """
-        Reading is a section of evaluation: the arrow of a term reads as a
-        term that evaluates back to it, box for box.
+        The diagram of a term reads back as its :meth:`canonical_form`, that
+        of its :meth:`closure`, up to the names of the variables: reading is
+        a section of evaluation, and two terms with the same diagram have
+        the same canonical form.
         """
-        diagram = term.eval()
-        return AbstractEquation(diagram.to_term().eval(), diagram)
+        return cls.equivalence_factory(
+            term.eval().to_term(), term.closure().canonical_form())
 
 
 class Variable(TermBase):
