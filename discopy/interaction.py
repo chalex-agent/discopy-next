@@ -31,6 +31,7 @@ Summary
         :toctree:
 
         Int
+        combinators
 
 Example
 -------
@@ -65,7 +66,7 @@ Example
 """
 
 from __future__ import annotations
-from typing import Self, Sequence
+from typing import Callable, Self, Sequence
 from dataclasses import dataclass
 from functools import wraps
 from operator import index
@@ -1125,5 +1126,62 @@ class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Box):
 
 
 Net.box_factory = Agent
+
 Net.cup_factory, Net.cap_factory = Cup, Cap
 Net.swap_factory, Net.permutation_factory = Swap, Permutation
+
+
+System = Callable[[Agent, Agent], "Net | None"]
+"""
+An interaction system :cite:p:`Lafont97`: a function from a pair of agents
+``alpha: X -> A`` and ``beta: Y -> A`` with the same principal port to the
+net ``X -> Y`` that rewrites their active pair ``alpha >> beta.dagger()``,
+or ``None`` when they do not interact, e.g. :func:`combinators`.
+"""
+
+
+def combinators(alpha: Agent, beta: Agent) -> Net | None:
+    """
+    The symmetric interaction combinators :cite:p:`Lafont97`, an
+    interaction :data:`System` on agents named ``γ``, ``δ`` and ``ε``, with
+    a label as ``data``, e.g. the index of a duplicator ``δ``, and every
+    port of the same type.
+
+    Two agents with the same name and the same data annihilate, wiring the
+    auxiliary ports of one to those of the other, and any other two commute:
+    a copy of each goes on every auxiliary port of the other.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    >>> epsilon = Agent('ε', compact.Ty(), A)
+    >>> assert combinators(gamma, gamma) == Net.id(A @ A)
+    >>> assert combinators(gamma, delta).to_hypergraph() == (
+    ...     delta[::-1] @ delta[::-1] >> A @ Net.swap(A, A) @ A
+    ...     >> gamma @ gamma).to_hypergraph()
+    >>> assert combinators(gamma, epsilon) == epsilon[::-1] @ epsilon[::-1]
+    >>> assert combinators(gamma, Agent('f', A, A)) is None
+
+    Each rule is parallel to its active pair, so it is a double-pushout
+    rule of :class:`~discopy.hypergraph.Hypergraph`, which rewrites a net
+    to its normal form:
+
+    >>> agents = gamma, delta, epsilon
+    >>> rules = [((a >> b[::-1]).to_hypergraph(),
+    ...           combinators(a, b).to_hypergraph())
+    ...          for a in agents for b in agents]
+    >>> net = epsilon @ epsilon >> gamma >> delta[::-1]
+    >>> assert net.to_hypergraph().normal_form(*rules)\\
+    ...     == (epsilon @ epsilon @ epsilon @ epsilon
+    ...         >> gamma @ gamma).to_hypergraph()
+    """
+    if {alpha.name, beta.name} - set("γδε"):
+        return None
+    if (alpha.name, alpha.data) == (beta.name, beta.data):
+        return Net.id(alpha.dom)
+    m, n = len(alpha.dom), len(beta.dom)
+    return Net.id().tensor(*m * [beta.dagger()])\
+        >> Net.permutation(
+            [i * n + j for j in range(n) for i in range(m)], beta.dom ** m)\
+        >> Net.id().tensor(*n * [alpha])

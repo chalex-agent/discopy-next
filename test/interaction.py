@@ -1,6 +1,8 @@
 from pytest import raises
 
-from discopy.interaction import Diagram, Id, Ty
+from discopy import compact
+from discopy.interaction import (
+    Agent, Diagram, Id, Net, System, Ty, combinators)
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -324,3 +326,17 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     F = monoidal.Functor({x: R}, {f: square, f.dagger(): shift}, cod=D)
     assert F(f).inside(2., 1.) == (4., 4.)
     assert F(f.dagger()).inside(2., 1.) == (3., 1.)
+
+
+def test_combinators_labelled_duplicators():
+    system: System = combinators
+    A = compact.Ty('A')
+    agents = [Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)] + [
+        Agent('δ', A @ A, A, data=label) for label in (0, 1)]
+    for alpha in agents:
+        for beta in agents:
+            rule = system(alpha, beta)
+            assert (rule.dom, rule.cod) == (alpha.dom, beta.dom)
+    d0, d1 = agents[2:]
+    assert system(d0, d0) == Net.id(A @ A) != system(d0, d1)
+    assert set(system(d0, d1).boxes) >= {d0, d1[::-1]}
