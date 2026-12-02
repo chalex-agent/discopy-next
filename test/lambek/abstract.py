@@ -66,8 +66,10 @@ def test_Term():
     f, a = (x >> y)("f"), x("a")
     assert type(f) is Constant is Word and f.cod == x >> y
     assert type(f(a)) is Application and f(a).cod == y
-    assert type(x(lambda v: f(v))) is Lambda
-    assert x(lambda v: f(v)).cod == x >> y and a(f, left=True) == f(a)
+    assert type(x(lambda v: f(v))) is Kappa and x(lambda v: f(v)).cod == y
+    assert type(Ty()(lambda: x(lambda v: f(v)))) is Lambda
+    assert Ty()(lambda: x(lambda v: f(v))).cod == x >> y
+    assert a(f, left=True) == f(a)
     assert eval(str(f(a)), dict(locals())) == f(a)
     scope = {"lambek": lambek, "cat": cat, "closed": closed}
     assert eval(repr(f(a)), scope) == f(a)
@@ -86,15 +88,15 @@ def test_from_categorial():
     assert f_(x_).to_abstract() == TermBase.from_biclosed(f_(x_)) == f(x)
     assert x_(g_, left=True).to_abstract() == g(x)
     assert categorial.FX(f_, (Z_ >> X_)("h")).to_abstract()\
-        == Z(lambda x: f((Z >> X)("h")(x)))
+        == Ty()(lambda: Z(lambda x: f((Z >> X)("h")(x))))
     assert categorial.BX(f_, (Y_ >> Z_)("h")).to_abstract()\
-        == X(lambda x: (Y >> Z)("h")(f(x)))
+        == Ty()(lambda: X(lambda x: (Y >> Z)("h")(f(x))))
     assert categorial.FC((Z_ << Y_)("h"), f_).to_abstract()\
-        == X(lambda x: (Y >> Z)("h")(f(x)))
+        == Ty()(lambda: X(lambda x: (Y >> Z)("h")(f(x))))
     assert categorial.BC(g_, (Y_ >> Z_)("h")).to_abstract()\
-        == X(lambda x: (Y >> Z)("h")(g(x)))
+        == Ty()(lambda: X(lambda x: (Y >> Z)("h")(g(x))))
     for raised in (categorial.FTR(Y_, x_), categorial.BTR(Y_, x_)):
-        assert raised.to_abstract() == (X >> Y)(lambda f: f(x))
+        assert raised.to_abstract() == Ty()(lambda: (X >> Y)(lambda f: f(x)))
 
     n, s = categorial.Ty("n"), categorial.Ty("s")
     N, S = Ty("n"), Ty("s")
@@ -143,11 +145,11 @@ def test_Lexicon():
 
 def test_strings():
     Alice, loves, Bob = map(String, ("Alice", "loves", "Bob"))
-    empty = Position(lambda x: x)
+    empty = Ty()(lambda: Position(lambda x: x))
     assert String == Position >> Position
     sentence = Alice.compose(loves, Bob)
     assert sentence.is_linear
-    assert sentence == Position(lambda x: Bob(loves(Alice(x))))
+    assert sentence == Ty()(lambda: Position(lambda x: Bob(loves(Alice(x)))))
     assert tokens(sentence) == tokens(Alice.compose(loves.compose(Bob)))\
         == ["Alice", "loves", "Bob"]
     assert tokens(empty.compose(Alice)) == tokens(Alice.compose(empty))\

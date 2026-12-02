@@ -112,7 +112,7 @@ class Ty(markov.Ty, closed.symmetric.Ty):
     A closed Markov type is a symmetric closed type, i.e. where left and
     right exponentials coincide, `X << Y == X ** Y == Y >> X`, with products.
 
-    Applying a closed type to a function yields an :class:`Term` e.g.
+    Applying a closed type to a function yields its :class:`Kappa`, e.g.
 
     >>> X, Y = Ty("X"), Ty("Y")
     >>> t = X(lambda x: (X >> Y)(lambda f: f(x)))
@@ -640,7 +640,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> t, u = (X >> Y)("t"), (Y >> Z)("u")
         >>> print(t.compose(u))
-        X(lambda x: u(t(x)))
+        Ty()(lambda: X(lambda x: u(t(x))))
         """
         if not others:
             return self
@@ -811,9 +811,9 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         >>> X, Y = Ty("X"), Ty("Y")
         >>> choices = [4, 2, 0, 2, 0, 0, 2, 2]
         >>> print(TermBase.generate(Y << X, choices, [X], "x"))
-        X(lambda x0: c0(x0)(x0))
+        Ty()(lambda: X(lambda x0: c0(x0)(x0)))
         >>> print(TermBase.generate(Y << X, [4, 0], [X], "x"))
-        X(lambda x0: c0)
+        Ty()(lambda: X(lambda x0: c0))
         """
         return closed.monoidal.Sampler(
             cls, iter(choices), types, letters, linear=False,
@@ -983,7 +983,7 @@ class Lambda(TermBase, closed.monoidal.Lambda):
     which need not occur in it or may occur several times.
 
     >>> X, Y = Ty("X"), Ty("Y")
-    >>> term = X(lambda x: Tuple(x, x))
+    >>> term = Ty()(lambda: X(lambda x: Tuple(x, x)))
     >>> assert isinstance(term, Lambda) and term.cod == X >> X * X
     """
     serialised_attrs = closed.monoidal.Lambda.serialised_attrs
@@ -1019,6 +1019,42 @@ class Lambda(TermBase, closed.monoidal.Lambda):
             var = type(var).fresh(var.name, var.cod, body, *inside.values())
             body = Substitution({self.var: var})(body)
         return type(self)(var, Substitution(inside)(body))
+
+
+class Kappa(Lambda, closed.monoidal.Kappa):
+    """
+    The kappa abstraction ``var.cod(lambda var: body)`` of a variable in a
+    term, its outermost abstraction: it evaluates to the diagram of its body
+    with the variable as its last input, after its free variables, discarded
+    or copied as the body uses it, and it is a :class:`Lambda` inside
+    another term.
+
+    >>> X = Ty("X")
+    >>> assert X(lambda x: Tuple(x, x)).eval()\\
+    ...     == Diagram.copy(X) >> Pack(X * X)
+    >>> assert X(lambda x: Tuple()).eval() == Diagram.discard(X)
+    """
+    def __init__(self, var: Variable, body: Term, left: bool = False):
+        Lambda.__init__(self, var, body, left)
+        self.dom, self.cod = self.dom @ var.cod, self.body.cod
+
+    def eval(self, functor=None, context=None):
+        context = self.freevars if context is None else list(context)
+        return self.body.eval(functor or self.functor, context + [self.var])
+
+    def normal_form(self, budget=None, strategy=None):
+        """
+        The kappa of the normal form of the body: a kappa is not a value,
+        so it stays outermost, whereas :meth:`reduce` reads it as the
+        :class:`Lambda` it is inside a term.
+
+        >>> X = Ty('X')
+        >>> f = (X >> X)('f')
+        >>> term = X(lambda x: X(lambda y: f(y))(x))
+        >>> assert term.normal_form() == X(lambda x: f(x))
+        """
+        return type(self)(
+            self.var, self.body.normal_form(budget, strategy), self.left)
 
 
 class Compound(TermBase):
@@ -1068,6 +1104,7 @@ class Tuple(Compound):
     def __init__(self, *terms: Term):
         for term in terms:
             assert_isinstance(term, TermBase)
+        terms = tuple(term.nested() for term in terms)
         self.terms = terms
         self.freevars = list(dict.fromkeys(
             sum([term.freevars for term in terms], [])))
@@ -1086,7 +1123,7 @@ class Tuple(Compound):
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # Compound deletes it
         "The term as printed, computed once from its parts when first read."
-        return f"Tuple({', '.join(map(str, self.terms))})"
+        return f"Tuple({', '.join(term.inner() for term in self.terms)})"
 
     @property
     def is_linear(self):
@@ -1166,6 +1203,7 @@ class Projection(Compound):
     def __init__(self, arg: Term, index: int):
         assert_isinstance(arg, TermBase)
         assert_isinstance(index, int)
+        arg = arg.nested()
         if not arg.cod.is_product:
             raise TypeError(f"Expected {Product}, got {arg.cod!r}")
         if not 0 <= index < len(arg.cod.factors):
@@ -1181,7 +1219,7 @@ class Projection(Compound):
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # Compound deletes it
         "The term as printed, computed once from its parts when first read."
-        return f"Projection({self.arg}, {self.index})"
+        return f"Projection({self.arg.inner()}, {self.index})"
 
     @property
     def is_linear(self):
@@ -1262,6 +1300,7 @@ class Let(Compound):
                  body: Term):
         assert_isinstance(expression, TermBase)
         assert_isinstance(body, TermBase)
+        expression, body = expression.nested(), body.nested()
         variables = tuple(variables)
         for var in variables:
             assert_isinstance(var, Variable)
@@ -1292,7 +1331,8 @@ class Let(Compound):
         "The term as printed, computed once from its parts when first read."
         params = " " + ", ".join(x.name for x in self.variables)\
             if self.variables else ""
-        return f"let({self.expression}, lambda{params}: {self.body})"
+        return f"let({self.expression.inner()}, "\
+            f"lambda{params}: {self.body.inner()})"
 
     @property
     def rest(self) -> list[closed.monoidal.Variable]:
@@ -1408,7 +1448,7 @@ def let(expression: Term, body: Callable) -> Let:
     >>> block = E(lambda x: let(Tuple(query(x), key(x), value(x)),
     ...     lambda q, k, v: let(attention(Tuple(q, k, v)),
     ...         lambda a: feed_forward(a))))
-    >>> assert block.cod == E >> E
+    >>> assert block.cod == E == block.eval().dom
     >>> block.draw(doctest="docs/_static/closed/catgpt-block.svg",
     ...     aspect="auto", figsize=(6, 8), margins=(0.2, 0))
 
@@ -1495,7 +1535,7 @@ class BohmTree:
     >>> assert tree[0] == BohmTree(X, (f, x), 1, tree.strategy, ())
     >>> assert tree == eval(repr(tree))
     >>> print(tree.to_term())
-    (X >> X)(lambda f: X(lambda x: f(x)))
+    Ty()(lambda: (X >> X)(lambda f: X(lambda x: f(x))))
     """
     head_cod: Ty
     variables: tuple[Variable | Constant, ...]
@@ -1709,6 +1749,7 @@ Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
 Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 Ty.product_factory = Product
 TermBase.strategy_factory = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)

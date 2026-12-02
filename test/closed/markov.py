@@ -19,7 +19,7 @@ def church(n, X):
                 result = f(result)
             return result
         return X(inner)
-    return (X >> X)(body)
+    return Ty()(lambda: (X >> X)(body))
 
 
 def test_exp():
@@ -426,7 +426,8 @@ def test_reduce_strategy():
         Strategy().order((c, ))
     e, g = Constant('e', X), Constant('g', X >> X)
     assert e.reduce().to_term() == e == e.normal_form()
-    lam, tagged = X(lambda x: g(x)), Constant('t', X, data=[1])
+    lam = Ty()(lambda: X(lambda x: g(x)))
+    tagged = Constant('t', X, data=[1])
     assert lam.reduce().to_term() == lam and lam.reduce().cod() == lam.cod
     assert g(tagged).normal_form() == g(tagged)
     assert X(lambda x: g(x))(e).normal_form() == g(e)
@@ -447,7 +448,7 @@ def test_normal_form_constants():
         X(lambda y: twice(f(y)))(a)]
     expected = [
         f(a)(c), f(c)(a), f(a)(f(a)(c)), f(shadow)(shadow),
-        X(lambda x: f(a)(f(a)(x)))]
+        Ty()(lambda: X(lambda x: f(a)(f(a)(x))))]
     F = Functor({X: int}, {
         f: Function(lambda: lambda m: lambda n: 2 * m - n, (),
                     Function.exp(Function.exp((int, ), (int, )), (int, ))),
@@ -494,7 +495,7 @@ def test_substitution_under_binder():
     z, y_ = Variable("z", X), Variable("y_", X)
     term = X(lambda y: f(y))
     assert Substitution({f: h(y)(z)})(term)\
-        == Lambda(y_, h(y)(z)(y_))
+        == Kappa(y_, h(y)(z)(y_))
 
 
 def test_Application_without_freevars():
@@ -513,7 +514,8 @@ def test_Application_freevars_order():
     body = F(f(A('a'))(B('b'))(C('c')))(A('a'))
     assert body.freevars == [] and body.dom == Ty()
 
-    t = A(lambda a: B(lambda b: C(lambda c: F(f(a)(b)(c))(a))))
+    t = Ty()(lambda: A(lambda a: B(lambda b: C(
+        lambda c: F(f(a)(b)(c))(a)))))
     inside = t.body.body.body
     assert [x.name for x in inside.freevars] == ['a', 'b', 'c']
     assert inside.dom == A @ B @ C
@@ -524,7 +526,7 @@ def test_Abstraction_of_unused_variable():
     """ Abstracting a variable absent from the body discards it, see #541. """
     X, Y = Ty('X'), Ty('Y')
     h = (X >> Y)('h')
-    t = X(lambda x: h)
+    t = Ty()(lambda: X(lambda x: h))
     assert t.freevars == [] and t.cod == X >> (X >> Y)
     curry, = t.eval().boxes
     assert curry.arg == Discard(X) >> h.eval()
@@ -560,11 +562,11 @@ def test_nonlinear_eval():
     """ A repeated variable is copied, an unused one is discarded. """
     X, Y = Ty('X'), Ty('Y')
     g = (X >> (X >> Y))('g')
-    copied, = X(lambda x: g(x)(x)).eval().boxes
+    copied, = Ty()(lambda: X(lambda x: g(x)(x))).eval().boxes
     assert not copied.arg.is_linear
     assert any(isinstance(box, Copy) for box in copied.arg.boxes)
 
-    discarded, = Y(lambda y: X(lambda x: g(x)(x))).eval().boxes
+    discarded, = Ty()(lambda: Y(lambda y: X(lambda x: g(x)(x)))).eval().boxes
     assert any(isinstance(box, Discard) for box in discarded.arg.boxes)
 
 
@@ -737,7 +739,7 @@ def test_Sampler_nonlinear():
     choices = [4, 2, 0, 2, 0, 0, 2, 2]
     term = TermBase.generate(Y << X, choices, [X], "x")
     assert term.alpha_eq(TermBase.generate(Y << X, choices, [X], "y"))
-    assert str(term) == "X(lambda x0: c0(x0)(x0))"
+    assert str(term) == "Ty()(lambda: X(lambda x0: c0(x0)(x0)))"
 
 
 def test_from_biclosed():
@@ -785,7 +787,7 @@ def test_discard_and_nonlinear_eval():
     assert not Copy(x).is_linear
 
     g = (x >> (x >> y))("g")
-    shared_abstraction = x(lambda v: x(lambda w: g(w)(v))(v))
+    shared_abstraction = Ty()(lambda: x(lambda v: x(lambda w: g(w)(v))(v)))
     diagram = shared_abstraction.eval()
     assert diagram.dom == Ty() and diagram.cod == x >> y
 
@@ -833,8 +835,9 @@ def test_compose():
     """ Terms of function types compose, the first one applied first. """
     X, Y, Z = map(Ty, "XYZ")
     t, u, v = (X >> Y)("t"), (Y >> Z)("u"), (Z >> X)("v")
-    assert t.compose() == t and t.compose(u) == X(lambda x: u(t(x)))
-    assert t.compose(u, v) == X(lambda x: v(u(t(x))))
+    assert t.compose() == t
+    assert t.compose(u) == Ty()(lambda: X(lambda x: u(t(x))))
+    assert t.compose(u, v) == Ty()(lambda: X(lambda x: v(u(t(x)))))
     free = Variable("x", X >> Y)
     assert free.compose(u, v).freevars == [free]
     for left, right in [(u, t), (X("a"), t)]:

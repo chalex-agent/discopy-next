@@ -558,7 +558,7 @@ class ProofNet(Testable):
         >>> net.links
         ((1, 4), (2, 0), (5, 3))
         """
-        if term.freevars or not term.is_linear:
+        if term.freevars or term.dom or not term.is_linear:
             raise AxiomError(f"{term} is not a closed linear term.")
         constants, edges, wires = [], [], itertools.count()
 
