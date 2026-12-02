@@ -699,7 +699,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "feedback.Wait feedback.cat.Wait": "c(x)",
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
-    "interaction.Coagent": 'c("f", x, x @ y, data=v)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
     "markov.Copy comarkov.Merge": "c(x, 3)",
