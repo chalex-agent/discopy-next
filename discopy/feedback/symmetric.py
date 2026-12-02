@@ -49,6 +49,7 @@ the two apart, see
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, symmetric
+from discopy.utils import BinaryBoxConstructor
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
 from discopy.cat import factory, kappa_calculus
@@ -136,7 +137,8 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric feedback diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, balanced.Braid, Box):
+class Swap(Permutation, symmetric.Swap, balanced.Braid, BinaryBoxConstructor,
+           Box):
     """ A swap in a symmetric feedback diagram. """
 
 

@@ -58,7 +58,7 @@ from discopy.closed.markov import Equation  # noqa: F401
 from discopy.drawing import Drawing
 from discopy.feedback import markov
 from discopy.feedback.closed import symmetric
-from discopy.utils import factory_name, from_tree
+from discopy.utils import BinaryBoxConstructor, factory_name, from_tree
 
 
 class Wire(symmetric.Wire, closed.markov.Wire):
@@ -385,7 +385,7 @@ Function.register(Permutation)
 
 
 class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
-           Box):
+           BinaryBoxConstructor, Box):
     """ A swap in a closed feedback diagram. """
 
 

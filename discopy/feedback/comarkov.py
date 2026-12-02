@@ -38,6 +38,7 @@ Example
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, comarkov, feedback, hypergraph, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
@@ -122,7 +123,8 @@ class Permutation(comarkov.Permutation, symmetric.Permutation, Box):
 Cofunction.register(Permutation)
 
 
-class Swap(Permutation, comarkov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, comarkov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a comarkov feedback diagram. """
 
 

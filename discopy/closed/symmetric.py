@@ -47,7 +47,7 @@ from typing import ClassVar
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
 from discopy.abc import BalancedCategory, ClosedSymmetricCategory
 from discopy.cat import factory
-from discopy.utils import factory_name
+from discopy.utils import BinaryBoxConstructor, factory_name
 
 
 class Wire(closed.monoidal.Wire):
@@ -182,7 +182,7 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric closed diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, Box):
+class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
     """ The symmetric swap in a symmetric closed diagram. """
 
 

@@ -87,7 +87,7 @@ from discopy.abc import (
     RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
-from discopy.utils import deprecated_alias
+from discopy.utils import BinaryBoxConstructor, deprecated_alias
 from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 
@@ -222,7 +222,7 @@ class Permutation(traced.Permutation, Box):
     r = property(lambda self: self.rotate(left=False))
 
 
-class Swap(Permutation, traced.Swap, Box):
+class Swap(Permutation, traced.Swap, ribbon.Braid, BinaryBoxConstructor, Box):
     """
     A compact swap is a symmetric swap in a compact diagram.
 

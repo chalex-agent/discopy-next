@@ -111,6 +111,7 @@ functions gives the random walk:
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import feedback, stream
 from discopy.abc import DaggerDataflowCategory, SymmetricCategory
 from discopy.cat import factory, kappa_calculus
@@ -184,7 +185,8 @@ class Permutation(markov.Permutation, symmetric.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, markov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a Markov dataflow diagram. """
 
 
