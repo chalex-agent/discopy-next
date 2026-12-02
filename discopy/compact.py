@@ -91,7 +91,7 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import (
-    BinaryBoxConstructor, classproperty, deprecated_alias)
+    BinaryBoxConstructor, classproperty, deprecated_alias, from_tree)
 from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 
@@ -244,9 +244,14 @@ class Brauer(pivotal.TemperleyLieb, Box):
     on no boxes: a matching of the boundary points of a rectangle as for a
     :class:`~discopy.pivotal.TemperleyLieb`, where strands may cross. The
     twist is trivial and a crossing is a swap, so over and under are
-    forgotten. There are no closed loops: a loop is a scalar, which the
-    free compact category does not delete. Two Brauer diagrams are equal
-    if and only if their pairs are.
+    forgotten.
+
+    A closed loop is a scalar, which the free compact category does not
+    delete: it is kept as data and never evaluated. As the category is
+    symmetric, a loop is only its atomic type, whatever its orientation
+    and wherever it is, so the loops are a multiset of atomic types. Two
+    Brauer diagrams are equal if and only if their pairs and their loops
+    are.
 
     A :class:`Layer` stores a Brauer diagram as plumbing, beside a
     :class:`Permutation`, and :meth:`~discopy.monoidal.Diagram.foliation`
@@ -257,6 +262,7 @@ class Brauer(pivotal.TemperleyLieb, Box):
         dom : The domain, its points numbered ``0`` to ``len(dom) - 1``.
         cod : The codomain, its points numbered from ``len(dom)`` on.
         pairs : The strands, as pairs of points.
+        loops : The atomic type of each loop.
 
     Example
     -------
@@ -265,6 +271,8 @@ class Brauer(pivotal.TemperleyLieb, Box):
     >>> assert crossed.foliation() == Brauer(
     ...     x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
     >>> assert (Swap(x, y) >> Swap(y, x)).foliation() == Id(x @ y)
+    >>> loop = Cap(x.r, x) >> Swap(x.r, x) >> Cup(x, x.r)
+    >>> assert loop.foliation() == Brauer(Ty(), Ty(), [], [x])
 
     A Brauer diagram draws as a permutation, cups, caps and a permutation,
     see :meth:`to_generators`.
@@ -276,6 +284,36 @@ class Brauer(pivotal.TemperleyLieb, Box):
         :align: center
     """
     planar = False
+
+    def normal_loops(self, loops) -> tuple:
+        """
+        The atomic type of each loop, sorted.
+
+        Parameters:
+            loops : The type of each loop, in either orientation.
+        """
+        atoms = (label.r if label.z else label for label in loops)
+        return tuple(sorted(atoms, key=repr))
+
+    def moved_loops(self, top, bottom) -> tuple:
+        return self.loops
+
+    def composite_loops(self, other, new) -> tuple:
+        return self.loops + other.loops + tuple(label for _, label in new)
+
+    @property
+    def labels(self) -> tuple:
+        return self.loops
+
+    def loops_repr(self, show) -> str:
+        return "[" + ", ".join(map(show, self.loops)) + "]"
+
+    def loops_to_tree(self) -> list:
+        return [label.to_tree() for label in self.loops]
+
+    @classmethod
+    def loops_from_tree(cls, tree: list) -> list:
+        return list(map(from_tree, tree))
 
     @classmethod
     def from_layer(cls, layer) -> Brauer | None:
@@ -320,7 +358,7 @@ class Brauer(pivotal.TemperleyLieb, Box):
         if isinstance(value, (rigid.Cup, rigid.Cap)):
             return cls(value.dom, value.cod, [(0, 1)])
         if isinstance(value, pivotal.TemperleyLieb):
-            return cls(value.dom, value.cod, value.pairs)
+            return cls(value.dom, value.cod, value.pairs, value.labels)
         if not hasattr(value, "to_generators"):
             return None
         generators = value.to_generators()
@@ -349,6 +387,13 @@ class Brauer(pivotal.TemperleyLieb, Box):
         >>> print(Brauer(x @ x.r @ y, y, [(0, 1), (2, 3)]).to_generators())
         Cup(x, x.r) @ y
         """
+        if self.loops:
+            result = type(self)(self.dom, self.cod, self.pairs).to_generators()
+            for label in self.loops:
+                cod = result.cod
+                result = result >> self.cap_factory(label, label.r) @ cod\
+                    >> self.cup_factory(label, label.r) @ cod
+            return result.merge_layers(fuse=False)
         if self.is_planar:
             return super().to_generators().merge_layers(fuse=False)
         n, dom, cod = len(self.dom), self.dom, self.cod

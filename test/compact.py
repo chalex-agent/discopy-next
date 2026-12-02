@@ -124,7 +124,7 @@ def test_Brauer_against_hypergraphs():
                 return None
             points.remove(j)
             pairs.append((i, j))
-        return Brauer(dom, cod, pairs)
+        return Brauer(dom, cod, pairs, rng.choices(atoms, k=rng.randint(0, 1)))
 
     found = equal = 0
     for _ in range(2000):

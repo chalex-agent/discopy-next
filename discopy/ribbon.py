@@ -443,6 +443,11 @@ class Tangle(Box):
     * a run of crossings is the word of its :class:`BraidWord`, i.e. of its
       Garside normal form.
 
+    A closed loop is a scalar, which the free ribbon category does not
+    delete: it is kept as data, a cap then a cup in the word, and never
+    evaluated. A loop may be knotted, linked with others or twisted, so
+    no rewrite takes it out of the word.
+
     Two tangles in the same form are equal, so ``==`` is sound: ``True``
     means equal. It is not complete: ``False`` does not prove them
     different, e.g. a twist slid through a crossing is not seen to be
