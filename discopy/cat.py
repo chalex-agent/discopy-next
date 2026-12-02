@@ -1312,6 +1312,14 @@ class Functor(Category[type, "Functor"]):
     ...                      else (lambda n: n + 1),
     ...     cod=python.Function)
     >>> assert F(f)(1) == 2 and F(f[::-1])(1) == 0
+
+    A constant of a term, see :class:`TermBase`, stands for its box as a key
+    of :code:`ar_map`, which keeps the box: one functor maps diagrams and
+    terms alike.
+
+    >>> F = Functor({X: Y, Y: Z}, {Constant(f): g})
+    >>> assert list(F.ar_map.mapping) == [f]
+    >>> assert F(f) == g and Constant(f)(Variable("x", X)).eval(F) == g
     """
     ob = type[Category]
     dom: type[Any] = Arrow
@@ -1378,7 +1386,9 @@ class Functor(Category[type, "Functor"]):
                 raise utils.AxiomError(messages.NO_COMPOSITE.format(
                     factory_name(type(functor))))
         ob_map, ar_map = (
-            {key: other(self(key)) for key in mapping}
+            {key: other(value if isinstance(
+                value := mapping[key], AlphaEquivalence) else self(key))
+             for key in mapping}
             if isinstance(mapping, Mapping) else (lambda key: other(self(key)))
             for mapping in (self.ob_map.mapping, self.ar_map.mapping))
         return type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
@@ -1391,6 +1401,9 @@ class Functor(Category[type, "Functor"]):
         self.dom, self.cod = dom or type(self).dom, cod or type(self).cod
         self.ob_map: MappingOrCallable[Ob, Ob] = MappingOrCallable(
             ob_map or {})
+        if isinstance(mapping := getattr(ar_map, "mapping", ar_map), Mapping):
+            ar_map = {key.box if isinstance(key, AlphaEquivalence) else key:
+                      value for key, value in mapping.items()}
         self.ar_map: MappingOrCallable[Box, Arrow] = MappingOrCallable(
             ar_map or {})
 
