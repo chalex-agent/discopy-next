@@ -182,7 +182,7 @@ TermBase, Variable, Constant, Application, Kappa, Let = (
 class TraceTerm(balanced.TraceTerm, TermBase):
     """
     The binding of a recursive variable in a symmetric traced category, see
-    :class:`discopy.feedback.TraceTerm`.
+    :class:`~discopy.feedback.TraceTerm`.
 
     >>> x, u = Ty('x'), Ty('u')
     >>> f = Box('f', x @ u, x @ u)
