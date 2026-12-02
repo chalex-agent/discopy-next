@@ -82,8 +82,11 @@ def test_Diagram_permutation(monkeypatch):
     monkeypatch.setattr(Diagram, "ob", Nat)
     assert Diagram.swap(x, x ** 2)\
         == Diagram.swap(x, x) @ Id(x) >> Id(x) @ Diagram.swap(x, x)\
+        == Diagram.permutation([1, 2, 0]).to_swaps()
+    assert Diagram.permutation([1, 0], [x, x ** 2])\
         == Diagram.permutation([1, 2, 0])\
-        == Diagram.permutation([2, 0, 1]).dagger()
+        == Diagram.permutation([2, 0, 1]).dagger()\
+        == Permutation(x ** 3, [1, 2, 0])
     with raises(ValueError):
         Diagram.permutation([2, 0])
     with raises(ValueError):
@@ -471,6 +474,11 @@ def test_Functor_asks_the_level_of_its_codomain():
     x, y = Ty('x'), Ty('y')
     left, right = x.to_drawing(), y.to_drawing()
     assert Drawing.swap(left, right).cod == (y @ x).to_drawing()
+
+    z = Ty('z')
+    double = Functor(lambda ob: ob @ ob, {})
+    assert double(Permutation(x @ y @ z, [1, 2, 0]))\
+        == Permutation(x @ x @ y @ y @ z @ z, [2, 3, 4, 5, 0, 1])
 
     functor = Functor({x: int, y: str}, {}, cod=Function)
     cycle = functor(Permutation(x @ y @ x, [1, 2, 0]))
