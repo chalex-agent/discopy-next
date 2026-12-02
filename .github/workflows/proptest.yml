@@ -22,7 +22,9 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The matrix grew past 30 minutes on 4 vCPUs with #763's levels; 45 until
+    # derived laws are skipped, see next#763.
+    timeout-minutes: 45
     env:
       # Every run replays what the database remembers and generates the few
       # examples of a pull request on top, from a fixed seed so that a run
