@@ -76,25 +76,20 @@ This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone 
 
 ```python
 from discopy.utils import factory
-from discopy.symmetric import Ty, Box, Diagram
+from discopy.symmetric import Ty, Diagram
 
 @factory
 class Ingredient(Ty):
-  "The objects of the category of recipe diagrams."
+  "The objects of the category of recipes."
 
 @factory
 class Recipe(Diagram):
+  "The symmetric category of recipes, its boxes and swaps built by DisCoPy."
   ob = Ingredient
 
-class CookingStep(Box, Recipe):
-  "A cooking step is a box in a recipe diagram."
-
-# Recipes know how to swap: DisCoPy builds Recipe.Swap on first use.
-assert issubclass(Recipe.Swap, Recipe)
-
 egg, white, yolk = Ingredient("egg"), Ingredient("white"), Ingredient("yolk")
-crack = CookingStep("crack", egg, white @ yolk)
-merge = lambda X: CookingStep("merge", X @ X, X)
+crack = Recipe.Box("crack", egg, white @ yolk)
+merge = lambda X: Recipe.Box("merge", X @ X, X)
 
 # DisCoPy allows string diagrams to be defined as Python functions
 
@@ -119,7 +114,7 @@ We can get more general diagrams by specifying the list of layers `inside` manua
 
 ```python
 from discopy.monoidal import Equation
-from discopy.symmetric import Layer
+from discopy.symmetric import Box, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
