@@ -606,16 +606,15 @@ class Box(monoidal.Box, Diagram):
     def __init__(self, *args, time_step: int = 0, **params):
         self._time_step = time_step
         if time_step:
-            args = list(args)
-            for i, key in ((1, "dom"), (2, "cod")):
-                where, at = (params, key) if key in params else (args, i)
-                if where is args and len(args) <= i:
-                    continue
-                x = self.cast_ob(where[at])
-                if any(getattr(wire, "time_step", time_step) < time_step
-                       for wire in x.inside):
-                    x = x.delay(time_step)
-                where[at] = x
+            def delayed(x):
+                x = self.cast_ob(x)
+                return x.delay(time_step) if any(
+                    getattr(wire, "time_step", time_step) < time_step
+                    for wire in x.inside) else x
+            args = tuple(
+                delayed(x) if i in (1, 2) else x for i, x in enumerate(args))
+            params = {key: delayed(x) if key in ("dom", "cod") else x
+                      for key, x in params.items()}
         super().__init__(*args, **params)
 
     @time_step.setter
