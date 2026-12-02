@@ -5,7 +5,7 @@
 > 4. monoidal.py:2657 [P2] `rewrite_to` can return a rewrite whose domain is not `self` when either diagram has multiple boxes in a layer.
 > 5. backend.py:1181 [P2] Left-to-right smooth GIFs lose braid and spider halos because `Transposed` inherits the no-op `Backend.draw_halo`.
 
-- [ ] braided.py:472 Slide repr drops braid
+- [WIP] @T-a95462d5-2026-12-02 10:46 braided.py:472 Slide repr drops braid
 - [ ] ADR: laxators are inferred, not data
 - [ ] rewrite.py:378 to_gif default left_to_right
 - [ ] monoidal.py:2657 rewrite_to with several boxes in a layer
