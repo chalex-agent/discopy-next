@@ -3666,6 +3666,15 @@ f(c, b), which has no stack to say where it stands.
         return start
 
     def canonical_form(self):
+        """
+        The kappa of the canonical form of its body, see
+        :meth:`~discopy.cat.TermBase.canonical_form`.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> print(x(lambda a: let(f(a), lambda b: g(b))).canonical_form())
+        x(lambda a: g(f(a)))
+        """
         return type(self)(
             self.variables, self.body.canonical_form(), self.offset)
 
