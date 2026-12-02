@@ -820,7 +820,7 @@ class Functor(monoidal.Functor):
     def __call__(self, other):
         if isinstance(other, BraidWord):
             result = self(other.to_generators())
-            return result.fuse_plumbing(least=1)\
+            return result.merge_layers()\
                 if isinstance(result, monoidal.Diagram) else result
         if isinstance(other, Braid) and not other.is_dagger\
                 and hasattr(self.cod, "braid"):
