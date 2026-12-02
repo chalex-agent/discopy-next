@@ -2381,7 +2381,12 @@ class SymmetricCategory[
     @rule
     def inverse_twisting[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The inverse of the twist of an atom, the identity. """
+        """
+        The inverse of the twist of an atom, the identity.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.inverse_twisting(Ty('x')) == Diagram.id(Ty('x'))
+        """
         return cls.id(x)
 
     braid_then_inverse = BraidedCategory.braid_then_inverse.inapplicable(
