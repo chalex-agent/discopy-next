@@ -19,7 +19,7 @@
 > > let's also implement a term language for interaction nets, you know the one right?
 
 - [x] Move the laws compact sets on interaction.Diagram[compact.Diagram] into interaction, so that interaction imports compact and compact no longer imports interaction
-- [WIP] @T-cbc292e0-2026-12-02 10:09 interaction.Agent(compact.Box): one output, the principal port, its auxiliary ports as domain, typed (a rule meets an output A with an output A.r through a cup)
+- [x] interaction.Agent(compact.Box): one output, the principal port, its auxiliary ports as domain, typed (a rule meets an output A with an output A.r through a cup)
 - [WIP] @T-cbc292e0-2026-12-02 10:09 interaction.Net(compact.Diagram): every box an Agent, no spiders
 - [ ] Interaction rules as compact rewrites: needs compact.Rewrite, i.e. #706 merged and extended to compact (rewrite.Rewrite[compact.Diagram]); a rule is a Step from an active pair to its right-hand side
 - [ ] interaction.System: a function from a pair of agents to their rule, or None; the symmetric interaction combinators as one, with labelled duplicators
