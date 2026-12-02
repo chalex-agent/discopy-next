@@ -162,6 +162,7 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
+    plumbing_factory = None
     box_factory: ClassVar[type["Box"]]
     braid_factory: ClassVar[type["Braid"]]
     functor_factory: ClassVar[type["Functor"]]
@@ -734,6 +735,8 @@ class DualRail(balanced.DualRail, Functor):
             return DualRailCap(self(other.cod[:1]), self(other.cod[1:]))
         if isinstance(other, (balanced.Braid, Twist)):
             return super().__call__(other)  # A single dual rail box crossing.
+        if isinstance(other, (Tangle, BraidWord)):
+            return Functor.__call__(self, other)
         if isinstance(other, Box) and not other.time_step\
                 and not other.args and not isinstance(
                     other, (Sum, feedback.Wait)):
