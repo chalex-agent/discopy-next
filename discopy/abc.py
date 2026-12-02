@@ -2199,20 +2199,6 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
             dom : The object on which to take the twist.
         """
 
-    @classmethod
-    def twist_inverse(cls, dom: C0) -> C1:
-        """
-        The inverse of the twist on an object, its dagger by default.
-
-        Parameters:
-            dom : The object on which to take the inverse twist.
-
-        >>> from discopy.ribbon import Ty, Diagram
-        >>> x = Ty('x')
-        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
-        """
-        return cls.twist(dom).dagger()
-
     @axiom
     def balanced_twist[X: Atom[C0], Y: Atom[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
@@ -2245,7 +2231,7 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
     def inverse_twisting[X: Atom[C0]](
             cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """ The inverse of the twist of an atom. """
-        return cls.twist_inverse(x)
+        return cls.twist(x).dagger()
 
 
 class SymmetricCategory[
@@ -2265,19 +2251,6 @@ class SymmetricCategory[
 
         >>> from discopy.symmetric import Ty, Diagram
         >>> assert Diagram.twist(Ty('x')) == Diagram.id(Ty('x'))
-        """
-        return cls.id(dom)
-
-    @classmethod
-    def twist_inverse(cls, dom: C0) -> C1:
-        """
-        The inverse of the twist of a symmetric category, the identity.
-
-        Parameters:
-            dom : The object on which to take the inverse twist.
-
-        >>> from discopy.symmetric import Ty, Diagram
-        >>> assert Diagram.twist_inverse(Ty('x')) == Diagram.id(Ty('x'))
         """
         return cls.id(dom)
 
@@ -2404,6 +2377,12 @@ class SymmetricCategory[
     ) -> Hom[C1, Tensor[Y, X], Tensor[X, Y]]:
         """ The inverse of the braid of two atoms, the swap the other way. """
         return cls.swap(y, x)
+
+    @rule
+    def inverse_twisting[X: Atom[C0]](
+            cls, x: Var[C0, X]) -> Hom[C1, X, X]:
+        """ The inverse of the twist of an atom, the identity. """
+        return cls.id(x)
 
     braid_then_inverse = BraidedCategory.braid_then_inverse.inapplicable(
         messages.SWAP_INVOLUTION)
