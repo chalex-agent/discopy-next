@@ -180,7 +180,7 @@ from discopy.utils import (
 )
 
 
-class Wire(monoidal.Wire):
+class Wire(closed.monoidal.Wire):
     """
     A rigid object has adjoints :meth:`Wire.l` and :meth:`Wire.r`.
 

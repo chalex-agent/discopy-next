@@ -61,8 +61,10 @@ from discopy import cat, hypergraph, messages
 from discopy.abc import (
     BalancedCategory,
     BraidedCategory,
+    ComarkovCategory,
     CompactCategory,
     DaggerMonoidalCategory,
+    HypergraphCategory,
     MarkovCategory,
     PivotalCategory,
     Pregroup,
@@ -1142,9 +1144,9 @@ class CMap[category](
         factory = cls if cls.category is category else cls[category]
         if any(isinstance(box, Sum) for box in old.boxes):
             raise AxiomError(messages.NO_SUMS.format(factory_name(factory)))
-        functor = (factory.functor if cls.category is None else cls.functor)(
-            ob_map=lambda typ: typ, ar_map=factory.from_box,
-            dom=category, cod=factory)
+        functor = (factory.functor if cls.category is None else cls.functor)\
+            .below(factory)(ob_map=lambda typ: typ, ar_map=factory.from_box,
+                            dom=category, cod=factory)
         trace = getattr(category, "Trace", ())
         if not isclass(trace) or issubclass(category, SymmetricCategory):
             trace = ()
@@ -1314,6 +1316,27 @@ class CMap[category](
             ((i, size + size - 1 - i) for i in range(size)),
             2 * size)
         return cls(cls.ob(), left @ right, (), edge, check=False)
+
+    @classmethod
+    def levels(cls, category=None) -> tuple[type, ...]:
+        """
+        The levels of ``category`` that a map over it is a category of
+        besides compact ones: hypergraph, Markov and comarkov categories when
+        it is one, whose spiders, copies and merges the map keeps as boxes,
+        see :meth:`spiders`, :meth:`copy` and :meth:`merge`.
+
+        >>> from discopy import abc, comarkov, frobenius, markov, symmetric
+        >>> assert issubclass(CMap[frobenius.Diagram], abc.HypergraphCategory)
+        >>> assert issubclass(CMap[markov.Diagram], abc.MarkovCategory)
+        >>> assert issubclass(CMap[comarkov.Diagram], abc.ComarkovCategory)
+        >>> assert not issubclass(CMap[symmetric.Diagram], abc.MarkovCategory)
+        """
+        if not isinstance(category, type):
+            return ()
+        if issubclass(category, HypergraphCategory):
+            return (HypergraphCategory, )
+        return tuple(level for level in (MarkovCategory, ComarkovCategory)
+                     if issubclass(category, level))
 
     @classmethod
     def is_planar_rigid(cls) -> bool:

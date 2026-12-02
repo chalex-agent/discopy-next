@@ -1674,9 +1674,13 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         return cls.declare(Factory(root))
 
     @classmethod
-    def declare[S: type](cls, factory: Factory[..., S]) -> S:
+    def declare[S: type](
+            cls, factory: Factory[..., S], name: str | None = None) -> S:
         """
-        Bind a :class:`Factory` to ``cls`` under the name of its class.
+        Bind a :class:`Factory` to ``cls`` under ``name``, by default the
+        name of its class, e.g. the wire
+        :class:`~discopy.linear.monoidal.BangOb` of a linear type is its
+        ``Bang``.
 
         Example
         -------
@@ -1685,8 +1689,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         >>> assert factory.category is symmetric.Diagram
         >>> assert factory.name == "Swap"
         """
-        factory.__set_name__(cls, factory.function.__name__)
-        setattr(cls, factory.function.__name__, factory)
+        name = name or factory.function.__name__
+        factory.__set_name__(cls, name)
+        setattr(cls, name, factory)
         return factory.function
 
     @classmethod

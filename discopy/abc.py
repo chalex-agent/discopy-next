@@ -2183,12 +2183,104 @@ class PROB[C1: PROB](PRO[C1], BraidedCategory[Nat, C1]):
     """
 
 
+class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
+        BraidedCategory[C0, C1]):
+    """
+    A balanced category is a :class:`BraidedCategory` with a method
+    :code:`twist` for the natural automorphism :code:`x -> x`.
+    """
+    @classmethod
+    @abstractmethod
+    def twist(cls, dom: C0) -> C1:
+        """
+        The twist on an object, to be instantiated.
+
+        Parameters:
+            dom : The object on which to take the twist.
+        """
+
+    @classmethod
+    def twist_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the twist on an object, its dagger by default.
+
+        Parameters:
+            dom : The object on which to take the inverse twist.
+
+        >>> from discopy.ribbon import Ty, Diagram
+        >>> x = Ty('x')
+        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
+        """
+        return cls.twist(dom).dagger()
+
+    @axiom
+    def balanced_twist[X: Atom[C0], Y: Atom[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
+        """ Compatibility of the twist and braid. """
+        return cls.Equation(
+            cls.twist(x @ y),
+            cls.braid(x, y) >> cls.twist(y) @ cls.twist(x)
+            >> cls.braid(y, x))
+
+    @axiom
+    def twist_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ Naturality of the twist. """
+        return cls.Equation(
+            f >> cls.twist(f.cod), cls.twist(f.dom) >> f)
+
+    @axiom
+    def twist_unit(cls) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The twist of the unit is the identity. """
+        unit = cls.ob()
+        return cls.Equation(cls.twist(unit), cls.id(unit))
+
+    @rule
+    def twisting[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
+        """ The twist of an atom. """
+        return cls.twist(x)
+
+    @rule
+    def inverse_twisting[X: Atom[C0]](
+            cls, x: Var[C0, X]) -> Hom[C1, X, X]:
+        """ The inverse of the twist of an atom. """
+        return cls.twist_inverse(x)
+
+
 class SymmetricCategory[
-        C0: ColouredMonoid, C1: SymmetricCategory](BraidedCategory[C0, C1]):
+        C0: ColouredMonoid, C1: SymmetricCategory](BalancedCategory[C0, C1]):
     """
     A symmetric category is a :class:`BraidedCategory` where the braid is its
     own inverse called :code:`swap` for the symmetry :code:`x @ y -> y @ x`.
+    It is a :class:`BalancedCategory` whose twist is the identity.
     """
+    @classmethod
+    def twist(cls, dom: C0) -> C1:
+        """
+        The twist of a symmetric category, the identity.
+
+        Parameters:
+            dom : The object on which to take the twist.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.twist(Ty('x')) == Diagram.id(Ty('x'))
+        """
+        return cls.id(dom)
+
+    @classmethod
+    def twist_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the twist of a symmetric category, the identity.
+
+        Parameters:
+            dom : The object on which to take the inverse twist.
+
+        >>> from discopy.symmetric import Ty, Diagram
+        >>> assert Diagram.twist_inverse(Ty('x')) == Diagram.id(Ty('x'))
+        """
+        return cls.id(dom)
+
     @classmethod
     @abstractmethod
     def swap(cls, left: C0, right: C0) -> C1:
@@ -2592,57 +2684,6 @@ class ClosedMarkovCategory[
     """
 
 
-class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
-        BraidedCategory[C0, C1]):
-    """
-    A balanced category is a :class:`BraidedCategory` with a method
-    :code:`twist` for the natural automorphism :code:`x -> x`.
-    """
-    @classmethod
-    @abstractmethod
-    def twist(cls, dom: C0) -> C1:
-        """
-        The twist on an object, to be instantiated.
-
-        Parameters:
-            dom : The object on which to take the twist.
-        """
-
-    @axiom
-    def balanced_twist[X: Atom[C0], Y: Atom[C0]](
-            cls, x: Var[C0, X], y: Var[C0, Y]
-    ) -> Equation[Hom[C1, Tensor[X, Y], Tensor[X, Y]]]:
-        """ Compatibility of the twist and braid. """
-        return cls.Equation(
-            cls.twist(x @ y),
-            cls.braid(x, y) >> cls.twist(y) @ cls.twist(x)
-            >> cls.braid(y, x))
-
-    @axiom
-    def twist_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
-        """ Naturality of the twist. """
-        return cls.Equation(
-            f >> cls.twist(f.cod), cls.twist(f.dom) >> f)
-
-    @axiom
-    def twist_unit(cls) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
-        """ The twist of the unit is the identity. """
-        unit = cls.ob()
-        return cls.Equation(cls.twist(unit), cls.id(unit))
-
-    @rule
-    def twisting[X: Atom[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The twist of an atom. """
-        return cls.twist(x)
-
-    @rule
-    def inverse_twisting[X: Atom[C0]](
-            cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The inverse of the twist of an atom. """
-        return cls.twist(x).dagger()
-
-
 class BalancedTracedCategory[
         C0: ColouredMonoid, C1: BalancedTracedCategory](
             BalancedCategory[C0, C1], TracedCategory[C0, C1]):
@@ -2898,7 +2939,7 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
 
 
 class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
-        CompactCategory[C0, C1], MarkovCategory[C0, C1],
+        ClosedMarkovCategory[C0, C1], CompactCategory[C0, C1],
         ComarkovCategory[C0, C1]):
     """
     A hypergraph category is a symmetric category with a supply of spiders,

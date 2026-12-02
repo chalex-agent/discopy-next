@@ -564,7 +564,7 @@ class Box(monoidal.Box, Diagram):
         Example
         -------
         >>> x = markov.Ty('x')
-        >>> assert Box('f', x, x).delay(42).time_step == 42
+        >>> assert markov.Box('f', x, x).delay(42).time_step == 42
         >>> copy = markov.Copy(x).delay(42)
         >>> assert copy.time_step is None and copy.dom == x.delay(42)
         """
@@ -622,7 +622,7 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> from discopy.feedback.markov import Copy
+        >>> from discopy.feedback.markov import Box, Copy, Ty
         >>> x = Ty('x')
         >>> assert Box('f', x, x).delay(3).reset() == Box('f', x, x)
         >>> assert Copy(x).delay(3).reset() == Copy(x.delay(3))

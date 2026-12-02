@@ -274,17 +274,15 @@ def test_trees_written_by_main_still_load():
             assert loads(dumps(value)) == value
 
 
-def test_types_shared_between_levels_load_as_those_of_their_level():
+def test_types_shared_between_levels():
     """ The fixtures are the diagrams below as `main` wrote them while the
     levels from `spacial` to `comarkov` shared the types of `monoidal`, and
     the modules of `feedback`, `linear` and `dataflow` those of the first of
-    their package: they load equal to the diagrams built now, with the types
-    of their level, as does the tree of a hypergraph
-    (rel-int/discopy-next#679). `ribbon` and `compact` also shared those of
-    `pivotal`, but have wires of their own since #763: a tree holding a
-    pivotal type in one of their diagrams no longer loads. """
+    their package (rel-int/discopy-next#679). Their pickles name the types of
+    their level and load equal to the diagrams built now, but a tree names a
+    type of another level, and types of two levels never mix (#838): it
+    raises, as does the tree of a hypergraph. """
     import importlib
-    from discopy import symmetric
     with open("test/fixtures/shared_types.jsonl") as file:
         *trees, graph = file.read().splitlines()
     with open("test/fixtures/pickles/shared_types.pickle", "rb") as file:
@@ -294,12 +292,11 @@ def test_types_shared_between_levels_load_as_those_of_their_level():
         module = importlib.import_module(f"discopy.{level}")
         x, y = module.Ty('x'), module.Ty('y')
         f, g = module.Box('f', x @ y, y), module.Box('g', y @ x, x)
-        assert f"{level}.Ty" not in raw
-        assert loads(raw) == f @ x >> g == old
-        assert type(old.dom) is module.Ty is type(loads(raw).dom)
-    assert "symmetric.Ty" not in graph
-    assert loads(graph) == pickles["symmetric"].to_hypergraph()
-    assert type(loads(graph).spider_types[0]) is symmetric.Ty
+        assert old == f @ x >> g and type(old.dom) is module.Ty
+        with pytest.raises(TypeError, match="Expected a type of"):
+            loads(raw)
+    with pytest.raises(TypeError, match="Expected a type of symmetric.Ty"):
+        loads(graph)
 
 
 @pytest.mark.parametrize('data', [

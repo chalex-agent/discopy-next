@@ -49,8 +49,7 @@ from typing import Literal, Callable, TYPE_CHECKING
 
 from discopy import config, messages
 from discopy.abc import (
-    BalancedCategory, ComarkovCategory, DaggerMonoidalCategory,
-    MarkovCategory, Nat)
+    ComarkovCategory, DaggerMonoidalCategory, MarkovCategory, Nat)
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
     factory,
@@ -69,8 +68,7 @@ if TYPE_CHECKING:
 
 @factory
 class Matrix[dtype](
-        BalancedCategory, MarkovCategory, ComarkovCategory,
-        DaggerMonoidalCategory,
+        MarkovCategory, ComarkovCategory, DaggerMonoidalCategory,
         TestableGeneric, Serialisable):
     """
     A matrix is an ``array`` with natural numbers as ``dom`` and ``cod``.

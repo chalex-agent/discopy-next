@@ -132,6 +132,7 @@ def test_copy_factory():
     @factory
     class Recipe(Diagram):
         """ A subclass with its own copies. """
+        ob = Ty
 
     x = Ty('x')
     assert issubclass(Recipe.Copy, Copy) and issubclass(Recipe.Copy, Recipe)
@@ -427,8 +428,9 @@ def test_term_copies_a_variable_used_twice():
     assert twice.freevars == [a] and twice.count(a) == 2
     assert twice.eval() == Copy(x) >> Box('m', x @ x, y)
     with raises(ValueError, match="disjoint free variables"):
-        symmetric.Constant(symmetric.Box('m', x @ x, y))(
-            symmetric.Variable('a', x), symmetric.Variable('a', x))
+        sx, sy = symmetric.Ty('x'), symmetric.Ty('y')
+        symmetric.Constant(symmetric.Box('m', sx @ sx, sy))(
+            symmetric.Variable('a', sx), symmetric.Variable('a', sx))
 
 
 def test_term_keeps_a_statement_copied_or_discarded():
@@ -467,13 +469,15 @@ def test_term_kappa_discards_what_its_body_does_not_use():
         Kappa((b, ), f(a), 2)
     with raises(ValueError, match="distinct variables to bind in f.a."):
         Kappa((a, a), f(a))
-    low = symmetric.Constant(symmetric.Box('f', x, y))
+    low = symmetric.Constant(symmetric.Box(
+        'f', symmetric.Ty('x'), symmetric.Ty('y')))
     with raises(TypeError, match="Expected markov.Diagram"):
         (y @ x)(lambda b, a: low(a))
     assert type((y @ x)(lambda b, a: a)) is Kappa
     assert type(x(lambda a: a)) is Kappa
     x, y = symmetric.Ty('x'), symmetric.Ty('y')
-    low = symmetric.Constant(symmetric.Box('f', x, y))
+    low = symmetric.Constant(symmetric.Box(
+        'f', symmetric.Ty('x'), symmetric.Ty('y')))
     with raises(ValueError, match="distinct free variables"):
         (y @ x)(lambda b, a: low(a))
 

@@ -812,12 +812,12 @@ def example(cls, value):
         if isinstance(level, type) and vars(level).get("ar") is level
         and getattr(level, "Layer", None) is cls)\
         if issubclass(cls, monoidal.Layer) else cls.ob
-    x, y = (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Diagram)\
-        else (Dims(2), Dims(3)) if ob is Dims\
-        else (Nat(1), Nat(1)) if ob is Nat else (ob('x'), ob('y'))
+    x, y = (Nat(1), Nat(1)) if ob is Nat\
+        else (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Diagram)\
+        else (Dims(2), Dims(3)) if ob is Dims else (ob('x'), ob('y'))
     if issubclass(cls, circuit.Circuit):
         x, y = circuit.qubit, circuit.qubit
-    terms = getattr(ob, "Constant", None) and (
+    terms = issubclass(cls, closed.monoidal.TermBase) and (
         ob.Constant("f", x << y), ob.Constant("a", y),
         ob.Variable("u", y))
     f, a, u = terms or (None, None, None)
@@ -1153,7 +1153,7 @@ def test_term_without_a_box_reads_back(level):
     ("compact", "symmetric", "symmetric", "Swap")])
 def test_terms_from_biclosed_up(level, below, terms, structure):
     import importlib
-    from discopy import closed, pivotal
+    from discopy import pivotal
     module, lower, terms = map(importlib.import_module, (
         f"discopy.{level}", f"discopy.{below}", f"discopy.{terms}"))
     x, old = module.Ty('x'), pivotal.Ty('x')
@@ -1170,7 +1170,8 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
     term = diagram.to_term()
     assert type(term) is terms.Kappa and term.category is module.Diagram
     assert term.eval() == diagram
-    assert type(x(lambda a: a)) is closed.monoidal.Abstraction
+    with pytest.raises(TypeError):
+        x(lambda a: a)  # a biclosed term, of no type of another level
 
 
 def test_term_laws():

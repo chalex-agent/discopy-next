@@ -91,7 +91,7 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, hypergraph, messages
+from discopy import cat, monoidal, cmap, messages
 from discopy.abc import (
     ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
     MonoidalCategory)
@@ -117,6 +117,16 @@ if TYPE_CHECKING:
     from hypothesis import strategies as st
 
 
+class Wire(monoidal.Wire):
+    """
+    A biclosed object is a self-dagger :class:`monoidal.Wire`, i.e. its left
+    and right colours always match. Exponentials do not interact meaningfully
+    with colours, so for now we assume nothing is coloured.
+    """
+    def dagger(self) -> Wire:
+        return self
+
+
 @factory
 class Ty(monoidal.Ty):
     """
@@ -130,6 +140,7 @@ class Ty(monoidal.Ty):
     Applying a biclosed type to a callable yields a :class:`Abstraction`,
     applying it to a string yields a :class:`Constant`.
     """
+    Atom = Wire
     Variable: ClassVar[type["Variable"]]
     Constant: ClassVar[type["Constant"]]
     Application: ClassVar[Callable[..., "Application"]]
@@ -205,27 +216,23 @@ class Ty(monoidal.Ty):
 
     def cast_wire(self, x: str | cat.Ob) -> cat.Ob:
         """
-        Turn a constructor argument into an atom of the type: any monoidal
-        wire, as a rigid type is a biclosed type.
+        Turn a constructor argument into an atom of the type: a wire of this
+        level or an exponential, as a rigid type is a biclosed type.
 
-        A name gives a :class:`Wire`, and so do a plain ``cat.Ob`` and a
-        :class:`monoidal.Wire` with one colour on both sides, colour kept, as
-        dumps, pickles and printed text from before hold them. A pickled
-        :class:`Exp` of no side becomes the ``over`` of its base.
+        A name gives a :class:`Wire`, and so does a plain ``cat.Ob``, as
+        dumps from before hold it, but a :class:`monoidal.Wire` is a wire of
+        another level, which raises. A pickled :class:`Exp` of no side
+        becomes the ``over`` of its base.
 
-        >>> assert Ty(cat.Ob('x')) == Ty(monoidal.Wire('x')) == Ty(Wire('x'))
+        >>> assert Ty(cat.Ob('x')) == Ty('x') == Ty(Wire('x'))
+        >>> Ty(monoidal.Wire('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected closed.monoidal.Wire, got monoidal.Wire instead.
         """
         x = super().cast_wire(x)
-        # pylint: disable-next=unidiomatic-typecheck  # not their subclasses
-        if type(x) is monoidal.Wire and x.dom == x.cod:
-            return Wire(x.name, x.dom, x.cod)
         # pylint: disable-next=unidiomatic-typecheck  # not its subclasses
         return Exp(x.base, x.exponent) if type(x) is Exp else x
-
-    def __setstate__(self, state):
-        super().__setstate__(state)
-        if self.Atom is monoidal.Wire:
-            self.inside = tuple(map(self.cast_wire, self.inside))
 
     @property
     def is_exp(self):
@@ -274,16 +281,6 @@ class Ty(monoidal.Ty):
         "The exponent of an exponential type, assumes ``self.is_exp``."
         assert self.is_exp
         return self.inside[0].exponent
-
-
-class Wire(monoidal.Wire):
-    """
-    A biclosed object is a self-dagger :class:`monoidal.Wire`, i.e. its left
-    and right colours always match. Exponentials do not interact meaningfully
-    with colours, so for now we assume nothing is coloured.
-    """
-    def dagger(self) -> Wire:
-        return self
 
 
 class Exp(Wire):
@@ -707,11 +704,7 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
-    A :class:`CMap` has no terms, so a term is evaluated into it. Nor has a
-    :class:`~discopy.hypergraph.Hypergraph`, nor even :meth:`Diagram.ev`, so a
-    term is sent there as the image of its diagram:
-
-    >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
+    A :class:`CMap` has no terms, so a term is evaluated into it.
 
     A :class:`Drawing` has neither, but a term is drawn as the box it is,
     labelled with its name, inside a diagram as well as on its own: only
@@ -731,9 +724,6 @@ class Functor(monoidal.Functor):
 
     def __call__(self, other):
         if isinstance(other, TermBase) and self.cod is not Drawing:
-            if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
-                    and not isinstance(other, Constant):
-                return self(other.eval())
             if issubclass(get_origin(self.cod.ob), Ty) and issubclass(
                     self.cod.ob.Constant, get_origin(self.cod)):
                 return self.map_term(other)
@@ -934,6 +924,17 @@ class TermBase(Diagram.Box, AlphaEquivalence):
         inside a diagram a term is drawn as one box, see :class:`Functor`.
         """
         return self.eval().draw(**kwargs)
+
+    def to_hypergraph(self):
+        """
+        The hypergraph of a term is that of its evaluation, whereas inside a
+        diagram a term is kept as one box, as it is drawn.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, x = (Y << X)("f"), X("x")
+        >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
+        """
+        return self.eval().to_hypergraph()
 
     def to_closed(self):
         """

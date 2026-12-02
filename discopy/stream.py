@@ -198,6 +198,17 @@ class Ty[base](NamedGeneric):
         """ Whether a stream of type is constant. """
         return self._later is None
 
+    @property
+    def is_atomic(self) -> bool:
+        """
+        Whether a stream of types is a generator, i.e. constant and atomic.
+
+        >>> x = symmetric.Ty('x')
+        >>> assert Ty(x).is_atomic and not Ty(x @ x).is_atomic
+        >>> assert not Ty.sequence(x).is_atomic
+        """
+        return self.is_constant and self.now.is_atomic
+
     @classmethod
     def singleton(cls, x: base) -> Ty:
         """
@@ -881,8 +892,8 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         Construct a stream of diagonal morphisms, a discard when ``n == 0``.
 
         >>> from discopy.markov import Diagram
-        >>> x = Ty.sequence('x')
-        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(Ty())
+        >>> x = Stream[Diagram].ob.sequence('x')
+        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """
         now = cls.category.copy(dom.now, n)
         cod = dom ** n if n else type(dom)()

@@ -69,6 +69,7 @@ from discopy.abc import DaggerCategory, LinearCategory, MonoidalCategory
 from discopy.cat import factory
 from discopy.drawing import Drawing
 from discopy.linear import cat
+from discopy.testable import Factory
 from discopy.utils import (
     export, AxiomError, assert_isinstance, get_origin)
 
@@ -147,7 +148,7 @@ class BangOb(cat.BangOb, monoidal.Wire):
         return self
 
 
-Ty.Bang = BangOb
+Ty.declare(Factory(BangOb), "Bang")
 
 
 @factory

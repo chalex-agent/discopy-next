@@ -74,8 +74,4 @@ level, where the term used to be built and to fail when evaluated
 
 ## Status
 
-Accepted, 2026-11-21, extended to `ribbon` and `compact` on 2026-11-23 and to the modules of
-`feedback`, `linear` and `dataflow` on 2026-12-01, carried out by
-[#679](https://github.com/rel-int/discopy-next/pull/679). Two levels with neither above the other
-stopped mixing at the boundary of a box in
-[#834](https://github.com/rel-int/discopy-next/pull/834).
+Superseded by [`2026-12-01-types-of-two-levels-never-mix.md`](2026-12-01-types-of-two-levels-never-mix.md).

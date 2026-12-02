@@ -43,7 +43,8 @@ def test_samples_are_independent():
 
 def test_category_has_flags():
     with raises(AxiomError):
-        EGraph[symmetric.Diagram].from_diagram(symmetric.Box('f', x, x))
+        EGraph[symmetric.Diagram].from_diagram(
+            symmetric.Box('f', symmetric.Ty('x'), symmetric.Ty('x')))
 
 
 def test_effects_are_kept():

@@ -180,7 +180,8 @@ def test_Function():
     from discopy import python
     from discopy.python import Function
     D, R = Diagram[Function], Ty[python.Ty]((float, ), (float, ))
-    assert not hasattr(Function, "dagger") and not hasattr(Function, "twist")
+    assert not hasattr(Function, "dagger")
+    assert Function.twist(python.Ty(float))(1.) == 1.
     square = D(Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
         R, R)
