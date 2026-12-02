@@ -271,6 +271,20 @@ class BraidWord(traced.BraidWord, Box):
     l = property(lambda self: self.rotate(left=True))
     r = property(lambda self: self.rotate(left=False))
 
+    def tensor(self, *others):
+        """
+        Tensoring a braid word as :meth:`.braided.BraidWord.tensor` does,
+        or as a :class:`Tangle` when a tangle is beside it.
+
+        >>> x = Ty('x')
+        >>> braid = BraidWord(x @ x, [1])
+        >>> assert braid @ Tangle(Twist(x)) == Tangle(braid @ Twist(x))
+        """
+        if any(isinstance(other, Tangle) for other in others):
+            empty = self.tangle_factory(self.id(self.dom[:0]))
+            return empty.tensor(self, *others)
+        return super().tensor(*others)
+
 
 class Braid(traced.Braid, Box):
     """
@@ -663,7 +677,8 @@ class Tangle(Box):
 
     def tensor(self, *others):
         """
-        Tensoring a tangle with tangles and types gives one wider tangle.
+        Tensoring a tangle with tangles, braid words and types gives one
+        wider tangle.
         A generator interrupts the run, from which point the layers are
         those of an ordinary :meth:`.monoidal.Diagram.tensor`.
 
@@ -672,11 +687,12 @@ class Tangle(Box):
         """
         generators, i = self.generators, 0
         while i < len(others) and (
-                isinstance(others[i], (Tangle, Ty))
+                isinstance(others[i], (Tangle, BraidWord, Ty))
                 or isinstance(others[i], Diagram) and not others[i].inside):
             other, i = others[i], i + 1
             generators = generators @ (
-                other.generators if isinstance(other, Tangle) else other)
+                other.to_generators() if isinstance(other, (
+                    Tangle, BraidWord)) else other)
         result = self if i == 0 else self.tangle_factory(generators)
         rest = others[i:]
         return result if not rest\
