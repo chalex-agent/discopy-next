@@ -13,6 +13,6 @@
 - [x] plumbing generic in `monoidal.Layer` and `monoidal.Diagram`, `symmetric` setting `Layer.plumbing` alone
 - [ ] `braided.BraidWord`: Garside left normal form, `Braid` its subclass, `Layer.plumbing`
 - [x] a `BraidWord` per braided level: `balanced`, `feedback.balanced`, `feedback.closed.balanced`, `ribbon`
-- [ ] `braided.Functor` maps a `BraidWord` by one call into a free braided codomain
+- [x] `braided.Functor` maps a `BraidWord` by one call into a free braided codomain
 - [ ] drawn as its crossings, from the left fraction; docs images unchanged
 - [ ] tests: Garside against the Artin action on the free group; changelog fragment
