@@ -6,7 +6,7 @@
 dagger, a delay, a rotation, a substitution and a functor's image all go through it. It reads
 the attributes named by `serialised_attrs` and calls `type(self)(*args, **fields)`, then sets
 with `setattr` the ones the constructor does not take. That works only when a subclass's
-`__init__` takes those attributes. Many do not: optyx's `Z(1, 2)`, `BS` and `Measure(qubit)`
+`__init__` takes those attributes. Many do not: optyx's `Z(1, 2)`, `BBS(bias)` and `Measure(qubit)`
 take parameters and derive their name, `dom` and `cod` from them, and `lambek.categorial`'s
 crossed compositions take no `dom`. Each one is a bug of the same family: a dagger, a
 conjugate or a delay that raises a `TypeError` because `rebuild` passes a field the
@@ -16,7 +16,7 @@ constructor does not take ([#410](https://github.com/rel-int/discopy-next/issues
 [#720](https://github.com/rel-int/discopy-next/issues/720),
 [#747](https://github.com/rel-int/discopy-next/issues/747)).
 
-Alexis asked on #666 on 2026-11-27 "can't we use frozen dataclass everywhere?", put as
+Alexis (toumix) asked on #666 on 2026-11-27 "can't we use frozen dataclass everywhere?", put as
 [#773](https://github.com/rel-int/discopy-next/issues/773) with three options: keep `rebuild`
 as it is, a rule for new classes written as an ADR, or every box converted at once. He chose
 the second on 2026-11-30, the ADR first and no flag-day rewrite.
@@ -42,9 +42,10 @@ the second on 2026-11-30, the ADR first and no flag-day rewrite.
   it is touched, and its bugs of this family are fixed by moving it to the rule, not by a
   setter of its own.
 - A class that moves changes its public constructor unless the old one stays as a classmethod
-  or function under the old name. Trees and pickles name the factory and its fields, so a
-  class that moves reads them back through `from_tree` and `__setstate__`, which may keep the
-  old fields for one release.
+  or function under the old name. A pickle names the class it was saved from and
+  `__setstate__` only restores attributes, so a class that moves keeps a class under its old
+  name for its pickles, or defines how they migrate, for one release; a tree goes through
+  `from_tree`, which reads the old fields the same way.
 - `repr` follows the constructor, so `eval(repr(box)) == box` reads the fields, e.g.
   `Z(1, 2)` stays the `repr` only while `Z` is the function that builds it.
 - A frozen dataclass forbids `setattr`; a derived attribute is either a field or recomputed,
