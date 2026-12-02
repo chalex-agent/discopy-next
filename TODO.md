@@ -10,13 +10,15 @@
 - [x] State β and ν as laws, which needs substitution on terms
 - [x] Draw choices into the strategy, and compare formal sums up to their hypergraphs
 - [x] The restrictions, one pull request each: compact, symmetric, markov, comarkov; pivotal and rigid as a hypothesis, filed as #833
-- [ ] Review of the syntax and the design by toumix and Joseph Fourment
+- [x] Review of the syntax and the design by toumix and Joseph Fourment: toumix, 12-02, "it looks awesome actually", "keep on building then!", discussing it with Chris Barrett
 - [x] The head of the stack is the first wire and a sequence is written `N << M`, `>>` the other spelling (toumix 12-01, PR comment 7312788241): nested kappas agree with markov
 - [x] Review 11-30 (PR comment 7277680761), 1: failure has every type, `M + TermBase.zero()`
 - [x] Review 2: `to_term()` and a kappa on the subclasses of `frobenius.Diagram` (tensor, zx, pregroup), `Ty.term_factory`
 - [x] Review 4: `let` and a kappa applied to values, so the terms markov prints read here
 - [x] Review 5 and 6: `normal_form` keeps the locations, a chain of sequences composes its typing once
 - [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
-- [ ] Review 11-30, left open: `Sum.to_term()` (no reading of a choice), a term for a spider with a phase (zx) or one joining a wire to its adjoint (a pregroup cup), `converse()` of a pregroup diagram, the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, one union-find for `Machine` and `hypergraph`
+- [x] Review 11-30, left open: `Sum.to_term()` reads a sum as a choice, `converse()` of a pregroup diagram holds as an involution (checked), one union-find for `Machine` and `hypergraph` filed as #875
+- [ ] A term for a spider with a phase (zx) and for a wire joined to its adjoint (a pregroup cup, and any word with an adjoint type, e.g. `n.r @ s @ n.l`): both refused with a clear error, design asked
+- [ ] After #837: the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, no `Kappa` or `Call` of their own (ADR 2026-12-01)
 - [x] Explicit kappa abstraction: `A(lambda x: e)` is a `Kappa` printed as such, compiled to exists and pops only by `desugar()` (toumix, 12-01)
 - [ ] `Trace` in frobenius (after #837): `U.trace(lambda w: e)` as sugar, `desugar()` compiles it to a pop of the fed-back outputs into `w`, then a push
