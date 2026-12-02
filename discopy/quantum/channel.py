@@ -264,15 +264,18 @@ class Channel(Tensor):
 
     def __reduce__(self):
         """
-        Pickle a channel by its constructor, since ``Matrix.__new__`` takes
-        the array that unpickling an unsubscripted class does not pass it.
+        Pickle a channel the way a subscripted tensor is, by its state on an
+        instance made with ``object.__new__``: ``Matrix.__new__`` takes the
+        array, which unpickling an unsubscripted class does not pass it.
 
         >>> import copy, pickle
         >>> channel = Channel.measure(Dim(2), destructive=False)
         >>> assert pickle.loads(pickle.dumps(channel)) == channel
         >>> assert copy.deepcopy(channel) == channel
+        >>> real = Channel[float].id(Q(Dim(2)))
+        >>> assert pickle.loads(pickle.dumps(real)) == real
         """
-        return type(self), (self.array, self.dom, self.cod)
+        return object.__reduce__(self)
 
     def to_tensor(self) -> Tensor:
         """ The underlying tensor of a channel. """
