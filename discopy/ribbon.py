@@ -145,6 +145,7 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
+    plumbing_factory = None
     box_factory: ClassVar[type["Box"]]
     braid_factory: ClassVar[type["Braid"]]
     functor_factory: ClassVar[type["Functor"]]
