@@ -1030,7 +1030,16 @@ which to_drawing recomputes.
 
     @classmethod
     def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Drawing:
-        """ Draw the swap of two blocks of wires, see :meth:`permutation`. """
+        """
+        Draw the swap of two blocks of wires, see :meth:`permutation`.
+
+        >>> from discopy.monoidal import Ty
+        >>> x, y, z = map(Ty, "xyz")
+        >>> drawing = Drawing.swap(x @ y, z)
+        >>> assert drawing.dom == (x @ y @ z).to_drawing()
+        >>> assert drawing.cod == (z @ x @ y).to_drawing()
+        >>> assert drawing == Drawing.permutation([1, 0], [x @ y, z])
+        """
         return cls.permutation([1, 0], [left, right])
 
     @classmethod
