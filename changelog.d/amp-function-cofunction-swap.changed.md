@@ -8,4 +8,4 @@ one object, is `python.finset.Cofunction`, at every level (`feedback`,
 `from_cofunction`, `abc.MarkovCategory.function` and
 `abc.ComarkovCategory.cofunction`, the `func` and `cofunc` attributes and
 the keys of their trees swap names
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#868](https://github.com/rel-int/discopy-next/pull/868)).
