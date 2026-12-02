@@ -134,7 +134,7 @@ def python(case: dict) -> Diagram:
 
 @pytest.mark.parametrize("strategy", [cases, functors])
 @pytest.mark.parametrize("random_seed", SEEDS)
-def test_premonoidal(random_seed, strategy):
+def test_monoidal(random_seed, strategy):
     drawn_cases = drawn(strategy(), random_seed)
     results = answers(drawn_cases)
     assert len(results) == len(drawn_cases)

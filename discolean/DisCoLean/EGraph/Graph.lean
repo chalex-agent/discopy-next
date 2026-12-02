@@ -8,7 +8,7 @@ indices of a list of classes, a node is a box on input and output spiders,
 the box given by a number, its head, and whether it is deterministic.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 /-- A box on its wires: Python's `boxes[j]` and `box_wires[j]`. -/
 structure Node where
@@ -209,4 +209,4 @@ theorem add_hashcons (g : Graph) (head arity : Nat) (inputs again : List Nat)
 
 end Graph
 
-end EGraph
+end DisCoLean.EGraph

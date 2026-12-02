@@ -1,4 +1,4 @@
-import DisCoLean.Statements.Premonoidal
+import DisCoLean.Statements.Monoidal
 
 /-!
 # DisCoPy diagrams are the arrows of the free premonoidal category
@@ -7,11 +7,11 @@ The statement is the one the abstract categorial grammar of
 `discopy.lambek.abstract` prints for that sentence, word for word, and
 `test/lambek/abstract.py` checks that it is. The sentence with *monoidal*
 prints a statement about a `StrictMonoidal` this model does not have, and
-`Statements.Premonoidal.not_monoidal` says why it cannot.
+`DisCoLean.Statements.Monoidal.not_monoidal` says why it cannot.
 -/
 
-namespace Statements.English
-open _root_.Premonoidal Statements.Premonoidal
+namespace DisCoLean.Statements.English
+open _root_.DisCoLean.Monoidal DisCoLean.Statements.Monoidal
 
 /-- DisCoPy diagrams are the arrows of the free premonoidal category. -/
 theorem diagrams_are_arrows {S : Signature} [DecidableEq S.Ob] :
@@ -26,4 +26,4 @@ theorem diagrams_are_arrows {S : Signature} [DecidableEq S.Ob] :
         (∀ b, F.map (Diagram.box b) = G.map (Diagram.box b)) → F = G
     := ⟨rfl, lift, lift_unique⟩
 
-end Statements.English
+end DisCoLean.Statements.English

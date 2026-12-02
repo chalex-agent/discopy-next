@@ -67,7 +67,7 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, messages, rigid, feedback
+from discopy import cat, cmap, messages, monoidal, rigid, feedback
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
@@ -735,7 +735,7 @@ class Functor(rigid.Functor, planar.Functor):
         if isinstance(other, TemperleyLieb):
             result = self(other.to_generators())
             return result.merge_layers()\
-                if isinstance(result, cat.Arrow) else result
+                if isinstance(result, monoidal.Diagram) else result
         return super().__call__(other)
 
 

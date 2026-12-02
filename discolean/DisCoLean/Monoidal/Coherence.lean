@@ -1,5 +1,5 @@
 import DisCoLean.ABC
-import DisCoLean.Premonoidal.Functor
+import DisCoLean.Monoidal.Functor
 
 /-!
 # The coherence of `discopy.monoidal`
@@ -18,7 +18,7 @@ by where it sends the generating objects and the boxes, and by nothing else.
 
 universe u v
 
-namespace Premonoidal.StrictPremonoidal
+namespace DisCoLean.Monoidal.StrictPremonoidal
 
 variable (C : StrictPremonoidal)
 
@@ -106,7 +106,7 @@ theorem toABC_monoidal : DisCoLean.ABC.monoidal C.toABC := by
       (C.tensorHom (C.id (C.cod f)) g)
     rw [C.tensorHom_id, C.id_tensorHom, tensorHom]
 
-end Premonoidal.StrictPremonoidal
+end DisCoLean.Monoidal.StrictPremonoidal
 
 namespace DisCoLean.ABC.MonoidalCategory
 
@@ -150,7 +150,7 @@ theorem tensor_unit_right (f : Hom) : M.tensor f (M.id M.unitOb) = f :=
 
 /-- A model of the theory of `monoidal.Diagram` as a strict premonoidal
 category, whiskering being the tensor with an identity. -/
-def ofABC : Premonoidal.StrictPremonoidal.{u, v} where
+def ofABC : DisCoLean.Monoidal.StrictPremonoidal.{u, v} where
   Ob := Ob
   Hom := Hom
   dom := M.dom
@@ -193,7 +193,7 @@ theorem tensorHom_ofABC (f g : Hom) : (ofABC laws).tensorHom f g = M.tensor f g 
 
 end DisCoLean.ABC.MonoidalCategory
 
-namespace Premonoidal.Diagram
+namespace DisCoLean.Monoidal.Diagram
 
 open DisCoLean.ABC
 
@@ -209,7 +209,7 @@ variable {S} {Ob : Type u} {Hom : Type v} {M : MonoidalCategory Ob Hom}
 strict premonoidal functor. -/
 def Functor.toPremonoidal (laws : DisCoLean.ABC.monoidal M)
     (F : MonoidalCategory.Functor (premonoidal S).toABC M) :
-    Premonoidal.Functor (premonoidal S) (MonoidalCategory.ofABC laws) where
+    DisCoLean.Monoidal.Functor (premonoidal S) (MonoidalCategory.ofABC laws) where
   ob := F.ob
   map := F.map
   dom_map f := (F.ob_dom f).symm
@@ -261,11 +261,11 @@ theorem free (laws : DisCoLean.ABC.monoidal M) (ob : S.Ob â†’ Ob) (ar : S.Box â†
     ob_tensorOb := L.ob_tensor
     ob_unitOb := L.ob_unit }, Lift.obs_singleton C ob, Lift.map_box C ob ar hcod, ?_âŸ©
   intro G ob_G ar_G
-  have h := Premonoidal.Functor.unique (Functor.toPremonoidal laws G) L
+  have h := DisCoLean.Monoidal.Functor.unique (Functor.toPremonoidal laws G) L
     (fun x => (ob_G x).trans (Lift.obs_singleton C ob x).symm)
     (fun b => (ar_G b).trans (Lift.map_box C ob ar hcod b).symm)
-  have ob_eq : G.ob = L.ob := congrArg Premonoidal.Functor.ob h
-  have map_eq : G.map = L.map := congrArg Premonoidal.Functor.map h
+  have ob_eq : G.ob = L.ob := congrArg DisCoLean.Monoidal.Functor.ob h
+  have map_eq : G.map = L.map := congrArg DisCoLean.Monoidal.Functor.map h
   cases G
   rename_i G _ _ _
   cases G
@@ -273,4 +273,4 @@ theorem free (laws : DisCoLean.ABC.monoidal M) (ob : S.Ob â†’ Ob) (ar : S.Box â†
   cases map_eq
   rfl
 
-end Premonoidal.Diagram
+end DisCoLean.Monoidal.Diagram
