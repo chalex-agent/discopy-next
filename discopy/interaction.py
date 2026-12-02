@@ -20,6 +20,7 @@ Summary
     Ty
     Diagram
     Net
+    Box
     Agent
 
 .. admonition:: Functions
@@ -1028,18 +1029,21 @@ class Net(compact.Diagram):
     strategy = no_strategy
 
 
-class Wiring(compact.Box, Net):
+class Box(compact.Box, Net):
     """
-    A box of a net that is not an agent: a cup, a cap or a swap.
+    A box in an interaction net: an :class:`Agent`, or a cup, a cap or a
+    swap wiring agents together.
 
     Example
     -------
     >>> A = compact.Ty('A')
-    >>> assert isinstance(Net.swap(A, A.r), Wiring)
+    >>> gamma = Agent('γ', A @ A, A)
+    >>> assert all(isinstance(box, Box) for box in (
+    ...     gamma @ A.r >> Net.cups(A, A.r)).boxes)
     """
 
 
-class Agent(compact.Box, Net):
+class Agent(Box):
     """
     An agent is a box with one output, its principal port, and its
     auxiliary ports as domain. A label, e.g. the index of a duplicator, is
@@ -1068,7 +1072,7 @@ class Agent(compact.Box, Net):
         super().__init__(name, dom, cod, **params)
 
 
-class Cup(compact.Cup, Wiring):
+class Cup(compact.Cup, Box):
     """
     A cup in an interaction net, where two principal ports meet.
 
@@ -1079,7 +1083,7 @@ class Cup(compact.Cup, Wiring):
     """
 
 
-class Cap(compact.Cap, Wiring):
+class Cap(compact.Cap, Box):
     """
     A cap in an interaction net.
 
@@ -1090,7 +1094,7 @@ class Cap(compact.Cap, Wiring):
     """
 
 
-class Permutation(compact.Permutation, Wiring):
+class Permutation(compact.Permutation, Box):
     """
     A permutation in an interaction net.
 
@@ -1101,7 +1105,7 @@ class Permutation(compact.Permutation, Wiring):
     """
 
 
-class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Wiring):
+class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Box):
     """
     A swap in an interaction net.
 
