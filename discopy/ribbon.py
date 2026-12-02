@@ -18,6 +18,7 @@ Summary
     Box
     Cup
     Cap
+    BraidWord
     Braid
     BraidWord
     Twist
