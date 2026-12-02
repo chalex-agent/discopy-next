@@ -2164,8 +2164,16 @@ let(e(x2), lambda: h(x1), offset=1)))
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
-        to bottom and merges layers eagerly.
+        to bottom and merges layers eagerly. A category with a
+        :attr:`plumbing_factory` first fuses its runs of plumbing, see
+        :meth:`fuse_plumbing`.
+
+        >>> from discopy.braided import Ty, Braid, Id
+        >>> x, y = map(Ty, "xy")
+        >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
+        if self.plumbing_factory is not None:
+            return self.fuse_plumbing().merge_layers()
         if not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
         graph = self.to_hypergraph()
@@ -2175,6 +2183,61 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             return graph.to_diagram().merge_layers()
         return self.merge_layers()
+
+    plumbing_factory: ClassVar[type | None] = None
+
+    def fuse_plumbing(self, least: int = 2) -> "Diagram":
+        """
+        Fuse each run of at least ``least`` layers of plumbing alone into one
+        value of :attr:`plumbing_factory`, e.g. braids into a
+        :class:`~discopy.braided.BraidWord`. A run stops where its composite
+        is no plumbing, e.g. where cups and caps close a loop, and fuses to
+        the identity diagram when its composite is the identity. A run of a
+        single generator stays as it is when ``least`` is two.
+
+        Its :attr:`plumbing_factory` reads a layer with ``from_layer``,
+        which gives ``None`` on a layer with a generator, composes with
+        ``compose``, which gives ``None`` where the composite is no plumbing,
+        and unfolds into generators with ``to_generators``.
+
+        Parameters:
+            least : The least number of layers a run fuses.
+
+        Example
+        -------
+        >>> from discopy.braided import Ty, Box, Braid, BraidWord
+        >>> x, y, z = map(Ty, "xyz")
+        >>> f = Box('f', z, z)
+        >>> diagram = Braid(x, y) @ z >> y @ Braid(x, z) >> y @ f @ x
+        >>> assert diagram.fuse_plumbing()\\
+        ...     == BraidWord(x @ y @ z, [1, 2]) >> y @ f @ x
+        """
+        factory = self.plumbing_factory
+        if factory is None:
+            return self
+        result, run, value = self.id(self.dom), [], None
+
+        def flush():
+            if len(run) < least:
+                return self.ar(tuple(run), run[0].dom, run[-1].cod)\
+                    if run else self.id(result.cod)
+            if value.is_identity:
+                return self.id(value.dom)
+            unfolded = value.to_generators()
+            return unfolded if len(unfolded) == 1 and least > 1 else value
+
+        for layer in self.inside:
+            this = factory.from_layer(layer)
+            composite = value.compose(this)\
+                if run and this is not None else None
+            if composite is not None:
+                run, value = run + [layer], composite
+                continue
+            result = result >> flush()
+            run, value = ([layer], this) if this is not None else ([], None)
+            if this is None:
+                result = result >> self.ar((layer, ), layer.dom, layer.cod)
+        return result >> flush()
 
     def merge_layers(self):
         """

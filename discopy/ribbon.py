@@ -240,7 +240,7 @@ class BraidWord(traced.BraidWord, Box):
 
     >>> x, y, z = map(Ty, "xyz")
     >>> braid = BraidWord(x @ y @ z, [1, -2])
-    >>> assert braid.r.to_braids() == braid.to_braids().r
+    >>> assert braid.r.to_generators() == braid.to_generators().r
     """
     def rotate(self, left=False):
         n, dom = len(self.dom), self.cod.l if left else self.cod.r
