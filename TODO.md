@@ -12,5 +12,5 @@
 - [x] balanced: the twist of two wires as braid, twists, braid
 - [x] draw the wait as a round curl
 - [x] ribbon and compact: slide through a cup
-- [ ] smaller spiders
+- [x] smaller spiders
 - [ ] suggest pictures for the closed column (answered in the thread)
