@@ -259,8 +259,8 @@ OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
 CQ_CHANNEL = (
-    "A quantum channel neither pickles nor copies, and has no copy or merge "
-    "on a CQ type (next#814).")
+    "A quantum channel has no copy or merge on a CQ type (next#814, "
+    "next#831).")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")
