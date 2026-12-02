@@ -31,7 +31,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Word
     ForwardCrossedComposition
@@ -114,7 +113,6 @@ class Diagram(closed.monoidal.Diagram):
     functor_factory: ClassVar[type["Functor"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     ob = Ty
 
     def to_pregroup(self):
@@ -184,12 +182,6 @@ class Word(thue.Word, Box):
 class Eval(closed.monoidal.Eval, Box):
     """
     Evaluation box in a categorial grammar.
-    """
-
-
-class Coeval(closed.monoidal.Coeval, Box):
-    """
-    Coevaluation box in a categorial grammar, the dagger of an evaluation.
     """
 
 
@@ -722,7 +714,7 @@ def parse(sentence, k: int = 1, goal: Ty | None = None
 Id = Diagram.id
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
 Diagram.curry_factory = Curry
-Diagram.eval_factory, Diagram.coeval_factory = Eval, Coeval
+Diagram.eval_factory = Eval
 
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant

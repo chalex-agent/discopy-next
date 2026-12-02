@@ -13,8 +13,7 @@ alone, and the delay of an evaluation evaluates the delayed exponential.
 >>> ev = Eval(x << y, left=True).delay()
 >>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
 
-With the delay the identity, it is a traced closed monoidal category: a
-curry is the trace of a coevaluation, see :meth:`Diagram.to_compact`, and a
+With the delay the identity, it is a traced closed monoidal category, and a
 :mod:`~discopy.pivotal` category is one where the exponential of ``x`` is
 its adjoint. Its planar diagrams have no swap, so there is no Int here:
 :cite:t:`Hasegawa09` shows that a balanced traced category is closed if and
@@ -38,7 +37,6 @@ Summary
     Box
     Timed
     Eval
-    Coeval
     Curry
     Feedback
     Feedforward
@@ -118,50 +116,6 @@ class Diagram(closed.monoidal.Diagram, feedback.Diagram):
     trace_factory: ClassVar[type["Trace"]]  # ty: ignore[invalid-type-form]
     ob = Ty
     layer_factory = feedback.Layer
-
-    def to_compact(self) -> Diagram:
-        """
-        Open the curry bubbles into coevaluation and feedback, which stays
-        a :class:`Diagram` as a closed feedback category is traced: each curry
-        becomes its argument followed by :class:`Coeval`, traced over the
-        curried wires.
-        The args of any other box, e.g. a delayed :class:`Feedback`, are
-        converted inside it.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.curry().to_compact() == (
-        ...     f >> Coeval(z << y, left=True)).trace()
-        """
-        def image(box):
-            if box.time_step:
-                return image(box.reset()).delay(box.time_step)
-            if isinstance(box, Sum):
-                return self.sum_factory(
-                    tuple(term.to_compact() for term in box.terms),
-                    box.dom, box.cod)
-            if isinstance(box, feedback.Trace):
-                return box.arg.to_compact().trace(
-                    len(box.mem), left=box.left)
-            if isinstance(box, Curry) and not box.n:
-                return box.arg.to_compact()
-            if isinstance(box, Curry):
-                return (box.arg.to_compact() >> self.coeval_factory(
-                    box.cod, left=box.left)).trace(
-                        len(box.cod.exponent), left=not box.left)
-            if box.args:
-                return box.rebuild(
-                    args=tuple(arg.to_compact() for arg in box.args))
-            return box
-        result = self.id(self.dom)
-        for layer in self.inside:
-            for box, offset in layer.boxes_and_offsets:
-                cod = result.cod
-                result >>= cod[:offset] @ image(box)\
-                    @ cod[offset + len(box.dom):]
-        return result
 
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
@@ -247,13 +201,6 @@ class Eval(Timed, closed.monoidal.Eval):
         return self.x, self.left
 
 
-class Coeval(Timed, closed.monoidal.Coeval):
-    """ The coevaluation of an exponential type, with a time step. """
-    serialised_attrs = closed.monoidal.Coeval.serialised_attrs\
-        + ("*", "time_step")
-    __getnewargs__ = Eval.__getnewargs__
-
-
 class Curry(Timed, closed.monoidal.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.monoidal.Curry.serialised_attrs\
@@ -299,7 +246,6 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.sum_factory = Sum
 Ty.over_factory, Ty.under_factory = Over, Under
 

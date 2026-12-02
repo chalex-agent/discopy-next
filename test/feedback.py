@@ -373,16 +373,6 @@ def test_time_stepped_wires_below_feedback():
     g = closed.monoidal.Box('g', y @ y.delay(), y @ y)
     assert isinstance(g.feedback(), closed.monoidal.Feedback)
     assert g.delay().time_step == 1 and (y << y).delay() != y.d << y.d
-    h = closed.monoidal.Box('h', y @ y, y @ y)
-    traced = (h.curry() @ y >> closed.monoidal.Diagram.ev(y @ y, y)).trace()
-    assert traced.to_compact() == (
-        h.curry() @ y >> closed.monoidal.Diagram.ev(y @ y, y)
-    ).to_compact().trace()
-    c = h.curry()
-    assert (c + c).to_compact() == c.to_compact() + c.to_compact()
-    k = closed.monoidal.Box('k', y @ y.d, y @ y)
-    g = k.curry() @ y.d >> closed.monoidal.Diagram.ev(y @ y, y.d)
-    assert g.feedback(mem=y).to_compact() == g.to_compact().feedback(mem=y)
     for level in (closed.monoidal, closed.markov):
         z = level.Ty('z')
         F = level.Functor({z: compact.Ty('z')}, {}, cod=compact.Diagram)
@@ -524,35 +514,6 @@ def test_Ty_has_canonical_instances():
             assert law.canonical(), law
 
 
-def test_to_compact():
-    from discopy.feedback.closed.markov import Box, Coeval, Curry, Ty
-    w, x, y, z = map(Ty, "wxyz")
-    f = Box("f", x @ y, z)
-
-    for left in (True, False):
-        source = f.curry(left=left)
-        target = source.to_compact()
-        expected = (f >> Coeval(source.cod, left=left)).trace(
-            left=not left)
-        assert target == expected
-        assert (target.dom, target.cod) == (source.dom, source.cod)
-
-    h = Box("h", w @ x @ y, z)
-    for left in (True, False):
-        source = h.curry(n=2, left=left)
-        assert source.to_compact() == (
-            h >> Coeval(source.cod, left=left)).trace(
-                n=2, left=not left)
-
-    g = Box("g", z << y, x)
-    assert (f.curry() >> g).to_compact() == f.curry().to_compact() >>\
-        g.to_compact()
-
-    nested = f.curry().curry().to_compact().to_map()
-    assert sum(isinstance(box, Coeval) for box in nested.boxes) == 2
-    assert not any(isinstance(box, Curry) for box in nested.boxes)
-
-
 def test_delay_types():
     from discopy.feedback.closed.markov import Product, Ty, Unitype
     from discopy.utils import dumps, loads
@@ -585,7 +546,7 @@ def test_delay_diagrams():
     f = Box('f', x @ y, z)
     diagrams = [
         f.curry(), f.curry(left=False), Diagram.ev(z, y),
-        Diagram.ev(z, y, left=False), Diagram.ev(z, y).dagger(),
+        Diagram.ev(z, y, left=False),
         Pack(x * y), Unpack(x * y), Copy(x) >> x @ Discard(x)]
     for diagram in diagrams:
         delayed = diagram.delay()
@@ -596,12 +557,9 @@ def test_delay_diagrams():
         assert delayed.delay(2) == diagram.delay(3)
         assert loads(dumps(delayed)) == delayed
         assert Functor.id(Diagram)(delayed) == delayed
-        assert delayed.to_compact() == diagram.to_compact().delay()
         assert delayed.to_drawing().dom == Drawing.id(delayed.dom).dom
         for box in delayed.boxes:
             assert eval(repr(box), Diagram.environment()) == box
-    assert Diagram.ev(z, y).delay().dagger()\
-        == Diagram.ev(z, y).dagger().delay()
     assert f.curry().delay().cod == (z << y).delay() != z.d << y.d
     assert f.curry().delay().arg == f
 
@@ -614,7 +572,6 @@ def test_Curry_of_no_wire_maps_as_its_argument():
         for curry, arg in [(Curry(f, 0, left), f),
                            (Curry(f, 0, left).delay(), f.delay())]:
             assert Functor.id(Diagram)(curry) == arg
-            assert curry.to_compact() == arg.to_compact()
 
 
 def test_foliation_with_traces_and_permutations():
