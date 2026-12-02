@@ -177,7 +177,22 @@ Id = Diagram.id
 
 TermBase, Variable, Constant, Application, Kappa, Let = (
     kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+
+
+class TraceTerm(balanced.TraceTerm, TermBase):
+    """
+    The binding of a recursive variable in a symmetric traced category, see
+    :class:`discopy.feedback.TraceTerm`.
+
+    >>> x, u = Ty('x'), Ty('u')
+    >>> f = Box('f', x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
+    """
+
+
+TermBase.trace_factory = TraceTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm
 
 
 Bubble = Box.from_args
