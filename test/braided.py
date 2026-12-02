@@ -68,3 +68,12 @@ def test_Braid_to_tree():
     for braid in (Braid(x, y), Braid(x, y).dagger()):
         assert loads(dumps(braid)) == braid
         assert loads(dumps(braid)).is_dagger == braid.is_dagger
+
+
+def test_slide_needs_a_wire():
+    from pytest import raises
+    from discopy.utils import AxiomError
+    f = Box('f', Ty('x'), Ty('x'))
+    for left in (True, False):
+        with raises(AxiomError):
+            Slide.at(f, 0, left=left)

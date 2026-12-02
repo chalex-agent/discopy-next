@@ -371,6 +371,14 @@ class NamedGeneric:
     >>> from discopy import frobenius
     >>> frobenius.Hypergraph.__name__
     'Hypergraph[frobenius.Diagram]'
+
+    A class with a ``levels`` classmethod also subclasses the
+    bases it returns for the values, e.g. an interchanger of monoidal
+    diagrams is a rewrite of them:
+
+    >>> from discopy import monoidal
+    >>> assert issubclass(
+    ...     monoidal.Interchange[monoidal.Diagram], monoidal.Rewrite)
     """
     if TYPE_CHECKING:
         #: The names of the type parameters in DisCoPy, declared so that

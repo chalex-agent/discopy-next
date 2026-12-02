@@ -25,6 +25,7 @@ from discopy import (
     egraph,
     cmap,
     inet,
+    rewrite,
     interaction,
     feedback,
     dataflow,

@@ -36,5 +36,8 @@ own rather than those of `pivotal`, so that a diagram holds the types of its
 own level only: `pivotal.Ty('x') != ribbon.Ty('x')`, a ribbon or compact box
 refuses a pivotal type, and a tree or a pickle written before, holding pivotal
 types in a ribbon or compact diagram, no longer loads. Reading or assigning an
-old `*_factory` still works, with a `DeprecationWarning`
+old `*_factory` still works, with a `DeprecationWarning`. The rewrites of a
+level are `Diagram.Rewrite`, their steps `Rewrite.Box` and their layers
+`Rewrite.Layer`, in place of `rewrite_factory`, `box_factory` and
+`generator_factory`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

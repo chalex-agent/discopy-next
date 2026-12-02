@@ -50,7 +50,6 @@ from discopy.matrix import backend
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
-from discopy.testable import Serialisable
 from discopy.utils import (
     export,
     assert_isinstance, assert_iscomposable, factory_name, from_tree,
@@ -258,14 +257,26 @@ class Channel(Tensor):
         return channels() if max_entries is None else channels().filter(
             lambda channel: channel.array.size <= max_entries)
 
-    pickling = Serialisable.pickling.failing(messages.CQ_CHANNEL)
-    copying = Serialisable.copying.failing(messages.CQ_CHANNEL)
-
     def __init__(self, array, dom: CQ, cod: CQ):
         assert_isinstance(dom, CQ)
         assert_isinstance(cod, CQ)
         super().__init__(array, dom.to_dim(), cod.to_dim())
         self.dom, self.cod = dom, cod
+
+    def __reduce__(self):
+        """
+        Pickle a channel the way a subscripted tensor is, by its state on an
+        instance made with ``object.__new__``: ``Matrix.__new__`` takes the
+        array, which unpickling an unsubscripted class does not pass it.
+
+        >>> import copy, pickle
+        >>> channel = Channel.measure(Dim(2), destructive=False)
+        >>> assert pickle.loads(pickle.dumps(channel)) == channel
+        >>> assert copy.deepcopy(channel) == channel
+        >>> real = Channel[float].id(Q(Dim(2)))
+        >>> assert pickle.loads(pickle.dumps(real)) == real
+        """
+        return object.__reduce__(self)
 
     def to_tensor(self) -> Tensor:
         """ The underlying tensor of a channel. """

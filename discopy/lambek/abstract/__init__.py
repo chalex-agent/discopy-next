@@ -343,6 +343,7 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial

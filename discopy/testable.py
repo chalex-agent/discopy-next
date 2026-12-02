@@ -1347,9 +1347,10 @@ class Factory[**P, T](Declaration[P, T]):
     -------
     >>> from discopy import symmetric, markov, closed
     >>> assert symmetric.Diagram.Swap is symmetric.Swap
+    >>> from discopy.utils import BinaryBoxConstructor
     >>> assert closed.markov.Swap.__bases__ == (
     ...     markov.Swap, closed.symmetric.Swap, closed.markov.Permutation,
-    ...     closed.markov.Box, closed.markov.Diagram)
+    ...     BinaryBoxConstructor, closed.markov.Box, closed.markov.Diagram)
     """
     cache: dict = field(default_factory=dict, init=False, compare=False)
 
@@ -1425,6 +1426,56 @@ class Factory[**P, T](Declaration[P, T]):
                     yield from walk(base)
         return tuple(dict.fromkeys(walk(self.function)))
 
+    @cached_property
+    def lower(self) -> tuple[str, ...]:
+        """
+        The names of the factories of a category above that the root
+        subclasses, e.g. the braid of :class:`~discopy.symmetric.Swap`: at a
+        level with a base above the category, e.g. the ribbon diagrams below
+        compact diagrams, the factory subclasses theirs too.
+
+        >>> from discopy import compact, ribbon
+        >>> assert factories(compact.Diagram)["Swap"].lower == ("Braid", )
+        >>> assert issubclass(compact.Swap, ribbon.Braid)
+        """
+        return tuple(dict.fromkeys(
+            name for base in self.function.__bases__
+            if not issubclass(base, self.category)
+            and isinstance(category := getattr(base, "ar", None), type)
+            for name in factories(category)
+            if getattr(category, name, None) is base))
+
+    def mixins(self, level: type) -> tuple[type, ...]:
+        """
+        The bases of a box's root that are no category, nor a class of one,
+        nor a base of ``level`` or of its parents, e.g. the
+        :class:`~discopy.utils.BinaryBoxConstructor` of a swap: the factory
+        at ``level`` lists them before its box, as the root does, so that a
+        swap puts its ``left`` and ``right`` before its box at every level,
+        and the braid of a level above linearises with it.
+
+        >>> from discopy import closed, utils
+        >>> mro = closed.symmetric.Swap.__mro__
+        >>> assert mro.index(utils.BinaryBoxConstructor) < mro.index(
+        ...     closed.symmetric.Box)
+        """
+        def before_box(root: type, base: type) -> bool:
+            mro = root.__mro__
+            box = next(i for i, klass in enumerate(mro) if isinstance(
+                category := getattr(klass, "ar", None), type)
+                and getattr(category, "Box", None) is klass)
+            return mro.index(base) < box
+        roots = [getattr(base, self.name) for base in level.__bases__
+                 if isinstance(getattr(base, self.name, None), type)]
+        return () if "Box" not in self.parents else tuple(
+            base for base in self.function.__bases__
+            if not isinstance(getattr(base, "ar", None), type)
+            and not issubclass(level, base) and not any(
+                issubclass(getattr(level, parent), base)
+                for parent in self.parents)
+            and all(before_box(root, base) for root in roots
+                    if issubclass(root, base)))
+
     def build(self, level: type, extension: type | None = None) -> type[T]:
         """
         The subclass of the factories of the bases of ``level``, its parents at
@@ -1444,6 +1495,10 @@ class Factory[**P, T](Declaration[P, T]):
             if isinstance(value := getattr(base, self.name, None), type)))
         roots = [root for root in roots if not any(
             other is not root and issubclass(other, root) for other in roots)]
+        lower = tuple(
+            value for base in level.__bases__
+            if not issubclass(base, self.category) for name in self.lower
+            if isinstance(value := getattr(base, name, None), type))
         rebound = {
             key: level for klass in reversed([
                 klass for root in (self.function, *roots)
@@ -1453,7 +1508,7 @@ class Factory[**P, T](Declaration[P, T]):
             if isinstance(value, type) and value is not level
             and is_level(value)
             and issubclass(level, value)}
-        if extension is None and not roots:
+        if extension is None and not roots and not lower:
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
                 and not rebound and not is_level(self.function)\
@@ -1462,7 +1517,10 @@ class Factory[**P, T](Declaration[P, T]):
         name = (extension or self.function).__name__
         bases = tuple(dict.fromkeys((
             *(() if extension is None else (extension, )), *roots,
-            *(getattr(level, parent) for parent in self.parents),
+            *(getattr(level, parent) for parent in self.parents
+              if parent != "Box"), *lower, *self.mixins(level),
+            *(getattr(level, parent) for parent in self.parents
+              if parent == "Box"),
             *((level, ) if issubclass(self.function, self.category) else ()))))
         references = " and ".join(
             f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
