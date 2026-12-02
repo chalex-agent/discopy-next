@@ -211,22 +211,19 @@ def test_FC_BC_FX_BX():
         BackwardCrossedComposition(Y << X, Z >> X)
 
     assert FX(g_left, f_right).eval()\
-        == g_left @ f_right\
+        == g_left.eval() @ f_right.eval()\
         >> ForwardCrossedComposition(Z << Y, X >> Y)
     assert BX(f_left, g_right).eval()\
-        == f_left @ g_right\
+        == f_left.eval() @ g_right.eval()\
         >> BackwardCrossedComposition(Y << X, Y >> Z)
 
 
-def test_binary_term_is_a_box():
+def test_binary_term_repr():
     X, Y, Z, W = map(Ty, "XYZW")
     for term in (FC((Z << Y)("g"), (Y << X)("f")),
                  BC((X >> Y)("f"), (Y >> Z)("g")),
                  FX((Z << Y)("g"), (X >> Y)("f")),
                  BX((Y << X)("f"), (Y >> Z)("g"))):
-        assert term >> Id(term.cod) == term == Id(term.dom) >> term
-        assert (term @ X).cod == term.cod @ X
-        assert term.to_drawing().boxes
         assert eval(repr(term)) == term
         assert hash(eval(repr(term))) == hash(term)
     assert FC((Z << Y)("g"), (Y << X)("f")) != FC((Z << W)("g"), (W << X)("f"))

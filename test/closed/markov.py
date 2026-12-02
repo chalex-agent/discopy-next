@@ -72,10 +72,8 @@ def test_constant_to_hypergraph():
     X, Y = Ty("X"), Ty("Y")
     g, a = (X >> Y)("g"), X("a")
     diagram = g(a).eval()
-    assert diagram == g @ a >> Eval(X >> Y)
+    assert diagram == g.eval() @ a.eval() >> Eval(X >> Y)
     assert Equation(diagram, diagram.to_hypergraph().to_diagram())
-    for term in (g(a), X(lambda x: g(x)), a):
-        assert term.to_hypergraph() == term.eval().to_hypergraph()
 
 
 def test_pack_to_tree():
@@ -130,7 +128,8 @@ def test_projection():
     assert Projection(Tuple(x, y), 1).eval() == Discard(X) @ Y
     f = (X >> X * Y)("f")
     assert Projection(f(x), 1).eval()\
-        == f @ X >> Diagram.ev(X * Y, X) >> Unpack(X * Y) >> Discard(X) @ Y
+        == f.eval() @ X >> Diagram.ev(X * Y, X) >> Unpack(X * Y)\
+        >> Discard(X) @ Y
     with raises(TypeError):
         Projection(x, 0)
     with raises(IndexError):
@@ -143,7 +142,8 @@ def test_let():
     x = Variable("x", X)
     t = let(f(x), lambda y: g(y))
     assert t.freevars == [x] and t.cod == Z
-    assert t.eval() == f @ X >> Diagram.ev(Y, X) >> g @ Y >> Diagram.ev(Z, Y)
+    assert t.eval() == f.eval() @ X >> Diagram.ev(Y, X)\
+        >> g.eval() @ Y >> Diagram.ev(Z, Y)
     assert Substitution({x: x})(t) == t
 
     both = let(Tuple(f(x), x), lambda y, z: Tuple(z, y))
@@ -352,7 +352,6 @@ def test_untyped_terms_evaluate_draw_and_map():
     assert F(U) == U
     assert F(two.eval()) == two.eval()
     assert len(two.eval().to_drawing().cod) == 1
-    assert two.to_map() == two.eval().to_map()
 
 
 def test_normal_form_idempotent():
@@ -456,7 +455,7 @@ def test_normal_form_constants():
         shadow: Function(lambda: 5, (), (int, ))}, cod=Function)
     for term, normal in zip(terms, expected):
         assert term.normal_form() == normal == normal.normal_form()
-        values = [F(t.eval(context=[c]))(7) for t in (term, normal)]
+        values = [t.eval(F, context=[c])(7) for t in (term, normal)]
         values = [v(1) if callable(v) else v for v in values]
         assert values[0] == values[1]
 
@@ -592,7 +591,7 @@ def test_eval_in_context():
     X, Y = Ty("X"), Ty("Y")
     x, y, f = Variable("x", X), Variable("y", Y), (X >> (Y >> Y))("f")
     assert x.eval(context=[y, x]) == Diagram.swap(Y, X) >> X @ Discard(Y)
-    assert f.eval(context=[y]) == Discard(Y) >> f
+    assert f.eval(context=[y]) == Discard(Y) >> f.eval()
     assert f(x)(y).eval(context=[y, x]) == Diagram.swap(Y, X)\
         >> f(x)(y).eval()
     for context in ([x, y], [y, x], [x, y, Variable("z", X)]):
@@ -627,7 +626,7 @@ def test_abstraction_eval_context():
     F = Functor(ob_map={X: int, Y: str}, ar_map={}, cod=Function)
     F.ar_map[g] = Function(
         lambda: lambda n: lambda m: f"{n}|{m}", (), F(g.cod))
-    assert F(t.eval())()(7) == "7|7"
+    assert F(t)()(7) == "7|7"
 
 
 def test_abstraction_eval_left():
@@ -838,9 +837,11 @@ def test_compose():
     assert t.compose(u, v) == X(lambda x: v(u(t(x))))
     free = Variable("x", X >> Y)
     assert free.compose(u, v).freevars == [free]
-    for left, right in [(u, t), (X("a"), t), (t, u)]:
+    for left, right in [(u, t), (X("a"), t)]:
         with raises(AxiomError):
-            left.compose(right) if right is not u else left >> right
+            left.compose(right)
+    with raises(TypeError):
+        t >> u
     with raises(AxiomError):
         t.compose(u, t)
 

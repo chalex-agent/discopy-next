@@ -65,9 +65,9 @@ def test_Term():
 
     assert isinstance(f, TermBase)
     assert f(a).cod == x
-    assert f(a).eval() == f @ a >> Eval(x << y)
+    assert f(a).eval() == f.eval() @ a.eval() >> Eval(x << y)
     assert a(g, left=True).cod == x
-    assert a(g, left=True).eval() == a @ g >> Eval(y >> x)
+    assert a(g, left=True).eval() == a.eval() @ g.eval() >> Eval(y >> x)
 
     var = Variable('var', y)
     assert Abstraction(var, f(var)).cod == x << y
@@ -157,9 +157,9 @@ def test_Abstraction_eval():
     x, y = Ty('x'), Ty('y')
     f, g = (y << x)("f"), (x >> y)("g")
     assert x(lambda v: f(v)).eval()\
-        == (f @ Id(x) >> Diagram.ev(y, x, left=True)).curry(left=True)
+        == (f.eval() @ Id(x) >> Diagram.ev(y, x, left=True)).curry(left=True)
     assert x(lambda v, left=True: v(g, left=True)).eval()\
-        == (Id(x) @ g >> Diagram.ev(y, x, left=False)).curry(left=False)
+        == (Id(x) @ g.eval() >> Diagram.ev(y, x, left=False)).curry(left=False)
 
 
 def test_Application_freevars_order():
@@ -221,7 +221,7 @@ def test_to_rigid_evaluates_terms():
     x_, y_ = rigid.Ty('x'), rigid.Ty('y')
     f_ = rigid.Box('f', rigid.Ty(), y_ @ x_.l)
     a_ = rigid.Box('a', rigid.Ty(), x_)
-    assert f(a).to_rigid() == f(a).eval().to_rigid()\
+    assert f(a).eval().to_rigid()\
         == f_ >> y_ @ x_.l @ a_ >> y_ @ rigid.Cup(x_.l, x_)
 
 
@@ -540,16 +540,6 @@ def test_Curry_of_no_wire_maps_as_its_argument():
         curry = Curry(f, 0, left=left)
         assert Functor.id(Diagram)(curry) == f
         assert curry.to_map() == f.to_map()
-
-
-def test_term_inside_a_diagram_is_drawn_as_one_box():
-    for module in (closed.monoidal, closed.markov):
-        X, Y = module.Ty('X'), module.Ty('Y')
-        g = (Y << X)('g')
-        for term in (g(X('a')), X(lambda x: g(x))):
-            for diagram in (term @ X, term >> module.Id(term.cod)):
-                assert [box.name for box in diagram.to_drawing().boxes]\
-                    == [str(term)]
 
 
 def test_structural_boxes():

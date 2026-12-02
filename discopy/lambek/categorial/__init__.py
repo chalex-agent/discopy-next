@@ -261,11 +261,12 @@ class Functor(closed.monoidal.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(Box, closed.monoidal.TermBase):
+class TermBase(closed.monoidal.TermBase):
     """
-    A term in the internal language of a categorial grammar.
+    A term in the internal language of a categorial grammar, which
+    evaluates to a derivation, see :meth:`eval`.
     """
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     freevars = None
 
     def __call__(self, other, left=False):
@@ -282,10 +283,6 @@ class TermBase(Box, closed.monoidal.TermBase):
 
 class Constant(TermBase, closed.monoidal.Constant):
     serialised_attrs = ("name", "cod")
-
-    def __init__(self, name: str, cod: Ty):
-        closed.monoidal.Constant.__init__(self, name, cod)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
 
     def simplify(self):
         return self
@@ -304,10 +301,6 @@ class Abstraction(TermBase, closed.monoidal.Abstraction):
     body: Term
     left: bool = False
 
-    def __init__(self, var: Variable, body: Term, left: bool = False):
-        closed.monoidal.Abstraction.__init__(self, var, body, left)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
-
     def simplify(self):
         return Abstraction(self.var, self.body.simplify(), self.left)
 
@@ -319,7 +312,6 @@ class FA(TermBase, closed.monoidal.Application):
     def __init__(self, function, argument):
         closed.monoidal.Application.__init__(
             self, function, argument, left=False)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
 
     @classmethod
     def from_tree(cls, tree):
@@ -336,7 +328,6 @@ class BA(TermBase, closed.monoidal.Application):
     def __init__(self, argument, function):
         closed.monoidal.Application.__init__(
             self, function, argument, left=True)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
 
     @classmethod
     def from_tree(cls, tree):
