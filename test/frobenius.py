@@ -430,6 +430,10 @@ def test_term_of_a_subclass():
     words = pregroup.Box('f', n, s) >> pregroup.Box('g', s, n)
     assert isinstance(words.to_term().eval(), pregroup.Diagram)
     assert words.to_term().eval() == words
+    loves = pregroup.Word('loves', n.r @ s @ n.l)
+    for diagram in (loves, pregroup.Cup(n, n.r)):
+        with raises(ValueError, match="of the type of its spider"):
+            diagram.to_term()
 
 
 def test_term_long_sequence_is_typed_once():

@@ -1647,7 +1647,8 @@ class TermBase(Serialisable):
         no two of its wires share a spider.
 
         Parameters:
-            graph : The hypergraph, with no phase on its spiders.
+            graph : The hypergraph, with no phase on its spiders and each
+                wire of the type of its spider, so not a pregroup cup.
             typing : What each location pops and pushes, the default stack
                 the whole boundary if none.
 
@@ -1668,6 +1669,18 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         if any(graph.phases):
             raise ValueError(f"Expected spiders with no phase, got {graph}.")
+        ports = ((graph.dom, graph.dom_wires), (graph.cod, graph.cod_wires),
+                 *((typ, wires) for box, box_wires in zip(
+                     graph.boxes, graph.box_wires)
+                   for typ, wires in zip((box.dom, box.cod), box_wires)))
+        mismatch = next((
+            (typ[i:i + 1], graph.spider_types[spider])
+            for typ, wires in ports for i, spider in enumerate(wires)
+            if typ[i:i + 1] != graph.spider_types[spider]), None)
+        if mismatch:
+            raise ValueError(
+                "Expected each wire of the type of its spider, "
+                "got {} on a spider of type {}.".format(*mismatch))
         taken = {str(atom) for part in (*graph.spider_types, *graph.boxes)
                  for atom in part.atoms()}
         names = (name for name in (f"x{i}" for i in count())
