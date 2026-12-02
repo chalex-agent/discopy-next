@@ -468,7 +468,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         """
         if self.is_plumbing:
             return self.merge_layers()
-        return super().foliation()
+        return monoidal.Diagram.foliation(self)
 
     def depth(self):
         """

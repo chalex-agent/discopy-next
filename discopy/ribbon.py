@@ -232,6 +232,10 @@ class Cap(pivotal.Cap, Box):
     """
 
 
+class BraidWord(traced.BraidWord, Box):
+    """ A braid word in a ribbon diagram. """
+
+
 class Braid(traced.Braid, Box):
     """
     A ribbon braid is a balanced braid in a ribbon diagram.
@@ -455,6 +459,7 @@ class DualRail(balanced.DualRail, Functor):
 Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.braid_factory, Diagram.functor_factory = Braid, Functor
+Diagram.braid_word_factory = BraidWord
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum

@@ -112,6 +112,10 @@ class Box(balanced.Box, feedback.Box, Diagram):
     """
 
 
+class BraidWord(balanced.BraidWord, Box):
+    """ A braid word in a balanced feedback diagram. """
+
+
 class Braid(balanced.Braid, Box):
     """ A braid in a balanced feedback diagram. """
 
@@ -164,6 +168,7 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail

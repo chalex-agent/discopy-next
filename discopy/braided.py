@@ -202,6 +202,71 @@ class Diagram(monoidal.Diagram, BraidedCategory):
                     inside, self.dom, self.cod, _scan=False).simplify()
         return self
 
+    def fuse_braids(self) -> Diagram:
+        """
+        Fuse each run of two or more layers of braids alone into one
+        :class:`BraidWord`, the identity when it is one, and a :class:`Braid`
+        when it is one crossing.
+
+        Example
+        -------
+        >>> x, y, z = map(Ty, "xyz")
+        >>> f = Box('f', z, z)
+        >>> diagram = Braid(x, y) @ z >> y @ Braid(x, z) >> y @ f @ x
+        >>> assert diagram.fuse_braids()\\
+        ...     == BraidWord(x @ y @ z, [1, 2]) >> y @ f @ x
+        >>> braid = Braid(x, y)
+        >>> assert (braid >> braid[::-1]).fuse_braids() == Id(x @ y)
+        """
+        def letters(layer):
+            word, offset = [], 0
+            for value in layer:
+                if isinstance(value, BraidWord):
+                    word += [i + offset if i > 0 else i - offset
+                             for i in value.word]
+                elif isinstance(value, Braid):
+                    word.append(-offset - 1 if value.is_dagger else offset + 1)
+                elif not isinstance(value, monoidal.Ty):
+                    return None
+                offset += len(value if isinstance(value, monoidal.Ty)
+                              else value.dom)
+            return word
+
+        def fuse(run, dom):
+            if len(run) < 2:
+                return self.ar(tuple(layer for layer, _ in run), dom, dom if
+                               not run else run[-1][0].cod)
+            braid = self.braid_word_factory(
+                dom, [i for _, word in run for i in word])
+            if braid.is_identity:
+                return self.id(dom)
+            if len(braid.word) > 1:
+                return braid
+            i = abs(braid.word[0]) - 1
+            return dom[:i] @ self.braid_factory(
+                dom[i:i + 1], dom[i + 1:i + 2], is_dagger=braid.word[0] < 0
+            ) @ dom[i + 2:]
+
+        result, run = self.id(self.dom), []
+        for layer in self.inside:
+            word = letters(layer)
+            if word is not None:
+                run.append((layer, word))
+                continue
+            result = result >> fuse(run, result.cod) >> self.ar(
+                (layer, ), layer.dom, layer.cod)
+            run = []
+        return result >> fuse(run, result.cod)
+
+    def foliation(self):
+        """
+        Fuse runs of braids, see :meth:`fuse_braids`, then merge layers.
+
+        >>> x, y = map(Ty, "xy")
+        >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
+        """
+        return super(Diagram, self.fuse_braids()).foliation()
+
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``: an
@@ -465,26 +530,42 @@ class BraidWord(Box):
             result = [result[i] for i in factor]
         return finset.Permutation(result)
 
-    def fraction(self) -> tuple[list, list]:
+    @classmethod
+    def fraction(cls, n: int, power: int, factors: Iterable[Sequence[int]]
+                 ) -> tuple[list, list]:
         """
-        The braid as a fraction ``a^-1 b`` of positive braids, each a list of
-        simple braids, from which :attr:`word` reads its crossings.
+        The braid ``Δ^power`` times ``factors`` on ``n`` wires as a reduced
+        fraction ``a^-1 b`` of positive braids, each
+        a list of simple braids in left normal form, from which :attr:`word`
+        reads its crossings: ``Δ^k s_1 ... s_r`` is ``(Δ^-k)^-1 s_1 ... s_r``
+        when ``k`` is negative, and ``a`` and ``b`` lose the crossings they
+        both start with, i.e. the common left descents of their first simple
+        braids, until they have none, see :cite:t:`ElrifaiMorton94`.
 
-        >>> x, y = map(Ty, "xy")
-        >>> assert BraidWord(x @ y, [-1]).fraction() == ([(1, 0)], [])
+        Parameters:
+            n : The number of wires.
+            power : The power of ``Δ``.
+            factors : The simple braids, in left normal form.
+
+        >>> assert BraidWord.fraction(2, -1, ()) == ([(1, 0)], [])
+        >>> assert BraidWord.fraction(3, *BraidWord.normal_form(3, [1, -2]))\\
+        ...     == ([(1, 2, 0)], [(2, 0, 1)])
         """
-        n = len(self.dom)
         delta = tuple(range(n)[::-1])
-        power, factors, denominator = self.power, list(self.factors), []
-        while power < 0 and factors:
-            factor = factors.pop(0)
-            inverse = [list(factor).index(i) for i in range(n)]
-            complement = tuple(inverse[n - 1 - i] for i in range(n))
-            if (power + 1) % 2:
-                complement = self.flip(complement)
-            denominator, power = [complement] + denominator, power + 1
-        denominator = max(0, -power) * [delta] + denominator
-        numerator = max(0, power) * [delta] + [tuple(f) for f in factors]
+        factors = [tuple(f) for f in factors]
+        if power >= 0:
+            return [], power * [delta] + factors
+        denominator, numerator = -power * [delta], factors
+        while denominator and numerator and (common := cls.descents(
+                denominator[0], left=True) & cls.descents(
+                    numerator[0], left=True)):
+            i = min(common)
+            for braid in (denominator, numerator):
+                head = list(braid[0])
+                j, k = head.index(i), head.index(i + 1)
+                head[j], head[k] = i + 1, i
+                braid[:] = [f for f in cls.left_weighted(
+                    [head] + braid[1:]) if list(f) != sorted(f)]
         return denominator, numerator
 
     @staticmethod
@@ -504,18 +585,26 @@ class BraidWord(Box):
     @property
     def word(self) -> tuple[int, ...]:
         """
-        A word for the braid in the Artin generators, read from its
+        A word for the braid in the Artin generators, read from a
         :meth:`fraction`: the inverse crossings of the denominator, then the
-        crossings of the numerator.
+        crossings of the numerator. Of the left fraction ``a^-1 b`` and the
+        right one ``b a^-1``, read off the word reversed, the shorter.
 
         >>> x, y, z = map(Ty, "xyz")
         >>> assert BraidWord(x @ y @ z, [1, -2, 2, -1]).word == ()
+        >>> assert BraidWord(x @ y @ z, [1, -2]).word == (1, -2)
         """
-        denominator, numerator = self.fraction()
-        return tuple(-i for factor in denominator[::-1]
-                     for i in self.crossings(factor)[::-1]) + tuple(
-                         i for factor in numerator
-                         for i in self.crossings(factor))
+        n = len(self.dom)
+
+        def read(power, factors):
+            denominator, numerator = self.fraction(n, power, factors)
+            return tuple(-i for factor in denominator[::-1]
+                         for i in self.crossings(factor)[::-1]) + tuple(
+                             i for factor in numerator
+                             for i in self.crossings(factor))
+        left = read(self.power, self.factors)
+        right = read(*self.normal_form(n, left[::-1]))[::-1]
+        return min(left, right, key=len)
 
     @property
     def is_identity(self) -> bool:
@@ -753,6 +842,10 @@ class Functor(monoidal.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
+        if isinstance(other, BraidWord):
+            result = self(other.to_braids())
+            return result.fuse_braids() if isinstance(result, Diagram)\
+                else result
         if isinstance(other, Braid) and not other.is_dagger\
                 and hasattr(self.cod, "braid"):
             return self.cod.braid(self(other.dom[0]), self(other.dom[1]))

@@ -113,6 +113,10 @@ class Curry(planar.Curry, Box):
     """ The currying of a balanced closed feedback diagram. """
 
 
+class BraidWord(balanced.BraidWord, Box):
+    """ A braid word in a balanced closed feedback diagram. """
+
+
 class Braid(balanced.Braid, Box):
     """ A braid in a balanced closed feedback diagram. """
 
@@ -152,6 +156,7 @@ Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
 Diagram.coeval_factory = Coeval
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 

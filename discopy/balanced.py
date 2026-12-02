@@ -243,6 +243,10 @@ class Box(braided.Box, Diagram):
     """
 
 
+class BraidWord(braided.BraidWord, Box):
+    """ A braid word in a balanced diagram. """
+
+
 class Braid(braided.Braid, Box):
     """
     Braid in a balanced category.
@@ -512,6 +516,7 @@ Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail

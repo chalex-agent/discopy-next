@@ -82,3 +82,48 @@ def test_slide_needs_a_wire():
     for left in (True, False):
         with raises(AxiomError):
             Slide.at(f, 0, left=left)
+
+
+def test_BraidWord_against_the_Artin_action():
+    def reduce(word):
+        result = []
+        for letter in word:
+            if result and result[-1] == -letter:
+                result.pop()
+            else:
+                result.append(letter)
+        return tuple(result)
+
+    def act(n, word):
+        images = [(k, ) for k in range(1, n + 1)]
+        for i in word:
+            j = abs(i) - 1
+            a, b = images[j], images[j + 1]
+            inverse = lambda w: tuple(-c for c in w[::-1])
+            images[j], images[j + 1] = (
+                reduce(a + b + inverse(a)), a) if i > 0 else (
+                b, reduce(inverse(b) + a + b))
+        return tuple(images)
+
+    import random
+    rng = random.Random(0)
+    for _ in range(500):
+        n = rng.randint(2, 5)
+        words = [[rng.choice([1, -1]) * rng.randint(1, n - 1)
+                  for _ in range(rng.randint(0, 8))] for _ in range(2)]
+        if rng.random() < .5:
+            i = rng.randint(1, n - 1)
+            words[1] = words[0] + ([i, i + 1, i, -i - 1, -i, -i - 1]
+                                   if i < n - 1 else [i, -i])
+        left, right = (BraidWord(x ** n, word) for word in words)
+        assert (left == right) == (act(n, words[0]) == act(n, words[1]))
+        assert act(n, left.word) == act(n, words[0])
+
+
+def test_foliation_fuses_braids():
+    braid = Braid(x, y)
+    assert (braid >> braid[::-1]).foliation() == Id(x @ y)
+    assert (braid @ z >> y @ Braid(x, z)).foliation()\
+        == BraidWord(x @ y @ z, [1, 2])
+    assert Functor.id(Diagram)(BraidWord(x @ y @ z, [1, 2]))\
+        == BraidWord(x @ y @ z, [1, 2])
