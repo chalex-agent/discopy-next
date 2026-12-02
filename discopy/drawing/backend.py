@@ -1954,6 +1954,9 @@ class Transposed(Backend):
     def draw_bezier(self, points, adaptive=True):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive)
 
+    def draw_halo(self, points):
+        self.parent.draw_halo(list(map(self.map, points)))
+
     def draw_filled_shape(self, start, steps, color):
         self.parent.draw_filled_shape(self.map(start), [
             (kind, *map(self.map, points)) for kind, *points in steps], color)

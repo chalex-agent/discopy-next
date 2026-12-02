@@ -469,7 +469,8 @@ class Slide[category](rewrite.Step):
             + (", down=False" if not self.down else "")
 
     def __repr__(self):
-        return f"braided.Slide({self.box!r}, {self.wire!r}{self.flags})"
+        braid = "" if self.braid is None else f", braid={self.braid!r}"
+        return f"braided.Slide({self.box!r}, {self.wire!r}{self.flags}{braid})"
 
     def dagger(self) -> Slide:
         return type(self)(self.box, self.wire, left=not self.left,

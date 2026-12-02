@@ -39,8 +39,9 @@ theory does not give.
 
 ## Consequences
 
-- Every move of a gif of a rewrite is data: the Eckmann–Hilton loop is two `Interchange`s with
-  `left=True`, not a guess.
+- Every step of a gif of a rewrite is data: the Eckmann–Hilton loop is two `Interchange`s with
+  `left=True`, not a guess. The laxators between two layouts of one diagram are not: they are
+  inferred by `Drawing.interpolate`.
 - Two rewrites that differ by the interchange law, e.g. two steps one after the other or at
   once, are different rewrites; deciding equality modulo the Gray axioms is left to a later
   change.

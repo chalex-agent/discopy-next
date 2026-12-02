@@ -3442,7 +3442,8 @@ class Interchange[category](rewrite.Step):
                 either, as for two scalars.
 
         Raises:
-            AxiomError : When the two boxes are connected.
+            AxiomError : When the two boxes are connected, or either layer
+                has more than one box.
 
         Example
         -------
@@ -3457,7 +3458,14 @@ class Interchange[category](rewrite.Step):
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Boxes f and g do not commute.
+        >>> Interchange.at((f @ g).foliation() >> f @ x, 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ x \
+do not have one box each.
         """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (i, i + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram))
         top, bottom = diagram.boxes[i], diagram.boxes[i + 1]
         off0, off1 = diagram.offsets[i], diagram.offsets[i + 1]
         wires = diagram.inside[i + 1].dom

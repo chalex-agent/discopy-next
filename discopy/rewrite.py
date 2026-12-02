@@ -374,8 +374,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         height = max(frame.height for frame in frames)
         frames = [frame.stretch(height - frame.height) for frame in frames]
         params.setdefault("smooth_wires", tween > 1)
+        params.setdefault("left_to_right", getattr(
+            type(self.dom), "draw_left_to_right", False))
         width = max(frame.width for frame in frames)
-        if params.get("left_to_right", False):
+        if params["left_to_right"]:
             width, height = height, width
         params.setdefault("xlim", (0, width))
         params.setdefault("ylim", (0, height))
