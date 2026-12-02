@@ -360,8 +360,8 @@ class BraidWord(Box):
     the same braid, i.e. iff their domains and normal forms are equal.
 
     A simple braid is the positive braid in which each pair of wires crosses
-    at most once, given by its :class:`~discopy.python.finset.Permutation`
-    with the convention of :class:`~discopy.symmetric.Permutation`: output
+    at most once, given by its permutation of the wires, with the
+    convention of :class:`~discopy.symmetric.Permutation`: output
     wire ``i`` comes from input wire ``perm[i]``. ``Δ`` is the simple braid
     of the reversal.
 

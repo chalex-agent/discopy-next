@@ -233,7 +233,22 @@ class Cap(pivotal.Cap, Box):
 
 
 class BraidWord(traced.BraidWord, Box):
-    """ A braid word in a ribbon diagram. """
+    """
+    A braid word in a ribbon diagram, rotated by a half turn as its braids
+    are: crossing ``i`` of ``n`` wires goes to crossing ``n - i``, over
+    stays over, and the word is read backwards.
+
+    >>> x, y, z = map(Ty, "xyz")
+    >>> braid = BraidWord(x @ y @ z, [1, -2])
+    >>> assert braid.r.to_braids() == braid.to_braids().r
+    """
+    def rotate(self, left=False):
+        n, dom = len(self.dom), self.cod.l if left else self.cod.r
+        return type(self)(dom, [
+            n - i if i > 0 else -n - i for i in self.word[::-1]])
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
 
 
 class Braid(traced.Braid, Box):

@@ -1592,6 +1592,12 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
                 'inside': tuple(state['_layers'])}
         state |= {key: self.ob.cast(state[key]) for key in (
             "dom", "cod") if key in state}  # types shared between levels
+        factory = type(self).layer_factory
+        for layer in state.get('inside', ()):
+            if type(layer) is not factory and issubclass(factory, type(layer)):
+                # pickled before its level had a layer, which it may still be
+                # unpickling, i.e. a box is in its own layer: only its class
+                layer.__class__ = factory
         super().__setstate__(state)
 
     def __init__(
@@ -1659,7 +1665,15 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
 
     @property
     def is_plumbing(self) -> bool:
-        """ Whether one of the layers plumbs its wires non-trivially. """
+        """
+        Whether one of the layers plumbs its wires non-trivially, see
+        :meth:`Layer.is_plumbing`.
+
+        >>> from discopy.symmetric import Ty, Box, Swap
+        >>> x = Ty('x')
+        >>> assert (Box('f', x, x) @ x >> Swap(x, x)).is_plumbing
+        >>> assert not (Box('f', x, x) @ x).is_plumbing
+        """
         return any(layer.is_plumbing for layer in self.inside)
 
     @property
@@ -2727,7 +2741,13 @@ let(e(x2), lambda: h(x1), offset=1)))
             warn("Outdated dumps", DeprecationWarning)
             boxes, offsets = map(from_tree, tree['boxes']), tree['offsets']
             return cls.decode(from_tree(tree['dom']), zip(boxes, offsets))
-        return super().from_tree(tree)
+        result, factory = super().from_tree(tree), cls.layer_factory
+        if all(type(layer) is factory for layer in result.inside):
+            return result
+        return cls(tuple(  # layers dumped before their level had one
+            factory(*layer, normalise=False) if issubclass(
+                factory, type(layer)) else layer for layer in result.inside),
+            result.dom, result.cod, _scan=False)
 
 
 class Box(cat.Box, Diagram):
