@@ -1389,6 +1389,12 @@ class Lambda(TermBase):
         return f"{self.var.cod[:0]}(lambda: {self.name})"
 
     def inner(self):
+        """
+        A lambda prints bare inside another term.
+
+        >>> X = Ty("X")
+        >>> assert Ty()(lambda: X(lambda x: x)).inner() == "X(lambda x: x)"
+        """
         return str(self.name)
 
     def __check_dom__(self):
