@@ -1029,7 +1029,14 @@ class Net(compact.Diagram):
 
 
 class Wiring(compact.Box, Net):
-    """ A box of a net that is not an agent: a cup, a cap or a swap. """
+    """
+    A box of a net that is not an agent: a cup, a cap or a swap.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> assert isinstance(Net.swap(A, A.r), Wiring)
+    """
 
 
 class Agent(compact.Box, Net):
@@ -1062,19 +1069,47 @@ class Agent(compact.Box, Net):
 
 
 class Cup(compact.Cup, Wiring):
-    """ A cup in an interaction net. """
+    """
+    A cup in an interaction net, where two principal ports meet.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> assert Net.cups(A, A.r).boxes == [Cup(A, A.r)]
+    """
 
 
 class Cap(compact.Cap, Wiring):
-    """ A cap in an interaction net. """
+    """
+    A cap in an interaction net.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> assert Net.caps(A.r, A).boxes == [Cap(A.r, A)]
+    """
 
 
 class Permutation(compact.Permutation, Wiring):
-    """ A permutation in an interaction net. """
+    """
+    A permutation in an interaction net.
+
+    Example
+    -------
+    >>> A, B = compact.Ty('A'), compact.Ty('B')
+    >>> assert Net.permutation([1, 0], A @ B).cod == B @ A
+    """
 
 
 class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Wiring):
-    """ A swap in an interaction net. """
+    """
+    A swap in an interaction net.
+
+    Example
+    -------
+    >>> A, B = compact.Ty('A'), compact.Ty('B')
+    >>> assert Net.swap(A, B) == Swap(A, B)
+    """
 
 
 Net.box_factory = Agent
