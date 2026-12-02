@@ -21,10 +21,7 @@ There is no plain ``closed.balanced`` level: its braids and twists come from
 :mod:`~discopy.feedback.balanced`.
 
 >>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x @ y, x @ y)
 >>> assert Braid(x, x).trace().dom == x and Twist(x << y).dom == x << y
->>> assert f.curry(2).to_compact() == (f >> Coeval(
-...     (x @ y) << (x @ y), left=True)).trace(2)
 
 Summary
 -------
@@ -38,7 +35,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     BraidWord
     Braid
@@ -107,10 +103,6 @@ class Eval(planar.Eval, Box):
     """ The evaluation of an exponential type, with a time step. """
 
 
-class Coeval(planar.Coeval, Box):
-    """ The coevaluation of an exponential type, with a time step. """
-
-
 class Curry(planar.Curry, Box):
     """ The currying of a balanced closed feedback diagram. """
 
@@ -161,7 +153,6 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.braid_factory = Braid
 Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist

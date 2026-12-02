@@ -365,13 +365,6 @@ def test_eval_passes_the_functor_positionally():
         >> Eval(Y << (X >> Y))
 
 
-def test_Coeval():
-    x, y = Ty('x'), Ty('y')
-    coeval = Eval(x << y).dagger()
-    assert isinstance(coeval, Coeval) and coeval.dagger() == Eval(x << y)
-    assert Diagram.box_factory is Box and Diagram.coeval_factory is Coeval
-
-
 def tokens(string):
     "The words of a string term, read by interpreting positions as lists."
     from discopy.lambek import abstract
