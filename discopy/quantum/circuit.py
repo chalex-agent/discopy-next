@@ -936,15 +936,33 @@ class Circuit(tensor.Diagram[complex]):
 
     @staticmethod
     def spider_factory(n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a circuit with no phase: on qubits built from gates,
+        on bits from :class:`Match`, :class:`Copy` and the discard of a bit.
+
+        >>> from discopy.quantum.gates import Copy, Match, Discard
+        >>> assert Circuit.copy(bit) == Copy()
+        >>> assert Circuit.merge(bit) == Match()
+        >>> assert Circuit.copy(bit, 0) == Discard(bit)
+        >>> assert Circuit.copy(bit.delay()) == Copy(time_step=1)
+        """
         if phase is not None:
             raise NotImplementedError
 
         def factory(n_legs_in, n_legs_out, typ):
-            if typ != qubit:
+            time_step = typ.inside[0].time_step
+            if time_step:
+                return factory(
+                    n_legs_in, n_legs_out, typ.delay(-time_step)
+                ).delay(time_step)
+            if typ not in (qubit, bit):
                 raise NotImplementedError
             if (n_legs_in, n_legs_out) not in [(0, 1), (2, 1)]:
-                return factory(n_legs_out, n_legs_in, qubit).dagger()
-            from discopy.quantum.gates import CX, H, Bra, Ket, sqrt
+                return factory(n_legs_out, n_legs_in, typ).dagger()
+            from discopy.quantum.gates import (
+                CX, H, Bra, Ket, sqrt, Discard, Match)
+            if typ == bit:
+                return Discard(bit).dagger() if n_legs_in == 0 else Match()
             if (n_legs_in, n_legs_out) == (0, 1):
                 return sqrt(2) >> Ket(0) >> H
             return CX >> qubit @ Bra(0)
@@ -1202,10 +1220,8 @@ def bitstring2index(bitstring):
 
 for law in (
         "merge_associativity", "merge_commutativity", "merge_unitality",
-        "merge_coherence", "copy_counitality", "copy_coassociativity",
-        "copy_cocommutativity", "discard_coherence", "copy_coherence",
-        "spider_fusion", "spider_specialness", "spider_commutativity",
-        "spider_delay"):
+        "copy_counitality", "copy_coassociativity", "copy_cocommutativity",
+        "spider_fusion", "spider_specialness", "spider_commutativity"):
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_SPIDER))
 for law in (
