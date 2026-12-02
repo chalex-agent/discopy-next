@@ -15,4 +15,4 @@
 - [x] a `BraidWord` per braided level: `balanced`, `feedback.balanced`, `feedback.closed.balanced`, `ribbon`
 - [x] `braided.Functor` maps a `BraidWord` by one call into a free braided codomain
 - [x] drawn as its crossings, from the left fraction; docs images unchanged
-- [ ] tests: Garside against the Artin action on the free group; changelog fragment
+- [x] tests: Garside against the Artin action on the free group; changelog fragment
