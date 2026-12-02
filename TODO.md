@@ -51,7 +51,7 @@
 >                     getattr(normalize, "__name__", type(normalize).__name__), result.cod, diagram)
 
 - [x] planegraph.py:1059 crossing predicate: draw_as_wires also covers cups and caps
-- [WIP] @T-a95462d5-2026-12-02 10:17 rewrite.py:123 Layer serialisation
+- [x] rewrite.py:123 Layer serialisation, filed as #856
 - [WIP] @T-a95462d5-2026-12-02 10:17 backend.py:2864 white halo in coloured regions
 - [x] drawing/__init__.py:185 reject non-positive tween
 - [x] drawing/__init__.py:198 left_to_right limits
