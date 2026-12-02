@@ -444,7 +444,7 @@ class BraidWord(Box):
             perm = list(range(n))
             j = abs(i) - 1
             if not 0 <= j < n - 1:
-                raise ValueError(messages.NOT_A_CROSSING.format(i, n))
+                raise ValueError(messages.NOT_A_CROSSING.format(n, i))
             perm[j], perm[j + 1] = j + 1, j
             return (0, (perm, )) if i > 0\
                 else (-1, ([n - 1 - k for k in perm], ))

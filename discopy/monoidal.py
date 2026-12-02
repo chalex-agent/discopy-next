@@ -1313,16 +1313,16 @@ class Layer(cat.Box, ColouredMonoid):
     @classmethod
     def normalise(cls, inside):
         """
-        The canonical word of boxes and non-empty plumbing: either we
-        append or we tensor with the last element. Identity plumbing is
-        read as its type, so a layer whose only component is an identity
-        permutation raises the same :class:`ValueError` as a layer without a
-        box; a box being unpickled has no data yet, hence is not an
-        identity. Plumbing that tensors into an identity, e.g. a spider
-        with one leg on each side, leaves its type behind, and any other diagram leaves the two apart. A
+        The canonical word of boxes and non-empty plumbing: either we append or
+        we tensor with the last element. Identity plumbing is read as its type,
+        so a layer whose only component is an identity permutation raises the
+        same :class:`ValueError` as a layer without a box; a box being
+        unpickled has no data yet, hence is not an identity. Plumbing that
+        tensors into an identity, e.g. a spider with one leg on each side,
+        leaves its type behind, and any other diagram leaves the two apart. A
         type of another level is read as one of the level of the boxes, see
-        :meth:`Ty.cast`, e.g. when it was written while the two levels
-        shared their types.
+        :meth:`Ty.cast`, e.g. when it was written while the two levels shared
+        their types.
         """
         result, inside = [], tuple(
             value.dom if cls.is_plumbing_box(value)
