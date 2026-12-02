@@ -10,4 +10,4 @@
 - [x] drop the linear, dataflow and feedback.closed columns and their pictures
 - [x] remove the curry-as-trace drawing of closed and feedback.closed, so no picture shows Coeval
 - [x] regenerate the SVGs, build the docs and check a screenshot
-- [ ] decide whether the Coeval class goes too (asked on the PR)
+- [x] decide whether the Coeval class goes too (asked on the PR)
