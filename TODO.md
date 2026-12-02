@@ -5,7 +5,7 @@
 - [x] Planar: a gif of that sequence, tweened by blending the positions of the drawing of each step
 - [x] Braided and symmetric: add naturality (sliding a box through a crossing) and the braid/swap laws to the search, and tween them
 - [x] Compact: add the Reidemeister moves (snakes and their braided versions) to the search, and tween them, filed as #855
-- [ ] Docs, tests, changelog entry and the checks of CONTRIBUTING.md
+- [x] Docs, tests, changelog entry and the checks of CONTRIBUTING.md
 - [x] Rewrite: `discopy.rewrite` with `Rewrite`, a sesquicategory of diagrams, its `Layer` of steps rewritten at once, `Step` and its `Interchange` and `Slide`, and an ADR
 - [x] Rewrite: `normalization` returns a `Rewrite`, `Rewrite.to_gif` plays the laxators, and `Equation.path` and `Equation.to_gif` go
 - [x] Rewrite: `rigid.Unsnake`, the step of `snake_equations` with its own frames, and `normalization` made of interchangers and unsnakes
