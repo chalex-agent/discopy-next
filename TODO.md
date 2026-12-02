@@ -11,6 +11,6 @@
 - [x] move rigid to the duals column
 - [x] balanced: the twist of two wires as braid, twists, braid
 - [x] draw the wait as a round curl
-- [ ] ribbon and compact: slide through a cup
+- [x] ribbon and compact: slide through a cup
 - [ ] smaller spiders
 - [ ] suggest pictures for the closed column (answered in the thread)
