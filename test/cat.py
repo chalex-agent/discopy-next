@@ -707,7 +707,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "markov.Copy comarkov.Merge": "c(x, 3)",
     "markov.Discard comarkov.Noise quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "markov.Function comarkov.Cofunction": "c(x @ y, [1, 0, 0])",
+    "markov.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
@@ -860,8 +860,6 @@ BROKEN = {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
         "markov,"
         "comarkov,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
-        "*.Merge *.Noise": "it keeps neither x nor n",
-        "*.Cofunction": "it keeps its cofunc in an op",
         "*.Cospan": "it keeps left and right as legs",
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed.markov,feedback.closed.markov}.{Pack,Unpack}":
@@ -878,8 +876,8 @@ BROKEN = {
         "!L* has no rule from its codomain back to its domain",
         "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
-        ".{Copy,Discard,Function} "
-        "{comarkov,feedback.comarkov}.{Cofunction,Merge,Noise}":
+        ".{Copy,Discard,Cofunction} "
+        "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
     },

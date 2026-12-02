@@ -286,32 +286,32 @@ class Diagram(
         return super().from_cospan(apex, left, right)
 
     @classmethod
-    def from_function(cls, func, dom: Ty) -> Diagram:
+    def from_cofunction(cls, cofunc, dom: Ty) -> Diagram:
         """
-        The cospan of a function, i.e. with the identity as left leg.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
-        """
-        if cls.cospan_factory.ar is not cls:
-            return super().from_function(
-                func, dom)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(dom, range(len(dom)), func)
-
-    @classmethod
-    def from_cofunction(cls, cofunc, cod: Ty) -> Diagram:
-        """
-        The cospan of a cofunction, i.e. with the identity as right leg.
+        The cospan of a cofunction, i.e. with the identity as left leg.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
         """
         if cls.cospan_factory.ar is not cls:
             return super().from_cofunction(
-                cofunc, cod)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(cod, cofunc, range(len(cod)))
+                cofunc, dom)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(dom, range(len(dom)), cofunc)
+
+    @classmethod
+    def from_function(cls, func, cod: Ty) -> Diagram:
+        """
+        The cospan of a function, i.e. with the identity as right leg.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
+        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        """
+        if cls.cospan_factory.ar is not cls:
+            return super().from_function(
+                func, cod)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(cod, func, range(len(cod)))
 
     @classmethod
     def caps(cls, left, right):
@@ -416,8 +416,8 @@ class Cospan(Box):
     arrow of the free hypergraph category on one object, see
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    It is the :class:`~discopy.comarkov.Cofunction` ``left`` into its apex
-    then the :class:`~discopy.markov.Function` ``right`` out of it, i.e. its
+    It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
+    then the :class:`~discopy.markov.Cofunction` ``right`` out of it, i.e. its
     merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
@@ -529,9 +529,9 @@ class Cospan(Box):
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
         ins, gather = finset.Function(
-            left, apex, m).factorise()  # ty: ignore[invalid-argument-type]
+            left, m, apex).factorise()  # ty: ignore[invalid-argument-type]
         outs, scatter = finset.Function(
-            right, apex, n).factorise()  # ty: ignore[invalid-argument-type]
+            right, n, apex).factorise()  # ty: ignore[invalid-argument-type]
         points = [self.apex[k:k + 1] for k in range(len(self.apex))]
         spiders = []
         for x, m, n in zip(points, ins, outs):
