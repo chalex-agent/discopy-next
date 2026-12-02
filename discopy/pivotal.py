@@ -681,13 +681,13 @@ class TemperleyLieb(Box):
         """
         result, i = self, 0
         while i < len(others) and (
-                isinstance(others[i], (TemperleyLieb, rigid.Ty))
+                isinstance(others[i], (type(self), rigid.Ty))
                 or isinstance(others[i], Diagram) and not others[i].inside):
             other, i = others[i], i + 1
             other = other.dom if isinstance(other, Diagram)\
-                and not isinstance(other, TemperleyLieb) else other
+                and not isinstance(other, type(self)) else other
             result = result.juxtapose(other if isinstance(
-                other, TemperleyLieb) else self.temperley_lieb_factory(
+                other, type(self)) else type(self)(
                     other, other, [(j, len(other) + j)
                                    for j in range(len(other))]))
         rest = others[i:]
@@ -697,7 +697,7 @@ class TemperleyLieb(Box):
     def __rmatmul__(self, other):
         if not isinstance(other, rigid.Ty):
             return super().__rmatmul__(other)
-        return self.temperley_lieb_factory(other, other, [
+        return type(self)(other, other, [
             (j, len(other) + j) for j in range(len(other))]).juxtapose(self)
 
 
