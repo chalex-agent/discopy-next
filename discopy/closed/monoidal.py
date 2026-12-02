@@ -28,7 +28,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
     Sampler
     Constraints
     AlphaEquation
@@ -126,13 +126,13 @@ class Ty(monoidal.Ty):
 
     Note
     ----
-    Applying a biclosed type to a callable yields a :class:`Abstraction`,
+    Applying a biclosed type to a callable yields a :class:`Lambda`,
     applying it to a string yields a :class:`Constant`.
     """
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[Callable[..., "Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
     over_factory: ClassVar[Callable[..., "Exp"]]
     under_factory: ClassVar[Callable[..., "Exp"]]
 
@@ -180,7 +180,7 @@ class Ty(monoidal.Ty):
             if len(varnames) != 1:
                 raise NotImplementedError
             var = self.variable_factory(varnames[0], self)
-            return self.abstraction_factory(var, arg(var), left)
+            return self.lambda_factory(var, arg(var), left)
         raise ValueError
 
     @classmethod
@@ -916,7 +916,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     >>> xf, gx = x(f, left=True), g(x)
     >>> assert xf.cod == Y == gx.cod
 
-    Applying a biclosed type to a function yields an :class:`Abstraction` e.g.
+    Applying a biclosed type to a function yields an :class:`Lambda` e.g.
 
     >>> f_, g_ = X(lambda y, left=True: y(f, left=True)), X(lambda y: g(y))
     >>> assert f.cod == f_.cod == X >> Y and g.cod == g_.cod == Y << X
@@ -1076,7 +1076,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         x = cls.ob(GENERATORS[0])
         f, w = ((x << x) << terms[0].cod)("f"), cls.ob.variable_factory("w", x)
         return AlphaEquation(*(
-            cls.ob.abstraction_factory(w, f(term)(w), False)
+            cls.ob.lambda_factory(w, f(term)(w), False)
             for term in terms))
 
 
@@ -1285,7 +1285,7 @@ class Application(TermBase):
                 scopes, [other.argument for other in others], depth)
 
 
-class Abstraction(TermBase):
+class Lambda(TermBase):
     serialised_attrs = ("var", "body", "left")
     var: Variable
     body: TermBase
@@ -1324,7 +1324,7 @@ class Abstraction(TermBase):
                    if key != self.var}
         variable = functor.map_variable(self.var, context)
         context[self.var] = variable
-        return functor.cod.ob.abstraction_factory(
+        return functor.cod.ob.lambda_factory(
             variable, functor.map_term(self.body, context), self.left)
 
     def __repr__(self):
@@ -1372,7 +1372,7 @@ class Abstraction(TermBase):
             [[term.var] for term in terms], depth)
 
 
-type Term = Constant | Variable | Application | Abstraction
+type Term = Constant | Variable | Application | Lambda
 
 
 @dataclass
@@ -1529,7 +1529,7 @@ class Sampler:
         """ The option of an application with its constraints split. """
         return lambda: self.application(cod, first, second, left)
 
-    def abstraction(self, cod: Ty, constraints: Constraints) -> Abstraction:
+    def abstraction(self, cod: Ty, constraints: Constraints) -> Lambda:
         """
         The abstraction of the variable bound at this level, first in the
         free variables of the body when the type is a left exponential and
@@ -1542,7 +1542,7 @@ class Sampler:
         body = self.term(cod.base, replace(
             constraints, prefix=opening, suffix=closing,
             level=constraints.level + 1))
-        return self.category.ob.abstraction_factory(var, body, left)
+        return self.category.ob.lambda_factory(var, body, left)
 
     def term(self, cod: Ty, constraints: "Constraints | None" = None) -> Term:
         """
@@ -1591,7 +1591,7 @@ class Constraints:
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
 Ty.over_factory, Ty.under_factory = Over, Under
 
 
@@ -1615,7 +1615,8 @@ class AlphaEquation(cat.AlphaEquation, Equation):
 
 TermBase.equivalence_factory = AlphaEquation
 
-__getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
+__getattr__ = deprecated_alias(
+    __name__, {"Ob": "Wire", "Abstraction": "Lambda"})
 
 
 Bubble = Box.from_args

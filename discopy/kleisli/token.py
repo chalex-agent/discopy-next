@@ -130,7 +130,7 @@ from dataclasses import dataclass
 
 from discopy.abc import NamedGeneric
 from discopy.closed.markov import (
-    Abstraction, Application, Constant, TermBase, Variable)
+    Lambda, Application, Constant, TermBase, Variable)
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Monad
 from discopy.python.function import Function
@@ -407,7 +407,7 @@ class Machine[monad](NamedGeneric):
         if isinstance(term, Application):
             return self.inject(
                 Down(term.function, env, (Arg(term.argument, env), ) + stack))
-        if isinstance(term, Abstraction):
+        if isinstance(term, Lambda):
             return self.inject(Up(Closure(term, env), stack))
         if isinstance(term, Variable):
             return self.inject(Up(lookup(env, term), stack))

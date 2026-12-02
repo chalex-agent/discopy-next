@@ -33,7 +33,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
 
 .. autodata:: Position
 .. autodata:: String
@@ -343,7 +343,7 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
-from discopy.utils import BinaryBoxConstructor
+from discopy.utils import BinaryBoxConstructor, deprecated_alias
 from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial
@@ -355,7 +355,7 @@ class Ty(closed.markov.Ty):
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[type["Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
 
     @classmethod
     def from_categorial(cls, old: categorial.Ty) -> Ty:
@@ -715,11 +715,11 @@ class Application(TermBase, closed.markov.Application):
     "The application of an abstract term to another."
 
 
-class Abstraction(TermBase, closed.markov.Abstraction):
+class Lambda(TermBase, closed.markov.Lambda):
     "The abstraction of a variable in an abstract term."
 
 
-type Term = Constant | Variable | Application | Abstraction
+type Term = Constant | Variable | Application | Lambda
 
 Id = Diagram.id
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
@@ -736,7 +736,7 @@ Ty.under_factory = Ty.over_factory = staticmethod(Exp)
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
@@ -758,3 +758,5 @@ from discopy.lambek.abstract import proofnet  # noqa: E402
 
 
 Bubble = Box.from_args
+
+__getattr__ = deprecated_alias(__name__, {"Abstraction": "Lambda"})

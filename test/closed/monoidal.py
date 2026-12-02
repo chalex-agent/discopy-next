@@ -3,7 +3,7 @@ from discopy.closed.monoidal import *
 from discopy import closed, cat, monoidal
 from discopy.testable import Related
 from discopy.utils import dumps, loads
-from pytest import mark, raises
+from pytest import mark, raises, warns
 
 
 def loads_renamed(data: bytes):
@@ -70,8 +70,8 @@ def test_Term():
     assert a(g, left=True).eval() == a.eval() @ g.eval() >> Eval(y >> x)
 
     var = Variable('var', y)
-    assert Abstraction(var, f(var)).cod == x << y
-    assert Abstraction(var, var(g, left=True), left=True).cod == y >> x
+    assert Lambda(var, f(var)).cod == x << y
+    assert Lambda(var, var(g, left=True), left=True).cod == y >> x
 
 
 def test_Term_str():
@@ -97,12 +97,12 @@ def test_Term_linear_planar():
     with raises(ValueError):
         z(lambda u, left=True: f(var))
     with raises(ValueError):
-        Abstraction(var, var(gvar, left=True))
+        Lambda(var, var(gvar, left=True))
     with raises(ValueError):
-        Abstraction(var, fvar(var), left=True)
+        Lambda(var, fvar(var), left=True)
 
-    eta_over = Abstraction(var, fvar(var))
-    eta_under = Abstraction(var, var(gvar, left=True), left=True)
+    eta_over = Lambda(var, fvar(var))
+    eta_under = Lambda(var, var(gvar, left=True), left=True)
     assert (eta_over.dom, eta_over.cod) == (x << y, x << y)
     assert (eta_under.dom, eta_under.cod) == (y >> x, y >> x)
 
@@ -130,8 +130,8 @@ def test_Term_context_order_and_composite_abstraction():
     XY, var = X @ Y, Variable("var", X @ Y)
     over, under = Variable("over", Z << XY), Variable("under", XY >> Z)
     abstractions = [
-        Abstraction(var, over(var)),
-        Abstraction(var, var(under, left=True), left=True)]
+        Lambda(var, over(var)),
+        Lambda(var, var(under, left=True), left=True)]
     assert [term.dom for term in abstractions] == [over.cod, under.cod]
     for term in abstractions:
         assert (term.eval().dom, term.eval().cod) == (term.dom, term.cod)
@@ -146,7 +146,7 @@ def test_Term_Functor():
 
     assert F(f(a)) == g(b)
     assert F(var) == var
-    assert F(Abstraction(var, f(var))) == Abstraction(var, g(var))
+    assert F(Lambda(var, f(var))) == Lambda(var, g(var))
 
     h, k = (x >> y)("h"), (x >> y)("k")
     G = Functor(ob_map={x: x, y: y}, ar_map={h: k, a: b})
@@ -181,14 +181,14 @@ def test_Application_of_a_non_function():
 
 
 def test_Abstraction_well_typed():
-    """Abstraction agrees with eval on both dom and cod, nesting included."""
+    """Lambda agrees with eval on both dom and cod, nesting included."""
     x, y, z = Ty('x'), Ty('y'), Ty('z')
     a, b = Variable('a', y), Variable('b', x)
     term = a((y >> (z << x))("h"), left=True)(b)
 
-    inner = Abstraction(b, term)
+    inner = Lambda(b, term)
     assert (inner.dom, inner.cod) == (y, z << x)
-    outer = Abstraction(a, inner, left=True)
+    outer = Lambda(a, inner, left=True)
     assert (outer.dom, outer.cod) == (Ty(), y >> (z << x))
     for abstraction in [inner, outer]:
         evaluated = abstraction.eval()
@@ -196,7 +196,7 @@ def test_Abstraction_well_typed():
                                                   abstraction.cod)
 
     with raises(ValueError):
-        Abstraction(a, term)
+        Lambda(a, term)
 
 
 def test_to_rigid():
@@ -350,7 +350,7 @@ def test_mapping_preserves_binding_and_lexical_boundaries():
     f = (X >> (Y >> X))("f")
     g = (Z >> (Z >> Z))("g")
     F = closed.markov.Functor({X: Z, Y: Z}, {f: g})
-    term = closed.markov.Abstraction(x, f(x)(y))
+    term = closed.markov.Lambda(x, f(x)(y))
     assert closed.markov.Functor.id()(term) == term
     assert closed.markov.Functor.id()(f(x)(y)) == f(x)(y)
     image = F(term)
@@ -545,3 +545,11 @@ def test_Curry_of_no_wire_maps_as_its_argument():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_Abstraction_is_a_deprecated_alias_of_Lambda():
+    from discopy import closed
+    from discopy.lambek import abstract, categorial
+    for module in (closed.monoidal, closed.markov, abstract, categorial):
+        with warns(DeprecationWarning, match="use .*Lambda instead"):
+            assert module.Abstraction is module.Lambda
