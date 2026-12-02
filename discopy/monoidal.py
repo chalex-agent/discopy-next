@@ -1472,7 +1472,51 @@ class Layer(cat.Box, ColouredMonoid):
                 offset += len(box_or_typ.cod)
         return result
 
-    def merge(self, other: "Layer") -> "Layer":
+    def fuse(self, other: "Layer") -> "Diagram | None":
+        """
+        The composite of two layers of plumbing alone as a diagram of at most
+        one layer, ``None`` when either has a generator or their composite
+        is no plumbing, e.g. a cap then a cup closing a loop.
+
+        The :attr:`~Diagram.plumbing_factory` of their diagrams, when it is
+        not ``None``, reads each layer with ``from_layer``, which gives
+        ``None`` on a layer with a generator, composes them with
+        ``compose``, which gives ``None`` where the composite is no
+        plumbing, and the composite stays one generator when it unfolds into
+        one layer with ``to_generators``. Otherwise each layer is one piece
+        of plumbing, which fuses with its own ``fuse``, e.g.
+        :meth:`~discopy.symmetric.Permutation.fuse`.
+
+        Parameters:
+            other : The layer below.
+
+        Example
+        -------
+        >>> from discopy.braided import Ty, Layer, Braid, BraidWord
+        >>> x, y, z = map(Ty, "xyz")
+        >>> layer0, layer1 = Layer(Braid(x, y), z), Layer(y, Braid(x, z))
+        >>> assert layer0.fuse(layer1) == BraidWord(x @ y @ z, [1, 2])
+        >>> assert not layer0.fuse(Layer(Braid(x, y)[::-1], z)).inside
+        """
+        assert_iscomposable(self, other)
+        ar = (self.boxes + other.boxes)[0].ar
+        factory = ar.plumbing_factory
+        if factory is None:
+            if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
+                    and self.is_plumbing and other.is_plumbing:
+                return self.boxes_or_types[0].fuse(other.boxes_or_types[0])
+            return None
+        first, second = factory.from_layer(self), factory.from_layer(other)
+        value = None if first is None or second is None\
+            else first.compose(second)
+        if value is None:
+            return None
+        if value.is_identity:
+            return ar.id(value.dom)
+        unfolded = value.to_generators()
+        return unfolded if len(unfolded.inside) == 1 else value
+
+    def merge(self, other: "Layer", fuse: bool = True) -> "Layer":
         """
         Merge two layers into one or raise :class:`AxiomError`,
         used by :meth:`Diagram.foliation`: two layers merge when their
@@ -1481,6 +1525,7 @@ class Layer(cat.Box, ColouredMonoid):
 
         Parameters:
             other : The other layer with which to merge.
+            fuse : Whether to fuse plumbing, see :meth:`fuse`.
 
         Example
         -------
@@ -1490,11 +1535,9 @@ class Layer(cat.Box, ColouredMonoid):
         >>> layer1 = Layer(e @ b @ e,  g,  e)
         >>> assert layer0.merge(layer1) == Layer(e, f, e, g, e)
 
-        Two layers of plumbing alone merge by fusing it, e.g. two
-        permutations into one, see
-        :meth:`~discopy.symmetric.Permutation.fuse`,
-        and raise when they fuse to the identity, which is no layer, or to
-        more than one layer, e.g. a cap then a cup closing a loop.
+        Two layers of plumbing alone merge by fusing it, see :meth:`fuse`,
+        e.g. two permutations into one, and raise when they fuse to the
+        identity, which is no layer.
 
         >>> from discopy.symmetric import Layer, Permutation
         >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
@@ -1503,13 +1546,11 @@ class Layer(cat.Box, ColouredMonoid):
         >>> assert layer0.merge(layer1) == Layer(
         ...     Permutation(x @ y @ z, [1, 2, 0]))
         """
-        assert_iscomposable(self, other)
-        if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
-                and self.is_plumbing and other.is_plumbing:
-            result = self.boxes_or_types[0].fuse(other.boxes_or_types[0])
-            if len(result.inside) != 1:
+        fused = self.fuse(other) if fuse else None
+        if fused is not None:
+            if len(fused.inside) != 1:
                 raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
-            return type(self)(*result.inside[0])
+            return type(self)(*fused.inside[0])
         staircases = self.boxes[0].ar(
             (self, other), self.dom, other.cod).to_staircases()
         try:
@@ -2164,9 +2205,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
-        to bottom and merges layers eagerly. A category with a
-        :attr:`plumbing_factory` first fuses its runs of plumbing, see
-        :meth:`fuse_plumbing`, and a diagram with plumbing, e.g. a
+        to bottom and merges layers eagerly, which fuses adjacent plumbing,
+        see :meth:`Layer.fuse`. A diagram with plumbing, e.g. a
         :class:`~discopy.symmetric.Permutation`, merges its layers alone, as a
         hypergraph forgets that plumbing is native.
 
@@ -2174,74 +2214,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        diagram = self.fuse_plumbing()
-        if diagram.is_plumbing\
-                or not isinstance(diagram, abc.SymmetricCategory):
-            return diagram.merge_layers()
-        graph = diagram.to_hypergraph()
+        if self.is_plumbing or self.plumbing_factory is not None\
+                or not isinstance(self, abc.SymmetricCategory):
+            return self.merge_layers()
+        graph = self.to_hypergraph()
         if graph.is_monogamous and graph.is_causal\
                 and graph.is_boundary_connected and all(
                     not isinstance(obj, abc.Pregroup) or obj.l == obj.r
                     for obj in graph.spider_types):
             return graph.to_diagram().merge_layers()
-        return diagram.merge_layers()
+        return self.merge_layers()
 
     plumbing_factory: ClassVar[type | None] = None
 
-    def fuse_plumbing(self, least: int = 2) -> "Diagram":
-        """
-        Fuse each run of at least ``least`` layers of plumbing alone into one
-        value of :attr:`plumbing_factory`, e.g. braids into a
-        :class:`~discopy.braided.BraidWord`. A run stops where its composite
-        is no plumbing, e.g. where cups and caps close a loop, and fuses to
-        the identity diagram when its composite is the identity. A run of a
-        single generator stays as it is when ``least`` is two.
-
-        Its :attr:`plumbing_factory` reads a layer with ``from_layer``,
-        which gives ``None`` on a layer with a generator, composes with
-        ``compose``, which gives ``None`` where the composite is no plumbing,
-        and unfolds into generators with ``to_generators``.
-
-        Parameters:
-            least : The least number of layers a run fuses.
-
-        Example
-        -------
-        >>> from discopy.braided import Ty, Box, Braid, BraidWord
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', z, z)
-        >>> diagram = Braid(x, y) @ z >> y @ Braid(x, z) >> y @ f @ x
-        >>> assert diagram.fuse_plumbing()\\
-        ...     == BraidWord(x @ y @ z, [1, 2]) >> y @ f @ x
-        """
-        factory = self.plumbing_factory
-        if factory is None:
-            return self
-        result, run, value = self.id(self.dom), [], None
-
-        def flush():
-            if len(run) < least:
-                return self.ar(tuple(run), run[0].dom, run[-1].cod)\
-                    if run else self.id(result.cod)
-            if value.is_identity:
-                return self.id(value.dom)
-            unfolded = value.to_generators()
-            return unfolded if len(unfolded) == 1 and least > 1 else value
-
-        for layer in self.inside:
-            this = factory.from_layer(layer)
-            composite = value.compose(this)\
-                if run and this is not None else None
-            if composite is not None:
-                run, value = run + [layer], composite
-                continue
-            result = result >> flush()
-            run, value = ([layer], this) if this is not None else ([], None)
-            if this is None:
-                result = result >> self.ar((layer, ), layer.dom, layer.cod)
-        return result >> flush()
-
-    def merge_layers(self):
+    def merge_layers(self, fuse: bool = True):
         """
         Merge adjacent layers eagerly, see :meth:`Layer.merge`, dropping two
         layers of plumbing alone that fuse to the identity, which is the
@@ -2251,17 +2237,19 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
         >>> perm = Permutation(x @ y @ z, [1, 2, 0])
         >>> assert (perm >> perm[::-1] >> perm).merge_layers() == perm
+
+        Parameters:
+            fuse : Whether to fuse plumbing, see :meth:`Layer.fuse`, which
+                ``to_generators`` turns off to stay in generators.
         """
         diagram, i = self, 0
         while i < len(diagram.inside) - 1:
             first, second = diagram.inside[i:i + 2]
             try:
-                merged = (first.merge(second), )
+                merged = (first.merge(second, fuse), )
             except AxiomError:
-                if not (first.is_generator and first.is_plumbing
-                        and second.is_generator and second.is_plumbing
-                        and not first.generator.fuse(
-                            second.generator).inside):
+                fused = first.fuse(second) if fuse else None
+                if fused is None or fused.inside:
                     i += 1
                     continue
                 merged = ()

@@ -705,7 +705,7 @@ class Functor(pivotal.Functor, traced.Functor):
     def __call__(self, other):
         if isinstance(other, Tangle):
             result = self(other.to_generators())
-            return result.fuse_plumbing(least=1)\
+            return result.merge_layers()\
                 if isinstance(result, Diagram) else result
         if isinstance(other, Braid):
             return balanced.Functor.__call__(self, other)

@@ -350,7 +350,7 @@ class Brauer(pivotal.TemperleyLieb, Box):
         Cup(x, x.r) @ y
         """
         if self.is_planar:
-            return super().to_generators().merge_layers()
+            return super().to_generators().merge_layers(fuse=False)
         n, dom, cod = len(self.dom), self.dom, self.cod
         cups = [pair for pair in self.pairs if pair[1] < n]
         caps = [(i - n, j - n) for i, j in self.pairs if i >= n]
@@ -370,7 +370,7 @@ class Brauer(pivotal.TemperleyLieb, Box):
                 for i, j in caps))
         inverse = [bottom.index(j) for j in range(len(cod))]
         result = result >> self.ar.from_permutation(inverse, result.cod)
-        return result.merge_layers()
+        return result.merge_layers(fuse=False)
 
 
 class Sum(ribbon.Sum, traced.Sum, Box):
