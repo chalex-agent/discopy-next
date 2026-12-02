@@ -629,8 +629,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         """
         The composition of terms of function types: ``t.compose(u)`` for
         ``t : x >> y`` and ``u : y >> z`` is ``x(lambda v: u(t(v)))``, i.e.
-        ``t`` is applied first, in the order of ``t >> u``, which composes
-        the diagrams that terms also are and keeps its name.
+        ``t`` is applied first, in the order of ``t.eval() >> u.eval()``.
 
         Parameters:
             others : Terms of function types, the exponent of each being

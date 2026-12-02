@@ -71,7 +71,7 @@ def test_Term():
     assert eval(str(f(a)), dict(locals())) == f(a)
     scope = {"lambek": lambek, "cat": cat, "closed": closed}
     assert eval(repr(f(a)), scope) == f(a)
-    assert f(a).eval() == f @ a >> Diagram.fa(y, x)
+    assert f(a).eval() == f.eval() @ a.eval() >> Diagram.fa(y, x)
 
 
 def test_from_categorial():
@@ -99,10 +99,11 @@ def test_from_categorial():
     n, s = categorial.Ty("n"), categorial.Ty("s")
     N, S = Ty("n"), Ty("s")
     Alice, loves, Bob = n("Alice"), ((n >> s) << n)("loves"), n("Bob")
-    diagram = Alice @ loves @ Bob\
+    diagram = Alice.eval() @ loves.eval() @ Bob.eval()\
         >> n @ categorial.Diagram.fa(n >> s, n) >> categorial.Diagram.ba(n, s)
     assert Diagram.from_categorial(diagram)\
-        == N("Alice") @ (N >> (N >> S))("loves") @ N("Bob")\
+        == N("Alice").eval() @ (N >> (N >> S))("loves").eval()\
+        @ N("Bob").eval()\
         >> N @ Diagram.fa(N >> S, N) >> Diagram.ba(N, S)
     word = categorial.Word("Alice", n, dom=n)
     assert Diagram.from_categorial(word) == Box("Alice", N, N)
@@ -159,18 +160,21 @@ def test_categorial_lexicon():
     Alice, loves, Bob, sleeps = (
         n("Alice"), ((n >> s) << n)("loves"), n("Bob"), (n >> s)("sleeps"))
     LOVES, SLEEPS = String("loves"), String("sleeps")
+    lexicon = {
+        Alice: String("Alice"), Bob: String("Bob"),
+        loves: String(lambda o: String(lambda x: x.compose(LOVES, o))),
+        sleeps: String(lambda x: x.compose(SLEEPS))}
     strings = categorial.Functor(
         ob_map={n: String, s: String},
-        ar_map={Alice: String("Alice"), Bob: String("Bob"),
-                loves: String(lambda o: String(lambda x: x.compose(LOVES, o))),
-                sleeps: String(lambda x: x.compose(SLEEPS))},
+        ar_map=lexicon | {w.eval(): t.eval() for w, t in lexicon.items()},
         cod=Diagram)
     assert strings(n >> s) == strings(s << n) == String >> String
     sentences = [
         Alice(loves(Bob), left=True),
         categorial.FC(categorial.FTR(s, Alice), loves)(Bob),
         Alice(loves(categorial.BTR(n >> s, Bob), left=True), left=True),
-        Alice @ loves @ Bob >> n @ categorial.Diagram.fa(n >> s, n)
+        Alice.eval() @ loves.eval() @ Bob.eval()
+        >> n @ categorial.Diagram.fa(n >> s, n)
         >> categorial.Diagram.ba(n, s)]
     for sentence in sentences:
         assert tokens(strings(sentence)) == ["Alice", "loves", "Bob"]
