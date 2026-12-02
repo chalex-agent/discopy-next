@@ -93,7 +93,7 @@ from typing import TYPE_CHECKING, ClassVar, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Head, Hom, L, Obj, Objs, Oplus, Over, Perm,
+    Atom, Bang, Delay, Equation, Head, Hom, L, Obj, Objs, Over, Perm,
     R, Reflexive, Repeat, Tail, Tensor, Testable, Times, Under, Unit, Var,
     axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
@@ -2461,81 +2461,49 @@ class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
     """
 
 
-class RigCategory[C0: ColouredMonoid, C1: RigCategory](Category[C0, C1]):
+class RigCategory[C0: ColouredMonoid, C1: RigCategory](
+        SymmetricCategory[C0, C1]):
     """
     A `rig category <https://ncatlab.org/nlab/show/rig+category>`_, also
-    called bimonoidal, is a category with two monoidal products, the sum
-    :math:`\\oplus` and the product :math:`\\otimes`, the latter
-    distributing over the former, see :cite:t:`Laplaza72`.
+    called bimonoidal, is a :class:`SymmetricCategory` whose tensor ``@`` is
+    the sum :math:`\\oplus`, also written ``|``, with a second monoidal
+    product :meth:`otimes`, :math:`\\otimes`, which distributes over it,
+    see :cite:t:`Laplaza72`. The sum is the default product: it is the
+    symmetric one, the product need not even be bifunctorial, and the
+    objects ``C0`` are sums of products, which their own ``@`` adds.
 
-    It is given by two views on the same objects ``C0`` and arrows ``C1``,
-    each a category with a single product: :meth:`additive`, symmetric,
-    whose tensor is the sum, and :meth:`multiplicative`, whose tensor is
-    the product. An arrow moves from one view to the other by its class,
-    see :meth:`view`. The sum is :meth:`oplus`, written ``|``, and never
-    ``+``, which is the sum of parallel arrows of a :class:`CMonCategory`.
-
-    Its objects are sums of products in normal form: the right distributor
-    :math:`(x \\oplus y) \\otimes z \\to x \\otimes z \\oplus y
-    \\otimes z` and the annihilators are identities, the left distributor
-    :meth:`distributor` is a permutation. Of Laplaza's coherence conditions,
-    those are the ones stated as laws: the naturality of the distributors
-    and the annihilation by the zero, the unit of the sum.
+    The two monoidal categories it is made of are derived from it: the
+    class is its own :meth:`additive` view, and :meth:`multiplicative` is a
+    subclass whose tensor is :meth:`otimes`. Its objects are sums of
+    products in normal form: the right distributor and the annihilators are
+    identities, the left distributor :meth:`distributor` a permutation. Of
+    Laplaza's coherence conditions, those stated as laws are the
+    associativity and unitality of the product, the naturality of the
+    distributors and the annihilation by the zero, the unit of the sum.
 
     Example
     -------
     >>> from discopy.python.finset import Function
     >>> f, g = Function([0, 0], 1, 2), Function([1, 0], 2, 2)
     >>> assert f | g == f @ g == Function([0, 0, 2, 1], 3, 4)
-    >>> assert (f.otimes(g)).dom == Nat(2) and f.otimes(g).cod == Nat(4)
+    >>> assert f.otimes(g) == Function([1, 0, 1, 0], 2, 4)
+    >>> times = Function.multiplicative()
+    >>> assert f.otimes(g) == Function.view(times.view(f) @ g)
     """
-    @classmethod
-    @abstractmethod
-    def additive(cls) -> type[
-            SymmetricCategory[C0, C1]]:  # ty: ignore[invalid-type-arguments]
-        """ The view whose tensor is the sum, a symmetric category. """
-
-    @classmethod
-    @abstractmethod
-    def multiplicative(cls) -> type[
-            MonoidalCategory[C0, C1]]:  # ty: ignore[invalid-type-arguments]
-        """ The view whose tensor is the product, a monoidal category. """
-
-    @classmethod
-    def view(cls, arrow: C1) -> C1:
-        """
-        The same arrow seen in ``cls``, a copy of it of that class: the two
-        views share their objects and their arrows, and differ in their
-        product alone.
-        """
-        result = copy(arrow)
-        result.__class__ = cls
-        return result
-
     def oplus(self, *others: C1) -> C1:
-        """ The sum of arrows, the tensor of the :meth:`additive` view. """
-        return self.in_view(self.additive(), *others)
+        """ The sum of arrows, their :meth:`tensor`, also written ``|``. """
+        return self.tensor(*others)
 
     __or__ = oplus
 
+    @abstractmethod
     def otimes(self, *others: C1) -> C1:
-        """ The product of arrows, the tensor of :meth:`multiplicative`. """
-        return self.in_view(self.multiplicative(), *others)
+        """ The product of an arrow with ``n >= 0`` others. """
 
-    def in_view(self, view: type[MonoidalCategory], *others: C1) -> C1:
-        """
-        The tensor of arrows in a view, given back in the class of ``self``:
-        the view need not be a rig category itself, an arrow moves to it as
-        :meth:`view` moves it.
-
-        >>> from discopy.python.finset import Function, Product
-        >>> f = Function([0, 0], 1, 2)
-        >>> assert f.in_view(Product, f) == f.otimes(f)
-        """
-        move = RigCategory.view.__func__
-        moved = [move(view, arrow)  # ty: ignore[invalid-argument-type]
-                 for arrow in (self, *others)]
-        return type(self).view(moved[0].tensor(*moved[1:]))
+    @classmethod
+    @abstractmethod
+    def one(cls) -> C0:
+        """ The unit of the product. """
 
     @classmethod
     @abstractmethod
@@ -2545,37 +2513,109 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](Category[C0, C1]):
         \\otimes y \\oplus x \\otimes z`, a permutation.
         """
 
+    @classmethod
+    def view(cls, arrow: C1) -> C1:
+        """
+        The same arrow seen in ``cls``, a copy of it of that class: the two
+        views of a rig category share their arrows and differ in their
+        tensor alone.
+        """
+        result = copy(arrow)
+        result.__class__ = cls
+        return result
+
+    @classmethod
+    def additive(cls) -> type[SymmetricCategory[C0, C1]]:
+        """ The view whose tensor is the sum: the class itself. """
+        return cls
+
+    @classmethod
+    def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]:
+        """
+        The view whose tensor is the product: a subclass of ``cls``, made
+        once, whose :meth:`tensor` is :meth:`otimes`. It is no category of
+        its own in the property matrix, whose laws type the tensor of
+        objects as their ``@``, the sum: the laws of the product are those
+        of ``cls``.
+        """
+        if "multiplicative_view" not in vars(cls):
+            def tensor(self, *others):
+                return view.view(cls.view(self).otimes(*map(cls.view, others)))
+
+            def strategy(_, **__):
+                raise NotImplementedError
+
+            view = type(f"Multiplicative{cls.__name__}", (cls, ), {
+                "__module__": cls.__module__, "tensor": tensor,
+                "strategy": classmethod(strategy),
+                "__doc__": f"The multiplicative view of {cls.__name__}."})
+            cls.multiplicative_view = view
+        return cls.multiplicative_view
+
+    @rule
+    def times[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Times[C1, A, C], Times[C1, B, D]]:
+        """ The product of two arrows. """
+        return f.otimes(g)
+
     @rule
     def distribute[X: Obj[C0], Y: Obj[C0], Z: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y], z: Var[C0, Z]
-    ) -> Hom[C1, Times[C1, X, Oplus[C1, Y, Z]],
-             Oplus[C1, Times[C1, X, Y], Times[C1, X, Z]]]:
-        """ The left distributor goes from a product of a sum. """
+    ) -> Hom[C1, Times[C1, X, Tensor[Y, Z]],
+             Tensor[Times[C1, X, Y], Times[C1, X, Z]]]:
+        """ The left distributor of three objects. """
         return cls.distributor(x, y, z)
+
+    @axiom
+    def times_associativity[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, A, C, U], Times[C1, B, D, V]]]:
+        """ The product of arrows is associative. """
+        return cls.equation_factory(
+            f.otimes(g).otimes(h), f.otimes(g.otimes(h)))
+
+    @axiom
+    def times_unitality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ The identity of the one is a unit for the product. """
+        one = cls.id(cls.one())
+        return cls.equation_factory(one.otimes(f), f, f.otimes(one))
+
+    @axiom
+    def times_identity[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Times[C1, X, Y], Times[C1, X, Y]]]:
+        """ The product of identities is an identity. """
+        return cls.equation_factory(
+            cls.id(x).otimes(cls.id(y)), cls.id(cls.id(x).otimes(
+                cls.id(y)).dom))
 
     @axiom
     def distributivity_right[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
-    ) -> Equation[Hom[C1, Times[C1, Oplus[C1, A, C], U],
-                      Times[C1, Oplus[C1, B, D], V]]]:
+    ) -> Equation[Hom[C1, Times[C1, Tensor[A, C], U],
+                      Times[C1, Tensor[B, D], V]]]:
         """ The product distributes over the sum on the right, strictly. """
         return cls.equation_factory(
-            (f | g).otimes(h), f.otimes(h) | g.otimes(h))
+            (f @ g).otimes(h), f.otimes(h) @ g.otimes(h))
 
     @axiom
     def distributivity_left[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
-    ) -> Equation[Hom[C1, Times[C1, A, Oplus[C1, C, U]],
-                      Oplus[C1, Times[C1, B, D], Times[C1, B, V]]]]:
+    ) -> Equation[Hom[C1, Times[C1, A, Tensor[C, U]],
+                      Tensor[Times[C1, B, D], Times[C1, B, V]]]]:
         """ The left distributor is natural. """
         return cls.equation_factory(
-            f.otimes(g | h) >> cls.distributor(f.cod, g.cod, h.cod),
+            f.otimes(g @ h) >> cls.distributor(f.cod, g.cod, h.cod),
             cls.distributor(f.dom, g.dom, h.dom) >> (
-                f.otimes(g) | f.otimes(h)))
+                f.otimes(g) @ f.otimes(h)))
 
     @axiom
     def annihilation[A: Obj[C0], B: Obj[C0]](

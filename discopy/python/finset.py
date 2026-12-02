@@ -30,25 +30,43 @@ from dataclasses import dataclass
 from discopy import messages
 from discopy.abc import (
     DaggerMonoidalCategory, Groupoid, HypergraphCategory, MarkovCategory,
-    MonoidalCategory, PROP, Nat, RigCategory)
+    PROP, Nat, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
 
 @dataclass
-class Map(Sequence):
+class Function(
+        MarkovCategory[Nat, "Function"], RigCategory[Nat, "Function"],
+        Sequence):
     """
-    A map between finite sets encoded as a Python list, read backwards as an
-    arrow from ``dom`` to ``cod``: output ``i`` reads input ``inside[i]``.
-    It has an identity and a composition, the category of :class:`Function`
-    and of :class:`Product`, which share it and differ in their tensor.
+    A function between finite sets encoded as a Python list, read backwards
+    as an arrow from ``dom`` to ``cod``, i.e. an arrow of the free Markov
+    category on one object: output ``i`` is a copy of input ``inside[i]``.
+
+    It is a :class:`~discopy.abc.RigCategory` too, the skeleton of finite
+    sets with their disjoint union, its :meth:`tensor`, as sum and their
+    cartesian product, :meth:`otimes`, as product, both read backwards.
+
+    Functions implement the standard Python sequence protocol.
 
     Parameters:
         inside : The list from ``range(cod)`` to ``range(dom)``.
-        dom : The size of domain of the map.
-        cod : The size of codomain of the map.
+        dom : The size of domain of the function.
+        cod : The size of codomain of the function.
 
-    >>> assert Map([1, 0], 2, 2).then(Map([1, 0], 2, 2)) == Map.id(2)
+    .. admonition:: Summary
+
+        .. autosummary::
+
+            id
+            then
+            tensor
+            otimes
+            swap
+            is_swap
+            copy
+            factorise
     """
     inside: list[int]
     dom: Nat
@@ -100,38 +118,6 @@ class Map(Sequence):
             inside = [image[i] for i in inside]
         return type(self)(inside, self.dom, factors[-1].cod)
 
-
-class Function(
-        Map, MarkovCategory[Nat, "Function"], RigCategory[Nat, "Function"]):
-    """
-    A function between finite sets encoded as a Python list, read backwards
-    as an arrow from ``dom`` to ``cod``, i.e. an arrow of the free Markov
-    category on one object: output ``i`` is a copy of input ``inside[i]``.
-
-    It is a :class:`~discopy.abc.RigCategory` too, the skeleton of finite
-    sets with their disjoint union, which its :meth:`tensor` computes, as
-    sum and their cartesian product, the tensor of :class:`Product`, as
-    product, both read backwards.
-
-    Functions implement the standard Python sequence protocol.
-
-    Parameters:
-        inside : The list from ``range(cod)`` to ``range(dom)``.
-        dom : The size of domain of the function.
-        cod : The size of codomain of the function.
-
-    .. admonition:: Summary
-
-        .. autosummary::
-
-            id
-            then
-            tensor
-            swap
-            is_swap
-            copy
-            factorise
-    """
     def tensor(self, *others: Function) -> Function:
         """
         The disjoint union of ``n`` functions, i.e. their lists concatenated
@@ -199,23 +185,30 @@ class Function(
         k, n = int(x), index(n)
         return Function([i % k for i in range(n * k)], Nat(k), Nat(n * k))
 
-    @classmethod
-    def additive(cls) -> type[Function]:
+    def otimes(self, *others: Function) -> Function:
         """
-        The class itself, whose tensor is the disjoint union.
+        The cartesian product of functions, its pairs in lexicographic
+        order: output ``(k, l)`` reads ``(self[k], other[l])``.
 
-        >>> assert Function.additive() is Function
+        >>> f, g = Function([0, 0], 1, 2), Function([1, 0], 2, 2)
+        >>> assert f.otimes(g) == Function([1, 0, 1, 0], 2, 4)
         """
-        return cls
+        inside, dom, cod = self.inside, int(self.dom), int(self.cod)
+        for other in others:
+            c = int(other.dom)
+            inside = [i * c + j for i in inside for j in other.inside]
+            dom, cod = dom * c, cod * int(other.cod)
+        return type(self).view(Function(inside, Nat(dom), Nat(cod)))
 
-    @classmethod
-    def multiplicative(cls) -> type[Product]:
+    @staticmethod
+    def one() -> Nat:
         """
-        The view :class:`Product`, whose tensor is the product.
+        The unit of the product, the singleton.
 
-        >>> assert Function.multiplicative() is Product
+        >>> f = Function([1, 0], 2, 2)
+        >>> assert Function.id(Function.one()).otimes(f) == f
         """
-        return Product
+        return Nat(1)
 
     @classmethod
     def distributor(
@@ -278,50 +271,6 @@ class Function(
             perm.append(offsets[i])
             offsets[i] += 1
         return counts, Permutation(perm, len(self))
-
-
-class Product(
-        Map, MonoidalCategory[Nat, "Function"], RigCategory[Nat, "Function"]):
-    """
-    The multiplicative view of :class:`Function`, whose tensor is the
-    cartesian product of finite sets, its pairs in lexicographic order.
-
-    It is not in the property matrix: the laws of
-    :class:`~discopy.abc.MonoidalCategory` type the tensor of objects as
-    their ``@``, which on :class:`~discopy.abc.Nat` is the sum, and its
-    product is checked through the laws of the rig category instead.
-
-    >>> f, g = Function([0, 0], 1, 2), Function([1, 0], 2, 2)
-    >>> assert Product.view(f) @ Product.view(g) == Product.view(
-    ...     Function([1, 0, 1, 0], 2, 4))
-    """
-    @classmethod
-    def additive(cls) -> type[Function]:
-        """ The view :class:`Function`, whose tensor is the sum. """
-        return Function
-
-    @classmethod
-    def multiplicative(cls) -> type[Product]:
-        """ The class itself, whose tensor is the product. """
-        return cls
-
-    @classmethod
-    def distributor(
-            cls, x: int | Nat, y: int | Nat, z: int | Nat) -> Function:
-        """ The left distributor of :class:`Function`, in this view. """
-        return cls.view(Function.distributor(x, y, z))
-
-    def tensor(self, *others: Function) -> Product:
-        """ The product of functions: output ``(k, l)`` reads ``f[k], g[l]``.
-        """
-        result = self
-        for other in others:
-            c = int(other.dom)
-            result = Product(
-                [i * c + j for i in result.inside for j in other.inside],
-                Nat(int(result.dom) * c),
-                Nat(int(result.cod) * int(other.cod)))
-        return result
 
 
 type Cycle = Iterable[int]

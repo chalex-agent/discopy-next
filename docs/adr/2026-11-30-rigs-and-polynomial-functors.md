@@ -38,38 +38,47 @@ copy >> (f | g) >> merge". The plan is
   `Rig(CMonCategory, Monoid)`, and `Ring(Rig)` adds negatives. There is no Ab-enriched class
   of many objects: the name reads as an abelian category, and no category here needs
   negatives yet (toumix, 2026-11-30).
-- A rig category is two monoidal categories on the same objects and arrows, each defined on a
-  single product, as every category of the hierarchy is, and combined afterwards:
+- A rig category is a symmetric category whose tensor `@` is the sum ⊕, also written `|`, with
+  a second product `otimes` that distributes over it (daydream6728, 2026-12-02, superseding the
+  two primitive views ruled on 2026-11-30):
 
   ```python
-  class RigCategory[C0, C1](Category[C0, C1]):
-      @classmethod
+  class RigCategory[C0, C1](SymmetricCategory[C0, C1]):
       @abstractmethod
-      def additive(cls) -> type[SymmetricCategory[C0, C1]]: ...
+      def otimes(self, *others: C1) -> C1: ...
 
       @classmethod
-      @abstractmethod
-      def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]: ...
+      def additive(cls) -> type[SymmetricCategory[C0, C1]]: ...      # cls itself
+
+      @classmethod
+      def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]: ...  # derived
   ```
 
-  The shared `C0` and `C1` are the whole of the sharing condition. The two views share their
-  arrows' data and differ in their product alone, so an arrow moves from one view to the other
-  by its class, `view`. Besides the left distributor and its laws, `RigCategory` adds `oplus`,
-  written `|`, the `tensor` of `additive()`, and `otimes`, the `tensor` of `multiplicative()`;
-  `@` is the `tensor` of whichever view is in hand.
-- Its laws are the strict right distributivity, the naturality of the left distributor and the
-  annihilation by the zero, with the typing rule `distribute`; they mention the two products of
-  objects as the constructors `Oplus` and `Times` of `discopy.testable`. A multiplicative view
-  is checked through them and not enrolled on its own: the laws of `MonoidalCategory` type the
-  tensor of objects as `@` on `C0`, which is the sum when the views share `C0`.
-- The first instance is `python.finset.Function`, the skeleton of finite sets read backwards: it
-  is its own additive view, its disjoint union, and `finset.Product`, the cartesian product, is
-  its multiplicative one; both extend `finset.Map`, which holds the list and the composition.
-  `finset.Permutation` is a rig category in the same way. A permutation reads its list as an
-  action, the inverse of the function with the same list, so its `permutation` and its
-  `distributor` are the inverses of those of `Function`.
-- The multiplicative view is a `MonoidalCategory`, which `abc` reads as strict premonoidal
-  unless it declares `bifunctoriality`. This admits rig categories whose ⊗ fails to interchange,
+  The two views are derived from the full definition rather than given: `additive()` is the
+  class itself, and `multiplicative()` a subclass made once whose `tensor` is `otimes`. An arrow
+  moves between them by its class, `view`. The shared `C0` and `C1` remain the whole of the
+  sharing condition.
+- ⊕ is the default product. Laplaza asks ⊕ alone to be symmetric, and ⊗ need not even be
+  bifunctorial, so `RigCategory` extends `SymmetricCategory` and the laws `abc` already states
+  check its sum. Its objects are sums of products, which their own `@` adds, so `Tensor[A, B]`
+  is their sum in every law. The rig categories to come keep their `@`: `finset.Function`,
+  `Matrix`, `Dims` and `Network` already compute ⊕ with it. Those whose `@` is ⊗,
+  `hopf.Representation`, `quantum.channel.Channel` and the multiplicative halves of `python` and
+  `kleisli`, change it when they are made rig categories, and `Tensor`, on `Dim`, stays outside.
+- Every declaration of `RigCategory` is typed with `discopy.testable`: `otimes` by the rule
+  `times`, `Hom[C1, A, B] × Hom[C1, C, D] → Hom[C1, Times[C1, A, C], Times[C1, B, D]]`, the left
+  distributor by `distribute`, and the laws of the product (`times_associativity`,
+  `times_unitality` with its unit `one()`, `times_identity`), the strict right distributivity,
+  the naturality of the left distributor and the annihilation by the zero. `Times` reads the
+  product of objects off `otimes`. The multiplicative view is not enrolled on its own, as its
+  tensor of objects is not `@`: the laws of the product on the class stand for it.
+- The first instance is `python.finset.Function`, the skeleton of finite sets read backwards,
+  with the disjoint union as `@` and the cartesian product as `otimes`. `finset.Permutation` is
+  a rig category in the same way. A permutation reads its list as an action, the inverse of the
+  function with the same list, so its `permutation` and its `distributor` are the inverses of
+  those of `Function` (#865).
+- The product is only required to be associative and unital: `abc` reads a monoidal product as
+  strict premonoidal unless it declares `bifunctoriality`. This admits rig categories whose ⊗ fails to interchange,
   `Network` among them.
 - An object is kept as a sum of products in normal form. The right distributor
   \((x \oplus y) \otimes z \to x \otimes z \oplus y \otimes z\) is an identity. The left
@@ -89,9 +98,9 @@ copy >> (f | g) >> merge". The plan is
   `cat.Arrow` is not enrolled as a `CMonCategory`, and making its sum commutative is left to the
   work that unifies sums. So is `Matrix`, whose subclass of path matrices adds formally
   (daydream6728, 2026-12-02): only the scalars are `CMonCategory`s for now.
-- `oplus` and `|` exist only on a `RigCategory`. An operation that is ⊕ under another name, e.g.
-  `hopf.Representation.direct_sum`, `Matrix`'s and `Dims`'s `@`, becomes it when its class is
-  made a rig category, in the merges below. `quantum.channel.CQ.__add__`, an alias of the
+- `oplus` and `|` exist only on a `RigCategory`, as its `tensor`. An operation that is ⊕ under
+  another name, e.g. `hopf.Representation.direct_sum`, becomes it when its class is made a rig
+  category, in the merges below. `quantum.channel.CQ.__add__`, an alias of the
   tensor of objects written `+`, is removed.
 - `discopy.scalar` gives each scalar type the strongest structure of `abc` it implements: the
   booleans under ∨ and ∧, the natural numbers and the tropical and Viterbi semirings are `Rig`s,
@@ -115,8 +124,8 @@ copy >> (f | g) >> merge". The plan is
 The rig categories in the tree merge as follows, each in a pull request of its own:
 
 - **Matrices.** `Matrix` on `Nat` is Mat(R), strict on objects: n ⊕ m = n + m, n ⊗ m = n·m.
-  `Matrix` is its additive view as it stands, and a Kronecker view on `Nat` takes the Kronecker
-  code of `Tensor.tensor`, which then calls it. `Tensor` keeps its `Dim` objects and stays a
+  `Matrix` keeps its `@`, the direct sum, and its `otimes` on `Nat` takes the Kronecker code of
+  `Tensor.tensor`, which then calls it. `Tensor` keeps its `Dim` objects and stays a
   monoidal category of its own, not a view: a sum of `Dim`s is not a `Dim`.
 - **Networks.** `Network` on `Dims` is a rig category with a premonoidal ⊗. Its additive view
   is `Network` as it stands. Its multiplicative view whiskers by batching: `Dims(n) * f` runs `f`

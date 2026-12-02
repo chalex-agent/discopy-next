@@ -157,9 +157,6 @@ class Term:
     def __neg__(self):
         return apply("__neg__", (self, ), {}, self.sort)
 
-    def __or__(self, other):
-        raise Unsupported("it takes the sum of a rig category")
-
     def __lshift__(self, other):
         return other.then(self)
 
