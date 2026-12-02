@@ -240,3 +240,14 @@ def test_ribbon_layer_reads_braid_words_as_plumbing():
     assert Layer.is_plumbing_box(word)
     assert (word >> Twist(y) @ x).foliation()\
         == Tangle(Braid(x, y) >> Twist(y) @ x)
+
+
+def test_ribbon_cups_and_caps_are_not_matchings():
+    x = Ty('x')
+    diagram = Cup(x, x.r) >> Cap(x, x.r)
+    tangle, = diagram.foliation().boxes
+    assert isinstance(tangle, Tangle)
+    assert DualRail()(tangle)\
+        == DualRail()(tangle.to_generators()).merge_layers()
+    word = BraidWord(x @ x, [1, 1])
+    assert DualRail()(word) == DualRail()(word.to_generators())
