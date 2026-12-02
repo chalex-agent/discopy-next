@@ -89,7 +89,7 @@ from functools import cached_property
 from inspect import signature
 from itertools import count
 from typing import (
-    TYPE_CHECKING, Callable, ClassVar, Iterator, Self, Sequence)
+    TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
 from discopy import cat, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
@@ -110,6 +110,7 @@ from discopy.utils import (
     factory_name,
     from_tree,
     get_origin,
+    identity,
 )
 
 if TYPE_CHECKING:
@@ -729,6 +730,11 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
+    The identity functor sends a term to itself, whose evaluation is
+    :meth:`TermBase.eval`:
+
+    >>> assert Functor.id()(f(x)) == f(x) != f(x).eval()
+
     Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
     diagram, so it is never a box inside one, and a codomain with no
     :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
@@ -745,14 +751,20 @@ class Functor(monoidal.Functor):
 
     def __call__(self, other):
         if isinstance(other, TermBase):
+            if self.ob_map.mapping is self.ar_map.mapping is identity:
+                return other
             if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
                     and not isinstance(other, Constant):
                 return self(other.eval())
             if issubclass(get_origin(self.cod.ob), Ty) and all(
-                    isinstance(self.ar_map[constant], TermBase)
+                    isinstance(self.ar_map[constant.box], TermBase)
                     for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
+        if isinstance(other, Box) and isinstance(
+                self.ar_map.mapping, Mapping) and isinstance(
+                    image := self.ar_map.mapping.get(other), TermBase):
+            return image.eval()
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
             if isinstance(other, cls):
                 base, exponent = self(other.base), self(other.exponent)
@@ -1112,25 +1124,31 @@ class Constant(TermBase):
         """ A constant prints as its type called on its name: its atoms. """
         return self.cod.atoms()
 
-    def eval(self, functor=None):
+    @property
+    def box(self) -> Box:
         """
-        The image of the constant under a functor: its box, a state of its
-        type, under the identity functor, which sends it to itself.
+        The box the constant stands for, a state of its type: what a
+        :class:`Functor` maps, keyed in its :code:`ar_map`.
 
         >>> X = Ty("X")
-        >>> assert X("x").eval() == Box("x", Ty(), X)
+        >>> assert X("x").box == Box("x", Ty(), X)
         """
-        functor = functor or self.functor
-        result = functor.ar_map[self]
-        if isinstance(result, TermBase):
-            return functor.cod.box_factory(
-                result.name, functor(result.dom), functor(result.cod),
-                data=result.data, is_dagger=result.is_dagger)
-        return result if isinstance(result, functor.cod)\
-            else functor.cod(result, functor(self.dom), functor(self.cod))
+        return self.functor.cod.box_factory(
+            self.name, self.cod[:0], self.cod,
+            data=self.data, is_dagger=self.is_dagger)
+
+    def eval(self, functor=None):
+        """
+        The image of the constant under a functor: the image of its
+        :attr:`box`, the box itself under the identity functor.
+
+        >>> X = Ty("X")
+        >>> assert X("x").eval() == X("x").box
+        """
+        return (functor or self.functor)(self.box)
 
     def map(self, functor, context):
-        return functor.ar_map[self]
+        return functor.ar_map[self.box]
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"

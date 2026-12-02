@@ -461,11 +461,11 @@ class Diagram(closed.markov.Diagram):
         >>> print(Diagram.from_categorial(Alice(loves(Bob), left=True)))
         loves(Bob)(Alice)
         """
+        term = isinstance(diagram, categorial.TermBase)
         functor = categorial.Functor(
             ob_map=lambda x: cls.ob(x.inside[0].name),
             ar_map=lambda box: cls.ob.constant_factory(
-                box.name, functor(box.cod))
-            if isinstance(box, categorial.Constant)
+                box.name, functor(box.cod)) if term
             else Box(box.name, functor(box.dom), functor(box.cod)),
             cod=cls)
         return functor(diagram)
@@ -600,8 +600,9 @@ class Lexicon(Functor):
         visit(bank)
         visit(shore)
         """
-        values = {constant: functor(self(constant))()
-                  for constant in self.ar_map.mapping}
+        values = {constant: functor(self(constant))() for constant in (
+            self.dom.ob.constant_factory(box.name, box.cod)
+            for box in self.ar_map.mapping)}
         language: dict[tuple[Ty, int], list] = {}
         wires: dict[Ty, int] = {}
 
