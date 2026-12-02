@@ -66,7 +66,8 @@ from discopy.quantum.gates import (
 from discopy.quantum.gates import Scalar as GatesScalar
 from discopy.rigid import Sum, Nat
 from discopy.tensor import Dim, backend
-from discopy.utils import assert_isatomic, factory_name, unbiased
+from discopy.utils import (
+    BinaryBoxConstructor, assert_isatomic, factory_name, unbiased)
 
 
 @factory
@@ -448,7 +449,7 @@ class Permutation(tensor.Permutation[complex], Box):
     "A permutation in a ZX diagram."
 
 
-class Swap(Permutation, tensor.Swap[complex], Box):
+class Swap(Permutation, tensor.Swap[complex], BinaryBoxConstructor, Box):
     """
     Swap in a ZX diagram.
 

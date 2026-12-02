@@ -59,6 +59,7 @@ Example
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import markov
 from discopy.cat import factory
 from discopy.linear import symmetric as swaps
@@ -167,7 +168,7 @@ class Permutation(markov.Permutation, swaps.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, swaps.Swap, Box):
+class Swap(Permutation, markov.Swap, swaps.Swap, BinaryBoxConstructor, Box):
     """ A swap in a Markov linear diagram. """
 
 

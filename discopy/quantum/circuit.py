@@ -80,7 +80,8 @@ from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
-    assert_isinstance, deprecated_alias, factory_name, product)
+    BinaryBoxConstructor, assert_isinstance, deprecated_alias, factory_name,
+    product)
 
 
 class Wire(frobenius.Wire):
@@ -1158,7 +1159,7 @@ class Permutation(tensor.Permutation[complex], Box):
                    for left, right in zip(self.dom, self.cod))
 
 
-class Swap(Permutation, tensor.Swap, Box):
+class Swap(Permutation, tensor.Swap, BinaryBoxConstructor, Box):
     """
     The logical swap of two circuit wires, i.e. plumbing.
 

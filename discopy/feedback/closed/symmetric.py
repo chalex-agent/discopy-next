@@ -56,7 +56,7 @@ from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
 from discopy.symmetric import Equation  # noqa: F401
-from discopy.utils import factory_name
+from discopy.utils import BinaryBoxConstructor, factory_name
 
 
 class Wire(planar.Wire, closed.symmetric.Wire):
@@ -162,7 +162,7 @@ class Permutation(closed.symmetric.Permutation,
 
 
 class Swap(Permutation, closed.symmetric.Swap, feedback.symmetric.Swap,
-           Box):
+           balanced.Braid, BinaryBoxConstructor, Box):
     """ A swap in a symmetric closed feedback diagram. """
 
 
