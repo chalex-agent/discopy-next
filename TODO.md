@@ -10,6 +10,6 @@
 >
 > One pull request per level.
 
-- [ ] `compact.Brauer`: oriented Brauer diagram, no loops, a `TemperleyLieb` without planarity
+- [x] `compact.Brauer`: oriented Brauer diagram, no loops, a `TemperleyLieb` without planarity
 - [ ] `compact.Layer.plumbing` with `Permutation` and `Brauer`; `foliation` fuses runs, a permutation stays one
 - [ ] tests: Brauer equality against hypergraph isomorphism, both ways; changelog fragment
