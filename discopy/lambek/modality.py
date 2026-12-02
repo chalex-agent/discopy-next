@@ -208,7 +208,16 @@ class Kappa(TermBase, bang.Kappa):
 
 
 class Let(Application, bang.Let):
-    """ A statement of ``!L*``, see :class:`~discopy.monoidal.Let`. """
+    """
+    A statement of ``!L*``, see :class:`~discopy.monoidal.Let`.
+
+    >>> from discopy.monoidal import let
+    >>> N = Ty('N')
+    >>> john = Box('John', Ty(), N.bang())
+    >>> term = let(john(), lambda j: Dereliction(N)(j))
+    >>> assert isinstance(term, Let)
+    >>> assert term.eval() == john >> Dereliction(N)
+    """
 
 
 Diagram.box_factory, Diagram.functor_factory = Box, Functor

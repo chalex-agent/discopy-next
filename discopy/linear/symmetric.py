@@ -318,6 +318,16 @@ class Let(Application, planar.Let, symmetric.Let):
     Parameters:
         func : The kappa of the variables over the body.
         arg : The expression.
+
+    Example
+    -------
+    >>> from discopy.monoidal import let
+    >>> x, y = Ty('x'), Ty('y')
+    >>> k, h = Box('k', x, y @ x), Box('h', x @ y, x)
+    >>> term = let(Constant(k)(Variable('a', x)),
+    ...            lambda b, c: Constant(h)(c, b))
+    >>> assert isinstance(term, Let)
+    >>> assert term.eval() == k >> Swap(y, x) >> h
     """
 
 

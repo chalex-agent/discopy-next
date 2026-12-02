@@ -827,6 +827,15 @@ class Let(Application, monoidal.Let):
     Parameters:
         func : The kappa of the variables over the body.
         arg : The expression.
+
+    Example
+    -------
+    >>> from discopy.monoidal import let
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Box('f', x, y.bang()), Box('g', y.bang() @ y.bang(), x)
+    >>> term = let(Constant(f)(Variable('a', x)),
+    ...            lambda b: Constant(g)(b, b))
+    >>> assert isinstance(term, Let) and term.normal_form() == term
     """
     @staticmethod
     def contractible(func, arg):

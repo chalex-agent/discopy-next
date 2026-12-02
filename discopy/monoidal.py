@@ -3261,7 +3261,14 @@ class TermBase(cat.TermBase):
 
     @classmethod
     def environment(cls) -> dict:
-        """ The :func:`let` a statement prints as, in any module of terms. """
+        """
+        The :func:`let` a statement prints as, in any module of terms.
+
+        >>> x = Ty('x')
+        >>> term = let(Variable('a', x), lambda b: b)
+        >>> assert eval(str(term), {**TermBase.environment(), 'a': term.arg})\\
+        ...     == term
+        """
         return {**super().environment(), "let": let}
 
     @staticmethod

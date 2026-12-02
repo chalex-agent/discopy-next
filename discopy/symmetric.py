@@ -1162,11 +1162,20 @@ class Kappa(TermBase, balanced.Kappa):  # ty: ignore[unsupported-base]
 class Let(Application, balanced.Let):  # ty: ignore[unsupported-base]
     """
     The statement ``let x = c in e`` of a symmetric category, see
-    :class:`~discopy.monoidal.Let`.
+    :class:`~discopy.monoidal.Let`, whose body may use its variables in any
+    order.
 
     Parameters:
         func : The kappa of the variables over the body.
         arg : The expression.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> k, h = Constant(Box('k', x, y @ x)), Constant(Box('h', x @ y, x))
+    >>> term = let(k(Variable('a', x)), lambda b, c: h(c, b))
+    >>> assert isinstance(term, Let)
+    >>> assert term.eval() == k.box >> Swap(y, x) >> h.box
     """
 
 
