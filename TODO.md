@@ -13,4 +13,4 @@
 - [x] draw the wait as a round curl
 - [x] ribbon and compact: slide through a cup
 - [x] smaller spiders
-- [ ] suggest pictures for the closed column (answered in the thread)
+- [x] suggest pictures for the closed column (answered in the thread)
