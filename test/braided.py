@@ -128,3 +128,14 @@ def test_foliation_fuses_braids():
     assert Functor.id(Diagram)(BraidWord(x @ y @ z, [1, 2]))\
         == BraidWord(x @ y @ z, [1, 2])
     assert Functor.id(Diagram)(BraidWord(x @ y @ z, [2])) == x @ Braid(y, z)
+
+
+def test_feedback_layers_read_braid_words_as_plumbing():
+    from discopy.feedback import balanced as fb
+    from discopy.feedback.closed import balanced as fcb
+    for module in (fb, fcb):
+        x, y = module.Ty('x'), module.Ty('y')
+        layer = module.Diagram.layer_factory
+        assert layer.is_plumbing_box(module.BraidWord(x @ y, [1]))
+        assert layer(module.BraidWord(x @ y, [1]), x)\
+            == layer(module.BraidWord(x @ y @ x, [1]))
