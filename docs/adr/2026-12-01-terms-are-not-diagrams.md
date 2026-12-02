@@ -47,7 +47,11 @@ On 2026-12-02, asked whether a functor on terms should have a map of its own, he
 > cause they share types already
 
 and, for the lexicons of `lambek.abstract` written `{x("a"): y("b")}`, chose that a functor take
-a constant as a key and keep its box, rather than every lexicon writing `x("a").box`.
+a constant as a key and keep its box, rather than every lexicon writing `x("a").box`. Asked
+what the identity functor does to a lambda term, he ruled:
+
+> when the codomain has terms then terms get mapped to terms and that's the case for the identity
+> functor
 
 ## Decision
 
@@ -59,7 +63,8 @@ a constant as a key and keep its box, rather than every lexicon writing `x("a").
   alike: a constant stands for its box, a state of its type, and maps to `ar_map[c.box]`, its type
   through the same `ob_map`. A constant given as a key of `ar_map` is stored as its box when the
   functor is built, so that a lexicon is still written `{x("a"): y("b")}`, and every lookup is by
-  box: nothing is keyed by a constant.
+  box: nothing is keyed by a constant. The identity functor sends a term to itself; a constant
+  with no image in a mapping still raises a `KeyError`.
 - `A(lambda x: e)` is a `Kappa` when it is the outermost abstraction of a term, of domain `A`.
   Anywhere else it is a `Lambda` from `closed` up, of empty domain and codomain `A >> B`, and it
   is refused below `closed`, which has no exponential. `Abstraction` is renamed `Lambda`.
