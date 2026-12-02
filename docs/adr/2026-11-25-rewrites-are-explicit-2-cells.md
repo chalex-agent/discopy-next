@@ -52,7 +52,9 @@ theory does not give.
 - `rigid.Unsnake` is the step of `snake_equations`, `braided.Unbraid` that of
   `braid_then_inverse` (Reidemeister II), and `Slide` of a braid that of `braid_naturality` with
   a braid for the box (Reidemeister III); a normalisation step that no `Diagram.rewrite_to` recognises is a plain
-  `Step` named after `normalize`, drawn by `Drawing.interpolate`.
+  `Step` named after `normalize`. Its frames come from `Drawing.interpolate`, which draws one
+  interchanger or one slide and raises otherwise: a step it cannot draw overrides `Step.frame`,
+  as `Unsnake` and `Unbraid` do.
 
 ## Status
 
