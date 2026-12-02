@@ -140,3 +140,12 @@ def test_Brauer_against_hypergraphs():
         assert Functor.id(Diagram)(left)\
             == left.to_generators().merge_layers()
     assert found > 100 and equal > 10
+
+
+def test_Brauer_whiskered_stays_Brauer():
+    a = Ty('a')
+    cup = Brauer(a @ a.r, Ty(), [(0, 1)])
+    assert isinstance(a @ cup, Brauer) and isinstance(cup @ a, Brauer)
+    f = Box('f', a @ a @ a.r, a)
+    diagram = a @ Cap(a, a.r) >> a @ a @ Cap(a.r, a) @ a.r >> f @ a @ a.r
+    assert Equation(diagram.foliation(), diagram)
