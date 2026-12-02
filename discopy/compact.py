@@ -87,7 +87,7 @@ from discopy.abc import (
     RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
-from discopy.utils import deprecated_alias
+from discopy.utils import BinaryBoxConstructor, deprecated_alias
 from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 
@@ -166,6 +166,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     permutation_factory: ClassVar[type["Permutation"]]
     ob = Ty
     layer_factory = Layer
+    plumbing_factory = None
 
 
 for name in ("braid_factory", "twist_factory", "term_factory",
@@ -222,7 +223,7 @@ class Permutation(traced.Permutation, Box):
     r = property(lambda self: self.rotate(left=False))
 
 
-class Swap(Permutation, traced.Swap, Box):
+class Swap(Permutation, traced.Swap, ribbon.Braid, BinaryBoxConstructor, Box):
     """
     A compact swap is a symmetric swap in a compact diagram.
 

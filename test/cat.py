@@ -689,6 +689,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
+    "braided.BraidWord": "c(x @ y @ x, [1, -2])",
+    "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
@@ -703,7 +705,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "markov.Copy comarkov.Merge": "c(x, 3)",
     "markov.Discard comarkov.Noise quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "markov.Function comarkov.Cofunction": "c(x @ y, [1, 0, 0])",
+    "markov.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
@@ -718,9 +720,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
     "linear.monoidal.Exchange": "c(x, y, True)",
     "linear.monoidal.Laxator": "c(x, y)",
-    "closed.monoidal.{Eval,Coeval}": "c(x << y)",
-    "closed.symmetric.{Eval,Coeval} closed.markov.{Eval,Coeval}": "c(x << y)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.{Eval,Coeval}":
+    "closed.monoidal.Eval": "c(x << y)",
+    "closed.symmetric.Eval closed.markov.Eval": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.Eval":
     "c(x << y, time_step=1)",
     "closed.{monoidal,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
@@ -769,12 +771,18 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "quantum.gates.Sqrt": "c(v, False, 1)",
     "quantum.zx.Spider": "c(1, 2, v)",
     "quantum.zx.Scalar": "c(v)",
+    "rewrite.Layer": 'c(M.Box("f", x, y))',
+    "rewrite.Step": 'c("s", M.Box("f", x, y), M.Box("g", x, y), data=v)',
+    "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
+    "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
+    "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
+    "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
 }
 
 
 def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
-    from discopy import closed, monoidal, tensor
+    from discopy import braided, closed, monoidal, rewrite, rigid, tensor
     from discopy.lambek import categorial as cg
     from discopy.neural.network import Dims
     from discopy.quantum import circuit, gates
@@ -788,7 +796,8 @@ def example(cls, value):
     base = next(c for c in cls.__mro__ if factory_name(c) in templates)
     assert issubclass(base, owner), f"{owner} needs an example"
     ob = sys.modules[cls.__module__].Ty\
-        if issubclass(cls, monoidal.Layer) else cls.ob
+        if issubclass(cls, monoidal.Layer) else monoidal.Ty\
+        if issubclass(cls, (rewrite.Rewrite, rewrite.Layer)) else cls.ob
     x, y = (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Box)\
         else (Dims(2), Dims(3)) if ob is Dims\
         else (Nat(1), Nat(1)) if ob is Nat else (ob("x"), ob("y"))
@@ -800,6 +809,7 @@ def example(cls, value):
     f, a, u = terms or (None, None, None)
     return eval(templates[factory_name(base)], dict(
         c=cls, x=x, y=y, v=value, f=f, a=a, u=u, sys=sys, closed=closed,
+        M=monoidal, B=braided, R=rigid,
         cg=cg, gates=gates, box=lambda c, x, y, v: c.ar.box_factory(
             "f", x, y, data=v)))
 
@@ -845,9 +855,8 @@ def globs(patterns: str) -> list[str]:
 PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
 BROKEN = {
     "rebuild": {
-        "*.Layer": "a layer keeps its *inside as boxes_or_types",
-        "*.Merge *.Noise": "it keeps neither x nor n",
-        "*.Cofunction": "it keeps its cofunc in an op",
+        "{monoidal,braided,symmetric,feedback,feedback.*,linear.*,markov,"
+        "comarkov,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
         "*.Cospan": "it keeps left and right as legs",
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed.markov,feedback.closed.markov}.{Pack,Unpack}":
@@ -859,12 +868,13 @@ BROKEN = {
         "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",
+        "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
-        ".{Copy,Discard,Function} "
-        "{comarkov,feedback.comarkov}.{Cofunction,Merge,Noise}":
+        ".{Copy,Discard,Cofunction} "
+        "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
     },
@@ -884,6 +894,8 @@ BROKEN = {
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
     },
     "tree": {
+        "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
+        "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Feedback,Feedforward,Trace}":

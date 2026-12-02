@@ -8,7 +8,7 @@ entered in the hash-cons and becomes a parent of each root of its key, and a
 sample, whose key is empty, is only appended.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 namespace Builder
 
@@ -266,4 +266,4 @@ theorem Tables.place {n : Nat} {ρ : Nat → Nat} {b : Builder} (h : Tables n ρ
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

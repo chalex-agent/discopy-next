@@ -571,7 +571,7 @@ class Stream[category](
         >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
         >>> f = S.sequence("f", x, x, m.delay())
         >>> print(f.head.now)
-        f0 >> Function(x0 @ m0, [0])
+        f0 >> Cofunction(x0 @ m0, [0])
         >>> assert (f.head.dom, f.head.cod) == (x.head, x.head)
         >>> x, m = [Ty.sequence(symmetric.Ty(n)) for n in "xm"]
         >>> Stream.sequence("g", x, x, m.delay()).head

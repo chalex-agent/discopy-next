@@ -64,9 +64,22 @@ NOT_MERGEABLE = "Layers {} and {} cannot be merged."
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
+NOT_ONE_MOVE = "{} and {} are not one move apart."
+NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
+IN_A_HOLE = "Layer {} of {} is in a hole."
+NOT_ONE_STEP = "{} does not have one step."
+NO_TREE = "{} has no tree yet."
+NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
 NOT_A_SWAP = "Expected the swap [1, 0], got {}."
+NOT_A_MATCHING = "Expected a perfect matching of {} + {} points, got {}."
+NOT_PLANAR = "Expected a matching with no crossing, got {}."
+NOT_A_CROSSING = "Expected a crossing of {} wires, got {}."
 WRONG_FUNCTION = "Expected a function of length {}, got {}."
 NOT_A_FUNCTION = "Expected a function to range({}), got {}."
 ZERO_DISTANCE_CONTROLLED = "Zero-distance controlled gates are ill-defined."
@@ -217,6 +230,7 @@ MISSING_BOXES_AND_OFFSETS = (
 OVERLAPPING_BOXES = (
     "{} at offset {} overlaps the box on its left, which ends at {}.")
 CURRY_HAS_NO_DAGGER = "A curry has no dagger."
+EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 STRUCTURAL_HAS_NO_DAGGER = (
@@ -234,8 +248,8 @@ CIRCUIT_WAIT = (
     "The wait on a circuit type is a frobenius.Feedback, not a circuit "
     "(next#801).")
 CIRCUIT_SPIDER = (
-    "A circuit has spiders on qubits with no phase alone, none on bits "
-    "(next#802).")
+    "The spiders of a circuit are gates, so their laws hold only once it is "
+    "evaluated (next#807), and a phased spider raises (next#802).")
 CIRCUIT_CUP = (
     "The cups, caps and traces of a circuit are gates, so the laws of duals "
     "and traces hold only once it is evaluated (next#807).")
@@ -259,8 +273,8 @@ OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
 CQ_CHANNEL = (
-    "A quantum channel neither pickles nor copies, and has no copy or merge "
-    "on a CQ type (next#814).")
+    "A quantum channel has no copy or merge on a CQ type (next#814, "
+    "next#831).")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")
@@ -327,6 +341,7 @@ PLANAR_NOT_PIVOTAL = (
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
+NO_INTERPOLATION = "These drawings are not of diagrams one move apart."
 STRETCH_LENGTHS = (
     "Give a scale for each gap between columns and between rows, and for "
     "the width and the height of each box.")
