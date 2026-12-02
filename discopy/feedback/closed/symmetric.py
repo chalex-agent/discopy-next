@@ -27,8 +27,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Exp
     Diagram
@@ -41,9 +39,6 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
     Wait
     Sum
     Functor
@@ -68,11 +63,8 @@ class Wire(planar.Wire, closed.symmetric.Wire):
     """ A symmetric closed feedback object, with a time step. """
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(closed.symmetric.Ty, planar.Ty):
+class Ty(closed.symmetric.Ty, balanced.Ty, feedback.symmetric.Ty):
     """
     A symmetric closed feedback type is a symmetric closed type and a
     feedback type.
@@ -200,8 +192,7 @@ for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(
         DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail, Wait = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval

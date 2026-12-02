@@ -55,7 +55,7 @@ class Wire(closed.monoidal.Wire):
 
 
 @factory
-class Ty(closed.monoidal.Ty):
+class Ty(closed.monoidal.Ty, symmetric.Ty):
     """
     A symmetric closed type is a biclosed type where left and right
     exponentials coincide.

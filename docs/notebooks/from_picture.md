@@ -46,6 +46,28 @@ right.set_title("classes"); right.axis("off")
 figure
 ```
 
+## Graphviz layouts
+
+`samples(..., graphviz=True)` lays a diagram out by graphviz's `dot`
+instead: each box is an HTML table with one column per port, so each wire
+leaves its box where its port is, and the mask stays exact. Where `dot`
+crosses two wires, they are joined by an explicit swap and laid out again,
+so that the picture crosses wires at swaps only. With
+`graphs=True` the diagrams are named graphs (complete, star, cycle, cube,
+grid and tree), each edge oriented from its smaller vertex to its larger.
+It needs Graphviz installed, e.g. `apt install graphviz`, as the docs do.
+
+```python {.marimo}
+from itertools import islice
+
+laid_out = [image for _, image, _ in islice(picture.samples(
+    "symmetric", seed=3, graphviz=True, graphs=True, xkcd=True), 3)]
+figure_graphs, axes = plt.subplots(1, 3, figsize=(9, 3))
+for axis, laid_out_image in zip(axes, laid_out):
+    axis.imshow(laid_out_image); axis.axis("off")
+figure_graphs
+```
+
 ## The symbolic half
 
 Given the classes, and something to read each box's name and each label's

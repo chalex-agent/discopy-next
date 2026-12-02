@@ -14,6 +14,8 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
@@ -29,6 +31,11 @@ Summary
     Exchange
     Laxator
     Functor
+    TermBase
+    Variable
+    Constant
+    Application
+    Kappa
 
 Example
 -------
@@ -49,11 +56,41 @@ swap of its codomain.
 
 from __future__ import annotations
 
-from discopy import symmetric
+from discopy import messages, symmetric
 from discopy.cat import factory
 from discopy.linear import monoidal as planar
 # pylint: disable-next=unused-import
-from discopy.linear.monoidal import Ty, BangOb  # noqa: F401
+from discopy.linear.monoidal import BangOb  # noqa: F401
+
+
+@factory
+class Ty(planar.Ty, symmetric.Ty):
+    """
+    A symmetric linear type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: f(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a symmetric linear type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 class Layer(symmetric.Layer):
@@ -194,6 +231,83 @@ class Functor(planar.Functor, symmetric.Functor):
     dom = cod = Diagram
 
 
+class TermBase(planar.TermBase, symmetric.TermBase):
+    """
+    A term of a symmetric linear category, i.e. of the linear kappa
+    calculus with a bang: a :class:`symmetric.TermBase
+    <discopy.symmetric.TermBase>` where a :class:`Kappa` binds its variables
+    in any order, and a :class:`linear.monoidal.TermBase
+    <discopy.linear.monoidal.TermBase>` where only a banged variable is
+    copied or discarded.
+
+    Example
+    -------
+    >>> x, y, z = map(Ty, "xyz")
+    >>> f = Box('f', y @ x, z)
+    >>> assert (x @ y)(lambda a, b: f(b, a)).eval() == Swap(x, y) >> f
+    >>> g = Box('g', x.bang() @ y @ x.bang(), z)
+    >>> assert (y @ x.bang())(lambda b, a: g(a, b, a)).eval()\\
+    ...     == Swap(y, x.bang()) >> Contraction(x) @ y\\
+    ...     >> x.bang() @ Swap(x.bang(), y) >> g
+    >>> (x @ y)(lambda a, b: Box('h', y @ x @ y, z)(b, a, b))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected banged variables to share, got b.
+    >>> (x @ y)(lambda a, b: Box('h', y, z)(b))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected distinct variables to bind in h(b), each free in it \
+or banged, got a, b.
+    """
+
+
+class Variable(TermBase, planar.Variable, symmetric.Variable):
+    """
+    A variable with a name and a type of one wire, an identity diagram.
+
+    Parameters:
+        name : The name of the variable.
+        cod : The type of the variable.
+    """
+
+
+class Constant(TermBase, planar.Constant, symmetric.Constant):
+    """
+    A box as a term, with its domain as stack.
+
+    Parameters:
+        box : The box.
+    """
+
+
+class Application(TermBase, planar.Application, symmetric.Application):
+    """
+    The application of a term to an argument with no stack, which shares
+    their banged variables, see :class:`~discopy.linear.monoidal.Application`.
+
+    Parameters:
+        func : The term that is applied.
+        arg : The argument, a term with no stack.
+    """
+
+
+class Kappa(TermBase, symmetric.Kappa, planar.Kappa):
+    """
+    The abstraction of some ``variables`` of the ``body``, in any order and
+    from anywhere in its context, as in a symmetric category, where a
+    banged variable the body does not use is discarded by
+    :class:`Weakening`.
+
+    Parameters:
+        variables : The variables to bind, in the order of the stack.
+        body : The term in which they are bound.
+        offset : The number of free variables left of the stack, needed
+            when nothing says where it is: no stack in the body, which uses
+            none of the variables.
+    """
+    above, unbound = None, messages.NOT_FREE_OR_BANGED
+
+
 Id = Diagram.id
 Diagram.box_factory = Box
 Diagram.sum_factory = Sum
@@ -207,5 +321,9 @@ Diagram.weakening_factory = Weakening
 Diagram.exchange_factory = Exchange
 Diagram.laxator_factory = Laxator
 Diagram.functor_factory = Functor
+TermBase.functor = Functor.id(Diagram)
+TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
+TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+Diagram.term_factory = Ty.term_factory = TermBase
 
 Bubble = Box.from_args

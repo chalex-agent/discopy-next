@@ -34,6 +34,12 @@ STREAM_WAIT = (
 STREAM_SLIDING = (
     "A morphism slides along the feedback of streams only up to extensional "
     "equivalence, see discopy.feedback.")
+STREAM_HEAD = (
+    "A stream whose first step {} writes the memory {} has no head: "
+    "{} cannot discard it.")
+STREAM_HEAD_MEMORY = (
+    "A stream whose first step {} reads the memory {} has no head: no step "
+    "before it writes that memory.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -224,6 +230,37 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
+CIRCUIT_WAIT = (
+    "The wait on a circuit type is a frobenius.Feedback, not a circuit "
+    "(next#801).")
+CIRCUIT_SPIDER = (
+    "A circuit has spiders on qubits with no phase alone, none on bits "
+    "(next#802).")
+CIRCUIT_CUP = (
+    "The cups, caps and traces of a circuit are gates, so the laws of duals "
+    "and traces hold only once it is evaluated (next#807).")
+OPTYX_FEEDBACK = (
+    "An optyx feedback takes its memory undelayed and no number, so the wait "
+    "raises (next#803).")
+OPTYX_DELAY = (
+    "The delay of an optyx box with a constructor of its own raises "
+    "(next#804).")
+CHANNEL_TREE = (
+    "A channel writes no Kraus map in its tree, and the strings of its gates "
+    "drop their legs (next#809).")
+CHANNEL_DAGGER = (
+    "The dagger of a channel names a new box, so taking it twice is not the "
+    "channel (next#810), and a box with no array has none (next#811).")
+OPTYX_DAGGER = "An optyx box with no array has no dagger (next#811)."
+OPTYX_STRING = (
+    "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
+    "read back (next#812).")
+OPTYX_SPIDER = (
+    "An optyx diagram compares with its spiders as boxes, so the laws of "
+    "spiders, duals and traces fail (next#813).")
+CQ_CHANNEL = (
+    "A quantum channel neither pickles nor copies, and has no copy or merge "
+    "on a CQ type (next#814).")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")
@@ -237,6 +274,8 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
+NO_DATAFLOW = "{} has no head, tail or followed-by, which a dataflow "\
+    "functor sends those of its domain to, e.g. as discopy.stream.Stream has."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\
@@ -297,9 +336,12 @@ NOT_A_BLOCK = "Expected a block of variables next to the stack of {}, got {}."
 STATEMENTS_DO_NOT_COMMUTE = (
     "A statement binding several outputs or none stays in a normal form, "
     "and two of them do not commute.")
-NO_HIGHEST_LEVEL = "Expected terms of one level above the others, got {}."
+NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
+NOT_FREE_OR_BANGED = (
+    "Expected distinct variables to bind in {}, each free in it or banged, "
+    "got {}.")
 NOT_THE_VARIABLE = "Expected the free variable of {}, with no stack, got {}."
 NO_OFFSET = (
     "Expected an offset for the abstraction of no variable in {}, which "

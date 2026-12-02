@@ -135,12 +135,12 @@ def draw(graph: Drawing, **params):
                 width = graph.width
     figsize = params.get('figsize', None if aspect == 'auto' else (
         width or 1, height or 1))
-    backend = params.get('backend', None) or (
-        TikZ(use_tikzstyles=params.get('use_tikzstyles', None))
+    backend = params.get('backend') or (
+        TikZ(use_tikzstyles=params.get('use_tikzstyles'))
         if params.get('to_tikz', False)
         else Matplotlib(figsize=figsize,
                         linewidth=params.get('linewidth', 1),
-                        format=params.get('format', None)))
+                        format=params.get('format')))
 
     max_v = max(graph.height, graph.width, 0.01)
     params['nodesize'] = round(params.get('nodesize', 1.) / sqrt(max_v), 3)
@@ -157,11 +157,11 @@ def draw(graph: Drawing, **params):
         backend.draw_legend(graph, **params)
 
     path, compare = doctest_or_path(
-        params.get('path', None), params.get('doctest', None))
+        params.get('path'), params.get('doctest'))
     return backend.output(
         path=path,
         baseline=height / 2 or .5,
-        tikz_options=params.get('tikz_options', None),
+        tikz_options=params.get('tikz_options'),
         show=params.get('show', True), aspect=aspect,
         margins=params.get('margins', DEFAULT['margins']),
         compare=compare,
@@ -1041,7 +1041,7 @@ class Backend(ABC):
         pad_i, pad_j = params.get('textpad', DEFAULT['textpad'])
         i += pad_i
         j -= pad_j
-        fontsize = params.get('fontsize_types', params.get('fontsize', None))
+        fontsize = params.get('fontsize_types', params.get('fontsize'))
         background = self.label_background(x)
         adaptive = background is None
         color = self.readable_foreground(
@@ -1304,7 +1304,7 @@ class Backend(ABC):
                            ha='center', va='center',
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
-                           fontsize=params.get('fontsize', None),
+                           fontsize=params.get('fontsize'),
                            adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
@@ -1358,7 +1358,7 @@ class Backend(ABC):
                 box.frame_name, lx + (dx if label < 2 else -dx),
                 ly + inward * .25, ha='center', va='center',
                 color=self.readable_foreground(inside or "white"),
-                fontsize=params.get('fontsize', None),
+                fontsize=params.get('fontsize'),
                 adaptive=inside is None)
 
     @staticmethod
@@ -1656,7 +1656,7 @@ class Backend(ABC):
                 ha='center', va='center',
                 color=self.readable_foreground(
                     "white" if adaptive else box.color),
-                fontsize=params.get('fontsize', None), adaptive=adaptive)
+                fontsize=params.get('fontsize'), adaptive=adaptive)
 
     def draw_controlled_gate(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.gates.Controlled` gate. """
@@ -2238,7 +2238,7 @@ class TikZ(Backend):
 
     def output(self, path=None, show=True, **params):
         baseline = params.get("baseline", 0)
-        tikz_options = params.get("tikz_options", None)
+        tikz_options = params.get("tikz_options")
         output_tikzstyle = self.use_tikzstyles\
             and params.get("output_tikzstyle", True)
         options = f"baseline=(0.base), x={self.unit()}, y={self.unit()}"\
@@ -2362,7 +2362,7 @@ class Typst(Backend):
             f"{self.color_expr(self.format_color(color))} + {lw:g}pt")
 
     def draw_text(self, text, i, j, **params):
-        colour = params.get("color", None)
+        colour = params.get("color")
         extra: dict[str, TypstNode] = {}
         if colour and colour != "black":
             extra["fill"] = Ident(self.color_expr(self.format_color(colour)))
@@ -2377,7 +2377,7 @@ class Typst(Backend):
             extra["anchor"] = Str(f"south-{side}")
         inner, math = self.math_label(text)
         content = ContentExpr(inner, math=math)
-        fs = params.get("fontsize", None)
+        fs = params.get("fontsize")
         if fs is not None and fs != DEFAULT["fontsize"]:
             scale = Float(fs / DEFAULT["fontsize"]).render()
             text_call = Call(
@@ -2401,7 +2401,7 @@ class Typst(Backend):
                     [self.coord(i - x, j - y), self.coord(i + x, j + y)],
                     {"stroke": self.stroke(linewidth=0.5)}))
         else:
-            edge = params.get("edgecolor", None)
+            edge = params.get("edgecolor")
             self.body.append(Call(Ident("circle"), [self.coord(i, j)], {
                 "radius": Float(radius),
                 "fill": Ident(self.color_expr(
@@ -2705,7 +2705,7 @@ class Matplotlib(Backend):
             c=self.resolve(color),
             marker=SHAPES[params.get("shape", "circle")],
             s=300 * params.get("nodesize", 1),
-            edgecolors=params.get("edgecolor", None),
+            edgecolors=params.get("edgecolor"),
             gid=self.dark_gid("fill")
             if params.get("adaptive", False) else None)
         super().draw_node(i, j, **params)
@@ -2835,7 +2835,7 @@ class Matplotlib(Backend):
         super().draw_spiders(graph, draw_box_labels)
 
     def output(self, path=None, show=True, **params):
-        xlim, ylim = params.get("xlim", None), params.get("ylim", None)
+        xlim, ylim = params.get("xlim"), params.get("ylim")
         margins = params.get("margins", DEFAULT['margins'])
         plt.margins(*margins)
         plt.subplots_adjust(

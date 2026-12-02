@@ -50,7 +50,7 @@ import inspect
 import json
 import sys
 from fractions import Fraction
-from functools import lru_cache, reduce, wraps
+from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
 from operator import or_
 from pathlib import Path
@@ -209,7 +209,7 @@ def get_origin(typ):
         return typ
 
 
-@lru_cache(maxsize=None)
+@cache
 def keywords(function: Callable) -> frozenset[str] | None:
     """
     The names a function takes by keyword, ``None`` when it takes any, i.e.
@@ -481,6 +481,25 @@ def is_discopy_class(value) -> bool:
     return isinstance(value, type) and (
         value.__module__ == "discopy"
         or value.__module__.startswith("discopy."))
+
+
+def highest(*levels: type) -> type:
+    """
+    The highest of the classes of some levels of the hierarchy, i.e. the
+    one that subclasses the others: what is built from two levels is of the
+    higher, e.g. the tensor of a monoidal and a braided type is braided and
+    a symmetric term applied to a monoidal one is a symmetric application.
+
+    Example
+    -------
+    >>> from discopy import cat, monoidal
+    >>> assert highest(cat.Kappa, monoidal.Kappa) is monoidal.Kappa
+    """
+    for level in levels:
+        if all(issubclass(level, other) for other in levels):
+            return level
+    raise TypeError(messages.NO_HIGHEST_LEVEL.format(
+        ", ".join(map(factory_name, levels))))
 
 
 def factory_name(cls: type) -> str:
@@ -1476,7 +1495,7 @@ def assert_istraceable(arg, n=1, left=False):
             messages.NOT_TRACEABLE.format(traced_dom, traced_cod))
 
 
-class classproperty(object):
+class classproperty:
     """ Adapted from https://stackoverflow.com/a/5192374/18783670 """
     def __init__(self, f):
         self.f = f

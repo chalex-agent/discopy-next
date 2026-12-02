@@ -163,7 +163,7 @@ from contextvars import ContextVar
 from copy import copy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from operator import index
 from types import NoneType
 from typing import (
@@ -187,6 +187,7 @@ from discopy.utils import (
     factory,
     factory_key,
     factory_name,
+    highest,
     from_tree,
     assert_isinstance,
     assert_iscomposable,
@@ -572,6 +573,9 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     The generators of a type as a free category, i.e. its wires, a
     :class:`cat.Ob` that :meth:`cast` embeds as a type of length one.
     """
+    nat_factory: ClassVar[type["Nat"]]
+    """ The natural numbers of the level, i.e. the :class:`Nat` of its
+    module, that of another level being read as one, see :meth:`cast`. """
 
     @classmethod
     def typeparams(cls) -> tuple[type, type]:
@@ -653,10 +657,63 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         """ The empty type on a colour, with no colour by default. """
         return cls.ar(inside=(), dom=dom, cod=dom, _scan=False)
 
+    @classmethod
+    def cast(cls, atoms) -> Self:
+        """
+        The type of a tuple of wires or of a single one, and a type of a
+        level below this one read as one of this level: the types of two
+        levels with the same :attr:`generator_factory` are lists of the same
+        wires, so that it is the type with the same wires, a natural number
+        being read as one of this level, see :attr:`nat_factory`. A type of
+        a level below over other wires is refused, one of a level above is
+        of this level already, and one of a level that is neither above nor
+        below is refused as a wire, as the tensor of the two types is.
+
+        Example
+        -------
+        >>> from discopy import braided, symmetric
+        >>> assert braided.Ty.cast('x') == braided.Ty('x')
+        >>> assert braided.Ty.cast(Ty('x')) == braided.Ty('x')
+        >>> assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+        >>> x = symmetric.Ty('x')
+        >>> assert braided.Ty.cast(x) is x
+        >>> assert symmetric.Ty.cast(Ty('x')) == x
+        >>> Nat.cast(Ty('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Nat, got monoidal.Ty instead.
+        >>> from discopy import markov, comarkov
+        >>> markov.Ty.cast(comarkov.Ty('y'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Wire, got comarkov.Ty instead.
+        """
+        level = cls.nat_factory if isinstance(atoms, Nat) else cls
+        if not isinstance(atoms, Ty) or type(atoms) is level\
+                or not issubclass(level, type(atoms)):
+            return super().cast(atoms)
+        if not issubclass(atoms.generator_factory, level.generator_factory):
+            raise TypeError(messages.TYPE_ERROR.format(
+                factory_name(level), factory_name(type(atoms))))
+        return level(inside=atoms.inside, dom=atoms.dom, cod=atoms.cod)
+
     def tensor(self, *others: "Ty") -> Self:
-        if any(not isinstance(other, self.factory) for other in others):
+        """
+        The tensor of types, of the highest of their levels, see
+        :meth:`cast`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> x, y = Ty('x'), braided.Ty('y')
+        >>> assert x @ y == braided.Ty('x', 'y') == y.cast(x) @ y
+        """
+        if all(type(other) is type(self) for other in others):
+            return cat.FreeCategory.then(self, *others)
+        if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
-        return cat.FreeCategory.then(self, *others)
+        level = highest(*dict.fromkeys(x.factory for x in (self, *others)))
+        return cat.FreeCategory.then(*map(level.cast, (self, *others)))
 
     then = tensor
 
@@ -730,25 +787,6 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             s = str(ob)
             parts.append(f'{name}("")' if s == '' else s)
         return ' @ '.join(parts)
-
-    def __call__(self, function: Callable, offset: int | None = None):
-        """
-        The kappa abstraction of a Python function from a variable for each
-        wire of the type to a term, see :class:`Kappa`, as a type of a
-        closed category applied to a function is a lambda abstraction.
-
-        Parameters:
-            function : The body, as a function of the variables.
-            offset : Passed to :class:`Kappa`.
-
-        Example
-        -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x)
-        >>> term = (x @ y)(lambda a, b: Constant(f)(a, b))
-        >>> assert term.eval() == f
-        """
-        return Kappa.from_callable(self, offset)(function)
 
     def atoms(self) -> list[Ty]:
         """
@@ -927,12 +965,22 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         return self.n * (1, )
 
     def tensor(self, *others: "Nat") -> "Nat":
-        for other in others:
-            if not isinstance(other, Ty):
-                return NotImplemented  # This allows whiskering on the left.
-            assert_isinstance(self, other.factory)
-            assert_isinstance(other, self.factory)
-        return self.factory(self.n + sum(other.n for other in others))
+        """
+        The sum of natural numbers, of the highest of their levels as the
+        tensor of types is, see :meth:`Ty.tensor`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> assert Nat(1) @ braided.Nat(2) == braided.Nat(3)
+        """
+        if any(not isinstance(other, Ty) for other in others):
+            return NotImplemented  # This allows whiskering on the left.
+        numbers = (self, *others)
+        level = highest(*dict.fromkeys(x.factory for x in numbers))
+        for number in numbers:
+            assert_isinstance(number, Nat)
+        return level(sum(number.n for number in numbers))
 
     then = tensor
 
@@ -950,8 +998,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     def delay(self, n_steps: int = 1) -> Self:
         """
-        The identity: a type whose atoms are not wires has no time step, so
-        its :attr:`head` and :attr:`tail` are itself too, see
+        The identity: a type whose atoms are not wires has no time step, see
         :class:`~discopy.feedback.Ty`.
 
         Parameters:
@@ -959,12 +1006,10 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
         Example
         -------
-        >>> assert Nat(2).delay() == Nat(2).head == Nat(2).tail == Nat(2)
+        >>> assert Nat(2).delay() == Nat(2)
         """
         del n_steps
         return self
-
-    head = tail = property(lambda self: self)
 
     def to_tree(self):
         return {'factory': factory_name(type(self)), 'n': self.n}
@@ -972,6 +1017,9 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     @classmethod
     def from_tree(cls, tree):
         return cls(tree['n'])
+
+
+Ty.nat_factory = Nat
 
 
 @factory
@@ -1033,7 +1081,7 @@ class Dim(Ty):
         """
         return ", ".join(map(str, self.inside)) or "1"
 
-    delay, head, tail = Nat.delay, Nat.head, Nat.tail
+    delay = Nat.delay
 
     def to_tree(self) -> dict:
         return {'factory': factory_name(type(self)),
@@ -1234,14 +1282,44 @@ class Layer(cat.Box, ColouredMonoid):
         return isinstance(value, Ty) or cls.is_plumbing_box(value)
 
     @classmethod
+    @cache
+    def level(cls, *kinds: type) -> type[Ty] | None:
+        """
+        The level that a layer with components of the given classes reads
+        its types at, see :meth:`Ty.cast`: that of its boxes, and
+        ``None`` when its types are of that level already.
+
+        Parameters:
+            kinds : The classes of the components of a layer.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> assert Layer.level(Ty, symmetric.Box) is symmetric.Ty
+        >>> assert Layer.level(symmetric.Ty, symmetric.Box) is None
+        """
+        ob = next((x.ob for x in kinds if issubclass(x, Box)), cls.ob)
+        levels = (
+            ob.nat_factory if issubclass(x, Nat) else ob
+            for x in kinds if issubclass(x, Ty))
+        types = (x for x in kinds if issubclass(x, Ty))
+        return ob if not all(map(issubclass, types, levels)) else None
+
+    @classmethod
     def normalise(cls, inside):
         """
         The canonical word of boxes and non-empty plumbing: either we
         append or we tensor with the last element. Plumbing that tensors
         into an identity, e.g. a spider with one leg on each side, leaves
-        its type behind, and any other diagram leaves the two apart.
+        its type behind, and any other diagram leaves the two apart. A
+        type of another level is read as one of the level of the boxes, see
+        :meth:`Ty.cast`, e.g. when it was written while the two levels
+        shared their types.
         """
-        result = []
+        result, inside = [], tuple(inside)
+        ob = cls.level(*dict.fromkeys(map(type, inside)))
+        if ob:
+            inside = (ob.cast(x) if isinstance(x, Ty) else x for x in inside)
         for value in (x for x in inside if not isinstance(x, Ty) or x):
             if not result or not cls.is_plumbing_component(value)\
                     or not cls.is_plumbing_component(result[-1]):
@@ -1468,6 +1546,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             state |= {
                 'dom': state['_dom'], 'cod': state['_cod'],
                 'inside': tuple(state['_layers'])}
+        state |= {key: self.ob.cast(state[key]) for key in (
+            "dom", "cod") if key in state}  # types shared between levels
         super().__setstate__(state)
 
     def __init__(
@@ -1479,6 +1559,22 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
                 if not layer.boxes:
                     raise ValueError(messages.LAYERS_MUST_HAVE_A_BOX)
         super().__init__(inside, dom, cod, _scan=_scan)
+
+    @classmethod
+    def cast_ob(cls, x):
+        """
+        Turn a boundary argument into a type of ``cls.ob``, a type of
+        another level being read as one of this level, see :meth:`Ty.cast`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> x = Ty('x')
+        >>> assert braided.Braid(x, x).dom == braided.Ty('x', 'x')
+        """
+        if isinstance(x, cls.ob) or not isinstance(x, Ty):
+            return super().cast_ob(x)
+        return cls.ob.cast(x)
 
     @classproperty
     # pylint: disable-next=no-self-argument  # a property of the class
@@ -2572,8 +2668,7 @@ class Box(cat.Box, Diagram):
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
             params.pop("draw_vertically", False))
-        dom = dom if isinstance(dom, self.ob) else self.ob(dom)
-        cod = cod if isinstance(cod, self.ob) else self.ob(cod)
+        dom, cod = map(self.cast_ob, (dom, cod))
         if (dom.dom, dom.cod) != (cod.dom, cod.cod):
             raise AxiomError(messages.NOT_GLOBULAR.format(
                 dom.dom, dom.cod, cod.dom, cod.cod))
@@ -3009,6 +3104,7 @@ class Equation(cat.Equation, RichDisplay):
         space : The space between the terms when drawing the equation.
         up_to : The function up to which ``bool(equation)`` compares its terms,
             overriding the subclass' :attr:`up_to` if given.
+        name : The name of the equation, ``None`` by default.
 
     Example
     -------
@@ -3016,10 +3112,13 @@ class Equation(cat.Equation, RichDisplay):
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> print(Equation(f, g))
     Equation(f, g)
+    >>> print(Equation(f, g, name="e"))
+    Equation(f, g, name='e')
     """
     def __init__(self, *terms: Diagram, symbol="=", symbols=None, space=1,
-                 up_to=None):
-        super().__init__(*terms, symbol=symbol, symbols=symbols, up_to=up_to)
+                 up_to=None, name: str | None = None):
+        super().__init__(
+            *terms, symbol=symbol, symbols=symbols, up_to=up_to, name=name)
         self.space = space
 
     def __eq__(self, other):
@@ -3042,13 +3141,14 @@ class Equation(cat.Equation, RichDisplay):
 
         >>> Equation(Ty(), Ty(), space=2)
         monoidal.Equation(monoidal.Ty(), monoidal.Ty(), space=2)
-        >>> Equation(space=2)
-        monoidal.Equation(space=2)
+        >>> Equation(space=2, name="e")
+        monoidal.Equation(name='e', space=2)
         """
         if self.space == 1:
             return super().__repr__()
-        comma = ", " if self.terms else ""
-        return f"{super().__repr__()[:-1]}{comma}space={self.space!r})"
+        result = super().__repr__()[:-1]
+        comma = "" if result.endswith("(") else ", "
+        return f"{result}{comma}space={self.space!r})"
 
     def to_tree(self) -> dict:
         """
@@ -3353,6 +3453,7 @@ type y.
         # pylint: disable=super-init-not-called  # a context is a list here
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
+        self.scan_constants(func, arg)
         if arg.stack or func.offset is None\
                 or func.stack[:len(arg.cod)] != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
@@ -3450,6 +3551,7 @@ f(c, b), which has no stack to say where it stands.
                  offset: int | None = None):
         # pylint: disable=super-init-not-called  # a context is a list here
         assert_isinstance(body, cat.TermBase)
+        self.scan_constants(body)
         variables = tuple(variables)
         start = self.start(variables, body, offset)
         stop = start + len(variables)
@@ -3693,7 +3795,7 @@ class Sampler:
 
 
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
-Diagram.term_factory = TermBase
+Diagram.term_factory = Ty.term_factory = TermBase
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
 

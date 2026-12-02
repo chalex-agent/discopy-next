@@ -41,6 +41,9 @@ jobs:
     - uses: ./.github/actions/setup
       with:
         python-version: "3.14"
+        # The matrix enrols the categories of discopy.optyx, which imports
+        # cotengra and sympy.
+        groups: dev optyx
     - name: Download the example database
       uses: dawidd6/action-download-artifact@27e4ae67c24b67d3b54bc6d6a45475be1e28031b # v26
       with:
