@@ -113,7 +113,12 @@ class Box(balanced.Box, feedback.Box, Diagram):
 
 
 class BraidWord(balanced.BraidWord, Box):
-    """ A braid word in a balanced feedback diagram. """
+    """
+    A braid word in a balanced feedback diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
+    """
 
 
 class Braid(balanced.Braid, Box):
