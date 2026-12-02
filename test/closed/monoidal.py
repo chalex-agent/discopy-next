@@ -351,8 +351,8 @@ def test_mapping_preserves_binding_and_lexical_boundaries():
     g = (Z >> (Z >> Z))("g")
     F = closed.markov.Functor({X: Z, Y: Z}, {f: g})
     term = closed.markov.Abstraction(x, f(x)(y))
-    assert closed.markov.Functor.id()(term) == term
-    assert closed.markov.Functor.id()(f(x)(y)) == f(x)(y)
+    assert closed.markov.Functor.id()(term) == term.eval()
+    assert closed.markov.Functor.id()(f(x)(y)) == f(x)(y).eval()
     image = F(term)
     assert len(image.freevars) == 1 and image.dom == Z
     assert image.var != image.freevars[0]

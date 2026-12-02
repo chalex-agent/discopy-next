@@ -89,7 +89,7 @@ from functools import cached_property
 from inspect import signature
 from itertools import count
 from typing import (
-    TYPE_CHECKING, Callable, ClassVar, Iterator, Self, Sequence)
+    TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
 from discopy import cat, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
@@ -753,6 +753,10 @@ class Functor(monoidal.Functor):
                     for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
+        if isinstance(other, Box) and isinstance(
+                self.ar_map.mapping, Mapping) and isinstance(
+                    image := self.ar_map.mapping.get(other), TermBase):
+            return image.eval()
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
             if isinstance(other, cls):
                 base, exponent = self(other.base), self(other.exponent)

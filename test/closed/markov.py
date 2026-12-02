@@ -624,7 +624,7 @@ def test_abstraction_eval_context():
 
     from discopy.python import Function
     F = Functor(ob_map={X: int, Y: str}, ar_map={}, cod=Function)
-    F.ar_map[g] = Function(
+    F.ar_map[g.box] = Function(
         lambda: lambda n: lambda m: f"{n}|{m}", (), F(g.cod))
     assert F(t)()(7) == "7|7"
 

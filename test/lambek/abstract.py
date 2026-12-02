@@ -160,13 +160,11 @@ def test_categorial_lexicon():
     Alice, loves, Bob, sleeps = (
         n("Alice"), ((n >> s) << n)("loves"), n("Bob"), (n >> s)("sleeps"))
     LOVES, SLEEPS = String("loves"), String("sleeps")
-    lexicon = {
-        Alice: String("Alice"), Bob: String("Bob"),
-        loves: String(lambda o: String(lambda x: x.compose(LOVES, o))),
-        sleeps: String(lambda x: x.compose(SLEEPS))}
     strings = categorial.Functor(
         ob_map={n: String, s: String},
-        ar_map=lexicon | {w.eval(): t.eval() for w, t in lexicon.items()},
+        ar_map={Alice: String("Alice"), Bob: String("Bob"),
+                loves: String(lambda o: String(lambda x: x.compose(LOVES, o))),
+                sleeps: String(lambda x: x.compose(SLEEPS))},
         cod=Diagram)
     assert strings(n >> s) == strings(s << n) == String >> String
     sentences = [
