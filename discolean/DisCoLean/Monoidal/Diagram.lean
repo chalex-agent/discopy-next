@@ -1,4 +1,4 @@
-import DisCoLean.Premonoidal.Basic
+import DisCoLean.Monoidal.Category
 
 /-!
 # Diagram(S), the diagrams of a monoidal signature
@@ -8,7 +8,7 @@ no colours: a domain and a composable list of layers `(left, box, right)`,
 which is what `Diagram.encode` writes with `len(left)` as offset.
 -/
 
-namespace Premonoidal
+namespace DisCoLean.Monoidal
 
 /-- A monoidal signature: generating objects, boxes, and for each box a
 domain and a codomain, lists of generating objects. -/
@@ -102,16 +102,16 @@ theorem codFrom_whiskerRight (Z X : List S.Ob) (ls : List (Layer S)) :
 /-- A diagram: a domain and a composable list of layers. -/
 structure Diagram (S : Signature) where
   dom : List S.Ob
-  layers : List (Layer S)
-  composable : Composable dom layers
+  inside : List (Layer S)
+  composable : Composable dom inside
 
 namespace Diagram
 
 @[ext] theorem ext {f g : Diagram S} (dom : f.dom = g.dom)
-    (layers : f.layers = g.layers) : f = g := by
-  cases f; cases g; cases dom; cases layers; rfl
+    (inside : f.inside = g.inside) : f = g := by
+  cases f; cases g; cases dom; cases inside; rfl
 
-def cod (f : Diagram S) : List S.Ob := codFrom f.dom f.layers
+def cod (f : Diagram S) : List S.Ob := codFrom f.dom f.inside
 
 /-- The identity is the empty list of layers. -/
 def id (X : List S.Ob) : Diagram S := ⟨X, [], trivial⟩
@@ -120,18 +120,18 @@ def id (X : List S.Ob) : Diagram S := ⟨X, [], trivial⟩
 next is left as it is, where the Python raises. -/
 def comp [DecidableEq S.Ob] (f g : Diagram S) : Diagram S :=
   if h : f.cod = g.dom then
-    ⟨f.dom, f.layers ++ g.layers,
+    ⟨f.dom, f.inside ++ g.inside,
       composable_append.2 ⟨f.composable, by rw [← cod, h]; exact g.composable⟩⟩
   else f
 
 /-- `Z ⋊ f` adds `Z` to the left of every layer. -/
 def whiskerLeft (Z : List S.Ob) (f : Diagram S) : Diagram S :=
-  ⟨Z ++ f.dom, f.layers.map (Layer.whiskerLeft Z),
+  ⟨Z ++ f.dom, f.inside.map (Layer.whiskerLeft Z),
     composable_whiskerLeft Z f.composable⟩
 
 /-- `f ⋉ Z` adds `Z` to the right of every layer. -/
 def whiskerRight (f : Diagram S) (Z : List S.Ob) : Diagram S :=
-  ⟨f.dom ++ Z, f.layers.map (Layer.whiskerRight · Z),
+  ⟨f.dom ++ Z, f.inside.map (Layer.whiskerRight · Z),
     composable_whiskerRight Z f.composable⟩
 
 /-- A box as a diagram of one layer. -/
@@ -139,23 +139,23 @@ def box (b : S.Box) : Diagram S :=
   ⟨S.dom b, [⟨[], b, []⟩], by simp [Composable, Layer.dom]⟩
 
 theorem cod_whiskerLeft (Z : List S.Ob) (f : Diagram S) :
-    (whiskerLeft Z f).cod = Z ++ f.cod := codFrom_whiskerLeft Z f.dom f.layers
+    (whiskerLeft Z f).cod = Z ++ f.cod := codFrom_whiskerLeft Z f.dom f.inside
 
 theorem cod_whiskerRight (f : Diagram S) (Z : List S.Ob) :
-    (whiskerRight f Z).cod = f.cod ++ Z := codFrom_whiskerRight Z f.dom f.layers
+    (whiskerRight f Z).cod = f.cod ++ Z := codFrom_whiskerRight Z f.dom f.inside
 
 variable [DecidableEq S.Ob]
 
 theorem dom_comp {f g : Diagram S} (h : f.cod = g.dom) :
     (comp f g).dom = f.dom := by simp [comp, h]
 
-theorem layers_comp {f g : Diagram S} (h : f.cod = g.dom) :
-    (comp f g).layers = f.layers ++ g.layers := by simp [comp, h]
+theorem inside_comp {f g : Diagram S} (h : f.cod = g.dom) :
+    (comp f g).inside = f.inside ++ g.inside := by simp [comp, h]
 
 theorem cod_comp {f g : Diagram S} (h : f.cod = g.dom) :
     (comp f g).cod = g.cod := by
-  simp only [cod, dom_comp h, layers_comp h, codFrom_append]
-  exact congrArg (codFrom · g.layers) h
+  simp only [cod, dom_comp h, inside_comp h, codFrom_append]
+  exact congrArg (codFrom · g.inside) h
 
 theorem whiskerLeft_comp (Z : List S.Ob) {f g : Diagram S} (h : f.cod = g.dom) :
     whiskerLeft Z (comp f g) = comp (whiskerLeft Z f) (whiskerLeft Z g) := by
@@ -163,7 +163,7 @@ theorem whiskerLeft_comp (Z : List S.Ob) {f g : Diagram S} (h : f.cod = g.dom) :
     rw [cod_whiskerLeft, h]; rfl
   ext
   · rw [dom_comp h']; simp [whiskerLeft, dom_comp h]
-  · rw [layers_comp h']; simp [whiskerLeft, layers_comp h]
+  · rw [inside_comp h']; simp [whiskerLeft, inside_comp h]
 
 theorem comp_whiskerRight {f g : Diagram S} (Z : List S.Ob) (h : f.cod = g.dom) :
     whiskerRight (comp f g) Z = comp (whiskerRight f Z) (whiskerRight g Z) := by
@@ -171,7 +171,7 @@ theorem comp_whiskerRight {f g : Diagram S} (Z : List S.Ob) (h : f.cod = g.dom) 
     rw [cod_whiskerRight, h]; rfl
   ext
   · rw [dom_comp h']; simp [whiskerRight, dom_comp h]
-  · rw [layers_comp h']; simp [whiskerRight, layers_comp h]
+  · rw [inside_comp h']; simp [whiskerRight, inside_comp h]
 
 /-- Diagram(S) is a strict premonoidal category: objects are lists of
 generating objects under concatenation. -/
@@ -190,18 +190,18 @@ def premonoidal (S : Signature) [DecidableEq S.Ob] : StrictPremonoidal where
     have h : (id f.dom).cod = f.dom := rfl
     ext
     · rw [dom_comp h]; rfl
-    · rw [layers_comp h]; rfl
+    · rw [inside_comp h]; rfl
   comp_id f := by
     have h : f.cod = (id f.cod).dom := rfl
     ext
     · rw [dom_comp h]
-    · rw [layers_comp h]; simp [id]
+    · rw [inside_comp h]; simp [id]
   assoc f g k fg gk := by
     have fg' : f.cod = (comp g k).dom := by rw [dom_comp gk]; exact fg
     have gk' : (comp f g).cod = k.dom := by rw [cod_comp fg]; exact gk
     ext
     · rw [dom_comp gk', dom_comp fg, dom_comp fg']
-    · rw [layers_comp gk', layers_comp fg, layers_comp fg', layers_comp gk,
+    · rw [inside_comp gk', inside_comp fg, inside_comp fg', inside_comp gk,
         List.append_assoc]
   unit := []
   tensor := (· ++ ·)
@@ -246,8 +246,8 @@ theorem interchange_iff (f g : S.Box) :
     simp [cod, codFrom, whiskerRight, whiskerLeft, box, Layer.cod, Layer.whiskerLeft]
   constructor
   · intro h
-    have layers := congrArg Diagram.layers h
-    rw [layers_comp left, layers_comp right] at layers
+    have layers := congrArg Diagram.inside h
+    rw [inside_comp left, inside_comp right] at layers
     simp [whiskerRight, whiskerLeft, box, Layer.whiskerRight,
       Layer.whiskerLeft] at layers
     obtain ⟨⟨hdom, hfg, _⟩, hcod, _, _⟩ := layers
@@ -255,10 +255,10 @@ theorem interchange_iff (f g : S.Box) :
   · rintro ⟨rfl, hdom, hcod⟩
     ext
     · rw [dom_comp left, dom_comp right]; simp [whiskerRight, whiskerLeft, box, hdom]
-    · rw [layers_comp left, layers_comp right]
+    · rw [inside_comp left, inside_comp right]
       simp [whiskerRight, whiskerLeft, box, Layer.whiskerRight,
         Layer.whiskerLeft, hdom, hcod]
 
 end Diagram
 
-end Premonoidal
+end DisCoLean.Monoidal

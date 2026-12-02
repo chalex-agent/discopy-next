@@ -1,4 +1,6 @@
-import DisCoLean.Premonoidal
+import DisCoLean.Monoidal
+import DisCoLean.Monoidal.Coherence
+import DisCoLean.Mathlib
 
 /-!
 # DisCoPy diagrams are the morphisms of the free premonoidal category
@@ -8,11 +10,11 @@ as `Diagram.encode` writes it. Morphisms are untyped, with `dom` and `cod` as
 the Python has, so every law is a plain equality; a law about `f ≫ g` assumes
 `cod f = dom g`. The definitions are restated by `rfl` and each theorem names
 one broken implementation it rules out. `Audit.lean` covers this file, and
-`test_premonoidal.py` links the model to the Python, not a proof.
+`test_monoidal.py` links the model to the Python, not a proof.
 -/
 
-namespace Statements.Premonoidal
-open _root_.Premonoidal
+namespace DisCoLean.Statements.Monoidal
+open _root_.DisCoLean.Monoidal
 
 /-! ## Definitions: strict premonoidal categories -/
 
@@ -89,7 +91,7 @@ theorem diagram_def (X : List S.Ob) (l : Layer S) (ls : List (Layer S)) :
     (Composable X [] ↔ True) ∧ codFrom X [] = X
     ∧ (Composable X (l :: ls) ↔ l.dom = X ∧ Composable l.cod ls)
     ∧ codFrom X (l :: ls) = codFrom l.cod ls
-    ∧ ∀ f : Diagram S, Composable f.dom f.layers ∧ f.cod = codFrom f.dom f.layers :=
+    ∧ ∀ f : Diagram S, Composable f.dom f.inside ∧ f.cod = codFrom f.dom f.inside :=
   ⟨Iff.rfl, rfl, Iff.rfl, rfl, fun f => ⟨f.composable, rfl⟩⟩
 
 variable [DecidableEq S.Ob]
@@ -97,15 +99,15 @@ variable [DecidableEq S.Ob]
 /-- The identity is empty, composition concatenates, whiskering adds wires
 to every layer, a box is one layer. -/
 theorem operations_def (X : List S.Ob) (f g : Diagram S) (b : S.Box) :
-    (Diagram.id X).dom = X ∧ (Diagram.id X).layers = []
+    (Diagram.id X).dom = X ∧ (Diagram.id X).inside = []
     ∧ (f.cod = g.dom → (f.comp g).dom = f.dom
-      ∧ (f.comp g).layers = f.layers ++ g.layers)
-    ∧ (Diagram.whiskerLeft X f).dom = X ++ f.dom ∧ (Diagram.whiskerLeft X f).layers
-      = f.layers.map (fun l => ⟨X ++ l.left, l.box, l.right⟩)
-    ∧ (f.whiskerRight X).dom = f.dom ++ X ∧ (f.whiskerRight X).layers
-      = f.layers.map (fun l => ⟨l.left, l.box, l.right ++ X⟩)
-    ∧ (Diagram.box b).dom = S.dom b ∧ (Diagram.box b).layers = [⟨[], b, []⟩] :=
-  ⟨rfl, rfl, fun h => ⟨Diagram.dom_comp h, Diagram.layers_comp h⟩,
+      ∧ (f.comp g).inside = f.inside ++ g.inside)
+    ∧ (Diagram.whiskerLeft X f).dom = X ++ f.dom ∧ (Diagram.whiskerLeft X f).inside
+      = f.inside.map (fun l => ⟨X ++ l.left, l.box, l.right⟩)
+    ∧ (f.whiskerRight X).dom = f.dom ++ X ∧ (f.whiskerRight X).inside
+      = f.inside.map (fun l => ⟨l.left, l.box, l.right ++ X⟩)
+    ∧ (Diagram.box b).dom = S.dom b ∧ (Diagram.box b).inside = [⟨[], b, []⟩] :=
+  ⟨rfl, rfl, fun h => ⟨Diagram.dom_comp h, Diagram.inside_comp h⟩,
     rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## Theorems -/
@@ -155,4 +157,109 @@ theorem lift_unique (C : StrictPremonoidal) (F G : Functor (Diagram.premonoidal 
     (ar : ∀ b, F.map (Diagram.box b) = G.map (Diagram.box b)) : F = G :=
   Functor.unique F G ob ar
 
-end Statements.Premonoidal
+end DisCoLean.Statements.Monoidal
+
+/-! ## The terms of `discopy.monoidal`
+
+The model of `discopy.monoidal.TermBase` is its planar linear kappa calculus on
+boxes of one output, for terms with no stack: `Open S Γ b` is `Γ ⊢ e : b`,
+nameless, a variable being where it stands in `Γ`. -/
+
+namespace DisCoLean.Statements.Monoidal.Term
+open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal
+
+variable {S : _root_.DisCoLean.Monoidal.Term.Signature} [DecidableEq S.Ob]
+
+/-! ## Definitions: planar linear terms -/
+
+/-- A variable is an identity, a call evaluates its arguments, the last one
+first, then its box, and `let x = e in body` evaluates `e` where `x` stands,
+between the wires of `Γ₁` and `Γ₂`, then the body. -/
+theorem eval_def (x : S.Ob) (f : S.Box) (args : Args S Γ (S.dom f))
+    (e : Open S Δ a) (body : Open S (Γ₁ ++ [a] ++ Γ₂) b)
+    (e' : Open S Γ a) (rest : Args S Γ' Δ) :
+    (Open.var x).eval = Diagram.id [x]
+    ∧ (Open.call f args).eval = args.eval.comp (Diagram.box (S := S.diagrams) f)
+    ∧ (Open.letIn (Γ₁ := Γ₁) (Γ₂ := Γ₂) e body).eval
+      = (Diagram.whiskerLeft Γ₁ (e.eval.whiskerRight Γ₂)).comp body.eval
+    ∧ (Args.nil : Args S [] []).eval = Diagram.id []
+    ∧ (Args.cons e' rest).eval
+      = (Diagram.whiskerLeft Γ rest.eval).comp (e'.eval.whiskerRight Δ) :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-! ## Theorems -/
+
+/-- A term `Γ ⊢ e : b` evaluates to a diagram from `Γ` to `b`.
+Rules out: a `let` that puts the context of its expression right of the
+context of its body. -/
+theorem boundary (e : Open S Γ b) : e.eval.dom = Γ ∧ e.eval.cod = [b] := e.boundary
+
+/-- `eta`, for a constant: a box applied to a variable for each of its inputs
+evaluates to the box.
+Rules out: arguments evaluated with their contexts in the reverse order. -/
+theorem eta (f : S.Box) :
+    (Open.call f (vars (S := S) (S.dom f))).eval = Diagram.box (S := S.diagrams) f :=
+  eval_call_vars f
+
+/-- `reading`: a diagram with one output reads as a term that evaluates back
+to it, box for box.
+Rules out: a reading that binds the outputs of a box at the wrong offset. -/
+theorem reading (d : Diagram S.diagrams) (h : d.cod = [b]) : (toTerm d h).eval = d :=
+  eval_toTerm d h
+
+end DisCoLean.Statements.Monoidal.Term
+
+/-!
+# What is proved of the categories compiled from `discopy.abc`
+
+`ABC.lean` is generated by `python -m discopy.lean` from the classes of
+`discopy.abc`, and `test/lean.py` checks it is up to date. The theorems here
+are about it: a compiled category is a category of Mathlib, and Diagram(S)
+is the free model of the laws of `monoidal.Diagram`. `Audit.lean` covers this file.
+-/
+
+namespace DisCoLean.Statements.Monoidal.Coherence
+open _root_.DisCoLean.Monoidal DisCoLean
+
+/-- A compiled category with its laws is a category of Mathlib whose
+morphisms from `A` to `B` are those with this boundary.
+Rules out: a compiled `cut` whose typing law does not let `comp` land in
+the hom-set it should. -/
+theorem toMathlib_hom {Ob : Type u} {Hom : Type v} (C : ABC.Category Ob Hom)
+    (laws : C.Laws) (A B : C.Obj) :
+    @Quiver.Hom _ (C.toMathlib laws).toQuiver A B
+      = {f : Hom // C.dom f = A.ob ∧ C.cod f = B.ob} := rfl
+
+/-- A strict premonoidal category has the laws of `ABC.monoidal`, those of
+`abc.MonoidalCategory` but the bifunctoriality `monoidal.Diagram` declares
+broken, the tensor of morphisms being `f ⋉ dom g` then `cod f ⋊ g`.
+Rules out: a tensor of morphisms that is not the identity on identities. -/
+theorem monoidal (C : StrictPremonoidal) :
+    C.toABC.tensor = C.tensorHom ∧ ABC.monoidal C.toABC :=
+  ⟨rfl, C.toABC_monoidal⟩
+
+/-- Diagram(S) has the laws of `ABC.monoidal`, not bifunctoriality: this is
+one half of `free`, the coherence theorem.
+Rules out: a compiled theory that keeps the bifunctoriality the Python
+declares broken, which `DisCoLean.Statements.Monoidal.not_monoidal` refutes. -/
+theorem diagram (S : Signature) [DecidableEq S.Ob] :
+    ABC.monoidal (Diagram.premonoidal S).toABC := Diagram.monoidal S
+
+/-- **Coherence of `discopy.monoidal`**: Diagram(S) is the free model of
+the laws of `abc.MonoidalCategory` that `monoidal.Diagram` does not declare
+broken. A compiled functor to any model, sending each generating object and
+each box where given, exists and is unique.
+Rules out: a compiled theory too weak to pin down the tensor of diagrams,
+e.g. one without the whiskering laws, whose free model is bigger. -/
+theorem free {S : Signature} [DecidableEq S.Ob] {Ob : Type u} {Hom : Type v}
+    {M : ABC.MonoidalCategory Ob Hom} (laws : ABC.monoidal M)
+    (ob : S.Ob → Ob) (ar : S.Box → Hom)
+    (hdom : ∀ b, M.dom (ar b) = Lift.obs (ABC.MonoidalCategory.ofABC laws) ob (S.dom b))
+    (hcod : ∀ b, M.cod (ar b) = Lift.obs (ABC.MonoidalCategory.ofABC laws) ob (S.cod b)) :
+    ∃ F : ABC.MonoidalCategory.Functor (Diagram.premonoidal S).toABC M,
+      (∀ x, F.ob [x] = ob x) ∧ (∀ b, F.map (Diagram.box b) = ar b) ∧
+      ∀ G : ABC.MonoidalCategory.Functor (Diagram.premonoidal S).toABC M,
+        (∀ x, G.ob [x] = ob x) → (∀ b, G.map (Diagram.box b) = ar b) → G = F :=
+  Diagram.free laws ob ar hdom hcod
+
+end DisCoLean.Statements.Monoidal.Coherence

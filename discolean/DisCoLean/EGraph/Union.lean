@@ -7,7 +7,7 @@ import DisCoLean.EGraph.Link
 and brings down what `rebuild` has left to do.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 theorem sum_range_set (f : Nat → Nat) (v : Nat) :
     ∀ (n a : Nat), a < n →
@@ -340,4 +340,4 @@ theorem unions_spec :
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph
