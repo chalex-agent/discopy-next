@@ -66,6 +66,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Premonoidal/Basic.lean`](DisCoLean/Premonoidal/Basic.lean) | categories and strict premonoidal categories |
 | [`DisCoLean/Premonoidal/Diagram.lean`](DisCoLean/Premonoidal/Diagram.lean) | Diagram(S), the proof that it is strict premonoidal and not monoidal |
 | [`DisCoLean/Premonoidal/Functor.lean`](DisCoLean/Premonoidal/Functor.lean) | strict premonoidal functors, the functor out of Diagram(S) and its uniqueness |
+| [`DisCoLean/Monoidal/Interchange.lean`](DisCoLean/Monoidal/Interchange.lean) | interchangers, the diagrams one away (`Diagram.interchanges`), equality up to interchange, a congruence in which the interchange law holds |
 | [`DisCoLean/Premonoidal/Oracle.lean`](DisCoLean/Premonoidal/Oracle.lean) | diagrams read and written as `Diagram.encode` does, for the oracle |
 | [`test_premonoidal.py`](test_premonoidal.py) | the differential test of diagrams against `monoidal.Diagram` |
 | [`DisCoLean/Terms/Cat.lean`](DisCoLean/Terms/Cat.lean) | the terms of `cat`, nameless, and the five laws of `cat.TermBase` |
