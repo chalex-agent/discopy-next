@@ -253,7 +253,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         >>> assert Diagram.copy(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
         """
         if cls.cofunction_factory.ar is cls:
-            return cls.from_cofunction(finset.Cofunction.copy(len(x), n), x)
+            return cls.from_cofunction(
+                finset.Function.merge(len(x), n), x)
         from discopy import frobenius
         return frobenius.Diagram.spiders.__func__(
             cls, 1, n, x)  # ty: ignore[invalid-argument-type]
@@ -497,9 +498,9 @@ class Cofunction(Box):
 
     Parameters:
         dom : The domain, i.e. the wires to copy, discard and permute.
-        cofunc : The input each output reads, as a list or a
+        cofunc : The input each output reads, as a list or the
                  :class:`finset.Cofunction
-                 <discopy.python.finset.Cofunction>`.
+                 <discopy.python.finset.Cofunction>` it reads backwards.
 
     Examples
     --------
@@ -530,7 +531,7 @@ class Cofunction(Box):
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):
         if dom is None or cls is not cls.ar.cofunction_factory:
             return super().__new__(cls)
-        cofunc = list(cofunc)  # ty: ignore[invalid-argument-type]
+        cofunc = list(getattr(cofunc, "inside", cofunc))
         if sorted(cofunc) == list(range(len(dom))):
             return cls.ar.permutation_factory(dom, cofunc)
         if len(dom) == 1 and not any(cofunc):
@@ -538,10 +539,12 @@ class Cofunction(Box):
         return super().__new__(cls)
 
     def __init__(self, dom: monoidal.Ty, cofunc):
-        self.cofunc = finset.Cofunction(
-            list(cofunc), finset.Nat(len(dom)), finset.Nat(len(cofunc)))
-        cod = dom[:0].tensor(*(dom[i] for i in self.cofunc))
-        Box.__init__(self, f"Cofunction({list(self.cofunc)})", dom, cod)
+        cofunc = list(getattr(cofunc, "inside", cofunc))
+        self.cofunc = finset.Cofunction(finset.Function(
+            cofunc, finset.Nat(len(cofunc)), finset.Nat(len(dom))))
+        cod = dom[:0].tensor(*(dom[i] for i in self.cofunc.inside))
+        Box.__init__(
+            self, f"Cofunction({list(self.cofunc.inside)})", dom, cod)
 
     def __getnewargs__(self):
         """
@@ -551,12 +554,12 @@ class Cofunction(Box):
         >>> f = Cofunction(x @ y, [1, 0, 0])
         >>> assert Cofunction(*f.__getnewargs__()) == f
         """
-        return self.dom, list(self.cofunc)
+        return self.dom, list(self.cofunc.inside)
 
     @property
     def is_identity(self) -> bool:
         """ Whether the underlying cofunction is the identity. """
-        return list(self.cofunc) == list(range(len(self.dom)))
+        return list(self.cofunc.inside) == list(range(len(self.dom)))
 
     @property
     def size(self) -> int:
@@ -569,18 +572,18 @@ class Cofunction(Box):
         >>> assert Cofunction(x @ y, [0, 0]).size == 2
         >>> assert Cofunction(x @ y, [1, 0, 0]).size == 1
         """
-        counts, _ = self.cofunc.factorise()
+        counts, _ = self.cofunc.inside.factorise()
         return sum(n != 1 for n in counts)
 
     def setoid(self):
         if self.is_identity:
             return (), self.dom, self.cod
-        return factory_key(type(self)), self.dom, tuple(self.cofunc)
+        return factory_key(type(self)), self.dom, tuple(self.cofunc.inside)
 
     def to_drawing(self):
         """ Draw the copies of each input, then the permutation. """
         from discopy.drawing import Drawing
-        counts, perm = self.cofunc.factorise()
+        counts, perm = self.cofunc.inside.factorise()
         copies = Drawing.id().tensor(*(
             self.copy_factory(self.dom[j:j + 1], n).to_drawing() if n != 1
             else Drawing.id(self.dom[j:j + 1].to_drawing())
@@ -599,7 +602,7 @@ class Cofunction(Box):
         ...     == Cofunction(x @ y, [1, 0, 0])
         """
         return dict(factory=factory_name(type(self)),
-                    dom=self.dom.to_tree(), cofunc=list(self.cofunc))
+                    dom=self.dom.to_tree(), cofunc=list(self.cofunc.inside))
 
     @classmethod
     def from_tree(cls, tree: dict) -> Cofunction:
@@ -619,7 +622,7 @@ closed.markov.Diagram is not a dagger category.
         if not issubclass(self.ar, ComarkovCategory):
             raise AxiomError(messages.NOT_A_DAGGER.format(
                 self, factory_name(self.ar)))
-        return self.ar.function_factory(self.dom, list(self.cofunc))
+        return self.ar.function_factory(self.dom, list(self.cofunc.inside))
 
     def fuse(self, other: Cofunction) -> Diagram:
         """
@@ -633,7 +636,8 @@ closed.markov.Diagram is not a dagger category.
         >>> assert Copy(x).fuse(Discard(x) @ x) == Id(x)
         """
         assert_iscomposable(self, other)
-        return self.ar.from_cofunction(self.cofunc >> other.cofunc, self.dom)
+        return self.ar.from_cofunction(
+            (self.cofunc >> other.cofunc).inside, self.dom)
 
     def tensor(self, *others):
         """
@@ -660,7 +664,7 @@ closed.markov.Diagram is not a dagger category.
                            else finset.Cofunction.id(len(typ)))
             dom = dom @ typ
         result = self if len(cofuncs) == 1 else self.ar.from_cofunction(
-            cofuncs[0].tensor(*cofuncs[1:]), dom)
+            cofuncs[0].tensor(*cofuncs[1:]).inside, dom)
         rest = others[plumbing:]
         return result if not rest else result.ar.tensor(result, *rest)
 
@@ -668,13 +672,14 @@ closed.markov.Diagram is not a dagger category.
         if not isinstance(other, monoidal.Ty):
             return super().__rmatmul__(other)
         cofunc = finset.Cofunction.id(len(other)).tensor(self.cofunc)
-        return self.cofunction_factory(other @ self.dom, cofunc)
+        return self.cofunction_factory(other @ self.dom, cofunc.inside)
 
     def __repr__(self):
-        return f"{factory_name(type(self))}({self.dom!r}, {list(self.cofunc)})"
+        return f"{factory_name(type(self))}"\
+            f"({self.dom!r}, {list(self.cofunc.inside)})"
 
     def __str__(self):
-        return f"Cofunction({self.dom}, {list(self.cofunc)})"
+        return f"Cofunction({self.dom}, {list(self.cofunc.inside)})"
 
 
 Layer.plumbing = (monoidal.Ty, Cofunction)
@@ -696,8 +701,9 @@ class Permutation(symmetric.Permutation, Box):
     >>> assert isinstance(Swap(x, y), Cofunction)
     >>> assert Swap(x, y) @ Copy(x) == Cofunction(x @ y @ x, [1, 0, 2, 2])
     """
-    cofunc = property(lambda self: finset.Cofunction(
-        list(self.perm), finset.Nat(len(self.dom)), finset.Nat(len(self.cod))))
+    cofunc = property(lambda self: finset.Cofunction(finset.Function(
+        list(self.perm),
+        finset.Nat(len(self.cod)), finset.Nat(len(self.dom)))))
     fuse, tensor = Cofunction.fuse, Cofunction.tensor
 
 
@@ -722,10 +728,11 @@ class Copy(Cofunction):
     Parameters:
         x : The type to copy.
         n : The number of copies, or the cofunction ``[0] * n`` when a
-            :class:`Cofunction` constructs it.
+            :class:`Cofunction` constructs or rebuilds it.
     """
     def __init__(self, x: monoidal.Ty, n: int = 2):
         assert_isatomic(x, monoidal.Ty)
+        n = getattr(n, "inside", n)
         n = len(n) if isinstance(n, Sized) else index(n)
         if n < 0:
             raise ValueError(f"A copy count is non-negative, got n={n}.")
@@ -735,6 +742,7 @@ class Copy(Cofunction):
                      draw_as_spider=True, color="black", drawing_name="")
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):
+        n = getattr(n, "inside", n)
         n = len(n) if isinstance(n, Sized) else index(n)
         return super().__new__(cls) if n else\
             cls.discard_factory.__new__(cls.discard_factory, x)
@@ -880,13 +888,13 @@ class Functor(symmetric.Functor):
                 and not isinstance(other, symmetric.Permutation):
             sizes = [finset.Nat(len(self(x))) for x in other.dom]
             return self.cod.ar.from_cofunction(finset.Cofunction.cofunction(
-                other.cofunc, sizes).inside, self(other.dom))
+                other.cofunc.inside, sizes).inside, self(other.dom))
         if isinstance(other, Cofunction) and hasattr(self.cod, "copy")\
                 and not isinstance(other, symmetric.Permutation):
             cofunction = getattr(self.cod, "cofunction", None)\
                 or MarkovCategory.cofunction.__func__.__get__(self.cod)
             return cofunction(  # ty: ignore[invalid-argument-type]
-                other.cofunc, list(map(self, other.dom)))
+                list(other.cofunc.inside), list(map(self, other.dom)))
         result = super().__call__(other)
         if isinstance(other, Box) and other.args\
                 and isinstance(result, Box) and result.args:

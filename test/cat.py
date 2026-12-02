@@ -855,9 +855,6 @@ BROKEN = {
     "rebuild": {
         "{monoidal,symmetric,feedback,feedback.*,linear.*,markov,comarkov,"
         "rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
-        "*.Merge *.Noise": "it keeps neither x nor n",
-        "{comarkov,feedback.comarkov,neural.network}.Function":
-        "it keeps its func in an op",
         "*.Cospan": "it keeps left and right as legs",
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed.markov,feedback.closed.markov}.{Pack,Unpack}":

@@ -524,10 +524,10 @@ class Cospan(Box):
         """
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
-        ins, gather = finset.Cofunction(
-            left, apex, m).factorise()  # ty: ignore[invalid-argument-type]
-        outs, scatter = finset.Cofunction(
-            right, apex, n).factorise()  # ty: ignore[invalid-argument-type]
+        ins, gather = finset.Function(
+            left, m, apex).factorise()  # ty: ignore[invalid-argument-type]
+        outs, scatter = finset.Function(
+            right, n, apex).factorise()  # ty: ignore[invalid-argument-type]
         points = [self.apex[k:k + 1] for k in range(len(self.apex))]
         spiders = []
         for x, m, n in zip(points, ins, outs):

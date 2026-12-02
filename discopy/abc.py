@@ -2350,16 +2350,16 @@ class MarkovCategory[
         function ``xs`` from outputs to inputs read backwards: the copies of
         each object, as many as the outputs that read it, then the
         permutation that puts each copy in its place, see
-        :meth:`~discopy.python.finset.Cofunction.factorise`.
+        :meth:`~discopy.python.finset.Function.factorise`.
 
         Parameters:
             xs : The object of ``doms`` that each output reads.
             doms : The objects to copy, discard and permute.
         """
-        from discopy.python.finset import Cofunction
+        from discopy.python.finset import Function
         doms = list(doms)
-        counts, perm = Cofunction(
-            list(xs), Nat(len(doms)), Nat(len(xs))).factorise()
+        counts, perm = Function(
+            list(xs), Nat(len(xs)), Nat(len(doms))).factorise()
         copies = list(map(cls.copy, doms, counts)) or [cls.id(cls.ob())]
         return copies[0].tensor(*copies[1:]) >> cls.permutation(
             perm, [dom for dom, n in zip(doms, counts) for _ in range(n)])
@@ -2474,10 +2474,10 @@ class ComarkovCategory[
             xs : The object of ``cods`` that each input goes to.
             cods : The objects to merge into.
         """
-        from discopy.python.finset import Cofunction
+        from discopy.python.finset import Function
         cods = list(cods)
-        counts, perm = Cofunction(
-            list(xs), Nat(len(cods)), Nat(len(xs))).factorise()
+        counts, perm = Function(
+            list(xs), Nat(len(xs)), Nat(len(cods))).factorise()
         merges = list(map(cls.merge, cods, counts)) or [cls.id(cls.ob())]
         return cls.permutation(perm.dagger(), [cods[i] for i in xs])\
             >> merges[0].tensor(*merges[1:])
@@ -2953,13 +2953,13 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
             right : The object of ``apexes`` that each output reads.
             apexes : The objects of the apex.
         """
-        from discopy.python.finset import Cofunction
+        from discopy.python.finset import Function
         apexes = list(apexes)
         n = Nat(len(apexes))
-        ins, gather = Cofunction(
-            list(left), n, Nat(len(left))).factorise()
-        outs, scatter = Cofunction(
-            list(right), n, Nat(len(right))).factorise()
+        ins, gather = Function(
+            list(left), Nat(len(left)), n).factorise()
+        outs, scatter = Function(
+            list(right), Nat(len(right)), n).factorise()
         spiders = list(map(cls.spiders, ins, outs, apexes))\
             or [cls.id(cls.ob())]
         return cls.permutation(gather.dagger(), [apexes[k] for k in left])\

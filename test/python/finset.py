@@ -8,20 +8,20 @@ def test_FinSet():
     from discopy.python import finset
 
     p = finset.Permutation.swap(2, 3)
-    assert isinstance(p, finset.Cofunction)
+    assert isinstance(p, finset.Function)
     assert isinstance(p, finset.PROP)
     assert p == (3, 4, 0, 1, 2)
     assert p[-1] == 2
     assert p >> p.dagger() == finset.Permutation.id(5)
     assert p @ finset.Permutation((1, 0)) == (3, 4, 0, 1, 2, 6, 5)
-    assert finset.Cofunction.swap(2, 3).inside == list(p.dagger())
+    assert finset.Function.swap(2, 3).inside == list(p)
     assert finset.Permutation((1, 0, 3, 2)).cycles() == ((0, 1), (2, 3))
     assert finset.Permutation.from_cycles([(0, 1), (2, 3)], 4)\
         == (1, 0, 3, 2)
     assert finset.Permutation((1, 0)).is_fixpoint_free_involution()
     assert finset.Permutation.is_swap([1, 0])
     assert not finset.Permutation.is_swap([0, 1])
-    assert not finset.Cofunction([1, 0], 3, 2).is_swap()
+    assert not finset.Function([1, 0, 0], 3, 2).is_swap()
     assert not finset.Permutation((0,)).is_fixpoint_free_involution()
     assert finset.Permutation.identity(2) == (0, 1)
     assert finset.Permutation((1, 0)).then((1, 0)) == (0, 1)
@@ -52,7 +52,7 @@ def test_FinSet():
         finset.Permutation.from_transpositions([(0, 1), (1, 2)], 4)
     with raises(ValueError):
         finset.Permutation((0,)).cycle(1)
-    function = finset.Cofunction([1, 0], 2, 2)
+    function = finset.Function([1, 0], 2, 2)
     permutation = finset.Permutation((1, 0))
     assert list(function) == [1, 0]
     assert function.index(0) == permutation.index(0) == 1
@@ -61,13 +61,13 @@ def test_FinSet():
         permutation[2]
     with raises(ValueError):
         permutation.index(2)
-    assert finset.Cofunction({0: 1, 1: 0}, 2, 2) == function
+    assert finset.Function({0: 1, 1: 0}, 2, 2) == function
     with raises(ValueError):
-        finset.Cofunction([0], 1, 2)
-    assert finset.Cofunction.permutation([1, 2, 0], [1, 1, 1]).inside\
-        == [1, 2, 0]
-    assert finset.Cofunction.permutation([0, 1], [1, 1])\
-        == finset.Cofunction.id(2)
+        finset.Function([0], 2, 1)
+    assert finset.Function.permutation([1, 2, 0], [1, 1, 1]).inside\
+        == [2, 0, 1]
+    assert finset.Function.permutation([0, 1], [1, 1])\
+        == finset.Function.id(2)
     assert permutation != [1, 0] and hash(permutation) == hash((1, 0))
     assert permutation.embed([2, 0], 3) == (2, 1, 0)
 
@@ -107,34 +107,34 @@ def test_Permutation_repr():
 
 def test_Function_swap_is_symmetric():
     from itertools import product
-    from discopy.python.finset import Cofunction
+    from discopy.python.finset import Function
     for x, y, z in product(range(4), repeat=3):
-        assert Cofunction.swap(x, y + z) == (
-            Cofunction.swap(x, y) @ Cofunction.id(z)
-            >> Cofunction.id(y) @ Cofunction.swap(x, z))
-        assert Cofunction.swap(x, y) >> Cofunction.swap(y, x)\
-            == Cofunction.id(x + y)
-    f, g = Cofunction([1, 0], 3, 2), Cofunction([0, 0], 1, 2)
+        assert Function.swap(x, y + z) == (
+            Function.swap(x, y) @ Function.id(z)
+            >> Function.id(y) @ Function.swap(x, z))
+        assert Function.swap(x, y) >> Function.swap(y, x)\
+            == Function.id(x + y)
+    f, g = Function([1, 0], 2, 3), Function([0, 0], 2, 1)
     for a, b in [(f, g), (g, f)]:
-        assert a @ b >> Cofunction.swap(a.cod, b.cod)\
-            == Cofunction.swap(a.dom, b.dom) >> b @ a
+        assert a @ b >> Function.swap(a.cod, b.cod)\
+            == Function.swap(a.dom, b.dom) >> b @ a
 
 
 def test_Function_permutation_moves_blocks():
-    from discopy.python.finset import Cofunction, Permutation
-    assert Cofunction.permutation([1, 0], [2, 3]) == Cofunction.swap(2, 3)
-    assert Cofunction.permutation([2, 0, 1], [1, 2, 1])\
-        == Cofunction([3, 0, 1, 2], 4, 4)
-    assert Cofunction.permutation([1, 2, 0], [1, 1, 1])\
-        == Cofunction(list(Permutation([1, 2, 0])), 3, 3)
-    assert Cofunction.permutation([0, 1], [2, 3]) == Cofunction.id(5)
+    from discopy.python.finset import Function, Permutation
+    assert Function.permutation([1, 0], [2, 3]) == Function.swap(2, 3)
+    assert Function.permutation([2, 0, 1], [1, 2, 1])\
+        == Function([1, 2, 3, 0], 4, 4)
+    assert Function.permutation([1, 2, 0], [1, 1, 1])\
+        == Function(list(Permutation([1, 2, 0]).dagger()), 3, 3)
+    assert Function.permutation([0, 1], [2, 3]) == Function.id(5)
 
 
 def test_Function_then_checks_composability():
     from discopy.utils import AxiomError
-    from discopy.python.finset import Cofunction
-    f, g, h = Cofunction([0, 1, 0], 2, 3), Cofunction([4, 0], 5, 2),\
-        Cofunction([1, 0], 2, 2)
+    from discopy.python.finset import Function
+    f, g, h = Function([0, 1], 2, 3), Function([0, 1, 0, 1, 0], 5, 2),\
+        Function([1, 0], 2, 2)
     for left, right in [(f, g), (f, h)]:
         with raises(AxiomError):
             left.then(right)
@@ -145,28 +145,28 @@ def test_Function_then_checks_composability():
 
 def test_Permutation_takes_only_bijections():
     from discopy.utils import AxiomError
-    from discopy.python.finset import Cofunction, Permutation
+    from discopy.python.finset import Function, Permutation
     with raises(AxiomError):
-        Permutation.id(2) >> Cofunction([1, 0], 3, 2)
-    for function in [Cofunction([], 1, 0), Cofunction([0], 2, 1)]:
+        Permutation.id(2) >> Function([1, 0, 0], 3, 2)
+    for function in [Function([], 0, 1), Function([0, 0], 2, 1)]:
         with raises(ValueError):
             Permutation.id(1) @ function
-    assert Permutation.id(2) >> Cofunction([1, 0], 2, 2) == (1, 0)
+    assert Permutation.id(2) >> Function([1, 0], 2, 2) == (1, 0)
     assert Permutation.id(2).then(iter((1, 0))) == (1, 0)
 
 
 def test_Function_says_what_is_wrong():
-    from discopy.python.finset import Cofunction
+    from discopy.python.finset import Function
     with raises(ValueError, match="function of length 2, got 1"):
-        Cofunction([0], 1, 2)
+        Function([0], 2, 2)
     with raises(ValueError, match=r"function to range\(2\), got \[0, 2\]"):
-        Cofunction([0, 2], 2, 2)
+        Function([0, 2], 2, 2)
 
 
 def test_counts_take_index():
     from discopy.abc import Nat
-    from discopy.python.finset import Cospan, Cofunction
-    assert Cofunction.copy(2, Nat(3)) == Cofunction.copy(2, 3)
+    from discopy.python.finset import Cospan, Function
+    assert Function.merge(2, Nat(3)) == Function.merge(2, 3)
     assert Cospan.spiders(Nat(2), Nat(1), 2) == Cospan.spiders(2, 1, 2)
 
 

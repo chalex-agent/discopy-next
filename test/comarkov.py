@@ -1,7 +1,7 @@
 from __future__ import annotations
 from pytest import raises
 
-from discopy import cat, comarkov, frobenius, monoidal, op
+from discopy import cat, comarkov, frobenius, monoidal
 from discopy.python import additive, finset
 from discopy.comarkov import *
 from discopy.matrix import Matrix
@@ -174,7 +174,7 @@ def test_Function():
     assert isinstance(Merge(x), Function)
     assert Diagram.merge(x @ y, 0) == Noise(x) @ Noise(y)
     assert Equation(f, y @ Merge(x) >> Swap(y, x))
-    assert f.func == op.Comarkov(finset.Cofunction([1, 0, 0], 2, 3))
+    assert f.func == finset.Function([1, 0, 0], 3, 2)
     for box in (f, Merge(x), Swap(x, y)):
         assert eval(repr(box), dict(
             comarkov=comarkov, monoidal=monoidal)) == box
