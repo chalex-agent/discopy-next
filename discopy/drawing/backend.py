@@ -1671,15 +1671,14 @@ class Backend(ABC):
                     for crossing in crossings), color)
         for k, strands in enumerate(crossings):
             # A twist is a braid followed by another of the same handedness
-            # (not by its inverse), so the same diagonal stays on top: the
-            # rails swap which ones go under between the two crossings.
-            first_under = (k == 0) != box.is_dagger
-            unders, overs = (range(n // 2), range(n // 2, n))\
-                if first_under else (range(n // 2, n), range(n // 2))
-            for gap, rails in ((0.15, unders), (0, overs)):
-                for i in rails:
-                    self.draw_braid_strand(
-                        *strands[i], gap=gap, adaptive=colors[i // 2] is None)
+            # (not by its inverse), so the same diagonal stays on top. The
+            # band is edge on where its rails meet: the rail in front is
+            # whole and every rail behind it goes under.
+            front = n - 1 if (k == 0) != box.is_dagger else 0
+            for i in sorted(range(n), key=lambda i: i == front):
+                self.draw_braid_strand(
+                    *strands[i], gap=0 if i == front else 0.15,
+                    adaptive=colors[i // 2] is None)
 
     def fill_twist(self, tops, bottoms, color):
         """
