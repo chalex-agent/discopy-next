@@ -9,7 +9,7 @@
 
 - [x] drop the column subtitles
 - [x] move rigid to the duals column
-- [ ] balanced: the twist of two wires as braid, twists, braid
+- [x] balanced: the twist of two wires as braid, twists, braid
 - [ ] draw the wait as a round curl
 - [ ] ribbon and compact: slide through a cup
 - [ ] smaller spiders
