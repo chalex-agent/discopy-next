@@ -27,8 +27,9 @@ it was never meant to be in closed". All of it can be drawn again once
 
 - `Coeval`, `Diagram.coeval_factory` and `to_compact` are removed with no alias (ADR 1). A
   pickle or a tree that names a `Coeval` no longer loads.
-- A closed functor maps only `Eval`. A diagram that holds a curry has a `CMap` only as an
-  opaque `Curry` box, and a lambda term's map keeps its curries closed.
+- A closed functor maps `Eval` and `Curry`, and no coevaluation. A diagram that holds a
+  curry has a `CMap` only as an opaque `Curry` box, and a lambda term's map keeps its curries
+  closed.
 - The consequence of `2026-11-25-feedback-and-linear-are-packages.md` that
   `closed.Diagram.to_compact` is `feedback.closed.Diagram.to_compact` no longer applies.
   Neither method exists any more.
