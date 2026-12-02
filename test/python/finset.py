@@ -213,3 +213,11 @@ def test_otimes_is_the_product_of_pairs():
         assert f.otimes(g) == pairs(f, g)
         assert view.view(f) @ g == view.view(pairs(f, g))
     check()
+
+
+def test_a_view_reads_back_from_its_repr():
+    import discopy
+    from discopy.python.finset import Permutation
+
+    arrow = Permutation.multiplicative().view(Permutation((1, 0)))
+    assert eval(repr(arrow), {"python": discopy.python}) == arrow

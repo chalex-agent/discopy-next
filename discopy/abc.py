@@ -81,6 +81,7 @@ Summary
 
 from __future__ import annotations
 
+import sys
 from abc import ABC, abstractmethod
 from copy import copy
 from collections.abc import Callable, Sequence
@@ -2532,11 +2533,12 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](
     @classmethod
     def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]:
         """
-        The view whose tensor is the product: a subclass of ``cls``, made
-        once, whose :meth:`tensor` is :meth:`otimes`. It is no category of
-        its own in the property matrix, whose laws type the tensor of
-        objects as their ``@``, the sum: the laws of the product are those
-        of ``cls``.
+        The view whose tensor is the product: a subclass of ``cls`` whose
+        :meth:`tensor` is :meth:`otimes`, made once and bound in the module
+        of ``cls``, so that its arrows read back from their ``repr``. It is
+        no category of its own in the property matrix, whose laws type the
+        tensor of objects as their ``@``, the sum: the laws of the product
+        are those of ``cls``.
         """
         if "multiplicative_view" not in vars(cls):
             def tensor(self, *others):
@@ -2549,6 +2551,7 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](
                 "__module__": cls.__module__, "tensor": tensor,
                 "strategy": classmethod(strategy),
                 "__doc__": f"The multiplicative view of {cls.__name__}."})
+            setattr(sys.modules[cls.__module__], view.__name__, view)
             cls.multiplicative_view = view
         return cls.multiplicative_view
 
