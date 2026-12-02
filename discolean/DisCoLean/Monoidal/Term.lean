@@ -1,4 +1,4 @@
-import DisCoLean.Premonoidal.Diagram
+import DisCoLean.Monoidal.Diagram
 
 /-!
 # The terms of `discopy.monoidal`
@@ -26,8 +26,8 @@ its diagram.
 The model mirrors `discopy/monoidal.py` as of `b66485d`.
 -/
 
-namespace Terms.Monoidal
-open Premonoidal
+namespace DisCoLean.Monoidal.Term
+open DisCoLean.Monoidal
 
 /-- A monoidal signature whose boxes have one output each. -/
 structure Signature where
@@ -37,7 +37,7 @@ structure Signature where
   cod : Box → Ob
 
 /-- The signature of the diagrams of the boxes, each of one output. -/
-abbrev Signature.diagrams (S : Signature) : Premonoidal.Signature :=
+abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Signature :=
   ⟨S.Ob, S.Box, S.dom, fun f => [S.cod f]⟩
 
 mutual
@@ -124,7 +124,7 @@ theorem id_comp_id (X : List S.Ob) :
   have h : (Diagram.id (S := S.diagrams) X).cod = (Diagram.id X).dom := rfl
   ext
   · rw [Diagram.dom_comp h]
-  · rw [Diagram.layers_comp h]; rfl
+  · rw [Diagram.inside_comp h]; rfl
 
 /-- Variables side by side are the identity. -/
 theorem eval_vars (X : List S.Ob) : (vars (S := S) X).eval = Diagram.id X := by
@@ -143,7 +143,7 @@ theorem eval_call_vars (f : S.Box) :
       = (Diagram.box (S := S.diagrams) f).dom := rfl
   ext
   · rw [Diagram.dom_comp h]; rfl
-  · rw [Diagram.layers_comp h]; rfl
+  · rw [Diagram.inside_comp h]; rfl
 
 /-- The term of layers starting from `X` and ending on one wire: a `let` of
 the box of each layer, applied to the variables of its inputs. -/
@@ -155,7 +155,7 @@ def read {b : S.Ob} : (X : List S.Ob) → (ls : List (Layer S.diagrams)) →
 
 /-- The term of a diagram with one output, `Diagram.to_term`. -/
 def toTerm {b : S.Ob} (d : Diagram S.diagrams) (h : d.cod = [b]) : Open S d.dom b :=
-  Terms.Monoidal.read d.dom d.layers d.composable h
+  Term.read d.dom d.inside d.composable h
 
 theorem eval_read {b : S.Ob} : ∀ (X : List S.Ob) (ls : List (Layer S.diagrams))
     (hc : Composable X ls) (h : codFrom X ls = [b]),
@@ -174,7 +174,7 @@ theorem eval_read {b : S.Ob} : ∀ (X : List S.Ob) (ls : List (Layer S.diagrams)
     apply Diagram.ext
     · rw [Diagram.dom_comp hd]
       simp [Diagram.whiskerLeft, Diagram.whiskerRight, Diagram.box, Layer.dom]
-    · rw [Diagram.layers_comp hd]
+    · rw [Diagram.inside_comp hd]
       simp [Diagram.whiskerLeft, Diagram.whiskerRight, Diagram.box,
         Layer.whiskerLeft, Layer.whiskerRight]
 
@@ -182,6 +182,6 @@ theorem eval_read {b : S.Ob} : ∀ (X : List S.Ob) (ls : List (Layer S.diagrams)
 term that evaluates back to it, box for box. -/
 theorem eval_toTerm {b : S.Ob} (d : Diagram S.diagrams) (h : d.cod = [b]) :
     (toTerm d h).eval = d :=
-  Terms.Monoidal.eval_read d.dom d.layers d.composable h
+  Term.eval_read d.dom d.inside d.composable h
 
-end Terms.Monoidal
+end DisCoLean.Monoidal.Term

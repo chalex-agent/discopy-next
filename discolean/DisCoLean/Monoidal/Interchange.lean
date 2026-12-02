@@ -1,4 +1,4 @@
-import DisCoLean.Premonoidal.Diagram
+import DisCoLean.Monoidal.Diagram
 import Mathlib.Logic.Relation
 
 /-!
@@ -22,7 +22,7 @@ steps, the relation is an equivalence and a congruence for composition and
 whiskering, and the interchange law holds up to it for any two diagrams.
 -/
 
-namespace Premonoidal
+namespace DisCoLean.Monoidal
 
 variable {S : Signature}
 
@@ -381,7 +381,7 @@ namespace Diagram
 /-- Two diagrams are equal up to interchange: they have the same domain and
 interchangeable layers. -/
 def Interchangeable (f g : Diagram S) : Prop :=
-  f.dom = g.dom ∧ Premonoidal.Interchangeable f.layers g.layers
+  f.dom = g.dom ∧ Monoidal.Interchangeable f.inside g.inside
 
 namespace Interchangeable
 
@@ -414,7 +414,7 @@ theorem comp {f f' g g' : Diagram S} (hf : Interchangeable f f')
     Interchangeable (Diagram.comp f g) (Diagram.comp f' g') := by
   have h' : f'.cod = g'.dom := hf.cod_eq.symm.trans (h.trans hg.1)
   refine ⟨by rw [dom_comp h, dom_comp h', hf.1], ?_⟩
-  rw [layers_comp h, layers_comp h']
+  rw [inside_comp h, inside_comp h']
   exact hf.2.append hg.2
 
 end Interchangeable
@@ -430,25 +430,25 @@ theorem interchange [DecidableEq S.Ob] (f g : Diagram S) :
     rw [cod_whiskerLeft]; rfl
   show Interchangeable (comp (whiskerRight f g.dom) (whiskerLeft f.cod g)) _
   refine ⟨by rw [dom_comp left, dom_comp right]; rfl, ?_⟩
-  rw [layers_comp left, layers_comp right]
-  exact Premonoidal.Interchangeable.slides f.composable g.composable
+  rw [inside_comp left, inside_comp right]
+  exact Monoidal.Interchangeable.slides f.composable g.composable
 
 variable [DecidableEq S.Ob] [DecidableEq S.Box]
 
 /-- Every diagram one interchanger away, as `InterchangeEquation.swaps`
 gives them for every layer. -/
 def interchanges (f : Diagram S) : List (Diagram S) :=
-  (rewrites f.layers).attach.map fun ms =>
+  (rewrites f.inside).attach.map fun ms =>
     ⟨f.dom, ms.1, ((mem_rewrites.1 ms.2).composable_iff f.dom).1 f.composable⟩
 
 theorem mem_interchanges {f g : Diagram S} :
-    g ∈ f.interchanges ↔ f.dom = g.dom ∧ InterchangeStep f.layers g.layers := by
+    g ∈ f.interchanges ↔ f.dom = g.dom ∧ InterchangeStep f.inside g.inside := by
   constructor
   · intro h
     obtain ⟨⟨ms, hms⟩, _, rfl⟩ := List.mem_map.1 h
     exact ⟨rfl, mem_rewrites.1 hms⟩
   · rintro ⟨hdom, hstep⟩
-    refine List.mem_map.2 ⟨⟨g.layers, mem_rewrites.2 hstep⟩, List.mem_attach _ _, ?_⟩
+    refine List.mem_map.2 ⟨⟨g.inside, mem_rewrites.2 hstep⟩, List.mem_attach _ _, ?_⟩
     ext <;> simp [hdom]
 
 /-- Up to interchange is reachable by `interchanges`. -/
@@ -475,4 +475,4 @@ theorem interchangeable_iff {f g : Diagram S} :
 
 end Diagram
 
-end Premonoidal
+end DisCoLean.Monoidal

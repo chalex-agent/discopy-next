@@ -1,4 +1,4 @@
-import DisCoLean.Premonoidal.Diagram
+import DisCoLean.Monoidal.Diagram
 
 /-!
 # Diagram(S) is the free strict premonoidal category
@@ -7,7 +7,7 @@ A strict premonoidal functor out of Diagram(S) is given by where it sends
 the generating objects and the boxes, and by nothing else.
 -/
 
-namespace Premonoidal
+namespace DisCoLean.Monoidal
 
 universe u v u' v'
 
@@ -52,7 +52,7 @@ def eval : List S.Ob → List (Layer S) → C.Hom
   | _, l :: ls => C.comp (layer C ob ar l) (eval l.cod ls)
 
 /-- A diagram goes to the composite of the images of its layers. -/
-def map (f : Diagram S) : C.Hom := eval C ob ar f.dom f.layers
+def map (f : Diagram S) : C.Hom := eval C ob ar f.dom f.inside
 
 theorem obs_append (X Y : List S.Ob) :
     obs C ob (X ++ Y) = C.tensor (obs C ob X) (obs C ob Y) := by
@@ -159,12 +159,12 @@ def functor : Functor (Diagram.premonoidal S) C where
   cod_map f := (dom_eval C ob ar hdom hcod f.composable).2
   map_id _ := rfl
   map_comp f g h := by
-    have h' : codFrom f.dom f.layers = g.dom := h
-    have append := eval_append C ob ar hdom hcod f.composable (ms := g.layers)
+    have h' : codFrom f.dom f.inside = g.dom := h
+    have append := eval_append C ob ar hdom hcod f.composable (ms := g.inside)
       (by rw [h']; exact g.composable)
     rw [h'] at append
-    show eval C ob ar (f.comp g).dom (f.comp g).layers = _
-    rw [Diagram.dom_comp h, Diagram.layers_comp h]
+    show eval C ob ar (f.comp g).dom (f.comp g).inside = _
+    rw [Diagram.dom_comp h, Diagram.inside_comp h]
     exact append
   ob_unit := rfl
   ob_tensor := obs_append C ob
@@ -196,7 +196,7 @@ theorem cons_eq (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
   ext
   · rw [dom_comp composable]
     simp [whiskerLeft, whiskerRight, box, ← h.1, Layer.dom]
-  · rw [layers_comp composable]
+  · rw [inside_comp composable]
     simp [whiskerLeft, whiskerRight, box, Layer.whiskerLeft, Layer.whiskerRight]
 
 end Diagram
@@ -238,4 +238,4 @@ theorem Functor.unique {S : Signature} [DecidableEq S.Ob]
       show F.ob l.left = G.ob l.left from obs l.left,
       show F.ob l.right = G.ob l.right from obs l.right, ih l.cod h.2]
 
-end Premonoidal
+end DisCoLean.Monoidal

@@ -1,6 +1,6 @@
 import Lean.Data.Json
 import DisCoLean.EGraph
-import DisCoLean.Premonoidal.Oracle
+import DisCoLean.Monoidal.Oracle
 
 /-!
 The model as an executable: one JSON case per line on the standard input and
@@ -16,7 +16,7 @@ gave, from the partition of the classes as `EGraph.__init__` takes it. A case ma
 `"run": ["build"]`: the fold searches the nodes at each step.
 -/
 
-open Lean EGraph
+open Lean DisCoLean.EGraph
 
 def entry (α : Type) [FromJson α] (array : Array Json) (i : Nat) : Except String α :=
   fromJson? (array[i]?.getD Json.null)
@@ -66,7 +66,7 @@ def build (g : Graph) (operations : List Operation) : Json :=
 def answer (line : String) : Except String Json := do
   let case ← Json.parse line
   if let .ok op := case.getObjValAs? String "op" then
-    return ← Premonoidal.answer op case
+    return ← DisCoLean.Monoidal.answer op case
   if let .ok pairs := case.getObjValAs? (List (Nat × Nat)) "pairs" then
     let spiders ← case.getObjValAs? Nat "spiders"
     return Json.mkObj [("partition", toJson (partition spiders pairs))]

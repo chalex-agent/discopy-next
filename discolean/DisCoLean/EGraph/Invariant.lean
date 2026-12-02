@@ -8,7 +8,7 @@ each spider: the tables say of the roots what the e-graph it freezes into
 says of the classes.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 namespace Builder
 
@@ -179,4 +179,4 @@ theorem Pointwise.refl' {r : Nat → Nat → Prop} (refl : ∀ i, r i i) (xs : L
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph
