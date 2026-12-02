@@ -372,7 +372,12 @@ class Unpack(Timed, closed.markov.Unpack):
 
 
 class Cofunction(closed.markov.Cofunction, markov.Cofunction, Box):
-    """ A cofunction in a closed feedback diagram. """
+    """
+    A cofunction in a closed feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
 class Permutation(

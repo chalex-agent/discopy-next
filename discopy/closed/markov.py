@@ -491,7 +491,12 @@ class Unpack(Box):
 
 
 class Cofunction(markov.Cofunction, Box):
-    "A Markov cofunction in a closed diagram, which copies or discards."
+    """
+    A Markov cofunction in a closed diagram, which copies or discards.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
     is_linear = False
 

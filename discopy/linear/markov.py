@@ -151,6 +151,9 @@ class Box(markov.Box, swaps.Box, Diagram):
 class Cofunction(markov.Cofunction, Box):
     """
     A cofunction in a Markov linear diagram, see :class:`markov.Cofunction`.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
     """
 
 

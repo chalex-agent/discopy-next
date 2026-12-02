@@ -2355,6 +2355,15 @@ class MarkovCategory[
         Parameters:
             xs : The object of ``doms`` that each output reads.
             doms : The objects to copy, discard and permute.
+
+        Example
+        -------
+        Over integer matrices, output ``i`` reads input ``xs[i]``:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].cofunction([1, 0, 0], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[0, 1, 1], [1, 0, 0]]
         """
         from discopy.python.finset import Function
         doms = list(doms)
@@ -2370,6 +2379,10 @@ class MarkovCategory[
         The cofunction on the atomic objects of ``dom`` by
         :meth:`cofunction`; a free category overrides it with a native box,
         see :meth:`~discopy.markov.Diagram.from_cofunction`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_cofunction([1, 0, 0], Nat(2))\\
+        ...     == Matrix[int].cofunction([1, 0, 0], [Nat(1), Nat(1)])
         """
         return cls.cofunction(
             cofunc, [dom[i:i + 1] for i in range(len(dom))])
@@ -2473,6 +2486,18 @@ class ComarkovCategory[
         Parameters:
             xs : The object of ``cods`` that each input goes to.
             cods : The objects to merge into.
+
+        Example
+        -------
+        Over integer matrices, input ``i`` goes to output ``xs[i]``, the
+        dagger of the cofunction of the same list:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].function([1, 0, 0], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[0, 1], [1, 0], [1, 0]]
+        >>> assert f == Matrix[int].cofunction(
+        ...     [1, 0, 0], [Nat(1), Nat(1)]).dagger()
         """
         from discopy.python.finset import Function
         cods = list(cods)
@@ -2488,6 +2513,10 @@ class ComarkovCategory[
         The function on the atomic objects of ``cod`` by :meth:`function`;
         a free category overrides it with a native box, see
         :meth:`~discopy.comarkov.Diagram.from_function`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_function([1, 0, 0], Nat(2))\\
+        ...     == Matrix[int].function([1, 0, 0], [Nat(1), Nat(1)])
         """
         return cls.function(func, [cod[i:i + 1] for i in range(len(cod))])
 

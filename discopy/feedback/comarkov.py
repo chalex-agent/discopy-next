@@ -110,7 +110,12 @@ class Box(comarkov.Box, symmetric.Box, Diagram):
 
 
 class Function(comarkov.Function, Box):
-    """ A function in a comarkov feedback diagram. """
+    """
+    A function in a comarkov feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Function(x, [0, 0]) == Diagram.merge(x)
+    """
 
 
 Layer.plumbing = (monoidal.Ty, Function)

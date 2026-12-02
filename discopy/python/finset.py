@@ -194,6 +194,13 @@ class Function(ComarkovCategory[Nat, "Function"], Sequence):
 
     @staticmethod
     def merge(x: int | Nat, n=2) -> Function:
+        """
+        The merge of ``n`` copies of ``x``, i.e. the function that sends
+        each of them onto ``x``.
+
+        >>> assert Function.merge(2) == Function([0, 1, 0, 1], 4, 2)
+        >>> assert Function.merge(1, 0) == Function([], 0, 1)
+        """
         k, n = int(x), index(n)
         return Function([i % k for i in range(n * k)], Nat(n * k), Nat(k))
 

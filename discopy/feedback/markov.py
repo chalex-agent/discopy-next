@@ -132,7 +132,12 @@ class Box(markov.Box, symmetric.Box, Diagram):
 
 
 class Cofunction(markov.Cofunction, Box):
-    """ A cofunction in a Markov feedback diagram. """
+    """
+    A cofunction in a Markov feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
 Layer.plumbing = (monoidal.Ty, Cofunction)

@@ -175,7 +175,12 @@ class Box(markov.Box, symmetric.Box, Diagram):
 
 
 class Cofunction(markov.Cofunction, Box):
-    """ A cofunction in a Markov dataflow diagram. """
+    """
+    A cofunction in a Markov dataflow diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
 class Permutation(markov.Permutation, symmetric.Permutation, Box):
