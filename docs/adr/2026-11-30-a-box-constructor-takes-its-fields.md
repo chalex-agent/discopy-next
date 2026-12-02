@@ -42,10 +42,10 @@ the second on 2026-11-30, the ADR first and no flag-day rewrite.
   it is touched, and its bugs of this family are fixed by moving it to the rule, not by a
   setter of its own.
 - A class that moves changes its public constructor unless the old one stays as a classmethod
-  or function under the old name. A pickle names the class it was saved from and
-  `__setstate__` only restores attributes, so a class that moves keeps a class under its old
-  name for its pickles, or defines how they migrate, for one release; a tree goes through
-  `from_tree`, which reads the old fields the same way.
+  or function under the old name. A tree names its factory and a pickle its class, and
+  `from_tree` and `__setstate__` run only once that name resolves, so a class that moves keeps
+  a class under its old name, or registers how its old trees and pickles migrate, for one
+  release.
 - `repr` follows the constructor, so `eval(repr(box)) == box` reads the fields, e.g.
   `Z(1, 2)` stays the `repr` only while `Z` is the function that builds it.
 - A frozen dataclass forbids `setattr`; a derived attribute is either a field or recomputed,
