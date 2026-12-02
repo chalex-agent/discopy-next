@@ -131,6 +131,10 @@ def delegate(free: type, name: str):
     Parameters:
         free : The free category.
         name : The name of the attribute.
+
+    >>> from discopy.rigid import Diagram
+    >>> assert isinstance(delegate(Diagram, "cups"), classmethod)
+    >>> assert callable(delegate(Diagram, "transpose"))
     """
     attribute = inspect.getattr_static(free, name)
     if isinstance(attribute, classmethod | staticmethod):
@@ -513,6 +517,13 @@ def component(terms: type, term) -> Bracketed:
     Parameters:
         terms : The term category the law was evaluated in.
         term : The side of the law.
+
+    >>> from discopy.rigid import Ty, Box, Diagram
+    >>> x, y = Ty('x'), Ty('y')
+    >>> terms = Bracketed[Diagram]
+    >>> assert component(terms, x).value == Diagram.id(x)
+    >>> pair = component(terms, (x, terms(Box('f', x, y))))
+    >>> assert (pair.dom, pair.cod) == (x @ x, x @ y)
     """
     if isinstance(term, tuple):
         return terms.id().tensor(*(component(terms, x) for x in term))

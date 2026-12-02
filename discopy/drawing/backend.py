@@ -1112,7 +1112,13 @@ class Backend(ABC):
     def is_bracket(node):
         """ Whether a node belongs to the dotted frame of a bracket, i.e. it
         is the opening or closing of one or a port of its sides, which carry
-        the ``draw_as_bracket`` flag set by :meth:`Drawing.bracket`. """
+        the ``draw_as_bracket`` flag set by :meth:`Drawing.bracket`.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> drawing = Box('f', Ty('x'), Ty('x')).to_drawing()
+        >>> assert not any(map(Backend.is_bracket, drawing.nodes))
+        >>> assert any(map(Backend.is_bracket, drawing.bracket().nodes))
+        """
         box = getattr(node, "box", None)
         typ = getattr(node, "x", None)
         return getattr(box, "draw_as_bracket", False) or typ is not None\
@@ -1123,7 +1129,14 @@ class Backend(ABC):
         """ Whether the wire from a source to a target gets a label, at its
         source: a wire that crosses the frame of a bracket is labelled
         outside it only, above it when it comes in and below it when it
-        goes out. """
+        goes out.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> drawing = Box('f', Ty('x'), Ty('x')).to_drawing()
+        >>> labelled = lambda d: sum(
+        ...     Backend.is_labelled(d, *edge) for edge in d.edges)
+        >>> assert labelled(drawing) == 2 and labelled(drawing.bracket()) == 4
+        """
         def bracket(node, side):
             box = graph.boxes[node.j] if node.kind != "dom" else None
             return getattr(box, "draw_as_bracket", False)\

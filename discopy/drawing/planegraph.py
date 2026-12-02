@@ -2118,6 +2118,13 @@ which to_drawing recomputes.
         The drawing as the operand of an operation: in a :meth:`bracket` when
         it is the drawing of a compound term, see :attr:`bracketing`, as it
         is otherwise.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box('f', Ty('x'), Ty('x'))
+        >>> drawing = (f >> f).to_drawing()
+        >>> assert drawing.operand() is drawing
+        >>> drawing.bracketing = True
+        >>> assert len(drawing.operand().boxes) > len(drawing.boxes)
         """
         return self.bracket() if self.bracketing else self
 
