@@ -193,6 +193,144 @@ class Layer[category](cat.Box, TestableGeneric):
         """ The layer in the same context, with each step reversed. """
         return type(self)(self.fill(lambda step: step.dagger().hole))
 
+    def locate(self, i: int, n: int = 1) -> int:
+        """
+        The index in the context of the layers ``i`` to ``i + n`` of the
+        codomain, when they are in no hole and every layer of the context
+        has one box.
+
+        Parameters:
+            i : The index of the first layer of the codomain.
+            n : The number of layers.
+
+        Raises:
+            AxiomError : When one of the layers is in a hole, or a layer of
+                the context has more than one box.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> step = Interchange(f, g).whisker(above=f @ x, below=f @ x)
+        >>> layer, = step.inside
+        >>> print(layer)
+        f @ x >> Interchange(f, g) >> f @ x
+        >>> layer.locate(3)
+        2
+        >>> layer.locate(1)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layer 1 of ... is in a hole.
+        """
+        index, at = {}, 0
+        for k, layer in enumerate(self.context.inside):
+            if len(layer.boxes) != 1:
+                raise AxiomError(messages.IN_A_HOLE.format(i, self))
+            if isinstance(layer.boxes[0].data, Step):
+                at += len(layer.boxes[0].data.cod)
+            else:
+                index[at] = k
+                at += 1
+        if i not in index or any(
+                index.get(i + t) != index[i] + t for t in range(n)):
+            raise AxiomError(messages.IN_A_HOLE.format(i, self))
+        return index[i]
+
+    def position(self, other: Layer) -> tuple[int, int, Step]:
+        """
+        The index ``k`` of the hole of ``other``, a layer after this one
+        with one step, the index ``q`` in this context of the layers that
+        step rewrites, see :meth:`locate`, and the step.
+
+        Parameters:
+            other : The layer after, with one step.
+
+        Raises:
+            AxiomError : When ``other`` does not have one step, or its step
+                rewrites a layer that this one rewrites.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
+        >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
+        >>> k, q, step = first.inside[0].position(then.inside[0])
+        >>> print(k, q, step)
+        2 1 Interchange(f, g, left=True)
+        """
+        holes = [k for k, layer in enumerate(other.context.inside)
+                 if any(isinstance(box.data, Step) for box in layer.boxes)]
+        if len(holes) != 1 or len(other.steps) != 1:
+            raise AxiomError(messages.NOT_ONE_STEP.format(other))
+        (k, ), (step, ) = holes, other.steps
+        return k, self.locate(k, len(step.dom)), step
+
+    def commute(self, other: Layer) -> tuple[Layer, Layer]:
+        """
+        The layers ``other`` then ``self`` that rewrite as ``self`` then
+        ``other``, when ``other`` has one step and does nothing to the
+        layers ``self`` rewrites: an instance of the interchange law, which
+        the equality of rewrites does not quotient by, see :class:`Rewrite`.
+
+        Parameters:
+            other : The layer after, with one step.
+
+        Raises:
+            AxiomError : As :meth:`position`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
+        >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
+        >>> before, after = first.inside[0].commute(then.inside[0])
+        >>> print(before)
+        x @ f >> g @ x >> Interchange(f, g, left=True)
+        >>> print(after)
+        Interchange(f, g) >> x @ g >> f @ x
+        >>> assert (before.dom, after.cod) == (first.dom, then.cod)
+        """
+        k, q, step = self.position(other)
+        r = q + sum(len(box.data.dom) - 1 for box in self.context[:q].boxes
+                    if isinstance(box.data, Step))
+        before = type(self)(self.dom[:r] >> other.context[k:k + 1]
+                            >> self.dom[r + len(step.dom):])
+        after = type(self)(self.context[:q] >> other.cod[k:k + len(step.cod)]
+                           >> self.context[q + len(step.dom):])
+        return before, after
+
+    def merge(self, other: Layer) -> Layer:
+        """
+        The layer doing the steps of ``self`` and the step of ``other`` at
+        once, when ``other`` does nothing to the layers ``self`` rewrites.
+
+        Parameters:
+            other : The layer after, with one step.
+
+        Raises:
+            AxiomError : As :meth:`position`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
+        >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
+        >>> both = first.inside[0].merge(then.inside[0])
+        >>> print(both)
+        Interchange(f, g) >> Interchange(f, g, left=True)
+        >>> assert (both.dom, both.cod) == (first.dom, then.cod)
+        """
+        k, q, step = self.position(other)
+        return type(self)(self.context[:q] >> other.context[k:k + 1]
+                          >> self.context[q + len(step.dom):])
+
     def __eq__(self, other):
         return isinstance(other, Layer) and self.context == other.context
 
@@ -320,6 +458,49 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             self.dom @ other.dom, self.cod @ other.cod)
 
     __matmul__ = tensor
+
+    def foliation(self) -> Rewrite:
+        """
+        The rewrite with each step done as early as it can, at once with the
+        steps of an earlier layer: a step goes up past each layer that does
+        nothing to the layers it rewrites, see :meth:`Layer.commute`, and
+        into the earliest of them, see :meth:`Layer.merge`. It is equal to
+        the rewrite up to the interchange law, has the same steps, and its
+        animation is shorter, see :meth:`to_gif`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> source = (f @ x @ x @ x >> x @ g @ x @ x
+        ...     >> x @ x @ f @ x >> x @ x @ x @ g)
+        >>> target = (x @ g @ x @ x >> f @ x @ x @ x
+        ...     >> x @ x @ x @ g >> x @ x @ f @ x)
+        >>> rewrite = source.interchanges_to(target)
+        >>> print(len(rewrite.inside), len(rewrite.foliation().inside))
+        2 1
+        >>> layer, = rewrite.foliation().inside
+        >>> for step in layer.steps: print(step)
+        Interchange(f, g, left=True)
+        Interchange(f, g, left=True)
+        """
+        layers = []
+        for layer in self.inside:
+            earliest, current, afters = None, layer, {}
+            for j in reversed(range(len(layers))):
+                try:
+                    merged = layers[j].merge(current)
+                    current, afters[j] = layers[j].commute(current)
+                except AxiomError:
+                    break
+                earliest = j, merged
+            if earliest is None:
+                layers.append(layer)
+                continue
+            j, layers[j] = earliest
+            layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
+        return self.ar(tuple(layers), self.dom, self.cod)
 
     def frames(self, tween: int = 1) -> list[Drawing]:
         """
