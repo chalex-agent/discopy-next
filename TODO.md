@@ -10,7 +10,7 @@
 >
 > One pull request per level.
 
-- [ ] plumbing generic in `monoidal.Layer` and `monoidal.Diagram`, `symmetric` setting `Layer.plumbing` alone
+- [x] plumbing generic in `monoidal.Layer` and `monoidal.Diagram`, `symmetric` setting `Layer.plumbing` alone
 - [ ] `braided.BraidWord`: Garside left normal form, `Braid` its subclass, `Layer.plumbing`
 - [ ] a `BraidWord` per braided level: `balanced`, `feedback.balanced`, `feedback.closed.balanced`, `ribbon`
 - [ ] `braided.Functor` maps a `BraidWord` by one call into a free braided codomain
