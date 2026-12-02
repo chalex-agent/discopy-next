@@ -37,72 +37,12 @@ Monoidal streams form a feedback category as follows:
 .. image:: /_static/stream/feedback-to-stream.svg
     :align: center
 
-Fibonacci
----------
+Dataflow
+--------
 
-We can define the Fibonacci sequence as a Markov diagram, which is a feedback
-diagram, interpreted in the category of streams of python types and functions.
-
->>> from discopy import *
->>> from discopy.markov import *
-
->>> X = Ty('X')
->>> fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
->>> zero, one = Box('zero', Ty(), X.head), Box('one', Ty(), X.head)
->>> copy, plus = Copy(X), Box('plus', X @ X, X)
-
->>> @Diagram.feedback
-... @Diagram.from_callable(X.d, X @ X)
-... def fib(x):
-...     y = fby(zero(), plus.d(fby.d(one.d(), wait.d(x)), x))
-...     return (y, y)
-
->>> fib_ = (copy.d >> one.d @ wait.d @ X.d
-...                >> fby.d @ X.d
-...                >> plus.d
-...                >> zero @ X.d
-...                >> fby >> copy).feedback()
->>> assert Equation(fib.arg, fib_.arg)
->>> fib_.draw(wire_labels=False, figsize=(5, 5),
-...           doctest="docs/_static/stream/fibonacci-feedback.svg")
-
-.. image:: /_static/stream/fibonacci-feedback.svg
-    :align: center
-
->>> cod = stream.Stream[python.Function]
->>> F = markov.Functor(
-...     ob_map={X: int},
-...     ar_map={zero: cod.singleton(python.Function(lambda: 0, (), int)),
-...         one: cod.singleton(python.Function(lambda: 1, (), int)),
-...         plus: lambda x, y: x + y}, cod=cod)
->>> assert F(fib).unroll(9).now()[:10] == (0, 1, 1, 2, 3, 5, 8, 13, 21, 34)
-
-Random walk
------------
-
-We can define a simple random walk as a feedback diagram interpreted in the
-category of streams of python types and probabilistic functions.
-
->>> from random import choice, seed; seed(420)
->>> rand = Box('rand', Ty(), X)
->>> F.ar_map[rand] = lambda: choice([-1, +1])
-
->>> @Diagram.feedback
-... @Diagram.from_callable(X.d, X @ X)
-... def walk(x):
-...     x = plus.d(rand.d(), x)
-...     x = fby(zero(), x)
-...     return (x, x)
-
->>> walk.draw(wire_labels=False, figsize=(5, 5),
-...           doctest="docs/_static/stream/random-walk-feedback.svg")
-
-.. image:: /_static/stream/random-walk-feedback.svg
-    :align: center
-
->>> assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 2, 1, 0, -1, 0, 1)
->>> assert F(walk).unroll(9).now()[:10] == (0, -1, -2, -1, 0, 1, 0, 1, 2, 1)
->>> assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 0, 1, 0, -1, 0, -1)
+The diagrams of :mod:`~discopy.dataflow`, e.g. the Fibonacci sequence and a
+random walk, are interpreted as streams, their head and tail those of
+:class:`Ty` and their followed-by the identity.
 
 Axioms
 ------
@@ -163,17 +103,17 @@ steps: `==` on a stream is intensional, see :class:`Ty`.
 >>> assert symmetric.Equation(
 ...     LHS.now, id_dom.permute(*pi) >> RHS.now.permute(*pi))
 
-See :mod:`discopy.feedback` for the other axioms for feedback categories.
+See :mod:`~discopy.feedback` for the other axioms for feedback categories.
 """
 from __future__ import annotations
 
-from typing import Optional
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 
 from discopy import messages, symmetric, testable
-from discopy.abc import FeedbackCategory, NamedGeneric
+from discopy.abc import (
+    DelayCategory, FeedbackCategory, MarkovCategory, NamedGeneric)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -463,11 +403,11 @@ class Memory:  # pylint: disable=too-few-public-methods  # a subscript only
     """
     The boxes :func:`up_to_memory` closes the memory with: ``Memory[B]`` is
     a subclass of the boxes ``B`` of the underlying category, built once and
-    pickled by its subscript, as a :class:`discopy.utils.NamedGeneric` is. A
+    pickled by its subscript, as a :class:`~discopy.utils.NamedGeneric` is. A
     box compares its class, so no box a user builds is read as one of them.
 
     >>> import pickle
-    >>> from discopy import stream, feedback
+    >>> from discopy import monoidal, stream
     >>> box = Memory[symmetric.Box](MEMORY, *2 * [symmetric.Ty('x')])
     >>> assert box != symmetric.Box(MEMORY, *2 * [symmetric.Ty('x')])
     >>> assert eval(repr(box)) == box == pickle.loads(pickle.dumps(box))
@@ -506,7 +446,7 @@ def up_to_memory(term: Stream):
     closed by a :class:`Memory` box, a state in and an effect out: the
     isomorphism of hypergraphs forgets the order of boxes, so two terms are
     equal when a permutation of the memory of one gives the other. Over a
-    category with no boxes, e.g. :class:`discopy.python.Function`, it is
+    category with no boxes, e.g. :class:`~discopy.python.Function`, it is
     :func:`up_to_steps`, the memory in order.
 
     >>> x, y, m, n = map(Ty.sequence, "xymn")
@@ -612,11 +552,70 @@ class Stream[category](FeedbackCategory, TestableGeneric):
     _later: Callable[[], Stream[category]] | None = None
 
     later, is_constant = Ty.later, Ty.is_constant
-    head, tail = Ty.head, Ty.tail
+    tail = Ty.tail
+
+    @property
+    def head(self) -> Stream:
+        """
+        The :meth:`singleton` over the first time step, where the memory it
+        writes is discarded, so that the head is a functor: it raises in a
+        category with no discard, e.g. symmetric, when that memory is not
+        the unit, as in Di Lavore et al. (2022), where dataflow is Markov.
+
+        Example
+        -------
+        >>> from discopy import markov
+        >>> S = Stream[markov.Diagram]
+        >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
+        >>> f = S.sequence("f", x, x, m.delay())
+        >>> print(f.head.now)
+        f0 >> Function(x0 @ m0, [0])
+        >>> assert (f.head.dom, f.head.cod) == (x.head, x.head)
+        >>> x, m = [Ty.sequence(symmetric.Ty(n)) for n in "xm"]
+        >>> Stream.sequence("g", x, x, m.delay()).head
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A stream whose first step g0 writes the \
+memory m0 has no head: symmetric.Diagram cannot discard it.
+
+        A stream whose first step reads a memory has no head either, since
+        nothing before it writes that memory:
+
+        >>> Stream.sequence("h", x, x, m).head
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A stream whose first step h0 reads the \
+memory m0 has no head: no step before it writes that memory.
+        """
+        now, mem = self.now, self.mem.later.now
+        if self.mem.now:
+            raise AxiomError(
+                messages.STREAM_HEAD_MEMORY.format(now, self.mem.now))
+        if mem:
+            if not issubclass(self.category, MarkovCategory):
+                raise AxiomError(messages.STREAM_HEAD.format(
+                    now, mem, factory_name(self.category)))
+            now = now >> self.cod.now @ self.category.discard(mem)
+        return self.singleton(now)
+
     sliding = FeedbackCategory.sliding.failing(messages.STREAM_SLIDING)
     bifunctoriality = FeedbackCategory.bifunctoriality.modulo(up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)
+    wait_naturality = DelayCategory.wait_naturality.failing(
+        messages.STREAM_WAIT)
+
+    @classmethod
+    def wait(cls, dom: Ty) -> Stream:
+        """
+        The wait on a stream of types, the feedback of its swap with its
+        delay, as in :class:`~discopy.abc.SymmetricFeedbackCategory`.
+
+        Parameters:
+            dom : The stream of types to wait on.
+        """
+        return cls.swap(dom, dom.delay()).feedback(
+            dom=dom, cod=dom.delay(), mem=dom)
 
     @classmethod
     def ob_equation(cls, *objects: Ty) -> testable.Equation:
@@ -707,7 +706,7 @@ class Stream[category](FeedbackCategory, TestableGeneric):
 
     def to_tree(self) -> dict:
         """
-        A stream has no tree, see :func:`discopy.utils.dumps`.
+        A stream has no tree, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps
         >>> dumps(Stream.sequence("f", Ty('x'), Ty('x')))
@@ -800,7 +799,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         return type(self)(now, dom, cod, mem, _later=lambda: later.later)
 
     @classmethod
-    def id(cls, x: Optional[Ty] = None) -> Stream:
+    def id(cls, x: Ty | None = None) -> Stream:
         """
         Construct a stream of identity arrows.
 
@@ -894,8 +893,15 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
     @classmethod
     def copy(cls, dom: Ty, n: int = 2) -> Stream:
-        """ Construct a stream of diagonal morphisms. """
-        now, cod = cls.category.copy(dom.now, n), dom ** n
+        """
+        Construct a stream of diagonal morphisms, a discard when ``n == 0``.
+
+        >>> from discopy.markov import Diagram
+        >>> x = Ty.sequence('x')
+        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(Ty())
+        """
+        now = cls.category.copy(dom.now, n)
+        cod = dom ** n if n else type(dom)()
         _later = None if dom.is_constant else lambda: cls.copy(dom.later, n)
         return cls(now, dom, cod,
                    _later=_later)
@@ -925,7 +931,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
             mem: Ty | None = None) -> Stream:
         """
         The delayed feedback of a monoidal stream, in either form of
-        :meth:`discopy.abc.FeedbackCategory.feedback`, on the right only.
+        :meth:`~discopy.abc.FeedbackCategory.feedback`, on the right only.
 
         Parameters:
             n : The number of objects to feed back.

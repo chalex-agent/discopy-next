@@ -167,13 +167,13 @@ from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
 
-from discopy import cat, monoidal, biclosed, messages, rewrite
+from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS
 from discopy.cat import factory
 from discopy.drawing import Drawing
-from discopy.drawing.drawing import between
+from discopy.drawing.planegraph import between
 from discopy.utils import (
     assert_isatomic,
     assert_isinstance,
@@ -295,7 +295,7 @@ class Wire(monoidal.Wire):
 
 
 @factory
-class Ty(Pregroup, biclosed.Ty):
+class Ty(Pregroup, closed.monoidal.Ty):
     """
     A rigid type is a biclosed type with rigid objects inside.
 
@@ -390,6 +390,9 @@ class Nat(monoidal.Nat, Ty):
         return self
 
 
+Ty.nat_factory = Nat
+
+
 class Layer(monoidal.Layer):
     """
     A rigid layer is a monoidal layer that can be rotated.
@@ -406,7 +409,7 @@ class Layer(monoidal.Layer):
 
 
 @factory
-class Diagram(biclosed.Diagram, RigidCategory):
+class Diagram(closed.monoidal.Diagram, RigidCategory):
     """
     A rigid diagram is a biclosed diagram
     with :class:`Cup` and :class:`Cap` boxes.
@@ -560,11 +563,11 @@ class Diagram(biclosed.Diagram, RigidCategory):
         """
         Return a generator which yields normalization steps, yanking snakes
         before it interchanges boxes with
-        :meth:`discopy.monoidal.Diagram.normalize`, whose note says where
+        :meth:`~discopy.monoidal.Diagram.normalize`, whose note says where
         these planar rewrites apply.
 
         Parameters:
-            left : Passed to :meth:`discopy.monoidal.Diagram.normalize`.
+            left : Passed to :meth:`~discopy.monoidal.Diagram.normalize`.
 
         Example
         -------
@@ -579,7 +582,7 @@ class Diagram(biclosed.Diagram, RigidCategory):
         g >> f[::-1] >> f >> h
 
         A diagram with more than one box in a layer is split into staircases
-        first, see :meth:`discopy.monoidal.Diagram.to_staircases`, and that
+        first, see :meth:`~discopy.monoidal.Diagram.to_staircases`, and that
         is the first step.
 
         >>> snake = n @ cap >> cup @ n
@@ -771,7 +774,7 @@ class Diagram(biclosed.Diagram, RigidCategory):
         messages.NOT_BOUNDARY_CONNECTED)
 
 
-class Box(biclosed.Box, Diagram):
+class Box(closed.monoidal.Box, Diagram):
     """
     A rigid box is a biclosed box in a rigid diagram.
 
@@ -790,7 +793,7 @@ class Box(biclosed.Box, Diagram):
     >>> assert f.r.l == f == f.l.r
     >>> assert f.l.l != f != f.r.r
     """
-    serialised_attrs = biclosed.Box.serialised_attrs + ("z", )
+    serialised_attrs = closed.monoidal.Box.serialised_attrs + ("z", )
     z = 0
 
     def __setstate__(self, state):
@@ -801,7 +804,7 @@ class Box(biclosed.Box, Diagram):
 
     def __init__(self, name: str, dom: Ty, cod: Ty, data=None, z=0, **params):
         self.z = z
-        biclosed.Box.__init__(self, name, dom, cod, data=data, **params)
+        closed.monoidal.Box.__init__(self, name, dom, cod, data=data, **params)
 
     def __str__(self):
         return cat.Box.__str__(self) if not self.z\
@@ -819,8 +822,8 @@ class Box(biclosed.Box, Diagram):
 
     def __repr__(self):
         if self.is_dagger:
-            return biclosed.Box.__repr__(self)
-        return biclosed.Box.__repr__(self)[:-1] + (
+            return closed.monoidal.Box.__repr__(self)
+        return closed.monoidal.Box.__repr__(self)[:-1] + (
             f', z={self.z})' if self.z else ')')
 
     def setoid(self):
@@ -833,7 +836,7 @@ class Box(biclosed.Box, Diagram):
     def rotate(self, left=False):
         """
         The rotation of a rigid box, which its dagger keeps, as in a dagger
-        pivotal category, see :meth:`discopy.pivotal.Diagram.conjugate`.
+        pivotal category, see :meth:`~discopy.pivotal.Diagram.conjugate`.
 
         >>> f = Box('f', Ty('a'), Ty('b'))
         >>> assert f.r[::-1] == f[::-1].r and f.r[::-1].z == 1
@@ -886,13 +889,26 @@ class Box(biclosed.Box, Diagram):
         return not self.is_dagger and self.z and bool(self.z % 2)
 
     def to_drawing(self):
+        if self.args and self.z and all(
+                hasattr(arg, "rotate")
+                and type(arg).draw_left_to_right == self.draw_left_to_right
+                for arg in self.args):
+            # A box drawn around its args is turned with them: each one as
+            # many times as the box, and side by side in reverse order when
+            # turned an odd number of times, i.e. half way round.
+            args = self.args[::-1] if self.z % 2 else self.args
+            for _ in range(abs(self.z)):
+                args = tuple(arg.rotate(left=self.z < 0) for arg in args)
+            box = copy.copy(self)
+            box.args = args
+            return super(Box, box).to_drawing()
         result = super().to_drawing()
         if not self.args:
             result.is_transpose = self.is_transpose
         return result
 
 
-class Sum(biclosed.Sum, Box):
+class Sum(closed.monoidal.Sum, Box):
     """
     A rigid sum is a biclosed sum that can be transposed.
 
@@ -1024,7 +1040,7 @@ class Cap(BinaryBoxConstructor, Box):
         raise AxiomError("Rigid caps have no dagger, use pivotal instead.")
 
 
-class Functor(biclosed.Functor):
+class Functor(closed.monoidal.Functor):
     """
     A rigid functor is a biclosed functor that preserves cups and caps.
 
@@ -1113,10 +1129,10 @@ def to_rigid(self):
         ob_map=lambda x: Ty(x.inside[0].name),
         ar_map=lambda f: Box(
             f.name, to_rigid(f.dom), to_rigid(f.cod), data=f.data),
-        dom=biclosed.Diagram, cod=Diagram)(self)
+        dom=closed.monoidal.Diagram, cod=Diagram)(self)
 
 
-biclosed.Diagram.to_rigid = to_rigid
+closed.monoidal.Diagram.to_rigid = to_rigid
 
 Diagram.box_factory = Box
 Diagram.cup_factory, Diagram.cap_factory, Diagram.sum_factory = Cup, Cap, Sum
@@ -1292,8 +1308,8 @@ class Unsnake[category](rewrite.Step):
 Id = Diagram.id
 
 
-class Equation(biclosed.Equation):
-    """ The :class:`biclosed.Equation` of rigid diagrams. """
+class Equation(closed.monoidal.Equation):
+    """ The :class:`closed.monoidal.Equation` of rigid diagrams. """
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})

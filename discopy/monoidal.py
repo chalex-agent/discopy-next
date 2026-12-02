@@ -77,7 +77,7 @@ Terms
 -----
 
 A diagram also reads as a term of the planar linear kappa calculus, see
-:class:`TermBase`: the terms of :mod:`discopy.cat` with a list of variables
+:class:`TermBase`: the terms of :mod:`~discopy.cat` with a list of variables
 as context, each used once and in order.
 
 A term has exactly one output, and the translation between diagrams and
@@ -101,15 +101,16 @@ Traceback (most recent call last):
 ValueError: Expected exactly one output, got y @ z: a term has one.
 
 This loses no diagram where the category has products: a
-:class:`discopy.closed.Pack` box turns any closed diagram into one with
-exactly one output, of :class:`discopy.closed.Product` type. A closed diagram
-reads as a lambda term by default, see :meth:`discopy.closed.Diagram.to_term`,
-and as a kappa term with :meth:`TermBase.from_diagram`.
+:class:`~discopy.closed.markov.Pack` box turns any closed diagram into one
+with exactly one output, of :class:`~discopy.closed.markov.Product` type. A
+closed diagram reads as a lambda term by default, see
+:meth:`~discopy.closed.markov.Diagram.to_term`, and as a kappa term with
+:meth:`TermBase.from_diagram`.
 
 >>> from discopy import closed
->>> X, Y, Z = map(closed.Ty, "XYZ")
->>> F, G = closed.Box('f', X, Y), closed.Box('g', X, Z)
->>> packed = F @ G >> closed.Pack(Y * Z)
+>>> X, Y, Z = map(closed.markov.Ty, "XYZ")
+>>> F, G = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
+>>> packed = F @ G >> closed.markov.Pack(Y * Z)
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
@@ -152,10 +153,11 @@ A term is drawn as its diagram:
 .. image:: /_static/monoidal/let.svg
     :align: center
 
-The modules above have terms of their own, down to :mod:`discopy.biclosed`
-where they are lambda terms: a :class:`discopy.symmetric.Kappa` binds its
-variables in any order, a :class:`discopy.markov.Kappa` need not use them
-and a :class:`discopy.markov.Application` may use one twice.
+The modules above have terms of their own, down to
+:mod:`~discopy.closed.monoidal` where they are lambda terms: a
+:class:`symmetric.Kappa <discopy.symmetric.Kappa>` binds its variables in any
+order, a :class:`markov.Kappa <discopy.markov.Kappa>` need not use them and a
+:class:`~discopy.markov.Application` may use one twice.
 """
 
 from __future__ import annotations
@@ -165,7 +167,7 @@ from contextvars import ContextVar
 from copy import copy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from operator import index
 from types import NoneType
 from typing import (
@@ -185,11 +187,12 @@ from discopy.testable import (
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
-    COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
+    COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
 from discopy.utils import (
     factory,
     factory_key,
     factory_name,
+    highest,
     from_tree,
     assert_isinstance,
     assert_iscomposable,
@@ -258,7 +261,7 @@ def uncolour_state(state: dict) -> dict:
     """
     The pickled ``state`` of a wire or a type, with no colour as ``None``:
     a pickle from before ``None`` stood for no colour holds a
-    :class:`Colour` named :data:`discopy.config.TRANSPARENT` instead.
+    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
     """
     for key in ('dom', 'cod'):
         colour = state.get(key)
@@ -394,7 +397,7 @@ class List[generator_factory](Monoid["List"], TestableGeneric):
     generator the library uses: ``repr`` is such an expression for an
     ``int``, and for a class it is not — ``repr(int)`` is ``<class 'int'>``
     where the name ``int`` is what reads back — so the free monoid on
-    Python's ``type``, i.e. :obj:`discopy.python.Ty`, prints its atoms with
+    Python's ``type``, i.e. :obj:`~discopy.python.Ty`, prints its atoms with
     :func:`.factory_name` instead. A generator with no such representation
     at all, e.g. ``object()``, has no transparent list until it overrides the
     hook.
@@ -459,7 +462,7 @@ class List[generator_factory](Monoid["List"], TestableGeneric):
         """
         A list's generators can themselves be classes, `python.Ty` being
         `List[type]`, and a class hashes as its address: those take their
-        :func:`discopy.utils.factory_key` here, as a setoid's leading
+        :func:`~discopy.utils.factory_key` here, as a setoid's leading
         component does.
         """
         return hash((factory_key(type(self)), tuple(
@@ -575,6 +578,9 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     The generators of a type as a free category, i.e. its wires, a
     :class:`cat.Ob` that :meth:`cast` embeds as a type of length one.
     """
+    nat_factory: ClassVar[type["Nat"]]
+    """ The natural numbers of the level, i.e. the :class:`Nat` of its
+    module, that of another level being read as one, see :meth:`cast`. """
 
     @classmethod
     def typeparams(cls) -> tuple[type, type]:
@@ -656,10 +662,63 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         """ The empty type on a colour, with no colour by default. """
         return cls.ar(inside=(), dom=dom, cod=dom, _scan=False)
 
+    @classmethod
+    def cast(cls, atoms) -> Self:
+        """
+        The type of a tuple of wires or of a single one, and a type of a
+        level below this one read as one of this level: the types of two
+        levels with the same :attr:`generator_factory` are lists of the same
+        wires, so that it is the type with the same wires, a natural number
+        being read as one of this level, see :attr:`nat_factory`. A type of
+        a level below over other wires is refused, one of a level above is
+        of this level already, and one of a level that is neither above nor
+        below is refused as a wire, as the tensor of the two types is.
+
+        Example
+        -------
+        >>> from discopy import braided, symmetric
+        >>> assert braided.Ty.cast('x') == braided.Ty('x')
+        >>> assert braided.Ty.cast(Ty('x')) == braided.Ty('x')
+        >>> assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+        >>> x = symmetric.Ty('x')
+        >>> assert braided.Ty.cast(x) is x
+        >>> assert symmetric.Ty.cast(Ty('x')) == x
+        >>> Nat.cast(Ty('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Nat, got monoidal.Ty instead.
+        >>> from discopy import markov, comarkov
+        >>> markov.Ty.cast(comarkov.Ty('y'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected monoidal.Wire, got comarkov.Ty instead.
+        """
+        level = cls.nat_factory if isinstance(atoms, Nat) else cls
+        if not isinstance(atoms, Ty) or type(atoms) is level\
+                or not issubclass(level, type(atoms)):
+            return super().cast(atoms)
+        if not issubclass(atoms.generator_factory, level.generator_factory):
+            raise TypeError(messages.TYPE_ERROR.format(
+                factory_name(level), factory_name(type(atoms))))
+        return level(inside=atoms.inside, dom=atoms.dom, cod=atoms.cod)
+
     def tensor(self, *others: "Ty") -> Self:
-        if any(not isinstance(other, self.factory) for other in others):
+        """
+        The tensor of types, of the highest of their levels, see
+        :meth:`cast`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> x, y = Ty('x'), braided.Ty('y')
+        >>> assert x @ y == braided.Ty('x', 'y') == y.cast(x) @ y
+        """
+        if all(type(other) is type(self) for other in others):
+            return cat.FreeCategory.then(self, *others)
+        if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
-        return cat.FreeCategory.then(self, *others)
+        level = highest(*dict.fromkeys(x.factory for x in (self, *others)))
+        return cat.FreeCategory.then(*map(level.cast, (self, *others)))
 
     then = tensor
 
@@ -733,25 +792,6 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             s = str(ob)
             parts.append(f'{name}("")' if s == '' else s)
         return ' @ '.join(parts)
-
-    def __call__(self, function: Callable, offset: int | None = None):
-        """
-        The kappa abstraction of a Python function from a variable for each
-        wire of the type to a term, see :class:`Kappa`, as a type of a
-        closed category applied to a function is a lambda abstraction.
-
-        Parameters:
-            function : The body, as a function of the variables.
-            offset : Passed to :class:`Kappa`.
-
-        Example
-        -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x)
-        >>> term = (x @ y)(lambda a, b: Constant(f)(a, b))
-        >>> assert term.eval() == f
-        """
-        return Kappa.from_callable(self, offset)(function)
 
     def atoms(self) -> list[Ty]:
         """
@@ -844,7 +884,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         sum of the cell widths ``max(1, right_margin)`` of the objects before
         it: each wire takes up at least a unit, more if its label is longer.
         A wire followed by a region carrying a ``width`` (e.g. the inside of
-        a :class:`discopy.balanced.Ribbon`) is only that width away from the
+        a :class:`~discopy.balanced.Ribbon`) is only that width away from the
         next wire, i.e. the region carries the width.
 
         >>> assert Ty('x', 'y').to_drawing().wire_offsets() == [0, 1]
@@ -886,7 +926,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     ----
     If ``ob`` is ``Nat`` then :class:`Diagram` will automatically turn
     any ``n: int`` into ``Nat(n)``. Thus ``Nat`` never needs to be called,
-    and the resulting diagrams live in a :class:`discopy.abc.PRO`.
+    and the resulting diagrams live in a :class:`~discopy.abc.PRO`.
 
     >>> @factory
     ... class Circuit(abc.PRO, Diagram):
@@ -900,7 +940,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     generator_factory = int
     box_factory = None
     """ No generator of one colour is named, so there is no canonical
-    instance of a law, see :meth:`discopy.testable.Axiom.canonical`. """
+    instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
@@ -930,12 +970,22 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         return self.n * (1, )
 
     def tensor(self, *others: "Nat") -> "Nat":
-        for other in others:
-            if not isinstance(other, Ty):
-                return NotImplemented  # This allows whiskering on the left.
-            assert_isinstance(self, other.factory)
-            assert_isinstance(other, self.factory)
-        return self.factory(self.n + sum(other.n for other in others))
+        """
+        The sum of natural numbers, of the highest of their levels as the
+        tensor of types is, see :meth:`Ty.tensor`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> assert Nat(1) @ braided.Nat(2) == braided.Nat(3)
+        """
+        if any(not isinstance(other, Ty) for other in others):
+            return NotImplemented  # This allows whiskering on the left.
+        numbers = (self, *others)
+        level = highest(*dict.fromkeys(x.factory for x in numbers))
+        for number in numbers:
+            assert_isinstance(number, Nat)
+        return level(sum(number.n for number in numbers))
 
     then = tensor
 
@@ -953,21 +1003,18 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     def delay(self, n_steps: int = 1) -> Self:
         """
-        The identity: a type whose atoms are not wires has no time step, so
-        its :attr:`head` and :attr:`tail` are itself too, see
-        :class:`discopy.feedback.Ty`.
+        The identity: a type whose atoms are not wires has no time step, see
+        :class:`~discopy.feedback.Ty`.
 
         Parameters:
             n_steps : The number of time steps to delay.
 
         Example
         -------
-        >>> assert Nat(2).delay() == Nat(2).head == Nat(2).tail == Nat(2)
+        >>> assert Nat(2).delay() == Nat(2)
         """
         del n_steps
         return self
-
-    head = tail = property(lambda self: self)
 
     def to_tree(self):
         return {'factory': factory_name(type(self)), 'n': self.n}
@@ -975,6 +1022,9 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     @classmethod
     def from_tree(cls, tree):
         return cls(tree['n'])
+
+
+Ty.nat_factory = Nat
 
 
 @factory
@@ -993,7 +1043,7 @@ class Dim(Ty):
     generator_factory = int
     box_factory = None
     """ No generator of one colour is named, so there is no canonical
-    instance of a law, see :meth:`discopy.testable.Axiom.canonical`. """
+    instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
@@ -1036,7 +1086,7 @@ class Dim(Ty):
         """
         return ", ".join(map(str, self.inside)) or "1"
 
-    delay, head, tail = Nat.delay, Nat.head, Nat.tail
+    delay = Nat.delay
 
     def to_tree(self) -> dict:
         return {'factory': factory_name(type(self)),
@@ -1217,7 +1267,7 @@ class Layer(cat.Box, ColouredMonoid):
     def is_plumbing_box(cls, value: Ty | Box) -> bool:
         """
         Whether a component of a layer is plumbing other than a type, e.g. a
-        :class:`discopy.symmetric.Permutation` in a symmetric layer, none in
+        :class:`~discopy.symmetric.Permutation` in a symmetric layer, none in
         a monoidal one.
 
         Parameters:
@@ -1237,14 +1287,44 @@ class Layer(cat.Box, ColouredMonoid):
         return isinstance(value, Ty) or cls.is_plumbing_box(value)
 
     @classmethod
+    @cache
+    def level(cls, *kinds: type) -> type[Ty] | None:
+        """
+        The level that a layer with components of the given classes reads
+        its types at, see :meth:`Ty.cast`: that of its boxes, and
+        ``None`` when its types are of that level already.
+
+        Parameters:
+            kinds : The classes of the components of a layer.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> assert Layer.level(Ty, symmetric.Box) is symmetric.Ty
+        >>> assert Layer.level(symmetric.Ty, symmetric.Box) is None
+        """
+        ob = next((x.ob for x in kinds if issubclass(x, Box)), cls.ob)
+        levels = (
+            ob.nat_factory if issubclass(x, Nat) else ob
+            for x in kinds if issubclass(x, Ty))
+        types = (x for x in kinds if issubclass(x, Ty))
+        return ob if not all(map(issubclass, types, levels)) else None
+
+    @classmethod
     def normalise(cls, inside):
         """
         The canonical word of boxes and non-empty plumbing: either we
         append or we tensor with the last element. Plumbing that tensors
         into an identity, e.g. a spider with one leg on each side, leaves
-        its type behind, and any other diagram leaves the two apart.
+        its type behind, and any other diagram leaves the two apart. A
+        type of another level is read as one of the level of the boxes, see
+        :meth:`Ty.cast`, e.g. when it was written while the two levels
+        shared their types.
         """
-        result = []
+        result, inside = [], tuple(inside)
+        ob = cls.level(*dict.fromkeys(map(type, inside)))
+        if ob:
+            inside = (ob.cast(x) if isinstance(x, Ty) else x for x in inside)
         for value in (x for x in inside if not isinstance(x, Ty) or x):
             if not result or not cls.is_plumbing_component(value)\
                     or not cls.is_plumbing_component(result[-1]):
@@ -1471,6 +1551,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             state |= {
                 'dom': state['_dom'], 'cod': state['_cod'],
                 'inside': tuple(state['_layers'])}
+        state |= {key: self.ob.cast(state[key]) for key in (
+            "dom", "cod") if key in state}  # types shared between levels
         super().__setstate__(state)
 
     def __init__(
@@ -1483,6 +1565,22 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
                     raise ValueError(messages.LAYERS_MUST_HAVE_A_BOX)
         super().__init__(inside, dom, cod, _scan=_scan)
 
+    @classmethod
+    def cast_ob(cls, x):
+        """
+        Turn a boundary argument into a type of ``cls.ob``, a type of
+        another level being read as one of this level, see :meth:`Ty.cast`.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> x = Ty('x')
+        >>> assert braided.Braid(x, x).dom == braided.Ty('x', 'x')
+        """
+        if isinstance(x, cls.ob) or not isinstance(x, Ty):
+            return super().cast_ob(x)
+        return cls.ob.cast(x)
+
     @classproperty
     # pylint: disable-next=no-self-argument  # a property of the class
     def structural_boxes(cls) -> tuple[type[Box], ...]:
@@ -1490,11 +1588,11 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         The structural boxes of the free category, i.e. the box classes
         among its factories that draw themselves with a ``strategy`` of
         their own rather than that of its :attr:`box_factory`, e.g.
-        :class:`discopy.braided.Braid` for
-        :attr:`discopy.braided.Diagram.braid_factory`. A box class of
+        :class:`~discopy.braided.Braid` for
+        :attr:`~discopy.braided.Diagram.braid_factory`. A box class of
         another category, e.g. the braid a symmetric diagram inherits from
         a balanced one, and a factory that is a method rather than a class
-        are left out. :func:`discopy.testable.assert_structural_boxes`
+        are left out. :func:`~discopy.testable.assert_structural_boxes`
         checks that each one is written down and read back.
 
         Example
@@ -1802,8 +1900,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         identifies diagrams up to moving a scalar across a wire, as
         :meth:`to_hypergraph` does. From braided categories on, a scalar
         slides past a wire anyway, by naturality of the braiding; below, the
-        map presents the free spacial category, see :mod:`discopy.spacial`
-        and :meth:`discopy.cmap.CMap.match`, rather than the free category.
+        map presents the free spacial category, see :mod:`~discopy.spacial`
+        and :meth:`~discopy.cmap.CMap.match`, rather than the free category.
 
         >>> x, c = Ty('x'), Box('c', Ty(), Ty())
         >>> assert c @ x != x @ c and (c @ x).to_map() == (x @ c).to_map()
@@ -1823,7 +1921,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         refused. Every box is a constant, structural ones included, e.g. a
         swap, and no wire is ever copied, discarded or crossed. Closed
         Markov diagrams read as lambda terms instead, see
-        :meth:`discopy.closed.Diagram.to_term`.
+        :meth:`~discopy.closed.markov.Diagram.to_term`.
 
         Example
         -------
@@ -1914,7 +2012,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     def equation_factory(cls, *terms: "Diagram") -> "Equation":
         """
         The equation of a law, compared on the nose. A hypergraph is faithful
-        only from :class:`discopy.symmetric.Diagram` on, whose
+        only from :class:`~discopy.symmetric.Diagram` on, whose
         ``equation_factory`` compares up to it: below, it is a quotient that
         forgets the regions of a planar diagram and the side of its scalars,
         identifies a braid with its inverse, a twist with the identity and
@@ -1933,7 +2031,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         Translate a planar diagram into a hypergraph.
 
         The offset of each *state* (a box with an empty domain) is recorded on
-        the hypergraph, so :meth:`discopy.hypergraph.Hypergraph.to_diagram` can
+        the hypergraph, so :meth:`~discopy.hypergraph.Hypergraph.to_diagram`
+        can
         place it back without a swap. A state has no input wires for the
         boundary scan to follow, so without its offset that scan would default
         every state to the left and then need swaps to reorder them -- which a
@@ -1948,7 +2047,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         Like :meth:`to_map`, it identifies diagrams up to moving a closed
         component, i.e. a scalar, across a wire, which below braided
         categories presents the free spacial category, see
-        :mod:`discopy.spacial`. Decoding gives back a diagram with the same
+        :mod:`~discopy.spacial`. Decoding gives back a diagram with the same
         hypergraph, i.e. ``d.to_hypergraph().to_diagram().to_hypergraph()``
         is ``d.to_hypergraph()``, and that diagram is ``d`` up to the axioms
         and, below braided, up to where its scalars lie.
@@ -2003,7 +2102,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         diagram lives in a symmetric category with self-dual objects and its
         hypergraph is monogamous, causal and boundary-connected, the foliation
         is read off the hypergraph in one pass over the boundary (see
-        :meth:`discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
+        :meth:`~discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
@@ -2167,7 +2266,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         come later, e.g. ``(f >> g) @ h``. Each layering of
         :meth:`dependencies` is foliated, then merged by the level's own
         :meth:`Layer.merge`, e.g. two permutations fuse in
-        :mod:`discopy.symmetric`.
+        :mod:`~discopy.symmetric`.
 
         Parameters:
             limit : The maximum number of foliations to return.
@@ -2353,15 +2452,15 @@ let(e(x2), lambda: h(x1), offset=1)))
         Note
         ----
         This is a planar rewrite, as are :meth:`interchange` and
-        :meth:`discopy.rigid.Diagram.snake_removal`, which yanks snakes
+        :meth:`~discopy.rigid.Diagram.snake_removal`, which yanks snakes
         before it interchanges boxes: their scope is the planar levels, from
-        :mod:`discopy.monoidal` to :mod:`discopy.rigid`. Above them, a braid,
+        :mod:`~discopy.monoidal` to :mod:`~discopy.rigid`. Above them, a braid,
         a swap or a trace is just one more box, so they do not compute a
         normal form for the axioms of the level, e.g. in
-        :mod:`discopy.symmetric` the diagrams
+        :mod:`~discopy.symmetric` the diagrams
         ``Swap(x, y) >> y @ f >> Swap(y, x)`` and ``f @ y`` have the same
         hypergraph and neither is rewritten into the other. From
-        :mod:`discopy.symmetric` up, the ``Equation`` of the level compares
+        :mod:`~discopy.symmetric` up, the ``Equation`` of the level compares
         diagrams up to their hypergraph instead.
         """
         diagram = self
@@ -2509,7 +2608,8 @@ class Box(cat.Box, Diagram):
     draw_as_spider : bool, optional
         Whether to draw the box as a spider.
     draw_as_wires : bool, optional
-        Whether to draw the box as wires, e.g. :class:`discopy.symmetric.Swap`.
+        Whether to draw the box as wires, e.g.
+        :class:`~discopy.symmetric.Swap`.
     draw_as_braid : bool, optional
         Whether to draw the box as a a braid, e.g. :class:`braided.Braid`.
     drawing_name : str, optional
@@ -2520,7 +2620,7 @@ class Box(cat.Box, Diagram):
     color : str, optional
         The color to use when drawing the box, one of
         :code:`"transparent", "red", "green", "blue", "yellow", "black"` or any
-        other matplotlib colour, e.g. :data:`discopy.config.TRANSPARENT`
+        other matplotlib colour, e.g. :data:`~discopy.config.TRANSPARENT`
         for a spider drawn unfilled.
         Default is :code:`"black" if draw_as_spider else "transparent"`.
     shape : str, optional
@@ -2642,8 +2742,7 @@ class Box(cat.Box, Diagram):
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
             params.pop("draw_vertically", False))
-        dom = dom if isinstance(dom, self.ob) else self.ob(dom)
-        cod = cod if isinstance(cod, self.ob) else self.ob(cod)
+        dom, cod = map(self.cast_ob, (dom, cod))
         if (dom.dom, dom.cod) != (cod.dom, cod.cod):
             raise AxiomError(messages.NOT_GLOBULAR.format(
                 dom.dom, dom.cod, cod.dom, cod.cod))
@@ -2687,7 +2786,7 @@ class Box(cat.Box, Diagram):
     @property
     def frame_colour(self):
         """ The colour of the frame, the default of
-        :data:`discopy.config.BOX_DRAWING_ATTRIBUTES` unless given. """
+        :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES` unless given. """
         return vars(self).get(
             "frame_colour", BOX_DRAWING_ATTRIBUTES['frame_colour'](self))
 
@@ -2764,36 +2863,51 @@ class Box(cat.Box, Diagram):
         if len(directions) > 1:
             raise ValueError(messages.MIXED_DIRECTIONS.format(self))
         if directions != {self.draw_left_to_right}:
-            framed = [arg.framed() for arg in args]
+            # The dagger of a box daggers its args, which its drawing does as
+            # it reflects them with the box: draw them as they were.
+            framed = [(arg[::-1].to_drawing() if self.is_dagger else drawing)
+                      .framed() for arg, drawing in zip(self.args, args)]
             height = max(arg.height for arg in framed)
             nested = tuple(
                 arg.stretch(height - arg.height) for arg in framed)
-            width = sum(arg.width for arg in nested)
+            width = sum(arg.width for arg in nested)\
+                + DRAWING_DEFAULT["nested_margin"] * (len(nested) - 1)
+            # As wide a margin around the args as above and below them, and
+            # room for the label in its corner.
             label = text_width(self.drawing_name) + .25\
                 if self.drawing_name else 0
             box = Box(
                 self.drawing_name, self.dom, self.cod, nested=nested,
                 color=getattr(self, "color", "white"),
                 frame_colour=self.frame_colour,
-                min_width=max(label + height + .5,
+                min_width=max(height + 1, label,
                               getattr(self, "min_width", 0)),
                 height=max(width + 1, getattr(self, "height", 0)))
-            # The box is drawn slanted as its own variant, its args as theirs.
+            # The box has a corner cut as its own variant, its args as theirs.
             box.is_dagger = self.is_dagger
             for attr in ("is_transpose", "is_conjugate"):
                 setattr(box, attr, bool(getattr(self, attr, False)))
             return box.to_drawing()
-        method = "frame" if self.draw_as_frame else "bubble"
         kwargs = dict(
             dom=self.dom.to_drawing(),
             cod=self.cod.to_drawing(),
-            name=self.drawing_name)
-        if self.draw_as_frame:
-            kwargs['draw_vertically'] = self.draw_vertically
-            kwargs['frame_colour'] = self.frame_colour
-        else:
+            name="" if self.draw_as_frame else self.drawing_name)
+        if not self.draw_as_frame:
             kwargs['draw_as_square'] = self.draw_as_square
-        return getattr(Drawing, method)(*args, **kwargs)
+            return Drawing.bubble(*args, **kwargs)
+        result = Drawing.frame(
+            *args, draw_vertically=self.draw_vertically,
+            frame_colour=self.frame_colour, min_width=text_width(
+                self.drawing_name) + .5 if self.drawing_name else 0,
+            **kwargs)
+        # Its top and bottom edges draw the corner cut off as for a box, and
+        # its label in the corner opposite, see Backend.draw_frame_corner.
+        corner = (0 if getattr(self, "is_conjugate", False) else
+                  1 if getattr(self, "is_transpose", False) else
+                  2 if self.is_dagger else 3)
+        for edge in (result.boxes[0], result.boxes[-1]):
+            edge.frame_corner, edge.frame_name = corner, self.drawing_name
+        return result
 
 
 class Sum(cat.Sum, Box):
@@ -2871,11 +2985,11 @@ class Functor(cat.Functor):
     Note
     ----
     A :class:`Layer` maps to the tensor of its images. When ``cod`` is a
-    :class:`discopy.abc.MonoidalCategory`, the first two are tensored with
+    :class:`~discopy.abc.MonoidalCategory`, the first two are tensored with
     ``@`` as in a fold, e.g. so that a type next to a
-    :class:`discopy.symmetric.Permutation` gives a wider permutation, and the
+    :class:`~discopy.symmetric.Permutation` gives a wider permutation, and the
     others are whiskered and tensored in one ``n``-ary call. Any other
-    ``cod`` folds ``@``, e.g. :class:`discopy.kleisli.multiplicative.Channel`.
+    ``cod`` folds ``@``, e.g. :class:`~discopy.kleisli.multiplicative.Channel`.
 
     Example
     -------
@@ -2928,7 +3042,7 @@ class Functor(cat.Functor):
     def to_tree(self) -> dict:
         """
         Serialise a functor whose maps are dictionaries, its colour map
-        included, see :meth:`discopy.cat.Functor.to_tree`.
+        included, see :meth:`~discopy.cat.Functor.to_tree`.
 
         >>> from discopy.utils import dumps, loads
         >>> x, y, red, blue = Ty('x'), Ty('y'), Colour('red'), Colour('blue')
@@ -3064,6 +3178,7 @@ class Equation(cat.Equation, RichDisplay):
         space : The space between the terms when drawing the equation.
         up_to : The function up to which ``bool(equation)`` compares its terms,
             overriding the subclass' :attr:`up_to` if given.
+        name : The name of the equation, ``None`` by default.
 
     Example
     -------
@@ -3071,10 +3186,13 @@ class Equation(cat.Equation, RichDisplay):
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> print(Equation(f, g))
     Equation(f, g)
+    >>> print(Equation(f, g, name="e"))
+    Equation(f, g, name='e')
     """
     def __init__(self, *terms: Diagram, symbol="=", symbols=None, space=1,
-                 up_to=None):
-        super().__init__(*terms, symbol=symbol, symbols=symbols, up_to=up_to)
+                 up_to=None, name: str | None = None):
+        super().__init__(
+            *terms, symbol=symbol, symbols=symbols, up_to=up_to, name=name)
         self.space = space
 
     def __eq__(self, other):
@@ -3097,18 +3215,19 @@ class Equation(cat.Equation, RichDisplay):
 
         >>> Equation(Ty(), Ty(), space=2)
         monoidal.Equation(monoidal.Ty(), monoidal.Ty(), space=2)
-        >>> Equation(space=2)
-        monoidal.Equation(space=2)
+        >>> Equation(space=2, name="e")
+        monoidal.Equation(name='e', space=2)
         """
         if self.space == 1:
             return super().__repr__()
-        comma = ", " if self.terms else ""
-        return f"{super().__repr__()[:-1]}{comma}space={self.space!r})"
+        result = super().__repr__()[:-1]
+        comma = "" if result.endswith("(") else ", "
+        return f"{result}{comma}space={self.space!r})"
 
     def to_tree(self) -> dict:
         """
         Serialise an equation of diagrams, with the space between its terms,
-        see :meth:`discopy.cat.Equation.to_tree`.
+        see :meth:`~discopy.cat.Equation.to_tree`.
 
         >>> from discopy.utils import dumps, loads
         >>> x = Ty('x')
@@ -3284,7 +3403,7 @@ Id = Diagram.id
 class TermBase(cat.TermBase):
     """
     A term of a monoidal category, i.e. of the planar linear kappa calculus:
-    a :class:`discopy.cat.TermBase` with a list of variables as context,
+    a :class:`~discopy.cat.TermBase` with a list of variables as context,
     each one wire, and a type as stack. A term in a context
     :math:`\\Gamma` with a stack :math:`A` of inputs still to be applied
     and one output :math:`b`
@@ -3401,7 +3520,7 @@ class TermBase(cat.TermBase):
                  letters: Sequence[str | None]) -> cat.TermBase:
         """
         Build a term of codomain ``cod`` from a sequence of ``choices``, as
-        :meth:`discopy.biclosed.TermBase.generate` does: its inputs are
+        :meth:`~discopy.closed.monoidal.TermBase.generate` does: its inputs are
         bound by a kappa or left free, named ``v0, v1, ...``, and the
         variable bound at each level is named by the letter at that level,
         see :class:`Sampler`.
@@ -3529,6 +3648,7 @@ type y.
         # pylint: disable=super-init-not-called  # a context is a list here
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
+        self.scan_constants(func, arg)
         if arg.stack or func.offset is None\
                 or func.stack[:len(arg.cod)] != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
@@ -3626,6 +3746,7 @@ f(c, b), which has no stack to say where it stands.
                  offset: int | None = None):
         # pylint: disable=super-init-not-called  # a context is a list here
         assert_isinstance(body, cat.TermBase)
+        self.scan_constants(body)
         variables = tuple(variables)
         start = self.start(variables, body, offset)
         stop = start + len(variables)
@@ -3813,7 +3934,7 @@ class Sampler:
               shadowed: cat.Variable | None = None) -> cat.Variable:
         """
         The variable bound at a given level, named by its letter or after
-        the variable it shadows, see :meth:`discopy.cat.TermBase.bound_name`.
+        the variable it shadows, see :meth:`~discopy.cat.TermBase.bound_name`.
         """
         return self.terms.variable_factory(
             self.terms.bound_name(self.letters, level, shadowed), cod)
@@ -3869,7 +3990,7 @@ class Sampler:
 
 
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
-Diagram.term_factory = TermBase
+Diagram.term_factory = Ty.term_factory = TermBase
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
 

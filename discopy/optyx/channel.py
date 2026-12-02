@@ -232,10 +232,12 @@ from cotengra import (
 )
 import numpy as np
 from discopy import tensor
-from discopy import monoidal, symmetric, frobenius, hypergraph, feedback
+from discopy import monoidal, symmetric, frobenius, hypergraph, messages
+from discopy.abc import DelayCategory, FeedbackCategory
 from discopy.cat import factory
 from discopy.python import finset
-from discopy.utils import AxiomError, factory_name, from_tree
+from discopy.utils import (
+    AxiomError, factory_name, from_tree)
 from discopy.optyx.core import diagram, control, path, zw
 from discopy.optyx.utils.misc import hashable
 from discopy.optyx.sampling import Interferometer, Unravelling
@@ -265,11 +267,14 @@ class Ob(frobenius.Wire):
     @property
     def single(self):
         """Maps :code:`qubit` to :code:`diagram.bit`
-        and :code:`qmode` to :code:`diagram.mode`, keeping the delay.
+        and :code:`qmode` to :code:`diagram.mode`, keeping the delay, and
+        any other object, which is classical, to itself.
 
         >>> assert qmode.delay().single() == diagram.Ty("mode").delay()
+        >>> assert Ty("x").single() == diagram.Ty("x")
         """
-        return diagram.Ty(self.classical[self.name]).delay(self.time_step)
+        return diagram.Ty(self.classical.get(self.name, self.name)).delay(
+            self.time_step)
 
     @property
     def double(self):
@@ -283,15 +288,6 @@ class Ob(frobenius.Wire):
             return diagram.Ty(self.name).delay(self.time_step)
         name = self.classical[self.name]
         return diagram.Ty(name, name).delay(self.time_step)
-
-
-HeadOb, TailOb = feedback.structural_wires(Ob)
-for _structural, _part in ((HeadOb, "head"), (TailOb, "tail")):
-    _structural.is_classical = property(lambda self: self.arg.is_classical)
-    _structural.single = property(lambda self, part=_part: getattr(
-        self.arg.single, part).delay(self.time_step))
-    _structural.double = property(lambda self, part=_part: getattr(
-        self.arg.double, part).delay(self.time_step))
 
 
 DEFAULT_MAX_STEPS = 64
@@ -375,6 +371,19 @@ class Ty(frobenius.Ty):
 
     generator_factory = Ob
 
+    @classmethod
+    def generator_strategy(cls, *, dom=None, cod=None):
+        """
+        Generate a bit, a mode, a qubit or a qmode.
+
+        >>> from hypothesis import find
+        >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
+        """
+        # pylint: disable=unused-argument  # a channel type has one colour
+        from hypothesis import strategies as st
+
+        return st.sampled_from(("bit", "mode", "qubit", "qmode")).map(cls)
+
     def single(self):
         """Returns the diagram.Ty obtained by mapping
         :code:`qubit` to :code:`bit` and :code:`qmode` to :code:`mode`"""
@@ -415,12 +424,32 @@ qubit = Ty("qubit")
 qmode = Ty("qmode")
 
 
+def refuse_chi_one(needed: int, max_chi: int) -> None:
+    """
+    Refuse a compressed contraction at ``max_chi=1`` once a wire of the
+    codomain needs dimension ``needed > max_chi``: quimb's compressed QR
+    divides by zero there.
+    """
+    if max_chi == 1:
+        raise ValueError(
+            f"Compressed contraction needs max_chi >= 2 when "
+            f"a wire of the network needs dimension {needed} > 1 "
+            "(pass max_chi=None for exact contraction).")
+
+
 @factory
 class Diagram(frobenius.Diagram):
     """Classical-quantum circuits over qubits and optical modes"""
 
     ob = Ty
     grad = tensor.Diagram.grad
+    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
+
+    waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
+    feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.OPTYX_FEEDBACK)
+    delaying = DelayCategory.delaying.failing(messages.OPTYX_DELAY)
+
     boundary = diagram.Diagram.boundary
     unroll = diagram.Diagram.unroll
     one_step = diagram.Diagram.one_step
@@ -437,6 +466,14 @@ class Diagram(frobenius.Diagram):
         """
         left.assert_isadjoint(right)
         return cls.spider_factory(2, 0, left)
+
+    @classmethod
+    def cap_factory(cls, left: Ty, right: Ty) -> Spider:
+        """ The cap of a channel type, the dagger of its cup. """
+        left.assert_isadjoint(right)
+        return cls.spider_factory(0, 2, left)
+
+    trace = diagram.Diagram.trace
 
     def feedback(self, dom=None, cod=None, mem=None,
                  state=None, effect=None) -> Diagram:
@@ -500,20 +537,20 @@ class Diagram(frobenius.Diagram):
             burn_in : The number of ticks discarded first, certified from
                 `tol` for a passive diagram when not given.
             cap : The most photons an optical mode holds in an
-                :class:`discopy.optyx.sampling.Unravelling`.
+                :class:`~discopy.optyx.sampling.Unravelling`.
             shots : The number of independent trajectories, from the same
                 sampler; a list of them when given.
-            source : The :class:`discopy.optyx.sampling.Source` feeding the
+            source : The :class:`~discopy.optyx.sampling.Source` feeding the
                 inputs, one mode per input:
-                :class:`discopy.optyx.sampling.Fock`,
-                :class:`discopy.optyx.sampling.Coherent`,
-                :class:`discopy.optyx.sampling.Thermal` or a tensor of them.
+                :class:`~discopy.optyx.sampling.Fock`,
+                :class:`~discopy.optyx.sampling.Coherent`,
+                :class:`~discopy.optyx.sampling.Thermal` or a tensor of them.
 
         **Passive diagrams** — beam splitters, phase shifters and any other
-        linear optics, :class:`discopy.optyx.photonic.Create` boxes, photon
+        linear optics, :class:`~discopy.optyx.photonic.Create` boxes, photon
         loss and discards, on optical modes only, with loops starting in the
         vacuum — are sampled by their
-        :class:`discopy.optyx.sampling.Interferometer`: the loop is a Fock
+        :class:`~discopy.optyx.sampling.Interferometer`: the loop is a Fock
         state evolved by the unitary of the step, each output measured as
         soon as the modes it depends on are, so a tick costs
         what the photons in the loop and the inputs cost, not what every
@@ -524,7 +561,7 @@ class Diagram(frobenius.Diagram):
         probability and in one of its own otherwise.
 
         **Every other diagram** is sampled by its
-        :class:`discopy.optyx.sampling.Unravelling`, one box at a time on a
+        :class:`~discopy.optyx.sampling.Unravelling`, one box at a time on a
         pure state of the quantum wires and definite values of the classical
         ones:
 
@@ -538,7 +575,7 @@ class Diagram(frobenius.Diagram):
           measured, sampled and collapsed: these are the quantum
           trajectories of the channel;
         - a classical box, a
-          :class:`discopy.optyx.classical.ClassicalFunction` or a random
+          :class:`~discopy.optyx.classical.ClassicalFunction` or a random
           one, samples its outputs from its inputs, and a
           classically controlled box applies the box its values select;
         - photons with internal states are sampled on the diagram inflated
@@ -599,9 +636,9 @@ class Diagram(frobenius.Diagram):
                 burn_in: int = None, cap: int = 4, source=None) -> tuple:
         """
         The sampler of :meth:`sample` and its burn-in: the
-        :class:`discopy.optyx.sampling.Interferometer` of a passive diagram,
+        :class:`~discopy.optyx.sampling.Interferometer` of a passive diagram,
         with the burn-in it certifies within `tol` unless `burn_in` is given,
-        and the :class:`discopy.optyx.sampling.Unravelling` of any other,
+        and the :class:`~discopy.optyx.sampling.Unravelling` of any other,
         with the `burn_in` given, both fed by `source`.
         """
         try:
@@ -730,7 +767,7 @@ class Diagram(frobenius.Diagram):
         """
         The pure Kraus map of this channel diagram with every environment
         routed to the end of the codomain: a
-        :class:`discopy.optyx.core.diagram` diagram from `dom.single()` to
+        :class:`~discopy.optyx.core.diagram` diagram from `dom.single()` to
         `cod.single() @ env`.
 
         This is Stinespring dilation, layer by layer: a lossy channel is an
@@ -854,7 +891,7 @@ class Diagram(frobenius.Diagram):
 
         Loss is read off the diagram, not passed in: the one-step matrix is
         the path matrix of the loop's :meth:`dilate`, so a
-        :class:`discopy.optyx.photonic.PhotonLoss` or any other discarded
+        :class:`~discopy.optyx.photonic.PhotonLoss` or any other discarded
         environment in the loop enters `V_ll` as the isometry block it is,
         and shrinks its singular values by the amplitude it leaks.
 
@@ -1036,14 +1073,16 @@ class Diagram(frobenius.Diagram):
             tol : The error the certified depth approximates the fixed point
                 within, and the stopping distance of the fallback iteration.
             max_chi : The largest bond dimension a compressed contraction
-                keeps: a bond past it is truncated down to `max_chi`, with a
-                warning. The public `MAX_BOND_DIMENSION` of eight by default
-                — what a laptop contracts in seconds. `None` contracts
-                exactly, whatever that costs.
+                keeps: a bond past it is truncated down to `max_chi >= 2`,
+                with a warning (`max_chi=1` raises when a wire of the codomain
+                needs more than one dimension).
+                The public `MAX_BOND_DIMENSION` of eight by default — what a
+                laptop contracts in seconds. `None` contracts exactly,
+                whatever that costs.
             max_steps : The maximum number of time steps, including the final
                 readout. The public `DEFAULT_MAX_STEPS` is sixty-four.
             backend : An optional
-                :class:`discopy.optyx.core.backends.AbstractBackend` for the
+                :class:`~discopy.optyx.core.backends.AbstractBackend` for the
                 certified contraction. DisCoPy evaluates with
                 ``tensor.Functor``; Quimb contracts the same doubled network
                 with an optimised path, compressed to `max_chi`. The
@@ -1095,6 +1134,7 @@ class Diagram(frobenius.Diagram):
             (ReusableHyperCompressedOptimizer, HyperCompressedOptimizer))
         needed = max(network.truncation_dimensions(), default=1)
         if compressible and needed > max_chi:
+            refuse_chi_one(needed, max_chi)
             warnings.warn(
                 f"the contraction needs dimension {needed} but "
                 f"max_chi={max_chi}: the result is an approximation with "
@@ -1142,9 +1182,11 @@ class Diagram(frobenius.Diagram):
             max_steps : The depth at which it gives up and warns.
             max_chi : The largest bond dimension each contraction keeps,
                 as in :meth:`fix`; a bond past it is truncated down to
-                `max_chi` with a warning, once, at the first depth that
-                truncates. Each depth is contracted with a fresh optimiser.
-                `None` contracts exactly.
+                `max_chi >= 2` with a warning, once, at the first depth that
+                truncates (`max_chi=1` raises when a wire of the codomain needs
+                more than one dimension). Each
+                depth is contracted with a fresh optimiser. `None` contracts
+                exactly.
                 Note a truncated contraction biases the very distances
                 being watched, which is one more reason the criterion is
                 not a certificate.
@@ -1176,13 +1218,15 @@ class Diagram(frobenius.Diagram):
             nonlocal warned
             network = self.at_time(depth)
             needed = max(network.truncation_dimensions(), default=1)
-            if max_chi is not None and needed > max_chi and not warned:
-                warned = True
-                warnings.warn(
-                    f"the contraction needs dimension {needed} but "
-                    f"max_chi={max_chi}: the result is an approximation "
-                    "with those bonds truncated down to max_chi.",
-                    UserWarning, stacklevel=3)
+            if max_chi is not None and needed > max_chi:
+                refuse_chi_one(needed, max_chi)
+                if not warned:
+                    warned = True
+                    warnings.warn(
+                        f"the contraction needs dimension {needed} but "
+                        f"max_chi={max_chi}: the result is an approximation "
+                        "with those bonds truncated down to max_chi.",
+                        UserWarning, stacklevel=3)
             backend = backends.QuimbBackend(
                 hyperoptimiser=None if max_chi is None
                 else HyperCompressedOptimizer())
@@ -1459,7 +1503,7 @@ class Diagram(frobenius.Diagram):
     def to_path(self, dtype: type = complex):
         """Returns the :class:`Matrix` normal form
         of a :class:`Diagram`, or a formal
-        :class:`discopy.optyx.core.path.Sum` of them for a sum of diagrams.
+        :class:`~discopy.optyx.core.path.Sum` of them for a sum of diagrams.
         In other words, it is the underlying matrix
         representation of a :class:`path` and :class:`photonic` diagrams."""
         assert self.is_pure, "Diagram must be pure to convert to path."
@@ -1665,16 +1709,24 @@ class Diagram(frobenius.Diagram):
 
 class Channel(Diagram, frobenius.Box):
     """
-    Channel initialised by its Kraus map.
+    Channel initialised by its Kraus map, a free box of the same name when
+    none is given.
+
+    >>> f = Channel("f", dom=qubit, cod=bit @ qmode)
+    >>> assert f.kraus == diagram.Box(
+    ...     "f", diagram.bit, diagram.bit @ diagram.mode)
     """
 
     def __init__(
             self,
             name,
-            kraus,
+            kraus=None,
             dom=None,
             cod=None,
-            env=diagram.Ty()):
+            env=diagram.Ty(),
+            **params):
+        if kraus is None:
+            kraus = diagram.Box(name, dom.single(), cod.single() @ env)
         assert isinstance(kraus, diagram.Diagram)
         if dom is None:
             dom = Ty.from_optyx(kraus.dom)
@@ -1684,7 +1736,7 @@ class Channel(Diagram, frobenius.Box):
         assert kraus.cod == cod.single() @ env
         self.kraus = kraus
         self.env = env
-        super().__init__(name, dom, cod)
+        super().__init__(name, dom, cod, **params)
 
     semantic_attrs: tuple[str, ...] = ("kraus", )
     """
@@ -2012,7 +2064,7 @@ class Feedback(Diagram, frobenius.Box):
     A feedback loop connecting the last `mem` outputs of a channel diagram
     back to its last `mem` inputs, one time step later.
 
-    See :class:`discopy.optyx.core.diagram.Feedback`; doubling the loop gives
+    See :class:`~discopy.optyx.core.diagram.Feedback`; doubling the loop gives
     the loop of the doubled diagram, so `double` and `unroll` commute.
 
     The one boundary with a natural default is the effect: discarding is the
@@ -2177,7 +2229,7 @@ class Encode(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        states = tree.get('internal_states', None)
+        states = tree.get('internal_states')
         return cls(from_tree(tree['dom']), None if states is None
                    else tuple(map(list, states)))
 
@@ -2349,8 +2401,92 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
-class Hypergraph(hypergraph.Hypergraph):  # pragma: no cover
+class Hypergraph(hypergraph.Hypergraph):
+    """ A hypergraph of channels, whose functor is that of channels. """
     functor = Functor
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        Channel diagrams only, the category this hypergraph encodes.
+
+        >>> assert Hypergraph.checked_params() == (Diagram, )
+        """
+        return (Diagram, )
+
+
+class Box(Channel):
+    """
+    A free channel, its Kraus map a free box of the same name, built as the
+    boxes of any category are, so that generic code, e.g. a bubble or an
+    e-graph, can build one with :attr:`Diagram.box_factory`.
+
+    >>> f = Box("f", qubit, bit @ qmode)
+    >>> assert f.kraus == Channel("f", dom=qubit, cod=bit @ qmode).kraus
+    >>> assert Diagram.box_factory("g", qubit, qubit).bubble().args == (
+    ...     Box("g", qubit, qubit), )
+    >>> context = {"optyx": __import__("discopy").optyx}
+    >>> h = Box("h", qubit, qubit, env=diagram.mode)
+    >>> for box in (f, f.bubble(name="g"), h):
+    ...     assert eval(repr(box), context) == box
+    """
+    def __init__(self, name, dom, cod, **params):
+        super().__init__(name, dom=dom, cod=cod, **params)
+
+    def __repr__(self):
+        env = f", env={self.env!r}" if self.env else ""
+        args = f", args={self.args!r}" if self.args else ""
+        method = "" if self.method == "bubble" else f", method={self.method!r}"
+        return factory_name(type(self))\
+            + f"({self.name!r}, {self.dom!r}, {self.cod!r}{env}{args}{method})"
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None):
+        """
+        Generate the boxes of a channel diagram: one of the channels of
+        :mod:`~discopy.optyx.qubits`, :mod:`~discopy.optyx.photonic` and
+        :mod:`~discopy.optyx.classical` that has the boundary asked for, or
+        a free channel named by an identifier.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`Ty` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> from discopy.optyx.photonic import BBS
+        >>> assert find(Box.strategy(dom=qmode @ qmode),
+        ...             lambda box: isinstance(box, BBS)) == BBS(.25)
+        """
+        from hypothesis import strategies as st
+
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.optyx import classical, photonic, qubits
+
+        types = Ty.strategy() if types is None else types
+        sample = (
+            qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.H(),
+            qubits.Ket(0), qubits.Bra(1), qubits.BitFlipError(.25),
+            qubits.Measure(1), qubits.Encode(1), qubits.Discard(1),
+            photonic.BBS(.25), photonic.MZI(.25, .5), photonic.Phase(.25),
+            photonic.Create(1), photonic.Select(1), photonic.DualRail(1),
+            photonic.PhotonLoss(.5), photonic.NumberResolvingMeasurement(1),
+            photonic.PhotonThresholdMeasurement(),
+            photonic.Swap(1, 2),  # ty: ignore[invalid-argument-type]
+            classical.Not(), classical.Xor(), classical.Add(2),
+            classical.BinaryMatrix([[1, 0], [1, 1]]),
+            Measure(qmode), Encode(mode), Discard(qubit), Scalar(2))
+        gates = [box for box in sample
+                 if dom in (None, box.dom) and cod in (None, box.cod)]
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        boxes = st.tuples(st.uuids(), doms, cods).map(
+            lambda args: cls(f"f_{args[0].hex}", dom=args[1], cod=args[2]))
+        return st.one_of(st.sampled_from(gates), boxes) if gates else boxes
 
 
 Id = Diagram.id
@@ -2362,10 +2498,32 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-Diagram.spider_factory = Spider
+Diagram.spider_factory, Diagram.box_factory = Spider, Box
 Diagram.hypergraph_factory = Hypergraph
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.sum_factory = Sum
 Diagram.feedback_factory = Feedback
 Diagram.functor_factory = Functor
+
+for reason, laws in (
+        (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
+        (messages.OPTYX_DELAY, (
+            "delay_unit", "delay_composition", "spider_delay")),
+        (messages.CHANNEL_TREE, ("serialisation", "str_transparency")),
+        (messages.CHANNEL_DAGGER, (
+            "dagger_involution", "dagger_contravariance",
+            "dagger_monoidality", "dagger_involution_traced",
+            "dagger_contravariance_traced", "dagger_monoidality_symmetric",
+            "dagger_involution_rigid", "dagger_contravariance_rigid",
+            "rotate_contravariance_rigid", "adjunction_rigid"))):
+    for law in laws:
+        setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
+for reason, laws in (
+        (messages.CHANNEL_TREE, ("serialisation", )),
+        (messages.CHANNEL_DAGGER, (
+            "dagger_involution", "dagger_contravariance",
+            "dagger_monoidality"))):
+    for law in laws:
+        setattr(Hypergraph, law, getattr(
+            hypergraph.Hypergraph, law).failing(reason))

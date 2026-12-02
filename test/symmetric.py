@@ -4,7 +4,7 @@ import pickle
 
 from pytest import raises
 
-from discopy import feedback, symmetric
+from discopy import monoidal, symmetric
 from discopy.symmetric import *
 from discopy.utils import AxiomError, dumps, loads
 
@@ -12,7 +12,7 @@ from discopy.utils import AxiomError, dumps, loads
 def test_Swap():
     x, y = Ty('x'), Ty('y')
     assert repr(Swap(x, y)) == "symmetric.Swap("\
-        "feedback.Ty(feedback.Wire('x')), feedback.Ty(feedback.Wire('y')))"
+        "symmetric.Ty(monoidal.Wire('x')), symmetric.Ty(monoidal.Wire('y')))"
     assert Swap(x, y).dagger() == Swap(y, x)
     with raises(ValueError):
         Swap(x ** 2, Ty())
@@ -256,7 +256,7 @@ def test_Permutation_from_iterable():
             result = Permutation(dom, once)
             assert type(result) is type(listed) and result == listed
             assert hash(result) == hash(listed)
-            namespace = {"feedback": feedback, "symmetric": symmetric}
+            namespace = {"monoidal": monoidal, "symmetric": symmetric}
             assert eval(repr(result), namespace) == result
     assert Swap(x @ y, iter([1, 0])) == Swap(x, y)
 
@@ -350,7 +350,7 @@ def test_inherited_permutation_factory():
     from discopy import closed, markov, frobenius, tensor
 
     cases = [
-        (closed, closed.Ty("x"), closed.Ty("y")),
+        (closed.markov, closed.markov.Ty("x"), closed.markov.Ty("y")),
         (markov, markov.Ty("x"), markov.Ty("y")),
         (frobenius, frobenius.Ty("x"), frobenius.Ty("y")),
         (tensor, tensor.Dim(2), tensor.Dim(3))]
@@ -484,38 +484,6 @@ def test_coloured_Layer_merge():
     assert Layer(f, y).merge(Layer(x, g)).boxes_or_types == (f, g)
 
 
-def test_foliation_with_traces_and_permutations():
-    from discopy import tensor
-    x, y = Ty('x'), Ty('y')
-    f, g, h = Box('f', x @ x, x @ x), Box('g', y @ x @ x, x), Box('h', x, x)
-    F = tensor.Functor(
-        {x: 2, y: 3},
-        {f: list(range(16)), g: list(range(24)), h: [1, 2, 3, 4]},
-        dom=Diagram)
-    for diagram in [
-            f.trace() @ h,
-            h @ f.trace(left=True) >> Swap(x, x),
-            Permutation(x @ y @ x, [1, 2, 0]) >> g,
-            Swap(x, y) @ x >> y @ f.trace() @ x >> y @ h @ h]:
-        foliated = diagram.foliation()
-        assert foliated.boxes == diagram.boxes
-        assert Equation(foliated, diagram)
-        assert F(foliated) == F(diagram)
-    assert len((f.trace() @ h).foliation()) == 1
-
-
-def test_foliation_idempotence():
-    """ States keep their offsets and plumbing composes, whatever the
-    number of boxes in a layer. """
-    x, y = Ty('x'), Ty('y')
-    s, t, u = Box('s', Ty(), x), Box('t', Ty(), y), Box('u', Ty(), x)
-    f, g = Box('f', Ty(), x @ x @ x), Box('g', x, x)
-    traced = Trace(Diagram((Layer(x, f), ), x, x @ x @ x @ x), left=False)
-    for diagram in (s @ t @ u, s @ g @ u, s @ t >> Swap(x, y), traced):
-        foliated = diagram.foliation()
-        assert Equation(diagram, foliated)
-        assert foliated.foliation() == foliated
-
 def test_tensor_coalesces_plumbing():
     from functools import reduce
     x = Ty('x')
@@ -638,13 +606,36 @@ def test_term_errors_and_levels():
     assert Kappa((), f(a, b), 1).freevars == [a, b]
     read = (y @ x)(lambda b, a: f(a, b))
     assert type(read) is Kappa and read == Kappa((b, a), f(a, b))
-    low = monoidal.Constant(monoidal.Box('f', x @ y, x))
-    with raises(ValueError, match="block of variables"):
-        (y @ x)(lambda b, a: low(a, b))
-    assert type(x(lambda a: a)) is monoidal.Kappa
+    assert type(x(lambda a: a)) is Kappa
     assert x(lambda a: a) == Kappa((a, ), a)
-    assert type(f(a)) is Application and type(low(a)) is Application
-    assert type(low(monoidal.Variable('a', x))) is monoidal.Application
+    assert type(f(a)) is Application
+    assert type(f(monoidal.Variable('a', x))) is Application
+
+
+def test_term_refuses_a_box_of_a_lower_level_when_built():
+    from discopy import compact, markov
+    x, y = Ty('x'), Ty('y')
+    a, b = Variable('a', x), Variable('b', y)
+    box = monoidal.Box('f', x @ y, x)
+    low = monoidal.Constant(box)
+    planar = low(monoidal.Variable('a', x), monoidal.Variable('b', y))
+    assert type(planar) is monoidal.Application
+    for build in (
+            lambda: Constant(box), lambda: low(a), lambda: low(a, b),
+            lambda: Application(low, a), lambda: Kappa((), planar, 0),
+            lambda: (y @ x)(lambda b, a: low(a, b)),
+            lambda: markov.Constant(Box('f', x, x)),
+            lambda: Constant(Box('f', x, x))(markov.Variable('a', x))):
+        with raises(TypeError, match="Expected (symmetric|markov).Diagram"):
+            build()
+    high = Constant(compact.Box('f', compact.Ty('x'), compact.Ty('x')))
+    a = Variable('a', compact.Ty('x'))
+    term = Kappa((a, ), high(a))
+    assert term.category is compact.Diagram and term.eval() == high.box
+    lowest = monoidal.Kappa((monoidal.Variable('a', x), ), Constant(
+        Box('f', x, x))(monoidal.Variable('a', x)))
+    assert type(lowest.body) is Application and lowest.eval() == Box(
+        'f', x, x)
 
 
 def test_term_laws():
@@ -669,3 +660,14 @@ def test_term_laws():
     sampler = Sampler(TermBase, iter([0, 1]), [x], "a")
     v, w = Variable('v', x), Variable('w', x)
     assert str(sampler.state(y, (v, w))) == "c0(w, v)"
+
+
+def test_permutation_of_natural_numbers_at_each_level():
+    from discopy import comarkov, compact, frobenius, markov
+    for module in (symmetric, markov, comarkov, compact, frobenius):
+        nat = module.Diagram.ob.nat_factory
+        assert isinstance(nat(2), module.Diagram.ob)
+        diagram = module.Diagram.permutation([1, 0])
+        assert diagram.dom == nat(2) == diagram.cod
+        assert diagram == module.Diagram.swap(nat(1), nat(1))
+        assert module.Diagram.from_permutation([1, 0]).dom == nat(2)

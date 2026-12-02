@@ -558,12 +558,13 @@ def test_Bubble_dagger():
 def test_Bubble_every_level():
     from discopy import (
         spacial, feedback, braided, balanced, symmetric, markov, comarkov,
-        biclosed, closed, rigid, pivotal, ribbon, compact, frobenius)
+        closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
             spacial, feedback, braided, balanced, symmetric, markov,
-            comarkov, biclosed, closed, rigid, pivotal, ribbon, compact,
-            frobenius, pregroup, categorial, abstract):
+            comarkov, closed.monoidal, closed.symmetric, closed.markov,
+            rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
+            abstract):
         x, y = module.Ty('x'), module.Ty('y')
         bubble = module.Box('f', x, y).bubble(name="N")
         assert type(bubble) is module.Box and bubble.args, module
@@ -1217,8 +1218,7 @@ def test_box_factory():
     circuits and the networks. """
     from discopy import (
         cat, monoidal, braided, balanced, symmetric, traced, markov, rigid,
-        pivotal, ribbon, biclosed, closed, compact, frobenius, feedback,
-        tensor)
+        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1227,8 +1227,9 @@ def test_box_factory():
     assert network.Network.box_factory is network.Box
     for module in (
             monoidal, braided, balanced, symmetric, traced, markov, rigid,
-            pivotal, ribbon, biclosed, closed, compact, frobenius, feedback,
-            tensor, categorial, abstract, pregroup, zx):
+            pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.markov, compact, frobenius, feedback, tensor, categorial,
+            abstract, pregroup, zx):
         assert module.Diagram.box_factory is module.Box, module
 
 
@@ -1305,18 +1306,24 @@ def test_Equation_modulo_keeps_space():
 
 def test_Equation_eq_and_repr_keep_space():
     f = Box('f', Ty('x'), Ty('x'))
-    equation = Equation(f, f, symbol="->", space=2)
-    assert repr(equation).endswith(", symbols=('->',), space=2)")
+    equation = Equation(f, f, symbol="->", space=2, name="e")
+    assert repr(equation).endswith(", symbols=('->',), name='e', space=2)")
     assert eval(repr(equation), Diagram.environment()) == equation
     assert loads(dumps(equation)) == equation
-    assert equation != Equation(f, f, symbol="->")
-    assert hash(Equation(f, f, symbol="->", space=2)) == hash(equation)
+    assert equation != Equation(f, f, symbol="->", name="e")
+    assert equation != Equation(f, f, symbol="->", space=2)
+    assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
+        == hash(equation)
+    assert Equation(f, f, name="e").modulo(len).name == "e"
 
 
 def test_Equation_repr_without_terms():
-    equation = Equation(space=2)
-    assert repr(equation) == "monoidal.Equation(space=2)"
-    assert eval(repr(equation), Diagram.environment()) == equation
+    for equation, expected in [
+            (Equation(space=2), "monoidal.Equation(space=2)"),
+            (Equation(space=2, name="e"),
+             "monoidal.Equation(name='e', space=2)")]:
+        assert repr(equation) == expected
+        assert eval(repr(equation), Diagram.environment()) == equation
 
 
 x, y, z = map(Ty, "xyz")
@@ -1337,13 +1344,13 @@ def test_one_output():
 
 
 def test_pack():
-    X, Y, Z = map(closed.Ty, "XYZ")
-    left, right = closed.Box('f', X, Y), closed.Box('g', X, Z)
+    X, Y, Z = map(closed.markov.Ty, "XYZ")
+    left, right = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
     with raises(ValueError):
         TermBase.from_diagram(left @ right)
-    diagram = left @ right >> closed.Pack(Y * Z)
+    diagram = left @ right >> closed.markov.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
-    assert term.eval() == diagram and term.category is closed.Diagram
+    assert term.eval() == diagram and term.category is closed.markov.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1545,6 +1552,69 @@ def test_laws():
     term = find(TermBase.strategy(), lambda term: term.stack and "let" in str(
         term))
     assert all(law(term) for law in laws)
+
+
+def test_types_of_two_levels():
+    from discopy import braided, comarkov, feedback, frobenius, markov
+    x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
+    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
+    assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
+    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
+    f = braided.Box('f', x, y @ x)
+    assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
+    assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
+    assert braided.Box('f', u, u).dom is u
+    assert markov.Copy(u).dom == markov.Ty('u') != u
+    assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
+    assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
+    assert type(Nat(1) @ Nat(2)) is Nat
+    with raises(TypeError, match="one level above the others"):
+        markov.Nat(1) @ comarkov.Nat(1)
+    assert markov.Ty('x') @ u == markov.Ty('x', 'u') == u[:0] @ markov.Ty(
+        'x') @ u
+    with raises(TypeError, match="one level above the others, got markov.Ty"):
+        markov.Ty('x') @ comarkov.Ty('y')
+    incomparable = comarkov.Ty('x')
+    for refuse in (lambda: markov.Ty.cast(incomparable),
+                   lambda: markov.Box('f', incomparable, u),
+                   lambda: markov.Diagram.id(incomparable),
+                   lambda: incomparable @ markov.Box('f', u, u),
+                   lambda: comarkov.Merge(markov.Ty('x'))):
+        with raises(TypeError, match="got (co)?markov.Ty"):
+            refuse()
+    for nat in (markov.Nat, comarkov.Nat):
+        assert isinstance(frobenius.Nat(2), nat)
+        assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
+            1) @ frobenius.Nat(2)
+        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
+    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
+    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
+    delayed = feedback.Ty('x')
+    assert type(delayed.inside[0]) is not type(x.inside[0])
+    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
+        'x', 'x')
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
+                  lambda: x @ delayed, lambda: u @ delayed,
+                  lambda: feedback.symmetric.Ty('x') @ u,
+                  lambda: feedback.Box('f', x, x)):
+        with raises(TypeError):
+            mixed()
+
+
+def test_Layer_level():
+    from discopy import braided
+    x, y = Ty('x'), braided.Ty('y')
+    f = braided.Box('f', y, y)
+    assert Layer.level(braided.Ty, braided.Box) is None
+    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
+    assert Layer.level(braided.Nat, braided.Box) is None
+    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
+        assert Layer.level(*kinds) is braided.Ty
+    layer = Layer(x, f, x)
+    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
+    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
+    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
 
 
 def test_Functor_reads_a_higher_level_type_as_itself():

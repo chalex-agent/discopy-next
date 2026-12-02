@@ -9,6 +9,17 @@ def test_Cup_Cap_dagger():
     assert Cup(n, n.l).dagger() == Cap(n, n.l)
 
 
+def test_Swap_is_a_ribbon_Braid():
+    from discopy import ribbon
+    from discopy.feedback.closed import balanced, symmetric
+    x, y = Ty("x"), Ty("y")
+    swap = Swap(x, y)
+    assert isinstance(swap, ribbon.Braid)
+    assert isinstance(symmetric.Swap(x, y), balanced.Braid)
+    assert (swap.left, swap.right, swap.dom, swap.cod) == (x, y, x @ y, y @ x)
+    assert swap.dagger() == Swap(y, x) == Swap.from_tree(swap.dagger().to_tree())
+
+
 def test_cup_chaining():
     n, s, p = map(Ty, "nsp")
     A = Box('A', Ty(), n @ p)
@@ -85,3 +96,9 @@ def test_feedback_is_the_trace():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_Ty_is_a_closed_symmetric_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.symmetric.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.symmetric.Diagram)

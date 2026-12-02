@@ -20,6 +20,12 @@ from hypothesis.database import (
     DirectoryBasedExampleDatabase, GitHubArtifactDatabase,
     MultiplexedDatabase, ReadOnlyDatabase)
 
+# The matrix checks the categories of every module imported, and `import
+# discopy` leaves out optyx, which needs the extra of that name, and the
+# pictures of diagrams.
+import discopy.optyx  # noqa: F401  # pylint: disable=unused-import
+import discopy.drawing.picture  # noqa: F401  # pylint: disable=unused-import
+
 from proptest.report import (
     PASSED, UNSETTLED, Cell, classify, dumps, loads, render)
 

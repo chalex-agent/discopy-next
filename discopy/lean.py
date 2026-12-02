@@ -1,28 +1,28 @@
 """
-The categories of :mod:`discopy.abc` compiled to definitions of `Lean
+The categories of :mod:`~discopy.abc` compiled to definitions of `Lean
 <https://lean-lang.org>`_, read off the classes themselves.
 
-Each :class:`discopy.testable.Declaration` of a class is evaluated on
+Each :class:`~discopy.testable.Declaration` of a class is evaluated on
 :class:`Term`, symbols that record what is done to them, instead of the
-morphisms of a category. A :class:`discopy.testable.Rule` gives an operation
+morphisms of a category. A :class:`~discopy.testable.Rule` gives an operation
 of the structure with its typing law, e.g. ``cut`` gives ``comp`` and
 ``dom (comp f g) = A ∧ cod (comp f g) = C`` for ``f : A → B`` and
-``g : B → C``, and an :class:`discopy.testable.Axiom` gives a law, a
+``g : B → C``, and an :class:`~discopy.testable.Axiom` gives a law, a
 proposition about these operations. A class compiles to a ``structure`` of
 these operations and of its abstract methods, extending those of its bases,
 with one ``def`` per law, a ``Laws`` predicate of all the laws it inherits
 and a ``Functor`` structure of the maps that preserve its operations.
 Morphisms are untyped, as in the Python: one type ``Hom`` with ``dom`` and
 ``cod`` into ``Ob``, or into the objects a class specialises its bases to,
-e.g. ``Nat`` for :class:`discopy.abc.PRO`, see :func:`ob_type`, every law
+e.g. ``Nat`` for :class:`~discopy.abc.PRO`, see :func:`ob_type`, every law
 assuming its morphisms have the boundary their annotation states, so that the
 laws of a strict structure are plain equalities.
 
 A category declares which of the laws it inherits are broken, see
-:meth:`discopy.testable.Declaration.failing`: its :func:`theory` is the
+:meth:`~discopy.testable.Declaration.failing`: its :func:`theory` is the
 conjunction of the others, the structure its diagrams are meant to be the
 free one of. The Lean package ``discolean/`` proves it of the diagrams of
-:mod:`discopy.monoidal` and checks every definition compiled here, see
+:mod:`~discopy.monoidal` and checks every definition compiled here, see
 :func:`generate`.
 
 Summary
@@ -81,20 +81,20 @@ class Unsupported(Exception):
 class Term:
     """
     A symbol that records what is done to it: a method called on a term, or
-    on the category, is a term with that method as head, the term and the
+    on the category, is a term with that method as symbol, the term and the
     arguments as arguments, and the sort of the result.
 
     Parameters:
-        head : The variable, or the name of the method.
+        symbol : The variable, or the name of the method.
         args : The arguments of the method, terms or numbers.
         sort : ``"Ob"`` for an object, ``"Hom"`` for a morphism.
-        applied : Whether the head is a method rather than a variable.
+        applied : Whether the symbol is a method rather than a variable.
 
     >>> f, g = Term("f"), Term("g")
     >>> print((f >> g).dom)
     dom (comp f g)
     """
-    head: str
+    symbol: str
     args: tuple = ()
     sort: str = "Hom"
     applied: bool = False
@@ -106,9 +106,9 @@ class Term:
 
     @property
     def name(self) -> str:
-        """ The Lean name of the head: ``Ob`` after one returning objects
+        """ The Lean name of the symbol: ``Ob`` after one returning objects
         from objects, as ``tensorOb`` is the tensor of objects. """
-        name = LEAN_NAMES.get(self.head, self.head)
+        name = LEAN_NAMES.get(self.symbol, self.symbol)
         is_object_operation = self.applied and self.sort == "Ob" and all(
             isinstance(arg, Term) and arg.sort == "Ob" for arg in self.args)
         return f"{name}Ob" if is_object_operation else name
@@ -131,7 +131,7 @@ class Term:
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
-        if name in ("dom", "cod", "l", "r"):
+        if name in ("dom", "cod", "l", "r", "head", "tail"):
             return Term(name, (self, ), "Ob" if name in ("dom", "cod")
                         else self.sort, True)
         return lambda *args, **kwargs: apply(name, (self, *args), kwargs,
@@ -140,7 +140,7 @@ class Term:
     def __matmul__(self, other):
         """
         The tensor, whiskering an object beside a morphism into its identity
-        as :meth:`discopy.abc.MonoidalCategory.whisker` does.
+        as :meth:`~discopy.abc.MonoidalCategory.whisker` does.
         """
         left, right = (
             apply("id", (term, ), {}, "Hom") if term.sort == "Ob"
@@ -220,6 +220,8 @@ class Symbolic:
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
+        if not hasattr(self.cls, name):
+            raise Unsupported(f"{name} is not declared")
         returns = inspect.signature(
             getattr(self.cls, name)).return_annotation
         sort = {"C0": "Ob", "C1": "Hom"}.get(
@@ -268,10 +270,11 @@ class Compiled:
         if not prefix:
             return statement
         names = set(names) | set(self.operations())
-        words = statement.replace("(", "( ").replace(")", " )").split(" ")
+        words = statement.replace("(", "( ").replace(")", " )")\
+            .replace(",", " ,").split(" ")
         return " ".join(prefix + word if word in names else word
                         for word in words)\
-            .replace("( ", "(").replace(" )", ")")
+            .replace("( ", "(").replace(" )", ")").replace(" ,", ",")
 
     def operations(self) -> dict[str, str]:
         """ The signature of each operation the declaration applies. """
@@ -394,7 +397,7 @@ def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
 
 
 def bases(cls: type) -> list[type]:
-    """ The abstract classes of :mod:`discopy.abc` a class extends. """
+    """ The abstract classes of :mod:`~discopy.abc` a class extends. """
     return [base for base in cls.__bases__
             if base.__module__ == abc.__name__
             and issubclass(base, abc.Category)]
@@ -407,8 +410,8 @@ OBJECTS = {abc.Nat: "Nat", type(None): "Unit"}
 def ob_type(cls: type) -> str:
     """
     The Lean type of the objects of an abstract class: ``Ob``, unless it or
-    one of its bases specialises them, e.g. :class:`discopy.abc.PRO` to
-    ``Nat`` and :class:`discopy.abc.Monoid` to the single object ``Unit``.
+    one of its bases specialises them, e.g. :class:`~discopy.abc.PRO` to
+    ``Nat`` and :class:`~discopy.abc.Monoid` to the single object ``Unit``.
 
     >>> print(ob_type(abc.PROB), ob_type(abc.Group), ob_type(abc.Category))
     Nat Unit Ob
@@ -435,20 +438,22 @@ def type_arguments(cls: type, prime: str = "") -> str:
 
 
 SIGNATURE_SORTS = {"C0": "Ob", "C1": "Hom", "int": "Nat", "bool": "Bool"}
-""" The Lean type of an annotation of the methods of :mod:`discopy.abc`. """
+""" The Lean type of an annotation of the methods of :mod:`~discopy.abc`. """
 
 
 def method(cls: type, name: str) -> tuple[str, str]:
     """
     The Lean name and signature of a method of a class read off its
-    annotations, a morphism ``self`` first unless it is a class method and
-    variadic arguments as one more.
+    annotations, a morphism ``self`` first unless it is a class method, e.g.
+    a property, and variadic arguments as one more.
 
     >>> method(abc.ColouredMonoid, "tensor")
     ('tensor', 'Hom → Hom → Hom')
     """
-    is_classmethod = isinstance(vars(cls)[name], classmethod)
-    signature = inspect.signature(getattr(cls, name))
+    value = vars(cls)[name]
+    is_classmethod = isinstance(value, classmethod)
+    signature = inspect.signature(
+        value.fget if isinstance(value, property) else getattr(cls, name))
     parameters = list(signature.parameters.values())[
         0 if is_classmethod else 1:]
     sorts = [] if is_classmethod else ["Hom"]
@@ -492,7 +497,8 @@ def operations(cls: type) -> dict[str, str]:
     found += [method(cls, name) for name, value in vars(cls).items()
               if getattr(getattr(value, "__func__", value),
                          "__isabstractmethod__", False)
-              and not takes_keywords(getattr(cls, name))]
+              and not takes_keywords(
+                  getattr(value, "fget", None) or getattr(cls, name))]
     for name, signature in found:
         if result.setdefault(name, signature) != signature:
             raise Unsupported(f"{name} is {result[name]} and {signature}")
@@ -525,7 +531,7 @@ def structure(cls: type) -> str:
     ``Laws`` of the structure, extending those of its bases.
 
     Parameters:
-        cls : An abstract class, e.g. :class:`discopy.abc.Category`.
+        cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
 
     >>> print(structure(abc.DaggerCategory).splitlines()[2])
       dagger : Hom → Hom
@@ -594,7 +600,7 @@ def image(value) -> str:
     if not isinstance(value, Term):
         return render(value)
     if not value.applied:
-        return f"{'ob' if value.sort == 'Ob' else 'map'} {value.head}"
+        return f"{'ob' if value.sort == 'Ob' else 'map'} {value.symbol}"
     return " ".join([f"cat'.{value.name}", *map(wrap, map(image, value.args))])
 
 
@@ -664,7 +670,8 @@ def theory(category: type, cls: type) -> str:
     structure its diagrams are meant to be the free one of.
 
     Parameters:
-        category : A concrete category, e.g. :class:`discopy.monoidal.Diagram`.
+        category : A concrete category, e.g.
+            :class:`~discopy.monoidal.Diagram`.
         cls : The abstract class whose operations it is stated with.
 
     >>> from discopy.monoidal import Diagram
@@ -694,7 +701,7 @@ THEORIES = ((monoidal.Diagram, abc.MonoidalCategory), )
 
 def generate() -> str:
     """
-    The Lean file of every class of :mod:`discopy.abc` the compiler
+    The Lean file of every class of :mod:`~discopy.abc` the compiler
     translates, in order, and of the :data:`THEORIES`, listing the classes it
     does not translate with the reason, a class whose base it does not
     translate included. Run ``python -m discopy.lean`` to print it, as

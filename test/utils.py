@@ -113,10 +113,10 @@ def test_named_generic_pickle_subscript():
 
 def test_deprecated_ob():
     from discopy import (
-        biclosed, braided, compact, feedback, frobenius, pivotal, rigid)
+        braided, closed, compact, feedback, frobenius, pivotal, rigid)
     from discopy.lambek import pregroup
     from discopy.quantum import circuit
-    for module in (rigid, braided, biclosed, pivotal, frobenius, feedback,
+    for module in (rigid, braided, closed.monoidal, pivotal, frobenius, feedback,
                    circuit, pregroup, compact):
         with warns(DeprecationWarning):
             assert module.Ob is module.Wire
@@ -125,9 +125,9 @@ def test_deprecated_ob():
 
 
 def test_wire_tree_roundtrip():
-    from discopy import biclosed, braided, feedback, frobenius, pivotal, rigid
+    from discopy import closed, braided, feedback, frobenius, pivotal, rigid
     from discopy.quantum import circuit
-    for x in (rigid.Wire('x'), braided.Wire('x'), biclosed.Wire('x'),
+    for x in (rigid.Wire('x'), braided.Wire('x'), closed.monoidal.Wire('x'),
               pivotal.Wire('x'), frobenius.Wire('x'), feedback.Wire('x'),
               circuit.Digit(2)):
         assert from_tree(x.to_tree()) == x
@@ -179,12 +179,12 @@ def test_MappingOrCallable():
 
 def test_value_errors_have_messages():
     from discopy import closed, lens, symmetric
-    x, y = closed.Ty('x'), closed.Ty('y')
+    x, y = closed.markov.Ty('x'), closed.markov.Ty('y')
     for function, message in [
             (lambda: rigid.Box('f', 'x', 'y').curry(2), "split 2"),
-            (lambda: closed.Box('f', x, y).uncurry(), "exponential"),
-            (lambda: closed.Box('f', x, y << x @ x).uncurry(1), "uncurry 1"),
-            (lambda: closed.Box('f', x, y << x).uncurry(-1), "split -1"),
+            (lambda: closed.markov.Box('f', x, y).uncurry(), "exponential"),
+            (lambda: closed.markov.Box('f', x, y << x @ x).uncurry(1), "uncurry 1"),
+            (lambda: closed.markov.Box('f', x, y << x).uncurry(-1), "split -1"),
             (lambda: lens.Symmetric[symmetric.Diagram].permutation(
                 [0, 0], [x, x]), "permutation"),
             (lambda: pushout(2, 3, [1], [0, 1]), "equal length"),
@@ -270,6 +270,34 @@ def test_trees_written_by_main_keep_their_bytes():
     with open("test/fixtures/trees.jsonl") as file:
         for raw in file.read().splitlines():
             assert dumps(loads(raw)) == raw
+
+
+def test_types_shared_between_levels_load_as_those_of_their_level():
+    """ The fixtures are the diagrams below as `main` wrote them while the
+    levels from `spacial` to `comarkov` shared the types of `monoidal`,
+    `ribbon` those of `pivotal`, and the modules of `feedback`, `linear` and
+    `dataflow` those of the first of their package: they load equal to the
+    diagrams built now, with the types of their level, as do the trees of a
+    hypergraph and of a map (rel-int/discopy-next#679). """
+    import importlib
+    from discopy import compact, symmetric
+    with open("test/fixtures/shared_types.jsonl") as file:
+        *trees, graph, cmap = file.read().splitlines()
+    with open("test/fixtures/pickles/shared_types.pickle", "rb") as file:
+        pickles = pickle.load(file)
+    assert len(trees) == len(pickles) == 14
+    for raw, (level, old) in zip(trees, pickles.items()):
+        module = importlib.import_module(f"discopy.{level}")
+        x, y = module.Ty('x'), module.Ty('y')
+        f, g = module.Box('f', x @ y, y), module.Box('g', y @ x, x)
+        assert f"{level}.Ty" not in raw
+        assert loads(raw) == f @ x >> g == old
+        assert type(old.dom) is module.Ty is type(loads(raw).dom)
+    assert "symmetric.Ty" not in graph and "compact.Ty" not in cmap
+    assert loads(graph) == pickles["symmetric"].to_hypergraph()
+    x = compact.Ty('x')
+    assert loads(cmap) == compact.Box('f', x, x).to_map()
+    assert type(loads(graph).spider_types[0]) is symmetric.Ty
 
 
 @pytest.mark.parametrize('data', [
@@ -504,7 +532,7 @@ def test_unbiased_keyword_operand():
 
 DETERMINISTIC_HASHES = """
 from discopy import (cat, monoidal, symmetric, markov, comarkov, frobenius,
-                     biclosed, closed, rigid, tensor, matrix, python, testable)
+                     closed, rigid, tensor, matrix, python, testable)
 x, y = monoidal.Ty('x'), monoidal.Ty('y')
 f = monoidal.Box('f', x, y)
 g = cat.Box('f', cat.Ob('x'), cat.Ob('y'))
@@ -515,9 +543,12 @@ print([hash(value) for value in (
     markov.Copy(markov.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
     frobenius.Spider(1, 2, frobenius.Ty('x')),
     rigid.Cup(rigid.Ty('x'), rigid.Ty('x').r),
-    biclosed.Ty('x') >> biclosed.Ty('y'),
-    closed.Ty('x') >> closed.Ty('y'), matrix.NumPy(),
+    closed.monoidal.Ty('x') >> closed.monoidal.Ty('y'),
+    closed.markov.Ty('x') >> closed.markov.Ty('y'), matrix.NumPy(),
     tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]),
+    tensor.Box('g', tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1]).bubble(),
+    tensor.Box('g', tensor.Dim(2), tensor.Dim(2)).bubble(func=abs).bubble(),
+    tensor.Diff('x', abs), cat.Arrow.associativity,
     monoidal.List[type](int, str), python.Ty(int, str),
     testable.Equation(g, g.dagger()))])
 """
@@ -530,10 +561,9 @@ def test_deterministic_hashes():
     `hash` then answers a fresh number in every interpreter, which the
     determinism of `STYLE.md` rules out. One value per module that leads a
     setoid or a `__hash__`, hashed in two interpreters with `PYTHONHASHSEED`
-    fixed, see #479.
-
-    `tensor.Elementwise` is absent because its setoid holds the function it maps
-    with, whose hash is an address of its own, see #506.
+    fixed, see #479. A function is compared but not hashed, since its hash
+    is an address too: the func of a `tensor.Elementwise` or a `tensor.Diff`,
+    and that of a `testable.Declaration`, see #506.
 
     A `List` of classes, i.e. `python.Ty`, is here rather than in
     `test_setoid_holds_no_class` because a list hashes without a setoid, so
@@ -553,8 +583,7 @@ def test_setoid_holds_no_class():
     """
     A class in a setoid is an address in the hash whatever leads it: the hash
     of a class object is its identity, so `tensor.Box.setoid`'s `dtype` moved
-    between interpreters whether or not the key before it did, see #479. The
-    one component left that hashes as an address is a function, see #506.
+    between interpreters whether or not the key before it did, see #479.
     """
     from discopy import monoidal, tensor
     from discopy.quantum import gates

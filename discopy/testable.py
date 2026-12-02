@@ -3,7 +3,7 @@ Property-based testing of the axioms with `Hypothesis
 <https://hypothesis.readthedocs.io>`_.
 
 An :class:`Axiom` is an equation stated once on an abstract base class of
-:mod:`discopy.abc` and inherited by every category below it, its signature a
+:mod:`~discopy.abc` and inherited by every category below it, its signature a
 sequent: its type parameters are variables, e.g. objects ``A: Obj[C0]``, its
 parameters premises, e.g. a morphism ``f: Hom[C1, A, B]`` from ``A`` to
 ``B``, and its return annotation the type of its output, e.g. an equation
@@ -11,9 +11,9 @@ parameters premises, e.g. a morphism ``f: Hom[C1, A, B]`` from ``A`` to
 :func:`inhabits`. A :class:`Rule` is stated the same way, an operation of
 the structure with a morphism as conclusion:
 the terms of a free category are those its rules derive from boxes, see
-:meth:`discopy.cat.Arrow.search`, and from symmetric categories on also
+:meth:`~discopy.cat.Arrow.search`, and from symmetric categories on also
 those of the combinatorial representation their equations compare by, see
-:meth:`discopy.symmetric.Diagram.strategy`. Every strategy of a free category
+:meth:`~discopy.symmetric.Diagram.strategy`. Every strategy of a free category
 honours any boundary it is asked for.
 
 A law a category breaks is declared :meth:`Declaration.failing` where it
@@ -53,7 +53,10 @@ Summary
     L
     R
     Delay
+    Head
+    Tail
     Bang
+    Reflexive
     Over
     Under
     Repeat
@@ -101,6 +104,7 @@ from typing import (
 from discopy import messages
 from discopy.utils import (
     AxiomError,
+    assert_isinstance,
     NamedGeneric,
     classproperty,
     dumps,
@@ -141,6 +145,9 @@ class Equation[T]:
             fewer than the terms, overriding ``symbol``.
         up_to : The function up to which ``bool(equation)`` compares its
             terms, overriding the subclass' :attr:`up_to` if given.
+        name : The name of the equation, ``None`` by default. A named
+            equation is a generating 2-cell between its terms, so the name
+            counts in equality as the name of a box does.
 
     Example
     -------
@@ -153,12 +160,22 @@ class Equation[T]:
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
+
+    A name labels an equation without changing whether it holds:
+
+    >>> involution = Equation(f >> f, Box('id', x, x), name="involution")
+    >>> print(involution)
+    Equation(f >> f, id, name='involution')
+    >>> assert involution != Equation(*involution.terms)
     """
     up_to = None
     symbol = "="
 
-    def __init__(self, *terms, symbol=None, symbols=None, up_to=None):
-        self.terms = terms
+    def __init__(self, *terms, symbol=None, symbols=None, up_to=None,
+                 name: str | None = None):
+        if name is not None:
+            assert_isinstance(name, str)
+        self.terms, self.name = terms, name
         gaps = max(len(terms) - 1, 0)
         symbol = self.symbol if symbol is None else symbol
         self.symbols = gaps * (symbol, ) if symbols is None\
@@ -188,28 +205,30 @@ class Equation[T]:
 
     def __eq__(self, other):
         """
-        Two equations are equal when they have the same type, terms and
-        symbols, and the same ``up_to``: a callable is the same only if it
-        is identical, as when both equations take it from their type.
-        Whether an equation holds is :meth:`__bool__`, not this.
+        Two equations are equal when they have the same type, terms,
+        symbols and name, and the same ``up_to``: a callable is the same
+        only if it is identical, as when both equations take it from their
+        type. Whether an equation holds is :meth:`__bool__`, not this.
 
         >>> from discopy.cat import Ob, Box, Equation
         >>> x = Ob('x')
         >>> f, g = Box('f', x, x), Box('g', x, x)
         >>> assert Equation(f, g) == Equation(f, g) != Equation(g, f)
         >>> assert Equation(f, g) != Equation(f, g, symbol="->")
+        >>> assert Equation(f, g, name="e") != Equation(f, g, name="d")
         >>> assert Equation(f, g).modulo(len) == Equation(f, g).modulo(len)
         >>> assert Equation(f, g).modulo(lambda term: term)\\
         ...     != Equation(f, g).modulo(lambda term: term)
         """
         return type(self) is type(other) and self.terms == other.terms\
-            and self.symbols == other.symbols and self.up_to is other.up_to
+            and self.symbols == other.symbols and self.name == other.name\
+            and self.up_to is other.up_to
 
     def __hash__(self):
         """
-        The hash of the type, terms and symbols, so that equal equations
-        have equal hashes: as for a tuple, an equation is hashable when
-        its terms are.
+        The hash of the type, terms, symbols and name, so that equal
+        equations have equal hashes: as for a tuple, an equation is
+        hashable when its terms are.
 
         >>> from discopy.cat import Ob, Equation
         >>> assert hash(Equation(Ob('x'))) == hash(Equation(Ob('x')))
@@ -218,28 +237,32 @@ class Equation[T]:
         ...
         TypeError: unhashable type: 'list'
         """
-        return hash((factory_key(type(self)), self.terms, self.symbols))
+        return hash((
+            factory_key(type(self)), self.terms, self.symbols, self.name))
 
     def __repr__(self):
         """
         The terms, then the symbols unless they are all the :attr:`symbol`
-        of the class, so that
+        of the class, then the name unless it is ``None``, so that
         an equation reads back from its representation, unless it was given
         an ``up_to`` of its own, a callable with no representation.
 
         >>> from discopy.cat import Ob, Box, Equation
         >>> Equation(Box('f', Ob('x'), Ob('x')))
         cat.Equation(cat.Box('f', cat.Ob('x'), cat.Ob('x')))
-        >>> Equation(Ob('x'), Ob('y'), symbol="->")
-        cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',))
+        >>> Equation(Ob('x'), Ob('y'), symbol="->", name="e")
+        cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
         """
-        symbols = "" if all(symbol == self.symbol for symbol in self.symbols)\
-            else f", symbols={self.symbols!r}"
+        symbols = () if all(symbol == self.symbol for symbol in self.symbols)\
+            else (f"symbols={self.symbols!r}", )
+        name = () if self.name is None else (f"name={self.name!r}", )
         return factory_name(type(self))\
-            + f"({', '.join(map(repr, self.terms))}{symbols})"
+            + f"({', '.join((*map(repr, self.terms), *symbols, *name))})"
 
     def __str__(self):
-        return f"{type(self).__name__}({', '.join(map(str, self.terms))})"
+        name = () if self.name is None else (f"name={self.name!r}", )
+        return f"{type(self).__name__}"\
+            f"({', '.join((*map(str, self.terms), *name))})"
 
     def __bool__(self):
         terms = self.terms if self.up_to is None\
@@ -282,7 +305,7 @@ class Inequation[T](Equation[T]):
 def quotient(category, term):
     """
     A term up to the equation of its category, i.e. its image under the
-    ``up_to`` of :meth:`discopy.abc.Category.equation_factory`, the term
+    ``up_to`` of :meth:`~discopy.abc.Category.equation_factory`, the term
     itself when the category compares on the nose, so that a construction
     over any category, e.g. a parametric map or a lens, compares its parts
     as that category does.
@@ -526,6 +549,28 @@ class Delay[Coarse, Object](Constructor):
         return category.id(obj).delay().dom
 
 
+class Head[Object](Constructor):
+    """
+    The head of an object in a signature, ``x.head``, see
+    :class:`~discopy.abc.DataflowCategory`.
+
+    >>> from discopy.dataflow.symmetric import Ty
+    >>> assert Head[Ty('x')] == Ty('x').head
+    """
+    @staticmethod
+    def form(*args):
+        obj, = args
+        return obj.head
+
+
+class Tail[Object](Constructor):
+    """ The tail of an object in a signature, ``x.tail``. """
+    @staticmethod
+    def form(*args):
+        obj, = args
+        return obj.tail
+
+
 class Bang[Coarse, Object](Constructor):
     """
     The bang of an object in a signature, read off the bang of its identity
@@ -533,13 +578,24 @@ class Bang[Coarse, Object](Constructor):
     :class:`Delay` reads the delay, so that a category whose bang is the
     identity reads each object as its own bang.
 
-    >>> from discopy.bang import Ty, Diagram
+    >>> from discopy.linear.monoidal import Ty, Diagram
     >>> assert Bang[Diagram, Ty('x')] == Ty('x').bang()
     """
     @staticmethod
     def form(*args):
         category, obj = args
         return category.id(obj).bang().dom
+
+
+class Reflexive[Coarse](Constructor):
+    """
+    The reflexive object of a :class:`~discopy.abc.GoISituation` ``Coarse`` in
+    a signature, i.e. ``Coarse.reflexive()``.
+    """
+    @staticmethod
+    def form(*args):
+        category, = args
+        return category.reflexive()
 
 
 class Over[Base, Exponent](Constructor):
@@ -573,7 +629,7 @@ class Repeat[Object, N](Constructor):
 
 def position(variable: TypeVar, category: type) -> int | None:
     """
-    Which parameter of :meth:`discopy.abc.Category.typeparams` a type
+    Which parameter of :meth:`~discopy.abc.Category.typeparams` a type
     parameter of a class above a category stands for.
 
     The answer is read off the class that defines ``typeparams``. A type
@@ -606,7 +662,7 @@ def inhabits(value, kind) -> bool:
     """
     Whether a value has an evaluated type of a sequent: a morphism of
     ``Hom[C, dom, cod]`` has that boundary, compared by the
-    :meth:`discopy.abc.Category.ob_equation` of ``C``, the value of
+    :meth:`~discopy.abc.Category.ob_equation` of ``C``, the value of
     ``Var[T, x]`` is ``x``, an equation of ``Equation[T]`` has terms of
     type ``T``, as an inequation of ``Inequation[T]`` does, a tuple of
     ``tuple[T, ...]`` has its elements of these types and ``type[T]`` is a
@@ -650,12 +706,12 @@ class Declaration[**P, T](classmethod):
     :class:`Rule`.
 
     The category is the class the declaration is bound to, e.g.
-    :class:`discopy.cat.Arrow` for those of :class:`discopy.abc.Category`.
+    :class:`~discopy.cat.Arrow` for those of :class:`~discopy.abc.Category`.
     Its function is a classmethod of it, implicitly: its first parameter is
     the category and the others are its arguments, sampled in order. Its
     signature is a sequent: each type parameter is a variable of the sort
     its bound states, ``A: Obj[C0]`` an object, ``X: Atom[C0]`` an atomic
-    one and ``N: Nat`` a number, see :class:`discopy.abc.Nat`, each
+    one and ``N: Nat`` a number, see :class:`~discopy.abc.Nat`, each
     parameter a premise, ``f: Hom[C1, A, B]`` a morphism from ``A`` to
     ``B``, ``x: Var[C0, X]`` the value of an
     object expression and :data:`typing.Self` a term, and the return
@@ -664,7 +720,7 @@ class Declaration[**P, T](classmethod):
     :class:`R`, :class:`Delay`, :class:`Bang`, :class:`Over`, :class:`Under`
     and :class:`Repeat`, which stay expressions until the variables are
     substituted, see :func:`substitute`. The type parameters of the class
-    stating it stand for what :meth:`discopy.abc.Category.typeparams` says,
+    stating it stand for what :meth:`~discopy.abc.Category.typeparams` says,
     see :func:`position`, and the annotations are read as objects, see
     :meth:`annotations`, so that a module stating a law may use ``from
     __future__ import annotations``.
@@ -747,7 +803,15 @@ class Declaration[**P, T](classmethod):
         return f"{factory_name(self.category)}.{self.name}"
 
     def __hash__(self):
-        return hash((self.function, self.category, self.name))
+        """
+        The hash of the name and the category's key, the same in every
+        interpreter: the function is compared but not hashed, and the
+        category is hashed by its :func:`factory_key`, the hash of a function
+        or of a class being its address, see #506.
+        """
+        category = None if self.category is None\
+            else factory_key(self.category)
+        return hash((category, self.name))
 
     def bind(self, category: type[T]) -> Self:
         """ Bind the declaration to a concrete category. """
@@ -836,10 +900,10 @@ class Declaration[**P, T](classmethod):
         """
         Generate the scope and the arguments of the bound declaration: a
         variable of sort ``Obj`` from the strategy of the objects
-        :meth:`discopy.abc.Category.typeparams` names, :obj:`None` for the
+        :meth:`~discopy.abc.Category.typeparams` names, :obj:`None` for the
         single object of a monoid, of sort ``Atom`` from their
         ``generator_strategy`` and of a testable sort, e.g. ``N: Nat``, from
-        its own strategy, see :meth:`discopy.abc.Nat.strategy`, then a premise
+        its own strategy, see :meth:`~discopy.abc.Nat.strategy`, then a premise
         ``Hom[C1, A, B]`` from the strategy of the category with its boundary
         and ``params``, a premise ``Var[T, x]`` the value ``x``, a premise
         ``Perm[N]`` a permutation, ``Objs[C0, N]`` that many atomic objects,
@@ -927,8 +991,8 @@ class Axiom[**P, T](Declaration[P, T]):
         """
         The same law with its equation compared up to a function, so that a
         category weakens an inherited axiom in one statement, e.g.
-        ``Diagram.yanking = BalancedCategory.yanking.modulo(
-        Diagram.to_hypergraph)`` in :mod:`discopy.symmetric`.
+        ``Diagram.yanking = BalancedTracedCategory.yanking.modulo(
+        Diagram.to_hypergraph)`` in :mod:`~discopy.feedback.symmetric`.
         """
         @wraps(self.function)
         def equation(*args, **kwargs):
@@ -941,7 +1005,7 @@ class Axiom[**P, T](Declaration[P, T]):
         category generates with the given parameters, e.g. the rigid
         diagrams of the underlying monoidal category
         ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
-        see :meth:`discopy.cat.Arrow.search`. Assigned to its own attribute
+        see :meth:`~discopy.cat.Arrow.search`. Assigned to its own attribute
         beside a ``.failing`` declaration, it shows the matrix one expected
         failure and one green cell instead of one blanket expected failure.
         """
@@ -966,9 +1030,11 @@ class Axiom[**P, T](Declaration[P, T]):
         objects take no name, e.g. the shapes of a network, has none and
         raises ``TypeError``.
 
+        The equation is named after the law, the generating 2-cell it states:
+
         >>> from discopy.cat import Arrow
         >>> print(Arrow.associativity.canonical())
-        Equation(f >> g >> h, f >> g >> h)
+        Equation(f >> g >> h, f >> g >> h, name='associativity')
         """
         try:
             self.category.ob("A")
@@ -996,16 +1062,20 @@ class Axiom[**P, T](Declaration[P, T]):
         # pylint: disable-next=import-outside-toplevel  # off the package
         from hypothesis.errors import UnsatisfiedAssumption
         try:
-            return self(**arguments)  # ty: ignore[invalid-return-type]
+            equation = self(**arguments)
         except AxiomFailure as failure:
-            return failure.equation
+            equation = failure.equation
         except UnsatisfiedAssumption:
             return NotImplemented
+        if isinstance(equation, Equation) and equation.name is None:
+            equation = copy(equation)
+            equation.name = self.name
+        return equation  # ty: ignore[invalid-return-type]
 
     def draw(self, **params):
         """
         Draw the :meth:`canonical` equation of the law, the parameters those
-        of :meth:`discopy.monoidal.Equation.draw`.
+        of :meth:`~discopy.monoidal.Equation.draw`.
 
         >>> from discopy import rigid
         >>> rigid.Diagram.snake_equations.draw(
@@ -1158,7 +1228,7 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
     the structure they axiomatise, and says how to generate the terms those
     axioms quantify over with :meth:`strategy`.
 
-    A :class:`discopy.abc.Category` states the laws of a categorical
+    A :class:`~discopy.abc.Category` states the laws of a categorical
     structure, a :class:`Serialisable` those of writing a term down and
     reading it back, which is why the two meet here rather than in either.
     """
@@ -1250,11 +1320,15 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         but not a structural box, e.g. a braid, which
         :func:`assert_structural_boxes` checks instead.
         A :class:`TestableGeneric` is checked on the subscripts by the
-        parameters its ``checked_params`` names, and on no other.
+        parameters its ``checked_params`` names, and on no other, while a
+        class of its own that subclasses a subscript, e.g. a circuit, a
+        tensor diagram of complex numbers, is checked as any other class.
 
         >>> from discopy.cat import Arrow, Box
+        >>> from discopy.quantum.circuit import Circuit
+        >>> assert Circuit in Testable.enrolled()
         >>> from discopy.monoidal import Ty
-        >>> from discopy.biclosed import TermBase
+        >>> from discopy.closed.monoidal import TermBase
         >>> assert Arrow in Testable.enrolled() and Ty in Testable.enrolled()
         >>> assert Box not in Testable.enrolled()
         >>> from discopy.lambek.abstract.proofnet import ProofNet
@@ -1275,6 +1349,11 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
                 and getattr(testable, "box_factory", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_subscripted(testable):
+            return "__is_named_generic__" not in vars(testable) and any(
+                "__is_named_generic__" in vars(base)
+                for base in testable.__mro__[1:])
+
         checked = {
             generic[param] for generic in TestableGeneric.subclasses()[1:]
             if "__is_named_generic__" not in vars(generic)
@@ -1282,7 +1361,8 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         return tuple(sorted((
             testable for testable in cls.subclasses()
             if (testable in checked
-                or not issubclass(testable, TestableGeneric))
+                or not issubclass(testable, TestableGeneric)
+                or is_subscripted(testable))
             and own_terms(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
@@ -1349,7 +1429,7 @@ class Serialisable[T](Testable[T]):
         term prints the names its own module binds: ``Dim`` in
         ``discopy.tensor`` is the one a tensor is built from. Under both
         come numpy's scalar types whose names ``builtins`` lacks, where
-        :func:`discopy.utils.resolve_factory` reads a ``dtype``, so that
+        :func:`~discopy.utils.resolve_factory` reads a ``dtype``, so that
         ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates.
 
         The import is local because the package imports this module.
@@ -1444,7 +1524,7 @@ class Serialisable[T](Testable[T]):
         """
         A term loads back from its pickle, of the same class: the equation
         is between the pairs of a class and a term, since a subscript of a
-        :class:`discopy.utils.NamedGeneric` is part of what a pickle keeps.
+        :class:`~discopy.utils.NamedGeneric` is part of what a pickle keeps.
         """
         loaded = pickle.loads(pickle.dumps(term))
         return Equation((type(loaded), loaded), (type(term), term))
@@ -1527,7 +1607,7 @@ class Equivalence(Testable):
 
     Example
     -------
-    >>> from discopy.biclosed import Ty, TermBase
+    >>> from discopy.closed.monoidal import Ty, TermBase
     >>> X = Ty("X")
     >>> f, g = (X << X)("f"), (X << X)("g")
     >>> terms = X(lambda x: f(x)), X(lambda y: f(y)), g

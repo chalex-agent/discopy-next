@@ -142,3 +142,26 @@ def test_Parser_from_pretrained(tmp_path):
         Parser({}, {}).decode([["Alice"]])
     assert Parser.from_pretrained(tmp_path, root=frozenset({"N"}))(
         "Alice runs") is None
+
+
+@pytest.mark.slow
+def test_Parser_from_pretrained_hub():
+    pytest.importorskip("transformers")
+    parser = Parser.from_pretrained()
+    sentence = "DisCoPy diagrams are the arrows of the free monoidal category"
+
+    def show(tree):
+        return tree.word if tree.word is not None else "{}({})".format(
+            tree.rule, ", ".join(map(show, tree.children)))
+
+    def leaves(tree):
+        return [tree] if tree.word is not None else [
+            leaf for child in tree.children for leaf in leaves(child)]
+
+    tree = parser.derive(sentence)
+    assert show(tree) == (
+        "ba(u(fa(DisCoPy, diagrams)), fa(are, fa(the, ba(arrows, fa(of, "
+        "fa(the, fa(free, fa(monoidal, category))))))))")
+    cats = {leaf.word: leaf.cat for leaf in leaves(tree)}
+    assert cats["free"] == cats["monoidal"] == "N/N"
+    assert parser(sentence).cod == Ty("S")
