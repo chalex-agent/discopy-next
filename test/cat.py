@@ -893,8 +893,8 @@ BROKEN = {
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
     },
     "tree": {
-        "rewrite.Layer monoidal.Interchange braided.{Slide,Unbraid} rigid.Unsnake":
-        "a rewrite has no tree of its own yet, only that of a box",
+        "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
+        "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Feedback,Feedforward,Trace}":

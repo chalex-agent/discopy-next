@@ -2546,8 +2546,9 @@ let(e(x2), lambda: h(x1), offset=1)))
                 step = result.cod.rewrite_to(
                     diagram, params.get("left", False))
             except AxiomError:
-                step = self.rewrite_factory.box_factory(
-                    normalize.__name__, result.cod, diagram)
+                step = self.rewrite_factory.box_factory(getattr(
+                    normalize, "__name__", type(normalize).__name__),
+                    result.cod, diagram)
             result = result >> step
         return result
 
@@ -2590,9 +2591,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: f and g are not equal up to interchange.
+
+        From :mod:`~discopy.rigid` up it still only interchanges: a snake
+        is not equal to a wire up to interchange.
+
+        >>> from discopy import rigid
+        >>> snake = rigid.Diagram.id(rigid.Ty('x')).transpose()
+        >>> snake.interchanges_to(rigid.Diagram.id(rigid.Ty('x')))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: ... are not equal up to interchange.
         """
-        down = self.normalization(left=left)
-        up = other.normalization(left=left).dagger()
+        down = self.normalization(normalize=Diagram.normalize, left=left)
+        up = other.normalization(
+            normalize=Diagram.normalize, left=left).dagger()
         if down.cod != up.dom:
             raise AxiomError(messages.NOT_INTERCHANGED.format(self, other))
         layers, seen = [], {self: 0}
@@ -2635,7 +2647,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> print((s >> s @ x).rewrite_to(s >> x @ s))
         Interchange(s, s)
         """
-        if len(self) == len(other) and self != other:
+        if len(self) == len(other) and self.inside != other.inside:
             i = next(i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that)
             for j, side in itertools.product((i, i - 1), (left, not left)):

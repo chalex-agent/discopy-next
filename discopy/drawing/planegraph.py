@@ -888,7 +888,9 @@ which to_drawing recomputes.
         crossings = [{
             node.j: (node.box, drawing.positions[node])
             for node in drawing.box_nodes
-            if node.box.draw_as_braid or node.box.draw_as_wires}
+            if node.box.draw_as_braid or node.box.draw_as_permutation
+            or node.box.draw_as_wires and len(node.box.dom) == 2
+            == len(node.box.cod)}
             for drawing in ends]
         moving = [{j for j, crossing in mine.items()
                    if crossing not in theirs.values()}
@@ -1042,6 +1044,14 @@ which to_drawing recomputes.
         ...        if node.kind == "box_cod")
         [('box_cod', 0, 0, 1), ('box_cod', 0, 1, 0), ('box_cod', 1, 0, 0), \
 ('box_cod', 1, 1, 1)]
+
+        A cup or a cap is drawn as wires, but it is not a crossing:
+
+        >>> from discopy import rigid
+        >>> z = rigid.Ty('z')
+        >>> snake = z @ rigid.Cap(z.r, z) >> rigid.Cup(z, z.r) @ z
+        >>> len(snake.to_drawing().strands())
+        2
         """
         result = {}
         for node in self.nodes:
@@ -1056,7 +1066,9 @@ which to_drawing recomputes.
                         queue.append(following)
                         continue
                     box = following.box
-                    if not (box.draw_as_braid or box.draw_as_wires):
+                    if not (box.draw_as_braid or box.draw_as_permutation
+                            or box.draw_as_wires
+                            and len(box.dom) == 2 == len(box.cod)):
                         continue
                     indices = box.permutation_indices\
                         if box.draw_as_permutation else (1, 0)

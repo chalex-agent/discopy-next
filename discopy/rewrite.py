@@ -174,6 +174,21 @@ class Layer[category](cat.Box, TestableGeneric):
             if isinstance(box.data, Step) else box.to_drawing(),
             dom=self.context.factory, cod=Drawing)(self.context)
 
+    def to_tree(self) -> dict:
+        """
+        Not implemented: a rewrite has no tree yet, see
+        `next#856 <https://github.com/rel-int/discopy-next/issues/856>`_, so
+        that none is written that does not decode.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> x = Ty('x')
+        >>> Interchange(Box('f', x, x), Box('g', x, x)).to_tree()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: Interchange[monoidal.Diagram] has no tree yet.
+        """
+        raise NotImplementedError(messages.NO_TREE.format(type(self).__name__))
+
     def dagger(self) -> Layer:
         """ The layer in the same context, with each step reversed. """
         return type(self)(self.fill(lambda step: step.dagger().hole))
@@ -330,6 +345,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         >>> assert len(rewrite.frames(4)) == 1 + 4 + 4
         >>> assert len(Rewrite.id(m).frames(4)) == 1
         """
+        if tween < 1:
+            raise ValueError(messages.NOT_TWEEN.format(tween))
         result = [self.dom.to_drawing()]
         for layer in self.inside:
             first, *others = (layer.frame(k / tween) for k in range(tween + 1))
@@ -357,8 +374,11 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         height = max(frame.height for frame in frames)
         frames = [frame.stretch(height - frame.height) for frame in frames]
         params.setdefault("smooth_wires", tween > 1)
-        params.setdefault("xlim", (0, max(frame.width for frame in frames)))
-        params.setdefault("ylim", (0, max(frame.height for frame in frames)))
+        width = max(frame.width for frame in frames)
+        if params.get("left_to_right", False):
+            width, height = height, width
+        params.setdefault("xlim", (0, width))
+        params.setdefault("ylim", (0, height))
         return to_gif(*frames, **params)
 
 
@@ -424,6 +444,8 @@ h: x -> x @ x instead.
             str(self), self.dom.dom, self.dom.cod, data=self)
         Rewrite.__init__(self, (Layer[self.category](self.hole), ),
                          self.dom, self.cod, _scan=False)
+
+    to_tree = Layer.to_tree
 
     def frame(self, t: float) -> Drawing:
         """

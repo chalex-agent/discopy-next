@@ -13,6 +13,7 @@ from base64 import b64encode
 from PIL import Image
 from tempfile import TemporaryDirectory
 
+from discopy import messages
 from discopy.utils import Node, Point
 from discopy.drawing import backend, planegraph
 from discopy.drawing.backend import (
@@ -194,8 +195,12 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
             max(getattr(step, attr) for step in steps)
             for attr in (attrs[::-1] if params["left_to_right"] else attrs))
     if tween > 1:
-        params.setdefault("xlim", (0, max(step.width for step in steps)))
-        params.setdefault("ylim", (0, max(step.height for step in steps)))
+        width, height = (max(getattr(step, attr) for step in steps)
+                         for attr in ("width", "height"))
+        if params["left_to_right"]:
+            width, height = height, width
+        params.setdefault("xlim", (0, width))
+        params.setdefault("ylim", (0, height))
     with TemporaryDirectory() as directory:
         for i, _diagram in enumerate(steps):
             tmp_path = os.path.join(directory, f'{i}.png')
@@ -242,7 +247,13 @@ def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:
     >>> steps = [d.to_drawing() for d in (f @ x >> x @ g, x @ g >> f @ x)]
     >>> assert len(tweened(steps, 4)) == 1 + 4
     >>> assert len(tweened(steps + [f.to_drawing()], 1)) == 3
+    >>> tweened(steps, 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: tween must be a positive integer, not 0.
     """
+    if tween < 1:
+        raise ValueError(messages.NOT_TWEEN.format(tween))
     result = steps[:1]
     for before, after in zip(steps, steps[1:]):
         result += [before.interpolate(after, k / tween)

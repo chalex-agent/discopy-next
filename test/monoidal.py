@@ -711,6 +711,21 @@ def test_interchanges_to_planar_match():
                    for layer in rewrite.inside for step in layer.steps)
 
 
+def test_rewrite_to_and_normalization_edge_cases():
+    """ Two empty diagrams of different types are not one move apart, and a
+    normaliser without a name still names its steps. """
+    x, y = Ty('x'), Ty('y')
+    with raises(AxiomError):
+        Id(x).rewrite_to(Id(y))
+    f, g = Box('f', x, x), Box('g', x, x)
+
+    class Replace:
+        def __call__(self, diagram, **params):
+            yield g
+
+    assert f.normalization(normalize=Replace()).inside[0].name == "Replace"
+
+
 def test_Id_init():
     assert Id(Ty('x')) == Diagram.id(Ty('x'))
 

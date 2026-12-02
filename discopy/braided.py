@@ -579,6 +579,8 @@ class Slide[category](rewrite.Step):
         box, offset = diagram.boxes[i], diagram.offsets[i]
         dom = diagram.inside[i].dom
         left_wires, right_wires = dom[:offset], dom[offset + len(box.dom):]
+        if not (left_wires if left else right_wires):
+            raise AxiomError(messages.NO_BRAID_TO_SLIDE.format(box, i))
         wire = left_wires[-1:] if left else right_wires[:1]
         step = cls(
             box, wire,  # ty: ignore[invalid-argument-type]

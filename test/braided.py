@@ -73,3 +73,12 @@ def test_Braid_to_tree():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_slide_needs_a_wire():
+    from pytest import raises
+    from discopy.utils import AxiomError
+    f = Box('f', Ty('x'), Ty('x'))
+    for left in (True, False):
+        with raises(AxiomError):
+            Slide.at(f, 0, left=left)
