@@ -10,7 +10,7 @@
 
 - [x] `pivotal.TemperleyLieb`: matching plus a forest of loops per region, AHU-canonical; `compose` total
 - [x] `compact.Brauer`: matching plus a multiset of atomic loops
-- [WIP] @amp-T-a65aea29-2026-12-02 18:41 `ribbon.Tangle`: loops stay as cap then cup, docstring; functors map a loop through its cup and cap
+- [x] `ribbon.Tangle`: loops stay as cap then cup, docstring; functors map a loop through its cup and cap
 - [ ] drawing: loops in the plumbing band
 - [ ] loops in the sampled terms of the property matrix and of the hypergraph cross-checks
 - [ ] audit: every place assuming a cospan's legs are jointly surjective, with file:line; fix the bugs
