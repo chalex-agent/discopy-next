@@ -55,7 +55,7 @@
 - [WIP] @T-a95462d5-2026-12-02 10:17 backend.py:2864 white halo in coloured regions
 - [WIP] @T-a95462d5-2026-12-02 10:17 drawing/__init__.py:185 reject non-positive tween
 - [WIP] @T-a95462d5-2026-12-02 10:17 drawing/__init__.py:198 left_to_right limits
-- [ ] braided.py:582 Slide.at with no wire on the side
+- [WIP] @T-a95462d5-2026-12-02 10:17 braided.py:582 Slide.at with no wire on the side
 - [ ] monoidal.py:2594 interchanges_to on rigid diagrams records unsnakes
 - [ ] monoidal.py:3376 Interchange serialisation
 - [ ] monoidal.py:2640 rewrite_to leaks StopIteration
