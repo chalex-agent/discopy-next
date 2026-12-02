@@ -301,7 +301,11 @@ def curve(a: Point, b: Point, steps: int = 8) -> list[tuple[Point, Point]]:
 
 
 def between(a: Point, b: Point, t: float) -> Point:
-    """ The point a fraction ``t`` of the way from ``a`` to ``b``. """
+    """ The point a fraction ``t`` of the way from ``a`` to ``b``.
+
+    >>> between(Point(0, 0), Point(4, 2), .25)
+    Point(x=1.0, y=0.5)
+    """
     return Point(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
 
 

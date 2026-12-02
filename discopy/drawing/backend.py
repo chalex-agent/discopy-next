@@ -550,6 +550,15 @@ class Backend(ABC):
         braid or the leg of a spider sliding through it along an isotopy, see
         :meth:`discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
         and only :class:`Matplotlib` draws it.
+
+        Example
+        -------
+        >>> points = [(0, 0), (0, .5), (1, .5), (1, 1)]
+        >>> backend = Matplotlib()
+        >>> backend.draw_halo(points)
+        >>> halo, = backend.axis.patches
+        >>> assert halo.get_linewidth() == 7 * backend.linewidth
+        >>> assert Backend.draw_halo(backend, points) is None
         """
 
     def draw_bezier(self, points, adaptive=True):
@@ -2841,6 +2850,12 @@ class Matplotlib(Backend):
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
     def draw_halo(self, points):
+        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`.
+
+        >>> backend = Matplotlib()
+        >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)])
+        >>> assert len(backend.axis.patches) == 1
+        """
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
