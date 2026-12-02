@@ -406,13 +406,16 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         >>> from hypothesis import find
         >>> p = find(Permutation.strategy(dom=3), lambda p: p[0] == 2)
         >>> assert p[0] == 2 and sorted(p) == [0, 1, 2]
+        >>> p = find(Permutation.strategy(cod=4), lambda p: True)
+        >>> assert p.dom == Nat(4)
         """
         from hypothesis import reject, strategies as st
 
         @st.composite
         def permutations(draw):
+            fixed = dom if dom is not None else cod
             n = int(draw(Nat.strategy(max_size=max_size))
-                    if dom is None else dom)
+                    if fixed is None else fixed)
             if cod is not None and int(cod) != n:
                 return reject()
             return cls(draw(st.permutations(range(n))), n)

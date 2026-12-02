@@ -43,6 +43,8 @@ import operator
 from collections.abc import Callable
 from dataclasses import dataclass
 from math import inf
+from numbers import (
+    Complex as ComplexNumber, Integral, Real as RealNumber)
 from typing import Any, ClassVar, Self
 
 from discopy.abc import Ring, Rig
@@ -198,6 +200,9 @@ class Integer(RingScalar):
 
     >>> assert Integer(2) * -Integer(3) == Integer(-6)
     """
+    def __post_init__(self):
+        if not isinstance(self.value, Integral):
+            raise ValueError(f"Expected an integer, got {self.value!r}.")
 
 
 class Real(RingScalar):
@@ -210,6 +215,10 @@ class Real(RingScalar):
     zero_value, one_value = 0., 1.
     values = (-2., -1., 0., .5, 1., 2.)
 
+    def __post_init__(self):
+        if not isinstance(self.value, RealNumber):
+            raise ValueError(f"Expected a real number, got {self.value!r}.")
+
 
 class Complex(RingScalar):
     """
@@ -219,3 +228,8 @@ class Complex(RingScalar):
     """
     zero_value, one_value = 0j, 1 + 0j
     values = (-1 + 0j, 0j, 1 + 0j, 1j, -1j, 1 + 1j)
+
+    def __post_init__(self):
+        if not isinstance(self.value, ComplexNumber):
+            raise ValueError(
+                f"Expected a complex number, got {self.value!r}.")

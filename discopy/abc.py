@@ -2514,15 +2514,28 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](Category[C0, C1]):
 
     def oplus(self, *others: C1) -> C1:
         """ The sum of arrows, the tensor of the :meth:`additive` view. """
-        view = self.additive()
-        return type(self).view(view.view(self).tensor(*map(view.view, others)))
+        return self.in_view(self.additive(), *others)
 
     __or__ = oplus
 
     def otimes(self, *others: C1) -> C1:
         """ The product of arrows, the tensor of :meth:`multiplicative`. """
-        view = self.multiplicative()
-        return type(self).view(view.view(self).tensor(*map(view.view, others)))
+        return self.in_view(self.multiplicative(), *others)
+
+    def in_view(self, view: type[MonoidalCategory], *others: C1) -> C1:
+        """
+        The tensor of arrows in a view, given back in the class of ``self``:
+        the view need not be a rig category itself, an arrow moves to it as
+        :meth:`view` moves it.
+
+        >>> from discopy.python.finset import Function, Product
+        >>> f = Function([0, 0], 1, 2)
+        >>> assert f.in_view(Product, f) == f.otimes(f)
+        """
+        move = RigCategory.view.__func__
+        moved = [move(view, arrow)  # ty: ignore[invalid-argument-type]
+                 for arrow in (self, *others)]
+        return type(self).view(moved[0].tensor(*moved[1:]))
 
     @classmethod
     @abstractmethod
