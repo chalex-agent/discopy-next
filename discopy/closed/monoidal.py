@@ -949,6 +949,9 @@ class TermBase(Serialisable, AlphaEquivalence):
         Terms are equal when they are of the same class, with the same name,
         boundary and data, unless a term former says otherwise, e.g.
         :meth:`Application.setoid`.
+
+        >>> X = Ty("X")
+        >>> assert X("x") == X("x") != X("y") and X("x") != Variable("x", X)
         """
         return (factory_key(type(self)), self.name, self.dom, self.cod,
                 self.is_dagger, self.data)
