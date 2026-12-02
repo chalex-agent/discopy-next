@@ -5,7 +5,7 @@
 > > - what purposes does "datatype" serve? for now make it adhere to the theory as closely as possible rather than trying to bring idiosyncracies from #740. in fact, keep polynomials and datatypes out of this PR for now. focus on the above point, we'll come back to it in later phases
 
 - [x] polynomial and Datatype out of this PR: module, tests, docs, changelog, ADR
-- [WIP] @T-8b7f6b9f-2026-12-02 15:08 CMonCategory instances that break its laws: path.Matrix
+- [x] CMonCategory instances that break its laws: path.Matrix
 - [ ] abc.RigCategory: additive() and multiplicative() views, oplus written |, distributors, annihilators, laws
 - [ ] a first RigCategory instance whose subclasses all satisfy it
 - [ ] ADR, changelog, ABC.lean, next-checks
