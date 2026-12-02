@@ -37,6 +37,9 @@ STREAM_SLIDING = (
 STREAM_HEAD = (
     "A stream whose first step {} writes the memory {} has no head: "
     "{} cannot discard it.")
+STREAM_HEAD_MEMORY = (
+    "A stream whose first step {} reads the memory {} has no head: no step "
+    "before it writes that memory.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."

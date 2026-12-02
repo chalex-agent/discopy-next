@@ -577,8 +577,20 @@ class Stream[category](FeedbackCategory, TestableGeneric):
         ...
         discopy.utils.AxiomError: A stream whose first step g0 writes the \
 memory m0 has no head: symmetric.Diagram cannot discard it.
+
+        A stream whose first step reads a memory has no head either, since
+        nothing before it writes that memory:
+
+        >>> Stream.sequence("h", x, x, m).head
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A stream whose first step h0 reads the \
+memory m0 has no head: no step before it writes that memory.
         """
         now, mem = self.now, self.mem.later.now
+        if self.mem.now:
+            raise AxiomError(
+                messages.STREAM_HEAD_MEMORY.format(now, self.mem.now))
         if mem:
             if not issubclass(self.category, MarkovCategory):
                 raise AxiomError(messages.STREAM_HEAD.format(
