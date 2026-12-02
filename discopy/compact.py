@@ -291,28 +291,70 @@ class Brauer(pivotal.TemperleyLieb, Box):
 
         Parameters:
             loops : The type of each loop, in either orientation.
+
+        >>> x = Ty('x')
+        >>> assert Brauer(x, x, [(0, 1)]).normal_loops([x.r, x]) == (x, x)
         """
         atoms = (label.r if label.z else label for label in loops)
         return tuple(sorted(atoms, key=repr))
 
     def moved_loops(self, top, bottom) -> tuple:
+        """
+        The loops, which go nowhere as their position does not matter.
+
+        >>> x = Ty('x')
+        >>> loop = Brauer(Ty(), Ty(), [], [x])
+        >>> assert loop.moved_loops(None, None) == (x, )
+        """
+        del top, bottom
         return self.loops
 
     def composite_loops(self, other, new) -> tuple:
+        """
+        The loops of both and the new ones, see
+        :meth:`~discopy.pivotal.TemperleyLieb.composite_loops`.
+
+        >>> x = Ty('x')
+        >>> cap = Brauer(Ty(), x @ x.r, [(0, 1)])
+        >>> assert cap.composite_loops(cap.dagger(), [(0, x)]) == (x, )
+        """
         return self.loops + other.loops + tuple(label for _, label in new)
 
     @property
     def labels(self) -> tuple:
+        """
+        The atomic type of each loop.
+
+        >>> x = Ty('x')
+        >>> assert Brauer(Ty(), Ty(), [], [x.r]).labels == (x, )
+        """
         return self.loops
 
     def loops_repr(self, show) -> str:
+        """
+        The loops as a list, with ``show`` applied to each.
+
+        >>> Brauer(Ty(), Ty(), [], [Ty('x')]).loops_repr(str)
+        '[x]'
+        """
         return "[" + ", ".join(map(show, self.loops)) + "]"
 
     def loops_to_tree(self) -> list:
+        """
+        The loops as a list of trees, see :meth:`to_tree`.
+
+        >>> loop = Brauer(Ty(), Ty(), [], [Ty('x')])
+        >>> assert Brauer.loops_from_tree(loop.loops_to_tree()) == [Ty('x')]
+        """
         return [label.to_tree() for label in self.loops]
 
     @classmethod
     def loops_from_tree(cls, tree: list) -> list:
+        """
+        The loops of :meth:`loops_to_tree`, see its example.
+
+        >>> assert Brauer.loops_from_tree([]) == []
+        """
         return list(map(from_tree, tree))
 
     @classmethod

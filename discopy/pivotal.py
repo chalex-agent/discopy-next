@@ -505,6 +505,10 @@ class TemperleyLieb(Box):
 
         Parameters:
             tree : A pair of the label of a loop and a forest of loops.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert TemperleyLieb.normal_tree((x, [(y, []), (x, [])]))\\
+        ...     == (x, ((x, ()), (y, ())))
         """
         label, children = tree
         return label, TemperleyLieb.normal_forest(children)
@@ -516,6 +520,10 @@ class TemperleyLieb(Box):
 
         Parameters:
             forest : An iterable of trees of loops.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert TemperleyLieb.normal_forest([(y, []), (x, [])])\\
+        ...     == ((x, ()), (y, ()))
         """
         key = lambda tree: (repr(tree[0]), tuple(map(key, tree[1])))
         return tuple(sorted(map(TemperleyLieb.normal_tree, forest), key=key))
@@ -528,6 +536,10 @@ class TemperleyLieb(Box):
 
         Parameters:
             loops : Pairs of an interval of the boundary and a forest.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> line = TemperleyLieb(x, x, [(0, 1)])
+        >>> assert line.normal_loops([(2, [(y, [])])]) == ((0, ((y, ()), )), )
         """
         result, faces = {}, self.faces
         for interval, forest in loops:
@@ -560,6 +572,11 @@ class TemperleyLieb(Box):
         Parameters:
             top : The new interval of each interval of the domain.
             bottom : The new interval of each interval of the codomain.
+
+        >>> x = Ty('x')
+        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(x, [])])])
+        >>> assert loop.moved_loops(lambda i: i + 1, None)\\
+        ...     == ((1, ((x, ()), )), )
         """
         n = len(self.dom)
         return tuple((top(face) if face <= n else bottom(face - n - 1),
@@ -578,6 +595,11 @@ class TemperleyLieb(Box):
         Parameters:
             other : The matching below.
             new : The new loops.
+
+        >>> x = Ty('x')
+        >>> cap = TemperleyLieb(Ty(), x @ x.r, [(0, 1)])
+        >>> assert cap.composite_loops(cap.dagger(), [(0, x)])\\
+        ...     == ((0, [(x, [])]), )
         """
         n, m = len(self.dom), len(self.cod)
         offset = n + m + 2
@@ -668,6 +690,10 @@ class TemperleyLieb(Box):
 
         Parameters:
             show : ``repr`` or ``str``.
+
+        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty('x'), [])])])
+        >>> loop.loops_repr(str)
+        '[(0, [(x, [])])]'
         """
         def forest(trees):
             return "[" + ", ".join(
@@ -865,14 +891,27 @@ class TemperleyLieb(Box):
         return result
 
     def loops_to_tree(self) -> list:
-        """ The loops as nested lists, see :meth:`to_tree`. """
+        """
+        The loops as nested lists, see :meth:`to_tree`.
+
+        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty('x'), [])])])
+        >>> assert TemperleyLieb.loops_from_tree(loop.loops_to_tree())\\
+        ...     == [(0, [(Ty('x'), [])])]
+        """
         forest = lambda trees: [
             [label.to_tree(), forest(children)] for label, children in trees]
         return [[face, forest(trees)] for face, trees in self.loops]
 
     @classmethod
     def loops_from_tree(cls, tree: list) -> list:
-        """ The loops of :meth:`loops_to_tree`. """
+        """
+        The loops of :meth:`loops_to_tree`, see its example.
+
+        Parameters:
+            tree : The loops as nested lists.
+
+        >>> assert TemperleyLieb.loops_from_tree([]) == []
+        """
         forest = lambda trees: [
             (from_tree(label), forest(children)) for label, children in trees]
         return [(face, forest(trees)) for face, trees in tree]
