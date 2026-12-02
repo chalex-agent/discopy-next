@@ -1669,18 +1669,17 @@ class Backend(ABC):
                 self.fill_twist(*(
                     [self.braid_strand(*crossing[2 * i + k]) for k in (0, 1)]
                     for crossing in crossings), color)
-        adaptive = colors[0] is None
         for k, strands in enumerate(crossings):
             # A twist is a braid followed by another of the same handedness
             # (not by its inverse), so the same diagonal stays on top: the
             # rails swap which ones go under between the two crossings.
             first_under = (k == 0) != box.is_dagger
-            unders, overs = (strands[:n // 2], strands[n // 2:])\
-                if first_under else (strands[n // 2:], strands[:n // 2])
-            for strand in unders:
-                self.draw_braid_strand(*strand, gap=0.15, adaptive=adaptive)
-            for strand in overs:
-                self.draw_braid_strand(*strand, adaptive=adaptive)
+            unders, overs = (range(n // 2), range(n // 2, n))\
+                if first_under else (range(n // 2, n), range(n // 2))
+            for gap, rails in ((0.15, unders), (0, overs)):
+                for i in rails:
+                    self.draw_braid_strand(
+                        *strands[i], gap=gap, adaptive=colors[i // 2] is None)
 
     def fill_twist(self, tops, bottoms, color):
         """
