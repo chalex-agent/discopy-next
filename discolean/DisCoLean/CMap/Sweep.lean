@@ -1,4 +1,4 @@
-import DisCoLean.Rewriting.Runs
+import DisCoLean.CMap.Runs
 
 /-!
 # The sweep of a map, and what it decodes to
@@ -17,8 +17,8 @@ and runs from the domain to the codomain, so that `decode`, the model of
 (`Sweeps.runs`).
 -/
 
-namespace Rewriting
-open Premonoidal
+namespace DisCoLean.CMap
+open DisCoLean.Monoidal
 
 variable {S : Signature}
 
@@ -231,4 +231,4 @@ theorem Sweeps.runs {τ : Nat → S.Ob} {vs : List (Vertex S)} {extra : List Wir
     rw [← hc] at run
     exact run
 
-end Rewriting
+end DisCoLean.CMap

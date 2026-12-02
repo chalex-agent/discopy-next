@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import DisCoLean.Premonoidal.Functor
+import DisCoLean.Monoidal.Functor
 
 /-!
 The model of diagrams as an oracle: a case names an operation and its
@@ -10,7 +10,7 @@ by its images of wires and boxes, `{"op": "functor", "ob": ..., "ar": ..., "f": 
 codomain.
 -/
 
-namespace Premonoidal
+namespace DisCoLean.Monoidal
 open Lean
 
 /-- Wires are names and a box is a name, a domain and a codomain. -/
@@ -50,7 +50,7 @@ def parse (json : Json) : Except String (Diagram Named) := do
 /-- `Diagram.encode`, with the codomain. -/
 def encode (f : Diagram Named) : Json :=
   Json.mkObj [("dom", toJson (f.dom : List String)), ("cod", toJson (f.cod : List String)),
-    ("boxes", toJson <| f.layers.map fun layer => Json.mkObj [
+    ("boxes", toJson <| f.inside.map fun layer => Json.mkObj [
       ("name", toJson layer.box.1), ("dom", toJson layer.box.2.1),
       ("cod", toJson layer.box.2.2), ("offset", toJson layer.left.length)])]
 
@@ -76,7 +76,7 @@ def answer (op : String) (case : Json) : Except String Json := do
     let image (X : List String) : Except String (List String) :=
       X.flatMapM fun x => (ob.lookup x).elim (throw s!"no image for the wire {x}") pure
     discard <| image f.dom
-    for layer in f.layers do
+    for layer in f.inside do
       let some g := ar.lookup layer.box | throw s!"no image for the box {layer.box.1}"
       if g.dom ≠ (← image layer.box.2.1) ∨ g.cod ≠ (← image layer.box.2.2) then
         throw s!"the image of the box {layer.box.1} has the wrong domain or codomain"
@@ -86,4 +86,4 @@ def answer (op : String) (case : Json) : Except String Json := do
       (fun box => (ar.lookup box).getD (Diagram.box box)) f
   | _ => throw s!"unknown operation {op}"
 
-end Premonoidal
+end DisCoLean.Monoidal
