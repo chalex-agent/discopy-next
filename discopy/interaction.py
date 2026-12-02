@@ -19,6 +19,8 @@ Summary
 
     Ty
     Diagram
+    Net
+    Agent
 
 .. admonition:: Functions
 
@@ -81,8 +83,10 @@ from discopy.feedback import symmetric as feedback_symmetric
 from discopy.testable import Equation, TestableGeneric, quotient
 from discopy.cat import assert_iscomposable
 from discopy.python import finset
+from discopy.testable import no_strategy
 from discopy.utils import (
-    AxiomError, factory, classproperty, unbiased, assert_isinstance,
+    AxiomError, BinaryBoxConstructor, factory, classproperty, unbiased,
+    assert_isinstance,
     factory_name, from_tree, get_origin, resolve_factory)
 
 
@@ -996,3 +1000,83 @@ Diagram[compact.Diagram].dagger_contravariance_rigid\
 Diagram[compact.Diagram].dagger_monoidality_symmetric\
     = DaggerMonoidalCategory.dagger_monoidality.weaken(
         within=SymmetricCategory)
+
+
+@factory
+class Net(compact.Diagram):
+    """
+    An interaction net :cite:p:`Lafont97` is a compact diagram whose boxes
+    are :class:`Agent`, wired by cups, caps and swaps, with no spiders.
+
+    Wires are typed: an agent with principal port ``A`` meets one with
+    principal port ``A.r`` on a cup, and the two make an active pair.
+
+    Parameters:
+        inside (compact.Layer) : The layers of the net.
+        dom (compact.Ty) : The domain of the net, i.e. its input.
+        cod (compact.Ty) : The codomain of the net, i.e. its output.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, gamma_r = Agent('γ', A @ A, A), Agent('γ', A.r @ A.r, A.r)
+    >>> pair = gamma @ gamma_r >> Net.cups(A, A.r)
+    >>> assert isinstance(pair, Net) and pair.cod == compact.Ty()
+    >>> assert pair.to_hypergraph().to_diagram().boxes[:2] == [
+    ...     gamma, gamma_r]
+    """
+    strategy = no_strategy
+
+
+class Wiring(compact.Box, Net):
+    """ A box of a net that is not an agent: a cup, a cap or a swap. """
+
+
+class Agent(compact.Box, Net):
+    """
+    An agent is a box with one output, its principal port, and its
+    auxiliary ports as domain. A label, e.g. the index of a duplicator, is
+    its ``data``.
+
+    Parameters:
+        name : The symbol of the agent, e.g. ``"γ"``.
+        dom : The auxiliary ports.
+        cod : The principal port, a type of length one.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> delta_0 = Agent('δ', A @ A, A, data=0)
+    >>> assert len(delta_0.dom) == 2 and delta_0.data == 0
+    >>> Agent('f', A, A @ A)
+    Traceback (most recent call last):
+     ...
+    ValueError: An agent has one principal port, got A @ A.
+    """
+    def __init__(self, name: str, dom: compact.Ty, cod: compact.Ty,
+                 **params):
+        if len(cod) != 1:
+            raise ValueError(
+                f"An agent has one principal port, got {cod}.")
+        super().__init__(name, dom, cod, **params)
+
+
+class Cup(compact.Cup, Wiring):
+    """ A cup in an interaction net. """
+
+
+class Cap(compact.Cap, Wiring):
+    """ A cap in an interaction net. """
+
+
+class Permutation(compact.Permutation, Wiring):
+    """ A permutation in an interaction net. """
+
+
+class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Wiring):
+    """ A swap in an interaction net. """
+
+
+Net.box_factory = Agent
+Net.cup_factory, Net.cap_factory = Cup, Cap
+Net.swap_factory, Net.permutation_factory = Swap, Permutation
