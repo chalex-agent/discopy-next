@@ -7,7 +7,7 @@
 > - spiders are too big
 > - the closed column expectedly looks boring now that we dropped the curry drawing with trace... any suggestions?
 
-- [ ] drop the column subtitles
+- [x] drop the column subtitles
 - [ ] move rigid to the duals column
 - [ ] balanced: the twist of two wires as braid, twists, braid
 - [ ] draw the wait as a round curl
