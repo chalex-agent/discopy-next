@@ -82,7 +82,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Cat/Category.lean`](DisCoLean/Cat/Category.lean) | categories, with morphisms untyped |
 | [`DisCoLean/Cat/Term.lean`](DisCoLean/Cat/Term.lean) | the terms of `cat`, nameless, and the five laws of `cat.TermBase` |
 | [`DisCoLean/Monoidal/Term.lean`](DisCoLean/Monoidal/Term.lean) | planar linear terms of `monoidal`, their diagrams and the reading of a diagram |
-| [`DisCoLean/Statements/Cat.lean`](DisCoLean/Statements/Cat.lean) | what is proved of the terms, restated |
+| [`DisCoLean/Statements/Cat.lean`](DisCoLean/Statements/Cat.lean) | what is proved of the terms of `cat`, restated; those of `monoidal` are in `Statements/Monoidal.lean` |
 | [`DisCoLean/CMap/Runs.lean`](DisCoLean/CMap/Runs.lean) | the map of a diagram as the named wires its layers meet |
 | [`DisCoLean/CMap/Sweep.lean`](DisCoLean/CMap/Sweep.lean) | `CMap.sweep` and `Diagram.decode`, and that the order a sweep returns decodes to the map |
 | [`DisCoLean/CMap/Match.lean`](DisCoLean/CMap/Match.lean) | `CMap.complement`, `CMap.context`, `Match.substitute` and the soundness of the substitution |
@@ -146,8 +146,9 @@ model mirrors
 ## Terms are diagrams
 
 [`DisCoLean/Statements/Cat.lean`](DisCoLean/Statements/Cat.lean) models the
-kappa calculus of [`cat.TermBase`](../discopy/cat.py) and the planar linear one
-of [`monoidal.TermBase`](../discopy/monoidal.py), as of `b66485d`. Nothing links
+kappa calculus of [`cat.TermBase`](../discopy/cat.py), and the section `Term` of
+[`DisCoLean/Statements/Monoidal.lean`](DisCoLean/Statements/Monoidal.lean) the
+planar linear one of [`monoidal.TermBase`](../discopy/monoidal.py), as of `b66485d`. Nothing links
 the model to the Python but its definitions: there is no differential test.
 
 - Terms are nameless and indexed by their boundary: in `cat` a context has

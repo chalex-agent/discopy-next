@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Category
+import DisCoLean.Cat.Category
 
 /-!
 # The terms of `discopy.cat`

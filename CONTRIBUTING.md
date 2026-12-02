@@ -392,7 +392,8 @@ the classes of `discopy.abc`: regenerate it after changing them,
 `test/lean.py` fails until you do. The files of `discolean/DisCoLean/` mirror
 the modules of `discopy/`, e.g. `DisCoLean/Monoidal/Diagram.lean` for
 `monoidal.Diagram`, and each file of `discolean/DisCoLean/Statements/` restates
-the definitions and the main theorems of one of them. The last command is the differential test: Hypothesis draws cases,
+the definitions and the main theorems of one of them, except `English.lean`,
+which restates the English sentences of `discopy.lambek.abstract`. The last command is the differential test: Hypothesis draws cases,
 the `oracle` answers them in one run and each answer is compared with the
 Python's; it is skipped when the binary is not built. `ORACLE_EXAMPLES` sets
 the number of cases per seed (2,000 by default) and `ORACLE_SEEDS` the seeds
