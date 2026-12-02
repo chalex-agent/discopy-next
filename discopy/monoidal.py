@@ -2166,23 +2166,25 @@ let(e(x2), lambda: h(x1), offset=1)))
         left and right adjoints of an object differ. Otherwise this scans top
         to bottom and merges layers eagerly. A category with a
         :attr:`plumbing_factory` first fuses its runs of plumbing, see
-        :meth:`fuse_plumbing`.
+        :meth:`fuse_plumbing`, and a diagram with plumbing, e.g. a
+        :class:`~discopy.symmetric.Permutation`, merges its layers alone, as a
+        hypergraph forgets that plumbing is native.
 
         >>> from discopy.braided import Ty, Braid, Id
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        if self.plumbing_factory is not None:
-            return self.fuse_plumbing().merge_layers()
-        if not isinstance(self, abc.SymmetricCategory):
-            return self.merge_layers()
-        graph = self.to_hypergraph()
+        diagram = self.fuse_plumbing()
+        if diagram.is_plumbing\
+                or not isinstance(diagram, abc.SymmetricCategory):
+            return diagram.merge_layers()
+        graph = diagram.to_hypergraph()
         if graph.is_monogamous and graph.is_causal\
                 and graph.is_boundary_connected and all(
                     not isinstance(obj, abc.Pregroup) or obj.l == obj.r
                     for obj in graph.spider_types):
             return graph.to_diagram().merge_layers()
-        return self.merge_layers()
+        return diagram.merge_layers()
 
     plumbing_factory: ClassVar[type | None] = None
 

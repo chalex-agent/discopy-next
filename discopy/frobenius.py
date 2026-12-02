@@ -250,6 +250,7 @@ class Diagram(
 
     ob = Ty
     layer_factory = Layer
+    plumbing_factory = None
 
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance

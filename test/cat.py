@@ -691,6 +691,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
     "braided.BraidWord": "c(x @ y @ x, [1, -2])",
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
+    "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "ribbon.Tangle": 'c(sys.modules["discopy.ribbon"].Braid(x, y))',
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
