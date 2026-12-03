@@ -50,7 +50,10 @@ diagram as it does those of a biproduct diagram, a feedback, a trace and a
 wait each being a box: the laws of feedback are declared failing, as in
 :mod:`~discopy.feedback`, and so are those of the trace, which
 :mod:`~discopy.feedback.markov` checks up to hypergraph, where a copy then a
-merge is the identity rather than two paths.
+merge is the identity rather than two paths. The hypergraph section, which
+:mod:`~discopy.biproduct` declares failing on a spider with no legs, holds:
+a feedback diagram goes round its hypergraph as a trace, the same on both
+sides.
 """
 
 from __future__ import annotations

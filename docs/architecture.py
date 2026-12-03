@@ -36,7 +36,10 @@ def picture(name):
     ``cat`` is put together from drawings, with the identity a longer wire,
     since composing with the identity diagram draws nothing, and the left of
     ``balanced`` turns two ribbons over as one band, which the right braids
-    and twists one by one. """
+    and twists one by one. The picture is a law of the category, which its
+    module need not decide: ``feedback.biproduct`` unfolds a loop of copy
+    and merge once, both sides being the series of ``f`` repeated at least
+    once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
         "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
