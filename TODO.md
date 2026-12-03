@@ -6,6 +6,6 @@
 > >
 > > 3. discopy/interaction.py:1646: [P1] `Execution.agent` misclassifies odd rotations such as `gamma.r` because it checks `is_dagger` instead of `is_upside_down`. The token machine therefore sends tokens through the wrong port; use `box.is_upside_down` for both principal and auxiliary-side selection.
 
-- [ ] Configuration.from_net on rotated agents (thread 1)
+- [WIP] @T-cbc292e0-2026-12-03 18:11 Configuration.from_net on rotated agents (thread 1)
 - [x] Rewriter on rotated agents (thread 2)
 - [ ] Execution.agent on rotated agents (thread 3)
