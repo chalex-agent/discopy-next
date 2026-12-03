@@ -702,6 +702,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "dataflow.{symmetric,markov}.FollowedBy": "c(x, True, 1)",
     "feedback.Wait feedback.cat.Wait": "c(x)",
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "interaction.Agent": 'c("f", x @ y, x, data=v)',
+    "interaction.Feedback": 'c(c.ar.box_factory("f", y.delay(), y, data=v))',
+    "interaction.Feedforward":
+    'c(c.ar.box_factory("f", y, y.delay(), data=v))',
+    "interaction.Trace": 'c(c.ar.box_factory("f", y, y, data=v), left=True)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
     "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
@@ -763,6 +768,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    '"f", S.Ty("x"), S.Ty("y")), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
+    '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
+    'N.combinators)',
 }
 
 
@@ -832,7 +842,7 @@ def globs(patterns: str) -> list[str]:
     return result
 
 
-PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
+PIVOTALS = "{pivotal,ribbon,compact,frobenius,interaction}"
 BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
@@ -855,11 +865,13 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
         "and caps, as circuit traces are gates (next#807)",
     },
     "rotation": {
+        "interaction.Trace": "a net traces with a cap and a cup",
         PIVOTALS + ".{Feedback,Feedforward}":
         "it has no stated rotation",
         "*.{Feedback,Feedforward} "
@@ -879,7 +891,8 @@ BROKEN = {
     },
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
+        "rigid.Unsnake symmetric.Slide interaction.Interaction":
+        "a rewrite has no tree yet, see next#856",
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "neural.network.{Box,Feedback,Feedforward,Trace}":
         "a module has none",
