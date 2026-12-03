@@ -37,6 +37,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -721,15 +722,6 @@ class Application(TermBase, monoidal.Application):
                 ", ".join(x.name for x in shared)))
         return list(dict.fromkeys(variables))
 
-    @staticmethod
-    def contractible(func, arg):
-        """
-        Whether a function applied to an argument is a redex to contract:
-        one that uses its variable exactly once, which is not copied.
-        """
-        return monoidal.Application.contractible(func, arg)\
-            and func.body.count(func.head) == 1
-
     def eval(self, functor=None):
         functor = self.identity(functor)
         left, _, right = self.func.context
@@ -808,39 +800,57 @@ got a, b.
         start = self.start(variables, body, offset)
         stop = start + len(used)
         if tuple(body.freevars[start:stop]) != used\
-                or body.offset not in (None, start, stop):
+                or body.offset not in (None, stop):
             raise ValueError(self.unbound.format(
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body, self.offset = variables, body, start
         self.freevars = body.freevars[:start] + body.freevars[stop:]
-        self.cod, bound = body.cod, body.types(variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
-
-    @property
-    def front(self) -> bool:
-        """
-        Whether the variables join the stack at its front: they do unless
-        the ones the body uses stand right of its stack.
-        """
-        right = self.body.context[2] if self.body.stack else []
-        return not any(
-            x in right for x in self.used(self.variables, self.body)[:1])
+        self.cod = body.cod
+        self.stack = body.types(variables) @ body.stack
 
     def eval(self, functor=None):
         functor, body = self.identity(functor), self.body
         stack = list(range(len(body.stack)))
-        bound = list(self.variables)
         left, _, right = body.context
-        source = self.freevars[:self.offset] + (
-            bound + stack if self.front else stack + bound
-        ) + self.freevars[self.offset:]
+        source = self.freevars[:self.offset] + list(self.variables) + stack\
+            + self.freevars[self.offset:]
         wiring = [source.index(wire) for wire in left + stack + right]
         return self.wire(functor, wiring, self.dom) >> body.eval(functor)
+
+
+class Let(Application, monoidal.Let):
+    """
+    The statement ``let x = c in e`` of a linear category, see
+    :class:`~discopy.monoidal.Let`, inlined only when it uses its variable
+    exactly once, which is then not copied.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+
+    Example
+    -------
+    >>> from discopy.monoidal import let
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Box('f', x, y.bang()), Box('g', y.bang() @ y.bang(), x)
+    >>> term = let(Constant(f)(Variable('a', x)),
+    ...            lambda b: Constant(g)(b, b))
+    >>> assert isinstance(term, Let) and term.normal_form() == term
+    """
+    @staticmethod
+    def contractible(func, arg):
+        """
+        Whether a statement is a redex to contract: one that uses its
+        variable exactly once, which is not copied.
+        """
+        return monoidal.Let.contractible(func, arg)\
+            and func.body.count(func.head) == 1
 
 
 TermBase.functor = Functor.id(Diagram)
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase
 
 

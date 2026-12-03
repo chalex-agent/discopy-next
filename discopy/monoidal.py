@@ -30,6 +30,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     InterchangeEquation
     Sampler
 
@@ -83,8 +84,10 @@ as context, each used once and in order.
 A term has exactly one output, and the translation between diagrams and
 terms is faithful for the diagrams that have exactly one too:
 :meth:`Diagram.to_term` reads one variable for each wire
-and a ``let`` for each box but the last, which gives the output and needs
-none, and :meth:`TermBase.eval` gives the diagram back, box for box. A
+and a ``let`` for each box, inlined where the box has one output used once:
+the term is in :meth:`~discopy.cat.TermBase.canonical_form`, and
+:meth:`TermBase.eval` gives the diagram back up to interchange, see
+:class:`InterchangeEquation`. A
 diagram with any other number of outputs is refused rather than read as the
 term of a different diagram.
 
@@ -92,9 +95,8 @@ term of a different diagram.
 >>> f, g, h = Box('f', x, y), Box('g', x, z), Box('h', y @ z, x)
 >>> diagram = f @ x >> y @ g >> h
 >>> print(diagram.to_term())
-(x @ x)(lambda x0, x1: let(f(x0), lambda x2: \
-let(g(x1), lambda x3: h(x2, x3))))
->>> assert diagram.to_term().eval() == diagram
+(x @ x)(lambda x0, x1: h(f(x0), g(x1)))
+>>> assert InterchangeEquation(diagram.to_term().eval(), diagram)
 >>> (f @ g).to_term()
 Traceback (most recent call last):
     ...
@@ -114,7 +116,7 @@ closed diagram reads as a lambda term by default, see
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
->>> assert TermBase.from_diagram(packed).eval() == packed
+>>> assert InterchangeEquation(TermBase.from_diagram(packed).eval(), packed)
 
 Beta reduction :math:`(\\kappa x. e)(c) = e[c / x]` inlines the ``let`` of a
 box with one output, and :meth:`TermBase.normal_form` inlines them all. It is
@@ -179,8 +181,6 @@ from discopy import (
     abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
-# pylint: disable-next=unused-import  # the redex a term prints as
-from discopy.cat import let  # noqa: F401
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Hom, Obj, Tensor,
     TestableGeneric, Var, axiom)
@@ -2019,9 +2019,10 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         Read a diagram with exactly one output as a term of the planar
         linear kappa calculus, see :class:`TermBase`: a variable for each
         wire, ``x0, ..., x{n - 1}`` for the inputs, and a ``let`` for each
-        box in the order of the layers, but the last when it gives the
-        output, so that :meth:`TermBase.eval` gives the
-        diagram back, box for box.
+        box in the order of the layers, in its
+        :meth:`~discopy.cat.TermBase.canonical_form`: a box with one output
+        used once is inlined as the argument of another, so that
+        :meth:`TermBase.eval` gives the diagram back up to interchange.
 
         A term has one output: a diagram with any other number of them is
         refused. Every box is a constant, structural ones included, e.g. a
@@ -2040,6 +2041,9 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         x(lambda x0: let(f(x0), lambda x1, x2: \
 let(e(x2), lambda: h(x1), offset=1)))
         >>> assert (f >> g).to_term().eval() == f >> g
+        >>> k = Box('k', x, y)
+        >>> print((k @ k >> g).to_term())
+        (x @ x)(lambda x0, x1: g(k(x0), k(x1)))
         """
         return self.term_factory.from_diagram(self)
 
@@ -3867,7 +3871,21 @@ class TermBase(cat.TermBase):
     cod: Ty
     sampler_factory: ClassVar[type[Sampler]]
 
+    let_factory: ClassVar[type[Let]]
+
     strategy = classmethod(cat.TermBase.strategy.__func__)
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The :func:`let` a statement prints as, in any module of terms.
+
+        >>> x = Ty('x')
+        >>> term = let(Variable('a', x), lambda b: b)
+        >>> assert eval(str(term), {**TermBase.environment(), 'a': term.arg})\\
+        ...     == term
+        """
+        return {**super().environment(), "let": let}
 
     @staticmethod
     def wires(typ: Ty) -> list[Ty]:
@@ -3916,8 +3934,10 @@ class TermBase(cat.TermBase):
         result, = wires
         for expression, outputs, offset in reversed(steps):
             result = expression if outputs == [result]\
-                else cls.bind(outputs, result, offset)(expression)
-        return cls.bind(inputs, result) if inputs else result
+                else cls.let_factory(cls.bind(outputs, result, offset),
+                                     expression)
+        return (cls.bind(inputs, result) if inputs else result)\
+            .canonical_form()
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:
@@ -4077,6 +4097,7 @@ type y.
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
         self.scan_constants(func, arg)
+        self.outermost(func, arg)
         if arg.stack or func.offset is None\
                 or func.stack[:len(arg.cod)] != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
@@ -4106,13 +4127,46 @@ type y.
             self.stack @ self.types(func.freevars[func.offset:])))
         return left @ self.arg.eval(functor) @ right >> func.eval(functor)
 
+    def canonical_form(self):
+        """
+        The canonical form of an application, see
+        :meth:`~discopy.cat.TermBase.canonical_form`: a statement that is
+        the argument of a term is lifted out of it, so that the term is
+        applied in its body.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> k = Constant(Box('k', x, y @ y))
+        >>> h, g = Constant(Box('h', y @ y, x)), Constant(Box('g', x, y))
+        >>> term = g(let(k(Variable('a', x)), lambda b, c: h(b, c)))
+        >>> print(term.canonical_form())
+        let(k(a), lambda b, c: g(h(b, c)))
+        """
+        result = self.func.canonical_form()(self.arg.canonical_form())
+        if result.stack:
+            return result
+        head, arguments = result.spine
+        for i in reversed(range(len(arguments))):
+            if isinstance(statement := arguments[i], Let):
+                others = arguments[:i] + arguments[i + 1:]
+                variables, body = statement.func.rename(head, *others)
+                before = head(*arguments[:i])
+                return statement.let_factory(statement.bind(
+                    variables, before(body, *arguments[i + 1:]),
+                    before.offset + statement.func.offset),
+                    statement.arg).canonical_form()
+        return result
+
 
 class Kappa(TermBase, cat.Kappa):
     """
     The abstraction of a block of ``variables`` of the ``body``, contiguous
-    in its context and next to its stack if it has one: they join the stack
-    where they stand, at its front if they are left of it and at its back
-    otherwise, so that the kappa of a term is the same diagram.
+    in its context and left of its stack if it has one: they join the stack
+    at its front, so that the kappa of a term is the same diagram. A kappa
+    is the outermost abstraction of a term or the head of a :class:`Let`,
+    see :meth:`~discopy.cat.Application.outermost`, and one of no variable
+    has a body with no stack.
 
     Parameters:
         variables : The variables to bind, in the order of the context.
@@ -4134,7 +4188,18 @@ class Kappa(TermBase, cat.Kappa):
     >>> term = Kappa((b, ), f(a, b))
     >>> assert term.freevars == [a] and term.stack == y
     >>> assert term == y(lambda b: f(a, b)) and term.eval() == f.box
-    >>> assert Kappa((a, ), term).stack == x @ y == Kappa((a, ), f(a)).stack
+    >>> assert Kappa((a, ), f(a)).stack == x @ y
+    >>> Kappa((a, ), term)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a kappa outermost or bound by a let, got \
+y(lambda b: f(a, b)): below closed, there is no exponential to type an \
+abstraction anywhere else.
+    >>> Kappa((), f(a), 1)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a variable to bind over the stack of f(a): a kappa \
+of no variable has nothing to join it.
     >>> Kappa((b, a), f(a, b))
     Traceback (most recent call last):
         ...
@@ -4179,13 +4244,13 @@ f(c, b), which has no stack to say where it stands.
         start = self.start(variables, body, offset)
         stop = start + len(variables)
         if tuple(body.freevars[start:stop]) != variables\
-                or body.offset not in (None, start, stop):
+                or body.offset not in (None, stop):
             raise ValueError(self.unbound.format(
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body, self.offset = variables, body, start
         self.freevars = body.freevars[:start] + body.freevars[stop:]
-        self.cod, bound = body.cod, body.types(variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
+        self.cod = body.cod
+        self.stack = body.types(variables) @ body.stack
 
     @staticmethod
     def binds(variables: tuple, body: cat.TermBase) -> bool:
@@ -4205,6 +4270,10 @@ f(c, b), which has no stack to say where it stands.
         ``offset``, which is refused when it says otherwise.
         """
         names = ", ".join(x.name for x in variables) or "no variable"
+        if isinstance(body, cat.Kappa):
+            raise ValueError(messages.NOT_OUTERMOST.format(body))
+        if not variables and body.stack:
+            raise ValueError(messages.NOTHING_TO_BIND.format(body))
         if not cls.binds(variables, body):
             raise ValueError(cls.unbound.format(body, names))
         expected = cls.place(variables, body)
@@ -4219,8 +4288,180 @@ f(c, b), which has no stack to say where it stands.
                 messages.WRONG_OFFSET.format(wanted, names, body, start))
         return start
 
+    def canonical_form(self):
+        """
+        The kappa of the canonical form of its body, see
+        :meth:`~discopy.cat.TermBase.canonical_form`.
 
-type Term = Variable | Constant | Application | Kappa
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> print(x(lambda a: let(f(a), lambda b: g(b))).canonical_form())
+        x(lambda a: g(f(a)))
+        """
+        return type(self)(
+            self.variables, self.body.canonical_form(), self.offset)
+
+    def rename(self, *terms: cat.TermBase) -> tuple[tuple, cat.TermBase]:
+        """
+        The variables and the body of a kappa, its variables renamed when
+        they are free in one of the terms, so that a term it is moved into
+        captures none of them.
+
+        Parameters:
+            terms : The terms in whose scope the body is moved.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
+        >>> variables, body = x(lambda a: f(a)).rename(a)
+        >>> print(variables, body)
+        (monoidal.Variable('a_', monoidal.Ty(monoidal.Wire('x'))),) f(a_)
+        """
+        variables, body = list(self.variables), self.body
+        free = {x for term in terms for x in term.freevars}
+        for i, variable in enumerate(variables):
+            if variable in free:
+                variables[i] = self.variable_factory.fresh(
+                    variable.name, variable.cod, body, *terms)
+                body = body.substitute({variable: variables[i]})
+        return tuple(variables), body
+
+
+class Let(Application):
+    """
+    The statement ``let x = c in e``: a :class:`Kappa` of the variables
+    ``x``, over a body ``e`` with no stack, applied to an expression ``c``
+    of their types, with no stack either. It binds as many variables as
+    the expression has outputs, so that it names the outputs of a box with
+    several, and it evaluates as the application it is: the expression,
+    then the body.
+
+    Beta reduction is the inlining of a statement, see :meth:`normal_form`:
+    a term of :mod:`~discopy.cat` has none, since a sequence of boxes needs
+    no name for the output of one.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+    >>> a = Variable('a', x)
+    >>> term = let(f(a), lambda b: g(b))
+    >>> assert term == Let(y(lambda b: g(b)), f(a))
+    >>> print(term)
+    let(f(a), lambda b: g(b))
+    >>> assert term.eval() == f.box >> g.box
+    >>> assert term.normal_form() == g(f(a))
+    >>> Let(Constant(Box('k', y @ y, x)), f(a))
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected the kappa of a body with no stack, of the type of \
+f(a), got k.
+    """
+    func: Kappa
+    statement = True
+
+    def __init__(self, func: Kappa, arg: cat.TermBase):
+        if not isinstance(func, cat.Kappa) or func.body.stack\
+                or func.stack != arg.cod:
+            raise ValueError(messages.NOT_A_LET.format(arg, func))
+        super().__init__(func, arg)
+
+    def __str__(self):
+        return f"let({self.arg}, {self.func.function})"
+
+    @staticmethod
+    def contractible(func: Kappa, arg: cat.TermBase) -> bool:
+        """
+        Whether a statement is a redex to contract: it binds one variable,
+        which may be free in the expression, which it shadows, e.g. in
+        ``let(f(a), lambda a: g(a))``.
+        """
+        # pylint: disable=unused-argument  # any expression is substituted
+        return len(func.variables) == 1
+
+    def normal_form(self):
+        """
+        Inline the expression of the statement in place of its variable,
+        when it binds one, see :meth:`contractible`: the substitution is
+        kept only when it keeps the context of the term, so that nothing
+        crosses.
+        """
+        func, arg = self.func.normal_form(), self.arg.normal_form()
+        redex = type(self)(func, arg)
+        if not self.contractible(func, arg):
+            return redex
+        result = func.body.substitute({func.head: arg})
+        return result if result.context == redex.context else redex
+
+    def canonical_form(self):
+        """
+        Rewrite the statements of a term, and never a lambda: inline one
+        whose expression has one output used once, see :meth:`normal_form`,
+        and move one nested on the left of another to the right, the
+        commuting conversion ``let(let(e, lambda y: f), lambda u: h) ==
+        let(e, lambda y: let(f, lambda u: h))``.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
+        >>> a = Variable('a', x)
+        >>> term = let(let(k(a), lambda b, c: k(h(b, c))),
+        ...            lambda d, e: h(d, e))
+        >>> print(term.canonical_form())
+        let(k(a), lambda b, c: let(k(h(b, c)), lambda d, e: h(d, e)))
+        >>> print(let(k(a), lambda b, c: h(b, c)).canonical_form())
+        let(k(a), lambda b, c: h(b, c))
+        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> assert let(f(a), lambda b: g(b)).canonical_form() == g(f(a))
+        """
+        func, arg = self.func.canonical_form(), self.arg.canonical_form()
+        if isinstance(arg, Let):
+            variables, expression = arg.func.rename(func)
+            return type(self)(self.bind(
+                variables, type(self)(func, expression),
+                func.offset + arg.func.offset), arg.arg).canonical_form()
+        redex = type(self)(func, arg)
+        if not self.contractible(func, arg):
+            return redex
+        result = func.body.substitute({func.head: arg})
+        return result.canonical_form()\
+            if result.context == redex.context else redex
+
+
+type Term = Variable | Constant | Application | Kappa | Let
+
+
+def let(expression: cat.TermBase, body: Callable,
+        offset: int | None = None) -> Let:
+    """
+    Bind the outputs of an ``expression`` in the ``body`` of a Python
+    function, a variable for each output named after its parameters, see
+    :class:`Let`.
+
+    Parameters:
+        expression : The term that is evaluated, with no stack.
+        body : A function from a variable for each output to a term.
+        offset : Passed to :class:`Kappa`, for an expression of no output.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
+    >>> term = let(k(Variable('a', x)), lambda b, c: h(b, c))
+    >>> print(term)
+    let(k(a), lambda b, c: h(b, c))
+    >>> assert term.eval() == k.box >> h.box
+    """
+    kappa = expression.kappa_factory.from_callable(
+        expression.cod, offset)(body)
+    return highest(
+        kappa.let_factory, expression.let_factory)(kappa, expression)
 
 
 class InterchangeEquation(Equation):
@@ -4414,13 +4655,15 @@ class Sampler:
         expression = self.state(types[0], middle, level) if len(types) == 1\
             else self.spine(types, middle)
         body = self.state(cod, inside, level + len(types))
-        return self.terms.bind(variables, body, len(left))(expression)
+        return self.terms.let_factory(
+            self.terms.bind(variables, body, len(left)), expression)
 
 
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
 Diagram.term_factory = Ty.term_factory = TermBase
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 
 __getattr__ = deprecated_alias(__name__, {"PRO": "Nat"})
 

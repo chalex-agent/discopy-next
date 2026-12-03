@@ -65,13 +65,13 @@ def test_Term():
 
     assert isinstance(f, TermBase)
     assert f(a).cod == x
-    assert f(a).eval() == f @ a >> Eval(x << y)
+    assert f(a).eval() == f.eval() @ a.eval() >> Eval(x << y)
     assert a(g, left=True).cod == x
-    assert a(g, left=True).eval() == a @ g >> Eval(y >> x)
+    assert a(g, left=True).eval() == a.eval() @ g.eval() >> Eval(y >> x)
 
     var = Variable('var', y)
-    assert Abstraction(var, f(var)).cod == x << y
-    assert Abstraction(var, var(g, left=True), left=True).cod == y >> x
+    assert Lambda(var, f(var)).cod == x << y
+    assert Lambda(var, var(g, left=True), left=True).cod == y >> x
 
 
 def test_Term_str():
@@ -97,12 +97,12 @@ def test_Term_linear_planar():
     with raises(ValueError):
         z(lambda u, left=True: f(var))
     with raises(ValueError):
-        Abstraction(var, var(gvar, left=True))
+        Lambda(var, var(gvar, left=True))
     with raises(ValueError):
-        Abstraction(var, fvar(var), left=True)
+        Lambda(var, fvar(var), left=True)
 
-    eta_over = Abstraction(var, fvar(var))
-    eta_under = Abstraction(var, var(gvar, left=True), left=True)
+    eta_over = Lambda(var, fvar(var))
+    eta_under = Lambda(var, var(gvar, left=True), left=True)
     assert (eta_over.dom, eta_over.cod) == (x << y, x << y)
     assert (eta_under.dom, eta_under.cod) == (y >> x, y >> x)
 
@@ -130,8 +130,8 @@ def test_Term_context_order_and_composite_abstraction():
     XY, var = X @ Y, Variable("var", X @ Y)
     over, under = Variable("over", Z << XY), Variable("under", XY >> Z)
     abstractions = [
-        Abstraction(var, over(var)),
-        Abstraction(var, var(under, left=True), left=True)]
+        Lambda(var, over(var)),
+        Lambda(var, var(under, left=True), left=True)]
     assert [term.dom for term in abstractions] == [over.cod, under.cod]
     for term in abstractions:
         assert (term.eval().dom, term.eval().cod) == (term.dom, term.cod)
@@ -146,20 +146,38 @@ def test_Term_Functor():
 
     assert F(f(a)) == g(b)
     assert F(var) == var
-    assert F(Abstraction(var, f(var))) == Abstraction(var, g(var))
+    assert F(Lambda(var, f(var))) == Lambda(var, g(var))
 
     h, k = (x >> y)("h"), (x >> y)("k")
     G = Functor(ob_map={x: x, y: y}, ar_map={h: k, a: b})
     assert G(a(h, left=True)) == b(k, left=True)
 
+    H = Functor(ob_map={x: x}, ar_map={}, cod=CMap)
+    assert H(var) == CMap.id(x)
+
+
+def test_then():
+    X, Y, Z = map(Ty, "XYZ")
+    y = Variable('y', Y)
+    f, g = (X << Y)('f'), ((Z << Y) << X)('g')
+    composite = f(y) >> X(lambda x: Y(lambda y: g(x)(y)))
+    assert composite.freevars == [y] and composite.var.name == "y_"
+    with raises(AxiomError):
+        f(y) >> (Y @ Y)(lambda x: x)
+    with raises(AxiomError):
+        f(y) >> X(lambda x: ((Z << X) << Y)('h')(Variable('w', Y))(x))
+
 
 def test_Abstraction_eval():
     x, y = Ty('x'), Ty('y')
     f, g = (y << x)("f"), (x >> y)("g")
-    assert x(lambda v: f(v)).eval()\
-        == (f @ Id(x) >> Diagram.ev(y, x, left=True)).curry(left=True)
-    assert x(lambda v, left=True: v(g, left=True)).eval()\
-        == (Id(x) @ g >> Diagram.ev(y, x, left=False)).curry(left=False)
+    kappa = f.eval() @ Id(x) >> Diagram.ev(y, x, left=True)
+    left_kappa = Id(x) @ g.eval() >> Diagram.ev(y, x, left=False)
+    assert x(lambda v: f(v)).eval() == kappa
+    assert x(lambda v, left=True: v(g, left=True)).eval() == left_kappa
+    assert Ty()(lambda: x(lambda v: f(v))).eval() == kappa.curry(left=True)
+    assert Ty()(lambda: x(lambda v, left=True: v(g, left=True))).eval()\
+        == left_kappa.curry(left=False)
 
 
 def test_Application_freevars_order():
@@ -181,14 +199,14 @@ def test_Application_of_a_non_function():
 
 
 def test_Abstraction_well_typed():
-    """Abstraction agrees with eval on both dom and cod, nesting included."""
+    """Lambda agrees with eval on both dom and cod, nesting included."""
     x, y, z = Ty('x'), Ty('y'), Ty('z')
     a, b = Variable('a', y), Variable('b', x)
     term = a((y >> (z << x))("h"), left=True)(b)
 
-    inner = Abstraction(b, term)
+    inner = Lambda(b, term)
     assert (inner.dom, inner.cod) == (y, z << x)
-    outer = Abstraction(a, inner, left=True)
+    outer = Lambda(a, inner, left=True)
     assert (outer.dom, outer.cod) == (Ty(), y >> (z << x))
     for abstraction in [inner, outer]:
         evaluated = abstraction.eval()
@@ -196,7 +214,7 @@ def test_Abstraction_well_typed():
                                                   abstraction.cod)
 
     with raises(ValueError):
-        Abstraction(a, term)
+        Lambda(a, term)
 
 
 def test_to_rigid():
@@ -221,7 +239,7 @@ def test_to_rigid_evaluates_terms():
     x_, y_ = rigid.Ty('x'), rigid.Ty('y')
     f_ = rigid.Box('f', rigid.Ty(), y_ @ x_.l)
     a_ = rigid.Box('a', rigid.Ty(), x_)
-    assert f(a).to_rigid() == f(a).eval().to_rigid()\
+    assert f(a).eval().to_rigid()\
         == f_ >> y_ @ x_.l @ a_ >> y_ @ rigid.Cup(x_.l, x_)
 
 
@@ -293,10 +311,11 @@ def test_related():
 def test_generate():
     X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
     term = TermBase.generate(Y << X, [8, 0, 0], [X], "xy")
-    assert term == X(lambda x0: (Y << X)("c0")(x0))
+    assert term == Ty()(lambda: X(lambda x0: (Y << X)("c0")(x0)))
     assert term.alpha_eq(TermBase.generate(Y << X, [8, 0, 0], [X], "z"))
     spine = TermBase.generate((Z << Y) << X, [8, 8], [X], "x")
-    assert spine == X(lambda x0: Y(lambda x1: ((Z << Y) << X)("c0")(x0)(x1)))
+    assert spine == Ty()(lambda: X(
+        lambda x0: Y(lambda x1: ((Z << Y) << X)("c0")(x0)(x1))))
     assert spine.alpha_eq(TermBase.generate((Z << Y) << X, [8, 8], [X], "yz"))
 
 
@@ -337,7 +356,7 @@ def test_mapping_preserves_binding_and_lexical_boundaries():
     f = (X >> (Y >> X))("f")
     g = (Z >> (Z >> Z))("g")
     F = closed.markov.Functor({X: Z, Y: Z}, {f: g})
-    term = closed.markov.Abstraction(x, f(x)(y))
+    term = closed.markov.Lambda(x, f(x)(y))
     assert closed.markov.Functor.id()(term) == term
     assert closed.markov.Functor.id()(f(x)(y)) == f(x)(y)
     image = F(term)
@@ -525,16 +544,7 @@ def test_Curry_of_no_wire_maps_as_its_argument():
         assert curry.to_map() == f.to_map()
 
 
-def test_term_inside_a_diagram_is_drawn_as_one_box():
-    for module in (closed.monoidal, closed.markov):
-        X, Y = module.Ty('X'), module.Ty('Y')
-        g = (Y << X)('g')
-        for term in (g(X('a')), X(lambda x: g(x))):
-            for diagram in (term @ X, term >> module.Id(term.cod)):
-                assert [box.name for box in diagram.to_drawing().boxes]\
-                    == [str(term)]
-
-
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+

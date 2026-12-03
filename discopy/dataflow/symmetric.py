@@ -702,5 +702,6 @@ Diagram.followed_by_factory = FollowedBy
 Diagram.hypergraph_factory = Hypergraph
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+Term = Variable | Constant | Application | Kappa | Let
