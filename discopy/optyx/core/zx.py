@@ -534,6 +534,8 @@ class And(ZXBox):
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n}{dagger})"
 
+    __str__ = diagram.unqualified_repr
+
     def to_tree(self) -> dict:
         tree = {'factory': factory_name(type(self)), 'n': self.n}
         if self.is_dagger:
@@ -606,6 +608,8 @@ class Or(ZXBox):
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n}{dagger})"
+
+    __str__ = diagram.unqualified_repr
 
     to_tree = And.to_tree
     from_tree = classmethod(And.from_tree.__func__)

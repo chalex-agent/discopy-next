@@ -76,6 +76,7 @@ Functions
 
     dual_rail
     embedding_tensor
+    unqualified_repr
 
 Examples of usage
 ------------------
@@ -342,6 +343,31 @@ class Diagram(frobenius.Diagram):
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.OPTYX_FEEDBACK)
     delaying = DelayCategory.delaying.failing(messages.OPTYX_DELAY)
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace of :class:`~discopy.testable.Testable` with the public
+        names of :mod:`~discopy.optyx.core.zx` and
+        :mod:`~discopy.optyx.core.zw` under those of this module, so that the
+        string of a diagram, which names its generators, reads back.
+
+        The two modules both name a class ``ZBox``, and ``ZBox`` here is
+        :class:`zw.ZBox <discopy.optyx.core.zw.ZBox>`: the string of a
+        diagram holding a :class:`zx.ZBox <discopy.optyx.core.zx.ZBox>`
+        reads back in the namespace of :mod:`~discopy.optyx.core.zx` only.
+
+        >>> from discopy.optyx.core.zw import W, ZBox
+        >>> d = DualRail() >> ZBox(2, 1, [1, 1j]) >> W(2)
+        >>> assert eval(str(d), Diagram.environment()) == d
+        """
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.optyx.core import zw, zx
+        public = lambda module: {
+            name: value for name, value in vars(module).items()
+            if not name.startswith("_")}
+        environment = super().environment()
+        return public(zx) | public(zw) | environment
 
     def trace(self, n=1, left=False) -> Diagram:
         """
@@ -748,6 +774,17 @@ def array_backend(array) -> str:
     return {"torch": "pytorch", "jax": "jax", "jaxlib": "jax",
             "tensorflow": "tensorflow"}.get(
                 type(array).__module__.split(".")[0], "numpy")
+
+
+def unqualified_repr(box) -> str:
+    """
+    The representation of a box with its class named as its own module
+    binds it, which a box built from its arguments takes as its string, so
+    that the string reads back after ``from <module> import *``.
+
+    >>> assert unqualified_repr(DualRail()) == str(DualRail()) == "DualRail()"
+    """
+    return repr(box).replace(factory_name(type(box)), type(box).__name__, 1)
 
 
 class Box(frobenius.Box, Diagram):
@@ -1474,6 +1511,8 @@ class DualRail(Box):
             args += f"{', ' if args else ''}internal_state={state}"
         return f"{factory_name(type(self))}({args})"
 
+    __str__ = unqualified_repr
+
     def to_tree(self) -> dict:
         tree = super().to_tree()
         if self.internal_state is not None:
@@ -1538,6 +1577,8 @@ class PhotonThresholdDetector(Box):
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
+
+    __str__ = unqualified_repr
 
     @classmethod
     def from_tree(cls, tree: dict) -> PhotonThresholdDetector:
@@ -1886,7 +1927,7 @@ for reason, laws in (
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 for reason, laws in (
-        (messages.OPTYX_STRING, ("str_transparency", )),
+        (messages.OPTYX_HYPERGRAPH_STRING, ("str_transparency", )),
         (messages.OPTYX_SPIDER, ("hypergraph_roundtrip", ))):
     for law in laws:
         setattr(Hypergraph, law, getattr(
