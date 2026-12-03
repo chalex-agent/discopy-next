@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [ ] Monad takes a comparison, and Subdistribution compares with isclose, with a test
+- [WIP] @T-5beb02ee-2026-12-03 15:56 Monad takes a comparison, and Subdistribution compares with isclose, with a test
