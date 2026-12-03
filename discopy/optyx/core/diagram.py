@@ -1589,6 +1589,17 @@ class EmbeddingTensor(tensor.Box):
     def conjugate(self):
         return self
 
+    def dagger(self) -> EmbeddingTensor:
+        """
+        The dagger of the embedding of ``i`` into ``o`` dimensions, i.e. the
+        embedding of ``o`` into ``i``, its array the conjugate transpose.
+
+        >>> f = EmbeddingTensor(2, 3)
+        >>> assert f.dagger() == EmbeddingTensor(3, 2)
+        >>> assert (f.dagger().array == f.array.conj().T).all()
+        """
+        return type(self)(self.output_dim, self.input_dim)
+
 
 def dual_rail(n, internal_states=None):
     """

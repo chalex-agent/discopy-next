@@ -125,6 +125,15 @@ def test_embedding_tensors():
         np.einsum("ac,bd->abcd", np.eye(2, 3), np.eye(2, 3)))
 
 
+@pytest.mark.parametrize("i", range(1, 5))
+@pytest.mark.parametrize("o", range(1, 5))
+def test_embedding_tensor_dagger(i, o):
+    box = EmbeddingTensor(i, o)
+    assert box.dagger() == EmbeddingTensor(o, i)
+    assert np.array_equal(box.dagger().array, box.array.conj().T)
+    assert box.dagger().dagger() == box
+
+
 def test_feedback_has_no_tensor_until_unrolled():
     loop, = Diagram.swap(mode, mode).feedback().boxes
     with pytest.raises(ValueError, match="no truncation tensor"):
