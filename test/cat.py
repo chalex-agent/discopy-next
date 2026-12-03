@@ -721,6 +721,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "dataflow.{symmetric,markov}.FollowedBy": "c(x, True, 1)",
     "feedback.Wait feedback.cat.Wait": "c(x)",
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "interaction.Agent": 'c("f", x @ y, x, data=v)',
+    "interaction.Feedback": 'c(c.ar.Box("f", y.delay(), y, data=v))',
+    "interaction.Feedforward":
+    'c(c.ar.Box("f", y, y.delay(), data=v))',
+    "interaction.Trace": 'c(c.ar.Box("f", y, y, data=v), left=True)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
     "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
@@ -782,6 +787,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    '"f", S.Ty("x"), S.Ty("y")), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
+    '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
+    'N.combinators)',
 }
 
 
@@ -874,11 +884,13 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
         "and caps, as circuit traces are gates (next#807)",
     },
     "rotation": {
+        "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,dataflow.*,feedback.closed.*}.Wait "
@@ -896,7 +908,8 @@ BROKEN = {
     "subs": {},
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
+        "rigid.Unsnake symmetric.Slide interaction.Interaction":
+        "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":

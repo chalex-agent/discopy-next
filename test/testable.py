@@ -339,6 +339,12 @@ def test_canonical_instances():
             category.ob("A")
         except TypeError:
             continue  # objects that take no name, e.g. the shapes of networks
+        try:
+            box("f", category.ob("A"), category.ob("A", "A"))
+        except ValueError:
+            continue  # boxes of one shape, e.g. the agents of a net
+        except TypeError:
+            pass  # objects of one wire, e.g. a colour
         for law in category.axioms.values():
             if law.broken or law.name == "str_transparency" and issubclass(
                     category, ColouredMonoid):

@@ -1143,7 +1143,9 @@ class Box(tensor.Box[complex], Circuit):
 
 
 @Circuit.extend
-class Sum(tensor.Diagram.Sum[complex], Box):
+class Sum(  # ty: ignore[inconsistent-mro]
+        tensor.Diagram.Sum[complex],  # ty: ignore[not-subscriptable]
+        Box):
     """ Sums of circuits. """
     @property
     def is_mixed(self):

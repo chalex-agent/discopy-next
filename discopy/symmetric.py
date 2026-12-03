@@ -18,6 +18,7 @@ Summary
     Diagram
     Box
     Swap
+    Slide
     Sum
     Functor
     DualRail
@@ -118,7 +119,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
-from discopy import cat, monoidal, balanced, hypergraph, cmap, messages
+from discopy import (
+    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory,
@@ -132,7 +134,7 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
 from discopy.python import finset
 from discopy.utils import (
     export,
-    BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
+    AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
     classproperty, factory_key, factory_name, from_tree)
 
 
@@ -879,6 +881,121 @@ for level in (
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
+
+
+class Slide[category](rewrite.Step):
+    """
+    A box slides down through a permutation that keeps the wires of its
+    codomain together, in order: the naturality of the symmetry, a step of
+    the rewrites of the ``category``, that of ``box`` when not given. Under
+    the permutation, the box sits where its codomain went, and the
+    permutation carries the wires of its domain instead.
+
+    Parameters:
+        box : The box that slides.
+        perm : The permutation under it.
+        i : The wire of ``perm.dom`` where the codomain of ``box`` starts.
+        is_dagger : Whether the box slides up instead.
+
+    Example
+    -------
+    >>> x, y, z = map(Ty, "xyz")
+    >>> f = Box('f', x @ x, y)
+    >>> step = Slide(f, Permutation(z @ y @ z, [1, 2, 0]), 1)
+    >>> print(step.dom)
+    z @ f @ z >> Permutation(z @ y @ z, [1, 2, 0])
+    >>> print(step.cod)
+    Permutation(z @ x @ x @ z, [1, 2, 3, 0]) >> f @ z @ z
+    >>> assert step.dagger().dom == step.cod
+    >>> g = Box('g', x, y @ y)
+    >>> Slide(g, Permutation(y @ y @ z, [0, 2, 1]), 0)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
+    """
+    serialised_attrs = ("box", "perm", "i", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which a slide is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the box that slides, the first argument. """
+        return (args[0] if args else kwargs["box"]).ar
+
+    def __init__(self, box: monoidal.Box, perm: Permutation, i: int,
+                 is_dagger=False):
+        self.box, self.perm, self.i = box, perm, i
+        n, k, xs = len(box.cod), len(box.dom), list(perm.perm)
+        j = xs.index(i) if i in xs else None
+        if not n or j is None or perm.dom[i:i + n] != box.cod\
+                or xs[j:j + n] != list(range(i, i + n)):
+            raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                box, perm, i))
+        blocks = [x if x <= i else x - n + 1 for x in xs[:j + 1] + xs[j + n:]]
+        dom = perm.dom[:i] @ box @ perm.dom[i + n:] >> perm
+        cod = box.ar.from_permutation(
+            [b + (k - 1) * (b > i) + t for b in blocks
+             for t in range(k if b == i else 1)],
+            perm.dom[:i] @ box.dom @ perm.dom[i + n:])\
+            >> perm.cod[:j] @ box @ perm.cod[j + n:]
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Step.__init__(
+            self, f"Slide({box}, {perm}, {i})", dom, cod, is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"symmetric.Slide({self.box!r}, {self.perm!r}, {self.i}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Slide:
+        return type(self)(
+            self.box, self.perm, self.i, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float):
+        """
+        The crossings shrink into the box and grow out of its other side,
+        see :meth:`~discopy.drawing.Drawing.slide`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+        """
+        The slide of box ``k`` of a diagram with one box in each layer
+        down through the permutation under it, whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            k : The index of the box to slide.
+
+        Raises:
+            AxiomError : When the box under it is not a permutation that
+                keeps its codomain together.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f = Box('f', x, y)
+        >>> diagram = f @ y >> Swap(y, y) >> y @ f.dagger()
+        >>> print(Slide.at(diagram, 0))
+        Slide(f, Swap(y, y), 0) >> y @ f[::-1]
+        """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
+        box, perm = diagram.boxes[k], diagram.boxes[k + 1]
+        offset, wires = diagram.offsets[k + 1], diagram.inside[k + 1].dom
+        if not isinstance(perm, Permutation):
+            raise AxiomError(messages.NO_PERMUTATION_TO_SLIDE.format(
+                box, perm, diagram.offsets[k] - offset))
+        step = cls(box, perm, diagram.offsets[k] - offset)
+        return step.whisker(
+            diagram[:k], diagram[k + 2:],
+            wires[:offset], wires[offset + len(perm.dom):])
 
 
 class Equation(monoidal.Equation):

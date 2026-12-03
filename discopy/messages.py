@@ -73,10 +73,16 @@ SYMMETRIC_INTERCHANGE = (
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NO_PERMUTATION_TO_SLIDE = (
+    "Box {} has no permutation {} to slide through at wire {}.")
+NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
+NO_INTERACTION = "Agents {} and {} do not interact."
+RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
@@ -301,15 +307,9 @@ OPTYX_HYPERGRAPH_STRING = (
 OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
-CQ_CHANNEL = (
-    "The copy of a quantum channel is the double of a spider, whose counit "
-    "is not the discard of a channel, the trace (next#831).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")
-CQ_COMPACT = (
-    "A CQ type is no pregroup, so the twists, traces, duals and spiders a "
-    "channel inherits from a tensor read it as a Dim and fail.")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")
@@ -423,6 +423,8 @@ OPAQUE_TRACE = (
     "deciding its laws needs the rational series of the paths around its "
     "loop.")
 OUT_OF_RANGE = "Expected indices below {}, got {} instead."
-KRONECKER_NO_BIPRODUCT = (
-    "The Kronecker product is no biproduct: copy, discard, merge and noise "
-    "are spiders, natural only on the basis vectors.")
+
+CQ_HAS_NO_WIRES = (
+    "A CQ type is a classical and a quantum block, not a list of wires: a "
+    "channel is traced over a CQ memory alone, and the law or rule splits "
+    "a type into wires.")
