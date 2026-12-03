@@ -809,7 +809,10 @@ class Functor(cat.Functor):
             return self.cod(*map(self.functor, (
                 other.dom, other.cod, other.inside, other.param,
                 other.copar)))
-        return self.functor(other)
+        if isinstance(other, self.dom.ob):
+            return self.functor(other)
+        raise TypeError(messages.TYPE_ERROR.format(
+            Symmetric, factory_name(type(other))))
 
     def __eq__(self, other):
         return type(self) is type(other) and self.functor == other.functor

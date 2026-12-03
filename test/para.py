@@ -264,7 +264,9 @@ def test_Para_acts_on_functors():
     assert Functor.id(Markov)(f_) == f_
     K = F({a: int, b: int, r: int},
           {f: Function(lambda x, w: w * x, (int, int), int)}, cod=Function)
-    assert Para(K)(f_).inside(2, 3) == 6
+    assert Para(K)(f_).inside(2, 3) == 6 and Para(G)(a @ r) == b @ r @ r
+    with raises(TypeError):
+        Para(G)(f)
     assert isinstance(Para(K)(f_), Para(Function))
     with raises(TypeError, match="not a symmetric category"):
         from discopy import monoidal
