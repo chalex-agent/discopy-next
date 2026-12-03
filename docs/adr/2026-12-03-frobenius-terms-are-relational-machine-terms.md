@@ -27,8 +27,8 @@ form each:
   `M.star()` are a `Choice` and a `Star`
 - `A.exists(lambda x: M)` is an `Exists`
 
-Three rulings shaped the syntax. The first two are from the thread, the third from the review of
-the pull request:
+Four rulings shaped the syntax, quoted below: one by Joseph Fourment (daydream6728) and three by
+toumix, in the design thread and on the pull request.
 
 > i think we want to preserve the fact that `A(lambda x: e)` means lambda-abstraction, while other
 > sorts of binders would require an extra method on `Ty`, like `A.exists(lambda x: e)`. this way
@@ -42,8 +42,9 @@ the pull request:
 > compile it down when required explicitly
 
 (toumix, 2026-12-01.) So `A(lambda x: e)` is kappa abstraction at every level, here a `Kappa` that
-prints as such and that `desugar()` alone compiles to `∃x. ⟨x⟩ ; e`, whose dagger is the dagger of the kappa, `let` is the kappa of what an expression pushes applied to it, and a term applied
-to values runs on the stack they push: the strings the levels below print read at this one.
+prints as such. Only `desugar()` compiles it to `∃x. ⟨x⟩ ; e`, and its dagger is the dagger of that
+compiled term. `let` is the kappa of what an expression pushes, applied to that expression. A term
+applied to values runs on the stack they push, so the strings the levels below print read here.
 
 > this option sounds better honestly, can we use `<<` instead so terms do read left to right?
 
@@ -113,5 +114,6 @@ first and then the others by name.
 
 ## Status
 
-Accepted, 2026-12-03, with the rulings of 2026-12-01, 2026-12-02 and 2026-12-03 quoted above, and
+Accepted, 2026-12-03, with the rulings of 2026-11-25, 2026-12-01 and 2026-12-03 quoted above and those of 2026-12-02
+on phases and pregroup, and
 carried out by [next#734](https://github.com/rel-int/discopy-next/pull/734).

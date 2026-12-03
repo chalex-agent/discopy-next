@@ -3,8 +3,9 @@ Castle and Heijltjes (LICS 2024). A value used as a term pushes it and its
 `dagger` pops it. `N << M` is a `Sequence` that runs `M` then `N`, `+` a
 `Choice` and `.star()` a `Star`. `A.exists(lambda x: ..., phase=p)` binds a
 fresh variable whose spider has phase `p`, so zx diagrams have terms too.
-`A(lambda x: ...)` is a `Kappa` that pops its variables, compiled to an
-`Exists` and pops only by `desugar()`; it is only outermost or the head of a
+`A(lambda x: ...)` is a `Kappa`, which binds its variables to the wires it
+pops and is compiled to an `Exists` only by `desugar()`. It is only outermost
+or the head of a
 `let`, and a kappa in a kappa is refused until #931 builds it as a lambda.
 `let(t, lambda x: ...)` binds what `t` pushes in a body, and `t.at('a')`
 pushes on another stack. The head of a stack is its first wire, so a term
