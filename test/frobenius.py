@@ -411,6 +411,23 @@ def test_term_normal_form_keeps_locations():
     assert shared.normal_form().typing == shared.typing
 
 
+def test_term_axioms():
+    """ Every law of a term that holds, on a few derandomised examples: the
+    property matrix checks them on many. """
+    from hypothesis import given, settings
+    few = settings(
+        max_examples=3, derandomize=True, database=None, deadline=None)
+    def check(law):
+        @few
+        @given(law.strategy())
+        def holds(arguments):
+            assert law(**arguments), law
+        holds()
+    for law in TermBase.axioms.values():
+        if law.applicable and not law.broken:
+            check(law)
+
+
 def test_term_phase():
     from discopy.quantum import zx
     x = Ty('x')
