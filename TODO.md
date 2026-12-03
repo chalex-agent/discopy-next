@@ -12,4 +12,4 @@
 - [x] Functors: no check that a central box goes to a central arrow (a concrete codomain is monoidal, so every arrow is central), documented
 - [ ] Property matrix: boxes drawn non-central sometimes at the planar levels, and a central_interchange law
 - [ ] Lean: Signature.central and the free effectful category, filed as an issue
-- [ ] changelog.d fragment, ADR, docs and doctests
+- [x] changelog.d fragment, ADR, docs and doctests
