@@ -22,6 +22,7 @@ Summary
     Net
     Box
     Agent
+    Rewriter
     Name
     Term
     Configuration
@@ -69,13 +70,14 @@ Example
 """
 
 from __future__ import annotations
-from typing import Callable, Self, Sequence
+from typing import Callable, Self, Sequence, cast
 from dataclasses import dataclass
 from functools import wraps
 from operator import index
 
 from discopy import (
     balanced,
+    cat,
     compact,
     hypergraph,
     pivotal,
@@ -1033,6 +1035,42 @@ class Net(compact.Diagram):
     """
     strategy = no_strategy
 
+    def reduce(self, system: System, max_steps: int | None = None) -> Net:
+        """
+        Rewrite the active pairs of a net with an interaction
+        :data:`System` until none is left, in place on its hypergraph with
+        a :class:`Rewriter`: each step costs the size of its rule.
+
+        Parameters:
+            system : The rules of the active pairs.
+            max_steps : How many steps to take at most, unbounded if None.
+
+        Raises:
+            RuntimeError : If ``max_steps`` steps leave an active pair.
+
+        Example
+        -------
+        Lafont's :cite:p:`Lafont97` Fig. 11 reduces to two wires in five
+        steps. Its combinators are untyped, i.e. their wire is self-dual: a
+        :class:`~discopy.frobenius.Wire` in a compact type, with no spiders.
+
+        >>> from discopy import frobenius
+        >>> x = compact.Ty(frobenius.Wire('x'))
+        >>> gamma, delta = Agent('γ', x @ x, x), Agent('δ', x @ x, x)
+        >>> fig11 = (Net.caps(x, x) >> delta[::-1] @ delta[::-1]
+        ...     >> x @ Net.cups(x, x) @ x >> gamma[::-1].transpose()
+        ...     >> delta[::-1] >> gamma[::-1] @ gamma[::-1])
+        >>> assert fig11.reduce(combinators).to_hypergraph()\\
+        ...     == (Net.caps(x, x) @ Net.caps(x, x)).to_hypergraph()
+        >>> fig11.reduce(combinators, max_steps=4)
+        Traceback (most recent call last):
+         ...
+        RuntimeError: Exceeded 4 reduction steps.
+        """
+        rewriter = Rewriter(self.to_hypergraph())
+        rewriter.interact(system, max_steps)
+        return cast(Net, rewriter.to_hypergraph().to_diagram())
+
 
 class Box(compact.Box, Net):
     """
@@ -1189,6 +1227,112 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
         >> Net.permutation(
             [i * n + j for j in range(n) for i in range(m)], beta.dom ** m)\
         >> Net.id().tensor(*n * [alpha])
+
+
+class Rewriter(hypergraph.Rewriter):
+    """
+    A net rewritten in place, i.e. a :class:`~discopy.hypergraph.Rewriter`
+    that finds its matches without a search: the active pairs are the
+    spiders between two principal ports, kept on a stack, and each is
+    rewritten by the double-pushout step of its rule, its active pair
+    ``alpha >> beta[::-1]`` on the left and ``system(alpha, beta)`` on the
+    right.
+
+    Each agent of a hypergraph is upright, its principal port an output, or
+    upside down, its dagger, its auxiliary ports in its own order however
+    the net bends its wires. The rule of a pair is that of the two agents
+    upright, the upright one first if there is one: two upright or two upside
+    down meet on a cup or a cap, i.e. on a self-dual wire, and the rules of
+    a system are assumed symmetric, as Lafont's are, so that either comes
+    first.
+
+    Parameters:
+        graph : The hypergraph of a net, see :meth:`Net.to_hypergraph`.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    >>> rewriter = Rewriter((gamma >> delta[::-1]).to_hypergraph())
+    >>> assert rewriter.interact(combinators) == 1
+    >>> assert rewriter.to_hypergraph()\\
+    ...     == combinators(gamma, delta).to_hypergraph()
+    """
+    def principal(self, j: int) -> int | None:
+        """ The spider of the principal port of box ``j``, if an agent. """
+        box = self.boxes[j]
+        if not isinstance(box, Agent):
+            return None
+        return self.box_wires[j][0][0] if box.is_dagger\
+            else self.box_wires[j][1][0]
+
+    def active(self, spider: int) -> tuple[int, int] | None:
+        """
+        The two agents of an active pair on ``spider``, if any, the upright
+        one first if there is one.
+        """
+        boxes = [j for j, *_ in self.incidence[spider]]
+        if self.ports[spider] or len(boxes) != 2 or boxes[0] == boxes[1]\
+                or any(self.principal(j) != spider for j in boxes):
+            return None
+        first, second = boxes
+        return (second, first) if self.boxes[first].is_dagger\
+            and not self.boxes[second].is_dagger else (first, second)
+
+    @staticmethod
+    def auxiliary(box: cat.Box, wires: tuple[tuple[int, ...], ...]
+                  ) -> tuple[int, ...]:
+        """ The spiders of the auxiliary ports of an agent, in its order. """
+        return wires[1] if box.is_dagger else wires[0]
+
+    def rule(self, system: System, j: int, k: int) -> hypergraph.Rule | None:
+        """
+        The rule of the active pair of agents ``j`` and ``k``, see
+        :meth:`active`, or None if they do not interact.
+        """
+        alpha, beta = (
+            cast(Agent, box[::-1] if box.is_dagger else box)
+            for box in (self.boxes[j], self.boxes[k]))
+        right = system(alpha, beta)
+        if right is None:
+            return None
+        return (alpha >> beta[::-1]).to_hypergraph(), right.to_hypergraph()
+
+    def interact(self, system: System, max_steps: int | None = None) -> int:
+        """
+        Rewrite the active pairs with a :data:`System` until none is left,
+        returning the number of steps.
+
+        Parameters:
+            system : The rules of the active pairs.
+            max_steps : How many steps to take at most, unbounded if None.
+
+        Raises:
+            RuntimeError : If ``max_steps`` steps leave an active pair.
+        """
+        todo, steps = list(range(len(self.spider_types))), 0
+        while todo:
+            spider = self.find(todo.pop())
+            if self.spider_types[spider] is None\
+                    or (pair := self.active(spider)) is None\
+                    or (rule := self.rule(system, *pair)) is None:
+                continue
+            if steps == max_steps:
+                raise RuntimeError(f"Exceeded {max_steps} reduction steps.")
+            left, right = rule
+            spiders = [0] * left.n_spiders
+            spiders[left.box_wires[0][1][0]] = spider
+            for i, j in enumerate(pair):
+                for pattern, image in zip(
+                        self.auxiliary(left.boxes[i], left.box_wires[i]),
+                        self.auxiliary(self.boxes[j], self.box_wires[j])):
+                    spiders[pattern] = image
+            new = self.substitute(left, right, (tuple(spiders), pair))
+            todo += [self.find(image) for image in spiders] + [
+                spider for j in new
+                if (spider := self.principal(j)) is not None]
+            steps += 1
+        return steps
 
 
 class Name:
