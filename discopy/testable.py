@@ -1430,6 +1430,8 @@ def attribute_key(value) -> tuple:
         return (3, value.order_key())
     if isinstance(value, tuple):
         return (4, len(value), tuple(map(attribute_key, value)))
+    if isinstance(value, frozenset):
+        return (4, len(value), tuple(sorted(map(attribute_key, value))))
     return (5, repr(value))
 
 

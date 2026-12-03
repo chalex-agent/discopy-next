@@ -1466,6 +1466,14 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
     def count(self, variable):
         return self.binder.count(variable)
 
+    def before(self, variable: monoidal.Variable) -> frozenset[str]:
+        """
+        The locations of the body, which every free variable runs inside.
+        """
+        if variable in self.variables or variable not in self.freevars:
+            return frozenset()
+        return self.body.locations
+
     def normal_form(self):
         return type(self)(self.variables, self.body.normal_form())
 

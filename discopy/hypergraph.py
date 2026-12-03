@@ -3994,7 +3994,11 @@ class Decoder:
             self.wires = tuple(self.wires[j] for j in perm)
         if self.layer:
             last, last_offset = self.layer[-1]
-            if offset < last_offset + len(last.cod):
+            box_locations = getattr(box, "locations", ())
+            if offset < last_offset + len(last.cod) or (
+                    box_locations and any(
+                        box_locations & getattr(prev, "locations", frozenset())
+                        for prev, _ in self.layer)):
                 self.flush()
         self.layer.append((box, offset))
         self.wires = self.wires[:offset] + tuple(cod_wires)\

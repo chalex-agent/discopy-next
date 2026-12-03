@@ -20,22 +20,32 @@ location is the runtime wire.
 
 ## Decision
 
-- A box has `locations`, a frozen set of names, empty by default. A diagram's are the union of
-  its boxes', and it `is_central` when it has none. Plumbing has none.
-- Two boxes interchange iff their locations are disjoint. `dependencies()` puts every box after
-  the earlier boxes that share one of its locations, so foliations and `Layer.merge` keep that
-  order, and a layer with several boxes reads left to right, as `to_staircases` does.
+- A box has `locations`, a frozen set of names, empty by default. A compound box (bubble,
+  trace, feedback, curry, bang, sum) has the union of its own locations and those of its inner
+  diagrams. A diagram's are the union of its boxes', and it `is_central` when it has none.
+  Plumbing has none.
+- Two boxes interchange iff their locations are disjoint. Boxes in the same `Layer` have
+  pairwise disjoint locations (Alexis ruled on 2026-12-03: "a layer should have non intersecting
+  locations"), so `Layer`, `Layer.tensor`, `Layer.merge`, `foliation`, and
+  `Hypergraph.to_diagram` keep overlapping boxes in separate layers and `dagger` preserves
+  location order up to interchange. `dependencies()` puts every box after the earlier boxes
+  that share one of its locations.
 - `normal_form` of a diagram with locations places its boxes one at a time, each the leftmost
-  that can go next (`Diagram.place`). The interchange rewriting of Delpeuch and Vicary is not
+  that can go next (`Diagram.place`), breaking equal-offset ties by planar left-to-right order
+  and then canonically on the box. The interchange rewriting of Delpeuch and Vicary is not
   confluent once interchanges are forbidden, and placing gives its normal form when every box
   is central and the diagram is boundary-connected.
-- Equality stays on the nose, and counts the locations. A tree and a `repr` show them only
-  when there are some.
+- Equality stays on the nose, and counts the locations. A tree and a `repr` show a box's own
+  locations only when there are some.
 - A hypergraph and a map keep their boxes in a list. A map compares that list on the nose, and
-  a hypergraph's graph, which its equality checks up to isomorphism, links each box to the
+  `CMap.match` rejects matches that invert or interleave boxes sharing a location. A
+  hypergraph's graph, which its equality checks up to isomorphism, links each box to the
   next one with the same location, so the isomorphism keeps their order: the runtime wire,
   threaded as edges. A hypergraph with locations is compared by isomorphism, not by its
   boundary-rooted canonical form.
+- Term normalisation and canonicalisation (`to_term`, `Application.canonical_form`,
+  `Let.canonical_form`, `Let.normal_form`) do not inline or lift a `let` past a subterm with
+  overlapping locations.
 
 ## Consequences
 

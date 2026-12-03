@@ -647,7 +647,8 @@ def test_locations():
     with raises(AxiomError):
         (io @ x >> x @ both).interchange(0, 1)
     assert (x @ both >> io @ x).foliation() == x @ both >> io @ x
-    assert len((io @ x >> x @ both).foliation()) == 1
+    assert (io @ x >> x @ both).foliation() == io @ x >> x @ both
+    assert len((io @ x >> x @ mem).foliation()) == 1
     diagram = (x @ x @ io >> both @ x @ x >> x @ pure @ x
                >> x @ mem @ x >> io @ x @ x)
     orbit = InterchangeEquation.orbit(diagram)
@@ -1722,3 +1723,136 @@ def test_rebuild_keeps_a_name_derived_from_new_data():
     phi = importorskip("sympy.abc").phi
     from discopy.quantum.zx import Scalar
     assert Scalar(phi).lambdify(phi)(2).drawing_name == Scalar(2).drawing_name
+
+
+def test_locations_layer_disjoint():
+    x = Ty('x')
+    io = Box('io', x, x, locations={'io'})
+    mem = Box('mem', x, x, locations={'mem'})
+    both = Box('both', x, x, locations={'io', 'mem'})
+    pure = Box('a', x, x)
+    for bad in (
+        lambda: Layer(io, both),
+        lambda: Layer(io, x, both),
+        lambda: Layer(io) @ Layer(both),
+        lambda: Layer(io, x) @ Layer(both),
+        lambda: Layer(io, x).merge(Layer(x, both)),
+        lambda: Diagram.decode_layer(x @ x, [(io, 0), (both, 1)]),
+    ):
+        with raises(AxiomError):
+            bad()
+    assert Layer(io, mem).locations == {'io', 'mem'}
+    assert (io @ both) == io @ x >> x @ both
+    d = io @ x >> x @ both
+    assert d.foliation() == d
+    assert InterchangeEquation(d.foliation().dagger(), d.dagger())
+    d3 = io @ x @ x >> x @ pure @ x >> x @ x @ both
+    assert len(d3.foliation()) == 2
+    assert InterchangeEquation(d3.foliation().dagger(), d3.dagger())
+
+
+def test_locations_compound_boxes():
+    from discopy import biproduct, closed, feedback, linear
+    x = Ty('x')
+    io = Box('io', x, x, locations={'io'})
+    both = Box('both', x, x, locations={'io', 'mem'})
+    pure = Box('g', x, x)
+    bub = io.bubble()
+    assert bub.locations == {'io'} and not bub.is_central
+    assert from_tree(bub.to_tree()) == bub
+    assert eval(repr(bub), vars(monoidal) | {'monoidal': monoidal}) == bub
+    assert bub.dagger().dagger() == bub
+    assert Functor({x: x}, {io: pure})(bub).locations == frozenset()
+    bub_mem = io.bubble(locations={'mem'})
+    assert bub_mem.locations == {'io', 'mem'}
+    assert from_tree(bub_mem.to_tree()) == bub_mem
+    assert eval(repr(bub_mem), vars(monoidal) | {'monoidal': monoidal})\
+        == bub_mem
+    with raises(AxiomError):
+        Layer(bub, both)
+    assert not InterchangeEquation(bub @ x >> x @ both, x @ both >> bub @ x)
+    assert (io + pure).locations == {'io'} and not (io + pure).is_central
+    assert ((io + pure) @ both).locations == {'io', 'mem'}
+    bx = biproduct.Ty('x')
+    bio = biproduct.Box('io', bx, bx, locations={'io'})
+    bg = biproduct.Box('g', bx, bx)
+    assert (bio + bg).locations == {'io'} and not (bio + bg).is_central
+    fx = feedback.Ty('x')
+    fh = feedback.Box('h', fx @ fx, fx @ fx, locations={'io'})
+    assert fh.trace().locations == {'io'} and not fh.trace().is_central
+    ffb = feedback.Box('fb', fx @ fx.delay(), fx @ fx, locations={'io'})
+    assert ffb.feedback().locations == {'io'} and not ffb.feedback().is_central
+    cx = closed.monoidal.Ty('x')
+    ch = closed.monoidal.Box('h', cx @ cx, cx, locations={'io'})
+    assert ch.curry().locations == {'io'} and not ch.curry().is_central
+    lx = linear.monoidal.Ty('x')
+    lb = linear.monoidal.Box('io', lx, lx, locations={'io'})
+    assert lb.bang().locations == {'io'} and not lb.bang().is_central
+
+
+def test_locations_place_confluent():
+    x = Ty('x')
+    g_io = Box('g_io', Ty(), x, locations={'io'})
+    g_mem = Box('g_mem', Ty(), x, locations={'mem'})
+    join = Box('join', x @ x, x)
+    d_a = g_io >> x @ g_mem >> join
+    d_b = d_a.interchange(0, 1)
+    assert d_a != d_b
+    for left in (False, True):
+        assert d_a.normal_form(left=left) == d_b.normal_form(left=left)
+    s = Box('s', Ty(), x)
+    f_io = Box('f', x, x, locations={'io'})
+    s1 = s >> x @ s >> f_io @ x >> join
+    s2 = s1.interchange(0, 1)
+    for left in (False, True):
+        assert s1.normal_form(left=left) == s2.normal_form(left=left)
+    c_io = Box('c_io', Ty(), Ty(), locations={'io'})
+    c_mem = Box('c_mem', Ty(), Ty(), locations={'mem'})
+    for left in (False, True):
+        assert (c_io >> c_mem).normal_form(left=left)\
+            == (c_mem >> c_io).normal_form(left=left)
+        assert (c_io >> s).normal_form(left=left)\
+            == (s >> c_io @ x).normal_form(left=left)\
+            == (s >> x @ c_io).normal_form(left=left)
+
+
+def test_locations_terms():
+    x = Ty('x')
+    io = Box('io', x, x, locations={'io'})
+    mem = Box('mem', x, x, locations={'mem'})
+    both = Box('both', x, x, locations={'io', 'mem'})
+    h = Box('h', x @ x, x)
+    d1 = io @ x >> x @ both >> h
+    d2 = x @ both >> io @ x >> h
+    t1, t2 = d1.to_term(), d2.to_term()
+    assert t1 != t2
+    assert InterchangeEquation(t1.eval(), d1)
+    assert t1.eval().to_hypergraph() == d1.to_hypergraph()
+    assert InterchangeEquation(t2.eval(), d2)
+    assert t2.eval().to_hypergraph() == d2.to_hypergraph()
+    assert InterchangeEquation(t1.normal_form().eval(), d1)
+    assert t1.normal_form().eval().to_hypergraph() == d1.to_hypergraph()
+    assert TermBase.normal_form_soundness(t1)
+    assert TermBase.normal_form_soundness(t2)
+    d3 = io @ x >> x @ mem >> h
+    t3 = d3.to_term()
+    assert InterchangeEquation(t3.eval(), d3)
+    assert "let(" not in str(t3)
+    a, b = Variable('a', x), Variable('b', x)
+    split_io = Box('k', x, x @ x, locations={'io'})
+    split_mem = Box('k', x, x @ x, locations={'mem'})
+    merge = Box('m', x @ x, x)
+    blocked = Constant(h)(
+        let(Constant(split_io)(a), lambda u, v: Constant(merge)(u, v)),
+        Constant(both)(b))
+    assert blocked.canonical_form() == blocked
+    assert InterchangeEquation(blocked.canonical_form().eval(), blocked.eval())
+    lifted = Constant(h)(
+        let(Constant(split_mem)(a), lambda u, v: Constant(merge)(u, v)),
+        Constant(io)(b))
+    assert isinstance(lifted.canonical_form(), Let)
+    assert InterchangeEquation(lifted.canonical_form().eval(), lifted.eval())
+    inline_blocked = let(
+        Constant(io)(a), lambda u: Constant(h)(u, Constant(both)(b)))
+    assert inline_blocked.normal_form() == inline_blocked
+    assert inline_blocked.canonical_form() == inline_blocked

@@ -60,6 +60,9 @@ MATRIX_SINGULAR = "id - D is singular: the trace over a field is partial."
 MATRIX_ORDER_ERROR = "Matrices over {} have no pointwise order."
 BOX_IS_MIXED = "Pure boxes can have only digits or only qudits as dom and cod."
 LAYERS_MUST_HAVE_A_BOX = "Layers must have at least one box."
+LAYERS_SHARED_LOCATIONS = (
+    "Boxes in the same layer must have disjoint locations, "
+    "got shared locations: {}.")
 NOT_MERGEABLE = "Layers {} and {} cannot be merged."
 LAYERS_DO_NOT_MONOID = (
     "A layer tensors as a monoid but does not compose: compose diagrams.")

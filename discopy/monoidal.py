@@ -169,7 +169,7 @@ from contextvars import ContextVar
 from copy import copy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cache, cached_property
+from functools import cache, cached_property, cmp_to_key
 from operator import index
 from types import NoneType
 from typing import (
@@ -1223,11 +1223,19 @@ class Layer(cat.Box, ColouredMonoid):
     def check(inside):
         """
         Check that the components are types and boxes whose domains and
-        codomains tensor, i.e. one linear pass comparing the colours of
-        each adjacent pair on both rows.
+        codomains tensor, and whose :attr:`~Diagram.locations` are pairwise
+        disjoint: one linear pass comparing the colours of each adjacent pair
+        on both rows and accumulating the locations of its boxes.
         """
+        seen: set[str] = set()
         for value in inside:
             assert_isinstance(value, (Ty, Box))
+            if isinstance(value, Box):
+                shared = seen & value.locations
+                if shared:
+                    raise AxiomError(messages.LAYERS_SHARED_LOCATIONS.format(
+                        ", ".join(sorted(shared))))
+                seen |= value.locations
         rows = [(x, x) if isinstance(x, Ty) else (x.dom, x.cod)
                 for x in inside]
         for (dom, cod), (dom_, cod_) in zip(rows, rows[1:]):
@@ -1330,6 +1338,11 @@ class Layer(cat.Box, ColouredMonoid):
             box_or_typ for box_or_typ in self.boxes_or_types
             if isinstance(box_or_typ, Box)]
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """ The locations of a layer, i.e. the union of those of its boxes. """
+        return frozenset().union(*(box.locations for box in self.boxes))
+
     def atoms(self) -> list:
         """ The atoms of a layer: those of its boxes and types. """
         return [atom for box_or_typ in self.boxes_or_types
@@ -1371,8 +1384,15 @@ class Layer(cat.Box, ColouredMonoid):
         """
         factory = type(self)
         inside = list(self.boxes_or_types)
+        seen = set(self.locations)
         for other in others:
             other = factory.whisker(other)
+            if isinstance(other, factory):
+                shared = seen & other.locations
+                if shared:
+                    raise AxiomError(messages.LAYERS_SHARED_LOCATIONS.format(
+                        ", ".join(sorted(shared))))
+                seen |= other.locations
             pieces = (other, ) if isinstance(other, self.ob)\
                 else other.boxes_or_types
             factory.check((inside[-1], pieces[0]))
@@ -1523,6 +1543,8 @@ class Layer(cat.Box, ColouredMonoid):
             if len(fused.inside) != 1:
                 raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
             return type(self)(*fused.inside[0])
+        if self.locations & other.locations:
+            raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
         staircases = self.boxes[0].ar(
             (self, other), self.dom, other.cod).to_staircases()
         try:
@@ -2706,14 +2728,40 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert one.normal_form() == two.normal_form() == two
         """
         diagram, dependencies = self, self.dependencies()
-        order = list(range(len(self)))
+        order, sign = list(range(len(self))), -1 if left else 1
+
+        def compare_at(pos):
+            def compare(item_a, item_b):
+                ja, off_a = item_a
+                jb, off_b = item_b
+                if off_a != off_b:
+                    return (-1 if off_a < off_b else 1) * sign
+                box_a, box_b = diagram.boxes[ja], diagram.boxes[jb]
+                if bool(box_a.dom) != bool(box_b.dom):
+                    return (1 if box_a.dom else -1) * sign
+                if not box_a.cod or not box_b.cod:
+                    key_a = (len(box_a.cod), box_a.order_key(), repr(box_a))
+                    key_b = (len(box_b.cod), box_b.order_key(), repr(box_b))
+                    return -1 if key_a < key_b else (
+                        1 if key_a > key_b else 0)
+                moved = diagram.interchange(ja, pos, left=left).interchange(
+                    jb + (1 if jb < ja else 0), pos + 1, left=left)
+                a_left = moved.offsets[pos + 1] >= (
+                    moved.offsets[pos] + len(box_a.cod))
+                return (-1 if a_left else 1) * sign
+            return compare
+
         for k in range(len(self)):
             candidates = []
             for j in range(k, len(diagram)):
                 if set(dependencies[order[j]]) <= set(order[:k]):
-                    offset = diagram.interchange(j, k, left=left).offsets[k]
-                    candidates.append((-offset if left else offset, j))
-            _, j = min(candidates)
+                    try:
+                        offset = diagram.interchange(
+                            j, k, left=left).offsets[k]
+                    except AxiomError:
+                        continue
+                    candidates.append((j, offset))
+            j, _ = min(candidates, key=cmp_to_key(compare_at(k)))
             for i in range(j, k, -1):
                 diagram = diagram.interchange(i, i - 1, left=left)
                 yield diagram
@@ -3063,17 +3111,38 @@ class Box(cat.Box, Diagram):
 
     serialised_attrs = (*cat.Box.serialised_attrs, "locations")
 
-    locations: frozenset[str] = frozenset()
+    _locations: frozenset[str] = frozenset()
 
-    def __init__(self, name: str, dom: Ty, cod: Ty, **params):
-        locations = params.pop("locations", ())
-        if isinstance(locations, str):
+    def __setstate__(self, state):
+        if "locations" in state:
+            state["_locations"] = state.pop("locations")
+        super().__setstate__(state)
+
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a box: its own and those of its :attr:`args`, e.g.
+        a bubble, a trace, a feedback, a curry or a bang carries the effects
+        of the diagram inside it.
+        """
+        return self._locations.union(*(
+            getattr(arg, "locations", ()) for arg in self.args))
+
+    def _set_locations(self, value: Iterable[str]):
+        if isinstance(value, str):
             raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
-                locations, locations))
-        locations = frozenset(locations)
+                value, value))
+        locations = frozenset(value)
         for location in locations:
             assert_isinstance(location, str)
-        self.locations = locations
+        self._locations = locations
+
+    @locations.setter
+    def locations(self, value: Iterable[str]):
+        self._set_locations(value)
+
+    def __init__(self, name: str, dom: Ty, cod: Ty, **params):
+        self._set_locations(params.pop("locations", ()))
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3140,6 +3209,8 @@ class Box(cat.Box, Diagram):
         >>> assert merge.dagger().shape == "triangle"
         >>> assert merge.dagger().dagger().color == "red"
         """
+        if "locations" in self.serialised_attrs and "locations" not in changes:
+            changes["locations"] = self._locations
         box = super().rebuild(**changes)
         for attr in BOX_DRAWING_ATTRIBUTES:
             # A box with args is given an empty name unless told otherwise.
@@ -3162,14 +3233,14 @@ class Box(cat.Box, Diagram):
         >>> x = Ty('x')
         >>> assert Box('f', x, x, locations={'io'}) != Box('f', x, x)
         """
-        locations = tuple(sorted(self.locations))
+        locations = tuple(sorted(self._locations))
         return super().setoid() + ((locations, ) if locations else ())
 
     def __repr__(self):
         result = super().__repr__()
-        if self.is_dagger or not self.locations:
+        if self.is_dagger or not self._locations:
             return result
-        locations = ", ".join(map(repr, sorted(self.locations)))
+        locations = ", ".join(map(repr, sorted(self._locations)))
         return result[:-1] + f", locations={{{locations}}})"
 
     def to_tree(self) -> dict:
@@ -3182,8 +3253,8 @@ class Box(cat.Box, Diagram):
         ['io', 'mem']
         """
         tree = super().to_tree()
-        if self.locations:
-            tree["locations"] = sorted(self.locations)
+        if self._locations:
+            tree["locations"] = sorted(self._locations)
         return tree
 
     @classmethod
@@ -3358,6 +3429,12 @@ class Sum(cat.Sum, Box):
             for rest in itertools.product(
                 *(other.terms for other in sums)))
         return self.sum_factory(terms, dom, cod)
+
+    @property
+    def locations(self) -> frozenset[str]:
+        """ The locations of a sum, i.e. the union of those of its terms. """
+        return frozenset().union(*(
+            getattr(term, "locations", ()) for term in self.terms))
 
     to_drawing = Diagram.to_drawing
 
@@ -3535,7 +3612,9 @@ class Functor(cat.Functor):
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
             kept = {
-                attr: getattr(other, attr) for attr in other.serialised_attrs
+                attr: other._locations if attr == "locations"
+                else getattr(other, attr)
+                for attr in other.serialised_attrs
                 if attr in getattr(
                     self.cod, "elementwise_factory", self.cod.box_factory
                 ).serialised_attrs
@@ -3903,6 +3982,21 @@ class TermBase(cat.TermBase):
         return self.types(self.freevars[:offset]) @ self.stack\
             @ self.types(self.freevars[offset:])
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """ The locations of the boxes in the term. """
+        return frozenset().union(*(
+            getattr(constant.box, "locations", ())
+            for constant in self.constants))
+
+    def before(self, variable: Variable) -> frozenset[str]:
+        """
+        The locations of the subterms evaluated before ``variable`` in
+        :meth:`eval`, empty on a leaf.
+        """
+        # pylint: disable=unused-argument  # a leaf has no subterms
+        return frozenset()
+
     @classmethod
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
@@ -4127,12 +4221,20 @@ type y.
             self.stack @ self.types(func.freevars[func.offset:])))
         return left @ self.arg.eval(functor) @ right >> func.eval(functor)
 
+    def before(self, variable: Variable) -> frozenset[str]:
+        if variable in self.arg.freevars:
+            return self.arg.before(variable)
+        if variable in self.func.freevars:
+            return self.arg.locations | self.func.before(variable)
+        return frozenset()
+
     def canonical_form(self):
         """
         The canonical form of an application, see
         :meth:`~discopy.cat.TermBase.canonical_form`: a statement that is
         the argument of a term is lifted out of it, so that the term is
-        applied in its body.
+        applied in its body, unless doing so crosses a subterm with
+        overlapping :attr:`~TermBase.locations`.
 
         Example
         -------
@@ -4147,8 +4249,11 @@ type y.
         if result.stack:
             return result
         head, arguments = result.spine
+        after: frozenset[str] = frozenset()
         for i in reversed(range(len(arguments))):
-            if isinstance(statement := arguments[i], Let):
+            statement = arguments[i]
+            if isinstance(statement, Let)\
+                    and statement.arg.locations.isdisjoint(after):
                 others = arguments[:i] + arguments[i + 1:]
                 variables, body = statement.func.rename(head, *others)
                 before = head(*arguments[:i])
@@ -4156,6 +4261,7 @@ type y.
                     variables, before(body, *arguments[i + 1:]),
                     before.offset + statement.func.offset),
                     statement.arg).canonical_form()
+            after |= statement.locations
         return result
 
 
@@ -4288,6 +4394,11 @@ f(c, b), which has no stack to say where it stands.
                 messages.WRONG_OFFSET.format(wanted, names, body, start))
         return start
 
+    def before(self, variable: Variable) -> frozenset[str]:
+        if variable in self.variables:
+            return frozenset()
+        return self.body.before(variable)
+
     def canonical_form(self):
         """
         The kappa of the canonical form of its body, see
@@ -4379,10 +4490,11 @@ f(a), got k.
         """
         Whether a statement is a redex to contract: it binds one variable,
         which may be free in the expression, which it shadows, e.g. in
-        ``let(f(a), lambda a: g(a))``.
+        ``let(f(a), lambda a: g(a))``, and its :attr:`~TermBase.locations`
+        are disjoint from every subterm evaluated before that variable.
         """
-        # pylint: disable=unused-argument  # any expression is substituted
-        return len(func.variables) == 1
+        return len(func.variables) == 1 and arg.locations.isdisjoint(
+            func.body.before(func.head))
 
     def normal_form(self):
         """
