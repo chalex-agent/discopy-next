@@ -23,7 +23,7 @@ jobs:
   proptest:
     runs-on: ubuntu-latest
     # The whole matrix on main runs for about half an hour on 4 vCPUs.
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
     env:
       # A pull request runs `fast`: one cell per declaration of a law, at the
       # enrolled category nearest the class declaring it, derandomized. Every
@@ -49,6 +49,8 @@ jobs:
         # cotengra and sympy.
         groups: dev optyx
     - name: Download the example database
+      # Not on a pull request, whose `fast` profile reads no database.
+      if: github.event_name != 'pull_request'
       uses: dawidd6/action-download-artifact@27e4ae67c24b67d3b54bc6d6a45475be1e28031b # v26
       with:
         name: hypothesis-example-db
@@ -85,7 +87,8 @@ jobs:
       run:
         uv run pytest proptest/ -n logical -p no:benchmark -vrxX
         --hypothesis-show-statistics
-        --proptest-baseline=baseline/proptest-report.json
+        ${{ github.event_name != 'pull_request'
+        && '--proptest-baseline=baseline/proptest-report.json' || '' }}
         --proptest-report=report/proptest-report.json
     - name: Upload the report
       # Written whether the suite passed or not, and uploaded on the same
