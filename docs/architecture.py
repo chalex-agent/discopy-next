@@ -15,28 +15,31 @@ from discopy.drawing import Drawing
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
 
-HEAD = [
-    ("plain", None, ""), ("feedback", "feedback", "a delay and a trace"),
-    ("closed", "closed", "exponentials"),
-    ("duals", None, "trace = cups at delay 0")]
+HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
+        ("duals", None)]
 GRID = [
     [["cat"], ["feedback.cat"], [], []],
-    [["monoidal"], ["feedback"], ["closed.monoidal"], ["pivotal"]],
-    [["spacial"], [], ["rigid"], []],
+    [["monoidal"], ["feedback"], ["closed.monoidal"], ["rigid", "pivotal"]],
+    [["spacial"], ["feedback.spacial"], [], []],
     [["braided"], [], [], []],
     [["balanced"], ["feedback.balanced"], [], ["ribbon"]],
     [["symmetric"], ["feedback.symmetric"], ["closed.symmetric"],
      ["compact"]],
     [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
      ["closed.markov"], ["frobenius"]],
+    [["biproduct"], ["feedback.biproduct"], [], []],
 ]
-LABELS = {"<<": "ev", ">>": "ev", "**": "ev", "__call__": "ev"}
 
 
 def picture(name):
     """ The equation that defines a module, drawn by itself; that of
     ``cat`` is put together from drawings, with the identity a longer wire,
-    since composing with the identity diagram draws nothing. """
+    since composing with the identity diagram draws nothing, and the left of
+    ``balanced`` turns two ribbons over as one band, which the right braids
+    and twists one by one. The picture is a law of the category, which its
+    module need not decide: ``feedback.biproduct`` unfolds a loop of copy
+    and merge once, both sides being the series of ``f`` repeated at least
+    once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
         "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
@@ -54,14 +57,22 @@ def picture(name):
     if name == "braided":
         return eq(f @ x >> m.Braid(x, x), m.Braid(x, x) >> x @ f)
     if name == "balanced":
-        return eq(*(d.to_braided() for d in (
-            f >> m.Twist(x), m.Twist(x) >> f)))
+        twist = m.DualRailTwist(m.double_rail(x @ x))
+        twist.height = 3
+        rhs = (m.Braid(x, x) >> m.Twist(x) @ m.Twist(x)
+               >> m.Braid(x, x)).to_braided().foliation()
+        return twist.to_drawing().stretch(.5).add(
+            rhs.to_drawing().stretch(.5), "=")
     if name == "symmetric":
         return eq(m.Swap(x, y) >> m.Swap(y, x), m.Id(x @ y))
     if name == "markov":
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
     if name == "comarkov":
         return eq(x @ m.Merge(x, 0) >> m.Merge(x), m.Id(x))
+    if name == "biproduct":
+        copy, merge = m.Copy(x), m.Merge(x)
+        return eq(merge >> copy,
+                  copy @ copy >> x @ m.Swap(x, x) @ x >> merge @ merge)
     if name == "feedback.cat":
         f = m.Box("f", x, y)
         return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())
@@ -69,20 +80,33 @@ def picture(name):
         f = m.Box("f", x @ x.delay(), x @ x)
         return eq(
             (f >> x @ g).feedback(), (x @ g.delay() >> f).feedback())
+    if name == "feedback.spacial":
+        return eq(f.trace(left=True), f.trace())
     if name == "feedback.balanced":
         return eq(*(d.to_braided() for d in (
             m.Braid(x, x).trace(), m.Twist(x))))
     if name == "feedback.symmetric":
-        return eq(m.Wait(x), m.Swap(x, x.delay()).feedback())
+        return eq(m.Swap(x, x.delay()).feedback(), m.Wait(x))
     if name == "feedback.markov":
         fix = (f >> m.Copy(x)).trace()
         return eq(fix, fix >> f)
     if name == "feedback.comarkov":
         cofix = (m.Merge(x) >> f).trace()
         return eq(cofix, f >> cofix)
+    if name == "feedback.biproduct":
+        loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
+        return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
     if name.startswith("closed."):
-        exp = x << y if name == "closed.monoidal" else x ** y
-        return eq(m.Eval(exp).curry(), m.Id(exp))
+        z = m.Ty("z")
+        f = m.Box("f", x @ y, z)
+    if name == "closed.monoidal":
+        return eq(f.curry() @ y >> m.Eval(z << y), f,
+                  x @ f.curry(left=False) >> m.Eval(x >> z, left=False))
+    if name == "closed.symmetric":
+        return eq(f.curry(), (m.Swap(y, x) >> f).curry(left=False))
+    if name == "closed.markov":
+        return eq(x @ m.Copy(y) >> f.curry() @ y @ y >> m.Eval(z << y) @ y,
+                  x @ m.Copy(y) >> f @ y)
     if name == "rigid":
         return eq(x @ m.Cap(x.r, x) >> m.Cup(x, x.r) @ x, m.Id(x))
     if name == "pivotal":
@@ -92,9 +116,10 @@ def picture(name):
         return eq(transpose, g.r)
     if name == "ribbon":
         return eq(*(d.to_ribbons() for d in (
-            m.Braid(x, x).trace(), m.Twist(x))))
+            m.Twist(x) @ x.r >> m.Cup(x, x.r),
+            x @ m.Twist(x.r) >> m.Cup(x, x.r))))
     if name == "compact":
-        return eq(m.Swap(x, x).trace(), m.Id(x))
+        return eq(f @ x.r >> m.Cup(x, x.r), x @ f.r >> m.Cup(x, x.r))
     if name == "frobenius":
         return eq(m.Spider(1, 2, x) @ x >> x @ m.Spider(2, 1, x),
                   m.Spider(2, 2, x))
@@ -102,16 +127,12 @@ def picture(name):
 
 
 def draw(name):
-    """ Draw the picture of a module, with ``ev`` as label. """
+    """ Draw the picture of a module. """
     drawing = picture(name).to_drawing()
-    for node in drawing.nodes:
-        if node.kind == "box":
-            node.box.drawing_name = LABELS.get(
-                node.box.drawing_name, node.box.drawing_name)
     # Drawn to scale, at one unit per 0.4 inch and at least three units high:
     # the images share a height in the table, so they share a scale up to it.
     drawing.draw(path=str(PICTURES / f"{name}.svg"), margins=(.1, .1),
-                 wire_labels=False, fontsize=10, aspect="equal",
+                 wire_labels=False, fontsize=10, aspect="equal", nodesize=.4,
                  figsize=(.4 * drawing.width, .4 * max(drawing.height, 3)))
 
 
@@ -135,10 +156,9 @@ def table():
         "<!-- Written by docs/architecture.py and included in",
         "     docs/api/syntax.rst: the links are relative to api/. -->",
         '<table id="architecture-diagram">', "    <thead>", "    <tr>"]
-    for title, module, sub in HEAD:
-        title = link(module, title) if module else title
-        lines.append(f"        <th>{title}<br><small>{sub or '&nbsp;'}"
-                     "</small></th>")
+    for title, module in HEAD:
+        lines.append(
+            f"        <th>{link(module, title) if module else title}</th>")
     lines += ["    </tr>", "    </thead>", "    <tbody>"]
     for row in GRID:
         lines.append("    <tr>")

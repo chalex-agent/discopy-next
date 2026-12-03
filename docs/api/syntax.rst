@@ -11,7 +11,8 @@ The diagram shows the syntax, the free categories of each level. Going down a
 column adds structure to the tensor: scalars that slide, braids, twists,
 symmetry, then copies; going right along a row adds structure to the
 category: ``feedback`` a delay and a trace, ``closed`` exponentials, and the
-last column duals, whose trace at delay zero is a cap and a cup. A module
+last column duals, i.e. cups and caps: from ``pivotal`` down, the trace at
+delay zero is a cap and a cup. A module
 imports the ones above it in its column, but ``feedback`` and ``closed``
 import nothing from one another; forgetful functors between the categories go
 the other way. The table leaves out ``linear``, which adds a bang,
@@ -39,6 +40,7 @@ table.
     symmetric
     markov
     comarkov
+    biproduct
     closed
     linear
     rigid

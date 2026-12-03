@@ -145,8 +145,7 @@ class Port:
 
 
 class CMap[category](
-        CompactCategory, DaggerMonoidalCategory, TestableGeneric,
-        Serialisable):
+        DaggerMonoidalCategory, TestableGeneric, Serialisable):
     r"""
     An open combinatorial map, i.e. a diagram represented as a bijection
     between its ports.
@@ -242,6 +241,22 @@ class CMap[category](
     .. graphviz:: /_static/cmap/swapped-cmap.dot
         :align: center
     """
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of the category up to compact, so that its maps declare
+        as much structure as it has: a map has no spiders.
+
+        >>> from discopy import symmetric, compact
+        >>> assert issubclass(CMap[compact.Diagram], CompactCategory)
+        >>> assert issubclass(CMap[symmetric.Diagram], SymmetricCategory)
+        >>> assert not issubclass(CMap[symmetric.Diagram], CompactCategory)
+        """
+        return tuple(
+            level for level in category.__mro__
+            if level.__module__ == "discopy.abc"
+            and issubclass(CompactCategory, level))
 
     @classmethod
     def checked_params(cls) -> tuple:

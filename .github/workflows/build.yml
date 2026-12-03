@@ -115,15 +115,25 @@ jobs:
       env:
         # A pull request leaves the tests marked slow to main.
         MARKS: ${{ github.event_name == 'pull_request' && 'not slow' || '' }}
+        # Each xdist worker says here whether it measured anything (#799).
+        COVERAGE_WORKERS: ${{ runner.temp }}/coverage-workers
       run:
         # One worker per core; coverage follows them with `patch = subprocess`.
         uv run coverage run -m pytest -n auto --dist worksteal -m "$MARKS"
     - name: Coverage
       # The controller writes a data file of its own and each xdist worker
-      # one more: combining fewer than two measured no test, so it fails
-      # here rather than as a fail-under regression (#596).
+      # one more: combining fewer than two measured no test, and a worker
+      # that measured nothing lost its share, so either fails here rather
+      # than as a fail-under regression (#596, #799).
       shell: bash
       run: |
+        workers="$RUNNER_TEMP/coverage-workers"
+        expected=$(awk 'NR == 1 { print $2 }' "$workers" 2>/dev/null || true)
+        measured=$(grep -c " measured$" "$workers" 2>/dev/null || true)
+        if [[ -z "$expected" ]] || (( ${measured:-0} < expected )); then
+          echo "::error::${measured:-0} of ${expected:-the} xdist worker(s) measured anything, so the report would leave out the tests of the others: $(grep -v " measured$" "$workers" 2>/dev/null | tr '\n' ';')"
+          exit 1
+        fi
         uv run coverage combine --debug=dataio 2>&1 | tee "$RUNNER_TEMP/combine.log"
         combined=$(grep -c "^Combining data file" "$RUNNER_TEMP/combine.log" || true)
         if (( combined < 2 )); then

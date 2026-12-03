@@ -163,21 +163,22 @@ z
     </g>
    </g>
    <g id="dark-fill-5">
-    <!-- $\Lambda$ -->
+    <!-- &gt;&gt; -->
     <g transform="translate(51 44.348437) scale(0.1 -0.1)">
      <defs>
-      <path id="DejaVuSans-39b" d="M 716 0 
-L 50 0 
-L 1831 4666 
-L 2547 4666 
-L 4325 0 
-L 3669 0 
-L 2188 4044 
-L 716 0 
+      <path id="DejaVuSans-3e" d="M 678 3150 
+L 678 3719 
+L 4684 2266 
+L 4684 1747 
+L 678 294 
+L 678 863 
+L 3897 2003 
+L 678 3150 
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-39b" transform="translate(0 0.09375)"/>
+     <use xlink:href="#DejaVuSans-3e"/>
+     <use xlink:href="#DejaVuSans-3e" transform="translate(83.789062 0)"/>
     </g>
    </g>
    <g id="dark-fill-7">
@@ -227,16 +228,6 @@ L 1984 4856
 z
 " transform="scale(0.015625)"/>
       <path id="DejaVuSans-20" transform="scale(0.015625)"/>
-      <path id="DejaVuSans-3e" d="M 678 3150 
-L 678 3719 
-L 4684 2266 
-L 4684 1747 
-L 678 294 
-L 678 863 
-L 3897 2003 
-L 678 3150 
-z
-" transform="scale(0.015625)"/>
       <path id="DejaVuSans-7a" d="M 353 3500 
 L 3084 3500 
 L 3084 2975 

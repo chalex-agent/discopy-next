@@ -48,8 +48,7 @@ from collections.abc import Sequence
 from typing import Literal, Callable, TYPE_CHECKING
 
 from discopy import config, messages
-from discopy.abc import (
-    ComarkovCategory, DaggerMonoidalCategory, MarkovCategory, Nat)
+from discopy.abc import BiproductCategory, DaggerMonoidalCategory, Nat
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
     factory,
@@ -68,7 +67,7 @@ if TYPE_CHECKING:
 
 @factory
 class Matrix[dtype](
-        MarkovCategory, ComarkovCategory, DaggerMonoidalCategory,
+        BiproductCategory, DaggerMonoidalCategory,
         TestableGeneric, Serialisable):
     """
     A matrix is an ``array`` with natural numbers as ``dom`` and ``cod``.

@@ -149,6 +149,7 @@ kron_truncation_Z  # unused function (test/optyx/test_zw_truncated_arrays.py:145
 pytest_ignore_collect  # unused function (test/plugin.py:57)
 pytest_collect_file  # unused function (test/plugin.py:79)
 pytest_collection_modifyitems  # unused function (test/plugin.py:94)
+pytest_sessionfinish  # unused function (test/plugin.py:105)
 
 # Live: Backend.draw_boxes calls each by name from its table of
 # (draw_as_* attribute, method) pairs, getattr(self, method).
