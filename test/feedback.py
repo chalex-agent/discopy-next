@@ -382,10 +382,12 @@ def test_time_stepped_wires_below_feedback():
 def test_generated_boxes_at_every_level():
     import pickle
     from discopy import compact, dataflow, frobenius, pivotal, ribbon
-    from discopy.feedback import balanced, closed, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, closed, comarkov, markov, symmetric)
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
-    for module in (balanced, symmetric, markov, comarkov, pivotal, ribbon,
+    for module in (balanced, symmetric, markov, comarkov, biproduct, pivotal,
+                   ribbon,
                    compact, frobenius, closed.monoidal, closed.balanced,
                    closed.symmetric, closed.markov, network,
                    dataflow.symmetric, dataflow.markov):
@@ -398,7 +400,7 @@ def test_generated_boxes_at_every_level():
             assert factory_name(cls) == module.__name__.removeprefix(
                 "discopy.") + "." + name
         assert diagram.feedback_factory is module.Feedback
-    for module in (balanced, symmetric, markov, comarkov,
+    for module in (balanced, symmetric, markov, comarkov, biproduct,
                    dataflow.symmetric, dataflow.markov):
         x = module.Ty('x')
         f = module.Box('f', x @ x.delay(), x @ x)
@@ -431,8 +433,10 @@ def test_structural_boxes_have_no_time_step():
 def test_structural_boxes_delay_through_their_arguments():
     import pickle
     from discopy import frobenius, pivotal
-    from discopy.feedback import balanced, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, comarkov, markov, symmetric)
     x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    v = biproduct.Ty('v')
     for box, delayed in (
             (symmetric.Swap(x, y), symmetric.Swap(x.d, y.d)),
             (symmetric.Permutation(x @ y @ x, [2, 0, 1]),
@@ -440,6 +444,9 @@ def test_structural_boxes_delay_through_their_arguments():
             (markov.Copy(x, 3), markov.Copy(x.d, 3)),
             (markov.Discard(x), markov.Discard(x.d)),
             (comarkov.Merge(x), comarkov.Merge(x.d)),
+            (biproduct.Matrix(v @ v, v, [[2], [1]]),
+             biproduct.Matrix((v @ v).d, v.d, [[2], [1]])),
+            (biproduct.Noise(v), biproduct.Noise(v.d)),
             (balanced.Braid(x, y, is_dagger=True),
              balanced.Braid(x.d, y.d, is_dagger=True)),
             (balanced.Twist(x).dagger(), balanced.Twist(x.d).dagger())):
@@ -469,9 +476,11 @@ def test_structural_boxes():
 def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     import pickle
     from discopy import compact, feedback, frobenius, pivotal, ribbon
-    from discopy.feedback import balanced, closed, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, closed, comarkov, markov, symmetric)
     from discopy.utils import dumps, loads
-    modules = (feedback, balanced, symmetric, markov, comarkov, pivotal,
+    modules = (feedback, balanced, symmetric, markov, comarkov, biproduct,
+               pivotal,
                ribbon, compact, frobenius, closed.monoidal, closed.balanced,
                closed.symmetric, closed.markov)
     namespace = {module.__name__.split('.')[-1]: module for module in modules}
