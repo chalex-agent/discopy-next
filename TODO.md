@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [ ] Prepare and check |0>_L in the bit-flip detection cell, and define logical_plus_measurement as the dagger of logical_plus
+- [WIP] @T-5beb02ee-2026-12-03 16:08 Prepare and check |0>_L in the bit-flip detection cell, and define logical_plus_measurement as the dagger of logical_plus
