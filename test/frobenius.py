@@ -326,3 +326,14 @@ def test_Ty_is_a_closed_markov_type():
     from discopy import closed
     assert isinstance(Ty('x'), closed.markov.Ty)
     assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)
+
+
+def test_loops_of_a_cospan_in_any_order():
+    x, y = Ty('x'), Ty('y')
+    loop = lambda w: Spider(0, 0, w)
+    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
+    assert (x @ loop(y) @ loop(x)).foliation()\
+        == (x @ loop(x) @ loop(y)).foliation()
+    graph = loop(x).to_hypergraph()
+    assert graph.make_left_monogamous() == graph
+    assert graph.make_right_monogamous() == graph

@@ -85,3 +85,24 @@ def test_TemperleyLieb_against_compact_hypergraphs():
     x = Ty('x')
     assert not compact.Equation(
         to_compact(Cap(x, x.r) >> Cup(x, x.r)), to_compact(Id(Ty())))
+
+
+def test_TemperleyLieb_loops():
+    x, y = Ty('x'), Ty('y')
+    loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
+    nested = Cap(x, x.r) >> x @ loop(y) @ x.r >> Cup(x, x.r)
+    assert nested.foliation() == TemperleyLieb(
+        Ty(), Ty(), [], [(0, [(x, [(y, [])])])])
+    assert nested.foliation() != (loop(x) @ loop(y)).foliation()
+    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
+    assert (x @ loop(y)).foliation() != (loop(y) @ x).foliation()
+    assert loop(x).foliation() != loop(x.r).foliation()
+    above = Cup(x, x.r) @ loop(y) >> Cap(x, x.r)
+    below = loop(y) @ Cup(x, x.r) >> Cap(x, x.r)
+    assert above.foliation() == below.foliation()
+    for diagram in (nested, above, x @ loop(y) @ x.r >> Cup(x, x.r)):
+        value, = diagram.foliation().boxes
+        assert value.to_generators().foliation() == value
+        assert value[::-1] == value.to_generators()[::-1].foliation()
+        assert value.r == value.to_generators().r.foliation()
+

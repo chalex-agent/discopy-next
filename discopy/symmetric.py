@@ -455,22 +455,6 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         """ Simplify by translating back and forth to hypergraph. """
         return self.to_hypergraph().to_diagram()
 
-    def foliation(self):
-        """
-        Merge independent generators, keeping native plumbing compact.
-
-        A hypergraph forgets that plumbing is native, so a diagram with a
-        :class:`Permutation` is foliated by merging its layers instead, see
-        :meth:`merge_layers`.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> perm = Permutation(x @ y, [1, 0])
-        >>> assert perm.foliation() == perm
-        """
-        if self.is_plumbing:
-            return self.merge_layers()
-        return monoidal.Diagram.foliation(self)
-
     def depth(self):
         """
         The depth of a symmetric diagram.
