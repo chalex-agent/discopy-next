@@ -1552,6 +1552,7 @@ class Execution(compact.Functor):
         >>> assert F(gamma).inside(Token(), 0).value == Token({
         ...     ('γ', None): (0, )})
         >>> assert F(gamma).inside(Token(), 2) is None
+        >>> assert F(gamma).inside(Token({('γ', None): (-1, )}), 2) is None
 
         A rotated agent is the rotation of its token machine, its ports
         keeping their names, e.g. ``gamma.r`` has its principal port first:
@@ -1575,7 +1576,7 @@ class Execution(compact.Functor):
                 token, out = token.push(key, i), tag(*principal)
             else:
                 popped = token.pop(key)
-                if popped is None or popped[0] >= n + m - 1:
+                if popped is None or not 0 <= popped[0] < n + m - 1:
                     return None
                 i, token = popped
                 out = tag(auxiliary, i)
