@@ -761,6 +761,65 @@ which to_drawing recomputes.
             raise ValueError(messages.LAYOUT_NOT_FEASIBLE)
         return result
 
+    def unwhisker_permutations(self) -> Drawing:
+        """
+        Strip leading and trailing fixed wires from every permutation box in
+        the drawing, turning them into plain edges while keeping all node
+        positions, so that two layouts of a symmetric or compact diagram
+        whose permutations absorbed different neighbouring wires have the
+        same plane graph for :meth:`interpolate`.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> x, y, z = map(symmetric.Ty, "xyz")
+        >>> a = (z @ symmetric.Swap(x, y)).to_drawing()
+        >>> b = a.unwhisker_permutations()
+        >>> assert len(a.boxes[0].dom) == 3 and len(b.boxes[0].dom) == 2
+        """
+        from discopy.monoidal import Interchange
+        updates = {}
+        for j, box in enumerate(self.boxes):
+            tight, lo = Interchange.tight(box, 0)
+            if lo or len(tight.dom) != len(box.dom):
+                updates[j] = (tight, lo, lo + len(tight.dom))
+        if not updates:
+            return self
+        graph = self.graph.copy()
+        positions = dict(self.positions)
+        boxes = list(self.boxes)
+        for j, (tight, lo, hi) in updates.items():
+            old_box = boxes[j]
+            old_node = Node("box", j=j, box=old_box)
+            new_node = Node("box", j=j, box=tight)
+            for k in list(range(lo)) + list(range(hi, len(old_box.dom))):
+                dom_p = Node("box_dom", i=k, j=j, x=old_box.dom[k])
+                cod_p = Node("box_cod", i=k, j=j, x=old_box.cod[k])
+                for pred in list(graph.predecessors(dom_p)):
+                    for succ in list(graph.successors(cod_p)):
+                        graph.add_edge(pred, succ)
+                graph.remove_nodes_from((dom_p, cod_p))
+                positions.pop(dom_p, None)
+                positions.pop(cod_p, None)
+            relabel = {old_node: new_node}
+            xs = []
+            for k in range(lo, hi):
+                dom_old = Node("box_dom", i=k, j=j, x=old_box.dom[k])
+                cod_old = Node("box_cod", i=k, j=j, x=old_box.cod[k])
+                relabel[dom_old] = Node(
+                    "box_dom", i=k - lo, j=j, x=tight.dom[k - lo])
+                relabel[cod_old] = Node(
+                    "box_cod", i=k - lo, j=j, x=tight.cod[k - lo])
+                xs += [positions[dom_old].x, positions[cod_old].x]
+            graph = nx.relabel_nodes(graph, relabel)
+            positions = {relabel.get(n, n): p for n, p in positions.items()}
+            positions[new_node] = Point(
+                (min(xs) + max(xs)) / 2, positions[new_node].y)
+            boxes[j] = tight
+        return Drawing(
+            PlaneGraph(graph, positions), self.dom, self.cod,
+            tuple(boxes), self.width, self.height, _check=False)
+
     def interpolate(self, other: Drawing, t: float,
                     left: bool | None = None) -> Drawing:
         """
@@ -824,6 +883,15 @@ which to_drawing recomputes.
                     (mapping[a], mapping[b]) for a, b in other.edges}:
                 break
         else:
+            unwhiskered = (self.unwhisker_permutations(),
+                           other.unwhisker_permutations())
+            if unwhiskered != (self, other):
+                if t == 0:
+                    return self
+                if t == 1:
+                    return other
+                return unwhiskered[0].interpolate(
+                    unwhiskered[1], t, left=left)
             return self.slide(other, t)
         if t == 1:
             return other

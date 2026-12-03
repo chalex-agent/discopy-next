@@ -98,12 +98,13 @@ cap becomes a ribbon folding back.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import ClassVar
 
 from networkx import Graph, node_connected_component
 
 from discopy import (
-    pivotal, balanced, braided, feedback, messages, rewrite, rigid)
+    monoidal, pivotal, balanced, braided, feedback, messages, rewrite, rigid)
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory
@@ -228,6 +229,257 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         if width == 0:
             return self
         return self.open_traces().to_braided(width, colour)
+
+    def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
+        """
+        The rewrite of one step from the diagram to ``other``: an
+        :class:`Uncurl`, a :class:`BraidedUnsnake`, an :class:`Uncross`, or a
+        pivotal, balanced or braided rewrite, see
+        :meth:`~discopy.rigid.Diagram.rewrite_to`.
+
+        Parameters:
+            other : The diagram to rewrite into.
+            left : Passed to :meth:`~discopy.rigid.Diagram.rewrite_to`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> curl = x @ Cap(x, x.r) >> Braid(x, x) @ x.r >> x @ Cup(x, x.r)
+        >>> print(curl.rewrite_to(Twist(x)))
+        Uncurl(x)
+        >>> snake = x @ Cap(x, x.r) >> x @ Braid(x, x.r) >> Cup(x, x.r) @ x
+        >>> print(snake.rewrite_to(Twist(x)[::-1]))
+        BraidedUnsnake(x)
+        """
+        if self.inside != other.inside and all(
+                len(layer.boxes) == 1 for layer in self.inside):
+            i = next((i for i, (layer, that) in enumerate(
+                zip(self.inside, other.inside)) if layer != that),
+                min(len(self), len(other)))
+            diff = len(self) - len(other)
+            if diff in (2, 3):
+                for j in (i, i - 1, i - 2):
+                    if not 0 <= j <= len(self) - 3:
+                        continue
+                    for cls in (Uncurl, BraidedUnsnake):
+                        try:
+                            step = cls.at(self, j)
+                        except AxiomError:
+                            continue
+                        if step.cod == other:
+                            return step
+            if diff in (0, 1):
+                for j in (i, i - 1):
+                    if not 0 <= j <= len(self) - 2:
+                        continue
+                    try:
+                        step = Uncross.at(self, j)
+                    except AxiomError:
+                        continue
+                    if step.cod == other:
+                        return step
+        return super().rewrite_to(other, left)
+
+    def snake_removal(self, left=False) -> Iterator[Diagram]:
+        """
+        Yield normalisation steps for ribbon and compact diagrams: yanking
+        planar snakes (:class:`~discopy.rigid.Unsnake`), curls
+        (:class:`Uncurl`), braided snakes (:class:`BraidedUnsnake`), inverse
+        braids (:class:`~discopy.braided.Unbraid`), inverse twists
+        (:class:`~discopy.balanced.Untwist`), and in compact diagrams crossed
+        caps and cups (:class:`Uncross`), interchanging obstructions one
+        adjacent layer at a time before calling
+        :meth:`~discopy.monoidal.Diagram.normalize`.
+
+        Parameters:
+            left : Passed to :meth:`~discopy.monoidal.Diagram.normalize`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> curl = x @ Cap(x, x.r) >> Braid(x, x) @ x.r >> x @ Cup(x, x.r)
+        >>> print(curl.normalization())
+        Uncurl(x)
+        >>> from discopy import compact
+        >>> cx = compact.Ty('x')
+        >>> snake = cx @ compact.Cap(cx, cx.r) >> cx @ compact.Swap(cx, cx.r)\\
+        ...     >> compact.Cup(cx, cx.r) @ cx
+        >>> print(snake.normalization())
+        BraidedUnsnake(x)
+        """
+        def follow(diagram, i, wire):
+            for k in range(i + 1, len(diagram)):
+                box, off = monoidal.Interchange.tight(
+                    diagram.boxes[k], diagram.offsets[k])
+                if off <= wire < off + len(box.dom):
+                    return k, wire - off
+                if off <= wire:
+                    wire += len(box.cod) - len(box.dom)
+            return len(diagram), wire
+
+        def dependencies(diagram, lo, hi):
+            edges = {u: set() for u in range(lo, hi + 1)}
+            for u in range(lo, hi):
+                box, off = monoidal.Interchange.tight(
+                    diagram.boxes[u], diagram.offsets[u])
+                for p in range(len(box.cod)):
+                    v, _ = follow(diagram, u, off + p)
+                    if v <= hi:
+                        edges[u].add(v)
+                if box.cod:
+                    continue
+                pos = off
+                for v in range(u + 1, hi + 1):
+                    vb, vo = monoidal.Interchange.tight(
+                        diagram.boxes[v], diagram.offsets[v])
+                    if vo < pos < vo + len(vb.dom):
+                        edges[u].add(v)
+                        break
+                    if vo <= pos:
+                        pos += len(vb.cod) - len(vb.dom)
+            return edges
+
+        def reachable(starts, adj, keep):
+            seen, stack = set(), list(starts)
+            while stack:
+                for nxt in adj[stack.pop()]:
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+            return seen - keep
+
+        def separate(diagram, targets):
+            lo, hi, keep = targets[0], targets[-1], set(targets)
+            edges = dependencies(diagram, lo, hi)
+            rev = {u: set() for u in range(lo, hi + 1)}
+            for u, vs in edges.items():
+                for v in vs:
+                    rev[v].add(u)
+            down = reachable(targets[:-1], edges, keep)
+            if down & reachable(targets[1:], rev, keep):
+                return None
+            cur, orig, steps = diagram, list(range(len(diagram))), []
+            try:
+                for idx in range(lo + 1, hi):
+                    if orig[idx] in keep or orig[idx] in down:
+                        continue
+                    for m in range(idx, orig.index(lo), -1):
+                        cur = cur.interchange(m - 1, m)
+                        orig[m - 1], orig[m] = orig[m], orig[m - 1]
+                        steps.append(cur)
+                for idx in range(orig.index(hi) - 1, orig.index(lo), -1):
+                    if orig[idx] in keep:
+                        continue
+                    for m in range(idx, orig.index(hi)):
+                        cur = cur.interchange(m, m + 1)
+                        orig[m], orig[m + 1] = orig[m + 1], orig[m]
+                        steps.append(cur)
+            except AxiomError:
+                return None
+            start = orig.index(lo)
+            positions = [orig.index(t) for t in targets]
+            if positions != list(range(start, start + len(targets))):
+                return None
+            return steps, cur, start
+
+        def try_move(diagram, targets, step_cls, shrink_only=False):
+            separated = separate(diagram, targets)
+            if separated is None:
+                return None
+            steps, cur, start = separated
+            try:
+                step = step_cls.at(cur, start)
+            except AxiomError:
+                return None
+            if shrink_only and len(step.cod) >= len(cur):
+                return None
+            return steps + [step.cod]
+
+        def crossing_at(diagram, i):
+            return braided.Unbraid.crossing(
+                diagram.boxes[i], diagram.offsets[i]) if i < len(diagram)\
+                else None
+
+        def candidates(diagram):
+            n, boxes, offsets = len(diagram), diagram.boxes, diagram.offsets
+            for cap in range(n):
+                if not isinstance(boxes[cap], rigid.Cap):
+                    continue
+                for leg, cup_p in ((0, 1), (1, 0)):
+                    cup, port = follow(diagram, cap, offsets[cap] + leg)
+                    if cup < n and port == cup_p\
+                            and isinstance(boxes[cup], rigid.Cup):
+                        yield (cap, cup), rigid.Unsnake, False
+            for cap in range(n):
+                if not isinstance(boxes[cap], rigid.Cap):
+                    continue
+                t0 = follow(diagram, cap, offsets[cap])
+                t1 = follow(diagram, cap, offsets[cap] + 1)
+                if t0[0] == t1[0] < n and (t0[1], t1[1]) == (0, 1):
+                    cross = crossing_at(diagram, t0[0])
+                    if cross is not None:
+                        for out_p, cup_p in ((0, 1), (1, 0)):
+                            cup, cp = follow(diagram, t0[0], cross[0] + out_p)
+                            if cup < n and cp == cup_p\
+                                    and isinstance(boxes[cup], rigid.Cup):
+                                yield (cap, t0[0], cup), BraidedUnsnake, False
+                for leg, bp, other in ((0, 1, t1), (1, 0, t0)):
+                    b_idx, port = t0 if leg == 0 else t1
+                    cross = crossing_at(diagram, b_idx)\
+                        if port == bp else None
+                    if cross is None:
+                        continue
+                    o0 = follow(diagram, b_idx, cross[0])
+                    o1 = follow(diagram, b_idx, cross[0] + 1)
+                    curl_cup, curl_p = o1 if leg == 0 else o0
+                    if curl_cup < n and curl_p == leg\
+                            and other == (curl_cup, 1 - leg)\
+                            and isinstance(boxes[curl_cup], rigid.Cup):
+                        yield (cap, b_idx, curl_cup), Uncurl, False
+                    if o0[0] == o1[0] < n and (o0[1], o1[1]) == (0, 1)\
+                            and isinstance(boxes[o0[0]], rigid.Cup):
+                        yield (cap, b_idx, o0[0]), BraidedUnsnake, False
+            for a in range(n):
+                cross = crossing_at(diagram, a)
+                if cross is not None:
+                    t0 = follow(diagram, a, cross[0])
+                    t1 = follow(diagram, a, cross[0] + 1)
+                    if t0[0] == t1[0] < n and (t0[1], t1[1]) == (0, 1):
+                        yield (a, t0[0]), braided.Unbraid, False
+                elif isinstance(boxes[a], balanced.Twist):
+                    b, p = follow(diagram, a, offsets[a])
+                    if b < n and p == 0 and boxes[b] == boxes[a][::-1]:
+                        yield (a, b), balanced.Untwist, False
+            for a in range(n):
+                if isinstance(boxes[a], rigid.Cap):
+                    off = offsets[a]
+                    t0, t1 = follow(diagram, a, off), follow(diagram, a, off + 1)
+                    if t0[0] == t1[0] < n and (t0[1], t1[1]) == (0, 1):
+                        yield (a, t0[0]), Uncross, True
+                elif (cross := crossing_at(diagram, a)) is not None:
+                    t0 = follow(diagram, a, cross[0])
+                    t1 = follow(diagram, a, cross[0] + 1)
+                    if t0[0] == t1[0] < n and (t0[1], t1[1]) == (0, 1)\
+                            and isinstance(boxes[t0[0]], rigid.Cup):
+                        yield (a, t0[0]), Uncross, True
+
+        diagram = self
+        if any(len(layer.boxes) > 1 for layer in self.inside):
+            diagram = self.to_staircases()
+            yield diagram
+        while True:
+            move = next((
+                found for targets, step_cls, shrink in candidates(diagram)
+                if (found := try_move(
+                    diagram, targets, step_cls, shrink)) is not None), None)
+            if move is None:
+                break
+            for step in move:
+                yield step
+                diagram = step
+        yield from monoidal.Diagram.normalize(diagram, left=left)
+
+    normalize = snake_removal
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's

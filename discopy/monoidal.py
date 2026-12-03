@@ -2503,8 +2503,8 @@ let(e(x2), lambda: h(x1), offset=1)))
             return result
         if j < i:
             i, j = j, i
-        box0, box1 = self.boxes[i], self.boxes[j]
-        off0, off1 = self.offsets[i], self.offsets[j]
+        box0, off0 = Interchange.tight(self.boxes[i], self.offsets[i])
+        box1, off1 = Interchange.tight(self.boxes[j], self.offsets[j])
         box0_left_of_box1 = off1 >= off0 + len(box0.cod)
         box0_right_of_box1 = off0 >= off1 + len(box1.dom)
         # By default, we check if box0 is to the right first, then to the left.
@@ -3557,6 +3557,31 @@ class Interchange[category](rewrite.Step):
         return self.dom.to_drawing().interpolate(
             self.cod.to_drawing(), t, left=self.left)
 
+    @staticmethod
+    def tight(box: Box, offset: int) -> tuple[Box, int]:
+        """
+        Strip leading and trailing fixed wires from a permutation box so it
+        interchanges with boxes on those wires.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> x, y, z = map(symmetric.Ty, "xyz")
+        >>> perm = symmetric.Permutation(x @ y @ z, [0, 2, 1])
+        >>> Interchange.tight(perm, 0)
+        (symmetric.Swap(symmetric.Ty(monoidal.Wire('y')), \
+symmetric.Ty(monoidal.Wire('z'))), 1)
+        """
+        if getattr(box, "draw_as_permutation", False):
+            moved = [k for k, p in enumerate(box.permutation_indices)
+                     if p != k]
+            if moved:
+                lo, hi = moved[0], moved[-1] + 1
+                perm = [p - lo for p in box.permutation_indices[lo:hi]]
+                return (box.ar.from_permutation(perm, box.dom[lo:hi]),
+                        offset + lo)
+        return box, offset
+
     @classmethod
     def at(cls, diagram: Diagram, i: int, left=False) -> rewrite.Rewrite:
         """
@@ -3596,8 +3621,8 @@ do not have one box each.
         """
         if any(len(diagram.inside[j].boxes) != 1 for j in (i, i + 1)):
             raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram))
-        top, bottom = diagram.boxes[i], diagram.boxes[i + 1]
-        off0, off1 = diagram.offsets[i], diagram.offsets[i + 1]
+        top, off0 = cls.tight(diagram.boxes[i], diagram.offsets[i])
+        bottom, off1 = cls.tight(diagram.boxes[i + 1], diagram.offsets[i + 1])
         wires = diagram.inside[i + 1].dom
         is_left = off1 >= off0 + len(top.cod)
         is_right = off0 >= off1 + len(bottom.dom)
