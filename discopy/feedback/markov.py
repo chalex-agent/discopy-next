@@ -264,7 +264,7 @@ class Let(TermBase.let_factory):  # ty: ignore[unsupported-base]
     """
     A Markov feedback statement, see :class:`~discopy.markov.Let`, whose
     variable is inlined only when it is not fed into a trace, see
-    :meth:`discopy.feedback.Let.contractible`.
+    :meth:`~discopy.feedback.Let.contractible`.
 
     >>> from discopy.monoidal import let
     >>> x, u = Ty('x'), Ty('u')

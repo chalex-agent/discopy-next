@@ -214,8 +214,10 @@ class Ob(Serialisable["Ob"]):
         >>> assert X.named("x") == X and X.named("x").variable == "x"
         >>> assert X.variable is None
         """
-        result = copy(self)
-        result.variable = variable
+        if variable == self.variable:
+            return self
+        result = object.__new__(type(self))
+        result.__dict__.update(vars(self), variable=variable)
         return result
 
     def __call__(
