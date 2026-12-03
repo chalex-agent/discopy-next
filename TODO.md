@@ -23,7 +23,7 @@
 - [x] interaction.Net(compact.Diagram): every box an Agent, no spiders
 - [WIP] @T-99982528-a9b8-4795-8472-c077557e5549-2026-12-03 14:16 Interaction rules as compact rewrites: needs compact.Rewrite, i.e. #706 merged and extended to compact (rewrite.Rewrite[compact.Diagram]); a rule is a Step from an active pair to its right-hand side
 - [x] interaction.System: a function from a pair of agents to their rule, or None; the symmetric interaction combinators as one, with labelled duplicators
-- [WIP] @T-cbc292e0-2026-12-03 14:10 Fast special methods on Net: active pairs and reduction on flat port lists, with the same results as the generic rewrites
+- [x] Fast special methods on Net: active pairs and reduction on flat port lists, with the same results as the generic rewrites
 - [ ] Strong confluence (the one-step diamond) as an Axiom of interaction net rewrites, checked by the property matrix
 - [WIP] @T-01a23c3d-2026-12-03 14:10 The term language: the interaction calculus of Fernández and Mackie, terms, configurations and its four reduction rules, translated back and forth to Net
 - [WIP] @T-01a23c3d-2026-12-03 14:11 The token machine as a functor into Int of partial functions, with Lafont's Prop. 5 (the path is invariant under reduction) as an Axiom
