@@ -25,7 +25,7 @@
 - [x] interaction.System: a function from a pair of agents to their rule, or None; the symmetric interaction combinators as one, with labelled duplicators
 - [WIP] @T-cbc292e0-2026-12-03 14:10 Fast special methods on Net: active pairs and reduction on flat port lists, with the same results as the generic rewrites
 - [ ] Strong confluence (the one-step diamond) as an Axiom of interaction net rewrites, checked by the property matrix
-- [ ] The term language: the interaction calculus of Fernández and Mackie, terms, configurations and its four reduction rules, translated back and forth to Net
+- [WIP] @T-01a23c3d-2026-12-03 14:10 The term language: the interaction calculus of Fernández and Mackie, terms, configurations and its four reduction rules, translated back and forth to Net
 - [ ] The token machine as a functor into Int of partial functions, with Lafont's Prop. 5 (the path is invariant under reduction) as an Axiom
 - [ ] Remove discopy.inet (Symbol, Signature, Rewriter): changelog fragments, an ADR in docs/adr/, docs/api
 - [ ] Update the Lafont listing of the paper (wiki claude/discopy-paper-564, section 10.3) to the new interface
