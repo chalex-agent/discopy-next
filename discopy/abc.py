@@ -1294,6 +1294,12 @@ class SpacialTracedCategory[
     traced diagrams up to isomorphism rather than planar isotopy, a loop
     going round the back of the sphere from one side to the other. Every
     :class:`BalancedTracedCategory` is one.
+
+    Example
+    -------
+    >>> from discopy.feedback.symmetric import Ty, Box, Diagram
+    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> assert Diagram.spherical(f=f)
     """
     @axiom
     def spherical[A: Obj[C0]](

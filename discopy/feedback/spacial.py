@@ -91,6 +91,12 @@ class Diagram(spacial.Diagram, feedback.Diagram, SpacialTracedCategory):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> assert isinstance(f.trace() >> f.trace(left=True), Diagram)
     """
     ob = Ty
     spherical = SpacialTracedCategory.spherical.failing(
@@ -106,11 +112,23 @@ class Box(spacial.Box, feedback.Box, Diagram):
         dom (Ty) : The domain of the box, i.e. its input.
         cod (Ty) : The codomain of the box, i.e. its output.
         time_step (int) : The number of times the box has been delayed.
+
+    Example
+    -------
+    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> assert f.delay() == Box('f', Ty('x').d, Ty('x').d, time_step=1)
     """
 
 
 class Sum(spacial.Sum, feedback.Sum, Box):
-    """ A spacial feedback sum is a spacial and a feedback sum. """
+    """
+    A spacial feedback sum is a spacial and a feedback sum.
+
+    Example
+    -------
+    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> assert (f + f).delay() == f.delay() + f.delay()
+    """
 
 
 class Functor(spacial.Functor, feedback.Functor):
@@ -122,6 +140,13 @@ class Functor(spacial.Functor, feedback.Functor):
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain, :code:`Diagram` by default.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f, g = Box('f', x, x), Box('g', x @ x, x @ x)
+    >>> F = Functor({x: x @ x}, {f: g})
+    >>> assert F(f.trace()) == g.trace(n=2)
     """
     dom = cod = Diagram
 
