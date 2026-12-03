@@ -28,6 +28,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     DualRail
     Equation
 
@@ -91,6 +92,7 @@ class Ribbon(Colour):
     -------
     >>> assert Ribbon() == Ribbon("gray", width=0.25)
     """
+    serialised_attrs = ("name", "label", "width")
     name: str = "gray"
     width: float | None = None
 
@@ -399,7 +401,7 @@ class Equation(braided.Equation):
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa
+    | TermBase.Kappa | TermBase.Let
 
 
 Bubble = Diagram.Box.from_args

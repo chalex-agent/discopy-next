@@ -36,6 +36,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -138,6 +139,13 @@ class TermBase(planar.TermBase, symmetric.TermBase):
     ...
     ValueError: Expected distinct variables to bind in h(b), each free in it \
 or banged, got a, b.
+
+    A statement may use its variables in any order:
+
+    >>> from discopy.monoidal import let
+    >>> k, h = Box('k', x, y @ x), Box('h', x @ y, x)
+    >>> term = let(k(Variable('a', x)), lambda b, c: h(c, b))
+    >>> assert isinstance(term, Let) and term.eval() == k >> Swap(y, x) >> h
     """
     arrow = Diagram
 

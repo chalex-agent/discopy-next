@@ -750,25 +750,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "c(box(c, x @ y, x, v), 1, False)",
     "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
-    "closed.monoidal.Constant": 'c("c", x, data=v)',
-    "{closed.markov,lambek.categorial}.Constant "
-    "closed.{monoidal,markov}.Variable":
-    'c("c", x)',
-    "closed.{monoidal,markov}.Application lambek.categorial.FA": "c(f, a)",
-    "{closed.monoidal,closed.markov,lambek.categorial}.Abstraction":
-    "c(u, f(u))",
     "closed.markov.{Pack,Unpack}": "c(x * y)",
     "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
-    "closed.markov.Tuple": "c(a, u)",
-    "closed.markov.Projection": "c(closed.markov.Tuple(a, u), 1)",
-    "closed.markov.Let": "c(closed.markov.Tuple(a), [u], u)",
-    "lambek.categorial.BA": 'c(a, cg.Constant("f", y >> x))',
-    "lambek.categorial.{FTR,BTR}": "c(y, a)",
-    "lambek.categorial.TypeRaising": "c(y, a, y << (x >> y))",
-    "lambek.categorial.FC": 'c(f, cg.Constant("g", y << x))',
-    "lambek.categorial.BC":
-    'c(cg.Constant("f", x >> y), cg.Constant("g", y >> x))',
-    "lambek.categorial.{FX,BX}": 'c(f, cg.Constant("g", x >> y))',
     "lambek.categorial.ForwardCrossedComposition": "c(x << y, x >> y)",
     "lambek.categorial.BackwardCrossedComposition": "c(y << x, y >> x)",
     "lambek.thue.Rule": 'c(x @ y, x, "r", data=v)',
@@ -804,8 +787,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
 
 def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
-    from discopy import braided, closed, monoidal, rewrite, rigid, tensor
-    from discopy.lambek import categorial as cg
+    from discopy import braided, monoidal, rewrite, rigid, tensor
     from discopy.neural.network import Dims
     from discopy.quantum import circuit, gates
     from discopy.rigid import Nat
@@ -829,14 +811,9 @@ def example(cls, value):
         else (Dims(2), Dims(3)) if ob is Dims else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Circuit):
         x, y = circuit.qubit, circuit.qubit
-    terms = issubclass(cls, closed.monoidal.TermBase) and (
-        ob.Constant("f", x << y), ob.Constant("a", y),
-        ob.Variable("u", y))
-    f, a, u = terms or (None, None, None)
     return eval(templates[factory_name(base)], dict(
-        c=cls, x=x, y=y, v=value, f=f, a=a, u=u, sys=sys, closed=closed,
-        M=monoidal, B=braided, R=rigid,
-        cg=cg, gates=gates, box=lambda c, x, y, v: c.ar.Box(
+        c=cls, x=x, y=y, v=value, sys=sys, M=monoidal, B=braided, R=rigid,
+        gates=gates, box=lambda c, x, y, v: c.ar.Box(
             "f", x, y, data=v)))
 
 
@@ -920,7 +897,6 @@ BROKEN = {
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
         "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
-        "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
@@ -1064,19 +1040,14 @@ def test_term_normal_form():
     f, g, h = (Constant(box) for box in (
         Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)))
     a = Variable("a", X)
-    statement = let(f(a), lambda b: let(g(b), lambda c: h(c)))
-    assert str(statement) == "let(f(a), lambda b: let(g(b), lambda c: h(c)))"
-    assert statement.normal_form() == h(g(f(a)))
-    assert statement.eval() == f.box >> g.box >> h.box
+    sequence = X(lambda a: h(g(f(a))))
+    assert sequence.normal_form() == sequence
+    assert sequence.eval() == f.box >> g.box >> h.box
     closed = Y(lambda b: g(b))
     assert closed.normal_form() == closed and closed.eval() == g.box
-    assert X(lambda a: closed(f(a))).normal_form()\
-        == X(lambda a: g(f(a)))
+    assert closed.expand() == closed
     assert g.expand() == Y(lambda x: g(x)) and a.expand() == a
-    k = Constant(Box("k", X, X))
-    shadowed = X(lambda a: let(k(a), lambda a: k(a)))
-    assert shadowed.normal_form() == X(lambda a: k(k(a)))
-    for term in (statement, closed, g, a, h(g(f(a))), shadowed):
+    for term in (sequence, closed, g, a, h(g(f(a)))):
         assert TermBase.normal_form_completeness(term)
         assert TermBase.eta(term) and TermBase.reading(term)
         assert loads(dumps(term)) == term
@@ -1091,7 +1062,7 @@ def test_term_alpha_and_substitute():
     assert AlphaEquation(first, second) and not AlphaEquation(f(a), f(b))
     assert not first.alpha_eq(f) and not f(a).alpha_eq(a)
     assert not a.alpha_eq(f(a))
-    assert not let(a, lambda c: f(c)).alpha_eq(f(a))
+    assert not X(lambda c: f(c)).alpha_eq(f(a))
     assert f(a).substitute({a: b}) == f(b) and f.substitute({a: b}) == f
     assert first.substitute({a: b}) == first
     assert Variable.fresh("a", X, f(a)) == Variable("a_", X)
@@ -1198,7 +1169,7 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
     assert type(term) is terms.Kappa and term.category is module.Diagram
     assert term.eval() == diagram
     with pytest.raises(TypeError):
-        X(lambda a: a)  # a biclosed term, of no type of another level
+        X(lambda a: a).eval()  # a biclosed term, of no type of another level
 
 
 def test_term_laws():

@@ -27,6 +27,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     Sampler
 
 Terms
@@ -125,11 +126,9 @@ from discopy.abc import (
     SymmetricCategory)
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
-# pylint: disable-next=unused-import  # the redex a term prints as
-from discopy.cat import let  # noqa: F401
 from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, let)
 from discopy.python import finset
 from discopy.utils import (
     export,
@@ -925,12 +924,18 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
     >>> g = Box('g', x, y)
     >>> diagram = Swap(x, x) >> x @ g >> Swap(x, y) >> Swap(y, x) >> f
     >>> print(diagram.to_term())
-    (x @ x)(lambda x0, x1: let(g(x0), lambda x2: f(x1, x2)))
+    (x @ x)(lambda x0, x1: f(x1, g(x0)))
     >>> assert diagram.to_term().eval() == Swap(x, x) >> x @ g >> f
     >>> assert diagram.to_term().eval() != diagram
     >>> assert Equation(diagram.to_term().eval(), diagram)
-    >>> print(diagram.to_term().normal_form())
-    (x @ x)(lambda x0, x1: f(x1, g(x0)))
+
+    A statement may use its variables in any order:
+
+    >>> from discopy.monoidal import let
+    >>> k, h = Constant(Box('k', x, y @ x)), Constant(Box('h', x @ y, x))
+    >>> term = let(k(Variable('a', x)), lambda b, c: h(c, b))
+    >>> assert isinstance(term, TermBase.Let)
+    >>> assert term.eval() == k.box >> Swap(y, x) >> h.box
     """
     arrow = Diagram
     strategy = classmethod(balanced.TermBase.strategy.__func__)
@@ -963,16 +968,6 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         diagrams equal up to the axioms of symmetric categories.
         """
         return Equation(term.eval(), term.normal_form().eval())
-
-    @axiom
-    def reading(cls, term: Self) -> AbstractEquation:
-        """
-        Reading is a section of evaluation up to the axioms of symmetric
-        categories: the diagram of a term reads as a term that evaluates
-        back to it, box for box but for its swaps.
-        """
-        diagram = term.eval()
-        return Equation(diagram.to_term().eval(), diagram)
 
 
 @TermBase.extend
@@ -1031,17 +1026,15 @@ class Kappa(TermBase, balanced.Kappa):
         self.variables, self.body = tuple(variables), body
         self.offset = self.start(self.variables, body, offset)
         self.freevars = [x for x in body.freevars if x not in self.variables]
-        self.cod, bound = body.cod, body.types(self.variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
+        self.cod = body.cod
+        self.stack = body.types(self.variables) @ body.stack
 
     def eval(self, functor=None):
         functor, body = self.identity(functor), self.body
         stack = list(range(len(body.stack)))
-        bound = list(self.variables)
         left, _, right = body.context
-        source = self.freevars[:self.offset] + (
-            bound + stack if self.front else stack + bound
-        ) + self.freevars[self.offset:]
+        source = self.freevars[:self.offset] + list(self.variables) + stack\
+            + self.freevars[self.offset:]
         wiring = [source.index(wire) for wire in left + stack + right]
         return self.wire(functor, wiring, self.dom) >> body.eval(functor)
 

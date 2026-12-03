@@ -33,6 +33,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     Sampler
 
 
@@ -99,11 +100,9 @@ from discopy import (
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
-# pylint: disable-next=unused-import  # the redex a term prints as
-from discopy.cat import let  # noqa: F401
 from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, let)
 from discopy.python import finset
 from discopy.utils import (
     export,
@@ -891,8 +890,6 @@ class TermBase(symmetric.TermBase):
     >>> f, g = Box('f', x, y), Box('g', y @ y, x)
     >>> diagram = Diagram.copy(x) >> f @ f >> g
     >>> print(diagram.to_term())
-    x(lambda x0: let(f(x0), lambda x1: let(f(x0), lambda x2: g(x1, x2))))
-    >>> print(diagram.to_term().normal_form())
     x(lambda x0: g(f(x0), f(x0)))
     >>> assert Equation(diagram.to_term().eval(), diagram)
 
@@ -956,16 +953,6 @@ class Application(TermBase, symmetric.Application):
         """ The distinct free variables of terms side by side. """
         return list(dict.fromkeys(x for context in contexts for x in context))
 
-    @staticmethod
-    def contractible(func, arg):
-        """
-        Whether a function applied to an argument is a redex to contract:
-        one of a symmetric category that uses its variable exactly once,
-        neither copying nor discarding its argument.
-        """
-        return symmetric.Application.contractible(func, arg)\
-            and func.body.count(func.head) == 1
-
     def eval(self, functor=None):
         functor = self.identity(functor)
         left, _, right = self.func.context
@@ -1012,6 +999,36 @@ class Kappa(TermBase, symmetric.Kappa):
         """ Whether the variables are distinct: a body need not use them. """
         # pylint: disable=unused-argument  # a discarded variable is not used
         return len(set(variables)) == len(variables)
+
+
+@TermBase.extend
+class Let:
+    """
+    The statement ``let x = c in e`` of a category with copies and
+    discards, see :class:`~discopy.monoidal.Let`, inlined only when it uses
+    its variable exactly once: a copy of the output of a box is no two
+    boxes, and a discard of it no box at all.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y @ y, x))
+    >>> term = let(f(Variable('a', x)), lambda b: g(b, b))
+    >>> assert term.normal_form() == term
+    """
+    @staticmethod
+    def contractible(func, arg):
+        """
+        Whether a statement is a redex to contract: one of a symmetric
+        category that uses its variable exactly once, neither copying nor
+        discarding its expression.
+        """
+        return symmetric.TermBase.Let.contractible(func, arg)\
+            and func.body.count(func.head) == 1
 
 
 @TermBase.extend

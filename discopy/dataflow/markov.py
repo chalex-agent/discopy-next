@@ -173,6 +173,6 @@ Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa
+    | TermBase.Kappa | TermBase.Let
 
 export(__name__)

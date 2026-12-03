@@ -73,6 +73,8 @@ class Ob(cat.Ob):
     >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == 'x.d'
     >>> assert x.delay(2).reset() == x
     """
+    serialised_attrs = ("name", "time_step")
+
     def __init__(self, name: str = "", time_step: int = 0):
         assert_isinstance(time_step, int)
         if time_step < 0:

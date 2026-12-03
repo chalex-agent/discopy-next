@@ -25,7 +25,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
     Compound
     Tuple
     Projection
@@ -112,7 +112,7 @@ class Ty(  # ty: ignore[inconsistent-mro]
     A closed Markov type is a symmetric closed type, i.e. where left and
     right exponentials coincide, `X << Y == X ** Y == Y >> X`, with products.
 
-    Applying a closed type to a function yields an :class:`Term` e.g.
+    Applying a closed type to a function yields its :class:`Kappa`, e.g.
 
     >>> X, Y = Ty("X"), Ty("Y")
     >>> t = X(lambda x: (X >> Y)(lambda f: f(x)))
@@ -129,7 +129,7 @@ class Ty(  # ty: ignore[inconsistent-mro]
     Variable: ClassVar[type["Variable"]]
     Constant: ClassVar[type["Constant"]]
     Application: ClassVar[Callable[..., "Application"]]
-    Abstraction: ClassVar[type["Abstraction"]]
+    Lambda: ClassVar[type["Lambda"]]
 
     def __mul__(self, other: Ty) -> Ty:
         return self.product(other)
@@ -202,6 +202,7 @@ class Product(Wire):
     :class:`Pack`, so that the three types above are all interpreted as
     ``X @ Y @ Z``.
     """
+    serialised_attrs = ("*factors", )
     ob = Ty
 
     def __init__(self, *factors: Ty, **params):
@@ -261,6 +262,8 @@ class Unitype(Exp):
     >>> U = Ty(Unitype())
     >>> assert U == U >> U and U.base == U == U.exponent
     """
+    serialised_attrs = ()
+
     def __init__(self):
         monoidal.Wire.__init__(self, "U")
         self.base = self.exponent = Ty(self)
@@ -544,7 +547,7 @@ Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 
 
-class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
+class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
     """
     A term in the internal language of a closed category, i.e. a lambda term
     which need not be linear: this module implements closed markov categories
@@ -567,7 +570,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
     >>> f, x = (X >> Y)("f"), X("x")
     >>> assert x(f, left=True) == f(x)
     """
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     str_transparency = Serialisable.str_transparency
 
     def __call__(self, other, left=False):
@@ -578,8 +581,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         """
         The composition of terms of function types: ``t.compose(u)`` for
         ``t : x >> y`` and ``u : y >> z`` is ``x(lambda v: u(t(v)))``, i.e.
-        ``t`` is applied first, in the order of ``t >> u``, which composes
-        the diagrams that terms also are and keeps its name.
+        ``t`` is applied first, in the order of ``t.eval() >> u.eval()``.
 
         Parameters:
             others : Terms of function types, the exponent of each being
@@ -590,7 +592,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> t, u = (X >> Y)("t"), (Y >> Z)("u")
         >>> print(t.compose(u))
-        X(lambda x: u(t(x)))
+        Ty()(lambda: X(lambda x: u(t(x))))
         """
         if not others:
             return self
@@ -605,7 +607,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         var = self.cod.Variable.fresh(
             "x", self.cod.exponent, *terms)
         body = reduce(lambda argument, func: func(argument), terms, var)
-        return self.cod.Abstraction(var, body)
+        return self.cod.Lambda(var, body)
 
     def weaken(self, functor: Functor, context=None) -> Diagram:
         """
@@ -686,6 +688,16 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         return result >> functor(
             Unpack(self.cod))  # ty: ignore[invalid-argument-type]
 
+    @property
+    def is_linear(self) -> bool:
+        """
+        Whether each variable occurs once: a constant or a variable is.
+
+        >>> X = Ty("X")
+        >>> assert X("x").is_linear and Variable("v", X).is_linear
+        """
+        return True
+
     def occurrences(self, variable: Variable) -> int:
         "The number of free occurrences of a variable in the term."
         # pylint: disable=unused-argument  # a constant has no variable
@@ -708,7 +720,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         Note
         ----
         This method is inherited by :class:`Constant`, :class:`Variable`,
-        :class:`Application` and :class:`Abstraction`, i.e. every closed
+        :class:`Application` and :class:`Lambda`, i.e. every closed
         :class:`Term`.
 
         Example
@@ -751,9 +763,9 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         >>> X, Y = Ty("X"), Ty("Y")
         >>> choices = [4, 2, 0, 2, 0, 0, 2, 2]
         >>> print(TermBase.generate(Y << X, choices, [X], "x"))
-        X(lambda x0: c0(x0)(x0))
+        Ty()(lambda: X(lambda x0: c0(x0)(x0)))
         >>> print(TermBase.generate(Y << X, [4, 0], [X], "x"))
-        X(lambda x0: c0)
+        Ty()(lambda: X(lambda x0: c0))
         """
         return closed.monoidal.Sampler(
             cls, iter(choices), types, letters, linear=False,
@@ -832,12 +844,12 @@ X(lambda x: x)(x).
         return tree.to_term(len(self.freevars))
 
 
-type Term = Constant | Variable | Application | Abstraction\
+type Term = Constant | Variable | Application | Lambda\
     | Tuple | Projection | Let
 
 
 @Ty.extend
-class Constant(TermBase, closed.monoidal.Constant):
+class Constant(TermBase):
     """
     A constant term, evaluated in a context by discarding it. It prints as
     its bare name, so that terms read like textbook effectful lambda
@@ -860,7 +872,7 @@ class Constant(TermBase, closed.monoidal.Constant):
 
 
 @Ty.extend
-class Variable(TermBase, closed.monoidal.Variable):
+class Variable(TermBase):
     "A variable, evaluated in a context by discarding the other variables."
     serialised_attrs = closed.monoidal.Variable.serialised_attrs
 
@@ -875,7 +887,7 @@ class Variable(TermBase, closed.monoidal.Variable):
 
 
 @Ty.extend
-class Application(TermBase, closed.monoidal.Application):
+class Application(TermBase):
     """
     The application ``function(argument)`` of a term to another.
 
@@ -921,18 +933,22 @@ class Application(TermBase, closed.monoidal.Application):
 
 
 @Ty.extend
-class Abstraction(TermBase, closed.monoidal.Abstraction):
+class Lambda(TermBase):
     """
     The abstraction ``var.cod(lambda var: body)`` of a variable in a term,
     which need not occur in it or may occur several times.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> term = Ty()(lambda: X(lambda x: Tuple(x, x)))
+    >>> assert isinstance(term, Lambda) and term.cod == X >> X * X
     """
-    serialised_attrs = closed.monoidal.Abstraction.serialised_attrs
+    serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable
     body: Term
 
     def __init__(self, var: Variable, body: Term, left: bool = False):
         # pylint: disable=unused-argument  # a closed category is symmetric
-        closed.monoidal.Abstraction.__init__(self, var, body)
+        closed.monoidal.Lambda.__init__(self, var, body)
 
     def __check_dom__(self):
         self.freevars = [x for x in self.body.freevars if x != self.var]
@@ -959,6 +975,43 @@ class Abstraction(TermBase, closed.monoidal.Abstraction):
             var = type(var).fresh(var.name, var.cod, body, *inside.values())
             body = Substitution({self.var: var})(body)
         return type(self)(var, Substitution(inside)(body))
+
+
+@Ty.extend
+class Kappa(TermBase):
+    """
+    The kappa abstraction ``var.cod(lambda var: body)`` of a variable in a
+    term, its outermost abstraction: it evaluates to the diagram of its body
+    with the variable as its last input, after its free variables, discarded
+    or copied as the body uses it, and it is a :class:`Lambda` inside
+    another term.
+
+    >>> X = Ty("X")
+    >>> assert X(lambda x: Tuple(x, x)).eval()\\
+    ...     == Diagram.copy(X) >> Pack(X * X)
+    >>> assert X(lambda x: Tuple()).eval() == Diagram.discard(X)
+    """
+    def __init__(self, var: Variable, body: Term, left: bool = False):
+        Lambda.__init__(self, var, body, left)
+        self.dom, self.cod = self.dom @ var.cod, self.body.cod
+
+    def eval(self, functor=None, context=None):
+        context = self.freevars if context is None else list(context)
+        return self.body.eval(functor or self.functor, context + [self.var])
+
+    def normal_form(self, budget=None, strategy=None):
+        """
+        The kappa of the normal form of the body: a kappa is not a value,
+        so it stays outermost, whereas :meth:`reduce` reads it as the
+        :class:`Lambda` it is inside a term.
+
+        >>> X = Ty('X')
+        >>> f = (X >> X)('f')
+        >>> term = X(lambda x: X(lambda y: f(y))(x))
+        >>> assert term.normal_form() == X(lambda x: f(x))
+        """
+        return type(self)(
+            self.var, self.body.normal_form(budget, strategy), self.left)
 
 
 class Compound(TermBase):
@@ -1008,6 +1061,7 @@ class Tuple(Compound):
     def __init__(self, *terms: Term):
         for term in terms:
             assert_isinstance(term, TermBase)
+        terms = tuple(term.nested() for term in terms)
         self.terms = terms
         self.freevars = list(dict.fromkeys(
             sum([term.freevars for term in terms], [])))
@@ -1026,7 +1080,7 @@ class Tuple(Compound):
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # Compound deletes it
         "The term as printed, computed once from its parts when first read."
-        return f"Tuple({', '.join(map(str, self.terms))})"
+        return f"Tuple({', '.join(term.inner() for term in self.terms)})"
 
     @property
     def is_linear(self):
@@ -1072,6 +1126,18 @@ class Tuple(Compound):
         "The constants of the term, in order of occurrence."
         return sum([term.constants for term in self.terms], [])
 
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({', '.join(map(repr, self.terms))})"
+
+    def to_tree(self):
+        return {'factory': factory_name(type(self)),
+                'terms': [term.to_tree() for term in self.terms]}
+
+    @classmethod
+    def from_tree(cls, tree):
+        return cls(*map(from_tree, tree['terms']))
+
 
 class Projection(Compound):
     """
@@ -1094,6 +1160,7 @@ class Projection(Compound):
     def __init__(self, arg: Term, index: int):
         assert_isinstance(arg, TermBase)
         assert_isinstance(index, int)
+        arg = arg.nested()
         if not arg.cod.is_product:
             raise TypeError(f"Expected {Product}, got {arg.cod!r}")
         if not 0 <= index < len(arg.cod.factors):
@@ -1109,7 +1176,7 @@ class Projection(Compound):
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # Compound deletes it
         "The term as printed, computed once from its parts when first read."
-        return f"Projection({self.arg}, {self.index})"
+        return f"Projection({self.arg.inner()}, {self.index})"
 
     @property
     def is_linear(self):
@@ -1145,6 +1212,17 @@ class Projection(Compound):
         "The constants of the term, in order of occurrence."
         return self.arg.constants
 
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
+
+    def to_tree(self):
+        return {'factory': factory_name(type(self)),
+                'arg': self.arg.to_tree(), 'index': self.index}
+
+    @classmethod
+    def from_tree(cls, tree):
+        return cls(from_tree(tree['arg']), tree['index'])
+
 
 class Let(Compound):
     """
@@ -1179,6 +1257,7 @@ class Let(Compound):
                  body: Term):
         assert_isinstance(expression, TermBase)
         assert_isinstance(body, TermBase)
+        expression, body = expression.nested(), body.nested()
         variables = tuple(variables)
         for var in variables:
             assert_isinstance(var, Variable)
@@ -1209,7 +1288,8 @@ class Let(Compound):
         "The term as printed, computed once from its parts when first read."
         params = " " + ", ".join(x.name for x in self.variables)\
             if self.variables else ""
-        return f"let({self.expression}, lambda{params}: {self.body})"
+        return f"let({self.expression.inner()}, "\
+            f"lambda{params}: {self.body.inner()})"
 
     @property
     def rest(self) -> list[closed.monoidal.Variable]:
@@ -1282,6 +1362,24 @@ class Let(Compound):
         "The constants of the term, in order of occurrence."
         return self.expression.constants + self.body.constants
 
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.expression!r}, "\
+            + f"{self.variables!r}, {self.body!r})"
+
+    def to_tree(self):
+        return {
+            'factory': factory_name(type(self)),
+            'expression': self.expression.to_tree(),
+            'variables': [var.to_tree() for var in self.variables],
+            'body': self.body.to_tree()}
+
+    @classmethod
+    def from_tree(cls, tree):
+        return cls(
+            from_tree(tree['expression']),
+            tuple(map(from_tree, tree['variables'])),
+            from_tree(tree['body']))
+
 
 def let(expression: Term, body: Callable) -> Let:
     """
@@ -1307,7 +1405,7 @@ def let(expression: Term, body: Callable) -> Let:
     >>> block = E(lambda x: let(Tuple(query(x), key(x), value(x)),
     ...     lambda q, k, v: let(attention(Tuple(q, k, v)),
     ...         lambda a: feed_forward(a))))
-    >>> assert block.cod == E >> E
+    >>> assert block.cod == E == block.eval().dom
     >>> block.draw(doctest="docs/_static/closed/catgpt-block.svg",
     ...     aspect="auto", figsize=(6, 8), margins=(0.2, 0))
 
@@ -1394,7 +1492,7 @@ class BohmTree:
     >>> assert tree[0] == BohmTree(X, (f, x), 1, tree.strategy, ())
     >>> assert tree == eval(repr(tree))
     >>> print(tree.to_term())
-    (X >> X)(lambda f: X(lambda x: f(x)))
+    Ty()(lambda: (X >> X)(lambda f: X(lambda x: f(x))))
     """
     head_cod: Ty
     variables: tuple[Variable | Constant, ...]
@@ -1475,7 +1573,7 @@ class BohmTree:
             result = result(self[i].to_term(len(self.variables)))
         for var in reversed(self.variables[n:]):
             if not isinstance(var, Constant):
-                result = var.cod.Abstraction(var, result)
+                result = var.cod.Lambda(var, result)
         return result  # ty: ignore[invalid-return-type]
 
     def __repr__(self):
@@ -1519,7 +1617,7 @@ class Strategy:
         """
         scope: list[Variable | Constant] = list(variables)
         spine = []
-        while isinstance(term, (Application, Abstraction)):
+        while isinstance(term, (Application, Lambda)):
             if isinstance(term, Application):
                 spine.append(term.argument)
                 term = term.function
@@ -1606,11 +1704,6 @@ class RightmostFirst(LeftmostOutermost):
 
 TermBase.Strategy = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
-
-for law in sorted(
-        set(Box.axioms) - set(Serialisable.axioms) | set(Box.rules)):
-    setattr(TermBase, law, getattr(Box, law).inapplicable(
-        messages.TERM_IS_A_BOX))
 
 
 class Equation(markov.Equation):

@@ -248,8 +248,6 @@ NOT_AN_INDEX = "Expected an index in range({}), got {} instead."
 WRONG_NUMBER_OF_WIRES = "Expected {} wires for {}, got {} instead."
 WRONG_NUMBER_OF_BOUNDARIES = \
     "Expected one boundary of wires for each of {} boxes, got {} instead."
-TERM_IS_A_BOX = \
-    "A term is a box: the laws and rules of its category are the diagram's."
 MISSING_BOXES_AND_OFFSETS = (
     "Decoding needs either boxes and offsets, or the two of them zipped.")
 OVERLAPPING_BOXES = (
@@ -384,10 +382,19 @@ STRETCH_LENGTHS = (
     "the width and the height of each box.")
 NOT_ONE_OUTPUT = "Expected exactly one output, got {}: a term has one."
 NOT_APPLICABLE = "{} of stack {} does not apply to {} of stack {} and type {}."
+NOT_OUTERMOST = (
+    "Expected a kappa outermost or bound by a let, got {}: below closed, "
+    "there is no exponential to type an abstraction anywhere else.")
+NOTHING_TO_BIND = (
+    "Expected a variable to bind over the stack of {}: a kappa of no "
+    "variable has nothing to join it.")
+NOT_A_LET = (
+    "Expected the kappa of a body with no stack, of the type of {}, got {}.")
 NOT_A_BLOCK = "Expected a block of variables next to the stack of {}, got {}."
 STATEMENTS_DO_NOT_COMMUTE = (
-    "A statement binding several outputs or none stays in a normal form, "
-    "and two of them do not commute.")
+    "A statement binding several outputs or none stays in a normal form "
+    "where it stands, e.g. as an argument, and two of them do not commute: "
+    "a diagram reads back as the canonical form instead.")
 NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
@@ -404,6 +411,7 @@ WRONG_OFFSET = "Expected offset {} for the abstraction of {} in {}, got {}."
 MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
+NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
 MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
 NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
 ILL_TYPED_PATH = "There is no path from {} to {}."

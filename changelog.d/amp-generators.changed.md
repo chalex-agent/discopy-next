@@ -42,5 +42,7 @@ level are `Diagram.Rewrite`, their steps `Rewrite.Box` and their layers
 `generator_factory`. The braid words, matchings, Brauer diagrams and tangles of
 a level's plumbing, and the matrices of `biproduct`, are factories too:
 `Diagram.Plumbing` and `Diagram.Layer` replace `plumbing_factory` and
-`layer_factory`
+`layer_factory`. The terms of a level are factories of its `TermBase`, its
+`Let` and, at the feedback levels, its `TraceTerm` included, and those of a
+closed type are factories of the type, its `Lambda` and `Kappa` included
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

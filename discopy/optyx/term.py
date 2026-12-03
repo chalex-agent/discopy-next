@@ -42,6 +42,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------

@@ -295,6 +295,7 @@ class Ty(frobenius.Ty):
 
 class Mode(Ty):
     """Optical mode interpreted as the infinite space with countable basis"""
+    serialised_attrs = ("n", )
 
     def __init__(self, n=0):
         self.n = n
@@ -317,6 +318,7 @@ class Mode(Ty):
 
 class Bit(Ty):
     """Qubit type interpreted as the two dimensional complext vector space"""
+    serialised_attrs = ("n", )
 
     def __init__(self, n=0):
         self.n = n

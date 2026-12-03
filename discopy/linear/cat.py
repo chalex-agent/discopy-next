@@ -87,6 +87,7 @@ class BangOb(Ob):
     >>> assert eval(repr(BangOb(x))) == BangOb(x)
     >>> assert str(BangOb(x)) == "x.bang()"
     """
+    serialised_attrs = ("arg", )
     ob = Ob
 
     def __init__(self, arg: Ob):

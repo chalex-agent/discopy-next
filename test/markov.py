@@ -405,7 +405,7 @@ def test_Box_signature():
     sig = signature(Box)
     assert list(sig.parameters) == [
         "name", "dom", "cod", "data", "is_dagger", "args", "method",
-        "is_deterministic", "is_affine"]
+        "locations", "is_deterministic", "is_affine"]
     x = Ty('x')
     box = Box('f', x, x, **{
         name: param.default for name, param in sig.parameters.items()
@@ -418,12 +418,8 @@ def test_term_copies_a_variable_used_twice():
     f, g = Box('f', x, y), Box('g', y @ y, x)
     diagram = Diagram.copy(x) >> f @ f >> g
     term = diagram.to_term()
-    assert str(term) == (
-        "x(lambda x0: let(f(x0), lambda x1: "
-        "let(f(x0), lambda x2: g(x1, x2))))")
-    assert Equation(term.eval(), diagram)
-    assert str(term.normal_form()) == "x(lambda x0: g(f(x0), f(x0)))"
-    assert Equation(term.normal_form().eval(), diagram)
+    assert str(term) == "x(lambda x0: g(f(x0), f(x0)))"
+    assert term.normal_form() == term and Equation(term.eval(), diagram)
     a = Variable('a', x)
     twice = Constant(Box('m', x @ x, y))(a, a)
     assert twice.freevars == [a] and twice.count(a) == 2

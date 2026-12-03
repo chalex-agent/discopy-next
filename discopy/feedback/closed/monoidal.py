@@ -72,6 +72,7 @@ class Ty(closed.monoidal.Ty, feedback.Ty):
 
 class Exp(Wire, closed.monoidal.Exp):
     """ An exponential object with a time step, delayed as a whole. """
+    serialised_attrs = ("base", "exponent", "*", "time_step")
     ob = Ty
 
     @cached_property

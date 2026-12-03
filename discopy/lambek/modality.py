@@ -40,6 +40,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -51,9 +52,10 @@ read by dereliction for ``sleeps : N\\S``, the other passed to the anaphor
 >>> John = Box('John', Ty(), N.bang())
 >>> sleeps, snores = Box('sleeps', Ty(), N >> S), Box('snores', Ty(), N >> S)
 >>> He, stop = Box('He', Ty(), N.bang() >> N), Box('.', S @ S, S @ S)
->>> term = N.bang()(lambda john: stop(
+>>> from discopy.monoidal import let
+>>> term = let(John(), lambda john: stop(
 ...     Eval(N >> S)(Dereliction(N)(john), sleeps()),
-...     Eval(N >> S)(Eval(N.bang() >> N)(john, He()), snores())))(John())
+...     Eval(N >> S)(Eval(N.bang() >> N)(john, He()), snores())))
 >>> diagram = term.eval()
 >>> assert diagram.dom == Ty() and diagram.cod == S @ S
 >>> assert Contraction(N) in diagram.boxes
@@ -124,6 +126,13 @@ class Functor(bang.Functor, categorial.Functor):
 class TermBase(bang.TermBase):
     """
     A kappa term of ``!L*``, see :class:`~discopy.linear.monoidal.TermBase`.
+
+    >>> from discopy.monoidal import let
+    >>> N = Ty('N')
+    >>> john = Box('John', Ty(), N.bang())
+    >>> term = let(john(), lambda j: Dereliction(N)(j))
+    >>> assert isinstance(term, TermBase.Let)
+    >>> assert term.eval() == john >> Dereliction(N)
     """
     arrow = Diagram
 

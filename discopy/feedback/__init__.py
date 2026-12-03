@@ -62,6 +62,8 @@ Summary
     Constant
     Application
     Kappa
+    Let
+    TraceTerm
 
 Axioms
 ------
@@ -253,7 +255,7 @@ of an object with itself is its identity.
 from __future__ import annotations
 
 from copy import copy
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import ClassVar, Self
 
 from discopy import monoidal, cmap, hypergraph, messages
@@ -296,6 +298,7 @@ class Wire(monoidal.Wire):
     >>> assert x.delay().time_step == 1 and x.delay().reset() == x
     >>> assert eval(repr(x.delay(2))) == x.delay(2)
     """
+    serialised_attrs = ("name", "dom", "cod", "is_dagger", "*", "time_step")
     time_step = 0
 
     def __init__(self, name: str, *args, time_step: int = 0, **params):
@@ -371,6 +374,26 @@ class Ty(monoidal.Ty):
         return self.ar(*(x.delay(n_steps) for x in self.inside))
 
     d = Wire.d
+
+    def trace(self, function: Callable) -> TraceTerm:
+        """
+        The :class:`TraceTerm` of a Python function, from a variable for
+        each wire of the type, named after its parameters, to a body whose
+        last outputs are fed back into them.
+
+        Parameters:
+            function : The function from the variables to the body.
+
+        Example
+        -------
+        >>> x, u = Ty('x'), Ty('u')
+        >>> f = Constant(Box('f', x @ u, x @ u))
+        >>> term = x(lambda a: u.trace(lambda w: f(a, w)))
+        >>> print(term)
+        x(lambda a: u.trace(lambda w: f(a, w)))
+        """
+        binder = self.TermBase.Kappa.from_callable(self)(function)
+        return self.TermBase.TraceTerm(binder.variables, binder.body)
 
 
 class Layer(monoidal.Layer):
@@ -1183,8 +1206,109 @@ __getattr__ = deprecated_alias(__name__, {
 })
 
 TermBase = kappa_calculus(Diagram)
+
+
+@TermBase.factory
+class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
+    """
+    The binding of a recursive variable: ``U.trace(lambda w: e)`` binds
+    ``w : U`` in a body ``e`` of no stack and feeds its last outputs, of
+    type ``U``, back into ``w``, so that it evaluates to the trace of the
+    diagram of ``e``. A variable of type ``U.delay()`` is fed back with a
+    delay, and the term evaluates to a :class:`Feedback`. The term is named
+    after the diagram it evaluates to, :class:`Trace` being the name of that
+    diagram.
+
+    Parameters:
+        variables : The variables fed back, a block at the end of the
+            context of the body where nothing crosses.
+        body : The term whose last outputs are fed back.
+
+    Example
+    -------
+    >>> x, u = Ty('x'), Ty('u')
+    >>> f = Box('f', x @ u, x @ u)
+    >>> a, w = Variable('a', x), Variable('w', u)
+    >>> term = TraceTerm((w, ), Constant(f)(a, w))
+    >>> assert term.freevars == [a] and term.cod == x
+    >>> assert term.eval() == f.trace()
+    >>> g = Box('g', x @ u.delay(), x @ u)
+    >>> assert u.delay().trace(lambda v: Constant(g)(a, v)).eval()\\
+    ...     == g.feedback()
+    >>> TraceTerm((w, ), a)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected the outputs of a to be fed back into w.
+    """
+    serialised_attrs = ("variables", "body")
+
+    def __init__(self, variables: tuple[monoidal.Variable, ...],
+                 body: monoidal.TermBase):
+        assert_isinstance(body, TermBase)
+        self.scan_constants(body)
+        variables = tuple(variables)
+        fed = body.cod[len(body.cod) - len(variables):]
+        typ = body.types(variables)
+        if not variables or body.stack or len(body.cod) < len(variables)\
+                or typ not in (fed, fed.delay()):
+            raise ValueError(messages.NOT_FED_BACK.format(
+                body, ", ".join(x.name for x in variables)))
+        self.variables, self.body = variables, body
+        self.freevars = [x for x in body.freevars if x not in variables]
+        self.Kappa(tuple(self.freevars) + variables, body)
+        self.cod = body.cod[:len(body.cod) - len(variables)]
+        self.stack, self.offset = typ[:0], None
+
+    @property
+    def binder(self) -> monoidal.Kappa:
+        """ The kappa of the variables fed back over the body. """
+        return self.Kappa(self.variables, self.body)
+
+    def __str__(self):
+        binder = self.binder
+        dom = self.body.types(self.variables)
+        dom = f"({dom})" if len(self.variables) > 1 else str(dom)
+        return f"{dom}.trace({binder.function})"
+
+    def atoms(self) -> list:
+        return self.binder.atoms()
+
+    @property
+    def constants(self):
+        return self.body.constants
+
+    def eval(self, functor=None):
+        functor = self.identity(functor)
+        diagram = self.Kappa(
+            tuple(self.freevars) + self.variables, self.body).eval(functor)
+        dom = diagram.dom[:len(diagram.dom) - len(
+            functor(self.body.types(self.variables)))]
+        return diagram.feedback(dom=dom, cod=functor(self.cod),
+                                mem=functor(self.body.cod)[len(functor(
+                                    self.cod)):])
+
+    def substitute(self, substitution):
+        binder = self.binder.substitute(substitution)
+        return type(self)(binder.variables, binder.body)
+
+    def count(self, variable):
+        return self.binder.count(variable)
+
+    def normal_form(self):
+        return type(self)(self.variables, self.body.normal_form())
+
+    def canonical_form(self):
+        return type(self)(self.variables, self.body.canonical_form())
+
+    def alpha_eq_under(self, scopes, others, depth=0):
+        """ Traces whose binders are alike. """
+        return all(type(other) is type(self) for other in others)\
+            and self.binder.alpha_eq_under(
+                scopes, [other.binder for other in others], depth)
+
+
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 
 Bubble = Box.from_args

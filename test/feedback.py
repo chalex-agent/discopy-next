@@ -708,6 +708,30 @@ def test_closed_markov_is_closed_symmetric():
     assert isinstance(markov.Box('f', x, y).curry(), symmetric.Diagram)
 
 
+def test_TraceTerm():
+    from discopy.feedback import markov
+    x, u, v = Ty('x'), Ty('u'), Ty('v')
+    f = Box('f', x @ u @ v, x @ u @ v)
+    a = Variable('a', x)
+    term = (u @ v)(lambda w0, w1: Constant(f)(a, w0, w1))
+    traced = TraceTerm(term.variables, term.body)
+    assert traced.eval() == f.trace(2) and traced.cod == x
+    with raises(ValueError):
+        u.trace(lambda w: Constant(Box('g', u @ x, x @ u))(w, a))
+    g = Box('g', x @ u.delay(), x @ u)
+    assert u.delay().trace(lambda w: Constant(g)(a, w)).eval()\
+        == g.feedback(dom=x, cod=x, mem=u)
+    F = Functor({x: x @ x, u: u}, lambda box: Box(
+        box.name.upper(), F(box.dom), F(box.cod)))
+    h = Box('h', x @ u, x @ u)
+    assert u.trace(lambda w: Constant(h)(a, w)).eval(F) == F(h.trace())
+    x, u = markov.Ty('x'), markov.Ty('u')
+    k = markov.Box('k', x @ u @ u, x @ u)
+    a = markov.Variable('a', x)
+    shared = u.trace(lambda w: markov.Constant(k)(a, w, w))
+    assert isinstance(shared, markov.TraceTerm)
+    assert shared.eval() == (
+        x @ markov.Diagram.copy(u) >> k).trace()
 def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
     # next#541: the nest of n one-wire traces recursed once per wire and
     # each level rebuilt types of length n wire by wire, so it was quadratic.

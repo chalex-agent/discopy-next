@@ -177,16 +177,16 @@ Wires can be bent using two special kinds of boxes: **cups** and **caps**, which
 ```python
 from discopy.rigid import Ty, Id, Cup, Cap, Equation
 
-x = Ty('x')
-left_snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-right_snake =  Cap(x, x.l) @ x >> x @ Cup(x.l, x)
-assert left_snake.normal_form() == Id(x) == right_snake.normal_form()
+X = Ty("X")
+left_snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+right_snake =  Cap(X, X.l) @ X >> X @ Cup(X.l, X)
+assert left_snake.normal_form() == Id(X) == right_snake.normal_form()
 
-Equation(left_snake, Id(x), right_snake).draw(
+Equation(left_snake, Id(X), right_snake).draw(
   doctest="docs/_static/readme/typed-snake-equation.svg")
 ```
 
-![Equation(left_snake, Id(x), right_snake).draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/typed-snake-equation.svg)
+![Equation(left_snake, Id(X), right_snake).draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/typed-snake-equation.svg)
 
 In particular, DisCoPy can draw the grammatical structure of natural language sentences encoded as reductions in a [pregroup grammar](https://ncatlab.org/nlab/show/pregroup+grammar).
 See Lambek, [From Word To Sentence (2008)](http://www.math.mcgill.ca/barr/lambek/pdffiles/2008lambek.pdf) for an introduction.
@@ -194,11 +194,11 @@ See Lambek, [From Word To Sentence (2008)](http://www.math.mcgill.ca/barr/lambek
 ```python
 from discopy.lambek.pregroup import Ty, Word, Cup
 
-s, n = Ty('s'), Ty('n')  # sentence and noun
-Alice, Bob = Word('Alice', n), Word('Bob', n)
-loves = Word('loves', n.r @ s @ n.l)
+S, N = Ty("S"), Ty("N")  # sentence and noun
+Alice, Bob = Word("Alice", N), Word("Bob", N)
+loves = Word("loves", N.r @ S @ N.l)
 
-sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+sentence = Alice @ loves @ Bob >> Cup(N, N.r) @ S @ Cup(N.l, N)
 sentence.foliation().draw(doctest="docs/_static/readme/alice-loves-bob.svg")
 ```
 
@@ -220,7 +220,7 @@ from discopy.lambek import pregroup
 from discopy.tensor import Dim, Tensor
 
 F = pregroup.Functor(
-    ob_map={s: 1, n: 2},
+    ob_map={S: 1, N: 2},
     ar_map={Alice: [1, 0], loves: [[0, 1], [1, 0]], Bob: [0, 1]},
     cod=Tensor)
 
@@ -234,13 +234,13 @@ The result can then be simplified using `diagram.normalize()` to remove the snak
 from discopy.lambek.pregroup import Cap, Box
 
 def wiring(word):
-    if word.cod == n:  # word is a noun
+    if word.cod == N:  # word is a noun
         return word
-    if word.cod == n.r @ s @ n.l:  # word is a transitive verb
-        box = Box(word.name, n @ n, s)
-        return Cap(n.r, n) @ Cap(n, n.l) >> n.r @ box @ n.l
+    if word.cod == N.r @ S @ N.l:  # word is a transitive verb
+        box = Box(word.name, N @ N, S)
+        return Cap(N.r, N) @ Cap(N, N.l) >> N.r @ box @ N.l
 
-W = pregroup.Functor(ob_map={s: s, n: n}, ar_map=wiring)
+W = pregroup.Functor(ob_map={S: S, N: N}, ar_map=wiring)
 
 rewrite_steps = W(sentence).normalize()
 sentence.to_gif(
@@ -272,12 +272,13 @@ We can use this geometry of interaction to interpret words as processes rather t
 from discopy.interaction import Ty, Int
 from discopy.compact import Ty as T, Diagram as D, Box, Equation
 
-N, S = T('N'), T('S')
-A, B = Box('A', N, N), Box('B', N, N)
-L = Box('L', N @ S @ N, N @ S @ N)
+ob_map = {S: Ty[T](T("S"), T("S")), N: Ty[T](T("N"), T("N"))}
+N, S = T("N"), T("S")
+A, B = Box("A", N, N), Box("B", N, N)
+L = Box("L", N @ S @ N, N @ S @ N)
 swaps = D.permutation((2, 1, 0), N @ S @ N)
 G = pregroup.Functor(
-    ob_map={s: Ty[T](S, S), n: Ty[T](N, N)},
+    ob_map=ob_map,
     ar_map={Alice: A, loves: swaps >> L, Bob: B},
     cod=Int(D))
 
@@ -307,7 +308,7 @@ from discopy.stream import Ty, Stream
 
 N, S = Ty("N"), Ty("S")
 A, B = [Stream.sequence(f, N, N) for f in "AB"]
-L = Stream.sequence('L', S.head @ N.delay() @ N.delay(), N @ N)
+L = Stream.sequence("L", S.head @ N.delay() @ N.delay(), N @ N)
 ALB = (L >> A @ B).feedback(dom=S.head, cod=Ty(), mem=N @ N)
 ALB.unroll(2).now.foliation().draw()
 ```

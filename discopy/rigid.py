@@ -206,6 +206,7 @@ class Wire(closed.monoidal.Wire):
     >>> a = Wire('a')
     >>> assert a.l.r == a.r.l == a and a != a.l.l != a.r.r
     """
+    serialised_attrs = ("name", "z", "dom", "cod")
 
     def __setstate__(self, state):
         if '_z' in state:  # Backward compatibility

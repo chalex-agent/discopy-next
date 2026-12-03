@@ -19,7 +19,7 @@ def church(n, X):
                 result = f(result)
             return result
         return X(inner)
-    return (X >> X)(body)
+    return Ty()(lambda: (X >> X)(body))
 
 
 def test_exp():
@@ -72,10 +72,8 @@ def test_constant_to_hypergraph():
     X, Y = Ty("X"), Ty("Y")
     g, a = (X >> Y)("g"), X("a")
     diagram = g(a).eval()
-    assert diagram == g @ a >> Eval(X >> Y)
+    assert diagram == g.eval() @ a.eval() >> Eval(X >> Y)
     assert Equation(diagram, diagram.to_hypergraph().to_diagram())
-    for term in (g(a), X(lambda x: g(x)), a):
-        assert term.to_hypergraph() == term.eval().to_hypergraph()
 
 
 def test_pack_to_tree():
@@ -130,7 +128,8 @@ def test_projection():
     assert Projection(Tuple(x, y), 1).eval() == Discard(X) @ Y
     f = (X >> X * Y)("f")
     assert Projection(f(x), 1).eval()\
-        == f @ X >> Diagram.ev(X * Y, X) >> Unpack(X * Y) >> Discard(X) @ Y
+        == f.eval() @ X >> Diagram.ev(X * Y, X) >> Unpack(X * Y)\
+        >> Discard(X) @ Y
     with raises(TypeError):
         Projection(x, 0)
     with raises(IndexError):
@@ -143,7 +142,8 @@ def test_let():
     x = Variable("x", X)
     t = let(f(x), lambda y: g(y))
     assert t.freevars == [x] and t.cod == Z
-    assert t.eval() == f @ X >> Diagram.ev(Y, X) >> g @ Y >> Diagram.ev(Z, Y)
+    assert t.eval() == f.eval() @ X >> Diagram.ev(Y, X)\
+        >> g.eval() @ Y >> Diagram.ev(Z, Y)
     assert Substitution({x: x})(t) == t
 
     both = let(Tuple(f(x), x), lambda y, z: Tuple(z, y))
@@ -188,7 +188,7 @@ def test_substitution():
     assert s(f(x)) == f(z)
     assert s(Tuple(x, f(x))) == Tuple(z, f(z))
     assert s(Projection(Tuple(x, x), 0)) == Projection(Tuple(z, z), 0)
-    assert s(Abstraction(x, f(x))) == Abstraction(x, f(x))
+    assert s(Lambda(x, f(x))) == Lambda(x, f(x))
     assert s(let(f(x), lambda y: y)) == let(f(z), lambda y: y)
 
 
@@ -200,17 +200,17 @@ def test_substitution_capture():
     assert Substitution({x: z})(t) == let(g(z), lambda y: Tuple(y, z))
     y_ = Variable("y_", X)
     assert Substitution({x: y})(t) == let(g(z), lambda y_: Tuple(y_, y))
-    assert Substitution({x: y})(Abstraction(y, Tuple(y, x)))\
-        == Abstraction(y_, Tuple(y_, y))
-    captured = Substitution({x: y})(Abstraction(y, g(x)))
-    assert captured.alpha_eq(Abstraction(z, g(y)))
-    assert not captured.alpha_eq(Abstraction(y, g(y)))
+    assert Substitution({x: y})(Lambda(y, Tuple(y, x)))\
+        == Lambda(y_, Tuple(y_, y))
+    captured = Substitution({x: y})(Lambda(y, g(x)))
+    assert captured.alpha_eq(Lambda(z, g(y)))
+    assert not captured.alpha_eq(Lambda(y, g(y)))
 
 
 def test_substitution_bind_ignores_unused_replacements():
     X = Ty("X")
     x, y, z = (Variable(name, X) for name in "xyz")
-    term = Abstraction(y, x)
+    term = Lambda(y, x)
     assert Substitution({z: y})(term) == term
 
 
@@ -352,7 +352,6 @@ def test_untyped_terms_evaluate_draw_and_map():
     assert F(U) == U
     assert F(two.eval()) == two.eval()
     assert len(two.eval().to_drawing().cod) == 1
-    assert two.to_map() == two.eval().to_map()
 
 
 def test_normal_form_idempotent():
@@ -364,7 +363,7 @@ def test_normal_form_idempotent():
     body = y
     for _ in range(8):
         body = x(body)
-    assert result == Abstraction(x, Abstraction(y, body))
+    assert result == Lambda(x, Lambda(y, body))
 
 
 def test_reduce_budget():
@@ -427,7 +426,8 @@ def test_reduce_strategy():
         Strategy().order((c, ))
     e, g = Constant('e', X), Constant('g', X >> X)
     assert e.reduce().to_term() == e == e.normal_form()
-    lam, tagged = X(lambda x: g(x)), Constant('t', X, data=[1])
+    lam = Ty()(lambda: X(lambda x: g(x)))
+    tagged = Constant('t', X, data=[1])
     assert lam.reduce().to_term() == lam and lam.reduce().cod() == lam.cod
     assert g(tagged).normal_form() == g(tagged)
     assert X(lambda x: g(x))(e).normal_form() == g(e)
@@ -448,7 +448,7 @@ def test_normal_form_constants():
         X(lambda y: twice(f(y)))(a)]
     expected = [
         f(a)(c), f(c)(a), f(a)(f(a)(c)), f(shadow)(shadow),
-        X(lambda x: f(a)(f(a)(x)))]
+        Ty()(lambda: X(lambda x: f(a)(f(a)(x))))]
     F = Functor({X: int}, {
         f: Function(lambda: lambda m: lambda n: 2 * m - n, (),
                     Function.exp(Function.exp((int, ), (int, )), (int, ))),
@@ -456,7 +456,7 @@ def test_normal_form_constants():
         shadow: Function(lambda: 5, (), (int, ))}, cod=Function)
     for term, normal in zip(terms, expected):
         assert term.normal_form() == normal == normal.normal_form()
-        values = [F(t.eval(context=[c]))(7) for t in (term, normal)]
+        values = [t.eval(F, context=[c])(7) for t in (term, normal)]
         values = [v(1) if callable(v) else v for v in values]
         assert values[0] == values[1]
 
@@ -495,7 +495,7 @@ def test_substitution_under_binder():
     z, y_ = Variable("z", X), Variable("y_", X)
     term = X(lambda y: f(y))
     assert Substitution({f: h(y)(z)})(term)\
-        == Abstraction(y_, h(y)(z)(y_))
+        == Kappa(y_, h(y)(z)(y_))
 
 
 def test_Application_without_freevars():
@@ -514,7 +514,8 @@ def test_Application_freevars_order():
     body = F(f(A('a'))(B('b'))(C('c')))(A('a'))
     assert body.freevars == [] and body.dom == Ty()
 
-    t = A(lambda a: B(lambda b: C(lambda c: F(f(a)(b)(c))(a))))
+    t = Ty()(lambda: A(lambda a: B(lambda b: C(
+        lambda c: F(f(a)(b)(c))(a)))))
     inside = t.body.body.body
     assert [x.name for x in inside.freevars] == ['a', 'b', 'c']
     assert inside.dom == A @ B @ C
@@ -525,7 +526,7 @@ def test_Abstraction_of_unused_variable():
     """ Abstracting a variable absent from the body discards it, see #541. """
     X, Y = Ty('X'), Ty('Y')
     h = (X >> Y)('h')
-    t = X(lambda x: h)
+    t = Ty()(lambda: X(lambda x: h))
     assert t.freevars == [] and t.cod == X >> (X >> Y)
     curry, = t.eval().boxes
     assert curry.arg == Discard(X) >> h.eval()
@@ -561,11 +562,11 @@ def test_nonlinear_eval():
     """ A repeated variable is copied, an unused one is discarded. """
     X, Y = Ty('X'), Ty('Y')
     g = (X >> (X >> Y))('g')
-    copied, = X(lambda x: g(x)(x)).eval().boxes
+    copied, = Ty()(lambda: X(lambda x: g(x)(x))).eval().boxes
     assert not copied.arg.is_linear
     assert any(isinstance(box, Copy) for box in copied.arg.boxes)
 
-    discarded, = Y(lambda y: X(lambda x: g(x)(x))).eval().boxes
+    discarded, = Ty()(lambda: Y(lambda y: X(lambda x: g(x)(x)))).eval().boxes
     assert any(isinstance(box, Discard) for box in discarded.arg.boxes)
 
 
@@ -592,7 +593,7 @@ def test_eval_in_context():
     X, Y = Ty("X"), Ty("Y")
     x, y, f = Variable("x", X), Variable("y", Y), (X >> (Y >> Y))("f")
     assert x.eval(context=[y, x]) == Diagram.swap(Y, X) >> X @ Discard(Y)
-    assert f.eval(context=[y]) == Discard(Y) >> f
+    assert f.eval(context=[y]) == Discard(Y) >> f.eval()
     assert f(x)(y).eval(context=[y, x]) == Diagram.swap(Y, X)\
         >> f(x)(y).eval()
     for context in ([x, y], [y, x], [x, y, Variable("z", X)]):
@@ -613,29 +614,29 @@ def test_discard():
 
 def test_abstraction_eval_context():
     """
-    Both branches of `Abstraction.eval` curry on the right, so an
+    Both branches of `Lambda.eval` curry on the right, so an
     abstraction applied to an argument sharing a free variable evaluates
     to a diagram with the type of the term (regression test for #562).
     """
     X, Y = Ty("X"), Ty("Y")
     x, f = Variable('x', X), Variable('f', X >> Y)
     g = Constant('g', X >> (X >> Y))
-    t = Abstraction(x, Abstraction(f, f(x))(g(x)))
+    t = Lambda(x, Lambda(f, f(x))(g(x)))
     assert t.eval().dom == t.dom and t.eval().cod == t.cod
 
     from discopy.python import Function
     F = Functor(ob_map={X: int, Y: str}, ar_map={}, cod=Function)
-    F.ar_map[g] = Function(
+    F.ar_map[g.box] = Function(
         lambda: lambda n: lambda m: f"{n}|{m}", (), F(g.cod))
-    assert F(t.eval())()(7) == "7|7"
+    assert F(t)()(7) == "7|7"
 
 
 def test_abstraction_eval_left():
     """ A left abstraction evaluates as its right counterpart WLOG. """
     X, Y = Ty("X"), Ty("Y")
     x, f = Variable('x', X), Variable('f', X >> Y)
-    assert Abstraction(x, f(x), left=True).eval()\
-        == Abstraction(x, f(x)).eval()
+    assert Lambda(x, f(x), left=True).eval()\
+        == Lambda(x, f(x)).eval()
 
 
 def test_draw_copy_and_swap():
@@ -738,7 +739,7 @@ def test_Sampler_nonlinear():
     choices = [4, 2, 0, 2, 0, 0, 2, 2]
     term = TermBase.generate(Y << X, choices, [X], "x")
     assert term.alpha_eq(TermBase.generate(Y << X, choices, [X], "y"))
-    assert str(term) == "X(lambda x0: c0(x0)(x0))"
+    assert str(term) == "Ty()(lambda: X(lambda x0: c0(x0)(x0)))"
 
 
 def test_from_biclosed():
@@ -748,9 +749,9 @@ def test_from_biclosed():
     assert Ty.from_biclosed(x @ (x >> y)) == X @ (X >> Y)
 
     g, a, h = (y << x)("g"), x("a"), (x >> y)("h")
-    assert g(a).to_closed() == TermBase.from_biclosed(g(a))\
+    assert TermBase.from_biclosed(g(a))\
         == Constant("g", X >> Y)(Constant("a", X))
-    assert a(h, left=True).to_closed()\
+    assert TermBase.from_biclosed(a(h, left=True))\
         == Constant("h", X >> Y)(Constant("a", X))
     assert TermBase.from_biclosed(x(lambda v: g(v)))\
         == X(lambda v: Constant("g", X >> Y)(v))
@@ -760,8 +761,9 @@ def test_from_biclosed_keeps_the_data_of_constants():
     x, y, X, Y = closed.monoidal.Ty("x"), closed.monoidal.Ty("y"), Ty("x"), Ty("y")
     g1, g2 = (closed.monoidal.Constant("g", y << x, data=d) for d in (1, 2))
     a = x("a")
-    assert g1(a).to_closed() != g2(a).to_closed()
-    assert g1(a).to_closed() == Constant("g", X >> Y, data=1)(X("a"))
+    closed_term = TermBase.from_biclosed
+    assert closed_term(g1(a)) != closed_term(g2(a))
+    assert closed_term(g1(a)) == Constant("g", X >> Y, data=1)(X("a"))
 
 
 def test_Substitution():
@@ -772,8 +774,8 @@ def test_Substitution():
     assert sub(f) == f
     assert sub(v) == a and sub(w) == w
     assert sub(f(v)) == f(a)
-    assert sub(Abstraction(v, f(v))) == Abstraction(v, f(v))
-    assert sub(Abstraction(w, f(v))) == Abstraction(w, f(a))
+    assert sub(Lambda(v, f(v))) == Lambda(v, f(v))
+    assert sub(Lambda(w, f(v))) == Lambda(w, f(a))
     with raises(TypeError):
         Substitution({a: v})
     with raises(ValueError):
@@ -786,7 +788,7 @@ def test_discard_and_nonlinear_eval():
     assert not Copy(x).is_linear
 
     g = (x >> (x >> y))("g")
-    shared_abstraction = x(lambda v: x(lambda w: g(w)(v))(v))
+    shared_abstraction = Ty()(lambda: x(lambda v: x(lambda w: g(w)(v))(v)))
     diagram = shared_abstraction.eval()
     assert diagram.dom == Ty() and diagram.cod == x >> y
 
@@ -797,7 +799,7 @@ def test_eval_with_context_and_composite_binders():
     g, h = (Y >> X)("g"), (Y >> (X >> Z))("h")
 
     for left in [False, True]:
-        abstraction = Abstraction(x, h(y)(x), left=left)
+        abstraction = Lambda(x, h(y)(x), left=left)
         argument = g(y)
         application = argument(abstraction, left=True)\
             if left else abstraction(argument)
@@ -807,8 +809,8 @@ def test_eval_with_context_and_composite_binders():
 
     XY, var = X @ Y, Variable("var", X @ Y)
     for term in [
-            Abstraction(var, (XY >> Z)("f")(var)),
-            Abstraction(var, Z("z"))]:
+            Lambda(var, (XY >> Z)("f")(var)),
+            Lambda(var, Z("z"))]:
         assert (term.eval().dom, term.eval().cod) == (term.dom, term.cod)
 
     nested = X(lambda x: (X >> Z)(lambda f: f(x)))
@@ -834,13 +836,16 @@ def test_compose():
     """ Terms of function types compose, the first one applied first. """
     X, Y, Z = map(Ty, "XYZ")
     t, u, v = (X >> Y)("t"), (Y >> Z)("u"), (Z >> X)("v")
-    assert t.compose() == t and t.compose(u) == X(lambda x: u(t(x)))
-    assert t.compose(u, v) == X(lambda x: v(u(t(x))))
+    assert t.compose() == t
+    assert t.compose(u) == Ty()(lambda: X(lambda x: u(t(x))))
+    assert t.compose(u, v) == Ty()(lambda: X(lambda x: v(u(t(x)))))
     free = Variable("x", X >> Y)
     assert free.compose(u, v).freevars == [free]
-    for left, right in [(u, t), (X("a"), t), (t, u)]:
+    for left, right in [(u, t), (X("a"), t)]:
         with raises(AxiomError):
-            left.compose(right) if right is not u else left >> right
+            left.compose(right)
+    with raises(AxiomError):
+        t >> u
     with raises(AxiomError):
         t.compose(u, t)
 

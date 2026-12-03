@@ -99,6 +99,8 @@ class Wire(feedback.Wire, rigid.Wire):
     >>> y = Wire('y')
     >>> assert y.delay().r == y.r.delay() and y.delay() != y
     """
+    serialised_attrs = ("name", "z", "dom", "cod", "*", "time_step")
+
     @property
     def l(self) -> Wire:
         """ The adjoint of the object, at the same time step. """

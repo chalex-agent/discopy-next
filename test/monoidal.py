@@ -1426,7 +1426,8 @@ def test_pack():
         TermBase.from_diagram(left @ right)
     diagram = left @ right >> closed.markov.Pack(Y * Z)
     term = TermBase.from_diagram(diagram)
-    assert term.eval() == diagram and term.category is closed.markov.Diagram
+    assert InterchangeEquation(term.eval(), diagram)
+    assert term.category is closed.markov.Diagram
     assert str(term.normal_form())\
         == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
 
@@ -1445,11 +1446,12 @@ def test_eval():
 def test_eval_partial_application():
     k = Constant(Box('k', x @ y @ z @ x, x))
     v, w = Variable('v', y), Variable('w', z)
-    term = Kappa((v, w), k(a, v, w, c))(Constant(f)(b))
-    assert term.freevars == [a, b, c] and term.offset == 2
-    assert term.stack == z and term.dom == x @ x @ z @ x
-    assert term.eval() == x @ f @ z @ x >> k.box
-    assert term.normal_form() == z(lambda w: k(a, Constant(f)(b), w, c))
+    kappa = Kappa((v, w), k(a, v, w, c))
+    assert kappa.stack == y @ z and kappa.eval() == k.box
+    with raises(ValueError, match="outermost or bound by a let"):
+        kappa(Constant(f)(b))
+    with raises(ValueError, match="outermost or bound by a let"):
+        Kappa((a, ), kappa)
 
 
 def test_functor():
@@ -1460,7 +1462,7 @@ def test_functor():
     k, e = Box('k', x @ y, y), Box('e', x, Ty())
     diagram = x @ f @ x >> x @ y @ e >> k
     term = diagram.to_term()
-    assert term.eval(doubling) == doubling(diagram)
+    assert InterchangeEquation(term.eval(doubling), doubling(diagram))
     assert term.normal_form().eval(doubling).dom == x ** 6
 
 
@@ -1483,8 +1485,7 @@ def test_normal_form_interchange():
              for step in diagram.normalize(left=left)]
     assert len({str(step) for step in steps}) > 2
     for step in steps:
-        assert step.to_term() != diagram.to_term()
-        assert step.to_term().normal_form() == normal_form
+        assert step.to_term() == diagram.to_term() == normal_form
 
 
 def test_normal_form_keeps_several_outputs():
@@ -1552,11 +1553,11 @@ def test_interchange_equation():
 
 def test_substitute_avoids_capture():
     m, n = Constant(Box('m', x @ x, x)), Constant(Box('n', x, x))
-    term = let(n(b), lambda a: x(lambda b: m(a, b)))
-    normal_form = term.normal_form()
-    assert normal_form.freevars == term.freevars == [b]
-    assert str(normal_form) == "x(lambda b_: m(n(b), b_))"
-    assert normal_form.eval() == term.eval() == n.box @ x >> m.box
+    term = x(lambda b: m(a, b))
+    substituted = term.substitute({a: n(b)})
+    assert substituted.freevars == [b]
+    assert str(substituted) == "x(lambda b_: m(n(b), b_))"
+    assert substituted.eval() == n.box @ x >> m.box
     assert x(lambda b: m(a, b)).substitute({c: d})\
         == x(lambda b: m(a, b))
 
@@ -1600,12 +1601,13 @@ def test_kappa_errors():
         Kappa((), m(a, b, c), 4)
     with raises(ValueError, match="offset 0 for the abstraction of a .* 1"):
         Kappa((a, ), m(a, b, c), 1)
-    with raises(ValueError, match="offset 2 .* no variable in m.a, b., got 1"):
+    with raises(ValueError, match="nothing to join"):
         Kappa((), m(a, b), 1)
     with raises(ValueError, match="block of variables .*, got d"):
         Kappa((d, ), m(a, b, c))
     assert Kappa((b, ), m(a, b)).stack == x @ x
-    assert Kappa((), m(a, b), 2).stack == x
+    with raises(ValueError, match="nothing to join"):
+        Kappa((), m(a, b), 2)
     assert Kappa((a, ), m(a, b, c), 0) == Kappa((a, ), m(a, b, c))
     with raises(ValueError):
         (x @ x)(lambda a: a)
