@@ -13,9 +13,11 @@ wires of a feedback diagram carry a time step, and a :class:`Trace` is a
 This package is the monoidal level, :mod:`~discopy.feedback.cat` the free
 category with a delay and no tensor, and its other submodules the levels of
 the hierarchy with feedback, each subclassing the ordinary module of the same
-name: :mod:`~discopy.feedback.balanced`, :mod:`~discopy.feedback.symmetric`
-for the usual notion of trace, :mod:`~discopy.feedback.markov` for the syntax
-of streams, :mod:`~discopy.feedback.comarkov` and the package
+name: :mod:`~discopy.feedback.spacial`, :mod:`~discopy.feedback.balanced`,
+:mod:`~discopy.feedback.symmetric` for the usual notion of trace,
+:mod:`~discopy.feedback.markov` for the syntax of streams,
+:mod:`~discopy.feedback.comarkov`, :mod:`~discopy.feedback.biproduct` for
+the traced biproduct categories and the package
 :mod:`~discopy.feedback.closed`. The ordinary modules are not feedback
 categories, except :mod:`~discopy.pivotal` and the levels below it, whose
 wires still carry a time step. Note that these diagrams are planar, so that
@@ -27,10 +29,12 @@ the interpretation of streams, the main example of a feedback category.
     :toctree: ../_api
 
     cat
+    spacial
     balanced
     symmetric
     markov
     comarkov
+    biproduct
     closed
 
 Summary
@@ -58,6 +62,8 @@ Summary
     Constant
     Application
     Kappa
+    Let
+    TraceTerm
 
 .. admonition:: Functions
 
@@ -258,7 +264,7 @@ of an object with itself is its identity.
 from __future__ import annotations
 
 from copy import copy
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import ClassVar, Self
 
 from discopy import monoidal, cmap, hypergraph, messages
@@ -300,6 +306,7 @@ class Wire(monoidal.Wire):
     >>> assert x.delay().time_step == 1 and x.delay().reset() == x
     >>> assert eval(repr(x.delay(2))) == x.delay(2)
     """
+    serialised_attrs = ("name", "dom", "cod", "is_dagger", "*", "time_step")
     time_step = 0
 
     def __init__(self, name: str, *args, time_step: int = 0, **params):
@@ -376,6 +383,26 @@ class Ty(monoidal.Ty):
 
     d = Wire.d
 
+    def trace(self, function: Callable) -> TraceTerm:
+        """
+        The :class:`TraceTerm` of a Python function, from a variable for
+        each wire of the type, named after its parameters, to a body whose
+        last outputs are fed back into them.
+
+        Parameters:
+            function : The function from the variables to the body.
+
+        Example
+        -------
+        >>> x, u = Ty('x'), Ty('u')
+        >>> f = Constant(Box('f', x @ u, x @ u))
+        >>> term = x(lambda a: u.trace(lambda w: f(a, w)))
+        >>> print(term)
+        x(lambda a: u.trace(lambda w: f(a, w)))
+        """
+        binder = self.term_factory.kappa_factory.from_callable(self)(function)
+        return self.term_factory.trace_factory(binder.variables, binder.body)
+
 
 @factory
 class Nat(monoidal.Nat, Ty):
@@ -435,7 +462,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
     def feedback(self, n=None, left=False, *, dom=None, cod=None, mem=None):
         """
         Feed a memory ``mem`` back, one wire at a time, the last first or the
-        first when ``left``: through :attr:`trace_factory` when the wire fed
+        first when ``left``, each into the box the one before it gave, in one
+        pass: through :attr:`trace_factory` when the wire fed
         back is the memory itself and :attr:`feedback_factory` when it is its
         delay. The keyword form ``dom``, ``cod``, ``mem`` is primary, the
         positional ``n`` its fallback, see
@@ -453,14 +481,14 @@ class Diagram(monoidal.Diagram, TracedCategory):
         fed = self.dom[:size] if left else self.dom[len(self.dom) - size:]
         if size == 0:
             return self
-        if size > 1 and left:
-            return self.feedback(
-                dom=fed[1:] @ dom, cod=mem[1:] @ cod, mem=mem[:1], left=True
-            ).feedback(dom=dom, cod=cod, mem=mem[1:], left=True)
         if size > 1:
-            return self.feedback(
-                dom=dom @ fed[:-1], cod=cod @ mem[:-1], mem=mem[-1:]
-            ).feedback(dom=dom, cod=cod, mem=mem[:-1])
+            result = self
+            for i in range(size) if left else reversed(range(size)):
+                result = result.feedback(
+                    dom=fed[i + 1:] @ dom if left else dom @ fed[:i],
+                    cod=mem[i + 1:] @ cod if left else cod @ mem[:i],
+                    mem=mem[i:i + 1], left=left)
+            return result
         if fed == mem or not isinstance(mem, Ty):
             if (self.dom, self.cod) != ((fed @ dom, mem @ cod) if left
                                         else (dom @ fed, cod @ mem)):
@@ -573,6 +601,15 @@ class Box(monoidal.Box, Diagram):
         cod (monoidal.Ty) : The codomain of the box, i.e. its output.
         time_step (int) : The number of times the box has been delayed, as
             :attr:`time_step` reads it, ``None`` for a structural box.
+
+    A boundary with a wire below the box's ``time_step`` is read as the
+    boundary of the box at time step zero, so it is delayed, as in
+    :meth:`from_args`, given by position, by keyword or as a string:
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f = Box('f', x, y, time_step=1)
+    >>> assert f == Box('f', x, y).delay() and f.reset() == Box('f', x, y)
+    >>> assert Box('f', dom=x, cod=y, time_step=1) == f
     """
     serialised_attrs = monoidal.Box.serialised_attrs + ("time_step", )
 
@@ -596,6 +633,16 @@ class Box(monoidal.Box, Diagram):
 
     def __init__(self, *args, time_step: int = 0, **params):
         self._time_step = time_step
+        if time_step:
+            def delayed(x):
+                x = self.cast_ob(x)
+                return x.delay(time_step) if any(
+                    getattr(wire, "time_step", time_step) < time_step
+                    for wire in x.inside) else x
+            args = tuple(
+                delayed(x) if i in (1, 2) else x for i, x in enumerate(args))
+            params = {key: delayed(x) if key in ("dom", "cod") else x
+                      for key, x in params.items()}
         super().__init__(*args, **params)
 
     @time_step.setter
@@ -1213,8 +1260,13 @@ class Functor(monoidal.Functor):
                         arg.boxes[0].dom, arg.boxes[0].cod)\
                     and arg.boxes[0].left == other.left:
                 arg = arg.boxes[0].arg
-            n = len(self(arg.dom)) - len(self(other.dom))
-            return self.cod.trace(self(arg), n, left=other.left)
+            n = len(arg.dom) - len(other.dom)
+            mem = arg.dom[:n] if other.left else arg.dom[len(other.dom):]
+            if not hasattr(self.cod, "trace"):
+                raise AxiomError(
+                    messages.NO_TRACE.format(factory_name(self.cod)))
+            return self.cod.trace(
+                self(arg), left=other.left, mem=self(mem))
         if isinstance(other, (Wire, Box)) and other.time_step:
             cod, mapping, key = (
                 self.cod.ob, self.ob_map.mapping, self.dom.ob(other))\
@@ -1325,9 +1377,110 @@ __getattr__ = deprecated_alias(__name__, {
     "Discard": "discopy.feedback.markov.Discard",
 })
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(
-    Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+
+
+class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
+    """
+    The binding of a recursive variable: ``U.trace(lambda w: e)`` binds
+    ``w : U`` in a body ``e`` of no stack and feeds its last outputs, of
+    type ``U``, back into ``w``, so that it evaluates to the trace of the
+    diagram of ``e``. A variable of type ``U.delay()`` is fed back with a
+    delay, and the term evaluates to a :class:`Feedback`. The term is named
+    after the diagram it evaluates to, :class:`Trace` being the name of that
+    diagram.
+
+    Parameters:
+        variables : The variables fed back, a block at the end of the
+            context of the body where nothing crosses.
+        body : The term whose last outputs are fed back.
+
+    Example
+    -------
+    >>> x, u = Ty('x'), Ty('u')
+    >>> f = Box('f', x @ u, x @ u)
+    >>> a, w = Variable('a', x), Variable('w', u)
+    >>> term = TraceTerm((w, ), Constant(f)(a, w))
+    >>> assert term.freevars == [a] and term.cod == x
+    >>> assert term.eval() == f.trace()
+    >>> g = Box('g', x @ u.delay(), x @ u)
+    >>> assert u.delay().trace(lambda v: Constant(g)(a, v)).eval()\\
+    ...     == g.feedback()
+    >>> TraceTerm((w, ), a)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected the outputs of a to be fed back into w.
+    """
+    serialised_attrs = ("variables", "body")
+
+    def __init__(self, variables: tuple[monoidal.Variable, ...],
+                 body: monoidal.TermBase):
+        assert_isinstance(body, TermBase)
+        self.scan_constants(body)
+        variables = tuple(variables)
+        fed = body.cod[len(body.cod) - len(variables):]
+        typ = body.types(variables)
+        if not variables or body.stack or len(body.cod) < len(variables)\
+                or typ not in (fed, fed.delay()):
+            raise ValueError(messages.NOT_FED_BACK.format(
+                body, ", ".join(x.name for x in variables)))
+        self.variables, self.body = variables, body
+        self.freevars = [x for x in body.freevars if x not in variables]
+        self.kappa_factory(tuple(self.freevars) + variables, body)
+        self.cod = body.cod[:len(body.cod) - len(variables)]
+        self.stack, self.offset = typ[:0], None
+
+    @property
+    def binder(self) -> monoidal.Kappa:
+        """ The kappa of the variables fed back over the body. """
+        return self.kappa_factory(self.variables, self.body)
+
+    def __str__(self):
+        binder = self.binder
+        dom = self.body.types(self.variables)
+        dom = f"({dom})" if len(self.variables) > 1 else str(dom)
+        return f"{dom}.trace({binder.function})"
+
+    def atoms(self) -> list:
+        return self.binder.atoms()
+
+    @property
+    def constants(self):
+        return self.body.constants
+
+    def eval(self, functor=None):
+        functor = self.identity(functor)
+        diagram = self.kappa_factory(
+            tuple(self.freevars) + self.variables, self.body).eval(functor)
+        dom = diagram.dom[:len(diagram.dom) - len(
+            functor(self.body.types(self.variables)))]
+        return diagram.feedback(dom=dom, cod=functor(self.cod),
+                                mem=functor(self.body.cod)[len(functor(
+                                    self.cod)):])
+
+    def substitute(self, substitution):
+        binder = self.binder.substitute(substitution)
+        return type(self)(binder.variables, binder.body)
+
+    def count(self, variable):
+        return self.binder.count(variable)
+
+    def normal_form(self):
+        return type(self)(self.variables, self.body.normal_form())
+
+    def canonical_form(self):
+        return type(self)(self.variables, self.body.canonical_form())
+
+    def alpha_eq_under(self, scopes, others, depth=0):
+        """ Traces whose binders are alike. """
+        return all(type(other) is type(self) for other in others)\
+            and self.binder.alpha_eq_under(
+                scopes, [other.binder for other in others], depth)
+
+
+TermBase.trace_factory = TraceTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm
 
 
 Bubble = Box.from_args
@@ -1336,4 +1489,4 @@ Bubble = Box.from_args
 # The levels with feedback subclass this one, so they are imported last.
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
-    cat, balanced, symmetric, markov, comarkov, closed)
+    cat, spacial, balanced, symmetric, markov, comarkov, biproduct, closed)

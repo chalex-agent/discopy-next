@@ -250,7 +250,7 @@ def test_Layer_with_Cospan():
         Cospan(x @ y, [0, 1], [0, 0, 1]), box)
     assert Diagram.spiders(1, 2, x @ y) == Cospan(x @ y, [0, 1], [0, 1, 0, 1])
     assert Diagram.copy(x @ y) == Diagram.spiders(1, 2, x @ y)
-    assert Diagram.from_function([1, 0, 0], x @ y)\
+    assert Diagram.from_cofunction([1, 0, 0], x @ y)\
         == Cospan(x @ y, [0, 1], [1, 0, 0])
     d = tensor.Dim(2)
     assert not tensor.Diagram.layer_factory.is_plumbing_box(
@@ -348,22 +348,19 @@ def test_relational_machine_calculus():
 
 
 def test_term_head_of_the_stack_is_the_first_wire():
-    """ A kappa in a kappa binds the wires in order, as at markov. """
-    from discopy import markov
+    """ A kappa binds the wires in order and refuses a kappa in its body,
+    which is a lambda (toumix, 2026-12-03). """
     x, y = Ty('x'), Ty('y')
     g, d = Box('g', x @ y, x), Box('d', x, x @ y)
-    nested = x(lambda a: y(lambda b: g(a, b)))
-    assert nested.dom == x @ y and Equation(nested.eval(), g)
+    flat = (x @ y)(lambda a, b: g(a, b))
+    assert flat.dom == x @ y and Equation(flat.eval(), g)
     assert Equation(x(lambda a: d(a)).eval(), d)
-    assert str(nested) == "x(lambda a: y(lambda b: g(a, b)))"
-    mx, my = markov.Ty('x'), markov.Ty('y')
-    mg = markov.Constant(markov.Box('g', mx @ my, mx))
-    lower = mx(lambda a: my(lambda b: mg(a, b)))
-    assert str(lower) == str(nested) and lower.eval().dom == mx @ my
+    with raises(ValueError, match="a kappa in a kappa is a lambda"):
+        x(lambda a: y(lambda b: g(a, b)))
     a, b = Variable('a', x), Variable('b', y)
-    assert (b << a).cod == y @ x and b << a == a >> b == b(a).desugar()
-    assert str(nested.dagger()) == (
-        "x.exists(lambda a: a << y.exists(lambda b: b << g(a, b).dagger()))")
+    assert (b << a).cod == y @ x and b << a == a >> b == b(a)
+    assert str(flat.dagger()) == (
+        "(x @ y).exists(lambda a, b: a << b << g(a, b).dagger())")
 
 
 def test_term_of_a_level_below_reads_here():
@@ -411,6 +408,39 @@ def test_term_normal_form_keeps_locations():
     assert shared.normal_form().typing == shared.typing
 
 
+def test_term_axioms():
+    """ Every law of a term that holds, on a few derandomised examples: the
+    property matrix checks them on many. """
+    from hypothesis import given, settings
+    few = settings(
+        max_examples=3, derandomize=True, database=None, deadline=None)
+    def check(law):
+        @few
+        @given(law.strategy())
+        def holds(arguments):
+            assert law(**arguments), law
+        holds()
+    for law in TermBase.axioms.values():
+        if law.applicable and not law.broken:
+            check(law)
+
+
+def test_term_phase():
+    from discopy.quantum import zx
+    x = Ty('x')
+    fused = x.exists(lambda a: x.exists(
+        lambda b: b << b.dagger() << a << a.dagger(), phase=.5), phase=.25)
+    assert Equation(fused.eval(), Spider(1, 1, x, .75))
+    for diagram in (zx.Z(1, 1, .25) >> zx.H, zx.X(2, 1, .5)):
+        term = diagram.to_term()
+        assert isinstance(term.eval(), zx.Diagram)
+        assert Equation(term.eval(), diagram)
+        assert Equation(term.dagger().eval(), diagram.converse())
+        assert from_tree(term.to_tree()) == term
+    with raises(ValueError, match="Expected 2 phases"):
+        (x @ x).exists(lambda a, b: a << b, phase=.25)
+
+
 def test_term_of_a_subclass():
     from discopy.lambek import pregroup
     from discopy.tensor import Box as TensorBox, Diagram as Tensor, Dim
@@ -430,6 +460,10 @@ def test_term_of_a_subclass():
     words = pregroup.Box('f', n, s) >> pregroup.Box('g', s, n)
     assert isinstance(words.to_term().eval(), pregroup.Diagram)
     assert words.to_term().eval() == words
+    loves = pregroup.Word('loves', n.r @ s @ n.l)
+    for diagram in (loves, pregroup.Cup(n, n.r)):
+        with raises(ValueError, match="of the type of its spider"):
+            diagram.to_term()
 
 
 def test_term_long_sequence_is_typed_once():
@@ -442,3 +476,20 @@ def test_term_long_sequence_is_typed_once():
     assert term.typing == Sequence(tuple(variables[::-1])).typing
     with raises(ValueError):
         variables[0].dagger().to_hypergraph({'': Ty()})
+
+
+def test_Ty_is_a_closed_markov_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.markov.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)
+
+
+def test_loops_of_a_cospan_in_any_order():
+    x, y = Ty('x'), Ty('y')
+    loop = lambda w: Spider(0, 0, w)
+    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
+    assert (x @ loop(y) @ loop(x)).foliation()\
+        == (x @ loop(x) @ loop(y)).foliation()
+    graph = loop(x).to_hypergraph()
+    assert graph.make_left_monogamous() == graph
+    assert graph.make_right_monogamous() == graph

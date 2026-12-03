@@ -6,7 +6,7 @@
 Stacked on #734: the restrictions of `frobenius.TermBase` as the image of a compilation of the kappa terms of the levels below, not as new classes competing with `symmetric.TermBase` and `markov.TermBase`.
 
 - [x] Agree the plan with toumix and Joseph Fourment: one RMC language, the kappa terms a sublanguage compiled into it (a kappa to a frobenius `Kappa`, which only `desugar()` compiles further to exists and pops, as toumix ruled on 12-01; an application to pushes then the box; `let` to a redex)
-- [x] The compilation `markov.TermBase` to `frobenius.TermBase` (and the levels below through it), with its law in the property matrix: compile then evaluate equals evaluate then map
+- [ ] The compilation `markov.TermBase` to `frobenius.TermBase` as a plain functor, with its law in the property matrix: compile then evaluate equals evaluate then map. `from_kappa`, `kappa_functor` and `Call` are dropped in the merge of `main` (toumix ruled them out, and #837 broke them); a functor sends a markov term to a frobenius term only once frobenius terms are `cat.TermBase` (#931)
 - [ ] Each level as a check on how a term uses its variables: symmetric (each popped once and pushed once, no pop of a box), markov (popped once, pushed any number of times), comarkov (its dual), compact (two occurrences each, a pop of a box allowed)
 - [ ] The laws per level: the compiled kappa terms pass its check, a term that passes it evaluates into the category of that level
 - [ ] Pivotal and rigid only on self-dual types (toumix, 12-02: "RMC only makes sense for pivotal categories if it's self dual"): a check that a term uses one location as a stack discipline, on types with `x.l == x.r == x`; adjoint wires stay refused

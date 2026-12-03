@@ -73,6 +73,8 @@ class Ob(cat.Ob):
     >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == 'x.d'
     >>> assert x.delay(2).reset() == x
     """
+    serialised_attrs = ("name", "time_step")
+
     def __init__(self, name: str = "", time_step: int = 0):
         assert_isinstance(time_step, int)
         if time_step < 0:
@@ -167,6 +169,13 @@ class Box(cat.Box, Arrow):
     >>> assert f.time_step == 1 and f.dom == Ob('x').delay()
     >>> assert eval(repr(f)) == f and f.reset() == Box('f', Ob('x'), Ob('y'))
     >>> assert f.dagger().dagger() == f and f.dagger().time_step == 1
+
+    A boundary below the box's ``time_step`` is read as the boundary of the
+    box at time step zero, so it is delayed, as in :meth:`from_args`:
+
+    >>> g = Box('f', Ob('x'), Ob('y'), time_step=1)
+    >>> assert g == f and g.reset() == Box('f', Ob('x'), Ob('y'))
+    >>> assert Box('f', 'x', 'y', time_step=1) == f
     """
     serialised_attrs = cat.Box.serialised_attrs + ("time_step", )
 
@@ -176,6 +185,10 @@ class Box(cat.Box, Arrow):
         if time_step < 0:
             raise NotImplementedError
         self.time_step = time_step
+        if time_step:
+            dom, cod = (
+                x.delay(time_step) if x.time_step < time_step else x
+                for x in map(self.cast_ob, (dom, cod)))
         super().__init__(name, dom, cod, *args, **params)
 
     @classmethod

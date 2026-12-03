@@ -59,7 +59,6 @@ Summary
     Star
     Exists
     Kappa
-    Call
     Machine
 
 .. admonition:: Functions
@@ -111,7 +110,7 @@ from collections.abc import Callable
 from copy import copy
 from functools import reduce
 from inspect import signature
-from itertools import count, islice, product
+from itertools import count, islice, product, repeat
 from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -123,11 +122,10 @@ from discopy.abc import (
 from discopy.cat import factory
 from discopy.feedback.closed import markov as traced
 from discopy.python import finset
-from discopy.testable import (
-    Equation as AbstractEquation, Serialisable, Var, axiom)
+from discopy.testable import Equation as AbstractEquation, Serialisable, axiom
 from discopy.utils import (
-    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
+    deprecated_alias, factory_key, factory_name, from_tree)
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
@@ -199,9 +197,10 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         wire of the type to a term of the relational machine calculus, see
         :class:`Kappa`: it binds the variables and pops the stack into them,
         the first variable first, as the head of the stack is its first
-        wire. So a kappa in a kappa binds the wires in order, as at the
-        levels below. A string is a constant: the box of that name with no
-        input, applied to no value.
+        wire. A kappa is only outermost or the head of a ``let``: a kappa in
+        a kappa would be a lambda, which is not built yet, so it is refused
+        rather than read as a pop. A string is a constant: the box of that
+        name with no input, applied to no value.
 
         Parameters:
             function : The body, as a function of the variables.
@@ -214,17 +213,23 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         >>> assert copy.desugar() == x.exists(lambda a: a << a << a.dagger())
         >>> assert Equation(copy.eval(), Spider(1, 2, x))
         >>> g = Box('g', x @ y, x)
-        >>> nested = x(lambda a: y(lambda b: g(a, b)))
-        >>> assert nested.dom == x @ y and Equation(
-        ...     nested.eval(), g, (x @ y)(lambda a, b: g(a, b)).eval())
+        >>> assert Equation((x @ y)(lambda a, b: g(a, b)).eval(), g)
+        >>> x(lambda a: y(lambda b: g(a, b)))
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a kappa outermost or bound by a let, got \
+y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         >>> assert x('c') == Box('c', Ty(), x)()
         """
         if isinstance(function, str):
             return Application(Diagram.box_factory(function, self[:0], self))
         variables, body = self.bind(function)
+        if isinstance(body, Kappa):
+            raise ValueError("Expected a kappa outermost or bound by a let, "
+                             f"got {body}: a kappa in a kappa is a lambda.")
         return Kappa(variables, body, location) if variables else body
 
-    def exists(self, function: Callable) -> TermBase:
+    def exists(self, function: Callable, phase=None) -> TermBase:
         """
         The binding of a fresh variable for each wire of the type in the
         term a Python function returns, the :math:`\\exists x. M` of the
@@ -232,15 +237,22 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
 
         Parameters:
             function : The body, as a function of the variables.
+            phase : The phase of the spider of its variable, or a tuple of
+                one for each, none if ``None``.
 
         Example
         -------
         >>> x = Ty('x')
         >>> cap = x.exists(lambda a: a << a)
         >>> assert Equation(cap.eval(), Spider(0, 2, x))
+        >>> assert Equation(
+        ...     x.exists(lambda a: a << a.dagger(), phase=.25).eval(),
+        ...     Spider(1, 1, x, .25))
         """
         variables, body = self.bind(function)
-        return Exists(variables, body) if variables else body
+        if phase is not None and not isinstance(phase, tuple):
+            phase = (phase, )
+        return Exists(variables, body, phase) if variables else body
 
     def bind(self, function: Callable
              ) -> tuple[tuple[Variable, ...], TermBase]:
@@ -359,6 +371,7 @@ class Diagram(
 
     ob = Ty
     layer_factory = Layer
+    plumbing_factory = None
 
     def converse(self) -> Diagram:
         """
@@ -431,32 +444,32 @@ class Diagram(
         return super().from_cospan(apex, left, right)
 
     @classmethod
-    def from_function(cls, func, dom: Ty) -> Diagram:
+    def from_cofunction(cls, cofunc, dom: Ty) -> Diagram:
         """
-        The cospan of a function, i.e. with the identity as left leg.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
-        """
-        if cls.cospan_factory.ar is not cls:
-            return super().from_function(
-                func, dom)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(dom, range(len(dom)), func)
-
-    @classmethod
-    def from_cofunction(cls, cofunc, cod: Ty) -> Diagram:
-        """
-        The cospan of a cofunction, i.e. with the identity as right leg.
+        The cospan of a cofunction, i.e. with the identity as left leg.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
         """
         if cls.cospan_factory.ar is not cls:
             return super().from_cofunction(
-                cofunc, cod)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(cod, cofunc, range(len(cod)))
+                cofunc, dom)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(dom, range(len(dom)), cofunc)
+
+    @classmethod
+    def from_function(cls, func, cod: Ty) -> Diagram:
+        """
+        The cospan of a function, i.e. with the identity as right leg.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
+        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        """
+        if cls.cospan_factory.ar is not cls:
+            return super().from_function(
+                func, cod)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(cod, func, range(len(cod)))
 
     @classmethod
     def caps(cls, left, right):
@@ -577,8 +590,8 @@ class Cospan(Box):
     arrow of the free hypergraph category on one object, see
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    It is the :class:`~discopy.comarkov.Cofunction` ``left`` into its apex
-    then the :class:`~discopy.markov.Function` ``right`` out of it, i.e. its
+    It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
+    then the :class:`~discopy.markov.Cofunction` ``right`` out of it, i.e. its
     merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
@@ -625,6 +638,9 @@ class Cospan(Box):
 
     def __init__(self, apex: Ty, left, right):
         order = finset.Cospan.order(left, right, len(apex))
+        reached = len(set(left) | set(right))
+        order[reached:] = sorted(
+            order[reached:], key=lambda k: repr(apex[k:k + 1]))
         self.apex = apex[:0].tensor(*(apex[k:k + 1] for k in order))
         self.legs = finset.Cospan(left, right, len(apex))
         dom, cod = (self.apex[:0].tensor(*(
@@ -687,9 +703,9 @@ class Cospan(Box):
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
         ins, gather = finset.Function(
-            left, apex, m).factorise()  # ty: ignore[invalid-argument-type]
+            left, m, apex).factorise()  # ty: ignore[invalid-argument-type]
         outs, scatter = finset.Function(
-            right, apex, n).factorise()  # ty: ignore[invalid-argument-type]
+            right, n, apex).factorise()  # ty: ignore[invalid-argument-type]
         points = [self.apex[k:k + 1] for k in range(len(self.apex))]
         spiders = []
         for x, m, n in zip(points, ins, outs):
@@ -880,7 +896,8 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap, Box):
+class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
+           BinaryBoxConstructor, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.
@@ -1341,7 +1358,8 @@ class TermBase(Serialisable):
     def to_tree(self) -> dict:
         """ The tree of a term: its factory and the trees of its parts. """
         return {"factory": factory_name(type(self)), **{
-            attr: [x.to_tree() for x in part] if isinstance(part, tuple)
+            attr: [x.to_tree() if hasattr(x, "to_tree") else x for x in part]
+            if isinstance(part, tuple)
             else part.to_tree() if hasattr(part, "to_tree") else part
             for attr, part in zip(self.serialised_attrs, self.parts)}}
 
@@ -1349,7 +1367,8 @@ class TermBase(Serialisable):
     def from_tree(cls, tree: dict) -> Self:
         """ The term of a tree, see :meth:`to_tree`. """
         return cls(*(
-            tuple(map(from_tree, part)) if isinstance(part, list)
+            tuple(from_tree(x) if isinstance(x, dict) else x for x in part)
+            if isinstance(part, list)
             else from_tree(part) if isinstance(part, dict) else part
             for part in (tree[attr] for attr in cls.serialised_attrs)))
 
@@ -1465,17 +1484,17 @@ class TermBase(Serialisable):
     def __call__(self, *arguments: TermBase) -> TermBase:
         """
         The term applied to arguments, i.e. run on the stack they push,
-        the first of them its head, see :class:`Call`.
+        the first of them its head: ``M(s, t)`` is ``M << s << t``.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> f, g = Box('f', x, y), Box('g', y @ y, x)
         >>> a = Variable('a', x)
         >>> redex = y(lambda b: g(b, b))(f(a))
-        >>> assert redex.desugar() == y(lambda b: g(b, b)).desugar() << f(a)
+        >>> assert redex == y(lambda b: g(b, b)) << f(a)
         >>> assert Equation(x(lambda a: redex).eval(),
         ...                 f >> Spider(1, 2, y) >> g)
         """
-        return Call(self, arguments) if arguments else self
+        return self.id().then(*reversed(arguments), self)
 
     def __add__(self, other: TermBase) -> Choice:
         """ The choice between two terms, see :class:`Choice`. """
@@ -1554,7 +1573,9 @@ class TermBase(Serialisable):
         """
         return type(self)(*(
             part.substitute(substitution) if isinstance(part, TermBase)
-            else tuple(term.substitute(substitution) for term in part)
+            else tuple(term.substitute(substitution)
+                       if isinstance(term, TermBase) else term
+                       for term in part)
             if type(part) is tuple else part for part in self.parts))
 
     def desugar(self) -> TermBase:
@@ -1565,13 +1586,13 @@ class TermBase(Serialisable):
         Example
         -------
         >>> x = Ty('x')
-        >>> print(x(lambda a: x(lambda b: a << b)).desugar())
-        x.exists(lambda a: x.exists(lambda b: a << b << b.dagger()) \
-<< a.dagger())
+        >>> print((x @ x)(lambda a, b: a << b).desugar())
+        (x @ x).exists(lambda a, b: a << b << b.dagger() << a.dagger())
         """
         return type(self)(*(
             part.desugar() if isinstance(part, TermBase)
-            else tuple(term.desugar() for term in part)
+            else tuple(term.desugar() if isinstance(term, TermBase)
+                       else term for term in part)
             if type(part) is tuple else part for part in self.parts))
 
     def branches(self) -> list[TermBase]:
@@ -1635,92 +1656,6 @@ class TermBase(Serialisable):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
 
-    @staticmethod
-    def kappa_functor() -> markov.Functor:
-        """
-        The functor from :mod:`~discopy.markov` diagrams to frobenius ones
-        that :meth:`from_kappa` compiles boxes with: each wire and each box
-        to one of the same name, a copy, a discard or a swap to a spider or
-        a swap.
-
-        >>> x = markov.Ty('x')
-        >>> F = TermBase.kappa_functor()
-        >>> assert F(markov.Box('f', x, x)) == Box('f', Ty('x'), Ty('x'))
-        >>> assert F(markov.Diagram.copy(x)) == Spider(1, 2, Ty('x'))
-        """
-        def ob_map(wire):
-            return Ty(str(wire))
-
-        def ar_map(box):
-            return Box(box.name, functor(box.dom), functor(box.cod))
-        functor = markov.Functor(ob_map=ob_map, ar_map=ar_map, cod=Diagram)
-        return functor
-
-    @classmethod
-    def from_kappa(cls, term: markov.TermBase,
-                   functor: markov.Functor | None = None) -> TermBase:
-        """
-        The compilation of a kappa term of :mod:`~discopy.markov`, or of a
-        level below it, keeping its sugar: a kappa to a :class:`Kappa`, an
-        application to a :class:`Call`, a ``let`` to the ``let`` here, a
-        box applied to values to an :class:`Application`. A box goes
-        through a functor, :meth:`kappa_functor` by default, and a
-        structural box, e.g. a copy, to the term of its image, see
-        :meth:`from_diagram`.
-
-        Parameters:
-            term : The kappa term.
-            functor : From the diagrams of the term to frobenius ones.
-
-        Example
-        -------
-        >>> x, y = markov.Ty('x'), markov.Ty('y')
-        >>> f = markov.Constant(markov.Box('f', x, y @ y))
-        >>> g = markov.Constant(markov.Box('g', y @ y, x))
-        >>> term = x(lambda a: markov.let(f(a), lambda b, c: g(c, b)))
-        >>> F = TermBase.kappa_functor()
-        >>> print(TermBase.from_kappa(term))
-        x(lambda a: let(f(a), lambda b, c: g(c, b)))
-        >>> assert Equation(TermBase.from_kappa(term).eval(), F(term.eval()))
-
-        A kappa whose variables join the stack at its back pops the stack
-        first, and pushes it back for the body:
-
-        >>> h = markov.Constant(markov.Box('h', x @ y, x))
-        >>> back = y(lambda b: x(lambda a: h(a, b)))
-        >>> print(TermBase.from_kappa(back))
-        (x @ y)(lambda s0, b: let(s0, lambda a: h(a, b)))
-        >>> assert Equation(TermBase.from_kappa(back).eval(), F(back.eval()))
-        """
-        functor = functor or cls.kappa_functor()
-        if isinstance(term, markov.Variable):
-            return Variable(term.name, functor(term.cod))
-        if isinstance(term, markov.Constant):
-            image = functor(term.box)
-            return Application(image) if type(image) is Box\
-                else cls.from_diagram(image)
-        if isinstance(term, markov.Application):
-            head, arguments = term.spine
-            head = cls.from_kappa(head, functor)
-            args = tuple(cls.from_kappa(arg, functor) for arg in arguments)
-            if isinstance(head, Application) and not head.args and all(
-                    isinstance(arg, Value) and not arg.dom for arg in args):
-                return Application(head.box, args)
-            return Call(head, args)
-        variables = tuple(
-            cls.from_kappa(variable, functor) for variable in term.variables)
-        body = cls.from_kappa(term.body, functor)
-        if not variables:
-            return body
-        if term.front or not body.dom:
-            return Kappa(variables, body)
-        taken = {str(atom) for atom in body.atoms()} | {
-            variable.name for variable in variables}
-        names = (name for name in (f"s{i}" for i in count())
-                 if name not in taken)
-        stack = tuple(map(Variable, names, body.dom))
-        return Kappa(stack + variables, Call(body, stack))
-
     @classmethod
     def from_hypergraph(
             cls, graph: Hypergraph, typing: Typing | None = None) -> TermBase:
@@ -1734,7 +1669,8 @@ class TermBase(Serialisable):
         no two of its wires share a spider.
 
         Parameters:
-            graph : The hypergraph, with no phase on its spiders.
+            graph : The hypergraph, each wire of the type of its spider,
+                so not a pregroup cup.
             typing : What each location pops and pushes, the default stack
                 the whole boundary if none.
 
@@ -1753,8 +1689,18 @@ class TermBase(Serialisable):
         (x @ y).exists(lambda x0, x1: \
 x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
-        if any(graph.phases):
-            raise ValueError(f"Expected spiders with no phase, got {graph}.")
+        ports = ((graph.dom, graph.dom_wires), (graph.cod, graph.cod_wires),
+                 *((typ, wires) for box, box_wires in zip(
+                     graph.boxes, graph.box_wires)
+                   for typ, wires in zip((box.dom, box.cod), box_wires)))
+        mismatch = next((
+            (typ[i:i + 1], graph.spider_types[spider])
+            for typ, wires in ports for i, spider in enumerate(wires)
+            if typ[i:i + 1] != graph.spider_types[spider]), None)
+        if mismatch:
+            raise ValueError(
+                "Expected each wire of the type of its spider, "
+                "got {} on a spider of type {}.".format(*mismatch))
         taken = {str(atom) for part in (*graph.spider_types, *graph.boxes)
                  for atom in part.atoms()}
         names = (name for name in (f"x{i}" for i in count())
@@ -1768,7 +1714,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         pushed = {location: tuple(variables[i] for i in islice(outs, len(cod)))
                   for location, (_, cod) in typing.items()}
         bound = popped.pop(DEFAULT, ())
-        if len(set(bound)) < len(bound):
+        phase = dict(zip(variables, graph.phases))
+        if len(set(bound)) < len(bound) or any(map(phase.get, bound)):
             popped, bound = {DEFAULT: bound, **popped}, ()
         steps = [variable.at(location).dagger()
                  for location, block in popped.items() for variable in block]
@@ -1781,7 +1728,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         rest = tuple(
             variable for variable in variables if variable not in bound)
         inner = cls.id().then(*steps)
-        inner = Exists(rest, inner) if rest else inner
+        inner = Exists(rest, inner, tuple(map(phase.get, rest)))\
+            if rest else inner
         return Kappa(bound, inner) if bound else inner
 
     @classmethod
@@ -2001,22 +1949,6 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         "not the empty diagram, as a discard is kept in markov.")
 
     @axiom
-    def compilation[T: markov.TermBase](
-            cls, term: Var[markov.TermBase, T]) -> AbstractEquation:
-        """
-        Compiling a closed kappa term of :mod:`~discopy.markov` then
-        evaluating it is evaluating it then mapping its diagram, see
-        :meth:`from_kappa`, and so is desugaring it first.
-        """
-        if term.freevars:
-            # pylint: disable-next=import-outside-toplevel  # off the domain
-            from hypothesis import reject
-            return reject()
-        compiled = cls.from_kappa(term)
-        return Equation(compiled.eval(), compiled.desugar().eval(),
-                        cls.kappa_functor()(term.eval()))
-
-    @axiom
     def normal_form_soundness(cls, term: Self) -> AbstractEquation:
         """ A term and its normal form evaluate to equal diagrams. """
         return Equation(term.normal_form().eval(), term.eval())
@@ -2087,12 +2019,8 @@ class Value(TermBase):
 
     @property
     def typing(self) -> Typing:
-        """
-        A value pushes its type on the default stack, having popped the
-        inputs of a box it does not apply to arguments, see
-        :class:`Application`.
-        """
-        return {DEFAULT: (self.dom, self.cod)}
+        """ A value pushes its type on the default stack. """
+        return {DEFAULT: (self.cod[:0], self.cod)}
 
     def at(self, location: str = DEFAULT) -> TermBase:
         """ The push of the value on a location, see :class:`Push`. """
@@ -2156,20 +2084,14 @@ class Application(Value):
     pop pops the outputs of the box and unifies its inputs with the
     arguments, i.e. applies its :meth:`Diagram.converse`.
 
-    A box applied to fewer arguments than it takes, as a constant of the
-    kappa calculus is, pops the rest of its inputs, its pop pushes them.
-
     Parameters:
         box : The box.
-        args : The values it is applied to, with no input, the first wires
-            it takes.
+        args : The values it is applied to, as many wires as it takes.
 
     Example
     -------
     >>> x, y = Ty('x'), Ty('y')
     >>> f, a, b = Box('f', x @ y, x), Box('a', Ty(), x), Box('b', Ty(), y)
-    >>> assert f(a()).dom == y and f().dom == x @ y
-    >>> assert Equation(f(a()).eval(), a @ y >> f)
     >>> unify = (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
     >>> print(unify)
     (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
@@ -2180,11 +2102,11 @@ class Application(Value):
 
     def __init__(self, box: monoidal.Box, args: tuple[Value, ...] = ()):
         dom = box.dom[:0].tensor(*(arg.cod for arg in args))
-        if box.dom[:len(dom)] != dom or any(arg.dom for arg in args):
+        if dom != box.dom:
             raise TypeError(f"Expected arguments of type {box.dom} for "
                             f"{box}, got {dom} instead.")
         self.box, self.args = box, tuple(args)
-        self.dom, self.cod = box.dom[len(dom):], box.cod
+        self.dom, self.cod = box.dom[:0], box.cod
 
     def __str__(self):
         return f"{self.box}({', '.join(map(str, self.args))})"
@@ -2232,7 +2154,7 @@ class Push(TermBase):
     @property
     def typing(self) -> Typing:
         """ A push pushes the type of its value on its location. """
-        return {self.location: (self.value.dom, self.value.cod)}
+        return {self.location: (self.value.cod[:0], self.value.cod)}
 
     def __str__(self):
         return f"{self.value}.at({self.location!r})"
@@ -2270,7 +2192,7 @@ class Pop(TermBase):
     @property
     def typing(self) -> Typing:
         """ A pop pops the type of its value from its location. """
-        return {self.location: (self.value.cod, self.value.dom)}
+        return {self.location: (self.value.cod, self.value.cod[:0])}
 
     def __str__(self):
         return f"{self.value.at(self.location)}.dagger()"
@@ -2452,6 +2374,10 @@ class Exists(TermBase):
     Parameters:
         variables : The variables bound, at least one, each of its own name.
         body : The term in which they are bound.
+        phases : The phase of the spider of each variable, ``None`` when
+            none has one. Their spiders fuse when the machine unifies them,
+            which adds their phases, and the :meth:`dagger` keeps them, as
+            :meth:`Diagram.converse` does.
 
     Example
     -------
@@ -2465,14 +2391,23 @@ class Exists(TermBase):
     Traceback (most recent call last):
         ...
     ValueError: Expected variables of different names, got a, a.
+    >>> phased = (x @ x).exists(lambda a, b: b << a.dagger(), (.5, 0))
+    >>> print(phased)
+    (x @ x).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
+    >>> assert eval(str(phased)) == phased
+    >>> assert Equation(phased.eval(), Spider(1, 0, x, .5) >> Spider(0, 1, x))
     """
-    serialised_attrs = ("variables", "body")
+    serialised_attrs = ("variables", "body", "phases")
 
-    def __init__(self, variables: tuple[Variable, ...], body: TermBase):
+    def __init__(self, variables: tuple[Variable, ...], body: TermBase,
+                 phases: tuple | None = None):
         names = [variable.name for variable in variables]
         if not names or len(set(names)) < len(names):
             raise ValueError("Expected variables of different names, got "
                              f"{', '.join(names) or 'none'}.")
+        if phases is not None and len(phases) != len(names):
+            raise ValueError(f"Expected {len(names)} phases, got {phases}.")
+        self.phases = tuple(phases) if phases and any(phases) else None
         self.variables, self.body = tuple(variables), self.cast(body)
         self.typing = body.typing
         self.dom, self.cod = self.boundary(self.typing)
@@ -2486,7 +2421,11 @@ class Exists(TermBase):
 
     def __str__(self):
         dom, names = self.names
-        return f"{dom}.exists(lambda {names}: {self.body})"
+        phases = self.phases or ()
+        phase = "" if not phases else (
+            f", phase={phases[0]!r}" if len(phases) == 1
+            else f", phase={phases!r}")
+        return f"{dom}.exists(lambda {names}: {self.body}{phase})"
 
     @property
     def is_zero(self):
@@ -2498,7 +2437,7 @@ class Exists(TermBase):
                if atom not in self.variables]
 
     def dagger(self):
-        return Exists(self.variables, self.body.dagger())
+        return Exists(self.variables, self.body.dagger(), self.phases)
 
     def substitute(self, substitution):
         inner = {variable: value for variable, value in substitution.items()
@@ -2518,8 +2457,9 @@ class Exists(TermBase):
 
     def run(self, machine, scope):
         self.body.run(machine, scope | {
-            variable: machine.spider(variable.cod)
-            for variable in self.variables})
+            variable: machine.spider(variable.cod, phase)
+            for variable, phase in zip(
+                self.variables, self.phases or repeat(0))})
 
 
 class Kappa(Exists):
@@ -2577,75 +2517,8 @@ class Kappa(Exists):
         self.desugar().run(machine, scope)
 
 
-class Call(TermBase):
-    """
-    A term applied to arguments, ``M(s1, ..., sn)``, see
-    :meth:`TermBase.__call__`: it prints as such, or as a ``let`` when it
-    is a kappa applied to one term that pushes all it pops, and
-    :meth:`desugar` compiles it to the sequence ``M << s1 << ... << sn``,
-    which runs the last argument first so that the first is the head of
-    the stack.
-
-    Parameters:
-        func : The term applied.
-        args : The terms it is applied to, at least one.
-
-    Example
-    -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y @ y), Box('g', y @ y, x)
-    >>> term = x(lambda a: let(f(a), lambda b, c: g(c, b)))
-    >>> print(term)
-    x(lambda a: let(f(a), lambda b, c: g(c, b)))
-    >>> print(term.desugar())
-    x.exists(lambda a: (y @ y).exists(lambda b, c: g(c, b) \
-<< c.dagger() << b.dagger()) << f(a) << a.dagger())
-    >>> assert Equation(term.eval(), f >> Swap(y, y) >> g)
-    """
-    serialised_attrs = ("func", "args")
-
-    def __init__(self, func: TermBase, args: tuple[TermBase, ...]):
-        if not args:
-            raise ValueError("Expected at least one argument.")
-        self.func, self.args = self.cast(func), tuple(map(self.cast, args))
-        self.typing = self.id().then(*reversed(self.args), self.func).typing
-        self.dom, self.cod = self.boundary(self.typing)
-
-    def __str__(self):
-        arg, = self.args if len(self.args) == 1 else (None, )
-        if isinstance(self.func, Kappa) and arg is not None\
-                and self.func.location == DEFAULT and not arg.dom\
-                and self.func.dom == arg.cod and self.func.body.dom\
-                == self.func.body.cod[:0]:
-            _, names = self.func.names
-            return f"let({arg}, lambda {names}: {self.func.body})"
-        return f"{self.func}({', '.join(map(str, self.args))})"
-
-    @property
-    def is_zero(self):
-        return self.func.is_zero or any(arg.is_zero for arg in self.args)
-
-    def atoms(self):
-        return self.func.atoms() + [
-            atom for arg in self.args for atom in arg.atoms()]
-
-    def desugar(self):
-        return self.id().then(*(
-            arg.desugar() for arg in reversed(self.args)), self.func.desugar())
-
-    def dagger(self):
-        return self.desugar().dagger()
-
-    def branches(self):
-        return [branch for term in [self.desugar()]
-                for branch in term.branches()]
-
-    def run(self, machine, scope):
-        self.desugar().run(machine, scope)
-
-
 type Term = Variable | Application | Push | Pop | Sequence | Choice | Star\
-    | Exists | Kappa | Call
+    | Exists | Kappa
 
 
 def let(expression: TermBase, body: Callable, offset: int | None = None
@@ -2665,18 +2538,16 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
     -------
     >>> from discopy import markov
     >>> x = markov.Ty('x')
-    >>> f, g = markov.Box('f', x @ x, x), markov.Box('g', x, x)
+    >>> f, g = markov.Box('f', x, x @ x), markov.Box('g', x @ x, x)
     >>> string = str((f >> g).to_term())
     >>> print(string)
-    (x @ x)(lambda x0, x1: let(f(x0, x1), lambda x2: g(x2)))
+    x(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
     >>> x = Ty('x')
-    >>> f, g = Box('f', x @ x, x), Box('g', x, x)
+    >>> f, g = Box('f', x, x @ x), Box('g', x @ x, x)
     >>> assert Equation(eval(string).eval(), f >> g)
-    >>> a, b = Variable('a', x), Variable('b', x)
-    >>> print(let(f(a, b), lambda c: g(c)))
-    let(f(a, b), lambda c: g(c))
-    >>> assert let(f(a, b), lambda c: g(c)).desugar()\\
-    ...     == x(lambda c: g(c)).desugar() << f(a, b)
+    >>> a = Variable('a', x)
+    >>> assert let(f(a), lambda b, c: g(b, c))\\
+    ...     == (x @ x)(lambda b, c: g(b, c)) << f(a)
     """
     del offset
     return expression.cod(body)(expression)
@@ -2711,6 +2582,8 @@ class Machine:
     Attributes:
         parent (list[int]) : The spider each spider was merged into, if any.
         types (list[Ty]) : The type of each spider.
+        phases (list) : The phase each spider was made with, added up over
+            the spiders that fuse when :meth:`to_hypergraph` reads them.
         boxes (list[Box]) : The boxes applied, in order.
         box_wires (list[tuple[list[int], list[int]]]) : Their spiders.
         stacks (dict[str, list[int]]) : The stack at each location, its
@@ -2719,7 +2592,8 @@ class Machine:
         free (dict[Variable, int]) : The spider of each free variable.
     """
     def __init__(self, dom: dict[str, Ty]):
-        self.parent, self.types, self.boxes, self.box_wires = [], [], [], []
+        self.parent, self.types, self.phases = [], [], []
+        self.boxes, self.box_wires = [], []
         self.free = {}
         self.dom_wires = [self.spider(wire) for _, typ in sorted(dom.items())
                           for wire in typ]
@@ -2727,10 +2601,11 @@ class Machine:
         self.stacks = {location: list(islice(spiders, len(typ)))[::-1]
                        for location, typ in sorted(dom.items())}
 
-    def spider(self, typ: Ty) -> int:
-        """ A fresh spider of a type of one wire. """
+    def spider(self, typ: Ty, phase=0) -> int:
+        """ A fresh spider of a type of one wire, with a phase. """
         self.parent.append(len(self.parent))
         self.types.append(typ)
+        self.phases.append(phase)
         return len(self.parent) - 1
 
     def find(self, spider: int) -> int:
@@ -2795,7 +2670,9 @@ class Machine:
                     (tuple(map(find, ins)), tuple(map(find, outs)))
                     for ins, outs in self.box_wires),
                 tuple(map(find, cod_wires))),
-            {find(s): typ for s, typ in enumerate(self.types)})
+            {find(s): typ for s, typ in enumerate(self.types)},
+            phases=hypergraph.add_phases(
+                (find(s), phase) for s, phase in enumerate(self.phases)))
 
 
 Diagram.term_factory = Ty.term_factory = TermBase

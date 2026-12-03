@@ -49,6 +49,7 @@ the two apart, see
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, symmetric
+from discopy.utils import BinaryBoxConstructor
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
 from discopy.cat import factory, kappa_calculus
@@ -115,6 +116,7 @@ class Diagram(
     trace_dinaturality_right = TracedCategory.trace_dinaturality_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
+    spherical = BalancedTracedCategory.spherical
 
     wait_swap = SymmetricFeedbackCategory.wait_swap.failing(
         messages.FREE_WAIT_SWAP)
@@ -136,7 +138,8 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric feedback diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, balanced.Braid, Box):
+class Swap(Permutation, symmetric.Swap, balanced.Braid, BinaryBoxConstructor,
+           Box):
     """ A swap in a symmetric feedback diagram. """
 
 
@@ -173,8 +176,24 @@ CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+
+
+class TraceTerm(balanced.TraceTerm, TermBase):
+    """
+    The binding of a recursive variable in a symmetric traced category, see
+    :class:`~discopy.feedback.TraceTerm`.
+
+    >>> x, u = Ty('x'), Ty('u')
+    >>> f = Box('f', x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
+    """
+
+
+TermBase.trace_factory = TraceTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm
 
 
 Bubble = Box.from_args

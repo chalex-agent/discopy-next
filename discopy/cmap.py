@@ -145,8 +145,7 @@ class Port:
 
 
 class CMap[category](
-        CompactCategory, DaggerMonoidalCategory, TestableGeneric,
-        Serialisable):
+        DaggerMonoidalCategory, TestableGeneric, Serialisable):
     r"""
     An open combinatorial map, i.e. a diagram represented as a bijection
     between its ports.
@@ -244,6 +243,22 @@ class CMap[category](
     """
 
     @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of the category up to compact, so that its maps declare
+        as much structure as it has: a map has no spiders.
+
+        >>> from discopy import symmetric, compact
+        >>> assert issubclass(CMap[compact.Diagram], CompactCategory)
+        >>> assert issubclass(CMap[symmetric.Diagram], SymmetricCategory)
+        >>> assert not issubclass(CMap[symmetric.Diagram], CompactCategory)
+        """
+        return tuple(
+            level for level in category.__mro__
+            if level.__module__ == "discopy.abc"
+            and issubclass(CompactCategory, level))
+
+    @classmethod
     def checked_params(cls) -> tuple:
         """
         The free symmetric and compact categories, the ones a map is the
@@ -273,7 +288,7 @@ class CMap[category](
             self, dom: "Ty", cod: "Ty", boxes: "tuple[Box, ...]",
             edges: Iterable[int],
             loops: "tuple[Ty, ...]" = (), *, check: bool = True):
-        cast = self.category.ob.cast_ty
+        cast = self.category.ob.cast
         dom, cod, loops = cast(dom), cast(cod), tuple(map(cast, loops))
         assert_isinstance(dom, self.category.ob)
         assert_isinstance(cod, self.category.ob)
@@ -1710,14 +1725,8 @@ class CMap[category](
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
             return result
-        dom, cod, traced = (self.dom[n:], self.cod[n:], self.dom[:n]) if left\
-            else (self.dom[:-n], self.cod[:-n], self.dom[-n:])
-        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
-                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
-        order = tuple(reversed(range(n))) if left else tuple(range(n))
-        boxes = tuple(self.category.cap_factory(*legs[i]) for i in order)\
-            + self.boxes + tuple(
-                self.category.cup_factory(*legs[i]) for i in order[::-1])
+        dom, cod, _, _, boxes = self.category.trace_boundary(
+            self.dom, self.cod, self.boxes, n, left)
         inside = self.n_ports - len(self.dom) - len(self.cod)
         caps = len(dom)
         cups = caps + 2 * n + inside
@@ -1887,41 +1896,6 @@ class CMap[category](
             self.dom @ typ, self.cod @ typ, self.boxes, edges,
             check=False)
         return result.explicit_trace(n_traces)
-
-    def to_compact(self) -> "CMap":
-        """
-        Open every curry bubble into its argument followed by the dagger of
-        :meth:`ev`, traced over the curried wires: the map is decoded and
-        the image of each box is glued back, like :meth:`from_diagram`.
-
-        Example
-        -------
-        >>> from discopy.closed.markov import Ty, Box, CMap
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.to_map().curry().to_compact()\\
-        ...     == (f.to_map() >> CMap.ev(z, y).dagger()).trace()
-        """
-        curry_factory = self.category.curry_factory
-        if not any(isinstance(box, curry_factory) for box in self.boxes):
-            return self
-        functor = self.functor(
-            ob_map=lambda typ: typ, ar_map=type(self).from_box,
-            dom=self.category, cod=type(self))
-
-        def image(box):
-            if not isinstance(box, curry_factory):
-                return functor(box)
-            exponent = box.cod.exponent
-            return (type(self).from_diagram(box.arg).to_compact()
-                    >> self.ev(box.cod.base, exponent, box.left).dagger()
-                    ).trace(len(exponent), left=not box.left)
-
-        diagram = self.to_diagram()
-        return type(self).from_glued(diagram.dom, diagram.cod, [
-            (image(box), offset)
-            for layer in diagram.inside
-            for box, offset in layer.boxes_and_offsets])
 
     def eval(self, *args, **params):
         """

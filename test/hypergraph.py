@@ -915,20 +915,21 @@ def test_is_convex_walks_every_consumer():
                 for match in graph.homomorphisms(f >> k)] == [False]
 
 
+class Counted(list):
+    """A list of the box wires that counts what reads it."""
+    def __init__(self, wires):
+        super().__init__(wires)
+        self.reads = 0
+
+    def __getitem__(self, box):
+        self.reads += 1
+        return super().__getitem__(box)
+
+
 def test_is_convex_stops_at_the_last_writer():
     # next#286: the walk used to visit every box downstream of the match, so
     # it cost the size of the host and matching over it cost its square.
     from discopy import symmetric
-
-    class Counted(list):
-        """A list of the box wires that counts what reads it."""
-        def __init__(self, wires):
-            super().__init__(wires)
-            self.reads = 0
-
-        def __getitem__(self, box):
-            self.reads += 1
-            return super().__getitem__(box)
 
     class Host:
         """A host that borrows the method, as a Rewriter does."""
@@ -937,7 +938,7 @@ def test_is_convex_stops_at_the_last_writer():
         def __init__(self, graph):
             self.boxes, self.incidence = graph.boxes, graph.incidence
             self.box_wires = Counted(graph.box_wires)
-            self.is_topologically_ordered = graph.is_topologically_ordered
+            self.ranks = graph.ranks
 
     x = symmetric.Ty('x')
     f = symmetric.Box('f', x, x).to_hypergraph()
@@ -1063,6 +1064,63 @@ def test_Rewriter_rules_are_rewritable():
             Rewriter(host).normalize((rule, rule))
 
 
+def test_Rewriter_is_convex_stops_at_the_last_writer():
+    # next#402: the ids of a rewriter are no topological order, so its walk
+    # read the whole cone below each match, half the host on a chain.
+    from discopy import symmetric
+    x = symmetric.Ty('x')
+    f, g, h = (symmetric.Box(name, x, x).to_hypergraph() for name in "fgh")
+    reads = []
+    for n in (8, 64):
+        rewriter = Rewriter(symmetric.Hypergraph.id(x).then(*n * [f, g]))
+        rewriter.normalize((f >> g, h))
+        rewriter.box_wires = Counted(rewriter.box_wires)
+        match, = rewriter.homomorphisms(h >> h, boxes={0: 2 * n})
+        assert rewriter.is_convex(match)
+        reads.append(rewriter.box_wires.reads)
+    assert reads[0] == reads[1]
+
+
+def test_Rewriter_ranks_agree_with_the_whole_cone():
+    # The fast is_convex of a Rewriter against its slow walk, and its ranks
+    # against the wiring, along random rewrites of random hosts.
+    from discopy import symmetric
+    x = symmetric.Ty('x')
+    f, g, h = (symmetric.Box(name, x, x) for name in "fgh")
+    m, d = symmetric.Box('m', x @ x, x), symmetric.Box('d', x, x @ x)
+    rules = [(left.to_hypergraph(), right.to_hypergraph()) for left, right in [
+        (f >> g, h), (d >> m, f), (m >> f, symmetric.Swap(x, x) >> m >> g),
+        (d >> g @ x, d >> x @ g), (h, d >> m), (f @ g, h @ h),
+        (g @ f, symmetric.Swap(x, x))]]
+    rng = random.Random(0)
+    for _ in range(40):
+        diagram = symmetric.Diagram.id(x @ x)
+        for _ in range(rng.randrange(12)):
+            box = rng.choice([f, g, h, m, d, symmetric.Swap(x, x)])
+            if len(box.dom) <= len(diagram.cod):
+                i = rng.randrange(len(diagram.cod) - len(box.dom) + 1)
+                diagram >>= diagram.cod[:i] @ box\
+                    @ diagram.cod[i + len(box.dom):]
+        rewriter = Rewriter(diagram.to_hypergraph())
+        for _ in range(20):
+            assert all(rewriter.ranks[j] < rewriter.ranks[k]
+                       for j, wires in enumerate(rewriter.box_wires)
+                       if wires is not None for spider in wires[1]
+                       for k, side, _ in rewriter.incidence[spider]
+                       if side == 0)
+            matches = [(left, right, match) for left, right in rules
+                       for match in rewriter.homomorphisms(
+                           left, injective=True)
+                       if rewriter.glues(left, match)]
+            assert all(rewriter.is_convex(match)
+                       == rewriter.is_convex(match, bounded=False)
+                       for _, _, match in matches)
+            convex = [step for step in matches if rewriter.is_convex(step[2])]
+            if not convex:
+                break
+            rewriter.substitute(*rng.choice(convex))
+
+
 def test_rewriting_edge_cases():
     x = Ty('x')
     f, g, h, k = (Box(name, x, x).to_hypergraph() for name in "fghk")
@@ -1119,7 +1177,7 @@ def test_decoder():
         decoder = Decoder(markov.Diagram, x, (0, ), fuse=fuse)
         decoder.place(markov.Copy(x), (0, ), (1, 2))
         assert len(decoder.close((2, 1)).inside) == (1 if fuse else 2)
-    state, drop = markov.Box('s', markov.Ty(), x), markov.Function(x @ x, [0])
+    state, drop = markov.Box('s', markov.Ty(), x), markov.Cofunction(x @ x, [0])
     decoder = Decoder(markov.Diagram, x, (0, ))
     decoder.place(state, (), (1, ))
     assert decoder.close((0, 1)) == x @ state
@@ -1162,7 +1220,7 @@ def test_Hypergraph_make_methods_insert_in_one_pass(monkeypatch):
             graph = graph @ H.spiders(*legs, x)
         scans = []
         monkeypatch.setattr(
-            H, "scan_types", lambda self: scans.append(self))
+            H, "scan_types", lambda self, spiders=None: scans.append(self))
         result = getattr(graph, method)()
         monkeypatch.undo()
         assert len(scans) == 1 and len(result.boxes) == 10
@@ -1194,7 +1252,8 @@ def test_Hypergraph_make_monogamous_inserts_in_one_pass(monkeypatch):
     for _ in range(9):
         graph = graph @ transpose
     scans = []
-    monkeypatch.setattr(H, "scan_types", lambda self: scans.append(self))
+    monkeypatch.setattr(
+        H, "scan_types", lambda self, spiders=None: scans.append(self))
     result = graph.make_monogamous()
     monkeypatch.undo()
     assert len(scans) == 1 and len(result.boxes) == 30
@@ -1320,3 +1379,40 @@ def test_Hypergraph_trace_backward_wires_loops(monkeypatch):
     monkeypatch.undo()
     assert calls == [(20, 1)]
     assert len(result.boxes) == 40 and result.is_causal
+
+
+def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
+    # next#536: every composition and tensor checked the type of every
+    # spider again, so building a hypergraph step by step was quadratic.
+    from discopy import hypergraph
+    scanned = []
+    assert_isatomic = hypergraph.assert_isatomic
+    monkeypatch.setattr(hypergraph, "assert_isatomic", lambda *args: (
+        scanned.append(args), assert_isatomic(*args))[1])
+    x = Ty('x')
+    f = Box('f', x, x).to_hypergraph()
+    counts = []
+    for n in (8, 64):
+        scanned.clear()
+        H.id(x).then(*n * [f]).tensor(*n * [f])
+        counts.append(len(scanned))
+    assert counts[1] <= 8 * counts[0]
+    with raises(AxiomError):
+        H(x, x, (), ((0, ), (), (0, )), {0: Ty('y')})
+
+
+def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
+    from discopy.closed.markov import (
+        Ty, Box, Cofunction, Copy, Curry, Diagram)
+    from discopy.markov import Layer
+    a = Ty('a')
+    b = a >> a
+    layer = Layer(Cofunction(a @ a, []), Box('f', Ty(), b))
+    term = Curry(Diagram(inside=(layer, ), dom=a @ a, cod=b), n=1, left=True)
+    for diagram in (term, term >> Copy(term.cod)):
+        graph = diagram.to_hypergraph()
+        assert type(graph).str_transparency(graph)
+        environment = Diagram.str_environment(diagram)
+        back = eval(str(graph), environment).to_hypergraph()
+        assert back.boxes != graph.boxes
+        assert back == graph and hash(back) == hash(graph)

@@ -25,11 +25,12 @@ the closed ones also has a `Nat`, built the same way. `Ty.term_factory` is the c
 the module, and a type applied to a function is a kappa of that class; a closed type applied to a
 function is a lambda abstraction.
 
-Types of two levels with the same class of wires are lists of the same wires. A type of another
-level is read as one of the level it meets, by `Ty.cast_ty`: at the boundary of a box or of a
+Types of two levels with the same class of wires are lists of the same wires. A type of a level
+below is read as one of the level it meets, by `Ty.cast`: at the boundary of a box or of a
 diagram, of a hypergraph or of a map, as the plumbing of a layer, as the image of a functor, and
 in a tensor of types, which is of the higher of the two levels. Nothing else converts: types of
-two levels are not equal.
+two levels are not equal, and two levels with neither above the other, e.g. `markov` and
+`comarkov`, do not mix. Their tensor raises, and so does a box of one given a type of the other.
 
 A term is of the level of its type, so it evaluates in the category of that level, and a box of a
 lower level is not an arrow there: a symmetric kappa binds its variables in any order, which a
@@ -60,9 +61,17 @@ level, where the term used to be built and to fail when evaluated
   `symmetric.Ty`: they got their types in a second round
   ([#683](https://github.com/rel-int/discopy-next/issues/683)), so that `pivotal.Ty('x')`,
   `ribbon.Ty('x')` and `compact.Ty('x')` are three types.
+- A box used to read a type of a level neither above nor below its own, e.g.
+  `markov.Box('f', comarkov.Ty('x'), ...)`, which the deprecated `markov.Diagram.merge` relied
+  on to return a comarkov diagram from a Markov type. toumix ruled on 2026-12-01 that this was
+  "too much of a hack": the box raises a `TypeError` and `markov.Diagram.merge` is removed. The
+  merge is `comarkov.Diagram.merge` on a `comarkov.Ty`, and a diagram that is also comarkov,
+  e.g. a `frobenius` one, keeps its own.
 
 ## Status
 
 Accepted, 2026-11-21, extended to `ribbon` and `compact` on 2026-11-23 and to the modules of
 `feedback`, `linear` and `dataflow` on 2026-12-01, carried out by
-[#679](https://github.com/rel-int/discopy-next/pull/679).
+[#679](https://github.com/rel-int/discopy-next/pull/679). Two levels with neither above the other
+stopped mixing at the boundary of a box in
+[#834](https://github.com/rel-int/discopy-next/pull/834).

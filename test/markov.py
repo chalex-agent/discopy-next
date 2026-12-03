@@ -36,11 +36,9 @@ def test_Copy_dagger():
 
 
 def test_deprecated_merge():
-    x = Ty('x')
     with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
         assert markov.Merge is comarkov.Merge
-    with warns(DeprecationWarning, match="use discopy.comarkov.Diagram.merge"):
-        assert Diagram.merge(x) == comarkov.Merge(x)
+    assert not hasattr(Diagram, "merge")
     with raises(AttributeError):
         markov.Codiagonal
     with warnings.catch_warnings():
@@ -122,9 +120,10 @@ def test_copy_serialisation():
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(x) >> Discard(x) @ x)) == Copy(x) >> Discard(x) @ x
     assert repr(Copy(x, 3)) == "markov.Copy(markov.Ty(monoidal.Wire('x')), 3)"
-    tree = dumps(comarkov.Merge(x, 3)).replace("comarkov.Merge", "markov.Merge")
+    merge = comarkov.Merge(comarkov.Ty('x'), 3)
+    tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
-        assert loads(tree) == comarkov.Merge(x, 3)
+        assert loads(tree) == merge
 
 
 def test_copy_factory():
@@ -153,17 +152,17 @@ def test_Copy_takes_index():
     from discopy.abc import Nat
     x = Ty('x')
     assert Copy(x, int64(3)) == Copy(x, Nat(3)) == Copy(x, 3)
-    assert Function(x, int64([0, 0, 0])) == Copy(x, 3)
+    assert Cofunction(x, int64([0, 0, 0])) == Copy(x, 3)
     zero = type("Zero", (), {"__index__": lambda _: 0})()
-    for box in (Copy(x, zero), Function(x, int64([]))):
+    for box in (Copy(x, zero), Cofunction(x, int64([]))):
         assert isinstance(box, Discard) and box == Discard(x)
 
 
-def test_Function_takes_index():
+def test_Cofunction_takes_index():
     from numpy import int64
     x, y, z = Ty('x'), Ty('y'), Ty('z')
-    assert Function(x @ y, int64([1, 0, 0])) == Function(x @ y, [1, 0, 0])
-    assert Function(x, int64([0])) == Function(x, [0])
+    assert Cofunction(x @ y, int64([1, 0, 0])) == Cofunction(x @ y, [1, 0, 0])
+    assert Cofunction(x, int64([0])) == Cofunction(x, [0])
     assert Permutation(x @ y @ z, int64([2, 0, 1]))\
         == Permutation(x @ y @ z, [2, 0, 1])
 
@@ -205,7 +204,7 @@ def test_from_callable():
         return f(a, b)
 
     assert diagram == Diagram((
-        Layer(Function(x @ x, [0, 1, 0, 1])),
+        Layer(Cofunction(x @ x, [0, 1, 0, 1])),
         Layer(x, f, x), Layer(x, Discard(y), x), Layer(f)), x @ x, y)
 
 
@@ -247,56 +246,57 @@ def test_delayed_Copy_pickle():
         assert loads(dumps(box)) == box
 
 
-def test_Function():
+def test_Cofunction():
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     assert f.cod == y @ x @ x and f.size == 1 and isinstance(f, Box)
-    assert Function(x, [0, 0, 0]) == Copy(x, 3)
-    assert isinstance(Swap(x, y), Function) and isinstance(Copy(x), Function)
+    assert Cofunction(x, [0, 0, 0]) == Copy(x, 3)
+    assert isinstance(Swap(x, y), Cofunction)
+    assert isinstance(Copy(x), Cofunction)
     assert Diagram.copy(x @ y, 0) == Discard(x) @ Discard(y)
     assert Equation(f, Swap(x, y) >> y @ Copy(x))
     with raises(ValueError):
-        Function(x @ y, [2])
+        Cofunction(x @ y, [2])
     with raises(ValueError):
-        Function(x, [1])
+        Cofunction(x, [1])
     for box in (f, Copy(x), Swap(x, y)):
         assert eval(repr(box)) == box
 
 
-def test_Function_serialisation():
+def test_Cofunction_serialisation():
     from pickle import dumps as pickle_dumps, loads as pickle_loads
     from discopy.utils import dumps, loads
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     assert loads(dumps(f)) == f == pickle_loads(pickle_dumps(f))
     assert loads(dumps(f >> y @ Discard(x) @ x)) == f >> y @ Discard(x) @ x
 
 
-def test_Function_Functor():
+def test_Cofunction_Functor():
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     F = Functor({x: int, y: str}, {}, cod=python.Function)
     assert F(f)(1, "a") == ("a", 1, 1)
     assert (f >> Box('g', y @ x @ x, x)).to_hypergraph().to_diagram()\
         == f >> Box('g', y @ x @ x, x)
 
 
-def test_Functor_sends_a_Function_to_one_Function():
+def test_Functor_sends_a_Cofunction_to_one_Cofunction():
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     assert Functor.id(Diagram)(f) == f
     G = Functor({x: x @ y, y: x}, {})
-    assert G(f) == Function(x @ y @ x, [2, 0, 1, 0, 1])
+    assert G(f) == Cofunction(x @ y @ x, [2, 0, 1, 0, 1])
 
 
 def test_Layer():
     x, y = Ty('x'), Ty('y')
     g = Box('g', x, y)
     assert Layer(Copy(x), Copy(y)).boxes_or_types == (
-        Function(x @ y, [0, 0, 1, 1]), )
+        Cofunction(x @ y, [0, 0, 1, 1]), )
     assert Layer(x, g, Copy(x)).is_plumbing
     diagram = Copy(x) @ y >> x @ Swap(x, y) >> Discard(x) @ y @ x
-    assert diagram.foliation() == Function(x @ y, [1, 0])\
+    assert diagram.foliation() == Cofunction(x @ y, [1, 0])\
         == Swap(x, y) == diagram.foliation().inside[0].boxes_or_types[0]
     assert (Copy(x) >> Discard(x) @ x).foliation() == Id(x)
 
@@ -428,12 +428,8 @@ def test_term_copies_a_variable_used_twice():
     f, g = Box('f', x, y), Box('g', y @ y, x)
     diagram = Diagram.copy(x) >> f @ f >> g
     term = diagram.to_term()
-    assert str(term) == (
-        "x(lambda x0: let(f(x0), lambda x1: "
-        "let(f(x0), lambda x2: g(x1, x2))))")
-    assert Equation(term.eval(), diagram)
-    assert str(term.normal_form()) == "x(lambda x0: g(f(x0), f(x0)))"
-    assert Equation(term.normal_form().eval(), diagram)
+    assert str(term) == "x(lambda x0: g(f(x0), f(x0)))"
+    assert term.normal_form() == term and Equation(term.eval(), diagram)
     a = Variable('a', x)
     twice = Constant(Box('m', x @ x, y))(a, a)
     assert twice.freevars == [a] and twice.count(a) == 2
@@ -495,7 +491,7 @@ def test_term_substitute_under_a_kappa_of_no_variable():
     e, k = Constant(Box('e', x, Ty())), Constant(Box('k', x @ x, y))
     a, b = Variable('a', x), Variable('b', x)
     term = (x @ x)(lambda a, b: let(e(a), lambda: k(b, a), offset=0))
-    assert term.freevars == [] and term.eval() == Function(
+    assert term.freevars == [] and term.eval() == Cofunction(
         x @ x, [0, 1, 0]) >> e.box @ x @ x >> k.box
     assert TermBase.reading(term) and TermBase.normal_form_soundness(term)
     assert term.eval().to_term().alpha_eq(term)
@@ -538,7 +534,7 @@ def test_term_laws():
     for shape in shapes:
         term = TermBase.generate(y, shape, [x, y], "ab")
         assert all(law(term) for law in laws)
-        wired += any(isinstance(box, Function) for box in term.eval().boxes)
+        wired += any(isinstance(box, Cofunction) for box in term.eval().boxes)
         renamed = TermBase.generate(y, shape, [x, y], "c")
         assert term.alpha_eq(renamed)
         assert Equation(term.eval(), renamed.eval())
