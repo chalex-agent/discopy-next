@@ -749,9 +749,9 @@ def test_from_biclosed():
     assert Ty.from_biclosed(x @ (x >> y)) == X @ (X >> Y)
 
     g, a, h = (y << x)("g"), x("a"), (x >> y)("h")
-    assert g(a).to_closed() == TermBase.from_biclosed(g(a))\
+    assert TermBase.from_biclosed(g(a))\
         == Constant("g", X >> Y)(Constant("a", X))
-    assert a(h, left=True).to_closed()\
+    assert TermBase.from_biclosed(a(h, left=True))\
         == Constant("h", X >> Y)(Constant("a", X))
     assert TermBase.from_biclosed(x(lambda v: g(v)))\
         == X(lambda v: Constant("g", X >> Y)(v))
@@ -761,8 +761,9 @@ def test_from_biclosed_keeps_the_data_of_constants():
     x, y, X, Y = closed.monoidal.Ty("x"), closed.monoidal.Ty("y"), Ty("x"), Ty("y")
     g1, g2 = (closed.monoidal.Constant("g", y << x, data=d) for d in (1, 2))
     a = x("a")
-    assert g1(a).to_closed() != g2(a).to_closed()
-    assert g1(a).to_closed() == Constant("g", X >> Y, data=1)(X("a"))
+    closed_term = TermBase.from_biclosed
+    assert closed_term(g1(a)) != closed_term(g2(a))
+    assert closed_term(g1(a)) == Constant("g", X >> Y, data=1)(X("a"))
 
 
 def test_Substitution():
@@ -843,7 +844,7 @@ def test_compose():
     for left, right in [(u, t), (X("a"), t)]:
         with raises(AxiomError):
             left.compose(right)
-    with raises(TypeError):
+    with raises(AxiomError):
         t >> u
     with raises(AxiomError):
         t.compose(u, t)
@@ -869,7 +870,6 @@ def test_ev_at_the_unit():
 def test_Eval_defaults_left():
     X, Y = Ty('X'), Ty('Y')
     assert Eval(X >> Y) == Diagram.ev(Y, X) == Eval(X >> Y, left=True)
-    assert Coeval(X >> Y) == Eval(X >> Y).dagger()
     assert Eval(X >> Y).dom == (X >> Y) @ X
 
 

@@ -8,7 +8,7 @@ the worklist say of the nodes that are not stale, a node being stale while
 its key waits to be entered again.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 theorem pointwise_iff {r : Nat → Nat → Prop} {xs ys : List Nat} :
     Pointwise r xs ys ↔ xs.length = ys.length
@@ -206,4 +206,4 @@ theorem Hashed.cons {ρ : Nat → Nat} {stale : Nat → Prop} {b : Builder}
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

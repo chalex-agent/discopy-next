@@ -13,9 +13,11 @@ wires of a feedback diagram carry a time step, and a :class:`Trace` is a
 This package is the monoidal level, :mod:`~discopy.feedback.cat` the free
 category with a delay and no tensor, and its other submodules the levels of
 the hierarchy with feedback, each subclassing the ordinary module of the same
-name: :mod:`~discopy.feedback.balanced`, :mod:`~discopy.feedback.symmetric`
-for the usual notion of trace, :mod:`~discopy.feedback.markov` for the syntax
-of streams, :mod:`~discopy.feedback.comarkov` and the package
+name: :mod:`~discopy.feedback.spacial`, :mod:`~discopy.feedback.balanced`,
+:mod:`~discopy.feedback.symmetric` for the usual notion of trace,
+:mod:`~discopy.feedback.markov` for the syntax of streams,
+:mod:`~discopy.feedback.comarkov`, :mod:`~discopy.feedback.biproduct` for
+the traced biproduct categories and the package
 :mod:`~discopy.feedback.closed`. The ordinary modules are not feedback
 categories, except :mod:`~discopy.pivotal` and the levels below it, whose
 wires still carry a time step. Note that these diagrams are planar, so that
@@ -27,10 +29,12 @@ the interpretation of streams, the main example of a feedback category.
     :toctree: ../_api
 
     cat
+    spacial
     balanced
     symmetric
     markov
     comarkov
+    biproduct
     closed
 
 Summary
@@ -307,6 +311,7 @@ class Wire(monoidal.Wire):
     >>> assert x.delay().time_step == 1 and x.delay().reset() == x
     >>> assert eval(repr(x.delay(2))) == x.delay(2)
     """
+    serialised_attrs = ("name", "dom", "cod", "is_dagger", "*", "time_step")
     time_step = 0
 
     def __init__(self, name: str, *args, time_step: int = 0, **params):
@@ -497,7 +502,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
     def feedback(self, n=None, left=False, *, dom=None, cod=None, mem=None):
         """
         Feed a memory ``mem`` back, one wire at a time, the last first or the
-        first when ``left``: through :attr:`trace_factory` when the wire fed
+        first when ``left``, each into the box the one before it gave, in one
+        pass: through :attr:`trace_factory` when the wire fed
         back is the memory itself and :attr:`feedback_factory` when it is its
         delay. The keyword form ``dom``, ``cod``, ``mem`` is primary, the
         positional ``n`` its fallback, see
@@ -515,14 +521,14 @@ class Diagram(monoidal.Diagram, TracedCategory):
         fed = self.dom[:size] if left else self.dom[len(self.dom) - size:]
         if size == 0:
             return self
-        if size > 1 and left:
-            return self.feedback(
-                dom=fed[1:] @ dom, cod=mem[1:] @ cod, mem=mem[:1], left=True
-            ).feedback(dom=dom, cod=cod, mem=mem[1:], left=True)
         if size > 1:
-            return self.feedback(
-                dom=dom @ fed[:-1], cod=cod @ mem[:-1], mem=mem[-1:]
-            ).feedback(dom=dom, cod=cod, mem=mem[:-1])
+            result = self
+            for i in range(size) if left else reversed(range(size)):
+                result = result.feedback(
+                    dom=fed[i + 1:] @ dom if left else dom @ fed[:i],
+                    cod=mem[i + 1:] @ cod if left else cod @ mem[:i],
+                    mem=mem[i:i + 1], left=left)
+            return result
         if fed == mem or not isinstance(mem, Ty):
             if (self.dom, self.cod) != ((fed @ dom, mem @ cod) if left
                                         else (dom @ fed, cod @ mem)):
@@ -1297,8 +1303,13 @@ class Functor(monoidal.Functor):
                         arg.boxes[0].dom, arg.boxes[0].cod)\
                     and arg.boxes[0].left == other.left:
                 arg = arg.boxes[0].arg
-            n = len(self(arg.dom)) - len(self(other.dom))
-            return self.cod.trace(self(arg), n, left=other.left)
+            n = len(arg.dom) - len(other.dom)
+            mem = arg.dom[:n] if other.left else arg.dom[len(other.dom):]
+            if not hasattr(self.cod, "trace"):
+                raise AxiomError(
+                    messages.NO_TRACE.format(factory_name(self.cod)))
+            return self.cod.trace(
+                self(arg), left=other.left, mem=self(mem))
         if isinstance(other, (Wire, Box)) and other.time_step:
             cod, mapping, key = (
                 self.cod.ob, self.ob_map.mapping, self.dom.ob(other))\
@@ -2043,4 +2054,4 @@ Bubble = Box.from_args
 # The levels with feedback subclass this one, so they are imported last.
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
-    cat, balanced, symmetric, markov, comarkov, closed)
+    cat, spacial, balanced, symmetric, markov, comarkov, biproduct, closed)

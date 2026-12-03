@@ -121,7 +121,7 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
-from functools import cached_property, total_ordering, reduce
+from functools import cached_property, reduce
 from inspect import signature
 from itertools import count
 from typing import (
@@ -160,7 +160,6 @@ if TYPE_CHECKING:
 dumps, loads = utils.dumps, utils.loads
 
 
-@total_ordering
 class Ob(Serialisable["Ob"]):
     """
     An object with a string as :code:`name`.
@@ -174,6 +173,7 @@ class Ob(Serialisable["Ob"]):
     >>> assert X == X_ and X != Y
     """
     equation_factory: ClassVar[type["Equation"]]
+    serialised_attrs = ("name", )
 
     def __setstate__(self, state):
         if "name" not in state and "_name" in state:
@@ -223,9 +223,6 @@ class Ob(Serialisable["Ob"]):
 
     def __hash__(self):
         return hash(repr(self))
-
-    def __lt__(self, other):
-        return self.name < other.name
 
     @classmethod
     def strategy(cls):
@@ -318,7 +315,7 @@ class FreeCategory(Category):
         return self.ar(inside=inside, dom=dom, cod=cod, _scan=False)
 
     @classmethod
-    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None, **params):
         """
         Derive the terms of a free category from its rules: a generator, or the
         conclusion of one of its :attr:`rules` chosen at random, its morphism
@@ -341,6 +338,8 @@ class FreeCategory(Category):
                 :class:`~discopy.abc.MonoidalCategory` for the terms of the
                 underlying monoidal category, the category itself if
                 ``None``.
+            params : Forwarded to :meth:`generator_strategy` and
+                :meth:`Rule.strategy <discopy.testable.Rule.strategy>`.
 
         Example
         -------
@@ -361,15 +360,16 @@ class FreeCategory(Category):
         def terms(draw):
             rule = draw(st.sampled_from([None, *rules]))
             if rule is None:
-                return draw(cls.generator_strategy(dom=dom, cod=cod))
+                return draw(cls.generator_strategy(
+                    dom=dom, cod=cod, **params))
             term = rule(**draw(rule.strategy(
-                dom, cod, fuel=fuel - 1, within=within)))
+                dom, cod, fuel=fuel - 1, within=within, **params)))
             if dom is not None and term.dom != dom:
                 term = draw(cls.generator_strategy(
-                    dom=dom, cod=term.dom)) >> term
+                    dom=dom, cod=term.dom, **params)) >> term
             if cod is not None and term.cod != cod:
                 term = term >> draw(cls.generator_strategy(
-                    dom=term.cod, cod=cod))
+                    dom=term.cod, cod=cod, **params))
             return term
 
         return terms()
@@ -479,9 +479,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls.search(**params)
 
     @classmethod
-    def generator_strategy(cls, *, dom=None, cod=None):
+    def generator_strategy(cls, *, dom=None, cod=None, **params):
         """ Generate the boxes of the category, see :meth:`Box.strategy`. """
-        return cls.box_factory.strategy(dom=dom, cod=cod)
+        return cls.box_factory.strategy(dom=dom, cod=cod, **params)
 
     def __setstate__(self, state):
         if "_dom" in state:  # Backward compatibility
@@ -773,7 +773,6 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls(inside, dom, cod, _scan=False)
 
 
-@total_ordering
 class Box(Arrow):
     """
     A box is an arrow with a :code:`name` and the tuple of just itself inside.
@@ -1076,9 +1075,6 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         args = tuple(f.setoid() for f in self.args)
         return (factory_key(type(self)), self.name, self.dom, self.cod,
                 self.is_dagger, self.method, args, self.data)
-
-    def __lt__(self, other):
-        return self.name < other.name
 
     def to_tree(self) -> dict:
         tree = {
@@ -1479,6 +1475,8 @@ which JSON cannot hold.
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
     def __call__(self, other):
+        if isinstance(other, AlphaEquivalence):
+            return other.eval(self)
         if isinstance(other, Ob):
             origin, result = get_origin(self.cod.ob), self.ob_map[other]
             if isinstance(result, origin):
@@ -1506,6 +1504,8 @@ which JSON cannot hold.
             return self(other.dagger()).dagger()
         if isinstance(other, Box):
             result = self.ar_map[other]
+            if isinstance(result, AlphaEquivalence):
+                return (result if other.dom else result.nested()).eval()
             # This allows some nice syntactic sugar for the ar mapping.
             return result if isinstance(result, self.cod)\
                 else self.cod(result, self(other.dom), self(other.cod))
@@ -2193,6 +2193,22 @@ only from feedback up.
     def draw(self, **params):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
+
+    def nested(self) -> Self:
+        """
+        The term as it is inside another one: itself below ``closed``, see
+        :meth:`~discopy.closed.monoidal.TermBase.nested`. A functor that
+        sends a box to a term evaluates the term as it is there when the box
+        has no input, and as it is otherwise.
+
+        >>> X = Ob("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> term = X(lambda a: Constant(g)(Constant(g)(a)))
+        >>> assert term.nested() is term
+        >>> F, G = Functor({X: X}, {f: term}), Functor({X: X}, {g: f})
+        >>> assert F(f) == g >> g and (F >> G)(f) == f >> f
+        """
+        return self
 
     def __call__(self, *arguments: TermBase) -> TermBase:
         """ The term applied to each of the arguments in turn. """

@@ -15,7 +15,7 @@ Summary
     Ty
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -112,8 +112,10 @@ functions gives the random walk:
 from __future__ import annotations
 
 from discopy.utils import BinaryBoxConstructor
-from discopy import feedback, stream
-from discopy.abc import DaggerDataflowCategory, SymmetricCategory
+from discopy import feedback, messages, stream
+from discopy.abc import (
+    DaggerDataflowCategory, DataflowCategory, SymmetricCategory,
+    SymmetricFeedbackCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
@@ -142,9 +144,14 @@ class Ty(markov.Ty, symmetric.Ty):
 class Diagram(markov.Diagram, symmetric.Diagram):
     """
     A Markov dataflow diagram is a Markov feedback diagram and a symmetric
-    dataflow diagram, whose stream is one of Markov diagrams. A copy has no
-    dagger, so the head and the tail commute with the dagger on the
-    diagrams of the symmetric rules.
+    dataflow diagram, whose stream is one of Markov diagrams. Its first step
+    can discard the memory it writes, so the laws of
+    :class:`~discopy.abc.DataflowCategory` hold of its streams on delayed
+    feedbacks too, rather than on the diagrams of the symmetric rules only.
+    An undelayed trace has no stream, see :meth:`symmetric.Diagram.to_stream
+    <discopy.dataflow.symmetric.Diagram.to_stream>`. A copy has no dagger, so
+    the head and the tail commute with the dagger on the diagrams of the
+    symmetric rules.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.
@@ -153,6 +160,20 @@ class Diagram(markov.Diagram, symmetric.Diagram):
     """
     ob = Ty
     stream_factory = stream.Stream[MarkovDiagram]
+    (head_monoidality, tail_monoidality, head_idempotence, tail_of_head,
+     head_of_delay, tail_of_delay, followed_by_naturality) = (
+            law.modulo(symmetric.up_to_streams).weaken(
+                within=SymmetricFeedbackCategory)
+            for law in (
+                DataflowCategory.head_monoidality,
+                DataflowCategory.tail_monoidality,
+                DataflowCategory.head_idempotence,
+                DataflowCategory.tail_of_head,
+                DataflowCategory.head_of_delay,
+                DataflowCategory.tail_of_delay,
+                DataflowCategory.followed_by_naturality))
+    followed_by_naturality = followed_by_naturality.failing(
+        messages.FOLLOWED_BY_OF_A_DELAY)
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (
             DaggerDataflowCategory.head_dagger,
@@ -174,15 +195,20 @@ class Box(markov.Box, symmetric.Box, Diagram):
     """
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov dataflow diagram. """
+class Cofunction(markov.Cofunction, Box):
+    """
+    A cofunction in a Markov dataflow diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
 class Permutation(markov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a Markov dataflow diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
 class Swap(Permutation, markov.Swap, symmetric.Swap,
@@ -190,7 +216,7 @@ class Swap(Permutation, markov.Swap, symmetric.Swap,
     """ A swap in a Markov dataflow diagram. """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """ A copy in a Markov dataflow diagram. """
 
 
@@ -232,7 +258,7 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.discard_factory = Discard

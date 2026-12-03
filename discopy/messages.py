@@ -64,12 +64,34 @@ MATRIX_ORDER_ERROR = "Matrices over {} have no pointwise order."
 BOX_IS_MIXED = "Pure boxes can have only digits or only qudits as dom and cod."
 LAYERS_MUST_HAVE_A_BOX = "Layers must have at least one box."
 NOT_MERGEABLE = "Layers {} and {} cannot be merged."
+LAYERS_DO_NOT_MONOID = (
+    "A layer tensors as a monoid but does not compose: compose diagrams.")
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
+LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
+                         "not the string {!r}: write {{{!r}}}."
+SYMMETRIC_INTERCHANGE = (
+    "From symmetric categories on, bifunctoriality and the naturality of "
+    "the swap hold only for boxes with disjoint locations, so the "
+    "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
+NOT_ONE_MOVE = "{} and {} are not one move apart."
+NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
+IN_A_HOLE = "Layer {} of {} is in a hole."
+NOT_ONE_STEP = "{} does not have one step."
+NO_TREE = "{} has no tree yet."
+NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
 NOT_A_SWAP = "Expected the swap [1, 0], got {}."
+NOT_A_MATCHING = "Expected a perfect matching of {} + {} points, got {}."
+NOT_PLUMBING = "Expected crossings, cups, caps and twists, got {}."
+NOT_PLANAR = "Expected a matching with no crossing, got {}."
+NOT_A_CROSSING = "Expected a crossing of {} wires, got {}."
 WRONG_FUNCTION = "Expected a function of length {}, got {}."
 NOT_A_FUNCTION = "Expected a function to range({}), got {}."
 ZERO_DISTANCE_CONTROLLED = "Zero-distance controlled gates are ill-defined."
@@ -85,6 +107,11 @@ DRAWING_DAGGER_LAYOUT = (
     "aligns wires from the top down and a tensor puts its left boxes first, "
     "so the reflection of a composite or a tensor can be laid out with "
     "other positions or box indices.")
+DRAWING_PLUMBING = (
+    "A drawing is compared on the nose: a permutation is drawn as one box, "
+    "so a composite of two is not the one they compose to, nor a swap then "
+    "its inverse the identity, and a box slid through a swap is drawn "
+    "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
@@ -165,6 +192,13 @@ RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
+FOLLOWED_BY_OF_A_DELAY = (
+    "The first step of the head and the tail of a delayed box followed by "
+    "each other takes an input it discards, see "
+    "rel-int/discopy-next#909.")
+NO_TRACE = (
+    "{} has no trace, only a delayed feedback: an undelayed trace has no "
+    "image there, e.g. no stream, see rel-int/discopy-next#843.")
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")
@@ -181,9 +215,6 @@ COMPACT_EXPONENTIALS = (
     "A compact category has left and right exponentials y @ x.l and x.r @ y, "
     "isomorphic and not equal, which the law takes to be one.")
 
-MAP_HAS_NO_ADJOINTS = (
-    "A map is compact whatever category hosts it, but a host that is not "
-    "rigid has no adjoints or curries for the laws to quantify over.")
 MAP_HAS_NO_SPIDERS = (
     "A map has no spiders: it keeps a copy or a merge as a box where a "
     "hypergraph merges its wires.")
@@ -199,6 +230,9 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NAT_HAS_NO_ADJOINTS = (
     "The objects of a cospan of finite sets are numbers, with no adjoints "
     "for the laws and rules of rigid and closed categories to quantify over.")
+FREE_SPHERICAL = (
+    "A free trace is a bubble: the free diagrams keep the left and the right "
+    "trace of an endomorphism apart.")
 FREE_SCALAR = "A free scalar is a box: it slides on the map of a diagram, "\
     "not on the nose."
 NOT_LEFT_MONOGAMOUS = "{} is not left-monogamous."
@@ -218,6 +252,10 @@ MISSING_BOXES_AND_OFFSETS = (
 OVERLAPPING_BOXES = (
     "{} at offset {} overlaps the box on its left, which ends at {}.")
 CURRY_HAS_NO_DAGGER = "A curry has no dagger."
+EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
+COMBINATOR_HAS_NO_DAGGER = (
+    "A crossed composition has no dagger: no combinator goes back from its "
+    "codomain to its domain (next#720).")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 STRUCTURAL_HAS_NO_DAGGER = (
@@ -231,9 +269,6 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-CIRCUIT_WAIT = (
-    "The wait on a circuit type is a frobenius.Feedback, not a circuit "
-    "(next#801).")
 CIRCUIT_SPIDER = (
     "The spiders of a circuit are gates, so their laws hold only once it is "
     "evaluated (next#807), and a phased spider raises (next#802).")
@@ -246,22 +281,31 @@ OPTYX_FEEDBACK = (
 OPTYX_DELAY = (
     "The delay of an optyx box with a constructor of its own raises "
     "(next#804).")
-CHANNEL_TREE = (
-    "A channel writes no Kraus map in its tree, and the strings of its gates "
-    "drop their legs (next#809).")
+CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
+CHANNEL_STRING = (
+    "No namespace binds the gates of every module of channels, and some "
+    "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
 CHANNEL_DAGGER = (
     "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810), and a box with no array has none (next#811).")
-OPTYX_DAGGER = "An optyx box with no array has no dagger (next#811)."
+    "channel (next#810).")
+OPTYX_ROTATE = (
+    "Rotating an optyx box rebuilds it with an is_dagger argument its "
+    "constructor does not take (next#410).")
 OPTYX_STRING = (
-    "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
-    "read back (next#812).")
+    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
+    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+OPTYX_HYPERGRAPH_STRING = (
+    "The string of an optyx hypergraph is that of its diagram, which reads "
+    "back as a diagram, not as the hypergraph (next#812).")
 OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
 CQ_CHANNEL = (
-    "A quantum channel has no copy or merge on a CQ type (next#814, "
-    "next#831).")
+    "The copy of a quantum channel is the double of a spider, whose counit "
+    "is not the discard of a channel, the trace (next#831).")
+CQ_TRACE = (
+    "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
+    "a CQ has no length to count n objects of.")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")
@@ -328,6 +372,7 @@ PLANAR_NOT_PIVOTAL = (
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
+NO_INTERPOLATION = "These drawings are not of diagrams one move apart."
 STRETCH_LENGTHS = (
     "Give a scale for each gap between columns and between rows, and for "
     "the width and the height of each box.")
@@ -367,3 +412,17 @@ NO_TUPLE = (
 NOT_FED_FORWARD = (
     "Expected the last inputs of the binder of {} to be the state {} delayed,"
     " and its body to output the state last.")
+MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
+NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
+ILL_TYPED_PATH = "There is no path from {} to {}."
+SCALAR_SPIDER = (
+    "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
+    "which a biproduct category identifies with the identity of the unit.")
+OPAQUE_TRACE = (
+    "A trace is a box of the paths normal form of a biproduct diagram: "
+    "deciding its laws needs the rational series of the paths around its "
+    "loop.")
+OUT_OF_RANGE = "Expected indices below {}, got {} instead."
+KRONECKER_NO_BIPRODUCT = (
+    "The Kronecker product is no biproduct: copy, discard, merge and noise "
+    "are spiders, natural only on the basis vectors.")

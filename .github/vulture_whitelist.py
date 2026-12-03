@@ -18,6 +18,7 @@ dagger_monoidality_monoidal  # unused variable (discopy/closed/markov.py:326, di
 dagger_contravariance_monoidal  # unused variable (discopy/closed/monoidal.py:474, discopy/pivotal.py:303)
 _.is_progressive  # unused property (discopy/cmap.py:2322)
 _.dagger_involution_rigid  # unused attribute (discopy/compact.py:258)
+_.unary_head  # the checkpoint's parameter, which load_state_dict reads (discopy/lambek/spindle.py:204)
 _.dagger_contravariance_rigid  # unused attribute (discopy/compact.py:260)
 _.dagger_monoidality_symmetric  # unused attribute (discopy/compact.py:262)
 IGNORE_WARNINGS  # unused variable (discopy/config.py:38)
@@ -141,7 +142,7 @@ pytest_addoption  # unused function (proptest/conftest.py:137, test/plugin.py:44
 pytest_terminal_summary  # unused function (proptest/conftest.py:178)
 l0  # unused variable (test/drawing/nicer.py:24)
 n_classes  # unused variable (test/fixtures/egglog_reference.py:267)
-_.pre_tokenizer  # unused attribute (test/lambek/categorial/bobcat.py:108)
+_.pre_tokenizer  # unused attribute (test/lambek/bobcat.py:108)
 lattices  # unused variable (test/neural/lattice.py:128)
 complicated_xor  # unused function (test/optyx/test_feed_forward.py:58)
 double_precision  # unused function (test/optyx/test_sampling.py:22)
@@ -149,6 +150,7 @@ kron_truncation_Z  # unused function (test/optyx/test_zw_truncated_arrays.py:145
 pytest_ignore_collect  # unused function (test/plugin.py:57)
 pytest_collect_file  # unused function (test/plugin.py:79)
 pytest_collection_modifyitems  # unused function (test/plugin.py:94)
+pytest_sessionfinish  # unused function (test/plugin.py:105)
 
 # Live: Backend.draw_boxes calls each by name from its table of
 # (draw_as_* attribute, method) pairs, getattr(self, method).

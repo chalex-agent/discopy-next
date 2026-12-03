@@ -120,18 +120,16 @@ from typing import ClassVar, Self
 
 from discopy import cat, monoidal, balanced, hypergraph, cmap, messages
 from discopy.abc import (
-    BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory,
-    DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
+    BalancedCategory, DaggerMonoidalCategory, SpacialCategory,
     SymmetricCategory)
 from discopy.testable import (
-    FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
+    FUEL, Equation as AbstractEquation, axiom)
 from discopy.cat import factory
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
+    BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
     classproperty, factory_key, factory_name, from_tree)
 
 
@@ -198,55 +196,6 @@ class Layer(monoidal.Layer):
 
     >>> assert Layer(x, f, perm).boxes_and_offsets == [(f, 1), (perm, 2)]
     """
-    @classmethod
-    def normalise(cls, inside):
-        """
-        Normalise identity plumbing to its underlying type, so a layer whose
-        only component is an identity permutation raises the same
-        :class:`ValueError` as a layer without a box. A box being unpickled
-        has no data yet, hence is not an identity.
-        """
-        return super().normalise(
-            value.dom if cls.is_plumbing_box(value)
-            and getattr(value, 'is_identity', False) else value
-            for value in inside)
-
-    @property
-    def is_plumbing(self) -> bool:
-        """
-        Whether the layer plumbs its wires non-trivially, i.e. one of its
-        plumbing components is a :class:`Permutation` rather than a type.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Layer(Permutation(x @ y, [1, 0])).is_plumbing
-        >>> assert not Layer(x, Box('f', x, y), y).is_plumbing
-        """
-        return any(map(self.is_plumbing_box, self))
-
-    def merge(self, other: Layer) -> Layer:
-        """
-        Merge two layers of pure plumbing by fusing their boxes, see
-        :meth:`Permutation.fuse`, otherwise fall back to
-        :meth:`~discopy.monoidal.Layer.merge`.
-
-        Parameters:
-            other : The other layer with which to merge.
-
-        Example
-        -------
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> layer0 = Layer(Permutation(x @ y @ z, [1, 0, 2]))
-        >>> layer1 = Layer(Permutation(y @ x @ z, [0, 2, 1]))
-        >>> assert layer0.merge(layer1) == Layer(
-        ...     Permutation(x @ y @ z, [1, 2, 0]))
-        """
-        if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
-                and self.is_plumbing and other.is_plumbing:
-            result = self.boxes_or_types[0].fuse(other.boxes_or_types[0])
-            if not result.inside:
-                raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
-            return type(self)(result)
-        return super().merge(other)  # ty: ignore[invalid-return-type]
 
 
 @factory
@@ -321,6 +270,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     ob = Ty
     # A hypergraph is faithful from symmetric categories on.
     bifunctoriality = SymmetricCategory.bifunctoriality
+    disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
+        messages.SYMMETRIC_INTERCHANGE)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
@@ -336,6 +287,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     permutation_factory: ClassVar[type["Permutation"]]
     sum_factory: ClassVar[type["Sum"]]
     braid_factory = classproperty(lambda cls: cls.swap_factory)
+    plumbing_factory = None
     layer_factory = Layer
     twist_factory = classmethod(lambda cls, dom: cls.id(dom))
 
@@ -355,7 +307,10 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         return Equation(*terms)
 
     @classmethod
-    def strategy(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def strategy(  # pylint: disable=arguments-differ,too-many-arguments
+            # terminal strategy: declares its own keyword-only bounds
+            cls, *, dom=None, cod=None, fuel=FUEL, within=None,
+            locations=False):
         """
         Draw a diagram by one of two ways: :meth:`search`, the derivation from
         the rules of the category, or :meth:`quotient_strategy`, the downgrade
@@ -366,7 +321,9 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         the rules of a weaker structure is not mixed with the sample, which
         has all the structure of the category.
 
-        Parameters are those of :meth:`search`.
+        Parameters are those of :meth:`search`, but ``locations``, which
+        raises :class:`NotImplementedError` when true, see
+        :meth:`~discopy.monoidal.Box.strategy`.
 
         >>> from hypothesis import find
         >>> x = Ty('x')
@@ -376,6 +333,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         """
         from hypothesis import strategies as st
 
+        if locations:
+            raise NotImplementedError(messages.SYMMETRIC_INTERCHANGE)
         derivations = cls.search(dom=dom, cod=cod, fuel=fuel, within=within)
         if within is not None:
             return derivations
@@ -394,11 +353,6 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         return cmap.CMap[cls].strategy(  # ty: ignore[invalid-type-form]
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
-
-    @property
-    def is_plumbing(self) -> bool:
-        """ Whether one of the layers plumbs its wires non-trivially. """
-        return any(layer.is_plumbing for layer in self.inside)
 
     @classmethod
     def swap(cls, left: monoidal.Ty, right: monoidal.Ty) -> Diagram:
@@ -420,14 +374,22 @@ class Diagram(balanced.Diagram, SymmetricCategory):
             cls, xs: Sequence[int],
             doms: Sequence[monoidal.Ty] | Nat | None = None) -> Diagram:
         """
-        The diagram that encodes a given permutation as a composition of
-        swaps.
+        The permutation of the blocks of wires ``doms`` by ``xs``, widened
+        into one native :class:`Permutation` box on their wires when the
+        category has a matching factory, a composition of swaps otherwise.
 
         Parameters:
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
                    default is :code:`Nat(len(xs))`.
+
+        Examples
+        --------
+        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> assert Diagram.permutation([1, 0], [x @ y, z])\\
+        ...     == Permutation(x @ y @ z, [2, 0, 1])
+        >>> assert Diagram.permutation([0, 1], [x @ y, z]) == Id(x @ y @ z)
         """
 
         types = cls.ob.nat_factory(len(xs)) if doms is None else doms
@@ -441,6 +403,10 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         xs = finset.Permutation(xs, size)
         if xs.is_identity:
             return cls.id(dom)
+        if cls.permutation_factory.ar is cls:
+            return cls.permutation_factory(dom, finset.Permutation(
+                finset.Function.permutation(
+                    xs, [len(typ) for typ in types])).dagger())
         i = xs[0]
         left, head, right = (
             types[slice]
@@ -460,10 +426,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
             cls, perm: Sequence[int], dom: monoidal.Ty | None = None
     ) -> Diagram:
         """
-        Encode a permutation natively when the category has a matching
-        :class:`Permutation` factory. Descendant categories without one use
-        their own swap decomposition instead. An identity permutation always
-        becomes the identity diagram.
+        The :meth:`permutation` of the wires of ``dom``, one block each.
 
         Parameters:
             perm : A permutation, as a sequence of integers or a
@@ -476,22 +439,12 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
         >>> assert Diagram.from_permutation([1, 2, 0], x @ y @ z)\\
         ...     == Permutation(x @ y @ z, [1, 2, 0])
-        >>> assert Diagram.from_permutation(
-        ...     [0, 1, 2], x @ y @ z) == Id(x @ y @ z)
         """
-        dom = cls.ob.nat_factory(len(perm)) if dom is None else dom
-        perm = finset.Permutation(perm, len(dom))
-        if perm.is_identity:
-            return cls.id(dom)
-        if cls.permutation_factory.ar is cls:
-            return cls.permutation_factory(dom, perm)
         return cls.permutation(perm, dom)
 
     def permute(self, *xs: int) -> Diagram:
         """
-        Post-compose with a permutation written as the historical swap
-        decomposition. Use :meth:`from_permutation` to construct a native
-        :class:`Permutation` box.
+        Post-compose with the :meth:`permutation` of the output wires.
 
         Parameters:
             xs : A list of integers representing a permutation.
@@ -506,43 +459,6 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     def simplify(self):
         """ Simplify by translating back and forth to hypergraph. """
         return self.to_hypergraph().to_diagram()
-
-    def foliation(self):
-        """
-        Merge independent generators, keeping native plumbing compact.
-
-        A hypergraph forgets that plumbing is native, so a diagram with a
-        :class:`Permutation` is foliated by merging its layers instead, see
-        :meth:`merge_layers`.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> perm = Permutation(x @ y, [1, 0])
-        >>> assert perm.foliation() == perm
-        """
-        if self.is_plumbing:
-            return self.merge_layers()
-        return super().foliation()
-
-    def merge_layers(self):
-        """
-        Merge layers as :meth:`~discopy.monoidal.Diagram.merge_layers` does,
-        dropping two layers of plumbing alone that compose to the identity,
-        which is the empty diagram rather than a layer, see
-        :meth:`Permutation.fuse`.
-
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> perm = Permutation(x @ y @ z, [1, 2, 0])
-        >>> assert (perm >> perm[::-1] >> perm).foliation() == perm
-        """
-        diagram = super().merge_layers()
-        for i, (first, second) in enumerate(
-                zip(diagram.inside, diagram.inside[1:])):
-            if all(layer.is_generator and layer.is_plumbing
-                   for layer in (first, second))\
-                    and not first.generator.fuse(second.generator).inside:
-                inside = diagram.inside[:i] + diagram.inside[i + 2:]
-                return self.ar(inside, self.dom, self.cod).merge_layers()
-        return diagram
 
     def depth(self):
         """
@@ -712,9 +628,14 @@ class Permutation(Box):
         >>> perm = Permutation(x @ y @ z, [1, 2, 0])
         >>> assert Equation(perm.to_swaps(), perm)
         """
-        doms = self.dom if isinstance(self.dom, Nat)\
-            else list(map(self.ob, self.dom.inside))
-        return self.ar.permutation(self.perm, doms)
+        if self.is_identity:
+            return self.ar.id(self.dom)
+        i = self.perm[0]
+        left, head, right = self.dom[:i], self.dom[i:i + 1], self.dom[i + 1:]
+        rest = self.ar.from_permutation(
+            [x - 1 if x > i else x for x in self.perm[1:]], left @ right)
+        return self.ar.swap(left, head) @ right >> head @ (
+            rest.to_swaps() if isinstance(rest, Permutation) else rest)
 
     def to_tree(self) -> dict:
         """
@@ -888,12 +809,13 @@ class Functor(balanced.Functor):
 
     Note
     ----
-    A :class:`Permutation` is sent to the permutation of the images of its
-    wires, one block per wire: the codomain's ``from_permutation`` when it
-    has a ``permutation_factory``, i.e. a native permutation box, so that the
-    identity functor is the identity, and its ``permutation`` otherwise. Into
-    a codomain with neither, it is sent to the images of the swaps of
-    :meth:`Permutation.to_swaps`, so that a whiskered swap maps like a swap.
+    A :class:`Permutation` is sent to the codomain's ``permutation`` of the
+    images of its wires, one block per wire, when the codomain is a
+    :class:`~discopy.abc.SymmetricCategory`: a free one widens it into one
+    native permutation box, see :meth:`Diagram.permutation`, so that the
+    identity functor is the identity. Into any other codomain, it is sent to
+    the images of the swaps of :meth:`Permutation.to_swaps`, so that a
+    whiskered swap maps like a swap.
 
     A :class:`Swap` is a permutation of two wires and goes the same way, so
     that a functor commutes with whiskering on the nose even when it sends an
@@ -912,15 +834,8 @@ class Functor(balanced.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Permutation) and hasattr(
-                self.cod.ar, "permutation_factory"):
-            sizes = [len(self(x)) for x in other.dom]
-            return self.cod.ar.from_permutation(finset.Function.permutation(
-                other.perm, sizes).inside, self(other.dom))
-        if isinstance(other, Swap) and hasattr(self.cod.ar, "swap"):
-            return self.cod.ar.swap(self(other.dom[0]), self(other.dom[1]))
-        if isinstance(other, Permutation) and hasattr(
-                self.cod.ar, "permutation"):
+        if isinstance(other, Permutation) and issubclass(
+                self.cod.ar, SymmetricCategory):
             return self.cod.ar.permutation(
                 other.perm, list(map(self, other.dom)))
         if isinstance(other, Permutation) and not isinstance(other, Swap):
@@ -950,13 +865,6 @@ class DualRail(balanced.DualRail, Functor):
 
 
 CMap = cmap.CMap[Diagram]
-
-for level in (
-        ClosedMonoidalCategory, ClosedSymmetricCategory, RigidCategory,
-        PivotalCategory, CompactCategory):
-    for name, law in vars(level).items():
-        if isinstance(law, (Axiom, Rule)):
-            setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
 
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor

@@ -75,7 +75,7 @@ from typing import ClassVar
 from discopy import feedback, hypergraph, messages, stream
 from discopy.abc import (
     DaggerCategory, DaggerDataflowCategory, DataflowCategory,
-    SymmetricCategory)
+    FeedbackCategory, SymmetricCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
@@ -102,6 +102,8 @@ class Wire(feedback.Wire):
     >>> x = Wire('x', is_constant=False)
     >>> assert eval(repr(x.delay(2))) == x.delay(2) != Wire('x').delay(2)
     """
+    serialised_attrs = (
+        "name", "dom", "cod", "is_dagger", "*", "is_constant", "time_step")
     is_constant = True
     head_factory: ClassVar[type]
     tail_factory: ClassVar[type]
@@ -185,6 +187,7 @@ class HeadOb(Wire):
         arg : The wire to take the head of.
         time_step : The number of times the head has been delayed.
     """
+    serialised_attrs = ("arg", "time_step")
     part = "head"
 
     def __init__(self, arg, time_step: int = 0):
@@ -258,6 +261,7 @@ class TailOb(Wire):
     >>> x = Wire('x', is_constant=False)
     >>> assert x.tail == TailOb(x)
     """
+    serialised_attrs = ("arg", "time_step")
     part = "tail"
 
     def __init__(self, arg, time_step: int = 0):
@@ -386,6 +390,16 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
         f0
         >>> print(f.tail.to_stream().now, "|", f.tail.to_stream().later.now)
         f1 | f2
+
+        A delayed feedback has a stream, an undelayed trace has none:
+
+        >>> g = Box('g', x @ x.delay(), x @ x)
+        >>> print(g.feedback().to_stream().now)
+        g0
+        >>> Box('g', x @ x, x @ x).trace().to_stream()
+        Traceback (most recent call last):
+            ...
+        discopy.utils.AxiomError: stream.Stream has no trace...
         """
         cod = self.stream_factory
 
@@ -610,7 +624,7 @@ class Functor(symmetric.Functor):
             and self.cod.has_dagger() else result
 
 
-class Hypergraph(hypergraph.Hypergraph):
+class Hypergraph(hypergraph.Hypergraph, SymmetricCategory):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and
@@ -629,6 +643,22 @@ class Hypergraph(hypergraph.Hypergraph):
     ...     == Hypergraph.followed_by(x).delay()
     """
     category = Diagram
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of :meth:`hypergraph.Hypergraph.subscript_bases` but
+        feedback: a hypergraph traces where a dataflow diagram feeds back
+        through a delay.
+
+        >>> from discopy.abc import FeedbackCategory, MarkovCategory
+        >>> from discopy.dataflow import markov
+        >>> assert issubclass(Hypergraph[markov.Diagram], MarkovCategory)
+        >>> assert not issubclass(Hypergraph[markov.Diagram], FeedbackCategory)
+        """
+        return tuple(
+            level for level in super().subscript_bases(category)
+            if not issubclass(level, FeedbackCategory))
 
     @classmethod
     def checked_params(cls) -> tuple:

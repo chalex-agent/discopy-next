@@ -7,7 +7,7 @@ What `Builder.union` does to the tables when the root `d` of a class joins
 the root `s` of another: the roots become `swap d s ∘ ρ`.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 namespace Builder
 
@@ -469,4 +469,4 @@ theorem Tables.linked {n : Nat} {ρ : Nat → Nat} {b : Builder} (h : Tables n �
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

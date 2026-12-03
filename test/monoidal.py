@@ -7,7 +7,7 @@ import numpy as np
 from hypothesis import find
 from pytest import raises
 
-from discopy import closed, symmetric
+from discopy import closed, monoidal, symmetric
 from discopy.cat import *
 from discopy.monoidal import *
 from discopy.drawing import spiral
@@ -637,6 +637,51 @@ def test_Diagram_normal_form():
     assert (f0 @ f1).normal_form(left=True) == Id(x) @ f1 >> f0 @ Id(x)
 
 
+def test_locations():
+    x = Ty('x')
+    io, mem = (Box(n, x, x, locations={n}) for n in ("io", "mem"))
+    both, pure = Box('both', x, x, locations={'io', 'mem'}), Box('a', x, x)
+    assert pure.is_central and not (pure @ io).is_central
+    assert InterchangeEquation(io @ x >> x @ mem, x @ mem >> io @ x)
+    assert not InterchangeEquation(io @ x >> x @ both, x @ both >> io @ x)
+    with raises(AxiomError):
+        (io @ x >> x @ both).interchange(0, 1)
+    assert (x @ both >> io @ x).foliation() == x @ both >> io @ x
+    assert len((io @ x >> x @ both).foliation()) == 1
+    diagram = (x @ x @ io >> both @ x @ x >> x @ pure @ x
+               >> x @ mem @ x >> io @ x @ x)
+    orbit = InterchangeEquation.orbit(diagram)
+    assert len(orbit) > 4
+    for left in (False, True):
+        forms = {other.normal_form(left=left) for other in orbit}
+        assert len(forms) == 1 and forms.pop() in orbit
+    assert from_tree(both.to_tree()) == both != Box('both', x, x)
+    from_generator = Box('f', x, x, locations=iter(['io']))
+    assert from_tree(from_generator.to_tree()) == io.rebuild(name='f')
+    assert both.dagger().locations == both.locations
+    with raises(TypeError):
+        from_tree(io.to_tree() | {'locations': 'io'})
+    assert hash(both) == hash(Box('both', x, x, locations=['mem', 'io']))
+    assert eval(repr(both), vars(monoidal) | {'monoidal': monoidal}) == both
+    assert loads(dumps(diagram)) == diagram
+    assert pickle.loads(pickle.dumps(diagram)) == diagram
+    first, then = io @ x >> x @ both, x @ both >> io @ x
+    assert first.to_hypergraph() != then.to_hypergraph()
+    assert first.to_map() != then.to_map()
+    assert (io @ x >> x @ pure).to_hypergraph()\
+        == (x @ pure >> io @ x).to_hypergraph()
+    assert diagram.to_hypergraph().to_diagram().to_hypergraph()\
+        == diagram.to_hypergraph()
+    assert Diagram.disjoint_interchange(pure, io)
+    assert Diagram.disjoint_interchange(io, mem)
+    assert Diagram.disjoint_interchange(io, both)
+    scalar = Box('s', Ty(), Ty(), locations={'io'})
+    assert Diagram.disjoint_interchange(scalar, scalar)
+    from discopy import symmetric
+    with raises(NotImplementedError):
+        symmetric.Diagram.strategy(locations=True)
+
+
 def test_Diagram_normal_form_foliated():
     x, y = Ty('x'), Ty('y')
     f, g = Box('f', x, y), Box('g', y, x)
@@ -661,8 +706,9 @@ def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
     gs = Id(Ty()).tensor(*(Box(f'g{i}', x, x) for i in range(n)))
     diagram = fs @ x ** n >> x @ gs
     pairs, merge = [], Layer.merge
-    monkeypatch.setattr(Layer, "merge", lambda layer, other: pairs.append(
-        (layer, other)) or merge(layer, other))
+    monkeypatch.setattr(
+        Layer, "merge", lambda layer, other, *args: pairs.append(
+            (layer, other)) or merge(layer, other, *args))
     assert len(diagram.merge_layers()) == n
     assert len(set(pairs)) == len(pairs)
 
@@ -694,6 +740,36 @@ def test_spiral(n_cups=2):
     unit, counit = diagram.boxes[0], diagram.boxes[n_cups + 1]
     spiral_nf = diagram.normal_form()
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
+
+
+def test_interchanges_to_planar_match():
+    """ Every planar match of two caps in a spiral is reached from the spiral
+    by interchangers alone, with no diagram passed twice. """
+    diagram = spiral(3)
+    cap = diagram.boxes[1]
+    for match in diagram.to_map().match((cap @ cap).to_map()):
+        target = match.substitute(cap @ cap)
+        rewrite = diagram.interchanges_to(target)
+        assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        passed = [diagram] + [layer.cod for layer in rewrite.inside]
+        assert len(set(passed)) == len(passed)
+        assert all(isinstance(step, Interchange)
+                   for layer in rewrite.inside for step in layer.steps)
+
+
+def test_rewrite_to_and_normalization_edge_cases():
+    """ Two empty diagrams of different types are not one move apart, and a
+    normaliser without a name still names its steps. """
+    x, y = Ty('x'), Ty('y')
+    with raises(AxiomError):
+        Id(x).rewrite_to(Id(y))
+    f, g = Box('f', x, x), Box('g', x, x)
+
+    class Replace:
+        def __call__(self, diagram, **params):
+            yield g
+
+    assert f.normalization(normalize=Replace()).inside[0].name == "Replace"
 
 
 def test_Id_init():
