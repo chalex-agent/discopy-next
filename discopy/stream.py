@@ -112,7 +112,8 @@ from dataclasses import dataclass
 from functools import cache
 
 from discopy import messages, symmetric, testable
-from discopy.abc import DelayCategory, FeedbackCategory, NamedGeneric
+from discopy.abc import (
+    DelayCategory, FeedbackCategory, MarkovCategory, NamedGeneric)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -551,7 +552,52 @@ class Stream[category](FeedbackCategory, TestableGeneric):
     _later: Callable[[], Stream[category]] | None = None
 
     later, is_constant = Ty.later, Ty.is_constant
-    head, tail = Ty.head, Ty.tail
+    tail = Ty.tail
+
+    @property
+    def head(self) -> Stream:
+        """
+        The :meth:`singleton` over the first time step, where the memory it
+        writes is discarded, so that the head is a functor: it raises in a
+        category with no discard, e.g. symmetric, when that memory is not
+        the unit, as in Di Lavore et al. (2022), where dataflow is Markov.
+
+        Example
+        -------
+        >>> from discopy import markov
+        >>> S = Stream[markov.Diagram]
+        >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
+        >>> f = S.sequence("f", x, x, m.delay())
+        >>> print(f.head.now)
+        f0 >> Cofunction(x0 @ m0, [0])
+        >>> assert (f.head.dom, f.head.cod) == (x.head, x.head)
+        >>> x, m = [Ty.sequence(symmetric.Ty(n)) for n in "xm"]
+        >>> Stream.sequence("g", x, x, m.delay()).head
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A stream whose first step g0 writes the \
+memory m0 has no head: symmetric.Diagram cannot discard it.
+
+        A stream whose first step reads a memory has no head either, since
+        nothing before it writes that memory:
+
+        >>> Stream.sequence("h", x, x, m).head
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A stream whose first step h0 reads the \
+memory m0 has no head: no step before it writes that memory.
+        """
+        now, mem = self.now, self.mem.later.now
+        if self.mem.now:
+            raise AxiomError(
+                messages.STREAM_HEAD_MEMORY.format(now, self.mem.now))
+        if mem:
+            if not issubclass(self.category, MarkovCategory):
+                raise AxiomError(messages.STREAM_HEAD.format(
+                    now, mem, factory_name(self.category)))
+            now = now >> self.cod.now @ self.category.discard(mem)
+        return self.singleton(now)
+
     sliding = FeedbackCategory.sliding.failing(messages.STREAM_SLIDING)
     bifunctoriality = FeedbackCategory.bifunctoriality.modulo(up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)

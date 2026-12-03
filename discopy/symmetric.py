@@ -132,8 +132,8 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, assert_iscomposable, assert_isinstance, classproperty,
-    factory_key, factory_name, from_tree)
+    BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
+    classproperty, factory_key, factory_name, from_tree)
 
 
 @factory
@@ -199,55 +199,6 @@ class Layer(monoidal.Layer):
 
     >>> assert Layer(x, f, perm).boxes_and_offsets == [(f, 1), (perm, 2)]
     """
-    @classmethod
-    def normalise(cls, inside):
-        """
-        Normalise identity plumbing to its underlying type, so a layer whose
-        only component is an identity permutation raises the same
-        :class:`ValueError` as a layer without a box. A box being unpickled
-        has no data yet, hence is not an identity.
-        """
-        return super().normalise(
-            value.dom if cls.is_plumbing_box(value)
-            and getattr(value, 'is_identity', False) else value
-            for value in inside)
-
-    @property
-    def is_plumbing(self) -> bool:
-        """
-        Whether the layer plumbs its wires non-trivially, i.e. one of its
-        plumbing components is a :class:`Permutation` rather than a type.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Layer(Permutation(x @ y, [1, 0])).is_plumbing
-        >>> assert not Layer(x, Box('f', x, y), y).is_plumbing
-        """
-        return any(map(self.is_plumbing_box, self))
-
-    def merge(self, other: Layer) -> Layer:
-        """
-        Merge two layers of pure plumbing by fusing their boxes, see
-        :meth:`Permutation.fuse`, otherwise fall back to
-        :meth:`~discopy.monoidal.Layer.merge`.
-
-        Parameters:
-            other : The other layer with which to merge.
-
-        Example
-        -------
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> layer0 = Layer(Permutation(x @ y @ z, [1, 0, 2]))
-        >>> layer1 = Layer(Permutation(y @ x @ z, [0, 2, 1]))
-        >>> assert layer0.merge(layer1) == Layer(
-        ...     Permutation(x @ y @ z, [1, 2, 0]))
-        """
-        if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
-                and self.is_plumbing and other.is_plumbing:
-            result = self.boxes_or_types[0].fuse(other.boxes_or_types[0])
-            if not result.inside:
-                raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
-            return type(self)(result)
-        return super().merge(other)  # ty: ignore[invalid-return-type]
 
 
 @factory
@@ -337,6 +288,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     permutation_factory: ClassVar[type["Permutation"]]
     sum_factory: ClassVar[type["Sum"]]
     braid_factory = classproperty(lambda cls: cls.swap_factory)
+    plumbing_factory = None
     layer_factory = Layer
     twist_factory = classmethod(lambda cls, dom: cls.id(dom))
 
@@ -395,11 +347,6 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         return cmap.CMap[cls].strategy(  # ty: ignore[invalid-type-form]
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
-
-    @property
-    def is_plumbing(self) -> bool:
-        """ Whether one of the layers plumbs its wires non-trivially. """
-        return any(layer.is_plumbing for layer in self.inside)
 
     @classmethod
     def swap(cls, left: monoidal.Ty, right: monoidal.Ty) -> Diagram:
@@ -507,43 +454,6 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     def simplify(self):
         """ Simplify by translating back and forth to hypergraph. """
         return self.to_hypergraph().to_diagram()
-
-    def foliation(self):
-        """
-        Merge independent generators, keeping native plumbing compact.
-
-        A hypergraph forgets that plumbing is native, so a diagram with a
-        :class:`Permutation` is foliated by merging its layers instead, see
-        :meth:`merge_layers`.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> perm = Permutation(x @ y, [1, 0])
-        >>> assert perm.foliation() == perm
-        """
-        if self.is_plumbing:
-            return self.merge_layers()
-        return super().foliation()
-
-    def merge_layers(self):
-        """
-        Merge layers as :meth:`~discopy.monoidal.Diagram.merge_layers` does,
-        dropping two layers of plumbing alone that compose to the identity,
-        which is the empty diagram rather than a layer, see
-        :meth:`Permutation.fuse`.
-
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-        >>> perm = Permutation(x @ y @ z, [1, 2, 0])
-        >>> assert (perm >> perm[::-1] >> perm).foliation() == perm
-        """
-        diagram = super().merge_layers()
-        for i, (first, second) in enumerate(
-                zip(diagram.inside, diagram.inside[1:])):
-            if all(layer.is_generator and layer.is_plumbing
-                   for layer in (first, second))\
-                    and not first.generator.fuse(second.generator).inside:
-                inside = diagram.inside[:i] + diagram.inside[i + 2:]
-                return self.ar(inside, self.dom, self.cod).merge_layers()
-        return diagram
 
     def depth(self):
         """
@@ -800,7 +710,7 @@ class Permutation(Box):
 Layer.plumbing = (monoidal.Ty, Permutation)
 
 
-class Swap(Permutation, balanced.Braid, Box):
+class Swap(Permutation, balanced.Braid, BinaryBoxConstructor, Box):
     """
     The permutation ``[1, 0]`` of two atomic types.
 
@@ -916,8 +826,9 @@ class Functor(balanced.Functor):
         if isinstance(other, Permutation) and hasattr(
                 self.cod.ar, "permutation_factory"):
             sizes = [len(self(x)) for x in other.dom]
-            return self.cod.ar.from_permutation(finset.Function.permutation(
-                other.perm, sizes).inside, self(other.dom))
+            blocks = finset.Function.permutation(other.perm, sizes)
+            return self.cod.ar.from_permutation(list(
+                finset.Permutation(blocks).dagger()), self(other.dom))
         if isinstance(other, Swap) and hasattr(self.cod.ar, "swap"):
             return self.cod.ar.swap(self(other.dom[0]), self(other.dom[1]))
         if isinstance(other, Permutation) and hasattr(

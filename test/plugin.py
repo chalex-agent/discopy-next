@@ -102,6 +102,53 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.skip(reason="needs an extra"))
 
 
+def pytest_sessionfinish(session):
+    """
+    An xdist worker saves its coverage when its session ends rather than
+    when it exits: the controller kills a worker still alive ten seconds
+    after it asked it to exit, and coverage saves at exit after every other
+    exit handler, so a worker slow to shut down lost its data (#655, #799).
+    """
+    if not hasattr(session.config, "workerinput"):
+        return
+    try:
+        import coverage
+    except ImportError:
+        return
+    if (current := coverage.Coverage.current()) is not None:
+        current.stop()
+        current.save()
+
+
+def test_xdist_worker_saves_coverage_before_it_is_killed(tmp_path):
+    """ A worker whose exit outlasts the controller's timeout keeps its
+    data. The run gets an environment of its own, out of reach of the
+    coverage measuring this test. """
+    pytest.importorskip("xdist")
+    (tmp_path / "measured.py").write_text("def f():\n    return 1\n")
+    (tmp_path / "test_measured.py").write_text(
+        "import measured\n\n\ndef test_f():\n    assert measured.f()\n")
+    (tmp_path / "conftest.py").write_text(
+        "import atexit, os, time\n"
+        "from xdist.workermanage import NodeManager\n\n"
+        "NodeManager.EXIT_TIMEOUT = 1\n"
+        "if os.environ.get('PYTEST_XDIST_WORKER'):\n"
+        "    atexit.register(time.sleep, 3)\n")
+    (tmp_path / ".coveragerc").write_text(
+        "[run]\npatch = subprocess\nsource = measured\n")
+    env = {"PYTHONPATH": str(ROOT / "test")}
+    subprocess.run([
+        sys.executable, "-m", "coverage", "run", "-m", "pytest", "-n", "1",
+        "-p", "plugin", "-p", "no:cacheprovider", "-q", "test_measured.py"],
+        cwd=tmp_path, env=env, check=True)
+    subprocess.run([sys.executable, "-m", "coverage", "combine"],
+                   cwd=tmp_path, check=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "coverage", "report", "--fail-under=100"],
+        cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stdout
+
+
 def test_skip_extra_skips_unimportable_arguments():
     result = subprocess.run([
         sys.executable, "-m", "pytest", "--skip-extra",

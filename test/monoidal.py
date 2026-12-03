@@ -661,8 +661,9 @@ def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
     gs = Id(Ty()).tensor(*(Box(f'g{i}', x, x) for i in range(n)))
     diagram = fs @ x ** n >> x @ gs
     pairs, merge = [], Layer.merge
-    monkeypatch.setattr(Layer, "merge", lambda layer, other: pairs.append(
-        (layer, other)) or merge(layer, other))
+    monkeypatch.setattr(
+        Layer, "merge", lambda layer, other, *args: pairs.append(
+            (layer, other)) or merge(layer, other, *args))
     assert len(diagram.merge_layers()) == n
     assert len(set(pairs)) == len(pairs)
 
@@ -694,6 +695,36 @@ def test_spiral(n_cups=2):
     unit, counit = diagram.boxes[0], diagram.boxes[n_cups + 1]
     spiral_nf = diagram.normal_form()
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
+
+
+def test_interchanges_to_planar_match():
+    """ Every planar match of two caps in a spiral is reached from the spiral
+    by interchangers alone, with no diagram passed twice. """
+    diagram = spiral(3)
+    cap = diagram.boxes[1]
+    for match in diagram.to_map().match((cap @ cap).to_map()):
+        target = match.substitute(cap @ cap)
+        rewrite = diagram.interchanges_to(target)
+        assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        passed = [diagram] + [layer.cod for layer in rewrite.inside]
+        assert len(set(passed)) == len(passed)
+        assert all(isinstance(step, Interchange)
+                   for layer in rewrite.inside for step in layer.steps)
+
+
+def test_rewrite_to_and_normalization_edge_cases():
+    """ Two empty diagrams of different types are not one move apart, and a
+    normaliser without a name still names its steps. """
+    x, y = Ty('x'), Ty('y')
+    with raises(AxiomError):
+        Id(x).rewrite_to(Id(y))
+    f, g = Box('f', x, x), Box('g', x, x)
+
+    class Replace:
+        def __call__(self, diagram, **params):
+            yield g
+
+    assert f.normalization(normalize=Replace()).inside[0].name == "Replace"
 
 
 def test_Id_init():
@@ -1557,10 +1588,10 @@ def test_laws():
 def test_types_of_two_levels():
     from discopy import braided, comarkov, feedback, frobenius, markov
     x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
-    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast_ty(x) @ y
+    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
     assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
-    assert braided.Ty.cast_ty(Nat(2)) == braided.Nat(2)
-    assert braided.Ty.cast_ty(u) is u and braided.Ty.cast_ty('x') == 'x'
+    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
     f = braided.Box('f', x, y @ x)
     assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
     assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
@@ -1575,12 +1606,19 @@ def test_types_of_two_levels():
         'x') @ u
     with raises(TypeError, match="one level above the others, got markov.Ty"):
         markov.Ty('x') @ comarkov.Ty('y')
-    assert markov.Box('f', comarkov.Ty('x'), u).dom == markov.Ty('x')
+    incomparable = comarkov.Ty('x')
+    for refuse in (lambda: markov.Ty.cast(incomparable),
+                   lambda: markov.Box('f', incomparable, u),
+                   lambda: markov.Diagram.id(incomparable),
+                   lambda: incomparable @ markov.Box('f', u, u),
+                   lambda: comarkov.Merge(markov.Ty('x'))):
+        with raises(TypeError, match="got (co)?markov.Ty"):
+            refuse()
     for nat in (markov.Nat, comarkov.Nat):
         assert isinstance(frobenius.Nat(2), nat)
         assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
             1) @ frobenius.Nat(2)
-        assert nat.cast_ty(frobenius.Nat(2)) == frobenius.Nat(2)
+        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
     assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
     assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
     delayed = feedback.Ty('x')

@@ -17,7 +17,7 @@ Summary
     Layer
     Diagram
     Box
-    Cofunction
+    Function
     Permutation
     Swap
     Merge
@@ -38,6 +38,7 @@ Example
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, comarkov, feedback, hypergraph, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
@@ -108,25 +109,31 @@ class Box(comarkov.Box, symmetric.Box, Diagram):
     """
 
 
-class Cofunction(comarkov.Cofunction, Box):
-    """ A cofunction in a comarkov feedback diagram. """
+class Function(comarkov.Function, Box):
+    """
+    A function in a comarkov feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Function(x, [0, 0]) == Diagram.merge(x)
+    """
 
 
-Layer.plumbing = (monoidal.Ty, Cofunction)
+Layer.plumbing = (monoidal.Ty, Function)
 
 
 class Permutation(comarkov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a comarkov feedback diagram. """
 
 
-Cofunction.register(Permutation)
+Function.register(Permutation)
 
 
-class Swap(Permutation, comarkov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, comarkov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a comarkov feedback diagram. """
 
 
-class Merge(comarkov.Merge, Cofunction):
+class Merge(comarkov.Merge, Function):
     """ A merge in a comarkov feedback diagram. """
 
 
@@ -155,7 +162,7 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.merge_factory = Merge
-Diagram.cofunction_factory = Cofunction
+Diagram.function_factory = Function
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.noise_factory = Noise

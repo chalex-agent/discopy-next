@@ -362,7 +362,7 @@ class Hypergraph[category](
             wires: Wiring, spider_types: SpiderTypes | None = None,
             offsets: tuple[int | None, ...] | None = None,
             phases: Phases | None = None, _scan: bool = True):
-        cast = self.category.ob.cast_ty
+        cast = self.category.ob.cast
         self.dom, self.cod, self.boxes = cast(dom), cast(cod), boxes
         dom_wires, box_wires, cod_wires = wires
         if _scan:
@@ -732,7 +732,8 @@ class Hypergraph[category](
         cod = cls.ob.tensor(*(doms[i] for i in xs)) if dom else cls.ob.unit()
         boxes = ()
         dom_wires = tuple(range(len(dom)))
-        cod_wires = tuple(Function.permutation(xs, [len(typ) for typ in doms]))
+        cod_wires = tuple(Permutation(Function.permutation(
+            xs, [len(typ) for typ in doms])).dagger())
         return cls(dom, cod, boxes, (dom_wires, (), cod_wires))
 
     @classmethod
@@ -2720,9 +2721,9 @@ class Hypergraph[category](
         spider_types = dict(enumerate(self.spider_types))
         depths = list(range(len(self.boxes)))
         insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (input_wires, _)) in enumerate(
+        for spider, (typ, (input_wires, output_wires)) in enumerate(
                 zip(self.spider_types, self.spider_wires)):
-            if len(input_wires) == 1:
+            if len(input_wires) == 1 or not (input_wires or output_wires):
                 continue
             producer = getattr(
                 self.ports[max(input_wires)], "depth", None
@@ -2755,9 +2756,9 @@ class Hypergraph[category](
         spider_types = dict(enumerate(self.spider_types))
         depths, n_boxes = list(range(len(self.boxes))), len(self.boxes)
         insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (_, output_wires)) in enumerate(
+        for spider, (typ, (input_wires, output_wires)) in enumerate(
                 zip(self.spider_types, self.spider_wires)):
-            if len(output_wires) == 1:
+            if len(output_wires) == 1 or not (input_wires or output_wires):
                 continue
             consumer = getattr(
                 self.ports[min(output_wires)], "depth", None

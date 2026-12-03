@@ -9,7 +9,7 @@ changes. The sum of the classes goes down at each step that changes them,
 which is the fuel of the loop and the proof that it ends.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 /-- Two lists of one length related entry by entry. -/
 def Pointwise (r : Nat → Nat → Prop) (xs ys : List Nat) : Prop :=
@@ -375,4 +375,4 @@ theorem rebuild_closure {g : Graph} (h : Valid g) (s t : Nat)
 
 end Graph
 
-end EGraph
+end DisCoLean.EGraph

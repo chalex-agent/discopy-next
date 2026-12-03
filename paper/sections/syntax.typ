@@ -166,8 +166,7 @@ hence the `genus`, and `is_planar` says that it is zero.
 A map is always a morphism of a compact category. `to_diagram` is where
 it has to be one of its own category: cups and caps are made explicit
 if the category has them and cycles become traces if it has those, with
-an error otherwise. `to_compact` opens the `Curry` bubbles of a closed
-diagram, so that a lambda term has a map. At the planar levels, a map is
+an error otherwise. At the planar levels, a map is
 the map of a diagram exactly when a line can sweep it downwards:
 `CMap.sweep` gives the order in which the line meets the boxes with the
 offset of each one, `is_progressive` says whether there is one, and a

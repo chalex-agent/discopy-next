@@ -17,7 +17,7 @@ Summary
     Layer
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -43,6 +43,7 @@ See :mod:`~discopy.dataflow` for the head and the tail of streams.
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, feedback, hypergraph, markov, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
@@ -130,25 +131,31 @@ class Box(markov.Box, symmetric.Box, Diagram):
     serialised_attrs = markov.Box.serialised_attrs + ("time_step", )
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov feedback diagram. """
+class Cofunction(markov.Cofunction, Box):
+    """
+    A cofunction in a Markov feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
-Layer.plumbing = (monoidal.Ty, Function)
+Layer.plumbing = (monoidal.Ty, Cofunction)
 
 
 class Permutation(markov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a Markov feedback diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, markov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a Markov feedback diagram. """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """ A copy in a Markov feedback diagram. """
 
 
@@ -177,7 +184,7 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.discard_factory = Discard

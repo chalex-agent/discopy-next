@@ -72,13 +72,12 @@ copy >> (f | g) >> merge". The plan is
   the naturality of the left distributor and the annihilation by the zero. `Times` reads the
   product of objects off `otimes`. The multiplicative view is not enrolled on its own, as its
   tensor of objects is not `@`: the laws of the product on the class stand for it. It is only
-  monoidal: the structure it inherits beyond that, e.g. the symmetry and the copy of `Function`,
+  monoidal: the structure it inherits beyond that, e.g. the symmetry and the merge of `Function`,
   is that of the sum, so it raises `NotImplementedError` there.
-- The first instance is `python.finset.Function`, the skeleton of finite sets read backwards,
-  with the disjoint union as `@` and the cartesian product as `otimes`. `finset.Permutation` is
-  a rig category in the same way. A permutation reads its list as an action, the inverse of the
-  function with the same list, so its `permutation` and its `distributor` are the inverses of
-  those of `Function` (#865).
+- The first instance is `python.finset.Function`, the skeleton of finite sets, with the
+  disjoint union as `@` and the cartesian product as `otimes`. `finset.Permutation` is a rig
+  category in the same way, and inherits both: since #868 a function reads its list forwards, as
+  a permutation always did, so the two agree (#865).
 - The product is only required to be associative and unital: `abc` reads a monoidal product as
   strict premonoidal unless it declares `bifunctoriality`. This admits rig categories whose ⊗ fails to interchange,
   `Network` among them.

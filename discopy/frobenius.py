@@ -92,8 +92,8 @@ from discopy.cat import factory
 from discopy.feedback.closed import markov as traced
 from discopy.python import finset
 from discopy.utils import (
-    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
+    deprecated_alias, factory_key, factory_name, from_tree)
 
 
 class Wire(pivotal.Wire):
@@ -250,6 +250,7 @@ class Diagram(
 
     ob = Ty
     layer_factory = Layer
+    plumbing_factory = None
 
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
@@ -285,32 +286,32 @@ class Diagram(
         return super().from_cospan(apex, left, right)
 
     @classmethod
-    def from_function(cls, func, dom: Ty) -> Diagram:
+    def from_cofunction(cls, cofunc, dom: Ty) -> Diagram:
         """
-        The cospan of a function, i.e. with the identity as left leg.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
-        """
-        if cls.cospan_factory.ar is not cls:
-            return super().from_function(
-                func, dom)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(dom, range(len(dom)), func)
-
-    @classmethod
-    def from_cofunction(cls, cofunc, cod: Ty) -> Diagram:
-        """
-        The cospan of a cofunction, i.e. with the identity as right leg.
+        The cospan of a cofunction, i.e. with the identity as left leg.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
         """
         if cls.cospan_factory.ar is not cls:
             return super().from_cofunction(
-                cofunc, cod)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(cod, cofunc, range(len(cod)))
+                cofunc, dom)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(dom, range(len(dom)), cofunc)
+
+    @classmethod
+    def from_function(cls, func, cod: Ty) -> Diagram:
+        """
+        The cospan of a function, i.e. with the identity as right leg.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
+        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        """
+        if cls.cospan_factory.ar is not cls:
+            return super().from_function(
+                func, cod)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(cod, func, range(len(cod)))
 
     @classmethod
     def caps(cls, left, right):
@@ -415,8 +416,8 @@ class Cospan(Box):
     arrow of the free hypergraph category on one object, see
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    It is the :class:`~discopy.comarkov.Cofunction` ``left`` into its apex
-    then the :class:`~discopy.markov.Function` ``right`` out of it, i.e. its
+    It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
+    then the :class:`~discopy.markov.Cofunction` ``right`` out of it, i.e. its
     merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
@@ -463,6 +464,9 @@ class Cospan(Box):
 
     def __init__(self, apex: Ty, left, right):
         order = finset.Cospan.order(left, right, len(apex))
+        reached = len(set(left) | set(right))
+        order[reached:] = sorted(
+            order[reached:], key=lambda k: repr(apex[k:k + 1]))
         self.apex = apex[:0].tensor(*(apex[k:k + 1] for k in order))
         self.legs = finset.Cospan(left, right, len(apex))
         dom, cod = (self.apex[:0].tensor(*(
@@ -525,9 +529,9 @@ class Cospan(Box):
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
         ins, gather = finset.Function(
-            left, apex, m).factorise()  # ty: ignore[invalid-argument-type]
+            left, m, apex).factorise()  # ty: ignore[invalid-argument-type]
         outs, scatter = finset.Function(
-            right, apex, n).factorise()  # ty: ignore[invalid-argument-type]
+            right, n, apex).factorise()  # ty: ignore[invalid-argument-type]
         points = [self.apex[k:k + 1] for k in range(len(self.apex))]
         spiders = []
         for x, m, n in zip(points, ins, outs):
@@ -718,7 +722,8 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap, Box):
+class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
+           BinaryBoxConstructor, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.

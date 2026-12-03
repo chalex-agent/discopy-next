@@ -15,7 +15,7 @@ Summary
     Ty
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -111,6 +111,7 @@ functions gives the random walk:
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import feedback, stream
 from discopy.abc import DaggerDataflowCategory, SymmetricCategory
 from discopy.cat import factory, kappa_calculus
@@ -173,22 +174,28 @@ class Box(markov.Box, symmetric.Box, Diagram):
     """
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov dataflow diagram. """
+class Cofunction(markov.Cofunction, Box):
+    """
+    A cofunction in a Markov dataflow diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
 class Permutation(markov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a Markov dataflow diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, markov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a Markov dataflow diagram. """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """ A copy in a Markov dataflow diagram. """
 
 
@@ -230,7 +237,7 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.discard_factory = Discard

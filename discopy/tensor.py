@@ -63,8 +63,8 @@ from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
 from discopy.testable import TestableGeneric, no_strategy
 from discopy.python import finset
 from discopy.utils import (
-    factory_key, factory_name, assert_isinstance, product, assert_isatomic,
-    assert_istraceable)
+    BinaryBoxConstructor, factory_key, factory_name, assert_isinstance,
+    product, assert_isatomic, assert_istraceable)
 
 if TYPE_CHECKING:
     import sympy
@@ -920,7 +920,8 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
             dtype : The datatype for spiders and the result,
                 inferred from the boxes by default, those inside sums
                 and bubbles included, i.e. the one
-                :meth:`Matrix.promote` gives for their ``dtype``.
+                :meth:`Matrix.promote` gives for their ``dtype``, and
+                ``float`` when none has one, as for the identity.
             optimize : The contraction path, passed verbatim to the
                 ``einsum`` of the contractor.
             contractor : The backend whose ``einsum`` contracts the
@@ -953,6 +954,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
                  for box in boxes if box.dtype is not None]
         if typed:
             dtype = typed[0].promote(*typed[1:]).dtype
+        dtype = dtype or float
         return Functor(
             ob_map=category.dim, ar_map=lambda box: box.array,
             dtype=dtype, optimize=optimize, contractor=contractor,
@@ -1248,7 +1250,8 @@ class Permutation[dtype](frobenius.Permutation, Box[dtype]):
             self.perm, [self.dim(x) for x in self.dom]).array
 
 
-class Swap[dtype](Permutation[dtype], frobenius.Swap, Box[dtype]):
+class Swap[dtype](Permutation[dtype], frobenius.Swap, BinaryBoxConstructor,
+                  Box[dtype]):
     """
     A tensor swap is a frobenius swap in a tensor diagram.
 
