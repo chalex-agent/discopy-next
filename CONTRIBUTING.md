@@ -256,12 +256,14 @@ keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
 The `proptest` GitHub workflow runs this suite on every pull request under
-`fast`, one cell per declaration of a law, and on `main` and on manual
-dispatch the whole matrix at `pr`'s twenty examples under
-`--hypothesis-seed=0`, each with one worker per vCPU: a law a pull request
-breaks only at a level that inherits it fails on `main` after the merge. It
-carries the report between runs of the whole matrix as an artifact, and on
-narrower terms than the example database:
+`fast` — one cell per declaration of a law plus every cell of any category in
+a module touched by the pull request diff, replaying the shared example
+database and comparing both executed and deferred cells against `main`'s
+baseline — and on `main` and on manual dispatch the whole matrix at `pr`'s
+twenty examples under `--hypothesis-seed=0`, each with one worker per vCPU: a
+law a pull request breaks only at an untouched level that inherits it fails on
+`main` after the merge. It carries the report between runs of the whole matrix
+as an artifact, and on narrower terms than the example database:
 a baseline is a claim about what `main` checks rather than a pile of examples
 any run may add to, so it is taken from a **successful** run **of `main`**
 only. A pull request never uploads one, a dispatch on a feature branch that

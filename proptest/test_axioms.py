@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from discopy.testable import Testable, inhabits, position
 from discopy.utils import factory_name
 
-from proptest.conftest import PROFILE
+from proptest.conftest import selected
 
 
 def cells():
@@ -19,7 +19,7 @@ def cells():
     failure when it is declared broken, which passes unexpectedly when the
     search finds no counterexample, e.g. once the law is fixed.
     """
-    for law in Testable.matrix(once=PROFILE == "fast"):
+    for law in selected():
         reason = (law.__doc__ or "").strip()
         if not law.applicable:
             marks = pytest.mark.skip(reason=reason)

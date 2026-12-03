@@ -10,8 +10,10 @@ commit.
 
 import ast
 import json
+import os
 import pathlib
 import re
+import subprocess
 
 import pytest
 import yaml
@@ -116,3 +118,65 @@ def test_a_push_to_main_measures_every_python_of_its_matrix(build_test):
     assert len(versions(build_test, push("a"))) > 1
     assert build_test["strategy"].get("fail-fast") is False
     assert versions(build_test, pull_request("a")) == ["3.14"]
+
+
+@pytest.fixture
+def proptest_job():
+    with open(GITHUB / "workflows" / "proptest.yml") as file:
+        return yaml.safe_load(file)["jobs"]["proptest"]
+
+
+def test_proptest_pull_request_replays_db_and_compares_baseline(proptest_job):
+    """Pull requests download both the example database and main's baseline
+    report, pass `--proptest-baseline`, and never overwrite either artifact."""
+    steps = {step.get("name"): step for step in proptest_job["steps"]}
+    assert "if" not in steps["Download the example database"]
+    assert "if" not in steps["Download the previous report"]
+    assert "--proptest-baseline=baseline/proptest-report.json" in (
+        steps["Run property tests"]["run"])
+    assert "pull_request" in steps["Upload the report"]["if"]
+    assert "pull_request" in steps["Upload the example database"]["if"]
+    checkout = proptest_job["steps"][0]
+    assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_proptest_collect_changed_modules_step(proptest_job, tmp_path):
+    """The `Collect changed modules` step records changed `discopy/` paths
+    between base and head into `PROPTEST_CHANGED_MODULES`."""
+    step = next(
+        s for s in proptest_job["steps"]
+        if s.get("name") == "Collect changed modules")
+    assert step["shell"] == "bash"
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True,
+            capture_output=True, text=True).stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "Test")
+    (tmp_path / "discopy").mkdir()
+    (tmp_path / "discopy" / "cat.py").write_text("x = 1\n")
+    (tmp_path / "README.md").write_text("hi\n")
+    git("add", ".")
+    git("commit", "-m", "base")
+    base = git("rev-parse", "HEAD")
+
+    (tmp_path / "discopy" / "cat.py").write_text("x = 2\n")
+    (tmp_path / "discopy" / "biproduct.py").write_text("y = 1\n")
+    (tmp_path / "README.md").write_text("changed\n")
+    git("add", ".")
+    git("commit", "-m", "head")
+    head = git("rev-parse", "HEAD")
+
+    github_env = tmp_path / "github_env"
+    github_env.write_text("")
+    env = dict(os.environ, BASE_SHA=base, HEAD_SHA=head,
+               GITHUB_ENV=str(github_env))
+    subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c",
+         step["run"]],
+        cwd=tmp_path, env=env, check=True)
+    assert github_env.read_text().strip() == (
+        "PROPTEST_CHANGED_MODULES=discopy/biproduct.py,discopy/cat.py")

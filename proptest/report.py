@@ -34,6 +34,13 @@ PASSED, SKIPPED, XFAILED, XPASSED = (
 GONE = "gone"
 """The outcome of a cell the baseline had and the matrix no longer collects."""
 
+DEFERRED = "deferred"
+"""
+The outcome of a cell that is still enrolled, applicable and not declared
+broken, omitted from a ``fast`` run to keep pull requests quick and deferred
+to ``main``: not checked here, and not lost coverage either.
+"""
+
 UNSETTLED = "unsettled"
 """
 The outcome of a cell that started and never finished: its setup passed and
@@ -147,14 +154,18 @@ def exhausted(cells):
         key=lambda cell: (cell.distinct, cell.name)))
 
 
-def stopped(baseline, cells):
+def stopped(baseline, cells, omitted=()):
     """
     The cells a baseline run checked and this one did not: checked there —
     passing, or xpassed and so checked all the same — and here skipped,
     declared broken, or gone from the matrix altogether.
 
     A cell that fails is not one of these — a failure reports itself — and
-    neither is a cell the baseline had never checked.
+    neither is a cell the baseline had never checked. When ``omitted`` holds
+    the static status of cells a ``fast`` run intentionally left out, each
+    live outcome in ``cells`` overrides it, a :data:`DEFERRED` cell is not
+    lost coverage, and one statically skipped, declared broken or absent
+    from both still is.
 
     >>> was = [Cell("a", PASSED), Cell("b", PASSED), Cell("c", SKIPPED)]
     >>> now = [Cell("a", SKIPPED), Cell("c", PASSED)]
@@ -162,15 +173,22 @@ def stopped(baseline, cells):
     [('a', 'skipped'), ('b', 'gone')]
     >>> [cell.outcome for cell in stopped([Cell("d", XPASSED)], [])]
     ['gone']
+    >>> stopped([Cell("a", PASSED), Cell("b", PASSED)],
+    ...         [Cell("a", PASSED)], [Cell("b", DEFERRED)])
+    ()
+    >>> [(cell.name, cell.outcome) for cell in stopped(
+    ...     [Cell("a", PASSED)], [], [Cell("a", XFAILED)])]
+    [('a', 'xfailed')]
     """
-    here = {cell.name: cell for cell in cells}
+    here = {cell.name: cell for cell in omitted}
+    here.update({cell.name: cell for cell in cells})
     checked = sorted(
-        (cell.name for cell in baseline if cell.outcome in CHECKED))
+        cell.name for cell in baseline if cell.outcome in CHECKED)
     now = (here.get(name, Cell(name, GONE)) for name in checked)
     return tuple(cell for cell in now if cell.outcome in STOPPED + (GONE, ))
 
 
-def render(cells, baseline=None):
+def render(cells, baseline=None, omitted=()):
     """
     The lines the run prints about itself: the cells that cannot fail, and,
     against a baseline, the cells that stopped being checked. An empty
@@ -229,10 +247,20 @@ def render(cells, baseline=None):
                      "pass --proptest-baseline to name one")
     elif not baseline:
         lines.append("the baseline names no cell to compare against")
-    elif not (lost := stopped(baseline, cells)):
-        compared = sum(cell.outcome in CHECKED for cell in baseline)
-        lines.append(f"every cell the baseline checked is still checked "
-                     f"({compared} cell(s) compared)")
+    elif not (lost := stopped(baseline, cells, omitted)):
+        checked = {cell.name for cell in baseline if cell.outcome in CHECKED}
+        ran = {cell.name for cell in cells}
+        deferred = len(checked & (
+            {cell.name for cell in omitted if cell.outcome == DEFERRED} - ran))
+        compared = len(checked)
+        if deferred:
+            lines.append(
+                "every cell the baseline checked is still checked or "
+                f"deferred ({compared - deferred} checked, "
+                f"{deferred} deferred)")
+        else:
+            lines.append(f"every cell the baseline checked is still checked "
+                         f"({compared} cell(s) compared)")
     else:
         lines.append(f"{len(lost)} cell(s) the baseline checked and this run "
                      "did not:")
