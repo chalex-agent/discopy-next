@@ -8,7 +8,7 @@
 > 7. [P3] discopy/biproduct.py:915 The new public `biproduct.Let` class is omitted from this module's API summary.
 > 8. [P3] changelog.d/amp-terms-not-boxes.removed.md:1 Reword as "ordinary application refuses a kappa as its function or argument".
 
-- [ ] 1: reply, no change: the generated Let inherits statement = True, and multi-output diagrams read back as let terms at every level
+- [x] 1: reply, no change: the generated Let inherits statement = True, and multi-output diagrams read back as let terms at every level
 - [x] 2: map a term to a term only into a closed Diagram category, evaluate it otherwise (CMap), with a regression test
 - [ ] 3: reply, no change: below closed a functor does not take a term as the image of a box, F(f) already raises; the closed composite works
 - [ ] 4, 5: fix the domain of an inner lambda and the closure in the reading equation in the ADR
