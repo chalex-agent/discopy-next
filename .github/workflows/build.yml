@@ -165,11 +165,8 @@ jobs:
         graphviz: 'true'
     - name: Build
       env:
-        # A pull request links to each notebook instead of running it.
+        # A pull request shows each notebook without running it.
         DISCOPY_SKIP_NOTEBOOKS: ${{ github.event_name == 'pull_request' && '1' || '' }}
-        # The link pages point at this repository at the commit being built.
-        READTHEDOCS_GIT_CLONE_URL: ${{ github.server_url }}/${{ github.repository }}
-        READTHEDOCS_GIT_COMMIT_HASH: ${{ github.event.pull_request.head.sha || github.sha }}
       run: |
         uv run sphinx-build -j auto docs docs/_build/html
     - name: Upload
@@ -178,7 +175,7 @@ jobs:
         name: docs
         path: docs/_build/html
 
-  # Read the Docs runs no notebook: it embeds those the `docs` job rendered on
+  # Read the Docs runs no notebook: it shows those the `docs` job rendered on
   # main, which this job pushes to the rendered-notebooks branch, replacing
   # it, from a job of its own so that the job that runs them cannot write.
   notebooks:
