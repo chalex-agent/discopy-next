@@ -2014,6 +2014,12 @@ def read(cls, box: Box) -> monoidal.TermBase:
     """
     The term a box reads as: a feedback on the right, but for a trace, as a
     :class:`FeedbackTerm`, any other box as its constant.
+
+    >>> x, s = Ty('x'), Ty('s')
+    >>> f = Box('f', x @ s.d, x @ s)
+    >>> print(TermBase.read(f.feedback()))
+    s.feedback(lambda x0, x1: f(x0, x1), dom=x)
+    >>> assert TermBase.read(f) == Constant(f)
     """
     if isinstance(box, Feedback) and not isinstance(box, Trace)\
             and not box.left:

@@ -3334,6 +3334,9 @@ class TermBase(cat.TermBase):
         The one term of a list, or the terms side by side from
         :mod:`~discopy.feedback` up, see
         :meth:`~discopy.cat.TermBase.from_python`.
+
+        >>> a = Variable('a', Ty('x'))
+        >>> assert TermBase.side_by_side([a]) == a
         """
         return terms[0] if len(terms) == 1 else cls.from_python(tuple(terms))
 
