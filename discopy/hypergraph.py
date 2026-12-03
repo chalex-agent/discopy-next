@@ -85,8 +85,8 @@ from discopy import cat, cmap, messages
 from discopy.abc import (
     BalancedCategory, BraidedCategory, ColouredMonoid, ComarkovCategory,
     CompactCategory, DaggerMonoidalCategory, HypergraphCategory,
-    MarkovCategory, PivotalCategory, RigidCategory, SymmetricCategory,
-    TracedCategory)
+    MarkovCategory, MonoidalCategory, PivotalCategory, RigidCategory,
+    SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -653,6 +653,34 @@ class Hypergraph[category](
             tuple(-phase for phase in self.phases))
 
     @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of the category that a hypergraph implements, so that its
+        hypergraphs declare as much structure as it has and no more: not the
+        currying of a closed category that is not compact, nor the head and
+        tail of a dataflow category.
+
+        >>> from discopy import braided, markov, closed
+        >>> from discopy.abc import ClosedMonoidalCategory
+        >>> assert issubclass(Hypergraph[markov.Diagram], MarkovCategory)
+        >>> assert not issubclass(
+        ...     Hypergraph[braided.Diagram], SymmetricCategory)
+        >>> assert not issubclass(
+        ...     Hypergraph[closed.markov.Diagram], ClosedMonoidalCategory)
+        """
+        def implements(level, name):
+            return any(
+                hasattr(owner, name) and not getattr(
+                    getattr(owner, name), "__isabstractmethod__", False)
+                for owner in (cls, level))
+        return tuple(
+            level for level in category.__mro__
+            if level.__module__ == "discopy.abc"
+            and issubclass(level, MonoidalCategory)
+            and all(implements(level, name)
+                    for name in level.__abstractmethods__))
+
+    @classmethod
     def swap(cls, left, right):
         """
         The swap of a symmetric category, absorbed into the wiring.
@@ -732,7 +760,8 @@ class Hypergraph[category](
         cod = cls.ob.tensor(*(doms[i] for i in xs)) if dom else cls.ob.unit()
         boxes = ()
         dom_wires = tuple(range(len(dom)))
-        cod_wires = tuple(Function.permutation(xs, [len(typ) for typ in doms]))
+        cod_wires = tuple(Permutation(Function.permutation(
+            xs, [len(typ) for typ in doms])).dagger())
         return cls(dom, cod, boxes, (dom_wires, (), cod_wires))
 
     @classmethod
@@ -1372,6 +1401,10 @@ class Hypergraph[category](
         sound for them but not complete, it misses the rewrites that need a
         trace, e.g. :cite:t:`BonchiEtAl22b`, Example 4.2.
 
+        A compact category rewrites any bijective hypergraph, with matches
+        that need not be convex: a subgraph bends into a subdiagram with cups
+        and caps, as the interaction nets of :mod:`~discopy.interaction` do.
+
         Example
         -------
         >>> from discopy.markov import Ty, Hypergraph as H
@@ -1379,8 +1412,11 @@ class Hypergraph[category](
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: ... is not rewritable: ...
+        >>> from discopy.compact import Ty, Hypergraph as H
+        >>> H.caps(Ty('x'), Ty('x').r).assert_isrewritable()
         """
-        if issubclass(self.category, HypergraphCategory):
+        if issubclass(self.category, HypergraphCategory) or issubclass(
+                self.category, CompactCategory) and self.is_bijective:
             return
         if not issubclass(self.category, SymmetricCategory)\
                 or not self.is_monogamous or not self.is_acyclic:
@@ -1390,8 +1426,8 @@ class Hypergraph[category](
         """
         The matches of a pattern, i.e. the :meth:`homomorphisms` that have a
         pushout complement, see :meth:`glues`, and that are convex over a
-        symmetric category that is not a hypergraph category, see
-        :meth:`is_convex`.
+        symmetric category that is neither a hypergraph category nor a
+        compact one, see :meth:`is_convex`.
 
         Parameters:
             pattern : The hypergraph to match, e.g. the left of a rule.
@@ -1412,8 +1448,9 @@ class Hypergraph[category](
         """
         self.assert_isrewritable()
         pattern.assert_isrewritable()
-        convex = not issubclass(self.category, HypergraphCategory)
-        for match in self.homomorphisms(pattern, injective=convex):
+        injective = not issubclass(self.category, HypergraphCategory)
+        convex = injective and not issubclass(self.category, CompactCategory)
+        for match in self.homomorphisms(pattern, injective=injective):
             if self.glues(pattern, match) and (
                     not convex or self.is_convex(match)):
                 yield match
@@ -2720,9 +2757,9 @@ class Hypergraph[category](
         spider_types = dict(enumerate(self.spider_types))
         depths = list(range(len(self.boxes)))
         insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (input_wires, _)) in enumerate(
+        for spider, (typ, (input_wires, output_wires)) in enumerate(
                 zip(self.spider_types, self.spider_wires)):
-            if len(input_wires) == 1:
+            if len(input_wires) == 1 or not (input_wires or output_wires):
                 continue
             producer = getattr(
                 self.ports[max(input_wires)], "depth", None
@@ -2755,9 +2792,9 @@ class Hypergraph[category](
         spider_types = dict(enumerate(self.spider_types))
         depths, n_boxes = list(range(len(self.boxes))), len(self.boxes)
         insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (_, output_wires)) in enumerate(
+        for spider, (typ, (input_wires, output_wires)) in enumerate(
                 zip(self.spider_types, self.spider_wires)):
-            if len(output_wires) == 1:
+            if len(output_wires) == 1 or not (input_wires or output_wires):
                 continue
             consumer = getattr(
                 self.ports[min(output_wires)], "depth", None
@@ -3346,9 +3383,11 @@ class Hypergraph[category](
         if not isclass(trace) or issubclass(category, SymmetricCategory):
             trace = ()
         permutation = getattr(category, "permutation_factory", ())
+        wait = getattr(category, "wait_factory", ())
 
         def image(box):
-            if isinstance(box, trace):
+            if isinstance(box, trace)\
+                    or isinstance(box, wait) and box.dom != box.cod:
                 return factory.from_box(box)
             if isinstance(box, permutation):
                 wires = tuple(range(len(box.dom))), (), tuple(box.perm)
@@ -3918,8 +3957,10 @@ class Rewriter:
         for spider in self.dom_wires + self.cod_wires:
             self.ports[spider] += 1
         self.parent = list(range(graph.n_spiders))
-        self.convex = not issubclass(graph.category, HypergraphCategory)
-        if self.convex:
+        self.injective = not issubclass(graph.category, HypergraphCategory)
+        self.convex = self.injective and not issubclass(
+            graph.category, CompactCategory)
+        if self.injective:
             graph.assert_isrewritable()
 
     def find(self, spider: int) -> int:
@@ -4072,13 +4113,13 @@ class Rewriter:
     def matches(self, left: Hypergraph, j: int) -> Iterator[Match]:
         """
         The matches of a pattern with one of its boxes sent to the box ``j``,
-        convex and injective over a symmetric category.
+        injective over a symmetric category, and convex unless it is compact.
         """
         for i, box in enumerate(left.boxes):
             if box != self.boxes[j]:
                 continue
             for match in self.homomorphisms(
-                    left, boxes={i: j}, injective=self.convex):
+                    left, boxes={i: j}, injective=self.injective):
                 if self.glues(left, match) and (
                         not self.convex or self.is_convex(match)):
                     yield match

@@ -1,8 +1,11 @@
-from pytest import raises
+from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import strategies as st
+from pytest import mark, raises
 
-from discopy import compact
+from discopy import compact, frobenius, hypergraph
 from discopy.interaction import (
-    Agent, Diagram, Id, Net, System, Ty, combinators)
+    Agent, Configuration, Diagram, Id, Name, Net, Rewriter, System, Term,
+    Ty, combinators)
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -340,3 +343,174 @@ def test_combinators_labelled_duplicators():
     d0, d1 = agents[2:]
     assert system(d0, d0) == Net.id(A @ A) != system(d0, d1)
     assert set(system(d0, d1).boxes) >= {d0, d1[::-1]}
+
+
+def to_frobenius(graph):
+    """ A net as a frobenius hypergraph, each agent principal port first. """
+    x, boxes, box_wires = frobenius.Ty('x'), [], []
+    for box, (dom, cod) in zip(graph.boxes, graph.box_wires):
+        principal, aux = (dom, cod) if box.is_dagger else (cod, dom)
+        boxes.append(frobenius.Box(box.name, x, x ** len(aux), data=box.data))
+        box_wires.append((principal, aux))
+    return frobenius.Hypergraph(
+        x ** len(graph.dom), x ** len(graph.cod), tuple(boxes),
+        (graph.dom_wires, tuple(box_wires), graph.cod_wires),
+        (x, ) * graph.n_spiders)
+
+
+@st.composite
+def nets(draw, typ, labels):
+    """
+    Random combinator nets on ``typ``, each agent upright or upside down,
+    their ports wired at random: any two on a self-dual wire, an output to
+    an input otherwise, with free ports to even them out and a loop or not.
+    """
+    self_dual = typ.r == typ
+    cells = draw(st.lists(st.tuples(
+        st.sampled_from("γδε"), st.sampled_from(labels), st.booleans()),
+        max_size=10))
+    boxes, ends = [], []
+    for j, (name, label, dagger) in enumerate(cells):
+        agent = Agent(name, typ ** (0 if name == "ε" else 2), typ,
+                      data=label if name == "δ" else None)
+        boxes.append(agent[::-1] if dagger else agent)
+        ends.append(((j, int(not dagger), 0), not dagger))
+        ends += [((j, int(dagger), i), dagger) for i in range(len(agent.dom))]
+    extra = draw(st.integers(0, 2))
+    outputs = [end for end, out in ends if out or self_dual]
+    inputs = [end for end, out in ends if not out and not self_dual]
+    n_dom = 0 if self_dual else extra + max(0, len(inputs) - len(outputs))
+    n_cod = 2 * extra + len(outputs) % 2 if self_dual\
+        else extra + max(0, len(outputs) - len(inputs))
+    outputs += [("dom", i) for i in range(n_dom)]
+    inputs += [("cod", i) for i in range(n_cod)]
+    if self_dual:
+        ends = draw(st.permutations(outputs + inputs))
+        wires = list(zip(ends[::2], ends[1::2]))
+    else:
+        wires = list(zip(outputs, draw(st.permutations(inputs))))
+    dom, cod = [0] * n_dom, [0] * n_cod
+    box_wires = [[[0] * len(b.dom), [0] * len(b.cod)] for b in boxes]
+    for spider, wire in enumerate(wires):
+        for end in wire:
+            if end[0] in ("dom", "cod"):
+                (dom if end[0] == "dom" else cod)[end[1]] = spider
+            else:
+                box_wires[end[0]][end[1]][end[2]] = spider
+    return hypergraph.Hypergraph[Net](
+        typ ** n_dom, typ ** n_cod, tuple(boxes), (tuple(dom), tuple(
+            (tuple(d), tuple(c)) for d, c in box_wires), tuple(cod)),
+        (typ, ) * (len(wires) + draw(st.integers(0, 1))))
+
+
+@mark.parametrize("typ, labels", [
+    (compact.Ty(frobenius.Wire('x')), (None, )),
+    (compact.Ty('A'), (None, )),
+    (compact.Ty(frobenius.Wire('x')), (0, 1))])
+@settings(max_examples=50, deadline=None,
+          suppress_health_check=[HealthCheck.too_slow])
+@given(data=st.data())
+def test_reduce_is_double_pushout(typ, labels, data):
+    """
+    Reducing a net in place gives the normal form of double-pushout
+    rewriting of its frobenius hypergraph, where a wire is self-dual.
+    """
+    graph = data.draw(nets(typ, labels))
+    rewriter = Rewriter(graph)
+    try:
+        rewriter.interact(combinators, max_steps=30)
+    except RuntimeError:
+        assume(False)
+    agents = [Agent('γ', typ @ typ, typ), Agent('ε', compact.Ty(), typ)] + [
+        Agent('δ', typ @ typ, typ, data=label) for label in labels]
+    rules = [(to_frobenius((a >> b[::-1]).to_hypergraph()),
+              to_frobenius(combinators(a, b).to_hypergraph()))
+             for a in agents for b in agents]
+    expected = to_frobenius(graph).normal_form(*rules)
+    assert to_frobenius(rewriter.to_hypergraph()) == expected
+    assert to_frobenius(graph.to_diagram().reduce(combinators)
+                        .to_hypergraph()) == expected
+
+
+def test_reduce_follows_new_active_pairs():
+    """
+    A net, shrunk by Hypothesis, where a step makes an active pair of two
+    agents on a spider already passed, so that reducing it leaves none.
+    """
+    A = compact.Ty('A')
+    gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    graph = hypergraph.Hypergraph[Net](
+        A, compact.Ty(),
+        (gamma[::-1], gamma, gamma, gamma, gamma[::-1], gamma, epsilon),
+        ((0, ), (((1, ), (2, 3)), ((3, 4), (4, )), ((5, 6), (5, )),
+                 ((7, 8), (6, )), ((2, ), (7, 8)), ((9, 0), (1, )),
+                 ((), (9, ))), ()), (A, ) * 10)
+    rewriter = Rewriter(graph)
+    rewriter.interact(combinators)
+    assert not any(map(rewriter.active, range(len(rewriter.spider_types))))
+
+
+A = compact.Ty('A')
+gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+delta_0, delta_1 = (Agent('δ', A @ A, A, data=label) for label in (0, 1))
+AGENTS = gamma, epsilon, delta_0, delta_1
+RULES = [((alpha >> beta.dagger()).to_hypergraph(),
+          combinators(alpha, beta).to_hypergraph())
+         for alpha in AGENTS for beta in AGENTS]
+NETS = [
+    gamma, gamma.r, gamma.dagger().l, Net.swap(A, A.r),
+    Net.caps(A, A.r) >> Net.cups(A, A.r),
+    epsilon @ epsilon >> gamma >> delta_0.dagger(),
+    gamma >> delta_0.dagger() >> gamma >> gamma.dagger(),
+    epsilon >> delta_1.dagger() >> A @ epsilon.dagger(),
+    Net.caps(A.r, A) >> A.r @ delta_0.dagger() >> Net.cups(A.r, A) @ A,
+    Net.caps(A.r, A) >> A.r @ (gamma.dagger() >> A @ delta_1.dagger())
+    >> Net.cups(A.r, A) @ A @ A >> gamma.dagger() @ A]
+
+
+def test_Configuration_from_net_to_net():
+    from discopy import interaction, pivotal  # noqa: F401  # for eval
+    for net in NETS:
+        config = Configuration.from_net(net)
+        assert config.to_net().to_hypergraph() == net.to_hypergraph()
+        assert Configuration.from_net(config.to_net()) == config
+        assert eval(repr(config)) == config
+
+
+def test_Configuration_cycle():
+    x, y = Name('x', A), Name('y', A)
+    cycle = Configuration((Name('y', A.r), ), ((
+        Name('x', A.r), Term(gamma, Term(delta_0, x, y), Term(epsilon))), ))
+    assert str(cycle) == "⟨y | x = γ(δ(x, y), ε)⟩"
+    assert cycle.indirect(0) is None
+    assert Configuration.from_net(cycle.to_net()).to_net().to_hypergraph()\
+        == cycle.to_net().to_hypergraph()
+
+
+def test_Configuration_steps_are_net_rewrites():
+    graphs = [net.to_hypergraph() for net in NETS]
+    graphs = [g for g in graphs if g.is_monogamous and g.is_acyclic]
+    assert len(graphs) == 5
+    for graph in graphs:
+        config = Configuration.from_net(graph.to_diagram())
+        rewrites = list(graph.rewrite(*RULES))
+        steps = [config.interact(i, combinators)
+                 for i in range(len(config.equations))]
+        assert len(rewrites) == len(list(filter(None, steps)))
+        for step in filter(None, steps):
+            assert step.to_net().to_hypergraph() in rewrites
+            for i in range(len(step.equations)):
+                if step.indirect(i) is not None:
+                    assert step.indirect(i).to_net().to_hypergraph()\
+                        == step.to_net().to_hypergraph()
+        assert config.normal_form(combinators).to_net().to_hypergraph()\
+            == graph.normal_form(*RULES)
+
+
+def test_Configuration_ValueError():
+    with raises(ValueError):
+        Name('x', A @ A)
+    with raises(ValueError):
+        Term(gamma.r, Name('x', A))
+    with raises(ValueError):
+        Configuration((), ((Term(epsilon), Term(epsilon)), ))

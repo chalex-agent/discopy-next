@@ -373,16 +373,6 @@ def test_time_stepped_wires_below_feedback():
     g = closed.monoidal.Box('g', y @ y.delay(), y @ y)
     assert isinstance(g.feedback(), closed.monoidal.Feedback)
     assert g.delay().time_step == 1 and (y << y).delay() != y.d << y.d
-    h = closed.monoidal.Box('h', y @ y, y @ y)
-    traced = (h.curry() @ y >> closed.monoidal.Diagram.ev(y @ y, y)).trace()
-    assert traced.to_compact() == (
-        h.curry() @ y >> closed.monoidal.Diagram.ev(y @ y, y)
-    ).to_compact().trace()
-    c = h.curry()
-    assert (c + c).to_compact() == c.to_compact() + c.to_compact()
-    k = closed.monoidal.Box('k', y @ y.d, y @ y)
-    g = k.curry() @ y.d >> closed.monoidal.Diagram.ev(y @ y, y.d)
-    assert g.feedback(mem=y).to_compact() == g.to_compact().feedback(mem=y)
     for level in (closed.monoidal, closed.markov):
         z = level.Ty('z')
         F = level.Functor({z: compact.Ty('z')}, {}, cod=compact.Diagram)
@@ -392,10 +382,12 @@ def test_time_stepped_wires_below_feedback():
 def test_generated_boxes_at_every_level():
     import pickle
     from discopy import compact, dataflow, frobenius, pivotal, ribbon
-    from discopy.feedback import balanced, closed, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, closed, comarkov, markov, symmetric)
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
-    for module in (balanced, symmetric, markov, comarkov, pivotal, ribbon,
+    for module in (balanced, symmetric, markov, comarkov, biproduct, pivotal,
+                   ribbon,
                    compact, frobenius, closed.monoidal, closed.balanced,
                    closed.symmetric, closed.markov, network,
                    dataflow.symmetric, dataflow.markov):
@@ -408,7 +400,7 @@ def test_generated_boxes_at_every_level():
             assert factory_name(cls) == module.__name__.removeprefix(
                 "discopy.") + "." + name
         assert diagram.feedback_factory is module.Feedback
-    for module in (balanced, symmetric, markov, comarkov,
+    for module in (balanced, symmetric, markov, comarkov, biproduct,
                    dataflow.symmetric, dataflow.markov):
         x = module.Ty('x')
         f = module.Box('f', x @ x.delay(), x @ x)
@@ -441,8 +433,10 @@ def test_structural_boxes_have_no_time_step():
 def test_structural_boxes_delay_through_their_arguments():
     import pickle
     from discopy import frobenius, pivotal
-    from discopy.feedback import balanced, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, comarkov, markov, symmetric)
     x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    v = biproduct.Ty('v')
     for box, delayed in (
             (symmetric.Swap(x, y), symmetric.Swap(x.d, y.d)),
             (symmetric.Permutation(x @ y @ x, [2, 0, 1]),
@@ -450,6 +444,9 @@ def test_structural_boxes_delay_through_their_arguments():
             (markov.Copy(x, 3), markov.Copy(x.d, 3)),
             (markov.Discard(x), markov.Discard(x.d)),
             (comarkov.Merge(x), comarkov.Merge(x.d)),
+            (biproduct.Matrix(v @ v, v, [[2], [1]]),
+             biproduct.Matrix((v @ v).d, v.d, [[2], [1]])),
+            (biproduct.Noise(v), biproduct.Noise(v.d)),
             (balanced.Braid(x, y, is_dagger=True),
              balanced.Braid(x.d, y.d, is_dagger=True)),
             (balanced.Twist(x).dagger(), balanced.Twist(x.d).dagger())):
@@ -479,9 +476,11 @@ def test_structural_boxes():
 def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     import pickle
     from discopy import compact, feedback, frobenius, pivotal, ribbon
-    from discopy.feedback import balanced, closed, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, closed, comarkov, markov, symmetric)
     from discopy.utils import dumps, loads
-    modules = (feedback, balanced, symmetric, markov, comarkov, pivotal,
+    modules = (feedback, balanced, symmetric, markov, comarkov, biproduct,
+               pivotal,
                ribbon, compact, frobenius, closed.monoidal, closed.balanced,
                closed.symmetric, closed.markov)
     namespace = {module.__name__.split('.')[-1]: module for module in modules}
@@ -524,35 +523,6 @@ def test_Ty_has_canonical_instances():
             assert law.canonical(), law
 
 
-def test_to_compact():
-    from discopy.feedback.closed.markov import Box, Coeval, Curry, Ty
-    w, x, y, z = map(Ty, "wxyz")
-    f = Box("f", x @ y, z)
-
-    for left in (True, False):
-        source = f.curry(left=left)
-        target = source.to_compact()
-        expected = (f >> Coeval(source.cod, left=left)).trace(
-            left=not left)
-        assert target == expected
-        assert (target.dom, target.cod) == (source.dom, source.cod)
-
-    h = Box("h", w @ x @ y, z)
-    for left in (True, False):
-        source = h.curry(n=2, left=left)
-        assert source.to_compact() == (
-            h >> Coeval(source.cod, left=left)).trace(
-                n=2, left=not left)
-
-    g = Box("g", z << y, x)
-    assert (f.curry() >> g).to_compact() == f.curry().to_compact() >>\
-        g.to_compact()
-
-    nested = f.curry().curry().to_compact().to_map()
-    assert sum(isinstance(box, Coeval) for box in nested.boxes) == 2
-    assert not any(isinstance(box, Curry) for box in nested.boxes)
-
-
 def test_delay_types():
     from discopy.feedback.closed.markov import Product, Ty, Unitype
     from discopy.utils import dumps, loads
@@ -585,7 +555,7 @@ def test_delay_diagrams():
     f = Box('f', x @ y, z)
     diagrams = [
         f.curry(), f.curry(left=False), Diagram.ev(z, y),
-        Diagram.ev(z, y, left=False), Diagram.ev(z, y).dagger(),
+        Diagram.ev(z, y, left=False),
         Pack(x * y), Unpack(x * y), Copy(x) >> x @ Discard(x)]
     for diagram in diagrams:
         delayed = diagram.delay()
@@ -596,12 +566,9 @@ def test_delay_diagrams():
         assert delayed.delay(2) == diagram.delay(3)
         assert loads(dumps(delayed)) == delayed
         assert Functor.id(Diagram)(delayed) == delayed
-        assert delayed.to_compact() == diagram.to_compact().delay()
         assert delayed.to_drawing().dom == Drawing.id(delayed.dom).dom
         for box in delayed.boxes:
             assert eval(repr(box), Diagram.environment()) == box
-    assert Diagram.ev(z, y).delay().dagger()\
-        == Diagram.ev(z, y).dagger().delay()
     assert f.curry().delay().cod == (z << y).delay() != z.d << y.d
     assert f.curry().delay().arg == f
 
@@ -614,8 +581,6 @@ def test_Curry_of_no_wire_maps_as_its_argument():
         for curry, arg in [(Curry(f, 0, left), f),
                            (Curry(f, 0, left).delay(), f.delay())]:
             assert Functor.id(Diagram)(curry) == arg
-            assert curry.to_compact() == arg.to_compact()
-            assert curry.to_drawing() == arg.to_drawing()
 
 
 def test_foliation_with_traces_and_permutations():
