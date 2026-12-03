@@ -991,22 +991,16 @@ class Hypergraph[category](
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
             return result
-        dom, cod, traced = (self.dom[n:], self.cod[n:], self.dom[:n]) if left\
-            else (self.dom[:-n], self.cod[:-n], self.dom[-n:])
+        dom, cod, legs, order, boxes = self.category.trace_boundary(
+            self.dom, self.cod, self.boxes, n, left)
         (dom_wires, into), (cod_wires, out_of) = (
             (wires[n:], wires[:n]) if left else (wires[:-n], wires[-n:])
             for wires in (self.dom_wires, self.cod_wires))
         loop = tuple(range(self.n_spiders, self.n_spiders + n))
-        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
-                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
         cap_wires = [(loop[i], into[i]) if left else (into[i], loop[i])
                      for i in range(n)]
         cup_wires = [(loop[i], out_of[i]) if left else (out_of[i], loop[i])
                      for i in range(n)]
-        order = tuple(reversed(range(n))) if left else tuple(range(n))
-        boxes = tuple(self.category.cap_factory(*legs[i]) for i in order)\
-            + self.boxes + tuple(
-                self.category.cup_factory(*legs[i]) for i in order[::-1])
         box_wires = tuple(((), cap_wires[i]) for i in order) + self.box_wires\
             + tuple((cup_wires[i], ()) for i in order[::-1])
         spider_types = dict(enumerate(self.spider_types)) | {
