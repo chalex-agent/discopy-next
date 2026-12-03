@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [ ] An optyx loop draws its state and effect as boxes on the memory wire where they are not the default, closing #664
+- [WIP] @T-5beb02ee-2026-12-03 14:42 An optyx loop draws its state and effect as boxes on the memory wire where they are not the default, closing #664
