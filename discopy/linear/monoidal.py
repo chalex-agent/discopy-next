@@ -815,7 +815,8 @@ got a, b.
         source = self.freevars[:self.offset] + list(self.variables) + stack\
             + self.freevars[self.offset:]
         wiring = [source.index(wire) for wire in left + stack + right]
-        return self.wire(functor, wiring, self.dom) >> body.eval(functor)
+        return self.name_inputs(
+            self.wire(functor, wiring, self.dom) >> body.eval(functor))
 
 
 class Let(Application, monoidal.Let):

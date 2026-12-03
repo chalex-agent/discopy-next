@@ -1545,6 +1545,23 @@ class Let(TermBase.let_factory):  # ty: ignore[unsupported-base]
     (g(a), k(b))
     >>> assert term.canonical_form().eval() == term.eval()
     """
+    @staticmethod
+    def contractible(func, arg):
+        """
+        Whether a statement is a redex to contract, see
+        :meth:`~discopy.monoidal.Let.contractible`, and its variable is not
+        fed into a :class:`TraceTerm`: inlining it there would move its
+        expression inside the trace, which free diagrams do not equate.
+
+        >>> x, u = Ty('x'), Ty('u')
+        >>> f, g = Constant(Box('f', x, x)), Constant(Box('g', x @ u, x @ u))
+        >>> term = let(f(Variable('a', x)), lambda b: u.trace(
+        ...     lambda w: g(b, w)))
+        >>> assert term.canonical_form() == term
+        """
+        return monoidal.Let.contractible(func, arg)\
+            and not traced(func.body, func.head)
+
     def canonical_form(self):
         result = super().canonical_form()
         if not isinstance(result, Let) or not result.func.variables\
@@ -1561,6 +1578,63 @@ class Let(TermBase.let_factory):  # ty: ignore[unsupported-base]
                 return inlined.canonical_form()\
                     if inlined.context == result.context else result
         return result
+
+
+def traced(term: monoidal.TermBase, variable) -> bool:
+    """
+    Whether a variable is free in a :class:`TraceTerm` inside a term.
+
+    >>> x, u = Ty('x'), Ty('u')
+    >>> g, b = Constant(Box('g', x @ u, x @ u)), Variable('b', x)
+    >>> assert traced(u.trace(lambda w: g(b, w)), b) and not traced(b, b)
+    """
+    if variable not in term.freevars:
+        return False
+    if isinstance(term, TraceTerm):
+        return True
+    return any(traced(part, variable) for part in term.parts
+               if isinstance(part, monoidal.TermBase))
+
+
+def copied(body: monoidal.TermBase) -> monoidal.TermBase | None:
+    """
+    The expression ``e`` of a body ``let y = e in (y, y)``, which outputs
+    ``e`` twice, once to be fed back: the body of a fixpoint, see
+    :meth:`~discopy.feedback.markov.Ty.fix`, else ``None``.
+
+    >>> from discopy.feedback import markov
+    >>> x = markov.Ty('x')
+    >>> f = markov.Constant(markov.Box('f', x, x))
+    >>> body = let(f(markov.Variable('a', x)), lambda y: Tuple.of(y, y))
+    >>> assert copied(body) == f(markov.Variable('a', x))
+    >>> assert copied(f) is None
+    """
+    if not isinstance(body, Let)\
+            or not isinstance(body.func.body, Application):
+        return None
+    head, arguments = body.func.body.spine
+    variables = list(body.func.variables)
+    return body.arg if isinstance(head, Tuple)\
+        and arguments == variables + variables else None
+
+
+def copy_twice(expression: monoidal.TermBase) -> monoidal.TermBase:
+    """
+    The body ``let y = e in (y, y)`` of a fixpoint of an expression ``e``,
+    see :func:`copied`.
+
+    >>> from discopy.feedback import markov
+    >>> x = markov.Ty('x')
+    >>> e = markov.Constant(markov.Box('f', x, x))(markov.Variable('a', x))
+    >>> assert copied(copy_twice(e)) == e
+    """
+    outputs: list = []
+    for wire in expression.wires(expression.cod):
+        outputs.append(expression.variable_factory.fresh(
+            "y", wire, expression, *outputs))
+    return expression.let_factory(expression.bind(
+        outputs, expression.tuple_factory.of(*outputs, *outputs)),
+        expression)
 
 
 class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
@@ -1621,8 +1695,12 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
 
     def __str__(self):
         binder = self.binder
-        dom = self.body.types(self.variables)
-        dom = f"({dom})" if len(self.variables) > 1 else str(dom)
+        typ = self.body.types(self.variables)
+        dom = f"({typ})" if len(self.variables) > 1 else str(typ)
+        fixed = copied(self.body)
+        if fixed is not None and fixed.cod == typ:
+            names = ", ".join(x.name for x in self.variables)
+            return f"{dom}.fix(lambda {names}: {fixed})"
         return f"{dom}.trace({binder.function})"
 
     def atoms(self) -> list:
@@ -1757,31 +1835,23 @@ state t delayed, and its body to output the state last.
             f" {x.name}," for x in self.inputs + self.state).rstrip(",")
         mem = str(self.mem) if len(self.mem) == 1 else f"({self.mem})"
         if self.fixed is not None:
-            return f"{mem}.fix(lambda{names}: {self.fixed})"
+            return f"{mem}.gfix(lambda{names}: {self.fixed})"
         dom = f", dom={self.stack}" if self.inputs else ""
         return f"{mem}.feedback(lambda{names}: {self.body}{dom})"
 
     @property
     def fixed(self) -> monoidal.TermBase | None:
         """
-        The expression of a recursive definition ``x = e``, see
-        :meth:`~discopy.feedback.markov.Ty.fix`, when the term is one: a
-        binder of no input whose body lets ``y = e`` and outputs ``y``
-        twice, once as the next state.
+        The expression of a guarded recursive definition ``x = e``, see
+        :meth:`~discopy.feedback.markov.Ty.gfix`, when the term is one: a
+        binder of no input whose body copies ``e``, once as the next state.
 
         >>> from discopy.feedback import markov
         >>> x = markov.Ty('x')
         >>> f = markov.Constant(markov.Box('f', x.d, x))
-        >>> assert x.fix(lambda a: f(a)).fixed == f(markov.Variable('a', x.d))
+        >>> assert x.gfix(lambda a: f(a)).fixed == f(markov.Variable('a', x.d))
         """
-        body = self.body
-        if self.inputs or not isinstance(body, Let)\
-                or not isinstance(body.func.body, Application):
-            return None
-        head, arguments = body.func.body.spine
-        variables = list(body.func.variables)
-        return body.arg if isinstance(head, Tuple)\
-            and arguments == variables + variables else None
+        return None if self.inputs else copied(self.body)
 
     def atoms(self) -> list:
         bound = self.inputs + self.state
@@ -1852,8 +1922,16 @@ state t delayed, and its body to output the state last.
         >>> f = Constant(Box('f', x, x))
         >>> print(Ty().feedback(lambda: f(Variable('a', x))).canonical_form())
         f(a)
+
+        Sliding holds on the nose too: the state comes in the order of its
+        first use, see :meth:`ordered`.
         """
-        return self.rewrite(self.body.canonical_form())
+        result = self.rewrite(self.body.canonical_form())
+        head, arguments = result.spine if isinstance(
+            result, Application) else (result, [])
+        if not isinstance(head, FeedbackTerm):
+            return result
+        return head.ordered()(*arguments) if arguments else head.ordered()
 
     def rewrite(self, body: monoidal.TermBase) -> monoidal.TermBase:
         """ The binder of a body rewritten, see :meth:`canonical_form`. """
@@ -1949,7 +2027,7 @@ state t delayed, and its body to output the state last.
         >>> term = (s @ u).feedback(lambda c, d: (f(c, d), h(a), k(b)))
         >>> print(term.slide([1, 0]))
         (u @ s).feedback(lambda d, c: (f(c, d), k(b), h(a)))
-        >>> assert term.slide([1, 0]).alpha_eq(term)
+        >>> assert term.slide([1, 0]).ordered() == term
         """
         if list(permutation) == list(range(len(self.state))):
             return self
@@ -1979,6 +2057,54 @@ state t delayed, and its body to output the state last.
         return type(self)(self.inputs, state, self.let_factory(
             self.bind(variables, Tuple.of(*arguments)), expression))
 
+    def ordered(self) -> FeedbackTerm:
+        """
+        The slide of the binder, see :meth:`slide`, with its state in normal
+        order, that of first use: the wires of the state are met reading
+        the outputs of the body, then the next value of each wire met, and
+        the others in the order of their types and of their next values.
+        It does not depend on the order of the state, so that two binders
+        that differ by a slide have the same normal order and sliding holds
+        of canonical forms on the nose, see :meth:`canonical_form`.
+
+        Example
+        -------
+        >>> from discopy.feedback import symmetric
+        >>> x, s, u = map(symmetric.Ty, "xsu")
+        >>> f = symmetric.Constant(
+        ...     symmetric.Box('f', x @ s.d @ u.d, x @ s @ u))
+        >>> term = (s @ u).feedback(lambda a, b, c: f(a, b, c), dom=x)
+        >>> slid = term.slide([1, 0])
+        >>> print(slid)
+        (u @ s).feedback(lambda a, c, b: let(f(a, b, c), \
+lambda y, y_, y__: (y, y__, y_)), dom=x)
+        >>> assert slid.ordered() == term == term.ordered()
+        """
+        if len(self.slides()) == 1:
+            return self
+        head, arguments = self.body.spine if isinstance(
+            self.body, Application) else (self.body, [])
+        if isinstance(head, Tuple) and len(arguments) == len(self.body.cod):
+            outputs = arguments[:len(self.cod)]
+            following = dict(zip(self.state, arguments[len(self.cod):]))
+        else:
+            outputs, following = [self.body], {}
+        order: list = []
+
+        def meet(terms):
+            for term in terms:
+                for atom in term.atoms():
+                    if atom in self.state and atom not in order:
+                        order.append(atom)
+                        meet([following[atom]] if atom in following else [])
+
+        def key(variable):
+            return str(variable.cod), str(following.get(variable, ""))
+        meet(outputs)
+        while len(order) < len(self.state):
+            meet([min((x for x in self.state if x not in order), key=key)])
+        return self.slide([self.state.index(x) for x in order])
+
     def slides(self) -> list[tuple[int, ...]]:
         """
         The permutations of the state the term slides along, see
@@ -1993,24 +2119,17 @@ state t delayed, and its body to output the state last.
     def alpha_eq_under(self, scopes, others, depth=0):
         """
         Binders alike, of inputs and states of the same types, with bodies
-        alpha-equivalent up to sliding the state of the others, see
-        :meth:`slide`.
+        alpha-equivalent: a slide is not a renaming, it is absorbed by the
+        canonical form instead, see :meth:`ordered`.
         """
         if not self.alike(others):
             return False
-
-        def alike(scope, other):
-            if [x.cod for x in other.inputs] != [x.cod for x in self.inputs]\
-                    or [x.cod for x in other.state]\
-                    != [x.cod for x in self.state]:
-                return False
-            return self.alpha_eq_bound(
+        return all(
+            [x.cod for x in other.inputs] == [x.cod for x in self.inputs]
+            and [x.cod for x in other.state] == [x.cod for x in self.state]
+            and self.alpha_eq_bound(
                 [scopes[0], scope], [self.body, other.body],
                 [self.inputs + self.state, other.inputs + other.state], depth)
-
-        return all(any(
-            alike(scope, other.slide(permutation))
-            for permutation in other.slides())
             for scope, other in zip(scopes[1:], others))
 
     @classmethod
@@ -2034,24 +2153,35 @@ state t delayed, and its body to output the state last.
         kappa = cls.from_diagram(box.arg)
         n = len(kappa.variables) - len(box.mem)
         return cls.feedback_factory(
-            kappa.variables[:n], kappa.variables[n:], kappa.body)
+            kappa.variables[:n], kappa.variables[n:], kappa.body).ordered()
 
 
-def read(cls, box: Box) -> monoidal.TermBase:
+def read(cls, box: Box, arguments=()) -> monoidal.TermBase:
     """
-    The term a box reads as: a feedback on the right, but for a trace, as a
-    :class:`FeedbackTerm`, any other box as its constant.
+    The term a box applied to the variables on its inputs reads as: a
+    feedback on the right as a :class:`FeedbackTerm`, a trace on the right
+    as the :class:`TraceTerm` of its argument with the variables on its
+    inputs free in its body, any other box as its constant.
 
     >>> x, s = Ty('x'), Ty('s')
-    >>> f = Box('f', x @ s.d, x @ s)
-    >>> print(TermBase.read(f.feedback()))
-    s.feedback(lambda x0, x1: f(x0, x1), dom=x)
-    >>> assert TermBase.read(f) == Constant(f)
+    >>> f, a = Box('f', x @ s.d, x @ s), Variable('a', x)
+    >>> print(TermBase.read(f.feedback(), [a]))
+    s.feedback(lambda x0, x1: f(x0, x1), dom=x)(a)
+    >>> g = Box('g', x @ s, x @ s)
+    >>> print(TermBase.read(g.trace(), [a]))
+    s.trace(lambda x1: g(a, x1))
+    >>> h = Box('h', x, x)
+    >>> assert TermBase.read(h, [a]) == Constant(h)(a)
     """
-    if isinstance(box, Feedback) and not isinstance(box, Trace)\
-            and not box.left:
-        return cls.feedback_factory.from_box(box)
-    return cls.constant_factory(box)
+    if isinstance(box, Trace) and not box.left:
+        kappa = cls.from_diagram(box.arg)
+        n = len(kappa.variables) - len(box.mem)
+        inputs, fed = kappa.variables[:n], kappa.variables[n:]
+        body = kappa.body.substitute(dict(zip(inputs, arguments)))
+        return cls.trace_factory(fed, body)
+    if isinstance(box, Feedback) and not box.left:
+        return cls.feedback_factory.from_box(box)(*arguments)
+    return cls.constant_factory(box)(*arguments)
 
 
 TermBase.read = classmethod(read)

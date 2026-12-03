@@ -799,13 +799,14 @@ def test_FeedbackTerm():
     k = S.Constant(S.Box('k', x @ s.d @ u.d, x @ s @ u))
     both = x(lambda a: (s @ u).feedback(lambda b, c, d: k(b, c, d))(a))
     slid = x(lambda a: both.body.func.slide([1, 0])(a))
-    assert slid != both and slid.alpha_eq(both)
+    assert slid != both and slid.canonical_form() == both.canonical_form()
     assert streams(slid) == streams(both) != streams(x(lambda a: g(a)))
     nested = x(lambda a: s.feedback(lambda b, c: u.feedback(
         lambda e: k(b, c, e)))(a))
     assert nested.canonical_form().alpha_eq(both.canonical_form())
-    for term in (both, nested, strong, tight[1]):
-        assert term.eval().to_term().alpha_eq(term.closure().canonical_form())
+    for term in (both, slid, nested, strong, tight[1]):
+        closed = term.closure()
+        assert closed.eval().to_term() == closed.canonical_form()
 
 
 def test_trace_into_streams():
@@ -816,3 +817,18 @@ def test_trace_into_streams():
                 cod=stream.Stream)
     with raises(AxiomError, match="no trace"):
         F(Box('f', x @ x, x @ x).trace())
+
+
+def test_fix_and_gfix():
+    from discopy.feedback import markov as M
+    x = M.Ty('x')
+    f, g = M.Constant(M.Box('f', x, x)), M.Constant(M.Box('g', x.d, x))
+    traced, guarded = x.fix(lambda a: f(a)), x.gfix(lambda a: g(a))
+    assert isinstance(traced, M.TraceTerm) and traced.cod == x
+    assert isinstance(guarded, M.FeedbackTerm) and guarded.cod == x
+    assert str(traced) == "x.fix(lambda a: f(a))"
+    assert str(guarded) == "x.gfix(lambda a: g(a))"
+    assert traced.eval() == (f.box >> M.Diagram.copy(x)).trace()
+    assert guarded.eval() == (g.box >> M.Diagram.copy(x)).feedback()
+    for term in (traced, guarded):
+        assert term.eval().to_term() == term

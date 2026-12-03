@@ -200,7 +200,8 @@ class FeedbackTerm(balanced.FeedbackTerm, TermBase):
     >>> f = Constant(Box('f', x @ s.d @ u.d, x @ s @ u))
     >>> term = (s @ u).feedback(lambda a, b, c: f(a, b, c), dom=x)
     >>> assert isinstance(term, FeedbackTerm)
-    >>> assert term.alpha_eq(term.slide([1, 0])) and term.slide([1, 0]) != term
+    >>> slid = term.slide([1, 0])
+    >>> assert slid != term and slid.canonical_form() == term
     """
 
 

@@ -63,7 +63,7 @@ from discopy.drawing.typst_ast import (
 from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     BOX_DRAWING_ATTRIBUTES as ATTRIBUTES,
     DRAWING_DEFAULT as DEFAULT, COLORS, SHAPES, RIBBON_FOLD_DEPTH,
-    TRANSPARENT)
+    TRANSPARENT, wire_label)
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
@@ -1037,7 +1037,7 @@ class Backend(ABC):
             return  # A wire at a fixed point of a permutation.
         if hasattr(x.inside[0], "reposition_label"):
             j += 0.25  # The label of e.g. cups, caps and swaps.
-        label = str(x.inside[0])
+        label = wire_label(x.inside[0])
         pad_i, pad_j = params.get('textpad', DEFAULT['textpad'])
         i += pad_i
         j -= pad_j

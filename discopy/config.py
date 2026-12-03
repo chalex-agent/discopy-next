@@ -99,8 +99,21 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.name if box.name.isidentifier() else "symbol")
 }
 
+
+def wire_label(ob) -> str:
+    """
+    The label of a wire: ``x: X`` when it carries a variable ``x``.
+
+    >>> from discopy.cat import Ob
+    >>> print(wire_label(Ob('X')), wire_label(Ob('X').named('x')))
+    X x: X
+    """
+    variable = getattr(ob, "variable", None)
+    return f"{variable}: {ob}" if variable else str(ob)
+
+
 WIRE_DRAWING_ATTRIBUTES = {
-    "right_margin": lambda ob: text_width(str(ob)),
+    "right_margin": lambda ob: text_width(wire_label(ob)),
 }
 
 #: Mapping from attribute to function from object to default value, for the

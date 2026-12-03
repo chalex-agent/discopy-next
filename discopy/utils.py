@@ -578,8 +578,17 @@ def from_tree(tree: dict):
     >>> from discopy.cat import Box
     >>> f = Box('f', 'x', 'y', data=42)
     >>> assert from_tree(tree) == f >> f[::-1]
+
+    The name of a variable on a wire is read back too, see
+    :meth:`~discopy.cat.Ob.named`.
+
+    >>> from discopy.cat import Ob
+    >>> assert from_tree(Ob('x').named('a').to_tree()).variable == 'a'
     """
-    return resolve_factory(tree['factory']).from_tree(tree)
+    result = resolve_factory(tree['factory']).from_tree(tree)
+    if "variable" in tree:
+        result = result.named(tree["variable"])
+    return result
 
 
 def resolve_factory(name: str) -> type:
