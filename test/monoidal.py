@@ -641,6 +641,7 @@ def test_locations():
     x = Ty('x')
     io, mem = (Box(n, x, x, locations={n}) for n in ("io", "mem"))
     both, pure = Box('both', x, x, locations={'io', 'mem'}), Box('a', x, x)
+    assert pure.is_central and not (pure @ io).is_central
     assert InterchangeEquation(io @ x >> x @ mem, x @ mem >> io @ x)
     assert not InterchangeEquation(io @ x >> x @ both, x @ both >> io @ x)
     with raises(AxiomError):
