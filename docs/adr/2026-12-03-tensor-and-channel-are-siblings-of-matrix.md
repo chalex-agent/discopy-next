@@ -34,6 +34,6 @@ and on the functor into channels, "yeah compact sounds right".
 
 ## Status
 
-Accepted 2026-12-03, carried out by
+Accepted, 2026-12-03. Carried out by
 [next#771](https://github.com/rel-int/discopy-next/pull/771); `requires` is planned in
 [next#932](https://github.com/rel-int/discopy-next/pull/932).

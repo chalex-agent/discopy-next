@@ -10,5 +10,6 @@ longer a `Tensor` but a dagger `abc.CompactCategory` and an
 [next#920](https://github.com/rel-int/discopy-next/pull/920), and not Markov,
 whose counitality it declared failing: its `copy` copies in the
 computational basis, decohering a quantum wire it is discarded from.
-`Tensor.zero` and `Channel.__init__` give way to `Array.shape`
+`Tensor.zero` and `Channel.__init__` are now `Array`'s, which read the
+shape of each array from `shape`
 ([next#771](https://github.com/rel-int/discopy-next/pull/771)).
