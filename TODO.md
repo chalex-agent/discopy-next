@@ -12,4 +12,4 @@
 - [x] Add ribbon.Uncurl, ribbon.Uncross, and ribbon.BraidedUnsnake with smooth frames for Rewrite.to_gif
 - [x] Wire Reidemeister I and braided snakes into ribbon/compact rewrite_to and snake_removal/normalization
 - [x] Add unit tests, test/cat.py entries, doctests with gifs, and changelog fragment
-- [WIP] @agy-68307993-2026-12-03 15:16 Run full verification gates (pytest, doctests, proptest, ruff, pflake8, ty, next-checks)
+- [x] Run full verification gates (pytest, doctests, proptest, ruff, pflake8, ty, next-checks)
