@@ -1071,7 +1071,7 @@ class Functor(cat.Functor):
     def __init__(self, functor: cat.Functor):
         assert_isinstance(functor, cat.Functor)
         self.functor = functor
-        super().__init__(functor.ob_map, functor.ar_map,
+        super().__init__(self, self,
                          dom=Int(functor.dom), cod=Int(functor.cod))
 
     @classmethod
@@ -1095,18 +1095,17 @@ class Functor(cat.Functor):
         natural = (dom or Ribbon).natural
         return cls(natural.functor_factory.id(natural))
 
-    def then(self, *others: Functor) -> Functor:
+    @unbiased
+    def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
         composite: ``Int(F) >> Int(G) == Int(F >> G)``.
 
         Parameters:
-            others : The other functors with which to compose.
+            other : The other functor with which to compose.
         """
-        for other in others:
-            assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(
-            *(other.functor for other in others)))
+        assert_isinstance(other, Functor)
+        return type(self)(self.functor.then(other.functor))
 
     def __call__(self, other):
         if isinstance(other, Ty):

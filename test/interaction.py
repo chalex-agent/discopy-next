@@ -659,7 +659,8 @@ def test_Int_acts_on_functors():
     assert hypergraph(Int(G)(f_ @ g_))\
         == hypergraph(Int(G)(f_) @ Int(G)(g_))
     assert Int(G)(X) == Ty[T](x @ y, x) and Int(G)(-X) == -Int(G)(X)
-    assert Int(G) >> Int(H) == Int(G >> H)
+    assert Int(G) >> Int(H) == Int(G >> H) == Int(G).then(other=Int(H))
+    assert Int(G).ob_map[X] == Int(G)(X) and Int(G).ar_map[f_] == Int(G)(f_)
     assert (Int(G) >> Int(H))(f_) == Int(H)(Int(G)(f_))
     assert Functor.id(Int(D))(f_) == f_
     R, S = ribbon.Ty('r'), ribbon.Ty('s')

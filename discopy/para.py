@@ -768,7 +768,7 @@ class Functor(cat.Functor):
     def __init__(self, functor: cat.Functor):
         assert_isinstance(functor, cat.Functor)
         self.functor = functor
-        super().__init__(functor.ob_map, functor.ar_map,
+        super().__init__(self, self,
                          dom=Para(functor.dom), cod=Para(functor.cod))
 
     @classmethod
@@ -791,18 +791,17 @@ class Functor(cat.Functor):
         category = (dom or Symmetric).category
         return cls(category.functor_factory.id(category))
 
-    def then(self, *others: Functor) -> Functor:
+    @unbiased
+    def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
         composite: ``Para(F) >> Para(G) == Para(F >> G)``.
 
         Parameters:
-            others : The other functors with which to compose.
+            other : The other functor with which to compose.
         """
-        for other in others:
-            assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(
-            *(other.functor for other in others)))
+        assert_isinstance(other, Functor)
+        return type(self)(self.functor.then(other.functor))
 
     def __call__(self, other):
         if isinstance(other, Symmetric):

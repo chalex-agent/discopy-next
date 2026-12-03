@@ -259,7 +259,8 @@ def test_Para_acts_on_functors():
     assert up_to(Para(G)(f_ >> g_)) == up_to(Para(G)(f_) >> Para(G)(g_))
     assert up_to(Para(G)(f_ @ g_)) == up_to(Para(G)(f_) @ Para(G)(g_))
     assert Para(G)(f_).param == r @ r and Para(G)(g_).copar == r @ r
-    assert Para(G) >> Para(H) == Para(G >> H)
+    assert Para(G) >> Para(H) == Para(G >> H) == Para(G).then(other=Para(H))
+    assert Para(G).ar_map[f_] == Para(G)(f_)
     assert (Para(G) >> Para(H))(f_) == Para(H)(Para(G)(f_))
     assert Functor.id(Markov)(f_) == f_
     K = F({a: int, b: int, r: int},
