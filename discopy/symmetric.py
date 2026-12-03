@@ -322,7 +322,10 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         the rules of a weaker structure is not mixed with the sample, which
         has all the structure of the category.
 
-        Parameters are those of :meth:`search`.
+        Parameters are those of :meth:`search`, but ``locations``, which
+        raises :class:`NotImplementedError` when true: a hypergraph, which
+        the sample goes through, does not keep the order of boxes on a
+        location yet.
 
         >>> from hypothesis import find
         >>> x = Ty('x')
