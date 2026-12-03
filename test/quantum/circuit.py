@@ -646,6 +646,10 @@ def test_wait_and_feedback_are_circuits():
         dom=qubit, cod=qubit.delay(), mem=qubit)
     assert isinstance(loop, Feedback) and isinstance(loop, Circuit)
     assert H >> loop == (H >> loop) >> Circuit.id(qubit.delay())
+    assert not wait.is_mixed and Circuit.wait(qubit @ bit).is_mixed
+    assert not loop.is_mixed and (Discard() @ Circuit.swap(
+        qubit, qubit.delay())).feedback(
+            dom=qubit @ qubit, cod=qubit.delay(), mem=qubit).is_mixed
 
 
 def test_delayed_bubbles_and_sums():
