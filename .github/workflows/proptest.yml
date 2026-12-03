@@ -22,14 +22,18 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The whole matrix on main runs for about half an hour on 4 vCPUs.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
     env:
-      # Every run replays what the database remembers and generates the few
-      # examples of a pull request on top, from a fixed seed so that a run
-      # draws the same examples every time. `explore`'s thousand examples on
-      # every cell of the matrix is some 33 hours, so no run searches deeper
-      # until the strategies draw better terms for less.
-      HYPOTHESIS_PROFILE: pr
+      # A pull request runs `fast`: one cell per declaration of a law, at the
+      # enrolled category nearest the class declaring it, derandomized. Every
+      # other run checks the whole matrix under `pr`: it replays what the
+      # database remembers and generates the few examples of a pull request
+      # on top, from a fixed seed so that a run draws the same examples every
+      # time. `explore`'s thousand examples on every cell of the matrix is
+      # some 33 hours, so no run searches deeper until the strategies draw
+      # better terms for less.
+      HYPOTHESIS_PROFILE: ${{ github.event_name == 'pull_request' && 'fast' || 'pr' }}
       PYTEST_ADDOPTS: --hypothesis-seed=0
       # The repository whose example database the `shared` profile replays:
       # this one, which uploads it below, rather than the default upstream.
@@ -41,7 +45,12 @@ jobs:
     - uses: ./.github/actions/setup
       with:
         python-version: "3.14"
+        # The matrix enrols the categories of discopy.optyx, which imports
+        # cotengra and sympy.
+        groups: dev optyx
     - name: Download the example database
+      # Not on a pull request, whose `fast` profile reads no database.
+      if: github.event_name != 'pull_request'
       uses: dawidd6/action-download-artifact@27e4ae67c24b67d3b54bc6d6a45475be1e28031b # v26
       with:
         name: hypothesis-example-db
@@ -50,6 +59,9 @@ jobs:
         workflow_conclusion: completed
         if_no_artifact_found: warn
     - name: Download the previous report
+      # Not on a pull request, whose `fast` run checks a sample of the cells
+      # of main's report and would name all the others as no longer checked.
+      if: github.event_name != 'pull_request'
       # The cells the previous run checked, so that this one can name the
       # ones it no longer checks. Missing on the first run and on a branch
       # whose only ancestor runs predate this artifact, which the comparison
@@ -75,7 +87,8 @@ jobs:
       run:
         uv run pytest proptest/ -n logical -p no:benchmark -vrxX
         --hypothesis-show-statistics
-        --proptest-baseline=baseline/proptest-report.json
+        ${{ github.event_name != 'pull_request'
+        && '--proptest-baseline=baseline/proptest-report.json' || '' }}
         --proptest-report=report/proptest-report.json
     - name: Upload the report
       # Written whether the suite passed or not, and uploaded on the same

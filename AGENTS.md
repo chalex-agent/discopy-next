@@ -38,7 +38,6 @@ Each human's agents move their own open work from upstream, never somebody else'
 - [test](test/) mirrors `discopy/`: one file per module, and a directory per subpackage (`closed`, `drawing`, `lambek`, `monad`, `neural`, `python`, `quantum`) with one file per submodule; `kleisli` is tested by a single `test/kleisli.py`, `neural/torch.py` by `neural/torch_module.py`, `traced` and `drawing/widget` have no file of their own, and `optyx` keeps its own layout of topic-named files with `compiler/` and `graph_data/` directories. Shared test code and data live in `fixtures`, and the tikz baselines in `drawing/tikz`: pytest imports test files by path (`--import-mode=importlib`), not by basename, so `test/abc.py` does not clash with the standard `abc` already loaded, and no test file imports another
 - [proptest](proptest/) holds the property matrix and [benchmark](benchmark/) the scaling benchmarks, both outside pytest's `testpaths` and run explicitly: see CONTRIBUTING.md's "Run the property tests" and "Run the benchmarks"; [.github/tests](.github/tests/) tests the composite action and the scripts in `.github/`
 - [discolean](discolean/) is the Lake package of DisCoPy's Lean, built on Mathlib and outside the Python package and `testpaths`: the categories of `discopy.abc` compiled to Lean by [discopy.lean](discopy/lean.py) into `DisCoLean/ABC.lean`, generated and not edited by hand, half of the coherence theorem of `monoidal` against them (Diagram(S) satisfies its laws), and models of `egraph.partition`, the pure `EGraph` (`merge`, `add`, `rebuild`) and the `Builder` with theorems proved on them and a differential test against the Python: see CONTRIBUTING.md's "Run the Lean proofs"
-- [paper](paper/) is the tool paper, Typst source with its LaTeX written by `paper/transpile.py`, outside the package: `test/paper_build.py` runs its listings and draws its figures with the Typst and the TikZ backends, see CONTRIBUTING.md's "Build the paper"
 - [docs](docs/) is the Sphinx site: marimo notebooks in `docs/notebooks/` (rendered by `sphinx-build` through `docs/export_notebooks.py`, their `.rst` and HTML not committed) and, in `docs/_static/`, the pictures the tests and doctests draw with `draw(doctest=...)` and check against
 
 ## How
@@ -53,7 +52,7 @@ Before pushing anything, make sure that:
 - you have reported any bugs or confusing docs that you encounter even if unrelated
 - you have added docs and tests that are complete but concise as best as you can
 - you have [added a changelog fragment](CONTRIBUTING.md#add-a-changelog-entry) for any user-facing change
-- you have run every check of [Run the unit tests](CONTRIBUTING.md#run-the-unit-tests): pflake8, pylint, ruff, ty, coverage and the notebooks, plus actionlint, `pflake8 .github` and `.github/tests` for a change under `.github/`
+- you have run every check of [Run the unit tests](CONTRIBUTING.md#run-the-unit-tests): pflake8, ruff, ty, coverage and the notebooks (pylint runs on `main` after the merge: whoever merged fixes a red one, and `next-checks --only pylint` runs it beforehand), plus actionlint, `pflake8 .github` and `.github/tests` for a change under `.github/`
 - you have respected the [code style guide](STYLE.md)
 
 A pull request is **ready for sign-off** when all three of these hold:

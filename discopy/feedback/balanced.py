@@ -12,8 +12,12 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
+    Layer
+    BraidWord
     Braid
     Twist
     DualRailBraid
@@ -21,9 +25,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
     DualRail
@@ -46,13 +48,56 @@ its wires do.
 
 from __future__ import annotations
 
-from discopy import balanced, cmap, feedback, hypergraph, messages
+from discopy import (
+    balanced, braided, cmap, feedback, hypergraph, messages, monoidal)
 from discopy.abc import BalancedTracedCategory
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty, Nat, Layer)
+    Wire)
+
+
+@factory
+class Ty(balanced.Ty, feedback.Ty):
+    """
+    A balanced feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(balanced.Nat, feedback.Nat, Ty):
+    """
+    A natural number ``n`` seen as a balanced feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
+
+
+class Layer(feedback.Layer, braided.Layer):
+    """
+    A balanced feedback layer is a feedback layer whose plumbing is a
+    :class:`BraidWord` when it braids its wires.
+
+    >>> x, y, z = map(Ty, "xyz")
+    >>> assert Layer(BraidWord(x @ y, [1]), z)\\
+    ...     == Layer(BraidWord(x @ y @ z, [1]))
+    >>> assert Layer.is_plumbing_box(BraidWord(x @ y, [1]))
+    """
 
 
 @factory
@@ -68,6 +113,8 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
     ob = Ty
     layer_factory = Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
+    spherical = BalancedTracedCategory.spherical.failing(
+        messages.FREE_SPHERICAL)
 
 
 class Box(balanced.Box, feedback.Box, Diagram):
@@ -79,6 +126,15 @@ class Box(balanced.Box, feedback.Box, Diagram):
         dom (Ty) : The domain of the box, i.e. its input.
         cod (Ty) : The codomain of the box, i.e. its output.
         time_step (int) : The number of times the box has been delayed.
+    """
+
+
+class BraidWord(balanced.BraidWord, Box):
+    """
+    A braid word in a balanced feedback diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
     """
 
 
@@ -130,11 +186,12 @@ class DualRail(balanced.DualRail, Functor):
     dual_rail_braid_factory = DualRailBraid
 
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
+Layer.plumbing = (monoidal.Ty, BraidWord)
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail
@@ -142,8 +199,24 @@ CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+
+
+class TraceTerm(feedback.TraceTerm, TermBase):
+    """
+    The binding of a recursive variable in a balanced traced category, see
+    :class:`~discopy.feedback.TraceTerm`.
+
+    >>> x, u = Ty('x'), Ty('u')
+    >>> f = Box('f', x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
+    """
+
+
+TermBase.trace_factory = TraceTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm
 
 
 Bubble = Box.from_args

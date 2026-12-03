@@ -37,6 +37,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -62,7 +63,7 @@ the second quantisation of ``f``, see the notebook
 
 from __future__ import annotations
 
-from typing import Callable, ClassVar, Self
+from typing import ClassVar, Self
 
 from discopy import monoidal, messages
 from discopy.abc import DaggerCategory, LinearCategory, MonoidalCategory
@@ -77,32 +78,22 @@ from discopy.utils import (
 class Ty(monoidal.Ty):
     """
     A type with a bang, a monoidal type whose wires may be
-    :class:`BangOb`.
+    :class:`BangOb`. Applied to a Python function it is a :class:`Kappa`
+    of the terms of its :attr:`term_factory`, which binds its variables in
+    a linear category even when the body has no box, e.g. weakens a banged
+    variable it does not use.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> term = (x.bang() @ x)(lambda a, b: b)
+    >>> assert isinstance(term, Kappa)
+    >>> assert term.eval() == Weakening(x) @ x
+    >>> assert eval(str(term)) == term
     """
     bang_factory: ClassVar[type[BangOb]]
     term_factory: ClassVar[type["TermBase"]]
-
-    def __call__(self, function: Callable, offset: int | None = None):
-        """
-        The kappa abstraction of a Python function, a :class:`Kappa` of the
-        terms of its :attr:`term_factory`: a type with a bang binds its
-        variables in a linear category even when the body has no box, e.g.
-        weakens a banged variable it does not use.
-
-        Parameters:
-            function : The body, as a function of the variables.
-            offset : Passed to :class:`Kappa`.
-
-        Example
-        -------
-        >>> x = Ty('x')
-        >>> term = (x.bang() @ x)(lambda a, b: b)
-        >>> assert isinstance(term, Kappa)
-        >>> assert term.eval() == Weakening(x) @ x
-        >>> assert eval(str(term)) == term
-        """
-        return self.term_factory.kappa_factory.from_callable(
-            self, offset)(function)
+    __call__ = monoidal.Ty.__call__  # before that of a closed type
 
     def bang(self) -> Self:
         """
@@ -307,17 +298,29 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
                 if order[i] < order[i + 1]:
                     continue
                 left, right = types[i], types[i + 1]
-                if isinstance(left.inside[0], BangOb):
-                    exchange = cls.exchange(left.inside[0].arg, right)
-                elif isinstance(right.inside[0], BangOb):
-                    exchange = cls.exchange(right.inside[0].arg, left, True)
-                else:
-                    raise AxiomError(messages.NOT_BANGED.format(dom))
-                result = result >> dom[:0].tensor(*types[:i]) @ exchange\
+                result = result >> dom[:0].tensor(*types[:i])\
+                    @ cls.crossing(left, right)\
                     @ dom[:0].tensor(*types[i + 2:])
                 order[i], order[i + 1] = order[i + 1], order[i]
                 types[i], types[i + 1] = right, left
         return result
+
+    @classmethod
+    def crossing(cls, left: Ty, right: Ty) -> Diagram:
+        """
+        The crossing of two adjacent wires that :meth:`wiring` moves past
+        each other, an :meth:`exchange` of the banged one: two wires that are
+        not banged do not cross.
+
+        Parameters:
+            left : The wire on the left.
+            right : The wire on the right.
+        """
+        if isinstance(left.inside[0], BangOb):
+            return cls.exchange(left.inside[0].arg, right)
+        if isinstance(right.inside[0], BangOb):
+            return cls.exchange(right.inside[0].arg, left, True)
+        raise AxiomError(messages.NOT_BANGED.format(left @ right))
 
     def __call__(self, *arguments: TermBase) -> TermBase:
         """
@@ -719,15 +722,6 @@ class Application(TermBase, monoidal.Application):
                 ", ".join(x.name for x in shared)))
         return list(dict.fromkeys(variables))
 
-    @staticmethod
-    def contractible(func, arg):
-        """
-        Whether a function applied to an argument is a redex to contract:
-        one that uses its variable exactly once, which is not copied.
-        """
-        return monoidal.Application.contractible(func, arg)\
-            and func.body.count(func.head) == 1
-
     def eval(self, functor=None):
         functor = self.identity(functor)
         left, _, right = self.func.context
@@ -800,44 +794,63 @@ got a, b.
                  offset: int | None = None):
         # pylint: disable=super-init-not-called  # unused variables too
         assert_isinstance(body, monoidal.TermBase)
+        self.scan_constants(body)
         variables = tuple(variables)
         used = self.used(variables, body)
         start = self.start(variables, body, offset)
         stop = start + len(used)
         if tuple(body.freevars[start:stop]) != used\
-                or body.offset not in (None, start, stop):
+                or body.offset not in (None, stop):
             raise ValueError(self.unbound.format(
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body, self.offset = variables, body, start
         self.freevars = body.freevars[:start] + body.freevars[stop:]
-        self.cod, bound = body.cod, body.types(variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
-
-    @property
-    def front(self) -> bool:
-        """
-        Whether the variables join the stack at its front: they do unless
-        the ones the body uses stand right of its stack.
-        """
-        right = self.body.context[2] if self.body.stack else []
-        return not any(
-            x in right for x in self.used(self.variables, self.body)[:1])
+        self.cod = body.cod
+        self.stack = body.types(variables) @ body.stack
 
     def eval(self, functor=None):
         functor, body = self.identity(functor), self.body
         stack = list(range(len(body.stack)))
-        bound = list(self.variables)
         left, _, right = body.context
-        source = self.freevars[:self.offset] + (
-            bound + stack if self.front else stack + bound
-        ) + self.freevars[self.offset:]
+        source = self.freevars[:self.offset] + list(self.variables) + stack\
+            + self.freevars[self.offset:]
         wiring = [source.index(wire) for wire in left + stack + right]
         return self.wire(functor, wiring, self.dom) >> body.eval(functor)
+
+
+class Let(Application, monoidal.Let):
+    """
+    The statement ``let x = c in e`` of a linear category, see
+    :class:`~discopy.monoidal.Let`, inlined only when it uses its variable
+    exactly once, which is then not copied.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+
+    Example
+    -------
+    >>> from discopy.monoidal import let
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Box('f', x, y.bang()), Box('g', y.bang() @ y.bang(), x)
+    >>> term = let(Constant(f)(Variable('a', x)),
+    ...            lambda b: Constant(g)(b, b))
+    >>> assert isinstance(term, Let) and term.normal_form() == term
+    """
+    @staticmethod
+    def contractible(func, arg):
+        """
+        Whether a statement is a redex to contract: one that uses its
+        variable exactly once, which is not copied.
+        """
+        return monoidal.Let.contractible(func, arg)\
+            and func.body.count(func.head) == 1
 
 
 TermBase.functor = Functor.id(Diagram)
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase
 
 

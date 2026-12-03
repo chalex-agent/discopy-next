@@ -364,6 +364,15 @@ def test_Diagram_swap():
         (Swap(x, y) @ Id(z)) >> (Id(y) @ Swap(x, z))
 
 
+def test_Diagram_eval_plumbing_has_the_dtype_of_the_identity():
+    x = Dim(2)
+    swap, identity = Diagram.swap(x, x), Diagram.id(x @ x)
+    assert identity.eval() == (swap >> swap).eval() == Tensor[float].id(x @ x)
+    assert swap.eval() == (swap >> swap >> swap).eval() \
+        == Tensor[float].swap(x, x)
+    assert Diagram.spiders(1, 2, x).eval() == Tensor[float].spiders(1, 2, x)
+
+
 def test_Box():
     f = Box[int]('f', Dim(2), Dim(2), [0, 1, 1, 0])
     assert repr(f) == "tensor.Box[int]('f', Dim(2), Dim(2), data=[0, 1, 1, 0])"
@@ -820,7 +829,7 @@ def test_delay_is_the_identity():
     f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
     diagram = f @ Dim(3) >> Spider(1, 2, Dim(2)) @ Dim(3)\
         >> Dim(2) @ Swap(Dim(2), Dim(3))
-    assert Dim(2).delay() == Dim(2) == Dim(2).head == Dim(2).tail
+    assert Dim(2).delay() == Dim(2)
     for d in (f, diagram):
         assert d.delay() == d == d.delay(2) and d.delay().eval() == d.eval()
 

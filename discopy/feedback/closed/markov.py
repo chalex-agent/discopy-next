@@ -20,8 +20,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Exp
     Product
@@ -30,11 +28,10 @@ Summary
     Box
     Timed
     Eval
-    Coeval
     Curry
     Pack
     Unpack
-    Function
+    Cofunction
     Swap
     Permutation
     Copy
@@ -42,9 +39,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
 """
@@ -61,24 +56,23 @@ from discopy.cat import factory
 from discopy.closed.markov import Equation  # noqa: F401
 from discopy.drawing import Drawing
 from discopy.feedback import markov
-from discopy.utils import factory_name, from_tree
+from discopy.feedback.closed import symmetric
+from discopy.utils import BinaryBoxConstructor, factory_name, from_tree
 
 
-class Wire(feedback.Wire, closed.markov.Wire):
+class Wire(symmetric.Wire, closed.markov.Wire):
     """ A closed feedback object is a closed object with a time step. """
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(closed.markov.Ty, feedback.Ty):
+class Ty(closed.markov.Ty, markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     generator_factory = Wire
 
 
-class Exp(Wire, closed.markov.Exp):
+class Exp(Wire, closed.markov.Exp, symmetric.Exp):
     """ An exponential object with a time step, delayed as a whole. """
+    serialised_attrs = ("base", "exponent", "*", "time_step")
     ob = Ty
 
     @cached_property
@@ -107,6 +101,7 @@ class Product(closed.markov.Product, Wire):
     >>> X, Y = Ty("X"), Ty("Y")
     >>> assert eval(repr((X * Y).delay())) == (X * Y).delay()
     """
+    serialised_attrs = ("*factors", "time_step")
     ob = Ty
 
     @cached_property
@@ -116,8 +111,7 @@ class Product(closed.markov.Product, Wire):
 
     def __eq__(self, other):
         return closed.markov.Product.__eq__(self, other)\
-            and (self.time_step, self.is_constant)\
-            == (other.time_step, other.is_constant)
+            and self.time_step == other.time_step
 
     def __hash__(self):
         return hash(repr(self))
@@ -137,8 +131,7 @@ class Product(closed.markov.Product, Wire):
     @classmethod
     def from_tree(cls, tree):
         return cls(*map(from_tree, tree['factors']),
-                   time_step=tree.get('time_step', 0),
-                   is_constant=tree.get('is_constant', True))
+                   time_step=tree.get('time_step', 0))
 
 
 class Unitype(closed.markov.Unitype, Exp):
@@ -148,7 +141,6 @@ class Unitype(closed.markov.Unitype, Exp):
 
     Parameters:
         time_step : The number of times the unitype has been delayed.
-        is_constant : Whether the unitype is a constant stream.
 
     Example
     -------
@@ -156,24 +148,23 @@ class Unitype(closed.markov.Unitype, Exp):
     >>> assert U == U >> U
     >>> assert U.delay() == (U >> U).delay() != U.delay() >> U.delay()
     """
-    def __init__(self, time_step: int = 0, is_constant: bool = True):
+    serialised_attrs = ("time_step", )
+
+    def __init__(self, time_step: int = 0):
         monoidal.Wire.__init__(self, "U")
-        self.time_step, self.is_constant = time_step, is_constant
-        self.base = self.exponent = Ty(
-            Unitype(is_constant=is_constant) if time_step else self)
+        self.time_step = time_step
+        self.base = self.exponent = Ty(Unitype() if time_step else self)
 
     def __eq__(self, other):
         return isinstance(other, Exp)\
-            and (self.time_step, self.is_constant)\
-            == (other.time_step, other.is_constant)\
+            and self.time_step == other.time_step\
             and (isinstance(other, Unitype) or (
                 other.base, other.exponent) == (self.base, self.exponent))
 
     def __hash__(self):
         return hash(Exp(
             self.base,  # ty: ignore[invalid-argument-type]
-            self.exponent, time_step=self.time_step,
-            is_constant=self.is_constant))
+            self.exponent, time_step=self.time_step))
 
     def __str__(self):
         return "U" + feedback.str_delayed(self.time_step)
@@ -188,15 +179,15 @@ class Unitype(closed.markov.Unitype, Exp):
 
     def to_tree(self):
         return {'factory': factory_name(type(self)),
-                'time_step': self.time_step, 'is_constant': self.is_constant}
+                'time_step': self.time_step}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree.get('time_step', 0), tree.get('is_constant', True))
+        return cls(tree.get('time_step', 0))
 
 
 @factory
-class Diagram(closed.markov.Diagram, markov.Diagram):
+class Diagram(closed.markov.Diagram, markov.Diagram, symmetric.Diagram):
     """
     A closed feedback diagram is a closed diagram and a Markov feedback
     diagram.
@@ -204,43 +195,11 @@ class Diagram(closed.markov.Diagram, markov.Diagram):
     trace_factory: ClassVar[type["Trace"]]  # ty: ignore[invalid-type-form]
     ob = Ty
 
-    def to_compact(self) -> Diagram:
-        """
-        Open the curry bubbles into coevaluation and feedback, which stays
-        a :class:`Diagram` as a closed feedback category is traced: each curry
-        becomes its argument followed by :class:`Coeval`, traced over the
-        curried wires.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.curry().to_compact() == (
-        ...     f >> Coeval(z << y, left=True)).trace()
-        """
-        def image(box):
-            if box.time_step:
-                return image(box.reset()).delay(box.time_step)
-            if isinstance(box, Curry) and not box.n:
-                return box.arg.to_compact()
-            if isinstance(box, Curry):
-                return (box.arg.to_compact() >> Coeval(
-                    box.cod, left=box.left)).trace(
-                        len(box.cod.exponent), left=not box.left)
-            return box
-        result = self.id(self.dom)
-        for layer in self.inside:
-            for box, offset in layer.boxes_and_offsets:
-                cod = result.cod
-                result >>= cod[:offset] @ image(box)\
-                    @ cod[offset + len(box.dom):]
-        return result
-
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
 
 
-class Box(closed.markov.Box, markov.Box, Diagram):
+class Box(closed.markov.Box, markov.Box, symmetric.Box, Diagram):
     """ A closed feedback box is a closed and a Markov feedback box. """
     serialised_attrs = markov.Box.serialised_attrs
 
@@ -314,27 +273,9 @@ class Eval(Timed, closed.markov.Eval):
     serialised_attrs = closed.markov.Eval.serialised_attrs + ("time_step", )
 
 
-class Coeval(Timed, closed.markov.Coeval):
-    """ The coevaluation of an exponential type, with a time step. """
-    serialised_attrs = closed.markov.Coeval.serialised_attrs + ("time_step", )
-
-
 class Curry(Timed, closed.markov.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.markov.Curry.serialised_attrs + ("time_step", )
-
-    def to_drawing(self):
-        """
-        A delayed curry is drawn as the delay of its argument followed by the
-        delay of the coevaluation, traced over the delayed wires it curries.
-        """
-        if not self.time_step:
-            return super().to_drawing()
-        if not self.n:
-            return self.arg.delay(self.time_step).to_drawing()
-        coeval = self.coeval_factory(self.reset().cod, left=self.left)
-        return (self.arg >> coeval).delay(self.time_step).to_drawing()\
-            .trace(self.n, left=not self.left)
 
 
 class Pack(Timed, closed.markov.Pack):
@@ -383,22 +324,30 @@ class Unpack(Timed, closed.markov.Unpack):
     to_tree, from_tree = Pack.to_tree, classmethod(Pack.from_tree.__func__)
 
 
-class Function(closed.markov.Function, markov.Function, Box):
-    """ A function in a closed feedback diagram. """
+class Cofunction(closed.markov.Cofunction, markov.Cofunction, Box):
+    """
+    A cofunction in a closed feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
-class Permutation(closed.markov.Permutation, markov.Permutation, Box):
+class Permutation(
+        closed.markov.Permutation, markov.Permutation, symmetric.Permutation,
+        Box):
     """ A permutation in a closed feedback diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, closed.markov.Swap, markov.Swap, Box):
+class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a closed feedback diagram. """
 
 
-class Copy(closed.markov.Copy, markov.Copy, Function):
+class Copy(closed.markov.Copy, markov.Copy, Cofunction):
     """ A copy in a closed feedback diagram. """
 
 
@@ -406,11 +355,11 @@ class Discard(closed.markov.Discard, markov.Discard, Copy):
     """ A discard in a closed feedback diagram. """
 
 
-class Sum(closed.markov.Sum, markov.Sum, Box):
+class Sum(closed.markov.Sum, markov.Sum, symmetric.Sum, Box):
     """ A closed feedback sum is a closed and a feedback sum. """
 
 
-class Functor(closed.markov.Functor, markov.Functor):
+class Functor(closed.markov.Functor, markov.Functor, symmetric.Functor):
     """
     A closed feedback functor is a closed and a feedback functor: a delayed
     wire or box goes through the delay of the codomain.
@@ -438,19 +387,17 @@ for law in (
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
-for structural in (Feedback, Feedforward, Head, Tail):
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
+for structural in (Feedback, Feedforward):
     structural.is_linear = property(lambda self: self.arg.is_linear)
 Diagram.box_factory = Box
 Diagram.pack_factory = Pack
 Diagram.unpack_factory = Unpack
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.discard_factory = Discard
 Diagram.sum_factory = Sum
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)

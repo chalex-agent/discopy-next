@@ -168,7 +168,7 @@ The kernel samples many trajectories at once, here two of three ticks:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache
 from itertools import product
 from math import comb, factorial, prod
 
@@ -182,7 +182,7 @@ except ImportError:  # pragma: no cover
     jax = jnp = None
 
 
-@lru_cache(maxsize=None)
+@cache
 def sector(modes: int, photons: int) -> np.ndarray:
     """
     The occupations of `photons` photons in `modes` modes, one per row, in
@@ -214,7 +214,7 @@ def encode(occupations: np.ndarray, photons: int) -> np.ndarray:
     return values
 
 
-@lru_cache(maxsize=None)
+@cache
 def lookup(modes: int, photons: int) -> tuple:
     """
     The sorted integer keys of the occupations of :func:`sector` and the
@@ -236,7 +236,7 @@ def position(occupations: np.ndarray, photons: int) -> np.ndarray:
     return order[np.searchsorted(values, encode(occupations, photons))]
 
 
-@lru_cache(maxsize=None)
+@cache
 def pairs(modes: int, photons: int, mode: int) -> tuple:
     """
     The rows of :func:`sector` grouped by everything but the occupations of
@@ -1713,7 +1713,7 @@ def normalise(weights) -> np.ndarray:
     return weights / weights.sum()
 
 
-@lru_cache(maxsize=None)
+@cache
 def binomials(modes: int, photons: int) -> np.ndarray:
     """
     The size :math:`\\binom{m + r - 1}{r}` of the :math:`r`-photon sector of
@@ -1752,7 +1752,7 @@ def rank(occupations, photons, table):
                                 table.shape[1] - 1)], axis=-1)
 
 
-@lru_cache(maxsize=None)
+@cache
 def expansion(photons: int) -> tuple:
     """
     The terms of :func:`twomode` for every number of photons up to
@@ -2493,7 +2493,7 @@ def choose(key, probabilities, forced=None):
     ).astype(jnp.int32)
 
 
-@lru_cache(maxsize=None)
+@cache
 def choices(photons: int) -> np.ndarray:
     """
     The binomial coefficients :math:`\\binom{n}{k}` for

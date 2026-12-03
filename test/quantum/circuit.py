@@ -637,6 +637,22 @@ def test_feedback_is_the_trace():
     assert CX.feedback(mem=qubit) == CX.trace(mem=qubit)
 
 
+def test_wait_and_feedback_are_circuits():
+    wait = Circuit.wait(qubit)
+    assert isinstance(wait, Circuit) and (wait.dom, wait.cod) == (
+        qubit, qubit.delay())
+    assert wait >> Circuit.id(qubit.delay()) == wait
+    loop = Circuit.swap(qubit, qubit.delay()).feedback(
+        dom=qubit, cod=qubit.delay(), mem=qubit)
+    assert isinstance(loop, Feedback) and isinstance(loop, Circuit)
+    assert H >> loop == (H >> loop) >> Circuit.id(qubit.delay())
+    assert not wait.is_mixed and Circuit.wait(qubit @ bit).is_mixed
+    assert Circuit.wait(qubit @ Ty(Digit(4))).is_mixed
+    assert not loop.is_mixed and (Discard() @ Circuit.swap(
+        qubit, qubit.delay())).feedback(
+            dom=qubit @ qubit, cod=qubit.delay(), mem=qubit).is_mixed
+
+
 def test_delayed_bubbles_and_sums():
     bubble = X.bubble()
     delayed = bubble.delay()
@@ -683,30 +699,6 @@ def test_delay():
     circuit = CX >> Rz(.5) @ H
     assert np.allclose(
         circuit.delay().eval().array, circuit.eval().array)
-
-
-def test_head():
-    from discopy.quantum import gates
-    from discopy.utils import loads, dumps
-    env = Circuit.environment() | vars(gates)
-    for typ in (qubit, bit, qubit @ Ty(Digit(3))):
-        assert eval(repr(typ.head), env) == typ.head
-        assert loads(dumps(typ.head)) == typ.head
-        assert [x.dim for x in typ.head.inside] == [x.dim for x in typ.inside]
-    assert [x.is_quantum for x in (qubit @ bit).head.inside] == [True, False]
-    for x in (Qudit(2, is_constant=False), Digit(3, is_constant=False)):
-        tail = Ty(x).tail
-        assert eval(repr(tail), env) == tail and loads(dumps(tail)) == tail
-        assert (tail.inside[0].dim, tail.inside[0].is_quantum)\
-            == (x.dim, x.is_quantum)
-    for typ in (qubit, bit):
-        assert Circuit.id(typ.head).eval(mixed=True)\
-            == Circuit.id(typ).eval(mixed=True)
-    init = Ket(0).head @ qubit.delay() >> Circuit.followed_by(qubit)
-    assert (init.dom, init.cod) == (qubit.delay(), qubit)
-    assert Circuit.id(bit.head @ qubit.head).is_mixed
-    assert not Circuit.id(qubit.head).is_mixed
-    assert not Box('f', qubit.head, qubit.head, is_mixed=False).is_mixed
 
 
 def test_Bubble_is_mixed_and_grad():

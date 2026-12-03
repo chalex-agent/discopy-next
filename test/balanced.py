@@ -1,13 +1,15 @@
-from discopy import balanced, symmetric
+from pytest import raises
+
+from discopy import balanced, feedback, symmetric
 from discopy.balanced import *
 
 
 def test_repr():
     x = Ty('x')
     assert repr(Twist(Ty('x')))\
-        == "balanced.Twist(monoidal.Ty(monoidal.Wire('x')))"
+        == "balanced.Twist(balanced.Ty(monoidal.Wire('x')))"
     assert repr(Twist(Ty('x')).dagger())\
-        == "balanced.Twist(monoidal.Ty(monoidal.Wire('x'))).dagger()"
+        == "balanced.Twist(balanced.Ty(monoidal.Wire('x'))).dagger()"
 
 
 def test_double_rail():
@@ -184,3 +186,12 @@ def test_dual_rail_delay():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_a_kappa_on_a_type_of_an_incomparable_level_raises():
+    a = feedback.Ty('a')
+    with raises(TypeError, match="got feedback.Ty"):
+        TermBase.generate(a, [1], [a], ['x'])
+    t = TermBase.generate(Ty('a'), [1], [Ty('a')], ['x'])
+    back = eval(str(t), TermBase.str_environment(t))
+    assert type(back) is type(t) and back == t

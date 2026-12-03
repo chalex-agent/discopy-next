@@ -74,8 +74,8 @@ from discopy import (
     messages
 )
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory,
-    SymmetricCategory, TracedCategory)
+    CompactCategory, DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup,
+    RibbonCategory, SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, TestableGeneric, quotient
 from discopy.cat import assert_iscomposable
 from discopy.python import finset
@@ -98,7 +98,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     Integer types are parameterised by natural types, e.g.
 
     >>> from discopy.abc import Nat
-    >>> assert Ty == Ty[pivotal.Ty] and Ty[Nat].natural == Nat
+    >>> assert Ty == Ty[ribbon.Ty] and Ty[Nat].natural == Nat
 
     The prefix operator ``-`` reverses positive and negative, e.g.
 
@@ -121,11 +121,12 @@ class Ty[natural](Pregroup, TestableGeneric):
         """ The default :attr:`natural` types, for the class itself. """
         return (cls.natural, )
 
-    natural = pivotal.Ty
+    natural = ribbon.Ty
     negatives = staticmethod(reversed)
 
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
+    then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
 
@@ -451,6 +452,35 @@ class Diagram[natural](
         return issubclass(cls.natural, DaggerCategory)
 
     @classmethod
+    def subscript_bases(cls, natural) -> tuple[type, ...]:
+        """
+        Compact rather than ribbon when the :attr:`natural` category is
+        symmetric, so that integer diagrams declare as much structure as
+        they have, see :meth:`is_symmetric`.
+
+        >>> from discopy import compact
+        >>> assert issubclass(Diagram[compact.Diagram], CompactCategory)
+        >>> assert not issubclass(Diagram, CompactCategory)
+        """
+        return (CompactCategory, )\
+            if issubclass(natural, SymmetricCategory) else ()
+
+    @classmethod
+    def swap(cls, left: Ty, right: Ty) -> Diagram:
+        """
+        The swap of integer diagrams, their braid when the :attr:`natural`
+        category is symmetric.
+
+        >>> from discopy.compact import Ty as T, Diagram as D
+        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
+        >>> assert Diagram[D].swap(x, y) == Diagram[D].braid(x, y)
+        """
+        if not cls.is_symmetric():
+            raise AxiomError(messages.NO_SWAP.format(
+                factory_name(cls.natural)))
+        return cls.braid(left, right)
+
+    @classmethod
     def is_symmetric(cls) -> bool:
         """
         Whether the integer diagrams are symmetric, i.e. compact rather than
@@ -528,6 +558,8 @@ class Diagram[natural](
 
         >>> from discopy.interaction import *
         >>> from discopy.compact import Ty, Box, Swap, Cup, Cap
+        >>> x0, y0, z0 = map(Ty, ["x0", "y0", "z0"])
+        >>> x1, y1, z1 = map(Ty, ["x1", "y1", "z1"])
         >>> f_, g_ = Box('f', x0 @ y1, x1 @ y0), Box('g', y0 @ z1, y1 @ z0)
         >>> caps = (x0 @ Cap(y1, y1.r) @ Cap(y0.r, y0) @ z1).foliation()
         >>> cups = (x1 @ Cup(y0, y0.r) @ Cup(y1.r, y1) @ z0).foliation()
@@ -985,6 +1017,6 @@ for name in (
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "sliding",
         "strength", "feedback_right", "trace_left",
-        "trace_right", "curry_left", "curry_right"):
+        "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Diagram, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))

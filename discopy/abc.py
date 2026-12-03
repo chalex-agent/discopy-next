@@ -38,10 +38,14 @@ Summary
     DaggerMonoidalCategory
     SpacialCategory
     PRO
+    DelayCategory
     FeedbackCategory
+    DataflowCategory
+    DaggerDataflowCategory
     TracedCategory
+    SpacialTracedCategory
     ResiduatedMonoid
-    BiclosedCategory
+    ClosedMonoidalCategory
     ComonadCategory
     LinearCategory
     Pregroup
@@ -53,7 +57,8 @@ Summary
     PROP
     MarkovCategory
     ComarkovCategory
-    ClosedCategory
+    BiproductCategory
+    ClosedSymmetricCategory
     ClosedMarkovCategory
     BalancedCategory
     BalancedTracedCategory
@@ -61,6 +66,15 @@ Summary
     GoISituation
     CompactCategory
     HypergraphCategory
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        monoidality
 """
 
 from __future__ import annotations
@@ -76,8 +90,9 @@ from typing import TYPE_CHECKING, ClassVar, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Delay, Equation, Hom, L, Obj, Objs, Over, Perm, R,
-    Reflexive, Repeat, Tensor, Testable, Under, Unit, Var, axiom, rule)
+    Atom, Bang, Delay, Equation, Head, Hom, L, Obj, Objs, Over, Perm, R,
+    Reflexive, Repeat, Tail, Tensor, Testable, Under, Unit, Var, axiom,
+    rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -311,6 +326,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     def then(self, *others: C1) -> C1:
         """Sequential composition, given by the monoid product."""
         return self.tensor(*others)
+
+    @axiom
+    def then_is_tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[Hom[C1, A, C]]:
+        """ Sequential composition is the monoid product. """
+        return cls.equation_factory(f.then(g), f.tensor(g))
 
     @classmethod
     def cast(cls: type[C1], atoms) -> C1:
@@ -663,17 +685,11 @@ class PRO[C1: PRO](MonoidalCategory[Nat, C1]):
     """
 
 
-class FeedbackCategory[
-        C0: ColouredMonoid, C1: FeedbackCategory](MonoidalCategory[C0, C1]):
+class DelayCategory[C0, C1: DelayCategory](Category[C0, C1]):
     """
-    A feedback category is a :class:`MonoidalCategory` with a monoidal
-    endofunctor :meth:`delay` and an operator :meth:`feedback` from
-    morphisms ``x @ m.delay() -> y @ m`` to morphisms ``x -> y``, see
-    :cite:t:`KatisEtAl02` and :cite:t:`DiLavoreEtAl22`.
-
-    The laws of feedback are stated once here: vanishing, joining, strength,
-    tightening and sliding. A :class:`TracedCategory` is a feedback category
-    whose delay is the identity.
+    A delay category is a :class:`Category` with an endofunctor
+    :meth:`delay`, the part of a :class:`FeedbackCategory` that needs no
+    tensor. :mod:`~discopy.feedback.cat` is the free one.
     """
     def delay(self, n_steps: int = 1) -> C1:
         """
@@ -685,6 +701,65 @@ class FeedbackCategory[
         del n_steps
         return self  # ty: ignore[invalid-return-type]
 
+    @classmethod
+    def wait(cls, dom: C0) -> C1:
+        """
+        The component at ``dom`` of the wait, the natural transformation from
+        the identity to the :meth:`delay`, the identity by default as the
+        delay is: a category that delays overrides both.
+
+        Parameters:
+            dom : The object to wait on.
+        """
+        return cls.id(dom)
+
+    @axiom
+    def wait_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Delay[C1, B]]]:
+        """ The wait is natural: a morphism slides through it. """
+        return cls.equation_factory(
+            f.then(cls.wait(f.cod)), cls.wait(f.dom).then(f.delay()))
+
+    @rule
+    def waiting[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Hom[C1, X, Delay[C1, X]]:
+        """ The wait on an object, from it to its delay. """
+        return cls.wait(x)
+
+    @axiom
+    def delay_unit[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ Delaying by no time step is the identity. """
+        return cls.equation_factory(f.delay(0), f)
+
+    @axiom
+    def delay_composition[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[
+            C1, Delay[C1, Delay[C1, A]], Delay[C1, Delay[C1, B]]]]:
+        """ Delaying twice is delaying by two time steps. """
+        return cls.equation_factory(f.delay().delay(), f.delay(2))
+
+    @rule
+    def delaying[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Delay[C1, A], Delay[C1, B]]:
+        """ The delay of a morphism by one time step. """
+        return f.delay()
+
+
+class FeedbackCategory[
+        C0: ColouredMonoid, C1: FeedbackCategory](
+            DelayCategory[C0, C1], MonoidalCategory[C0, C1]):
+    """
+    A feedback category is a :class:`MonoidalCategory` and a
+    :class:`DelayCategory` whose delay is monoidal, with an operator
+    :meth:`feedback` from morphisms ``x @ m.delay() -> y @ m`` to morphisms
+    ``x -> y``, see :cite:t:`KatisEtAl02` and :cite:t:`DiLavoreEtAl22`.
+
+    The laws of feedback are stated once here: vanishing, joining, strength,
+    tightening and sliding. A :class:`TracedCategory` is a feedback category
+    whose delay is the identity.
+    """
     @abstractmethod
     def feedback(
             self, n: int | None = None, left: bool = False, *,
@@ -706,20 +781,6 @@ class FeedbackCategory[
             cod : The codomain of the feedback.
             mem : The memory to feed back.
         """
-
-    @axiom
-    def delay_unit[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
-        """ Delaying by no time step is the identity. """
-        return cls.equation_factory(f.delay(0), f)
-
-    @axiom
-    def delay_composition[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]
-    ) -> Equation[Hom[
-            C1, Delay[C1, Delay[C1, A]], Delay[C1, Delay[C1, B]]]]:
-        """ Delaying twice is delaying by two time steps. """
-        return cls.equation_factory(f.delay().delay(), f.delay(2))
 
     @axiom
     def vanishing[A: Obj[C0], B: Obj[C0]](
@@ -776,12 +837,6 @@ class FeedbackCategory[
         return cls.equation_factory(
             (f >> y @ k).feedback(dom=x, cod=y, mem=k.cod),
             (x @ k.delay() >> f).feedback(dom=x, cod=y, mem=k.dom))
-
-    @rule
-    def delaying[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Hom[C1, Delay[C1, A], Delay[C1, B]]:
-        """ The delay of a morphism by one time step. """
-        return f.delay()
 
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
@@ -899,6 +954,172 @@ class FeedbackCategory[
         return method
 
 
+def monoidality(functor: Callable, category, x, y, unit, f, g, h) -> tuple:
+    """
+    The two sides of the laws of a monoidal endofunctor of a category, given
+    on objects and morphisms alike, e.g. ``lambda t: t.head``: it preserves
+    the tensor and the unit of objects, then the identity, the composition
+    and the tensor of morphisms.
+
+    Parameters:
+        functor : The endofunctor, on objects and morphisms.
+        category : The category it is an endofunctor of.
+        x, y : Two objects.
+        unit : The unit object.
+        f, g, h : Three morphisms, ``f`` and ``g`` composable.
+    """
+    return ((functor(x @ y), functor(unit), functor(category.id(x)),
+             functor(f >> g), functor(f @ h)),
+            (functor(x) @ functor(y), unit, category.id(functor(x)),
+             functor(f) >> functor(g), functor(f) @ functor(h)))
+
+
+class DataflowCategory[
+        C0: ColouredMonoid, C1: DataflowCategory](FeedbackCategory[C0, C1]):
+    """
+    A dataflow category is a :class:`FeedbackCategory` with two monoidal
+    endofunctors :attr:`head` and :attr:`tail`, on its objects and its
+    morphisms, and a natural isomorphism :meth:`followed_by` from
+    ``x.head @ x.tail.delay()`` to ``x``, see :cite:t:`DiLavoreEtAl22`: a
+    morphism is a process on streams, its head the first step and its tail
+    the steps after it, which the followed-by, the ``fby`` of Lucid, puts
+    back together.
+
+    Writing ``H``, ``T`` and ``D`` for the head, the tail and the delay, and
+    ``1`` for the constant functor to the unit, its laws are that ``H`` and
+    ``T`` are monoidal, the functor equations ``H∘H = H``, ``T∘H = 1``,
+    ``H∘D = 1`` and ``T∘D = Id``, each checked on an object and a morphism
+    at once, and that the followed-by is natural and the identity on a
+    delay. :mod:`~discopy.dataflow` is the free one, up to the functor into
+    :class:`~discopy.stream.Stream`.
+    """
+    @property
+    @abstractmethod
+    def head(self) -> C1:
+        """ The head of a morphism, to be instantiated. """
+
+    @property
+    @abstractmethod
+    def tail(self) -> C1:
+        """ The tail of a morphism, to be instantiated. """
+
+    @classmethod
+    @abstractmethod
+    def followed_by(cls, dom: C0) -> C1:
+        """
+        The isomorphism from ``dom.head @ dom.tail.delay()`` to ``dom``, to
+        be instantiated.
+
+        Parameters:
+            dom : The object it is the followed-by of.
+        """
+
+    @axiom
+    def head_monoidality[
+            X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0],
+            U: Obj[C0], V: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], unit: Var[C0, Unit[C0]],
+            f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
+    ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
+        """ The head is a monoidal endofunctor. """
+        return cls.equation_factory(*monoidality(
+            lambda term: term.head, cls, x, y, unit, f, g, h))
+
+    @axiom
+    def tail_monoidality[
+            X: Obj[C0], Y: Obj[C0], A: Obj[C0], B: Obj[C0], C: Obj[C0],
+            U: Obj[C0], V: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], unit: Var[C0, Unit[C0]],
+            f: Hom[C1, A, B], g: Hom[C1, B, C], h: Hom[C1, U, V]
+    ) -> Equation[tuple[C0, C0, C1, C1, C1]]:
+        """ The tail is a monoidal endofunctor. """
+        return cls.equation_factory(*monoidality(
+            lambda term: term.tail, cls, x, y, unit, f, g, h))
+
+    @axiom
+    def head_idempotence[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``H∘H = H``: the head of a head is itself. """
+        return cls.equation_factory(
+            (x.head.head, f.head.head), (x.head, f.head))
+
+    @axiom
+    def tail_of_head[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``T∘H = 1``: a head is over after its first step. """
+        return cls.equation_factory(
+            (x.head.tail, f.head.tail), (unit, cls.id(unit)))
+
+    @axiom
+    def head_of_delay[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, unit: Var[C0, Unit[C0]], x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``H∘D = 1``: a delay does nothing at its first step. """
+        return cls.equation_factory(
+            (cls.id(x).delay().dom.head, f.delay().head),
+            (unit, cls.id(unit)))
+
+    @axiom
+    def tail_of_delay[X: Obj[C0], A: Obj[C0], B: Obj[C0]](
+            cls, x: Var[C0, X], f: Hom[C1, A, B]
+    ) -> Equation[tuple[C0, C1]]:
+        """ ``T∘D = Id``: after its first step, a delay is what it delays. """
+        return cls.equation_factory(
+            (cls.id(x).delay().dom.tail, f.delay().tail), (x, f))
+
+    @axiom
+    def followed_by_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Tensor[Head[A], Delay[C1, Tail[A]]], B]]:
+        """ The followed-by is natural: a morphism is its head then tail. """
+        return cls.equation_factory(
+            f.head @ f.tail.delay() >> cls.followed_by(f.cod),
+            cls.followed_by(f.dom) >> f)
+
+    @axiom
+    def followed_by_delay[X: Obj[C0]](
+            cls, x: Var[C0, X]
+    ) -> Equation[Hom[C1, Delay[C1, X], Delay[C1, X]]]:
+        """
+        The followed-by of a delay is its identity, its domain being the
+        unit followed by the delay.
+        """
+        delay = cls.id(x).delay().dom
+        return cls.equation_factory(cls.followed_by(delay), cls.id(delay))
+
+
+class DaggerDataflowCategory[
+        C0: ColouredMonoid, C1: DaggerDataflowCategory](
+            DaggerMonoidalCategory[C0, C1], DataflowCategory[C0, C1]):
+    """
+    A dagger dataflow category is a :class:`DaggerMonoidalCategory` and a
+    :class:`DataflowCategory` whose head and tail commute with the dagger,
+    and whose followed-by is unitary, i.e. its dagger is its inverse.
+    """
+    @axiom
+    def head_dagger[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Head[B], Head[A]]]:
+        """ The head commutes with the dagger. """
+        return cls.equation_factory(f.head.dagger(), f.dagger().head)
+
+    @axiom
+    def tail_dagger[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tail[B], Tail[A]]]:
+        """ The tail commutes with the dagger. """
+        return cls.equation_factory(f.tail.dagger(), f.dagger().tail)
+
+    @axiom
+    def followed_by_unitarity[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[tuple[C1, C1]]:
+        """ The dagger of the followed-by is its inverse, in both orders. """
+        fby = cls.followed_by(x)
+        return cls.equation_factory(
+            (fby >> fby.dagger(), fby.dagger() >> fby),
+            (cls.id(fby.dom), cls.id(x)))
+
+
 class TracedCategory[
         C0: ColouredMonoid, C1: TracedCategory](FeedbackCategory[C0, C1]):
     """
@@ -944,6 +1165,53 @@ class TracedCategory[
             dom=dom,  # ty: ignore[unknown-argument]
             cod=cod,  # ty: ignore[unknown-argument]
             mem=mem)  # ty: ignore[unknown-argument]
+
+    @classmethod
+    def trace_boundary(
+            cls, dom: C0, cod: C0, boxes: tuple, n: int = 1,
+            left: bool = False) -> tuple[C0, C0, list, tuple, tuple]:
+        """
+        The boundary of the trace of ``n`` wires over a category with duals,
+        i.e. of ``f: Γ @ M -> Δ @ M`` over ``M = M_1 @ ... @ M_n`` on the
+        right, the cap of each ``M_i`` sitting outside that of ``M_i+1``,
+        ``f`` inside them all, then the cups, the cup of ``M_i`` outside that
+        of ``M_i+1``: on the left, ``f: M @ Γ -> M @ Δ`` with the adjoints
+        on the left.
+
+        Parameters:
+            dom : The domain of the morphism to trace.
+            cod : The codomain of the morphism to trace.
+            boxes : The boxes of the morphism to trace.
+            n : The number of wires to trace.
+            left : Whether to trace the wires on the left or right.
+
+        Returns:
+            The untraced domain and codomain ``Γ`` and ``Δ``, the pair of
+            adjoint legs of the cup and cap of each wire, the order of the
+            wires from the outside in, and the boxes: the ``n`` caps
+            outside in, the boxes of ``f``, then the ``n`` cups inside out.
+
+        >>> from discopy.compact import Ty, Box, Cup, Cap, Diagram
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f = Box('f', x @ y, x @ y)
+        >>> dom, cod, legs, order, boxes = Diagram.trace_boundary(
+        ...     f.dom, f.cod, (f, ))
+        >>> assert dom == cod == x and legs == [(y, y.r)] and order == (0, )
+        >>> assert boxes == (Cap(y, y.r), f, Cup(y, y.r))
+        >>> *_, boxes = Diagram.trace_boundary(f.dom, f.cod, (f, ), 2, True)
+        >>> assert boxes == (
+        ...     Cap(y.r, y), Cap(x.r, x), f, Cup(x.r, x), Cup(y.r, y))
+        >>> assert Diagram.trace_boundary(f.dom, f.cod, (f, ), 0) == (
+        ...     f.dom, f.cod, [], (), (f, ))
+        """
+        dom, cod, traced = (dom[n:], cod[n:], dom[:n]) if left\
+            else (dom[:len(dom) - n], cod[:len(cod) - n], dom[len(dom) - n:])
+        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
+                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
+        order = tuple(reversed(range(n))) if left else tuple(range(n))
+        boxes = tuple(cls.cap_factory(*legs[i]) for i in order) + boxes\
+            + tuple(cls.cup_factory(*legs[i]) for i in order[::-1])
+        return dom, cod, legs, order, boxes
 
     @axiom
     def yanking[X: Atom[C0]](
@@ -1071,6 +1339,32 @@ class TracedCategory[
         return f.trace(len(mem))
 
 
+class SpacialTracedCategory[
+        C0: ColouredMonoid, C1: SpacialTracedCategory](
+            SpacialCategory[C0, C1], TracedCategory[C0, C1]):
+    """
+    A spacial traced category is a :class:`SpacialCategory` and a
+    :class:`TracedCategory` whose left and right traces agree on scalars,
+    the spherical axiom, see :cite:t:`Selinger10`: its diagrams are planar
+    traced diagrams up to isomorphism rather than planar isotopy, a loop
+    going round the back of the sphere from one side to the other. Every
+    :class:`BalancedTracedCategory` is one.
+
+    Example
+    -------
+    >>> from discopy.feedback.symmetric import Ty, Box, Diagram
+    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> assert Diagram.spherical(f=f)
+    """
+    @axiom
+    def spherical[A: Obj[C0]](
+            cls, f: Hom[C1, A, A]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The left trace of an endomorphism is its right trace. """
+        return cls.equation_factory(
+            f.trace(mem=f.dom, left=True),  # ty: ignore[unknown-argument]
+            f.trace(mem=f.dom))  # ty: ignore[unknown-argument]
+
+
 class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
     """
     A monoid is residuated when it comes with methods ``over`` and ``under``
@@ -1091,11 +1385,13 @@ class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
         return other.under(self)
 
 
-class BiclosedCategory[
-        C0: ResiduatedMonoid, C1: BiclosedCategory](MonoidalCategory[C0, C1]):
+class ClosedMonoidalCategory[
+        C0: ResiduatedMonoid, C1: ClosedMonoidalCategory](
+            MonoidalCategory[C0, C1]):
     """
-    A biclosed category is a :class:`MonoidalCategory` with methods :code:`ev`
-    and :code:`curry` for the evaluation and currying of morphisms.
+    A closed monoidal category, also called biclosed, is a
+    :class:`MonoidalCategory` with methods :code:`ev` and :code:`curry` for the
+    evaluation and currying of morphisms.
 
     We also assume the type for objects comes with methods for left and right
     exponentials :code`x << y` and :code`x >> y`.
@@ -1648,10 +1944,12 @@ class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
         return other.r @ self
 
 
-class RigidCategory[C0: Pregroup, C1: RigidCategory](BiclosedCategory[C0, C1]):
+class RigidCategory[C0: Pregroup, C1: RigidCategory](
+        ClosedMonoidalCategory[C0, C1]):
     """
-    A rigid category is a :class:`BiclosedCategory` with a :class:`Pregroup` as
-    object type and methods for :code:`cups` and :code:`caps`.
+    A rigid category is a :class:`ClosedMonoidalCategory` with a
+    :class:`Pregroup` as object type and methods for :code:`cups` and
+    :code:`caps`.
     """
     @classmethod
     @abstractmethod
@@ -1708,9 +2006,10 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](BiclosedCategory[C0, C1]):
 
     def base_and_exponent(self, n: int, left: bool) -> tuple[C0, C0]:
         """
-        Contrary to :meth:`BiclosedCategory.base_and_exponent`, a pregroup has
-        no exponential object to read the exponent off the codomain: it is the
-        ``n`` objects at the end resp. the start of the codomain, dualised.
+        Contrary to :meth:`ClosedMonoidalCategory.base_and_exponent`, a
+        pregroup has no exponential object to read the exponent off the
+        codomain: it is the ``n`` objects at the end resp. the start of the
+        codomain, dualised.
 
         Parameters:
             n : The number of objects to uncurry.
@@ -1816,7 +2115,10 @@ class PivotalCategory[
     """
     A pivotal category is a :class:`RigidCategory` where the left and right
     adjoints coincide, hence it is also a :class:`TracedCategory`, a planar
-    one with no swap to yank.
+    one with no swap to yank: a feedback category whose delay is the
+    identity by default, as the twist of a :class:`CompactCategory` is. A
+    category may choose another delay, a strong monoidal endofunctor, which
+    preserves duals.
     """
     yanking = TracedCategory.yanking.inapplicable(
         messages.PLANAR_YANKING)
@@ -1832,6 +2134,22 @@ class PivotalCategory[
             cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, L[B], L[A]]]:
         """ The left and right transposes are equal. """
         return cls.equation_factory(f.transpose(left=True), f.transpose())
+
+    @axiom
+    def trace_duals[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Γ, M], Tensor[Δ, M]], mem: Var[C0, M]
+    ) -> Equation[Hom[C1, Γ, Δ]]:
+        """
+        The trace is a cap, then the morphism, then a cup: the trace stays a
+        primitive, as a spider stays distinct from a cup, and this law says
+        what it is.
+        """
+        n = len(mem)
+        dom, cod = f.dom[:len(f.dom) - n], f.cod[:len(f.cod) - n]
+        return cls.equation_factory(
+            f.trace(n),
+            dom @ cls.caps(mem, mem.r) >> f @ mem.r
+            >> cod @ cls.cups(mem, mem.r))
 
 
 class BraidedCategory[
@@ -2107,34 +2425,49 @@ class MarkovCategory[
         return cls.copy(x, 0)
 
     @classmethod
-    def function(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
+    def cofunction(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
         """
-        Copy, discard and permute the objects in ``doms`` so that output
-        ``i`` is a copy of ``doms[xs[i]]``: the copies of each object, as
-        many as the outputs that read it, then the permutation that puts
-        each copy in its place, see
+        The cofunction that copies, discards and permutes the objects in
+        ``doms`` so that output ``i`` is a copy of ``doms[xs[i]]``, i.e. the
+        function ``xs`` from outputs to inputs read backwards: the copies of
+        each object, as many as the outputs that read it, then the
+        permutation that puts each copy in its place, see
         :meth:`~discopy.python.finset.Function.factorise`.
 
         Parameters:
             xs : The object of ``doms`` that each output reads.
             doms : The objects to copy, discard and permute.
+
+        Example
+        -------
+        Over integer matrices, output ``i`` reads input ``xs[i]``:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].cofunction([1, 0, 0], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[0, 1, 1], [1, 0, 0]]
         """
         from discopy.python.finset import Function
         doms = list(doms)
         counts, perm = Function(
-            list(xs), Nat(len(doms)), Nat(len(xs))).factorise()
+            list(xs), Nat(len(xs)), Nat(len(doms))).factorise()
         copies = list(map(cls.copy, doms, counts)) or [cls.id(cls.ob())]
         return copies[0].tensor(*copies[1:]) >> cls.permutation(
             perm, [dom for dom, n in zip(doms, counts) for _ in range(n)])
 
     @classmethod
-    def from_function(cls, func: Sequence[int], dom: C0) -> C1:
+    def from_cofunction(cls, cofunc: Sequence[int], dom: C0) -> C1:
         """
-        The function on the atomic objects of ``dom`` by :meth:`function`;
-        a free category overrides it with a native box, see
-        :meth:`~discopy.markov.Diagram.from_function`.
+        The cofunction on the atomic objects of ``dom`` by
+        :meth:`cofunction`; a free category overrides it with a native box,
+        see :meth:`~discopy.markov.Diagram.from_cofunction`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_cofunction([1, 0, 0], Nat(2))\\
+        ...     == Matrix[int].cofunction([1, 0, 0], [Nat(1), Nat(1)])
         """
-        return cls.function(func, [dom[i:i + 1] for i in range(len(dom))])
+        return cls.cofunction(
+            cofunc, [dom[i:i + 1] for i in range(len(dom))])
 
     @axiom
     def copy_counitality[X: Obj[C0]](
@@ -2224,34 +2557,50 @@ class ComarkovCategory[
         return cls.merge(x, 0)
 
     @classmethod
-    def cofunction(cls, xs: Sequence[int], cods: Sequence[C0]) -> C1:
+    def function(cls, xs: Sequence[int], cods: Sequence[C0]) -> C1:
         """
-        Permute, merge and add noise to the objects in ``cods`` so that
-        input ``i`` goes to ``cods[xs[i]]``, the dual of
-        :meth:`MarkovCategory.function`: the permutation that puts the
+        The function that permutes, merges and adds noise to the objects in
+        ``cods`` so that input ``i`` goes to ``cods[xs[i]]``, the dual of
+        :meth:`MarkovCategory.cofunction`: the permutation that puts the
         inputs in place then the merges of each object, as many as the
         inputs that go to it.
 
         Parameters:
             xs : The object of ``cods`` that each input goes to.
             cods : The objects to merge into.
+
+        Example
+        -------
+        Over integer matrices, input ``i`` goes to output ``xs[i]``, the
+        dagger of the cofunction of the same list:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].function([1, 0, 0], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[0, 1], [1, 0], [1, 0]]
+        >>> assert f == Matrix[int].cofunction(
+        ...     [1, 0, 0], [Nat(1), Nat(1)]).dagger()
         """
         from discopy.python.finset import Function
         cods = list(cods)
         counts, perm = Function(
-            list(xs), Nat(len(cods)), Nat(len(xs))).factorise()
+            list(xs), Nat(len(xs)), Nat(len(cods))).factorise()
         merges = list(map(cls.merge, cods, counts)) or [cls.id(cls.ob())]
         return cls.permutation(perm.dagger(), [cods[i] for i in xs])\
             >> merges[0].tensor(*merges[1:])
 
     @classmethod
-    def from_cofunction(cls, cofunc: Sequence[int], cod: C0) -> C1:
+    def from_function(cls, func: Sequence[int], cod: C0) -> C1:
         """
-        The cofunction on the atomic objects of ``cod`` by
-        :meth:`cofunction`; a free category overrides it with a native box,
-        see :meth:`~discopy.comarkov.Diagram.from_cofunction`.
+        The function on the atomic objects of ``cod`` by :meth:`function`;
+        a free category overrides it with a native box, see
+        :meth:`~discopy.comarkov.Diagram.from_function`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_function([1, 0, 0], Nat(2))\\
+        ...     == Matrix[int].function([1, 0, 0], [Nat(1), Nat(1)])
         """
-        return cls.cofunction(cofunc, [cod[i:i + 1] for i in range(len(cod))])
+        return cls.function(func, [cod[i:i + 1] for i in range(len(cod))])
 
     @axiom
     def merge_associativity[X: Obj[C0]](
@@ -2300,13 +2649,153 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
-class ClosedCategory[
-        C0: ResiduatedMonoid, C1: ClosedCategory](
-            BiclosedCategory[C0, C1], SymmetricCategory[C0, C1]):
+class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
+        MarkovCategory[C0, C1], ComarkovCategory[C0, C1]):
     """
-    A closed category is a symmetric :class:`BiclosedCategory`, i.e. a
-    symmetric monoidal closed category, see :class:`ClosedMarkovCategory`
-    for one with copy and discard.
+    A biproduct category is a :class:`MarkovCategory` and a
+    :class:`ComarkovCategory` where copy, discard, merge and noise are
+    natural, i.e. where the tensor is both a product and a coproduct, see
+    :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
+    copying then merging, and composition is bilinear. The bialgebra laws
+    between copy and merge are the naturality of one in the other.
+
+    With no boxes, the free biproduct category on one object is that of
+    matrices over the natural numbers with the direct sum, see
+    :meth:`matrix`.
+
+    Example
+    -------
+    Integer matrices with the direct sum form a biproduct category, where
+    merging then copying is the matrix of ones:
+
+    >>> from discopy.matrix import Matrix
+    >>> M = Matrix[int]
+    >>> assert issubclass(M, BiproductCategory)
+    >>> x = Nat(1)
+    >>> assert M.merge(x) >> M.copy(x) == M([[1, 1], [1, 1]], 2, 2)
+    """
+    @classmethod
+    def matrix(cls, array: Sequence[Sequence[int]], doms: Sequence[C0],
+               cods: Sequence[C0]) -> C1:
+        """
+        The plumbing with ``array[i][j]`` paths from ``doms[i]`` to
+        ``cods[j]``, i.e. the span of finite sets with one point for each
+        path: :meth:`cofunction` copies each input once for each path that
+        leaves it, then :meth:`function` merges the paths into each output.
+
+        Parameters:
+            array : The number of paths from each input to each output.
+            doms : The objects of the inputs.
+            cods : The objects of the outputs.
+
+        Example
+        -------
+        Over integer matrices, it is the matrix of blocks ``array[i][j]``
+        times the identity:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[1, 2]]
+        >>> Matrix[int].matrix([[-1]], [Nat(1)], [Nat(1)])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a natural number of paths, got [[-1]] instead.
+        """
+        rows = [[index(n) for n in row] for row in array]
+        if len(rows) != len(doms)\
+                or any(len(row) != len(cods) for row in rows):
+            raise ValueError(messages.MATRIX_SHAPE.format(
+                len(doms), len(cods), rows))
+        if any(n < 0 for row in rows for n in row):
+            raise ValueError(messages.NEGATIVE_PATHS.format(rows))
+        paths = [(i, j) for i, row in enumerate(rows)
+                 for j, n in enumerate(row) for _ in range(n)]
+        return cls.cofunction([i for i, _ in paths], doms)\
+            >> cls.function([j for _, j in paths], cods)
+
+    @classmethod
+    def from_matrix(cls, array: Sequence[Sequence[int]], dom: C0, cod: C0
+                    ) -> C1:
+        """
+        The plumbing between the atomic objects of ``dom`` and ``cod`` by
+        :meth:`matrix`; a free category overrides it with a native box, see
+        :meth:`~discopy.biproduct.Diagram.from_matrix`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_matrix([[1, 2]], Nat(1), Nat(2))\\
+        ...     == Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
+        """
+        return cls.matrix(array, [dom[i:i + 1] for i in range(len(dom))],
+                          [cod[j:j + 1] for j in range(len(cod))])
+
+    @axiom
+    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
+        """ Copying the output is applying the box to two copies. """
+        return cls.equation_factory(
+            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
+
+    @axiom
+    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
+        """ Discarding the output is discarding the input. """
+        return cls.equation_factory(
+            f >> cls.discard(f.cod), cls.discard(f.dom))
+
+    @axiom
+    def merge_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
+        """ Merging the inputs is applying the box to each and merging. """
+        return cls.equation_factory(
+            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
+
+    @axiom
+    def noise_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
+        """ Applying a box to noise is noise. """
+        return cls.equation_factory(
+            cls.noise(f.dom) >> f, cls.noise(f.cod))
+
+    @axiom
+    def bialgebra[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[
+                C1, Tensor[X, X], Tensor[X, X]]]:
+        """ Merging then copying is copying each, swapping and merging. """
+        copy, merge, identity = cls.copy(x), cls.merge(x), cls.id(x)
+        return cls.equation_factory(
+            merge >> copy, copy @ copy >> identity @ cls.swap(x, x) @ identity
+            >> merge @ merge)
+
+    @axiom
+    def copy_noise[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Tensor[X, X]]]:
+        """ Copying noise is two noises. """
+        return cls.equation_factory(
+            cls.noise(x) >> cls.copy(x), cls.noise(x) @ cls.noise(x))
+
+    @axiom
+    def discard_merge[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Tensor[X, X], Unit[C0]]]:
+        """ Discarding a merge is discarding both of its inputs. """
+        return cls.equation_factory(
+            cls.merge(x) >> cls.discard(x), cls.discard(x) @ cls.discard(x))
+
+    @axiom
+    def discard_noise[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ Discarding noise is the identity of the unit. """
+        return cls.equation_factory(
+            cls.noise(x) >> cls.discard(x), cls.id(x[:0]))
+
+
+class ClosedSymmetricCategory[
+        C0: ResiduatedMonoid, C1: ClosedSymmetricCategory](
+            ClosedMonoidalCategory[C0, C1], SymmetricCategory[C0, C1]):
+    """
+    A closed symmetric category is a symmetric :class:`ClosedMonoidalCategory`,
+    i.e. a symmetric monoidal closed category, see
+    :class:`ClosedMarkovCategory` for one with copy and discard.
     """
 
     @axiom
@@ -2322,10 +2811,10 @@ class ClosedCategory[
 
 class ClosedMarkovCategory[
         C0: ResiduatedMonoid, C1: ClosedMarkovCategory](
-            ClosedCategory[C0, C1], MarkovCategory[C0, C1]):
+            ClosedSymmetricCategory[C0, C1], MarkovCategory[C0, C1]):
     """
-    A closed Markov category is a :class:`ClosedCategory` with copy and
-    discard, i.e. which is also a :class:`MarkovCategory`.
+    A closed Markov category is a :class:`ClosedSymmetricCategory` with copy
+    and discard, i.e. which is also a :class:`MarkovCategory`.
     """
 
 
@@ -2382,11 +2871,13 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
 
 class BalancedTracedCategory[
         C0: ColouredMonoid, C1: BalancedTracedCategory](
-            BalancedCategory[C0, C1], TracedCategory[C0, C1]):
+            BalancedCategory[C0, C1], SpacialTracedCategory[C0, C1]):
     """
     A balanced traced category is a :class:`BalancedCategory` and a
     :class:`TracedCategory` whose yanking gives the twist, see
-    :cite:t:`JoyalEtAl96`.
+    :cite:t:`JoyalEtAl96`. It is a :class:`SpacialTracedCategory`: a left
+    trace is a right trace braided round the other wires, see
+    :cite:t:`Selinger10`.
     """
     @axiom
     def yanking[X: Atom[C0]](
@@ -2402,6 +2893,37 @@ class BalancedTracedCategory[
             braid.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
             cls.twist(x),
             braid.trace(mem=x))  # ty: ignore[unknown-argument]
+
+
+class SymmetricFeedbackCategory[
+        C0: ColouredMonoid, C1: SymmetricFeedbackCategory](
+            SymmetricCategory[C0, C1], FeedbackCategory[C0, C1]):
+    """
+    A symmetric feedback category is a :class:`FeedbackCategory` and a
+    :class:`SymmetricCategory` whose :meth:`wait` is the feedback of the
+    swap, the small loop equal to the big one, see :cite:t:`KatisEtAl02`
+    and :cite:t:`DiLavoreEtAl22`.
+    """
+    @classmethod
+    def wait(cls, dom: C0) -> C1:
+        """
+        The wait on an object, the feedback of its swap with its delay.
+
+        Parameters:
+            dom : The object to wait on.
+        """
+        delayed = cls.id(dom).delay().cod
+        return cls.swap(dom, delayed).feedback(
+            dom=dom, cod=delayed, mem=dom)
+
+    @axiom
+    def wait_swap[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, X, Delay[C1, X]]]:
+        """ The wait is the feedback of the swap with its delay. """
+        delayed = cls.id(x).delay().cod
+        return cls.equation_factory(
+            cls.wait(x), cls.swap(x, delayed).feedback(
+                dom=x, cod=delayed, mem=x))
 
 
 class RibbonCategory[C0: Pregroup, C1: RibbonCategory](
@@ -2571,10 +3093,10 @@ class GoISituation[C0: ColouredMonoid, C1: GoISituation](
 
 
 class CompactCategory[C0: Pregroup, C1: CompactCategory](
-        RibbonCategory[C0, C1], ClosedCategory[C0, C1]):
+        RibbonCategory[C0, C1], ClosedSymmetricCategory[C0, C1]):
     """
     A compact category is a :class:`RibbonCategory` which is also a
-    :class:`ClosedCategory`, i.e. with cups, caps and swaps and where
+    :class:`ClosedSymmetricCategory`, i.e. with cups, caps and swaps and where
     the twist is the identity. Its internal hom ``x ⊸ y`` is ``x* @ y``,
     so that evaluation and currying are cups and caps, as in a
     :class:`RigidCategory`.
@@ -2583,7 +3105,7 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
     def twist(cls, dom: C0) -> C1:
         return cls.id(dom)
 
-    currying_symmetry = ClosedCategory.currying_symmetry.inapplicable(
+    currying_symmetry = ClosedSymmetricCategory.currying_symmetry.inapplicable(
         messages.COMPACT_EXPONENTIALS)
 
     @axiom
@@ -2649,6 +3171,19 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         merge = cls.spiders(2, 1, x)
         return cls.equation_factory(cls.swap(x, x) >> merge, merge)
 
+    @axiom
+    def spider_delay[X: Atom[C0], M: Nat, N: Nat](
+            cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
+    ) -> Equation[Hom[C1, Delay[C1, Repeat[X, M]], Delay[C1, Repeat[X, N]]]]:
+        """
+        The delay preserves the spiders, i.e. it is a hypergraph functor:
+        the free delay does, so does the identity delay of a semantic
+        category, and so must any other delay it chooses.
+        """
+        return cls.equation_factory(
+            cls.spiders(m, n, x).delay(),
+            cls.spiders(m, n, cls.id(x).delay().dom))
+
     @rule
     def spider[X: Atom[C0], M: Nat, N: Nat](
             cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
@@ -2675,9 +3210,9 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         apexes = list(apexes)
         n = Nat(len(apexes))
         ins, gather = Function(
-            list(left), n, Nat(len(left))).factorise()
+            list(left), Nat(len(left)), n).factorise()
         outs, scatter = Function(
-            list(right), n, Nat(len(right))).factorise()
+            list(right), Nat(len(right)), n).factorise()
         spiders = list(map(cls.spiders, ins, outs, apexes))\
             or [cls.id(cls.ob())]
         return cls.permutation(gather.dagger(), [apexes[k] for k in left])\

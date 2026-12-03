@@ -2,7 +2,7 @@
 
 """
 The free Markov feedback category, i.e. Markov diagrams with feedback, whose
-wires carry a time step: the syntax of streams, see :mod:`~discopy.stream`.
+wires carry a time step, interpreted as streams by :mod:`~discopy.stream`.
 
 Summary
 -------
@@ -12,10 +12,12 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -23,35 +25,62 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
 
 Example
 -------
->>> x = Ty('x')
->>> zero = Box('0', Ty(), x.head)
->>> rand = Box('rand', Ty(), x)
->>> plus = Box('+', x @ x, x)
->>> walk = (rand.delay() @ x.delay() >> zero @ plus.delay()
-...         >> FollowedBy(x) >> Copy(x)).feedback()
->>> walk.draw(doctest="docs/_static/feedback/feedback-random-walk.svg")
+A running sum feeds its output back, delayed, into its second input.
 
-.. image:: /_static/feedback/feedback-random-walk.svg
-    :align: center
+>>> x = Ty('x')
+>>> plus = Box('+', x @ x.delay(), x)
+>>> running_sum = (plus >> Copy(x)).feedback()
+>>> assert (running_sum.dom, running_sum.cod) == (x, x)
+
+See :mod:`~discopy.dataflow` for the head and the tail of streams.
 """
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, feedback, hypergraph, markov, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+    Wire)
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
+
+
+@factory
+class Ty(markov.Ty, symmetric.Ty):
+    """
+    A markov feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(markov.Nat, symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a markov feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 class Layer(markov.Layer, symmetric.Layer):
@@ -102,25 +131,31 @@ class Box(markov.Box, symmetric.Box, Diagram):
     serialised_attrs = markov.Box.serialised_attrs + ("time_step", )
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov feedback diagram. """
+class Cofunction(markov.Cofunction, Box):
+    """
+    A cofunction in a Markov feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
 
-Layer.plumbing = (monoidal.Ty, Function)
+Layer.plumbing = (monoidal.Ty, Cofunction)
 
 
 class Permutation(markov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a Markov feedback diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, markov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a Markov feedback diagram. """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """ A copy in a Markov feedback diagram. """
 
 
@@ -145,12 +180,11 @@ class Functor(markov.Functor, symmetric.Functor):
     dom = cod = Diagram
 
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.discard_factory = Discard
@@ -159,8 +193,24 @@ CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+
+
+class TraceTerm(symmetric.TraceTerm, TermBase):
+    """
+    The binding of a recursive variable in a Markov traced category, see
+    :class:`~discopy.feedback.TraceTerm`.
+
+    >>> x, u = Ty('x'), Ty('u')
+    >>> f = Box('f', x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
+    """
+
+
+TermBase.trace_factory = TraceTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm
 
 
 Bubble = Box.from_args

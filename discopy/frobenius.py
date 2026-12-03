@@ -16,8 +16,6 @@ Summary
     :toctree:
 
     Wire
-    HeadOb
-    TailOb
     Ty
     Nat
     Dim
@@ -34,9 +32,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Functor
     Equation
 
@@ -88,15 +84,16 @@ from operator import index
 from typing import ClassVar, Self
 
 from discopy import (
-    monoidal, rigid, markov, comarkov, compact, pivotal, feedback, cmap,
+    monoidal, markov, comarkov, compact, pivotal, feedback, cmap,
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
 from discopy.cat import factory
+from discopy.feedback.closed import markov as traced
 from discopy.python import finset
 from discopy.utils import (
-    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
-    factory_name, from_tree)
+    BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
+    deprecated_alias, factory_key, factory_name, from_tree)
 
 
 class Wire(pivotal.Wire):
@@ -137,13 +134,17 @@ class Wire(pivotal.Wire):
     windings = (0, )
 
 
-HeadOb, TailOb = feedback.structural_wires(Wire)
-
-
 @factory
-class Ty(pivotal.Ty):
+class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
-    A frobenius type is a pivotal type with frobenius objects inside.
+    A frobenius type is a compact type with frobenius objects inside, and a
+    closed Markov feedback type, as a frobenius diagram is a compact diagram
+    and a traced closed Markov one.
+
+    >>> from discopy import closed
+    >>> x = Ty('x')
+    >>> assert isinstance(x, closed.markov.Ty)
+    >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
@@ -152,7 +153,7 @@ class Ty(pivotal.Ty):
 
 
 @factory
-class Nat(rigid.Nat, Ty):
+class Nat(compact.Nat, feedback.markov.Nat, comarkov.Nat, Ty):
     """
     A ``Nat`` is a natural number ``n`` seen as a frobenius type with
     unnamed objects.
@@ -164,6 +165,9 @@ class Nat(rigid.Nat, Ty):
     """
 
     l = r = property(lambda self: self)
+
+
+Ty.nat_factory = Nat
 
 
 @factory
@@ -226,7 +230,7 @@ class Layer(compact.Layer):
 
 @factory
 class Diagram(
-        compact.Diagram, markov.Diagram, comarkov.Diagram,
+        compact.Diagram, traced.Diagram, comarkov.Diagram,
         HypergraphCategory):
     """
     A frobenius diagram is a compact, Markov and comarkov diagram.
@@ -246,6 +250,7 @@ class Diagram(
 
     ob = Ty
     layer_factory = Layer
+    plumbing_factory = None
 
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
@@ -281,32 +286,32 @@ class Diagram(
         return super().from_cospan(apex, left, right)
 
     @classmethod
-    def from_function(cls, func, dom: Ty) -> Diagram:
+    def from_cofunction(cls, cofunc, dom: Ty) -> Diagram:
         """
-        The cospan of a function, i.e. with the identity as left leg.
-
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
-        """
-        if cls.cospan_factory.ar is not cls:
-            return super().from_function(
-                func, dom)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(dom, range(len(dom)), func)
-
-    @classmethod
-    def from_cofunction(cls, cofunc, cod: Ty) -> Diagram:
-        """
-        The cospan of a cofunction, i.e. with the identity as right leg.
+        The cospan of a cofunction, i.e. with the identity as left leg.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
         """
         if cls.cospan_factory.ar is not cls:
             return super().from_cofunction(
-                cofunc, cod)  # ty: ignore[invalid-return-type]
-        return cls.from_cospan(cod, cofunc, range(len(cod)))
+                cofunc, dom)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(dom, range(len(dom)), cofunc)
+
+    @classmethod
+    def from_function(cls, func, cod: Ty) -> Diagram:
+        """
+        The cospan of a function, i.e. with the identity as right leg.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
+        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        """
+        if cls.cospan_factory.ar is not cls:
+            return super().from_function(
+                func, cod)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(cod, func, range(len(cod)))
 
     @classmethod
     def caps(cls, left, right):
@@ -359,7 +364,7 @@ class Diagram(
         return F(self)
 
 
-class Box(compact.Box, markov.Box, comarkov.Box, Diagram):
+class Box(traced.Box, compact.Box, comarkov.Box, Diagram):
     """
     A frobenius box is a compact, Markov and comarkov box in a frobenius
     diagram, its rotations keeping its flags as its dagger does, which hold
@@ -411,8 +416,8 @@ class Cospan(Box):
     arrow of the free hypergraph category on one object, see
     :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    It is the :class:`~discopy.comarkov.Cofunction` ``left`` into its apex
-    then the :class:`~discopy.markov.Function` ``right`` out of it, i.e. its
+    It is the :class:`~discopy.comarkov.Function` ``left`` into its apex
+    then the :class:`~discopy.markov.Cofunction` ``right`` out of it, i.e. its
     merges then its copies. A :class:`Layer` stores it as plumbing. A
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
@@ -459,6 +464,9 @@ class Cospan(Box):
 
     def __init__(self, apex: Ty, left, right):
         order = finset.Cospan.order(left, right, len(apex))
+        reached = len(set(left) | set(right))
+        order[reached:] = sorted(
+            order[reached:], key=lambda k: repr(apex[k:k + 1]))
         self.apex = apex[:0].tensor(*(apex[k:k + 1] for k in order))
         self.legs = finset.Cospan(left, right, len(apex))
         dom, cod = (self.apex[:0].tensor(*(
@@ -521,9 +529,9 @@ class Cospan(Box):
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
         ins, gather = finset.Function(
-            left, apex, m).factorise()  # ty: ignore[invalid-argument-type]
+            left, m, apex).factorise()  # ty: ignore[invalid-argument-type]
         outs, scatter = finset.Function(
-            right, apex, n).factorise()  # ty: ignore[invalid-argument-type]
+            right, n, apex).factorise()  # ty: ignore[invalid-argument-type]
         points = [self.apex[k:k + 1] for k in range(len(self.apex))]
         spiders = []
         for x, m, n in zip(points, ins, outs):
@@ -699,7 +707,8 @@ class Cap(compact.Cap, Box):
 
 
 class Permutation(
-        compact.Permutation, markov.Permutation, comarkov.Permutation, Box):
+        compact.Permutation, traced.Permutation, comarkov.Permutation,
+        Box):
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
@@ -713,7 +722,8 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, markov.Swap, comarkov.Swap, Box):
+class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
+           BinaryBoxConstructor, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.
@@ -872,7 +882,7 @@ class Spider(Box):
     @classmethod
     def from_tree(cls, tree: dict) -> Spider:
         return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase', None),
+                   from_tree(tree['typ']), tree.get('phase'),
                    is_dagger=tree.get('is_dagger', False))
 
     def rotate(self, left=False):
@@ -887,7 +897,7 @@ class Spider(Box):
             len(self.dom), len(self.cod), self.typ, self.phase)
 
 
-class Sum(compact.Sum, markov.Sum, comarkov.Sum, Box):
+class Sum(compact.Sum, traced.Sum, comarkov.Sum, Box):
     """
     A Frobenius sum is a sum of Frobenius diagrams.
 
@@ -898,7 +908,7 @@ class Sum(compact.Sum, markov.Sum, comarkov.Sum, Box):
     """
 
 
-class Functor(compact.Functor, markov.Functor, comarkov.Functor):
+class Functor(compact.Functor, traced.Functor, comarkov.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1007,10 +1017,10 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 for name in ("map_agreement", "term_factory"):
     setattr(Diagram, name, vars(markov.Diagram)[name])
+Ty.term_factory = Diagram.term_factory
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap

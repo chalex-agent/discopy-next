@@ -11,8 +11,11 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
+    BraidWord
     Braid
     Twist
     Ribbon
@@ -25,6 +28,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     DualRail
     Equation
 
@@ -61,8 +65,7 @@ from dataclasses import dataclass
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
 from discopy.abc import BalancedCategory
 from discopy.cat import factory, kappa_calculus
-from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
-    Colour, Ty)
+from discopy.monoidal import Colour
 from discopy.utils import factory_name, assert_isatomic, from_tree
 
 
@@ -88,6 +91,7 @@ class Ribbon(Colour):
     -------
     >>> assert Ribbon() == Ribbon("gray", width=0.25)
     """
+    serialised_attrs = ("name", "label", "width")
     name: str = "gray"
     width: float | None = None
 
@@ -136,6 +140,34 @@ def double_rail(
 
 
 @factory
+class Ty(braided.Ty):
+    """
+    A balanced type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(braided.Nat, Ty):
+    """
+    A natural number ``n`` seen as a balanced type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
+
+
+@factory
 class Diagram(braided.Diagram, BalancedCategory):
     """
     A balanced diagram is a braided diagram with :class:`Twist`, see
@@ -148,6 +180,8 @@ class Diagram(braided.Diagram, BalancedCategory):
     """
     twist_naturality = BalancedCategory.twist_naturality.failing(
         messages.FREE_TWIST)
+
+    ob = Ty
 
     @classmethod
     def twist(cls, dom: monoidal.Ty) -> Diagram:
@@ -209,6 +243,15 @@ class Box(braided.Box, Diagram):
         name (str) : The name of the box.
         dom (monoidal.Ty) : The domain of the box, i.e. its input.
         cod (monoidal.Ty) : The codomain of the box, i.e. its output.
+    """
+
+
+class BraidWord(braided.BraidWord, Box):
+    """
+    A braid word in a balanced diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
     """
 
 
@@ -481,6 +524,7 @@ Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail
@@ -491,9 +535,9 @@ class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
 
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(
-    Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+Term = Variable | Constant | Application | Kappa | Let
 
 
 Bubble = Box.from_args

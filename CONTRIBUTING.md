@@ -64,9 +64,10 @@ full suite.
 ```shell
 uv sync --group all
 uv run pflake8 discopy
-uv run pylint discopy
+uv run pylint discopy  # CI runs it on main only
 uv run ruff check discopy
 uv run ty check --exit-zero-on-warning
+uv run --with vulture==2.16 vulture
 uv run coverage run -m pytest -n auto
 uv run coverage combine
 uv run coverage report -m
@@ -114,9 +115,12 @@ sandbox or a latent bug is a separate question to chase down. CI on the pushed b
 authority on the real suite: claim local green only for the checks you actually ran locally.
 
 `pylint` fails on any unused import, variable or argument, and on a score below the
-`fail-under` of `.pylintrc`, which is the score of `main` when it was last raised: fix the
-finding, or disable the message on that line with the reason, and raise `fail-under` to the
-new score when your change lifts it, so that the score never goes down. A law stated with
+`fail-under` of `.pylintrc`, 9: fix the finding, or disable the message on that line with the
+reason. CI runs it on `main` after a merge, not on a pull request, since it takes some five
+minutes and its score moves by a few hundredths with the order it reads the modules in
+([#547](https://github.com/rel-int/discopy-next/issues/547)); ruff's `F` rules catch the
+unused imports and variables on every pull request, but not unused arguments, which only
+pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
 declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
@@ -128,7 +132,16 @@ pylint's score can differ slightly between Python versions, so measure the score
 `ruff check` and `ty check` gate on every rule `main` passes. The rules `main` still breaks are
 listed in `pyproject.toml`, ruff's under `ignore` and ty's as `"warn"`, which ty prints without
 failing under `--exit-zero-on-warning`: the pull request that fixes the last instance of one removes it from the list, so that
-the list only shrinks, as `fail-under` only rises.
+the list only shrinks.
+
+`vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
+`benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
+law decorated `@axiom` counts as used, since the property matrix reads it.
+`.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
+read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
+the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
+dynamically goes there, with a comment saying who reads it: adding one is a decision a
+reviewer reads, which is why the check does not forbid it.
 
 A change under `.github/` is checked by [actionlint](https://github.com/rhysd/actionlint),
 `uv run pflake8 .github` and `uv run --with pyyaml pytest --import-mode=importlib .github/tests/*.py`.
@@ -136,9 +149,12 @@ A change under `.github/` is checked by [actionlint](https://github.com/rhysd/ac
 ## Run the property tests
 
 The Hypothesis property matrix lives in `proptest/`, outside
-pytest's default `testpaths`. Run them explicitly:
+pytest's default `testpaths`. It checks the categories of `discopy.optyx`
+too, which `proptest/conftest.py` imports, so it needs the `optyx` group.
+Run them explicitly:
 
 ```shell
+uv sync --group optyx
 uv run pytest proptest/ -n auto -p no:benchmark -v
 ```
 
@@ -174,7 +190,7 @@ reasons, and `-x` to stop at the first genuine failure.
 
 `proptest/conftest.py` registers four Hypothesis profiles over the
 `.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `pr` for the small budget a pull request runs with, which CI
+by default, `pr` for the small budget `main` runs with, which CI
 runs under `--hypothesis-seed=0` so that it draws the same examples every
 time (the profile does not fix the seed itself: pass the flag locally too,
 and the database it replays still differs from CI's), and `explore` for
@@ -239,10 +255,13 @@ A test of the matrix carries `pytest.mark.cell`, which is what the report
 keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
-The `proptest` GitHub workflow runs this suite on every pull request, on
-`main` and on manual dispatch, each at `pr`'s twenty examples under
-`--hypothesis-seed=0`, with one worker per vCPU. It carries the report
-between runs as an artifact, and on narrower terms than the example database:
+The `proptest` GitHub workflow runs this suite on every pull request under
+`fast`, one cell per declaration of a law, and on `main` and on manual
+dispatch the whole matrix at `pr`'s twenty examples under
+`--hypothesis-seed=0`, each with one worker per vCPU: a law a pull request
+breaks only at a level that inherits it fails on `main` after the merge. It
+carries the report between runs of the whole matrix as an artifact, and on
+narrower terms than the example database:
 a baseline is a claim about what `main` checks rather than a pile of examples
 any run may add to, so it is taken from a **successful** run **of `main`**
 only. A pull request never uploads one, a dispatch on a feature branch that
@@ -367,16 +386,17 @@ lake exe cache get         # Mathlib's oleans, instead of building it
 lake build                 # the proofs and the `oracle` executable
 lake env lean Audit.lean   # no `sorry`, no axiom beyond the three standard ones
 cd ..
-uv run pytest discolean/test_oracle.py discolean/test_premonoidal.py -s
+uv run pytest discolean/test_oracle.py discolean/test_monoidal.py -s
 ```
 
 `discolean/DisCoLean/ABC.lean` is generated by `python -m discopy.lean` from
 the classes of `discopy.abc`: regenerate it after changing them,
 `uv run python -m discopy.lean > discolean/DisCoLean/ABC.lean`, and
-`test/lean.py` fails until you do. `discolean/DisCoLean/Statements.lean`
-restates the definitions and the main theorems in one short file, and the files
-of `discolean/DisCoLean/Statements/` those of diagrams and of the compiled
-categories. The last command is the differential test: Hypothesis draws cases,
+`test/lean.py` fails until you do. The files of `discolean/DisCoLean/` mirror
+the modules of `discopy/`, e.g. `DisCoLean/Monoidal/Diagram.lean` for
+`monoidal.Diagram`, and each file of `discolean/DisCoLean/Statements/` restates
+the definitions and the main theorems of one of them, except `English.lean`,
+which restates the English sentences of `discopy.lambek.abstract`. The last command is the differential test: Hypothesis draws cases,
 the `oracle` answers them in one run and each answer is compared with the
 Python's; it is skipped when the binary is not built. `ORACLE_EXAMPLES` sets
 the number of cases per seed (2,000 by default) and `ORACLE_SEEDS` the seeds
@@ -387,32 +407,6 @@ GitHub workflow runs all four on `main` and on a pull request touching
 `discopy/cat.py`, the traces of the benchmark with their loader
 `benchmark/test_egraph.py`, which the test replays, or what installs the
 environment.
-
-## Build the paper
-
-`paper/` holds the source of the tool paper, in [Typst](https://typst.app), and it is checked
-as the code is. `test/paper_build.py` runs its Python listings in order in one namespace, as
-`test/readme.py` runs the README's, draws each figure from the value a listing named, once
-with the Typst backend and once with the TikZ one, writes its LaTeX with `paper/transpile.py`,
-and compiles both where their compiler is installed:
-
-```shell
-uv sync --group all
-uv run pytest test/paper_build.py -rs
-uv run python -m paper.build --pdf  # paper/main.pdf from Typst, paper/latex.pdf from LaTeX
-```
-
-Typst downloads the CeTZ package on its first run. The LaTeX build needs `latexmk` and what
-`paper/preamble.tex` loads, on Debian the packages the `paper` workflow installs: its test is
-skipped without `latexmk`, and fails with it when a package is missing. A `python` fence of the paper runs, a `py` fence is shown and not run, and
-`#drawing("name")` is the drawing of the value `name` of the listings. `paper/transpile.py`
-reads the part of Typst its docstring lists and raises `Unsupported` on anything else: write
-the paper within it, or add the LaTeX of what you need to it. The references are those of the
-docs, `docs/discopy.bib`. `paper/figures/`, `paper/main.tex` and the PDFs are built, not
-committed: the `paper` workflow uploads them as the `paper` artifact, on `main` and on a pull
-request that touches the paper or the library its listings run. The tests that build the paper
-are marked `slow`, since its listings import PyTorch and JAX: on a pull request that workflow
-is what runs them.
 
 ## Build the docs
 
@@ -528,14 +522,22 @@ If you happen to find one, please [open an issue](https://github.com/discopy/dis
 We would be thrilled to welcome contributions in the form of examples, tests, notebooks, etc.
 We are also keen to hear if you spot any part of the documentation that you suspect is broken, outdated or plain wrong.
 
+Every public function or class a pull request adds to `discopy/` shows itself in a doctest,
+an example in its docstring, and so does a public method it adds to a class that was already
+there; the methods of a new class are shown by the class's own doctest, and a law decorated
+`@axiom` by the property matrix. The `doctests` workflow fails a pull request otherwise:
+label it `no-doctest` when a name has nothing to show, e.g. a backend hook. To see how much of
+a module shows itself, run `python3 .github/scripts/doctest_coverage.py --report $(git ls-files 'discopy/*.py')`,
+which lists the subpackages too.
+
 We use the following convention so that documentation images are generated and compared against a baseline when running doctests:
 
 ```
 Example
 -------
->>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
->>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
->>> (f0 @ f1).draw(doctest='docs/_static/monoidal/tensor-example.svg')
+>>> X, Y, Z, W = Ty("X"), Ty("Y"), Ty("Z"), Ty("W")
+>>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+>>> (f0 @ f1).draw(doctest="docs/_static/monoidal/tensor-example.svg")
 
 .. image:: /_static/monoidal/tensor-example.svg
     :align: center

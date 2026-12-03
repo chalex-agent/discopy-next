@@ -3,6 +3,7 @@ from pytest import raises
 from discopy import linear
 from discopy.linear import monoidal as bang
 from discopy.linear.monoidal import *
+from discopy.monoidal import let
 from discopy.utils import AxiomError, dumps, loads
 
 
@@ -102,6 +103,31 @@ def test_Functor_sends_the_bang_through_the_codomain():
     assert G(f.bang()) == tensor.Box('!f', tensor.Dim(4), tensor.Dim(5))
 
 
+def test_symmetric_and_markov_structure_of_the_bang():
+    from discopy.linear import markov, symmetric
+    x, y = Ty('x'), Ty('y')
+    f = Box('f', x, y)
+    for module in (symmetric, markov):
+        X, Y = module.Ty('x'), module.Ty('y')
+        g = module.Box('f', X, Y)
+        assert type(X) is module.Ty is module.Diagram.ob and X != x
+        assert module.Box('f', x, y) == g and x @ Y == X @ Y
+        F = Functor({x: x, y: y}, {f: g}, cod=module.Diagram)
+        assert F(x) == X and F(x.bang()) == X.bang()
+        assert F(Exchange(x, y)) == module.Swap(X.bang(), Y)
+        assert F(Exchange(x, y, True)) == module.Swap(Y, X.bang())
+        assert F(f.bang()) == g.bang()
+        assert type(X(lambda a: a)) is symmetric.Kappa
+    X, Y = markov.Ty('x'), markov.Ty('y')
+    F = Functor({x: X, y: Y}, {f: markov.Box('f', X, Y)}, cod=markov.Diagram)
+    assert F(Contraction(x)) == markov.Copy(X.bang())
+    assert F(Weakening(x)) == markov.Discard(X.bang())
+    assert F(Dereliction(x)) == markov.Dereliction(X)
+    assert isinstance(markov.Swap(X, Y), markov.Cofunction)
+    g = markov.Box('f', X, X)
+    assert X(lambda a: g(a)).eval() == g
+
+
 def test_bang_is_drawn_with_an_exclamation_mark():
     x, y = Ty('x'), Ty('y')
     drawing = (Contraction(x) >> Box('f', x, y).bang() @ Dereliction(x))\
@@ -149,11 +175,10 @@ def test_kappa_weakens_unused_banged_variables():
     assert right.freevars == [a] and right.offset == 1
     assert right.eval() == x @ y @ Weakening(y) >> h
     b, d = Variable('b', y), Variable('d', y.bang())
-    after = Kappa((d, b), x(lambda a: Constant(h)(a, b)))
-    assert after.stack == x @ y.bang() @ y
-    assert after.eval() == x @ Weakening(y) @ y >> h
+    with raises(ValueError, match="outermost or bound by a let"):
+        Kappa((d, b), x(lambda a: Constant(h)(a, b)))
     f, s = Box('f', x, y), Box('s', Ty(), x.bang())
-    redex = x.bang()(lambda b: Constant(f)(a), offset=1)(Constant(s))
+    redex = let(Constant(s), lambda b: Constant(f)(a), offset=1)
     assert redex.normal_form().eval() == x @ s >> x @ Weakening(x) >> f
     with raises(ValueError):
         (x @ x)(lambda b, c: Constant(f)(c))
@@ -168,6 +193,22 @@ def test_a_term_with_no_box_is_a_bang_term():
         assert type(eval(str(term))) is Kappa and eval(str(term)) == term
     with raises(ValueError):
         (x @ y)(lambda a, b: b)
+
+
+def test_symmetric_and_markov_terms_swap_and_share_only_banged():
+    from discopy.linear import markov, symmetric
+    for level in (symmetric, markov):
+        x, y, z = map(level.Ty, "xyz")
+        f = level.Box('f', y @ x, z)
+        assert (x @ y)(lambda a, b: f(b, a)).eval() == level.Swap(x, y) >> f
+        with raises(ValueError):
+            (x @ y)(lambda a, b: level.Box('g', x @ x, z)(a, a))
+        with raises(ValueError):
+            (x @ y)(lambda a, b: level.Box('h', y, z)(b))
+    g, h = markov.Box('g', x.bang() @ x.bang(), z), markov.Box('h', y, z)
+    assert x.bang()(lambda a: g(a, a)).eval() == markov.Copy(x.bang()) >> g
+    assert (x.bang() @ y)(lambda a, b: h(b)).eval()\
+        == markov.Discard(x.bang()) @ y >> h
 
 
 def test_functor_bangs_wires_through_banged():

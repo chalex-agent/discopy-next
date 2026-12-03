@@ -43,7 +43,7 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 
 from __future__ import annotations
 
-from discopy import frobenius, tensor
+from discopy import frobenius, messages, tensor
 from discopy.cat import factory
 from discopy.frobenius import Box
 from discopy.matrix import backend
@@ -51,8 +51,9 @@ from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
-    assert_isinstance, assert_iscomposable, factory_name, from_tree,
-    unbiased)
+    AxiomError, assert_isinstance, assert_iscomposable, factory_name,
+    from_tree,
+    product, unbiased)
 
 
 class CQ:
@@ -71,6 +72,41 @@ class CQ:
     """
     def __init__(self, classical=Dim(1), quantum=Dim(1)):
         self.classical, self.quantum = classical, quantum
+
+    @classmethod
+    def strategy(cls):
+        """
+        Generate the unit, a classical bit or a qubit, so that the arrays of
+        three of them stay small.
+
+        >>> from hypothesis import find
+        >>> assert find(CQ.strategy(), lambda x: x.quantum) == Q(Dim(2))
+        """
+        from hypothesis import strategies as st
+
+        return st.sampled_from((cls(), C(Dim(2)), Q(Dim(2))))
+
+    @classmethod
+    def generator_strategy(cls):
+        """
+        Generate the types of one wire: a classical bit or a qubit.
+
+        >>> from hypothesis import find
+        >>> assert find(CQ.generator_strategy(), lambda _: True) == C(Dim(2))
+        """
+        from hypothesis import strategies as st
+
+        return st.sampled_from((C(Dim(2)), Q(Dim(2))))
+
+    @property
+    def is_atomic(self) -> bool:
+        """
+        Whether the type is one wire, either classical or quantum.
+
+        >>> assert C(Dim(2)).is_atomic and Q(Dim(3)).is_atomic
+        >>> assert not CQ().is_atomic and not CQ(Dim(2), Dim(2)).is_atomic
+        """
+        return len(self.classical) + len(self.quantum) == 1
 
     def to_dim(self) -> Dim:
         """
@@ -145,6 +181,18 @@ class CQ:
 
     __add__ = __matmul__
 
+    def __pow__(self, n_times: int) -> CQ:
+        """
+        The tensor of ``n_times`` copies of a classical-quantum dimension.
+
+        Parameters:
+            n_times : The number of copies.
+
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert x ** 2 == x @ x and x ** 0 == CQ()
+        """
+        return CQ(self.classical ** n_times, self.quantum ** n_times)
+
     r = l = property(lambda self: CQ(self.classical[::-1], self.quantum[::-1]))
 
 
@@ -182,11 +230,65 @@ class Channel(Tensor):
     ob = CQ
     dtype = complex
 
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        Complex channels, the only ones: the class is its own subscript.
+
+        >>> assert Channel[Channel.checked_params()] is Channel
+        """
+        return (complex, )
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, dom=None, cod=None, max_entries=None):
+        """
+        Generate channels between the types of :meth:`CQ.strategy`, with
+        entries zero or one, at most ``max_entries`` of them if given.
+
+        Parameters:
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+            max_entries : The most entries a channel has.
+
+        >>> from hypothesis import find
+        >>> channel = find(Channel.strategy(dom=Q(Dim(2))), lambda _: True)
+        >>> assert channel.dom == Q(Dim(2))
+        """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def channels(draw):
+            x = draw(CQ.strategy()) if dom is None else dom
+            y = draw(CQ.strategy()) if cod is None else cod
+            size = product((x.to_dim() @ y.to_dim()).inside)
+            array = draw(st.lists(
+                st.integers(0, 1), min_size=size, max_size=size))
+            return cls(array, x, y)
+
+        return channels() if max_entries is None else channels().filter(
+            lambda channel: channel.array.size <= max_entries)
+
     def __init__(self, array, dom: CQ, cod: CQ):
         assert_isinstance(dom, CQ)
         assert_isinstance(cod, CQ)
         super().__init__(array, dom.to_dim(), cod.to_dim())
         self.dom, self.cod = dom, cod
+
+    def __reduce__(self):
+        """
+        Pickle a channel the way a subscripted tensor is, by its state on an
+        instance made with ``object.__new__``: ``Matrix.__new__`` takes the
+        array, which unpickling an unsubscripted class does not pass it.
+
+        >>> import copy, pickle
+        >>> channel = Channel.measure(Dim(2), destructive=False)
+        >>> assert pickle.loads(pickle.dumps(channel)) == channel
+        >>> assert copy.deepcopy(channel) == channel
+        >>> real = Channel[float].id(Q(Dim(2)))
+        >>> assert pickle.loads(pickle.dumps(real)) == real
+        """
+        return object.__reduce__(self)
 
     def to_tensor(self) -> Tensor:
         """ The underlying tensor of a channel. """
@@ -271,6 +373,101 @@ class Channel(Tensor):
             @ cls.double(Tensor.cups(left.quantum, right.quantum))
 
     @classmethod
+    def twist(cls, dom: CQ) -> Channel:
+        """
+        The twist of a classical-quantum dimension, i.e. the identity, that
+        of its classical dimension tensored with the double of that of its
+        quantum one, as the twist of a tensor is.
+
+        Parameters:
+            dom : The classical-quantum dimension to twist.
+
+        Example
+        -------
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert Channel.twist(x) == Channel.single(Tensor.id(Dim(2)))\\
+        ...     @ Channel.double(Tensor.id(Dim(3)))
+        """
+        return cls.id(dom)
+
+    @classmethod
+    def spiders(cls, n_legs_in: int, n_legs_out: int, typ: CQ, phase=None
+                ) -> Channel:
+        """
+        The spiders of a classical-quantum dimension, i.e. the classical
+        spiders of its classical dimension tensored with the double of the
+        spiders of its quantum one, and with them :meth:`copy` and
+        :meth:`merge`.
+
+        Parameters:
+            n_legs_in : The number of legs in for each spider.
+            n_legs_out : The number of legs out for each spider.
+            typ : The type of the spiders.
+            phase : The phase of the spiders, as for
+                :meth:`~discopy.tensor.Tensor.spiders`.
+
+        Example
+        -------
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert Channel.spiders(1, 2, x)\\
+        ...     == Channel.single(Tensor.spiders(1, 2, Dim(2)))\\
+        ...     @ Channel.double(Tensor.spiders(1, 2, Dim(3)))
+        >>> bit = C(Dim(2))
+        >>> assert Channel.copy(bit) >> Channel.merge(bit)\\
+        ...     == Channel.single(Tensor.copy(Dim(2)) >> Tensor.merge(Dim(2)))
+        """
+        return cls.single(Tensor.spiders(
+            n_legs_in, n_legs_out, typ.classical, phase))\
+            @ cls.double(Tensor.spiders(
+                n_legs_in, n_legs_out, typ.quantum, phase))
+
+    def trace(self, n=None, left=False, *, dom=None, cod=None, mem=None
+              ) -> Channel:
+        """
+        The trace of a channel over a classical-quantum memory ``mem``, i.e.
+        the trace of its classical dimension and that of both copies of its
+        quantum one, made of :meth:`cups` and :meth:`caps`. A channel is
+        traced in the keyword form of
+        :meth:`~discopy.abc.FeedbackCategory.feedback` only: a
+        :class:`CQ` has no length for ``n`` to count objects of.
+
+        Parameters:
+            n : Not taken, the memory being ``mem``.
+            left : Whether to trace the first objects rather than the last.
+            dom : The domain of the trace, what ``mem`` leaves by default.
+            cod : The codomain of the trace, what ``mem`` leaves by default.
+            mem : The memory to trace over.
+
+        Example
+        -------
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert Channel.swap(x, x).trace(mem=x) == Channel.id(x)\\
+        ...     == Channel.swap(x, x).trace(mem=x, left=True)
+        >>> assert Channel.id(x @ x).trace(mem=x) == Channel.id(x) @ Channel(
+        ...     18, CQ(), CQ())
+        >>> Channel.id(x).trace()  # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+            ...
+        TypeError: A channel is traced over a memory mem, e.g. ...
+        """
+        if n is not None or mem is None:
+            raise TypeError(messages.CQ_TRACE)
+        k, m = len(mem.classical), len(mem.quantum)
+        rest = [CQ(x.classical[k:], x.quantum[m:]) if left else CQ(
+            x.classical[:len(x.classical) - k], x.quantum[:len(x.quantum) - m])
+            for x in (self.dom, self.cod)]
+        dom, cod = (y if x is None else x for x, y in zip((dom, cod), rest))
+        if (self.dom, self.cod) != (
+                (mem @ dom, mem @ cod) if left else (dom @ mem, cod @ mem)):
+            raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
+        cls = type(self)
+        if left:
+            return cls.caps(mem.r, mem) @ cls.id(dom)\
+                >> cls.id(mem.r) @ self >> cls.cups(mem.r, mem) @ cls.id(cod)
+        return cls.id(dom) @ cls.caps(mem, mem.r)\
+            >> self @ cls.id(mem.r) >> cls.id(cod) @ cls.cups(mem, mem.r)
+
+    @classmethod
     def measure(cls, dim: Dim, destructive=True) -> Channel:
         """
         Measure a quantum dimension into a classical dimension.
@@ -340,6 +537,10 @@ class Channel(Tensor):
             array = np.tensordot(
                 np.ones(dom.classical.inside), Tensor.id(dom.quantum).array, 0)
         return cls(array, dom, CQ())
+
+
+Channel.copy_counitality = Tensor.copy_counitality.failing(
+    messages.CQ_CHANNEL)
 
 
 class Functor(tensor.Functor):

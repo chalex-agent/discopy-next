@@ -1,3 +1,5 @@
+import pytest
+
 from discopy.ribbon import *
 
 
@@ -172,12 +174,97 @@ def test_feedback_to_ribbons_is_built_from_its_argument():
     x = Ty('x')
     g = Box('g', x @ x, x @ x)
     rails = g.to_ribbons()
-    assert Trace(g).to_ribbons() == rails.trace(n=2)
-    assert Head(g).to_ribbons() == rails.head
-    assert Tail(g).to_ribbons() == rails.tail
+    assert Trace(g).to_ribbons(width=0) == Trace(g)
+    assert (Trace(g) + Trace(g)).to_ribbons()\
+        == Trace(g).to_ribbons() + Trace(g).to_ribbons()
+    assert Trace(g).to_ribbons()\
+        == (x @ Cap(x, x.r) >> g @ x.r >> x @ Cup(x, x.r)).to_ribbons()
     assert g.delay().to_ribbons() == rails.delay()
 
 
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+@pytest.mark.slow
+def test_Tangle_against_the_toric_code():
+    import random
+    import numpy as np
+    from discopy.group import Cyclic
+    from discopy.hopf import (
+        Double, GroupAlgebra, Representation, Functor as Rep, Intertwiner)
+    D = Double(GroupAlgebra(Cyclic[2]))
+    V = Representation[D].direct_sum([
+        Representation[D].anyon(0, -1), Representation[D].anyon(1, -1)])
+    x = Ty('x')
+    F = Rep(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
+
+    def ev(diagram):
+        return F(diagram).eval(dtype=complex).array
+    assert not np.allclose(ev(Twist(x)), ev(Id(x)))
+    assert not np.allclose(ev(Braid(x, x)), ev(Braid(x, x)[::-1]))
+    rng = random.Random(1)
+    def build(n):
+        d = Id(x @ x)
+        for _ in range(n):
+            cod = d.cod; k = rng.randrange(4)
+            if k == 0 and len(cod) >= 2:
+                i = rng.randrange(len(cod) - 1); b = Braid(cod[i:i+1], cod[i+1:i+2], is_dagger=rng.random() < .5)
+                d >>= cod[:i] @ b @ cod[i+2:]
+            elif k == 1 and len(cod):
+                i = rng.randrange(len(cod)); t = Twist(cod[i:i+1]); t = t[::-1] if rng.random() < .5 else t
+                d >>= cod[:i] @ t @ cod[i+1:]
+            elif k == 2 and len(cod) < 4:
+                i = rng.randrange(len(cod) + 1); w = x if rng.random() < .5 else x.r
+                d >>= cod[:i] @ Cap(w, w.r) @ cod[i:]
+            elif k == 3:
+                ok = [i for i in range(len(cod) - 1) if cod[i].r == cod[i+1]]
+                if ok:
+                    i = rng.choice(ok); d >>= cod[:i] @ Cup(cod[i:i+1], cod[i+1:i+2]) @ cod[i+2:]
+        return d
+
+    shrunk = 0
+    for _ in range(40):
+        diagram = build(rng.randint(2, 7))
+        tangle = Tangle(diagram)
+        shrunk += len(tangle.generators) < len(diagram)
+        assert np.allclose(ev(diagram), ev(tangle.generators))
+        assert np.allclose(ev(diagram), ev(diagram.foliation()))
+    assert shrunk
+
+
+def test_ribbon_layer_reads_braid_words_as_plumbing():
+    x, y = Ty('x'), Ty('y')
+    word = BraidWord(x @ y, [1])
+    assert Layer.is_plumbing_box(word)
+    assert (word >> Twist(y) @ x).foliation()\
+        == Tangle(Braid(x, y) >> Twist(y) @ x)
+
+
+def test_ribbon_cups_and_caps_are_not_matchings():
+    x = Ty('x')
+    diagram = Cup(x, x.r) >> Cap(x, x.r)
+    tangle, = diagram.foliation().boxes
+    assert isinstance(tangle, Tangle)
+    assert DualRail()(tangle)\
+        == DualRail()(tangle.to_generators()).merge_layers()
+    word = BraidWord(x @ x, [1, 1])
+    assert DualRail()(word) == DualRail()(word.to_generators())
+
+
+def test_Tangle_of_stacked_loops_is_a_fixed_point():
+    from discopy.utils import dumps, loads
+    x = Ty('x')
+    loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
+    tangle = Tangle(loop(x.r) >> loop(x))
+    assert Tangle(tangle.generators).generators == tangle.generators
+    assert loads(dumps(tangle)) == tangle
+
+
+def test_Tangle_absorbs_a_braid_word_beside_it():
+    x = Ty('x')
+    tangle, word = Tangle(Twist(x)), BraidWord(x @ x, [1])
+    for diagram in (tangle @ word, word @ tangle, tangle @ x @ word):
+        assert len(diagram.inside) == 1
+        assert isinstance(diagram.inside[0].boxes[0], Tangle)

@@ -934,23 +934,6 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
         assert f.to_map().curry().uncurry() != f.to_map()
 
 
-def test_closed_to_compact():
-    from discopy.feedback.closed.markov import Box, Coeval, Eval, Ty
-    x, y, z = map(Ty, "xyz")
-    f = Box("f", x @ y, z)
-
-    for left in (True, False):
-        source = f.to_map().curry(left=left).uncurry(left=left)
-        result = source.to_compact()
-        exp = z << y if left else x >> z
-        assert result == f.curry(left=left).uncurry(left=left)\
-            .to_compact().to_map()
-        assert result.boxes == (
-            f,
-            Coeval(exp, left=left),
-            Eval(exp, left=left))
-
-
 def test_from_glued_agrees_with_folding():
     from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, CMap as M
     x, y = map(Ty, "xy")
@@ -1124,7 +1107,7 @@ def test_permutation_is_one_involution():
     assert M.permutation(range(3), x @ y @ z) == M.id(x @ y @ z)
     dims = [Dim(2), Dim(3), Dim(4)]
     assert TM.permutation([2, 0, 1], dims).eval()\
-        == T.permutation([2, 0, 1], dims).eval()
+        == T.permutation([2, 0, 1], dims).eval(dtype=float)
     with raises(ValueError):
         M.permutation([0, 0], [x, y])
 
@@ -1447,12 +1430,12 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
 def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     """
     The onion in one call *is* the pivotal trace, so it is built only when
-    ``trace_factory`` is pivotal's own class method: a category overriding it
-    gets the nest its own factory builds, one wire at a time, rather than the
-    cups and caps it never asked for.
+    ``trace_factory`` is pivotal's own ``Trace`` box: a category overriding it
+    with a class method gets the nest its own factory builds, one wire at a
+    time, rather than the cups and caps it never asked for.
     """
     from discopy import frobenius, pivotal
-    pivotal_trace = pivotal.Diagram.trace_factory.__func__
+    pivotal_trace = pivotal.Diagram.dual_trace.__func__
     for module in (compact, frobenius):
         x = module.Ty('x')
         cmap = module.Box('f', x ** 8, x ** 8).to_map()
