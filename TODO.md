@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [WIP] @T-5beb02ee-2026-12-03 16:46 A box carrying a diagram (Curry, bubble args) compares and hashes it as a hypergraph, recursively, under hypergraph comparison, with a test on the issue's term
+- [x] A box carrying a diagram (Curry, bubble args) compares and hashes it as a hypergraph, recursively, under hypergraph comparison, with a test on the issue's term
