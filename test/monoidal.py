@@ -7,7 +7,7 @@ import numpy as np
 from hypothesis import find
 from pytest import raises
 
-from discopy import closed, symmetric
+from discopy import closed, monoidal, symmetric
 from discopy.cat import *
 from discopy.monoidal import *
 from discopy.drawing import spiral
@@ -635,6 +635,51 @@ def test_Diagram_normal_form():
     assert (f0 >> f1).normal_form() == f0 >> f1
     assert (Id(x) @ f1 >> f0 @ Id(x)).normal_form() == f0 @ f1
     assert (f0 @ f1).normal_form(left=True) == Id(x) @ f1 >> f0 @ Id(x)
+
+
+def test_locations():
+    x = Ty('x')
+    io, mem = (Box(n, x, x, locations={n}) for n in ("io", "mem"))
+    both, pure = Box('both', x, x, locations={'io', 'mem'}), Box('a', x, x)
+    assert pure.is_central and not (pure @ io).is_central
+    assert InterchangeEquation(io @ x >> x @ mem, x @ mem >> io @ x)
+    assert not InterchangeEquation(io @ x >> x @ both, x @ both >> io @ x)
+    with raises(AxiomError):
+        (io @ x >> x @ both).interchange(0, 1)
+    assert (x @ both >> io @ x).foliation() == x @ both >> io @ x
+    assert len((io @ x >> x @ both).foliation()) == 1
+    diagram = (x @ x @ io >> both @ x @ x >> x @ pure @ x
+               >> x @ mem @ x >> io @ x @ x)
+    orbit = InterchangeEquation.orbit(diagram)
+    assert len(orbit) > 4
+    for left in (False, True):
+        forms = {other.normal_form(left=left) for other in orbit}
+        assert len(forms) == 1 and forms.pop() in orbit
+    assert from_tree(both.to_tree()) == both != Box('both', x, x)
+    from_generator = Box('f', x, x, locations=iter(['io']))
+    assert from_tree(from_generator.to_tree()) == io.rebuild(name='f')
+    assert both.dagger().locations == both.locations
+    with raises(TypeError):
+        from_tree(io.to_tree() | {'locations': 'io'})
+    assert hash(both) == hash(Box('both', x, x, locations=['mem', 'io']))
+    assert eval(repr(both), vars(monoidal) | {'monoidal': monoidal}) == both
+    assert loads(dumps(diagram)) == diagram
+    assert pickle.loads(pickle.dumps(diagram)) == diagram
+    first, then = io @ x >> x @ both, x @ both >> io @ x
+    assert first.to_hypergraph() != then.to_hypergraph()
+    assert first.to_map() != then.to_map()
+    assert (io @ x >> x @ pure).to_hypergraph()\
+        == (x @ pure >> io @ x).to_hypergraph()
+    assert diagram.to_hypergraph().to_diagram().to_hypergraph()\
+        == diagram.to_hypergraph()
+    assert Diagram.disjoint_interchange(pure, io)
+    assert Diagram.disjoint_interchange(io, mem)
+    assert Diagram.disjoint_interchange(io, both)
+    scalar = Box('s', Ty(), Ty(), locations={'io'})
+    assert Diagram.disjoint_interchange(scalar, scalar)
+    from discopy import symmetric
+    with raises(NotImplementedError):
+        symmetric.Diagram.strategy(locations=True)
 
 
 def test_Diagram_normal_form_foliated():
