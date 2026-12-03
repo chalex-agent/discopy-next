@@ -420,7 +420,7 @@ uv run sphinx-build -j auto docs docs/_build/html
 
 You do not need to build them to see what a pull request changes: the `docs`
 job of the `build` workflow builds them and uploads them as the `docs`
-artifact, to download, its notebooks shown without their outputs. Upstream, Read the Docs
+artifact, which you can download; its notebooks are shown without their outputs. Upstream, Read the Docs
 also builds every pull request, the marimo notebooks included, and its check
 links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's

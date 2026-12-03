@@ -79,8 +79,11 @@ UNEXECUTED = {"optyx/readme_example"}
 # How marimo wraps each output of a layout, e.g. ``mo.vstack``, in the HTML
 # it exports: a custom element that only marimo's own frontend renders.
 MIME_RENDERER = re.compile(
-    "<marimo-mime-renderer data-mime='[^']*' data-data='([^']*)'>"
+    "<marimo-mime-renderer data-mime='([^']*)' data-data='([^']*)'>"
     "</marimo-mime-renderer>")
+# How it wraps a collection in a layout, as JSON that :func:`text_of` reads.
+JSON_OUTPUT = re.compile(
+    "<marimo-json-output data-json-data='([^']*)'[^>]*></marimo-json-output>")
 
 
 def notebooks() -> list[Path]:
@@ -149,7 +152,7 @@ def tidy(output: Path, title: str) -> None:
     e.g. before the cell that imports marimo, and turn
     each output that only marimo's frontend renders into one that myst-nb
     does: a ``<marimo-mime-renderer>`` into what it shows, the JSON of a
-    collection into its text.
+    collection, alone or in a layout, into its text.
 
     A notebook links to the other pages by their ``.html`` path, relative to
     its own page, which MyST keeps as they are only with
@@ -170,15 +173,21 @@ def tidy(output: Path, title: str) -> None:
                 out["data"]["text/plain"] = text_of(
                     json.loads(value) if isinstance(value, str) else value)
             if "text/html" in out.get("data", {}):
-                out["data"]["text/html"] = MIME_RENDERER.sub(
-                    lambda match: html_of(json.loads(unescape(match[1]))),
+                html = MIME_RENDERER.sub(lambda match: html_of(*(
+                    json.loads(unescape(group)) for group in match.groups())),
                     "".join(out["data"]["text/html"]))
+                out["data"]["text/html"] = JSON_OUTPUT.sub(
+                    lambda match: "<pre>{}</pre>".format(escape(text_of(
+                        json.loads(unescape(match[1]))))), html)
     output.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
-def html_of(bundle: dict[str, str]) -> str:
-    """The HTML of a mime ``bundle`` as marimo wraps it, with an image as
-    an ``<img>`` that follows the theme of the docs, as myst-nb's do."""
+def html_of(mime: str, data) -> str:
+    """The HTML of the output ``data`` of type ``mime`` as marimo wraps it,
+    a mime bundle or a single type, with an image as an ``<img>`` that
+    follows the theme of the docs, as myst-nb's do."""
+    bundle = data if mime == "application/vnd.marimo+mimebundle"\
+        else {mime: data}
     if "image/svg+xml" in bundle:
         svg = base64.b64encode(bundle["image/svg+xml"].encode()).decode()
         return f'<img src="data:image/svg+xml;base64,{svg}">'
@@ -186,7 +195,8 @@ def html_of(bundle: dict[str, str]) -> str:
         return f'<img src="{escape(bundle["image/png"])}">'
     if "text/html" in bundle:
         return bundle["text/html"]
-    return f"<pre>{escape(bundle.get('text/plain', ''))}</pre>"
+    text = bundle.get("text/plain", next(iter(bundle.values()), ""))
+    return f"<pre>{escape(str(text))}</pre>"
 
 
 def text_of(value) -> str:

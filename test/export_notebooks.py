@@ -41,14 +41,14 @@ from discopy.monoidal import Box
 ## Two boxes
 
 ```python {.marimo}
-mo.vstack([Box("f", "x", "y"), Box("g", "y", "z")])
+mo.vstack([Box("f", "x", "y"), Box("g", "y", "z"), [1, 2]])
 ```
 """
 
 
 def test_a_page_is_the_notebook_with_its_outputs(tmp_path, monkeypatch):
     """The page has the notebook's title, its prose as markdown cells, and
-    its outputs as images, even those marimo wraps in a layout."""
+    its outputs as images and text, even those marimo wraps in a layout."""
     notebook = tmp_path / "layout.md"
     notebook.write_text(LAYOUT)
     monkeypatch.setattr(export_notebooks, "NOTEBOOKS", tmp_path)
@@ -63,6 +63,7 @@ def test_a_page_is_the_notebook_with_its_outputs(tmp_path, monkeypatch):
     html = "".join(cells[3]["outputs"][0]["data"]["text/html"])
     assert "<marimo-" not in html
     assert html.count('<img src="data:image/svg+xml;base64,') == 2
+    assert "<pre>[1, 2]</pre>" in html
 
 
 SPAWN = """\
