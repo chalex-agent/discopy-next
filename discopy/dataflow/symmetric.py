@@ -72,7 +72,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import feedback, hypergraph, messages, stream
+from discopy import feedback, hypergraph, messages, monoidal, stream
 from discopy.abc import (
     DaggerCategory, DaggerDataflowCategory, DataflowCategory,
     SymmetricCategory)
@@ -80,6 +80,8 @@ from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
+from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+    Tuple, let, wait)
 from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.utils import (
     BinaryBoxConstructor, AxiomError, assert_isinstance, factory_name,
@@ -508,6 +510,7 @@ class FollowedBy(Box):
     """
     serialised_attrs = ("arg", "is_dagger", "time_step")
     arg = None  # a type, not the diagram Box.arg reads
+    term_name = "fby"
 
     def __init__(self, arg, is_dagger=False, time_step=0):
         self.arg = arg
@@ -674,4 +677,60 @@ Id = Diagram.id
 
 TermBase, Variable, Constant, Application, Kappa, Let = (
     kappa_calculus(Diagram))
+
+
+class Constant(Constant):  # ty: ignore[unsupported-base]
+    """
+    A dataflow box as a term, with the head and the tail of its box, see
+    :class:`Head` and :class:`Tail`, and the constant of a
+    :class:`FollowedBy` printed as :func:`fby`.
+
+    Example
+    -------
+    >>> x = Ty(Wire('x', is_constant=False))
+    >>> f = Constant(Box('f', x, x))
+    >>> print(f.head, "|", f.tail.d)
+    (f).head | (f).tail.d
+    >>> assert f.head.eval() == Head(f.box) and f.tail.d == Constant(
+    ...     Tail(f.box).delay())
+    """
+    @property
+    def head(self) -> feedback.Constant:
+        """ The constant of the head of the box. """
+        return type(self)(self.box.head)
+
+    @property
+    def tail(self) -> feedback.Constant:
+        """ The constant of the tail of the box. """
+        return type(self)(self.box.tail)
+
+
+def fby(first: monoidal.TermBase, rest: monoidal.TermBase
+        ) -> monoidal.TermBase:
+    """
+    The ``fby`` of Lucid: a term ``first`` of a head ``x.head`` followed by
+    a term ``rest`` of ``x.tail.d``, the constant of :class:`FollowedBy`
+    applied to them, delayed as ``first`` is.
+
+    Parameters:
+        first : The first value, of the head of a type.
+        rest : The values after it, of the tail of the type delayed.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> zero = Constant(Box('zero', Ty(), x.head))
+    >>> term = x.d(lambda a: fby(zero, a))
+    >>> print(term)
+    x.d(lambda a: fby(zero, a))
+    >>> assert term.eval() == zero.box @ x.d >> FollowedBy(x)
+    """
+    wires = first.cod.inside
+    typ = first.cod.factory(*(wire.arg for wire in wires))
+    box = first.functor.cod.followed_by_factory(typ)
+    step = wires[0].time_step if wires else 0
+    return first.constant_factory(box.delay(step))(first, rest)
+
+
+TermBase.constant_factory = Constant
 Term = Variable | Constant | Application | Kappa | Let

@@ -2913,7 +2913,10 @@ TERMS = {
     "Constant": "A box of :mod:`~discopy.{}` as a term.",
     "Application": "An application of terms of :mod:`~discopy.{}`.",
     "Kappa": "A kappa abstraction of terms of :mod:`~discopy.{}`.",
-    "Let": "A statement of terms of :mod:`~discopy.{}`."}
+    "Let": "A statement of terms of :mod:`~discopy.{}`.",
+    "Tuple": "Terms of :mod:`~discopy.{}` side by side.",
+    "TraceTerm": "The binding of a recursive variable in :mod:`~discopy.{}`.",
+    "FeedbackTerm": "The binding of a state in :mod:`~discopy.{}`."}
 
 
 def kappa_calculus(
@@ -2924,7 +2927,10 @@ def kappa_calculus(
     :class:`~discopy.monoidal.Let` of a level of the hierarchy above
     :mod:`~discopy.monoidal` that adds no way to bind a variable, generated
     rather than written by hand: each subclasses the one of every level
-    ``diagram`` subclasses and lives in its module. The terms evaluate in
+    ``diagram`` subclasses and lives in its module, and so do the formers
+    of a level below that has them, e.g. the
+    :class:`~discopy.feedback.FeedbackTerm` of a dataflow level, read as
+    the attributes of the :class:`TermBase`. The terms evaluate in
     ``diagram`` by default, are generated with its boxes and read its
     structural boxes, e.g. a braid, as constants like any other.
 
@@ -2964,6 +2970,13 @@ def kappa_calculus(
                 getattr(parent, attr) for parent in parents
         ], module, TERMS[name].format(level))
         setattr(base, attr, former)
+    for name, attr in (("Tuple", "tuple_factory"),
+                       ("TraceTerm", "trace_factory"),
+                       ("FeedbackTerm", "feedback_factory")):
+        formers = [getattr(parent, attr, None) for parent in parents]
+        if formers := [x for x in formers if isinstance(x, type)]:
+            setattr(base, attr, subclass(
+                name, formers + [base], module, TERMS[name].format(level)))
     diagram.term_factory = diagram.ob.term_factory = base
     return (base, base.variable_factory, base.constant_factory,
             base.application_factory, base.kappa_factory, base.let_factory)

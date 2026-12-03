@@ -43,6 +43,9 @@ See :mod:`~discopy.dataflow` for the head and the tail of streams.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from inspect import signature
+
 from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, feedback, hypergraph, markov, monoidal
 from discopy.cat import factory, kappa_calculus
@@ -66,6 +69,40 @@ class Ty(markov.Ty, symmetric.Ty):
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
+    def fix(self, function: Callable) -> feedback.FeedbackTerm:
+        """
+        The recursive definition ``x = e`` of a Python function from ``x``,
+        the previous values of the stream, to ``e``, its next value: the
+        :class:`FeedbackTerm` of no input whose body copies ``e``, once as
+        its output and once as the next state, which it prints as.
+
+        Parameters:
+            function : The function from a variable for each wire of this
+                type delayed to the expression.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f = Constant(Box('f', x.d, x))
+        >>> term = x.fix(lambda a: f(a))
+        >>> print(term)
+        x.fix(lambda a: f(a))
+        >>> print(term.body)
+        let(f(a), lambda y: (y, y))
+        """
+        factory = self.term_factory
+        names = list(signature(function).parameters)
+        state = tuple(map(factory.variable_factory, names,
+                          factory.wires(self.delay())))
+        expression = factory.from_python(function(*state))
+        outputs: list = []
+        for wire in factory.wires(expression.cod):
+            outputs.append(factory.variable_factory.fresh(
+                "y", wire, expression, *outputs))
+        body = factory.let_factory(factory.bind(
+            outputs, factory.tuple_factory.of(*outputs, *outputs)),
+            expression)
+        return factory.feedback_factory((), state, body)
 
 
 @factory
