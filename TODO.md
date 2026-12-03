@@ -6,6 +6,6 @@
 >
 > > discopy/closed/symmetric.py:128 — P2: `to_drawing` bypasses level-aware functor dispatch for subclasses of `Diagram`. Use the instance's factory so generated or extended functors for custom diagram levels are selected when drawing them.
 
-- [ ] discopy/closed/monoidal.py:649 a term mapped to a Hypergraph evaluates to a diagram first
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-03 18:04 discopy/closed/monoidal.py:649 a term mapped to a Hypergraph evaluates to a diagram first
 - [ ] changelog.d/amp-generators.project.md:3 qualify the proptest timeout: 45 minutes on main and dispatch, 30 on pull requests
 - [ ] discopy/closed/symmetric.py:128 to_drawing uses the Functor of its own level
