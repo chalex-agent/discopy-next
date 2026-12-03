@@ -1533,7 +1533,9 @@ class Node:
 
     def __hash__(self):
         if self.__hash is None:
-            self.__hash = hash(repr(self))
+            data = sorted(self.data.items())
+            self.__hash = hash((self.kind, tuple(
+                (key, str(value)) for key, value in data)))
         return self.__hash
 
     @property

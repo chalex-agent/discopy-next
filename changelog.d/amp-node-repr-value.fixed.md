@@ -1,4 +1,2 @@
-`utils.Node` prints the `repr` of its data rather than their `str`, so a
-node, and a drawing holding it, reads back from its `repr`
-with no variable named, e.g. two types of one name and different colours
+`utils.Node` prints the `repr` of each datum rather than its `str`, so nodes and drawings read back without relying on variable names, including types with the same name and different colours
 ([next#916](https://github.com/rel-int/discopy-next/pull/916)).

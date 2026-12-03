@@ -620,3 +620,5 @@ def test_Node_reads_back_from_its_repr():
         node = Node("box", box=value, j=0)
         assert eval(repr(node)) == node
     assert repr(Node("dom", x=x)) != repr(Node("dom", x=y))
+    from fractions import Fraction
+    assert hash(Node("box", j=Fraction(1, 1))) == hash(Node("box", j=1))
