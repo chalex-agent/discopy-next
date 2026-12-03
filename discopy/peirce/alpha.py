@@ -28,8 +28,8 @@ Summary
 
 Example
 -------
->>> p, q = Box('p'), Box('q')
->>> M = Model(ar={'p': True, 'q': False})
+>>> p, q = Box("p"), Box("q")
+>>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
 >>> assert M(p | q).array.all() and not M(~p).array.any()
 
@@ -37,7 +37,7 @@ The double cut is the identity in every model:
 
 >>> from itertools import product
 >>> for P, Q in product((False, True), repeat=2):
-...     M = Model(ar={'p': P, 'q': Q})
+...     M = Model(ar={"p": P, "q": Q})
 ...     assert M(~~(p & ~q)) == M(p & ~q)
 """
 
@@ -66,7 +66,7 @@ def negative_wire(wire: monoidal.Wire) -> monoidal.Wire:
     """
     The wire with the colour on each side swapped, all else kept.
 
-    >>> wire = monoidal.Wire('x', dom=white, cod=white)
+    >>> wire = monoidal.Wire("x", dom=white, cod=white)
     >>> assert negative_wire(wire).dom == black == negative_wire(wire).cod
     """
     result = copy(wire)
@@ -81,7 +81,7 @@ class Diagram(monoidal.Diagram):
     An alpha diagram is a monoidal diagram on regions coloured :data:`white`
     or :data:`black`, the dunders its connectives.
 
-    >>> p, q = Box('p'), Box('q')
+    >>> p, q = Box("p"), Box("q")
     >>> assert p & q == p @ q
     >>> assert p | q == ~(~p & ~q)
     >>> assert (~p).colour == p.colour == white and (~p).arg.colour == black
@@ -124,7 +124,7 @@ class Diagram(monoidal.Diagram):
         The photographic negative: the same diagram with the colour of every
         region swapped, which denotes its complement.
 
-        >>> p = Box('p')
+        >>> p = Box("p")
         >>> assert p.negative().colour == black
         >>> assert p.negative().negative() == p
         """
@@ -139,7 +139,7 @@ class Diagram(monoidal.Diagram):
         The complement ``~d``, the cut of the :meth:`negative` of ``d`` with
         the boundary of ``d``.
 
-        >>> p = Box('p')
+        >>> p = Box("p")
         >>> assert ~p == Cut(p.negative()) and (~p).colour == white
         """
         return self.negative().bubble(dom=self.dom, cod=self.cod)
@@ -154,8 +154,8 @@ class Diagram(monoidal.Diagram):
         negative of the disjunction of the negatives in the black one, so
         that a model reads it as ∧ in either.
 
-        >>> p, q = Box('p').negative(), Box('q').negative()
-        >>> M = Model(ar={'p': True, 'q': False})
+        >>> p, q = Box("p").negative(), Box("q").negative()
+        >>> M = Model(ar={"p": True, "q": False})
         >>> assert M(p & q) == M(p) @ M(q) and M(q).array.all()
         """
         if self.colour == black:
@@ -192,7 +192,7 @@ class Box(monoidal.Box, Diagram):
     An alpha box is a proposition, a box on the unit type of its region,
     :data:`white` by default.
 
-    >>> assert Box('p').dom == Box('p').cod == Diagram.ob.id(white)
+    >>> assert Box("p").dom == Box("p").cod == Diagram.ob.id(white)
     """
     def __init__(self, name: str, dom=None, cod=None, **params):
         dom = self.ob.id(white) if dom is None else dom
@@ -205,9 +205,9 @@ class Cut(Box):
     A cut is a bubble around a diagram of the other colour, its boundary the
     :meth:`Diagram.negative` of that of the diagram by default.
 
-    >>> p = Box('p').negative()
+    >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
-    >>> Cut(Box('p'), dom=Box('p').dom)
+    >>> Cut(Box("p"), dom=Box("p").dom)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: A cut changes the colour of its region, \
@@ -243,13 +243,13 @@ got white inside white.
         Decode a serialised cut from its arg and boundary.
 
         >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(~Box('p'))) == ~Box('p')
+        >>> assert loads(dumps(~Box("p"))) == ~Box("p")
         """
         kwargs = {
             k: tree[k] for k in ("name", "data", "is_dagger") if k in tree}
         arg, dom, cod = map(
-            from_tree, (tree.get('args', [tree.get('arg')])[0], tree['dom'],
-                        tree['cod']))
+            from_tree, (tree.get("args", [tree.get("arg")])[0], tree["dom"],
+                        tree["cod"]))
         return cls(arg, dom=dom, cod=cod, **kwargs)
 
 
@@ -261,8 +261,8 @@ class Sum(monoidal.Sum, Box):
     by ¬, i.e. the intersection, so that the negative of a sum is still
     its complement.
 
-    >>> p, q = Box('p'), Box('q')
-    >>> M = Model(ar={'p': True, 'q': False})
+    >>> p, q = Box("p"), Box("q")
+    >>> M = Model(ar={"p": True, "q": False})
     >>> assert isinstance(p + q, Sum) and M(p + q) == M(p) + M(q)
     >>> assert M((p + q).negative()) == M(~(p + q))
     >>> assert not M((p + q).negative()).array.any()
@@ -300,8 +300,8 @@ class Model:
         ob : The size of the set of each wire, by name.
         ar : The truth values of each box, by name.
 
-    >>> p = Box('p')
-    >>> M = Model(ar={'p': True})
+    >>> p = Box("p")
+    >>> M = Model(ar={"p": True})
     >>> assert M(p).array.all() and not M(p.negative()).array.any()
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
@@ -314,8 +314,8 @@ class Model:
         Two models are equal when they send each name to the same size and
         the same truth values, in whatever order they were given.
 
-        >>> assert Model(ar={'p': 1, 'q': 0}) == Model(ar={'q': 0, 'p': 1})
-        >>> assert Model(ar={'p': [1]}) == Model(ar={'p': 1})
+        >>> assert Model(ar={"p": 1, "q": 0}) == Model(ar={"q": 0, "p": 1})
+        >>> assert Model(ar={"p": [1]}) == Model(ar={"p": 1})
         """
         def values(mapping):
             return sorted(

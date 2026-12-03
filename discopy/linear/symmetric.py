@@ -42,7 +42,7 @@ Example
 -------
 The translation of ``lambda x, y: (y, x)`` with ``x`` banged swaps it.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert Diagram.wiring([1, 0], x.bang() @ y) == Swap(x.bang(), y)
 >>> assert Diagram.exchange(x, y, is_dagger=True) == Swap(y, x.bang())
 
@@ -50,7 +50,7 @@ A category overriding :meth:`Diagram.exchange` keeps its own, e.g. the free
 one with an :class:`Exchange` box of its own, which a functor sends to the
 swap of its codomain.
 
->>> f = Box('f', x, y)
+>>> f = Box("f", x, y)
 >>> F = Functor({x: x, y: y}, {f: f})
 >>> assert F(Exchange(x, y)) == Swap(x.bang(), y)
 """
@@ -73,8 +73,8 @@ class Ty(planar.Ty, symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: f(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -133,7 +133,7 @@ class Diagram(planar.Diagram, symmetric.Diagram):
         wires that are not banged too, and copies and discards only the
         banged ones.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.wiring([1, 0], x @ y) == Swap(x, y)
         >>> Diagram.wiring([0, 0], x @ y)
         Traceback (most recent call last):
@@ -245,17 +245,17 @@ class TermBase(planar.TermBase, symmetric.TermBase):
     Example
     -------
     >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', y @ x, z)
+    >>> f = Box("f", y @ x, z)
     >>> assert (x @ y)(lambda a, b: f(b, a)).eval() == Swap(x, y) >> f
-    >>> g = Box('g', x.bang() @ y @ x.bang(), z)
+    >>> g = Box("g", x.bang() @ y @ x.bang(), z)
     >>> assert (y @ x.bang())(lambda b, a: g(a, b, a)).eval()\\
     ...     == Swap(y, x.bang()) >> Contraction(x) @ y\\
     ...     >> x.bang() @ Swap(x.bang(), y) >> g
-    >>> (x @ y)(lambda a, b: Box('h', y @ x @ y, z)(b, a, b))
+    >>> (x @ y)(lambda a, b: Box("h", y @ x @ y, z)(b, a, b))
     Traceback (most recent call last):
     ...
     ValueError: Expected banged variables to share, got b.
-    >>> (x @ y)(lambda a, b: Box('h', y, z)(b))
+    >>> (x @ y)(lambda a, b: Box("h", y, z)(b))
     Traceback (most recent call last):
     ...
     ValueError: Expected distinct variables to bind in h(b), each free in it \
@@ -322,9 +322,9 @@ class Let(Application, planar.Let, symmetric.Let):
     Example
     -------
     >>> from discopy.monoidal import let
-    >>> x, y = Ty('x'), Ty('y')
-    >>> k, h = Box('k', x, y @ x), Box('h', x @ y, x)
-    >>> term = let(Constant(k)(Variable('a', x)),
+    >>> x, y = Ty("x"), Ty("y")
+    >>> k, h = Box("k", x, y @ x), Box("h", x @ y, x)
+    >>> term = let(Constant(k)(Variable("a", x)),
     ...            lambda b, c: Constant(h)(c, b))
     >>> assert isinstance(term, Let)
     >>> assert term.eval() == k >> Swap(y, x) >> h

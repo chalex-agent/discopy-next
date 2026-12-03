@@ -23,10 +23,10 @@ Example
 -------
 >>> s, n, v, p = map(Ty, "SNVP")
 >>> r0, r1 = Rule(n @ p, s), Rule(v @ n, p)
->>> Jane, loves, John = Word('Jane', n), Word('loves', v), Word('John', n)
+>>> Jane, loves, John = Word("Jane", n), Word("loves", v), Word("John", n)
 >>> sentence = Jane @ loves @ John >> n @ r1 >> r0
 >>> sentence.draw(
-...     figsize=(4, 3), doctest='docs/_static/lambek/cfg-example.svg')
+...     figsize=(4, 3), doctest="docs/_static/lambek/cfg-example.svg")
 
 .. image:: /_static/lambek/cfg-example.svg
     :align: center
@@ -50,8 +50,8 @@ class Rule(monoidal.Box):
 
     Example
     -------
-    >>> n, s = Ty('n'), Ty('s')
-    >>> r = Rule(n @ n, s, name='r')
+    >>> n, s = Ty("n"), Ty("s")
+    >>> r = Rule(n @ n, s, name="r")
     >>> assert (r[::-1].dom, r[::-1].cod) == (s, n @ n)
     >>> assert r[::-1][::-1] == r
     """
@@ -83,7 +83,7 @@ class Word(Rule):
 
     Example
     -------
-    >>> Alice = Word('Alice', Ty('n'))
+    >>> Alice = Word("Alice", Ty("n"))
     >>> assert (Alice >> Alice[::-1]).cod == Ty()
     """
     serialised_attrs = ("name", "cod", "dom", "*", "is_dagger", "data")

@@ -37,15 +37,15 @@ Axioms
 ------
 A scalar slides on the map of a diagram, not on the nose.
 
->>> x = Ty('x')
->>> f, s = Box('f', x, x), Box('s', Ty(), Ty())
+>>> x = Ty("x")
+>>> f, s = Box("f", x, x), Box("s", Ty(), Ty())
 >>> assert s @ f != f @ s
 >>> assert len(list((f @ s).to_map().match((s @ f).to_map()))) == 1
 
 A scalar inside a circle is a scalar beside it, so that removing the circle
 leaves the scalar.
 
->>> cap, cup = Box('cap', Ty(), x @ x), Box('cup', x @ x, Ty())
+>>> cap, cup = Box("cap", Ty(), x @ x), Box("cup", x @ x, Ty())
 >>> circle = (cap >> cup).to_map(), Id().to_map()
 >>> rewrite, = (cap >> x @ s @ x >> cup).to_map().rewrite(circle)
 >>> print(rewrite.to_diagram())
@@ -66,8 +66,8 @@ class Ty(monoidal.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """

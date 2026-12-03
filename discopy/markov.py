@@ -45,8 +45,8 @@ of the kappa calculus where a variable occurs any number of times, see
 :class:`TermBase`: twice for a copy, not at all for a discard. Neither is
 assumed natural, so a box that is copied or discarded keeps its ``let``.
 
->>> x, y = Ty('x'), Ty('y')
->>> diagram = Copy(x) @ Discard(y) >> Box('f', x @ x, x)
+>>> x, y = Ty("x"), Ty("y")
+>>> diagram = Copy(x) @ Discard(y) >> Box("f", x @ x, x)
 >>> print(diagram.to_term())
 (x @ y)(lambda x0, x1: f(x0, x0))
 >>> assert Equation(diagram.to_term().eval(), diagram)
@@ -54,7 +54,7 @@ assumed natural, so a box that is copied or discarded keeps its ``let``.
 Axioms
 ------
 
->>> x = Ty('x')
+>>> x = Ty("x")
 
 >>> copy, delete = Copy(x), Copy(x, n=0)
 
@@ -65,7 +65,7 @@ Cocommutative comonoid
 >>> coassociativity = Equation(copy >> copy @ x, copy >> x @ copy)
 >>> cocommutativity = Equation(copy >> Swap(x, x), copy)
 >>> assert counitality and coassociativity and cocommutativity
->>> Equation(counitality, coassociativity, cocommutativity, symbol='').draw(
+>>> Equation(counitality, coassociativity, cocommutativity, symbol="").draw(
 ...     doctest="docs/_static/frobenius/comonoid.svg")
 
 .. image:: /_static/frobenius/comonoid.svg
@@ -115,8 +115,8 @@ class Ty(symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -151,8 +151,8 @@ class Layer(symmetric.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert Layer(Copy(x), y, f, Discard(y)).boxes_or_types == (
     ...     Cofunction(x @ y, [0, 0, 1]), f, Discard(y))
     """
@@ -173,8 +173,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     We can create arbitrary Markov diagrams with the standard notation for
     Python functions.
 
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
 
     >>> copy_then_apply = Diagram.from_callable(x, x @ x)(
     ...     lambda x: (f(x), f(x)))
@@ -226,7 +226,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         :meth:`~discopy.feedback.markov.Diagram.spider_factory` for those with
         none.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Diagram.spider_factory(1, 2, x) == Copy(x)
         """
         if phase is not None or n_legs_in != 1:
@@ -248,7 +248,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         A category with native cofunctions copies a type as one
         :class:`Cofunction`.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.copy(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
         """
         if cls.cofunction_factory.ar is cls:
@@ -288,7 +288,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
         ...     == Cofunction(x @ y, [1, 0, 0])
         >>> assert Diagram.from_cofunction([0, 1], x @ y) == Id(x @ y)
@@ -307,8 +307,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         Whether copying commutes with the diagram, i.e. its boxes are
         deterministic, see :class:`Box`.
 
-        >>> x = Ty('x')
-        >>> sample = Box('sample', x, x, is_deterministic=False)
+        >>> x = Ty("x")
+        >>> sample = Box("sample", x, x, is_deterministic=False)
         >>> assert Copy(x).is_deterministic
         >>> assert not (Copy(x) >> sample @ x).is_deterministic
         """
@@ -320,8 +320,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         Whether discarding commutes with the diagram, i.e. its boxes are
         affine, see :class:`Box`.
 
-        >>> x = Ty('x')
-        >>> condition = Box('condition', x, Ty(), is_affine=False)
+        >>> x = Ty("x")
+        >>> condition = Box("condition", x, Ty(), is_affine=False)
         >>> assert Copy(x).is_affine
         >>> assert not (Copy(x) >> condition @ x).is_affine
         """
@@ -362,15 +362,15 @@ class Box(symmetric.Box, Diagram):
 
     Example
     -------
-    >>> p, x = Ty('p'), Ty('x')
-    >>> sample = Box('sample', p, x, is_deterministic=False)
-    >>> assert sample != Box('sample', p, x)
+    >>> p, x = Ty("p"), Ty("x")
+    >>> sample = Box("sample", p, x, is_deterministic=False)
+    >>> assert sample != Box("sample", p, x)
     >>> sample
     markov.Box('sample', markov.Ty(monoidal.Wire('p')), \
 markov.Ty(monoidal.Wire('x')), is_deterministic=False)
     >>> assert not sample.dagger().dagger().is_deterministic
 
-    >>> f = Box('f', p, x)
+    >>> f = Box("f", p, x)
     >>> assert f.is_cartesian and not f.dagger().is_cartesian
     >>> assert f.dagger().dagger() == f and f.dagger().deterministic
     """
@@ -444,12 +444,12 @@ markov.Ty(monoidal.Wire('x')), is_deterministic=False)
         takes them, else with those it computes, e.g. from its terms.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
-        >>> x = Ty('x')
-        >>> sample = Box('sample', x, x, data=phi, is_deterministic=False)
+        >>> x = Ty("x")
+        >>> sample = Box("sample", x, x, data=phi, is_deterministic=False)
         >>> assert not sample.subs(phi, 1).is_deterministic
         >>> assert not sample.lambdify(phi)(1).is_deterministic
         >>> assert sample.rebuild(is_deterministic=True).is_deterministic
-        >>> f = Box('f', x, x)
+        >>> f = Box("f", x, x)
         >>> assert not Sum((f, )).rebuild(terms=(f, f)).is_deterministic
         """
         declared = {"is_deterministic": self.deterministic,
@@ -463,7 +463,7 @@ markov.Ty(monoidal.Wire('x')), is_deterministic=False)
         Serialise a box, with the flags it does not have.
 
         >>> from discopy.utils import dumps, loads
-        >>> box = Box('condition', Ty('x'), Ty(), is_affine=False)
+        >>> box = Box("condition", Ty("x"), Ty(), is_affine=False)
         >>> assert loads(dumps(box)) == box
         """
         return {**super().to_tree(), **self.flags()}
@@ -503,7 +503,7 @@ class Cofunction(Box):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> f = Cofunction(x @ y, [1, 0, 0])
     >>> assert f.cod == y @ x @ x
     >>> assert Equation(f, Swap(x, y) >> y @ Copy(x))
@@ -520,7 +520,7 @@ class Cofunction(Box):
     A cofunction is drawn as the copies of each input, then the permutation
     of the copies.
 
-    >>> f.draw(doctest='docs/_static/markov/cofunction.svg')
+    >>> f.draw(doctest="docs/_static/markov/cofunction.svg")
 
     .. image:: /_static/markov/cofunction.svg
         :align: center
@@ -567,7 +567,7 @@ class Cofunction(Box):
         The number of copies and discards the cofunction fuses, i.e. of its
         inputs not read exactly once, so that a permutation counts zero.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Copy(x).size == Discard(x).size == 1
         >>> assert Cofunction(x @ y, [0, 0]).size == 2
         >>> assert Cofunction(x @ y, [1, 0, 0]).size == 1
@@ -597,7 +597,7 @@ class Cofunction(Box):
         Serialise a cofunction, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert loads(dumps(Cofunction(x @ y, [1, 0, 0])))\\
         ...     == Cofunction(x @ y, [1, 0, 0])
         """
@@ -606,14 +606,14 @@ class Cofunction(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Cofunction:
-        return cls(from_tree(tree['dom']), tree['cofunc'])
+        return cls(from_tree(tree["dom"]), tree["cofunc"])
 
     def dagger(self) -> Diagram:
         """
         The function of the same list, when the category is also comarkov.
 
         >>> from discopy import closed
-        >>> closed.markov.Copy(closed.markov.Ty('x')).dagger()
+        >>> closed.markov.Copy(closed.markov.Ty("x")).dagger()
         Traceback (most recent call last):
             ...
         discopy.utils.AxiomError: Copy(x) has no dagger: \
@@ -632,7 +632,7 @@ closed.markov.Diagram is not a dagger category.
         Parameters:
             other : The cofunction to compose with.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Copy(x).fuse(Discard(x) @ x) == Id(x)
         """
         assert_iscomposable(self, other)
@@ -647,7 +647,7 @@ closed.markov.Diagram is not a dagger category.
         <discopy.python.finset.Cofunction>`, from which point the layers are
         those of an ordinary :meth:`~discopy.monoidal.Diagram.tensor`.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Copy(x).tensor(y, Discard(x))\\
         ...     == Cofunction(x @ y @ x, [0, 0, 1])
         """
@@ -697,7 +697,7 @@ class Permutation(symmetric.Permutation, Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert isinstance(Swap(x, y), Cofunction)
     >>> assert Swap(x, y) @ Copy(x) == Cofunction(x @ y @ x, [1, 0, 2, 2])
     """
@@ -752,7 +752,7 @@ class Copy(Cofunction):
         The arguments of :meth:`__new__`, which a pickle needs.
 
         >>> from pickle import dumps, loads
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert loads(dumps(Copy(x))) == Copy(x)
         >>> assert loads(dumps(Discard(x))) == Discard(x)
         """
@@ -790,7 +790,7 @@ class Copy(Cofunction):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Copy:
-        return cls(from_tree(tree['dom']), len(from_tree(tree['cod'])))
+        return cls(from_tree(tree["dom"]), len(from_tree(tree["cod"])))
 
 
 class Discard(Copy):
@@ -834,8 +834,8 @@ class Sum(symmetric.Sum, Box):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> assert Sum((f, )).is_cartesian and not (f + f).is_deterministic
     >>> zero = Sum((), x, x)
     >>> assert zero.is_deterministic and not zero.is_affine
@@ -863,8 +863,8 @@ class Functor(symmetric.Functor):
 
     We build a functor into python functions.
 
-    >>> x = Ty('x')
-    >>> add = Box('add', x @ x, x)
+    >>> x = Ty("x")
+    >>> add = Box("add", x @ x, x)
     >>> from discopy import python
     >>> F = Functor({x: int}, {add: lambda a, b: a + b},
     ...             cod=python.Function)
@@ -950,8 +950,8 @@ class TermBase(symmetric.TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y), Box('g', y @ y, x)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Box("f", x, y), Box("g", y @ y, x)
     >>> diagram = Diagram.copy(x) >> f @ f >> g
     >>> print(diagram.to_term())
     x(lambda x0: g(f(x0), f(x0)))
@@ -1024,8 +1024,8 @@ class Application(TermBase, symmetric.Application):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> g, a = Constant(Box('g', x @ x, y)), Variable('a', x)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> g, a = Constant(Box("g", x @ x, y)), Variable("a", x)
     >>> assert g(a, a).freevars == [a] and g(a, a).dom == x
     >>> assert g(a, a).eval() == Copy(x) >> g.box
     """
@@ -1059,8 +1059,8 @@ class Kappa(TermBase, symmetric.Kappa):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, a, b = Constant(Box('f', x, y)), Variable('a', x), Variable('b', y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, a, b = Constant(Box("f", x, y)), Variable("a", x), Variable("b", y)
     >>> term = Kappa((b, a), f(a))
     >>> assert term == (y @ x)(lambda b, a: f(a))
     >>> assert term.eval() == Discard(y) @ f.box
@@ -1094,9 +1094,9 @@ class Let(Application, symmetric.Let):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y @ y, x))
-    >>> term = let(f(Variable('a', x)), lambda b: g(b, b))
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Constant(Box("f", x, y)), Constant(Box("g", y @ y, x))
+    >>> term = let(f(Variable("a", x)), lambda b: g(b, b))
     >>> assert term.normal_form() == term
     """
     @staticmethod
@@ -1122,8 +1122,8 @@ class Sampler(symmetric.Sampler):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> v, w = Variable('v', x), Variable('w', x)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> v, w = Variable("v", x), Variable("w", x)
     >>> print(Sampler(TermBase, iter([0, 0, 1]), [x], "a").state(y, (v, w)))
     c0(v, w, v)
     >>> print(Sampler(TermBase, iter([0, 1, 2]), [x], "a").state(y, (v, w)))

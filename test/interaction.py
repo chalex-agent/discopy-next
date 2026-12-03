@@ -50,7 +50,7 @@ def test_Diagram_permutation():
 
 def test_snake_equations():
     from discopy.feedback import symmetric
-    x = Ty[symmetric.Ty](symmetric.Ty('a'), symmetric.Ty('b'))
+    x = Ty[symmetric.Ty](symmetric.Ty("a"), symmetric.Ty("b"))
     D = Diagram[symmetric.Diagram]
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
     left_snake = D.caps(x, -x) @ D.id(x) >> D.id(x) @ D.cups(-x, x)
@@ -62,7 +62,7 @@ def test_snake_equations():
 def test_ValueError():
     from discopy.ribbon import Ty as T, Diagram as D, Box as B
     x, y, z = map(Ty[T], "xyz")
-    f = B('f', T('x'), T('y'))
+    f = B("f", T("x"), T("y"))
     with raises(ValueError):
         Diagram[D](f, x, z)
     with raises(ValueError):
@@ -100,7 +100,7 @@ def test_trace():
     A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
     D = Diagram[symmetric.Diagram]
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
-    f = D(Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
+    f = D(Box("f", a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
     feedback = A @ D.caps(U, -U) >> f @ -U >> B @ D.cups(U, -U)
     assert f.trace().dom == A and f.trace().cod == B
     assert hypergraph(f.trace()) == hypergraph(feedback)
@@ -109,7 +109,7 @@ def test_trace():
     U_, A_, B_ = Ty[T](u), Ty[T](a, u_ @ a_), Ty[T](b, u_ @ b_)
     feedback = A_ @ D.caps(U_, -U_) >> f @ -U_ >> B_ @ D.cups(U_, -U_)
     assert hypergraph(f.trace((1, 0))) == hypergraph(feedback)
-    g = D(Box('g', u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
+    g = D(Box("g", u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
     feedback = D.caps(-U, U) @ A >> -U @ g >> D.cups(-U, U) @ B
     assert hypergraph(g.trace(left=True)) == hypergraph(feedback)
     assert f.trace(0) == f and f.trace((0, 0), left=True) == f
@@ -153,10 +153,10 @@ def test_trace_Matrix():
 
 def test_twist():
     from discopy.ribbon import Ty as T
-    x = Ty(T('x'), T('u'))
+    x = Ty(T("x"), T("u"))
     assert Diagram.twist(x) == Diagram.braid(x, x).trace()
     assert Diagram.twist(x).dom == x == Diagram.twist(x).cod
-    assert Diagram.twist(x).inside.dom == T('x', 'u')
+    assert Diagram.twist(x).inside.dom == T("x", "u")
 
 
 def test_curry():
@@ -166,7 +166,7 @@ def test_curry():
     X, Y, Z = Ty[T](x, x_), Ty[T](y, y_), Ty[T](z, z_)
     D = Diagram[symmetric.Diagram]
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
-    f = D(Box('f', x @ y @ z_, z @ y_ @ x_), X @ Y, Z)
+    f = D(Box("f", x @ y @ z_, z @ y_ @ x_), X @ Y, Z)
     assert f.curry().dom == X and f.curry().cod == Z @ -Y
     assert f.curry(left=False).dom == Y and f.curry(left=False).cod == -X @ Z
     assert f.curry(0) == f == f.uncurry(0)
@@ -213,7 +213,7 @@ def test_Ty_pregroup():
     """ The negation of an integer type is both its adjoints, and it checks
     its cups and caps as a rigid type does. """
     from discopy.abc import Pregroup
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert isinstance(x, Pregroup) and x.l == x.r == -x
     assert x.is_adjoint(-x) and not x.is_adjoint(y)
     assert (x << y, x >> y) == (x @ -y, -x @ y)
@@ -232,8 +232,8 @@ def test_trace_takes_the_keyword_form():
     a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
     A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
     D = Diagram[symmetric.Diagram]
-    f = D(Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
-    g = D(Box('g', u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
+    f = D(Box("f", a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
+    g = D(Box("g", u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
     assert f.trace() == f.trace(mem=U) == f.trace(cod=B)\
         == f.trace(dom=A, cod=B, mem=U) == f.feedback() == f.feedback(mem=U)
     assert f.trace((1, 0)) == f.trace(mem=Ty[T](u)) == f.feedback((1, 0))
@@ -252,7 +252,7 @@ def test_yanking():
     from discopy.abc import Nat
     from discopy.matrix import Matrix
     x = Ty[Nat](Nat(1), Nat(2))
-    X = Ty[compact.Ty](compact.Ty('x'), compact.Ty("x'", "y'"))
+    X = Ty[compact.Ty](compact.Ty("x"), compact.Ty("x'", "y'"))
     assert Diagram[Matrix[bool]].yanking(x)
     assert Diagram[compact.Diagram].yanking.modulo(
         lambda diagram: diagram.inside.to_hypergraph())(X)
@@ -261,8 +261,8 @@ def test_yanking():
 def compact_terms():
     from discopy import compact
     T, D = Ty[compact.Ty], Diagram[compact.Diagram]
-    x, y = T(compact.Ty('x'), compact.Ty("x'")), T(compact.Ty('y'))
-    f, g = (D(compact.Box(name, compact.Ty('x'), compact.Ty('y', "x'")), x, y)
+    x, y = T(compact.Ty("x"), compact.Ty("x'")), T(compact.Ty("y"))
+    f, g = (D(compact.Box(name, compact.Ty("x"), compact.Ty("y", "x'")), x, y)
             for name in "fg")
     return x, y, f, g, (x, x @ -y, Ty(), f, f @ g, D.caps(x, -x))
 
@@ -297,13 +297,13 @@ def test_Functor_into_Int_takes_its_dagger():
     from discopy import compact, monoidal
     from discopy.abc import DaggerCategory
     assert issubclass(Diagram, DaggerCategory)
-    x, u = compact.Ty('x'), compact.Ty('u')
+    x, u = compact.Ty("x"), compact.Ty("u")
     X = Ty[compact.Ty](x, u)
     image = Diagram[compact.Diagram](
-        compact.Box('f', x @ u @ u, x @ x @ u), X, X @ X)
-    f = monoidal.Box('f', monoidal.Ty('x'), monoidal.Ty('x', 'x'))
+        compact.Box("f", x @ u @ u, x @ x @ u), X, X @ X)
+    f = monoidal.Box("f", monoidal.Ty("x"), monoidal.Ty("x", "x"))
     F = monoidal.Functor(
-        {monoidal.Ty('x'): X}, {f: image}, cod=Diagram[compact.Diagram])
+        {monoidal.Ty("x"): X}, {f: image}, cod=Diagram[compact.Diagram])
     assert F(f.dagger()) == image.dagger()
 
 
@@ -317,8 +317,8 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     square = D(python.Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
         R, R)
-    x = monoidal.Ty('x')
-    f = monoidal.Box('f', x, x)
+    x = monoidal.Ty("x")
+    f = monoidal.Box("f", x, x)
     shift = D(python.Function(
         lambda a, da: (a + 1, da), (float, float), (float, float)), R, R)
     F = monoidal.Functor({x: R}, {f: square, f.dagger(): shift}, cod=D)

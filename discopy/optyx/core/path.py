@@ -385,13 +385,13 @@ class Matrix(underlying.Matrix):
         could be read back at all — still loads.
         """
         return cls(
-            tree['array'],
-            from_tree(tree['dom']),
-            from_tree(tree['cod']),
-            tuple(tree.get('creations', ())),
-            tuple(tree.get('selections', ())),
-            tree.get('normalisation', 1),
-            tree.get('scalar', 1))
+            tree["array"],
+            from_tree(tree["dom"]),
+            from_tree(tree["cod"]),
+            tuple(tree.get("creations", ())),
+            tuple(tree.get("selections", ())),
+            tree.get("normalisation", 1),
+            tree.get("scalar", 1))
 
     def dilate(self) -> Matrix:
         """

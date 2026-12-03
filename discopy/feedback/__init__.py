@@ -81,7 +81,7 @@ A feedback category is a monoidal category with a monoidal endofunctor
 of the following shape:
 
 >>> x, y, m = map(Ty, "xym")
->>> f = Box('f', x @ m.delay(), y @ m)
+>>> f = Box("f", x @ m.delay(), y @ m)
 >>> Equation(f, f.feedback(), symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/feedback/feedback-operator.svg")
 
@@ -90,12 +90,12 @@ of the following shape:
 
 The :class:`Trace` is a right trace by default:
 
->>> z = Ty('z')
+>>> z = Ty("z")
 >>> g = Box("g", x @ z, y @ z)
 >>> assert g.trace() == g.feedback() == g.feedback(mem=z) == Trace(g)
 >>> assert str(g.trace()) == "Trace(g)"
 >>> Equation(g, g.trace(), symbol="$\\\\mapsto$").draw(
-...     doctest='docs/_static/traced/right-trace.svg')
+...     doctest="docs/_static/traced/right-trace.svg")
 
 .. image:: /_static/traced/right-trace.svg
     :align: center
@@ -104,7 +104,7 @@ and a left trace with ``left=True``:
 
 >>> h = Box("h", z @ x, z @ y)
 >>> Equation(h, h.trace(left=True), symbol="$\\\\mapsto$").draw(
-...     doctest='docs/_static/traced/left-trace.svg')
+...     doctest="docs/_static/traced/left-trace.svg")
 
 .. image:: /_static/traced/left-trace.svg
     :align: center
@@ -128,21 +128,21 @@ isomorphism: equality of planar traced diagrams is not implemented.
 >>> all_eq = lambda xs: len(set(xs)) == 1
 >>> eq_up_to_F = lambda *fs, n=2: all_eq(F(f).unroll(n).now for f in fs)
 
->>> s = symmetric.Ty('s')
->>> t, k = symmetric.Box('t', s @ s, s @ s), symmetric.Box('k', s, s)
+>>> s = symmetric.Ty("s")
+>>> t, k = symmetric.Box("t", s @ s, s @ s), symmetric.Box("k", s, s)
 
 Vanishing
 =========
 Feeding back the unit does nothing.
 
->>> assert Box('f', x, y).feedback(mem=Ty()) == Box('f', x, y)
+>>> assert Box("f", x, y).feedback(mem=Ty()) == Box("f", x, y)
 >>> assert t.trace(n=0) == t == t.trace(n=0, left=True)
 
 Joining
 =======
 Feeding back a tensor is feeding back its factors in turn.
 
->>> f = Box('f', x @ (m @ m).delay(), y @ m @ m)
+>>> f = Box("f", x @ (m @ m).delay(), y @ m @ m)
 >>> assert f.feedback(mem=m @ m) == f.feedback().feedback()
 >>> assert t.trace(n=2) == t.trace().trace()
 >>> assert t.trace(n=2, left=True) == t.trace(left=True).trace(left=True)
@@ -152,11 +152,11 @@ Strength
 Feedback commutes with tensoring a morphism on the side, also called
 superposing.
 
->>> f, g = Box('f', x @ m.delay(), y @ m), Box('g', x, y)
+>>> f, g = Box("f", x @ m.delay(), y @ m), Box("g", x, y)
 >>> strength = Equation(g @ f.feedback(), (g @ f).feedback())
 >>> assert eq_up_to_F(*strength.terms)
 >>> strength.draw(
-...     doctest='docs/_static/feedback/strength.svg', wire_labels=False)
+...     doctest="docs/_static/feedback/strength.svg", wire_labels=False)
 
 .. image:: /_static/feedback/strength.svg
     :align: center
@@ -173,7 +173,7 @@ Feedback is natural in its domain and its codomain.
 ...     (s @ k >> t >> s @ k).trace(left=True),
 ...     k >> t.trace(left=True) >> k)
 >>> tightening_left.draw(
-...     doctest='docs/_static/traced/tightening-left.svg', wire_labels=False)
+...     doctest="docs/_static/traced/tightening-left.svg", wire_labels=False)
 
 .. image:: /_static/traced/tightening-left.svg
     :align: center
@@ -182,7 +182,7 @@ Feedback is natural in its domain and its codomain.
 ...     (k @ s >> t >> k @ s).trace(),
 ...     k >> t.trace() >> k)
 >>> tightening_right.draw(
-...     doctest='docs/_static/traced/tightening-right.svg',
+...     doctest="docs/_static/traced/tightening-right.svg",
 ...     wire_labels=False)
 
 .. image:: /_static/traced/tightening-right.svg
@@ -196,11 +196,11 @@ A morphism on the memory slides along the feedback, delayed. For feedback,
 this can only be checked up to extensional equivalence of streams.
 
 >>> n = Ty("n")
->>> h = Box('h', m, n)  # assume h is an isomorphism
->>> f = Box('f', x @ n.d, y @ m)
+>>> h = Box("h", m, n)  # assume h is an isomorphism
+>>> f = Box("f", x @ n.d, y @ m)
 >>> sliding = Equation((f >> y @ h).feedback(), (x @ h.d >> f).feedback())
 >>> sliding.draw(
-...     doctest='docs/_static/feedback/sliding.svg', wire_labels=False)
+...     doctest="docs/_static/feedback/sliding.svg", wire_labels=False)
 
 .. image:: /_static/feedback/sliding.svg
     :align: center
@@ -209,7 +209,7 @@ this can only be checked up to extensional equivalence of streams.
 >>> assert F(LHS).unroll(2).now.dom == stream.symmetric.Ty("x0", "x1", "x2")
 >>> eq = Equation(*map(lambda f: F(f).unroll(2).now, sliding.terms),
 ...     symbol="$\\\\sim$").draw(
-...         doctest='docs/_static/feedback/slide-unroll.svg')
+...         doctest="docs/_static/feedback/slide-unroll.svg")
 >>> assert symmetric.Equation(
 ...     F(LHS).unroll(2).now,
 ...     F(RHS).unroll(2).now
@@ -226,7 +226,7 @@ delay, up to the hypergraph isomorphism of
 ...     (t >> k @ s).trace(left=True),
 ...     (k @ s >> t).trace(left=True))
 >>> sliding_left.draw(
-...     doctest='docs/_static/traced/sliding-left.svg', wire_labels=False)
+...     doctest="docs/_static/traced/sliding-left.svg", wire_labels=False)
 
 .. image:: /_static/traced/sliding-left.svg
     :align: center
@@ -235,7 +235,7 @@ delay, up to the hypergraph isomorphism of
 ...     (t >> s @ k).trace(),
 ...     (s @ k >> t).trace())
 >>> sliding_right.draw(
-...     doctest='docs/_static/traced/sliding-right.svg', wire_labels=False)
+...     doctest="docs/_static/traced/sliding-right.svg", wire_labels=False)
 
 .. image:: /_static/traced/sliding-right.svg
     :align: center
@@ -252,7 +252,7 @@ of an object with itself is its identity.
 ...     symmetric.Id(s),
 ...     symmetric.Swap(s, s).trace())
 >>> yanking.draw(
-...     doctest='docs/_static/traced/yanking.svg',
+...     doctest="docs/_static/traced/yanking.svg",
 ...     wire_labels=False, figsize=(4, 1))
 
 .. image:: /_static/traced/yanking.svg
@@ -302,7 +302,7 @@ class Wire(monoidal.Wire):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Wire('x')
+    >>> x = Wire("x")
     >>> assert x.delay().time_step == 1 and x.delay().reset() == x
     >>> assert eval(repr(x.delay(2))) == x.delay(2)
     """
@@ -317,7 +317,7 @@ class Wire(monoidal.Wire):
         self.time_step = time_step
 
     def __setstate__(self, state):
-        state.setdefault('time_step', 0)
+        state.setdefault("time_step", 0)
         super().__setstate__(state)
 
     def delay(self, n_steps=1) -> Wire:
@@ -357,13 +357,13 @@ class Wire(monoidal.Wire):
     def to_tree(self):
         tree = super().to_tree()
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree):
         result = super().from_tree(tree)
-        result.time_step = tree.get('time_step', 0)
+        result.time_step = tree.get("time_step", 0)
         return result
 
     @property
@@ -394,8 +394,8 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, u = Ty('x'), Ty('u')
-        >>> f = Constant(Box('f', x @ u, x @ u))
+        >>> x, u = Ty("x"), Ty("u")
+        >>> f = Constant(Box("f", x @ u, x @ u))
         >>> term = x(lambda a: u.trace(lambda w: f(a, w)))
         >>> print(term)
         x(lambda a: u.trace(lambda w: f(a, w)))
@@ -469,8 +469,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
         positional ``n`` its fallback, see
         :meth:`~discopy.abc.FeedbackCategory.split_memory`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ (x @ y).delay(), x @ x @ y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x @ (x @ y).delay(), x @ x @ y)
         >>> fb = f.feedback(dom=x, cod=x, mem=x @ y)
         >>> assert fb == f.feedback(mem=y).feedback(mem=x) == f.feedback(2)
         >>> assert (fb.dom, fb.cod) == (x, x)
@@ -511,8 +511,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
         Example
         -------
         >>> from discopy.monoidal import Equation as Eq
-        >>> x = Ty('x')
-        >>> f = Box('f', x @ x, x @ x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x @ x, x @ x)
         >>> LHS, RHS = f.trace(left=True), f.trace(left=False)
         >>> Eq(Eq(LHS, f, symbol="$\\\\mapsfrom$"),
         ...     RHS, symbol="$\\\\mapsto$").draw(
@@ -537,7 +537,7 @@ class Diagram(monoidal.Diagram, TracedCategory):
 
         Example
         -------
-        >>> f = Box('f', 'x', 'y')
+        >>> f = Box("f", "x", "y")
         >>> assert f.delay(42).time_step == 42
         """
         if len(self) != 1 or self != self.boxes[0]:
@@ -606,10 +606,10 @@ class Box(monoidal.Box, Diagram):
     boundary of the box at time step zero, so it is delayed, as in
     :meth:`from_args`, given by position, by keyword or as a string:
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y, time_step=1)
-    >>> assert f == Box('f', x, y).delay() and f.reset() == Box('f', x, y)
-    >>> assert Box('f', dom=x, cod=y, time_step=1) == f
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y, time_step=1)
+    >>> assert f == Box("f", x, y).delay() and f.reset() == Box("f", x, y)
+    >>> assert Box("f", dom=x, cod=y, time_step=1) == f
     """
     serialised_attrs = monoidal.Box.serialised_attrs + ("time_step", )
 
@@ -624,8 +624,8 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> x = markov.Ty('x')
-        >>> assert Box('f', x, x).delay(42).time_step == 42
+        >>> x = markov.Ty("x")
+        >>> assert Box("f", x, x).delay(42).time_step == 42
         >>> copy = markov.Copy(x).delay(42)
         >>> assert copy.time_step is None and copy.dom == x.delay(42)
         """
@@ -694,8 +694,8 @@ class Box(monoidal.Box, Diagram):
         Example
         -------
         >>> from discopy.feedback.markov import Copy
-        >>> x = Ty('x')
-        >>> assert Box('f', x, x).delay(3).reset() == Box('f', x, x)
+        >>> x = Ty("x")
+        >>> assert Box("f", x, x).delay(3).reset() == Box("f", x, x)
         >>> assert Copy(x).delay(3).reset() == Copy(x.delay(3))
         """
         if self.time_step is None:
@@ -707,8 +707,8 @@ class Box(monoidal.Box, Diagram):
         The atoms of a box, each at time step zero, which the string of a
         delayed box delays, e.g. ``f.d``.
 
-        >>> x = Ty('x')
-        >>> assert Box('f', x, x).delay().atoms() == [Box('f', x, x), x, x]
+        >>> x = Ty("x")
+        >>> assert Box("f", x, x).delay().atoms() == [Box("f", x, x), x, x]
         """
         return [atom.reset() if isinstance(atom, Box) and atom.time_step
                 else atom for atom in super().atoms()]
@@ -724,8 +724,8 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x, y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x, y)
         >>> bubble = f.bubble().delay()
         >>> assert bubble.args == (f, )
         >>> assert (bubble.dom, bubble.cod) == (x.d, y.d)
@@ -759,30 +759,30 @@ class Box(monoidal.Box, Diagram):
         Serialise a feedback box, with the number of times it was delayed.
 
         >>> from discopy.utils import dumps, loads
-        >>> f = Box('f', Ty('x'), Ty('y')).delay()
+        >>> f = Box("f", Ty("x"), Ty("y")).delay()
         >>> assert loads(dumps(f)) == f
 
         A delayed box with args is serialised as at time step zero, with its
         time step, since its args are not delayed.
 
-        >>> bubble = Box('f', Ty('x'), Ty('y')).bubble().delay(2)
+        >>> bubble = Box("f", Ty("x"), Ty("y")).bubble().delay(2)
         >>> assert loads(dumps(bubble)) == bubble
         """
         if self.args and self.time_step:
-            return self.reset().to_tree() | {'time_step': self.time_step}
+            return self.reset().to_tree() | {"time_step": self.time_step}
         tree = super().to_tree()
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
-        if 'args' in tree and tree.get('time_step'):
-            reset = {k: v for k, v in tree.items() if k != 'time_step'}
-            return cls.from_tree(reset).delay(tree['time_step'])
+        if "args" in tree and tree.get("time_step"):
+            reset = {k: v for k, v in tree.items() if k != "time_step"}
+            return cls.from_tree(reset).delay(tree["time_step"])
         result = super().from_tree(tree)
         result._time_step = tree.get(  # pylint: disable=protected-access
-            'time_step', 0)
+            "time_step", 0)
         return result  # ty: ignore[invalid-return-type]
 
     def setoid(self):
@@ -805,7 +805,7 @@ class Feedback(Box):
     Examples
     --------
     >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', x @ y.delay(), z @ y)
+    >>> f = Box("f", x @ y.delay(), z @ y)
     >>> fb = f.feedback()
     >>> Equation(f, fb, symbol="$\\\\mapsto$").draw(
     ...     doctest="docs/_static/feedback/feedback-bubble.svg")
@@ -889,33 +889,33 @@ class Feedback(Box):
         Serialise a feedback by its argument, its memory and its side.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> fb = Box('f', x @ (x @ y).delay(), x @ x @ y).feedback(mem=x @ y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> fb = Box("f", x @ (x @ y).delay(), x @ x @ y).feedback(mem=x @ y)
         >>> assert loads(dumps(fb)) == fb
         """
-        tree = {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree(), 'dom': self.dom.to_tree(),
-                'cod': self.cod.to_tree(), 'mem': self.mem.to_tree()}
+        tree = {"factory": factory_name(type(self)),
+                "arg": self.arg.to_tree(), "dom": self.dom.to_tree(),
+                "cod": self.cod.to_tree(), "mem": self.mem.to_tree()}
         if self.left:
-            tree['left'] = True
+            tree["left"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Feedback:
         arg, dom, cod, mem = (
             from_tree(tree[key]) if key in tree else None
-            for key in ('arg', 'dom', 'cod', 'mem'))
+            for key in ("arg", "dom", "cod", "mem"))
         return cls(
             arg,  # ty: ignore[invalid-argument-type]
-            dom=dom, cod=cod, mem=mem, left='left' in tree)
+            dom=dom, cod=cod, mem=mem, left="left" in tree)
 
     def dagger(self):
         """
         The dagger of a feedback is the :class:`Feedforward` of the dagger of
         its argument, which goes from ``cod @ mem`` to ``dom @ mem.delay()``.
 
-        >>> x = Ty('x')
-        >>> fb = Box('f', x @ x.delay(), x @ x).feedback()
+        >>> x = Ty("x")
+        >>> fb = Box("f", x @ x.delay(), x @ x).feedback()
         >>> assert isinstance(fb.dagger(), Feedforward)
         >>> assert fb.dagger().dagger() == fb
         """
@@ -952,7 +952,7 @@ class Feedforward(Box):
     -------
     >>> from discopy import feedback
     >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', z @ y, x @ y.delay())
+    >>> f = Box("f", z @ y, x @ y.delay())
     >>> ff = Feedforward(f)
     >>> assert (ff.dom, ff.cod, ff.mem) == (z, x, y)
     >>> assert str(ff) == "Feedforward(f)" and eval(repr(ff)) == ff
@@ -1019,10 +1019,10 @@ class Trace(Feedback, Feedforward):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ty('x')
-    >>> trace = Box('f', x @ x, x @ x).trace()
+    >>> x = Ty("x")
+    >>> trace = Box("f", x @ x, x @ x).trace()
     >>> assert eval(repr(trace)) == trace
-    >>> assert trace.delay() == Box('f', x @ x, x @ x).delay().trace()
+    >>> assert trace.delay() == Box("f", x @ x, x @ x).delay().trace()
     """
     def __init__(self, arg: Diagram, left=False, *, dom=None, cod=None,
                  mem=None):
@@ -1045,14 +1045,14 @@ class Trace(Feedback, Feedforward):
         the other side: a left trace rotates to a right trace and back.
 
         >>> from discopy import pivotal
-        >>> x = pivotal.Ty('x')
-        >>> f = pivotal.Box('f', x @ x, x @ x)
+        >>> x = pivotal.Ty("x")
+        >>> f = pivotal.Box("f", x @ x, x @ x)
         >>> assert pivotal.Trace(f).rotate() == f.rotate().trace(left=True)
 
         A trace in a category with no rotation has none either:
 
-        >>> x = Ty('x')
-        >>> Box('f', x @ x, x @ x).trace().rotate()
+        >>> x = Ty("x")
+        >>> Box("f", x @ x, x @ x).trace().rotate()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: A trace rotates only in a pivotal category...
@@ -1081,8 +1081,8 @@ class Wait(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert Wait(x).cod == x.d and Wait(x).delay() == Wait(x.d)
     >>> Equation(f >> Wait(y), Wait(x) >> f.d).draw(
     ...     doctest="docs/_static/feedback/wait-naturality.svg")
@@ -1105,7 +1105,7 @@ class Wait(Box):
         The type a wait is built from, which its delay delays.
 
         >>> from pickle import dumps, loads
-        >>> assert loads(dumps(Wait(Ty('x')))) == Wait(Ty('x'))
+        >>> assert loads(dumps(Wait(Ty("x")))) == Wait(Ty("x"))
         """
         return self.arg, self.is_dagger
 
@@ -1124,7 +1124,7 @@ class Wait(Box):
         """
         The dagger of a wait, from ``x.d`` back to ``x``.
 
-        >>> wait = Wait(Ty('x'))
+        >>> wait = Wait(Ty("x"))
         >>> assert wait.dagger().dom == wait.cod and wait[::-1][::-1] == wait
         """
         return type(self)(self.arg, not self.is_dagger)
@@ -1135,7 +1135,7 @@ class Wait(Box):
         none: its half-turn would feed its memory forward in time.
 
         >>> from discopy import pivotal
-        >>> pivotal.Wait(pivotal.Ty('x')).r
+        >>> pivotal.Wait(pivotal.Ty("x")).r
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: ...
@@ -1154,17 +1154,17 @@ class Wait(Box):
         Serialise by the type and the direction.
 
         >>> from discopy.utils import dumps, loads
-        >>> wait = Wait(Ty('x')).delay().dagger()
+        >>> wait = Wait(Ty("x")).delay().dagger()
         >>> assert loads(dumps(wait)) == wait
         """
-        tree = {'factory': factory_name(type(self)), 'arg': self.arg.to_tree()}
+        tree = {"factory": factory_name(type(self)), "arg": self.arg.to_tree()}
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Wait:
-        return cls(from_tree(tree['arg']), tree.get('is_dagger', False))
+        return cls(from_tree(tree["arg"]), tree.get("is_dagger", False))
 
 
 class Sum(monoidal.Sum, Box):
@@ -1179,8 +1179,8 @@ class Sum(monoidal.Sum, Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g, h = Box('f', x, y), Box('g', x, y), Box('h', y, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g, h = Box("f", x, y), Box("g", x, y), Box("h", y, y)
     >>> assert (f + g).delay() == f.delay() + g.delay()
     >>> assert ((f + g) >> h).delay() == (f + g).delay() >> h.delay()
     """
@@ -1213,8 +1213,8 @@ class Functor(monoidal.Functor):
     Example
     -------
     >>> x, y, m = map(Ty, "xym")
-    >>> f = Box('f', x @ m.d, y @ m)
-    >>> g = Box('g', y.d @ m.d.d, x.d @ m.d)
+    >>> f = Box("f", x @ m.d, y @ m)
+    >>> g = Box("g", y.d @ m.d.d, x.d @ m.d)
     >>> F = Functor({x: y.d, y: x.d, m: m.d}, {f: g})
 
     >>> assert F(f.delay()) == F(f).delay()
@@ -1227,9 +1227,9 @@ class Functor(monoidal.Functor):
 
     >>> from math import sqrt
     >>> from discopy import python
-    >>> x = Ty('$\\\\mathbb{R}$')
-    >>> f = Box('$\\\\lambda x . (x, \\\\sqrt{1 + x})$', x, x @ x)
-    >>> g = Box('$\\\\frac{1 + \\\\sqrt{5}}{2}$', Ty(), x)
+    >>> x = Ty("$\\\\mathbb{R}$")
+    >>> f = Box("$\\\\lambda x . (x, \\\\sqrt{1 + x})$", x, x @ x)
+    >>> g = Box("$\\\\frac{1 + \\\\sqrt{5}}{2}$", Ty(), x)
     >>> F = Functor(
     ...     ob_map={x: float},
     ...     ar_map={
@@ -1351,7 +1351,7 @@ def structural_boxes(
     >>> assert issubclass(markov.Trace, markov.Feedforward)
     """
     parents = [base for base in diagram.__bases__ if issubclass(base, Diagram)]
-    module, level = diagram.__module__, diagram.__module__.split('.')[-1]
+    module, level = diagram.__module__, diagram.__module__.split(".")[-1]
     result = {}
     for name, (attr, doc) in STRUCTURAL_BOXES.items():
         own = [result["Feedback"], result["Feedforward"]]\
@@ -1398,13 +1398,13 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
 
     Example
     -------
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> a, w = Variable('a', x), Variable('w', u)
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> a, w = Variable("a", x), Variable("w", u)
     >>> term = TraceTerm((w, ), Constant(f)(a, w))
     >>> assert term.freevars == [a] and term.cod == x
     >>> assert term.eval() == f.trace()
-    >>> g = Box('g', x @ u.delay(), x @ u)
+    >>> g = Box("g", x @ u.delay(), x @ u)
     >>> assert u.delay().trace(lambda v: Constant(g)(a, v)).eval()\\
     ...     == g.feedback()
     >>> TraceTerm((w, ), a)

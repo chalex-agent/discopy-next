@@ -495,7 +495,7 @@ class Cofunction(closed.markov.Cofunction, Box):
     that plumbing tensors into a cofunction of this level rather than of
     :mod:`~discopy.closed`.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert (Diagram.discard(x) @ Id(x)).dom == x @ x
     """
 

@@ -38,7 +38,7 @@ Example
 A running sum merges its input with its own output, delayed, then copies it
 out and back:
 
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> running_sum = (Merge(x) >> Copy(x)).trace()
 >>> assert (running_sum.dom, running_sum.cod) == (x, x)
 >>> assert Matrix(x, x, [[2]]).delay() == Matrix(x.d, x.d, [[2]])
@@ -76,8 +76,8 @@ class Ty(biproduct.Ty, markov.Ty, comarkov.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -101,7 +101,7 @@ class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
     """
     A biproduct feedback layer is a biproduct layer that delays.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Layer(Copy(x), x).delay() == Layer(Copy(x.d), x.d)
     """
 
@@ -119,8 +119,8 @@ class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> loop = (Merge(x) >> f >> Copy(x)).trace()
     >>> assert Equation(loop >> Copy(x), Copy(x) >> loop @ loop)
     """
@@ -154,8 +154,8 @@ class Box(biproduct.Box, markov.Box, comarkov.Box, Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> assert Equation(f.delay() >> Copy(x.d), Copy(x.d) >> f.d @ f.d)
     """
     serialised_attrs = markov.Box.serialised_attrs
@@ -166,7 +166,7 @@ class Matrix(biproduct.Matrix, Box):
     A matrix of paths in a biproduct feedback diagram, which delays as its
     wires do.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Matrix(x, x @ x, [[1, 1]]) == Diagram.copy(x)
     """
     serialised_attrs = biproduct.Matrix.serialised_attrs
@@ -179,7 +179,7 @@ class Permutation(biproduct.Permutation, symmetric.Permutation, Box):
     """
     A permutation in a biproduct feedback diagram.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert Permutation(x @ y, [1, 0]).rows == [[0, 1], [1, 0]]
     """
 
@@ -192,7 +192,7 @@ class Swap(Permutation, biproduct.Swap, symmetric.Swap,
     """
     A swap in a biproduct feedback diagram.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert Swap(x, y).delay() == Swap(x.d, y.d)
     """
 
@@ -201,7 +201,7 @@ class Copy(biproduct.Copy, Matrix):
     """
     A copy in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Copy(x).delay() == Copy(x.d)
     """
 
@@ -210,7 +210,7 @@ class Discard(biproduct.Discard, Copy):
     """
     A discard in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Discard(x).dagger() == Noise(x)
     """
 
@@ -219,7 +219,7 @@ class Merge(biproduct.Merge, Matrix):
     """
     A merge in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Merge(x).delay() == Merge(x.d)
     """
 
@@ -228,8 +228,8 @@ class Noise(biproduct.Noise, Merge):
     """
     A noise in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
-    >>> loop = Box('f', x @ x, x @ x).trace()
+    >>> x = Ty("x")
+    >>> loop = Box("f", x @ x, x @ x).trace()
     >>> assert Equation(Noise(x) >> loop, Noise(x))
     """
 
@@ -238,8 +238,8 @@ class Sum(biproduct.Sum, markov.Sum, comarkov.Sum, Box):
     """
     A biproduct feedback sum is a biproduct and a feedback sum.
 
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> assert Equation(f + g, Copy(x) >> f @ g >> Merge(x))
     """
 
@@ -256,7 +256,7 @@ class Functor(biproduct.Functor, markov.Functor, comarkov.Functor):
 
     Example
     -------
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> F = Functor({x: x @ x}, {})
     >>> assert F(Copy(x)) == Diagram.copy(x @ x)
     """
@@ -284,9 +284,9 @@ class TraceTerm(markov.TraceTerm, comarkov.TraceTerm, TermBase):
     The binding of a recursive variable in a traced biproduct category, see
     :class:`~discopy.feedback.TraceTerm`.
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable("a", x), w))
     >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
     """
 

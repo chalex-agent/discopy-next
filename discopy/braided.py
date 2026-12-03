@@ -50,7 +50,7 @@ Braids have their dagger as inverse, up to :meth:`Diagram.simplify`.
 >>> assert LHS.simplify() == Id(x @ y) == RHS.simplify()
 
 >>> Equation(LHS, Id(x @ y), RHS).draw(
-...     doctest='docs/_static/braided/inverse.svg')
+...     doctest="docs/_static/braided/inverse.svg")
 
 .. image:: /_static/braided/inverse.svg
     :align: center
@@ -62,8 +62,8 @@ The hexagon equations hold on the nose.
 >>> right_hexagon = x @ Braid(y, z) >> Braid(x, z) @ y
 >>> assert right_hexagon == Diagram.braid(x @ y, z)
 
->>> Equation(left_hexagon, right_hexagon, symbol='').draw(
-...     space=2, doctest='docs/_static/braided/hexagons.svg')
+>>> Equation(left_hexagon, right_hexagon, symbol="").draw(
+...     space=2, doctest="docs/_static/braided/hexagons.svg")
 
 .. image:: /_static/braided/hexagons.svg
     :align: center
@@ -105,8 +105,8 @@ class Ty(monoidal.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -190,7 +190,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         Example
         -------
         >>> x, y = map(Ty, "xy")
-        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> f, g = Box("f", x, x), Box("g", y, y)
         >>> diagram = (f @ g >> Braid(x, y) >> Braid(x, y)[::-1]).foliation()
         >>> assert diagram.simplify() == f @ y >> x @ g
         """
@@ -218,7 +218,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> diagram = Braid(x, y) >> Braid(x, y)[::-1]
         >>> print(diagram.rewrite_to(diagram.simplify()))
         Unbraid(x, y)
@@ -251,7 +251,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         Examples
         --------
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y)
+        >>> f = Box("f", x, y)
         >>> top_left = f @ z >> Braid(y, z)
         >>> top_right = z @ f >> Braid(z, y)
         >>> bot_left = Braid(z, x) >> f @ z
@@ -265,7 +265,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         :meth:`Slide.at`, which a gif draws as the box
         sliding through the braids:
 
-        >>> g, w = Box('g', x, y @ z, draw_as_spider=True), Ty('w')
+        >>> g, w = Box("g", x, y @ z, draw_as_spider=True), Ty("w")
         >>> slide = Slide.at(w @ g >> Diagram.braid(w, y @ z), 0)
         >>> _ = slide.to_gif(tween=12, timestep=80, loop=True,
         ...     doctest="docs/_static/braided/naturality.gif")
@@ -324,7 +324,7 @@ class BraidWord(Box):
     A braid word draws as the crossings of its :attr:`word`.
 
     >>> BraidWord(x @ y @ z, [1, -2, 1]).draw(
-    ...     doctest='docs/_static/braided/braid-word.svg', figsize=(2, 3))
+    ...     doctest="docs/_static/braided/braid-word.svg", figsize=(2, 3))
 
     .. image:: /_static/braided/braid-word.svg
         :align: center
@@ -549,7 +549,7 @@ class BraidWord(Box):
         """
         Whether the braid is the identity.
 
-        >>> assert BraidWord(Ty('x', 'y'), [1, -1]).is_identity
+        >>> assert BraidWord(Ty("x", "y"), [1, -1]).is_identity
         """
         return not self.power and not self.factors
 
@@ -594,7 +594,7 @@ class BraidWord(Box):
         Serialise a braid word, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps, loads
-        >>> braid = BraidWord(Ty('x', 'y', 'z'), [1, -2])
+        >>> braid = BraidWord(Ty("x", "y", "z"), [1, -2])
         >>> assert loads(dumps(braid)) == braid
         """
         return dict(factory=factory_name(type(self)),
@@ -602,7 +602,7 @@ class BraidWord(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> BraidWord:
-        return cls(from_tree(tree['dom']), tree['word'])
+        return cls(from_tree(tree["dom"]), tree["word"])
 
     def dagger(self) -> BraidWord:
         return self.braid_word_factory(
@@ -656,7 +656,7 @@ class BraidWord(Box):
         Parameters:
             other : The braid to compose with.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> braid = BraidWord(x @ y, [1])
         >>> assert braid.fuse(braid[::-1]) == Id(x @ y)
         """
@@ -670,7 +670,7 @@ class BraidWord(Box):
         interrupts the run, from which point the layers are those of an
         ordinary :meth:`.monoidal.Diagram.tensor`.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> braid = BraidWord(x @ x, [1])
         >>> assert braid.tensor(x, braid) == BraidWord(x ** 5, [1, 4])
         """
@@ -755,18 +755,18 @@ class Braid(BinaryBoxConstructor, Box):
         Serialise a braid, keeping whether it is an inverse.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert loads(dumps(Braid(x, y).dagger())) == Braid(x, y).dagger()
         """
         tree = BinaryBoxConstructor.to_tree(self)
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Braid:
-        left, right = map(from_tree, (tree['left'], tree['right']))
-        return cls(left, right, is_dagger=tree.get('is_dagger', False))
+        left, right = map(from_tree, (tree["left"], tree["right"]))
+        return cls(left, right, is_dagger=tree.get("is_dagger", False))
 
 
 def hexagon(cls: type, factory: Callable
@@ -856,7 +856,7 @@ class Slide[category](rewrite.Step):
     Example
     -------
     >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', x, y)
+    >>> f = Box("f", x, y)
     >>> step = Slide(f, z)
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
@@ -1047,7 +1047,7 @@ class Unbraid[category](rewrite.Step):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> step = Unbraid(x, y)
     >>> print(step.dom, "|", step.cod)
     Braid(x, y) >> Braid(x, y)[::-1] | Id(x @ y)
@@ -1106,7 +1106,7 @@ class Unbraid[category](rewrite.Step):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> step = Unbraid(x, y)
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
@@ -1150,7 +1150,7 @@ class Unbraid[category](rewrite.Step):
 
         Example
         -------
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
         >>> diagram = z @ Braid(x, y) >> z @ Braid(x, y)[::-1]
         >>> print(Unbraid.at(diagram, 0))
         z @ Unbraid(x, y)

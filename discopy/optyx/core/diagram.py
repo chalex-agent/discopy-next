@@ -305,15 +305,15 @@ class Mode(Ty):
         return f"{factory_name(type(self))}({self.n})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'n': self.n}
+        return {"factory": factory_name(type(self)), "n": self.n}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        if 'n' in tree:
-            return cls(tree['n'])
+        if "n" in tree:
+            return cls(tree["n"])
         # a monoidal tree, or an outdated one listing its objects
-        return cls(len(tree['inside'] if 'inside' in tree
-                       else tree['objects']))
+        return cls(len(tree["inside"] if "inside" in tree
+                       else tree["objects"]))
 
 
 class Bit(Ty):
@@ -981,16 +981,16 @@ class Box(frobenius.Box, Diagram):
             array = self.array
             if hasattr(array, "detach"):  # a PyTorch tensor, maybe on a GPU
                 array = array.detach().cpu()
-            tree['array'] = np.asarray(array).tolist()
+            tree["array"] = np.asarray(array).tolist()
         if self.is_dagger is None:
-            tree['is_dagger'] = None
+            tree["is_dagger"] = None
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
         box = super().from_tree(tree)
-        if 'array' in tree:
-            box.array = np.asarray(tree['array'])
+        if "array" in tree:
+            box.array = np.asarray(tree["array"])
         return box
 
     @staticmethod
@@ -1384,7 +1384,7 @@ class Scalar(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Scalar:
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def to_path(self, dtype: type = complex):
         return path.Matrix[dtype]([], 0, 0, scalar=self.scalar)
@@ -1518,13 +1518,13 @@ class DualRail(Box):
     def to_tree(self) -> dict:
         tree = super().to_tree()
         if self.internal_state is not None:
-            tree['internal_state'] = np.asarray(self.internal_state).tolist()
+            tree["internal_state"] = np.asarray(self.internal_state).tolist()
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> DualRail:
-        return cls(is_dagger=tree.get('is_dagger', False),
-                   internal_state=tree.get('internal_state'))
+        return cls(is_dagger=tree.get("is_dagger", False),
+                   internal_state=tree.get("internal_state"))
 
 
 class PhotonThresholdDetector(Box):
@@ -1584,7 +1584,7 @@ class PhotonThresholdDetector(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> PhotonThresholdDetector:
-        return cls(is_dagger=tree.get('is_dagger', False))
+        return cls(is_dagger=tree.get("is_dagger", False))
 
     def inflate(self, d):
         from discopy.optyx.core.zw import Add
@@ -1621,13 +1621,13 @@ class EmbeddingTensor(tensor.Box):
             f"({self.input_dim}, {self.output_dim})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'input_dim': self.input_dim,
-                'output_dim': self.output_dim}
+        return {"factory": factory_name(type(self)),
+                "input_dim": self.input_dim,
+                "output_dim": self.output_dim}
 
     @classmethod
     def from_tree(cls, tree: dict) -> EmbeddingTensor:
-        return cls(tree['input_dim'], tree['output_dim'])
+        return cls(tree["input_dim"], tree["output_dim"])
 
     def conjugate(self):
         return self
@@ -1785,7 +1785,7 @@ class Feedback(Box):
 
     def to_tree(self) -> dict:
         """ The tree of a feedback: its arg, boundary, memory and ends. """
-        return {'factory': factory_name(type(self)), **{
+        return {"factory": factory_name(type(self)), **{
             attr: getattr(self, attr).to_tree() for attr in (
                 "arg", "dom", "cod", "mem", "state", "effect")}}
 

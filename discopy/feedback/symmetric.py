@@ -31,7 +31,7 @@ Summary
 
 Example
 -------
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> assert Equation(Swap(x, x).trace(), Id(x))
 
 The wait, the small loop, is a primitive which a symmetric feedback category
@@ -68,8 +68,8 @@ class Ty(symmetric.Ty, balanced.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -185,9 +185,9 @@ class TraceTerm(balanced.TraceTerm, TermBase):
     The binding of a recursive variable in a symmetric traced category, see
     :class:`~discopy.feedback.TraceTerm`.
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable("a", x), w))
     >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
     """
 

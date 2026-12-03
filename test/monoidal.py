@@ -15,7 +15,7 @@ from discopy.utils import AxiomError, dumps, from_tree, loads
 
 
 def test_Ty():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Ty.ob is Colour and Ty.ar is Ty
     assert isinstance(x, cat.FreeCategory)
     assert not isinstance(x, DaggerCategory) and issubclass(
@@ -84,30 +84,30 @@ def test_coloured_Ty_tree_and_legacy_tree():
     assert from_tree(typ.to_tree()) == typ
     assert from_tree(Ty.id(red).to_tree()) == Ty.id(red)
     legacy = {
-        'factory': 'monoidal.Ty',
-        'inside': [{'factory': 'cat.Ob', 'name': 'x'}]}
-    assert from_tree(legacy) == Ty('x')
+        "factory": "monoidal.Ty",
+        "inside": [{"factory": "cat.Ob", "name": "x"}]}
+    assert from_tree(legacy) == Ty("x")
 
 
 def test_Diagram_rejects_boxless_layer():
     """ A layer with no box is an internal transient of :meth:`Layer.tensor`,
     never a layer of a diagram: the identity is the empty sequence. """
-    x = Ty('x')
+    x = Ty("x")
     with raises(ValueError):
         Diagram(inside=(Layer(Ty(), normalise=False), ), dom=Ty(), cod=Ty())
     with raises(ValueError):
         Diagram(inside=(Layer(x, normalise=False), ), dom=x, cod=x)
     assert Diagram.id(Ty()).inside == () == Id(x).inside[:0]
     assert Layer(x, normalise=False).boxes == []
-    assert (x @ Box('f', x, x)).inside[0].boxes
+    assert (x @ Box("f", x, x)).inside[0].boxes
 
 
 def test_composition_never_emits_a_boxless_layer():
     """ ``then``, ``tensor`` and ``normal_form`` build their layers with
     ``_scan=False``, so the constructor cannot catch a boxless one: these are
     the paths that have to be checked by hand. """
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f, g, h = Box('f', x, y), Box('g', y, z), Box('h', z, x)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f, g, h = Box("f", x, y), Box("g", y, z), Box("h", z, x)
     interchanger = f @ Id(z) >> Id(y) @ h
     diagrams = [
         f >> g, f >> g >> h, f >> f.dagger(), (f >> g).dagger(),
@@ -123,69 +123,69 @@ def test_composition_never_emits_a_boxless_layer():
 
 
 def test_Ty_init():
-    assert list(Ty('x', 'y', 'z')) == [Ty('x'), Ty('y'), Ty('z')]
+    assert list(Ty("x", "y", "z")) == [Ty("x"), Ty("y"), Ty("z")]
 
 
 def test_init_iterator():
-    x = Ty('x')
-    h = Box('h', x, x)
+    x = Ty("x")
+    h = Box("h", x, x)
     assert Diagram(iter(h.inside * 2), x, x) == h >> h
-    assert Ty(inside=iter(['x', 'y'])) == Ty('x', 'y')
+    assert Ty(inside=iter(["x", "y"])) == Ty("x", "y")
     assert Dim(inside=iter([2, 3])) == Dim(2, 3)
 
 
 def test_Ty_eq():
-    assert Ty('x') != 'x'
+    assert Ty("x") != "x"
 
 
 def test_Ty_repr():
-    assert repr(Ty('x', 'y'))\
+    assert repr(Ty("x", "y"))\
         == "monoidal.Ty(monoidal.Wire('x'), monoidal.Wire('y'))"
 
 
 def test_Wire_repr():
     from discopy import cat, monoidal
     env = {"cat": cat, "monoidal": monoidal}
-    wires = [Wire('x'), Wire('x', Colour('red'), Colour('blue'))]
+    wires = [Wire("x"), Wire("x", Colour("red"), Colour("blue"))]
     for wire in wires + [wire.dagger() for wire in wires]:
         assert eval(repr(wire), env).to_tree() == wire.to_tree()
-    assert repr(Wire('x')) == "monoidal.Wire('x')"
-    assert eval("monoidal.Ty(cat.Ob('x'))", env) == Ty('x')
+    assert repr(Wire("x")) == "monoidal.Wire('x')"
+    assert eval("monoidal.Ty(cat.Ob('x'))", env) == Ty("x")
 
 
 def test_Ty_str():
-    assert str(Ty('x')) == 'x'
-    assert str(Ty()) == 'Ty()'
+    assert str(Ty("x")) == "x"
+    assert str(Ty()) == "Ty()"
     assert str(Ty("")) == 'Ty("")'
     assert str(Ty()) != str(Ty(""))
     assert str(Ty("x", "")) == 'x @ Ty("")'
 
 
 def test_Ty_getitem():
-    assert Ty('x', 'y', 'z')[:1] == Ty('x')
+    assert Ty("x", "y", "z")[:1] == Ty("x")
 
 
 def test_Ty_generator():
-    x = Ty('x')
-    assert x.is_generator and x.generator == Wire('x')
+    x = Ty("x")
+    assert x.is_generator and x.generator == Wire("x")
     assert not (x @ x).is_generator and (x @ x).generator is None
     assert not Ty().is_generator and Ty().generator is None
 
 
 def test_Ty_pow():
-    assert Ty('x') ** 42 == Ty('x') ** 21 @ Ty('x') ** 21
+    assert Ty("x") ** 42 == Ty("x") ** 21 @ Ty("x") ** 21
     with raises(TypeError) as err:
-        Ty('x') ** Ty('y')
+        Ty("x") ** Ty("y")
 
 
 def test_pow_takes_index():
     from discopy import abc
     two = abc.Nat(2)
-    assert Ty('x') ** two == Ty('x', 'x') and Nat(3) ** two == Nat(6)
+    assert Ty("x") ** two == Ty("x", "x") and Nat(3) ** two == Nat(6)
     assert List[int](2, 3) ** two == List[int](2, 3, 2, 3)
     for power in (2.0, "2"):
         with raises(TypeError):
-            Ty('x') ** power
+            Ty("x") ** power
 
 
 def test_abc_Nat_hash():
@@ -216,7 +216,7 @@ def test_Dim_is_positive():
 def test_Nat_tensor():
     assert Nat(2) @ Nat(3) @ Nat(7) == Nat(12) == Nat(2).tensor(Nat(3), Nat(7))
     with raises(TypeError) as err:
-        Nat(2) @ Ty('x')
+        Nat(2) @ Ty("x")
 
 
 def test_Nat_repr():
@@ -228,13 +228,13 @@ def test_Nat_hash():
 
 
 def test_Nat_to_tree():
-    assert Nat(0).to_tree() == {'factory': 'monoidal.Nat', 'n': 0}
+    assert Nat(0).to_tree() == {"factory": "monoidal.Nat", "n": 0}
     assert Nat.from_tree(Nat(0).to_tree()) == Nat(0)
 
 
 def test_Dim_to_tree():
     assert Dim(2, 3).to_tree() == {
-        'factory': 'monoidal.Dim', 'inside': [2, 3]}
+        "factory": "monoidal.Dim", "inside": [2, 3]}
     for dim in (Dim(1), Dim(2), Dim(2, 3, 5)):
         assert from_tree(dim.to_tree()) == dim
 
@@ -279,8 +279,8 @@ def test_Dim_identity_and_slicing():
 def test_Layer_init():
     with raises(TypeError):
         Layer(1, 2, 3, 4)
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f, g = Box('f', x, y), Box('g', y, z)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f, g = Box("f", x, y), Box("g", y, z)
     assert Layer(x, f, y, z, z).boxes_or_types == (x, f, y @ z @ z)
     layer = Layer(x, f, y, g, z)
     assert layer.dagger() == Layer(x, f[::-1], y, g[::-1], z)
@@ -289,14 +289,14 @@ def test_Layer_init():
 
 
 def test_Layer_getitem():
-    f = Box('f', 'x', 'x')
+    f = Box("f", "x", "x")
     layer = Layer(Ty(), f, Ty())
     assert layer[0] == f and layer.boxes_or_types == (f, )
 
 
 def test_Layer_legacy_serialisation():
-    f = Box('f', 'x', 'y')
-    factory = Layer(f).to_tree()['factory']
+    f = Box("f", "x", "y")
+    factory = Layer(f).to_tree()["factory"]
     tree = dict(
         factory=factory,
         inside=[Ty().to_tree(), f.to_tree(), Ty().to_tree()])
@@ -328,8 +328,8 @@ def test_Layer_coloured_units():
 
 
 def test_Layer_has_no_identity():
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
 
     with raises(ValueError):
         Layer.id()
@@ -345,7 +345,7 @@ def test_Layer_has_no_identity():
 
 def test_Layer_does_not_compose():
     x, y, z = map(Ty, "xyz")
-    f, g = Box('f', x, y), Box('g', y, z)
+    f, g = Box("f", x, y), Box("g", y, z)
 
     with raises(AxiomError, match="Compose diagrams, not layers: f >> g."):
         Layer(f) >> Layer(g)
@@ -361,19 +361,19 @@ def test_Layer_does_not_compose():
         Layer(f) >> 1
     with raises(TypeError):
         Layer(f) >> g
-    assert cat.Box('h', x, x) >> Layer(f) == cat.Arrow(
-        (cat.Box('h', x, x), Layer(f)), x, y)
+    assert cat.Box("h", x, x) >> Layer(f) == cat.Arrow(
+        (cat.Box("h", x, x), Layer(f)), x, y)
     assert Diagram((Layer(f), Layer(g)), x, z) == f >> g
     assert (Layer(f) >> cat.Arrow.id(y)) == cat.Arrow.id(x) >> Layer(f)
     assert Layer(f).then().inside == (Layer(f), )
 
 
 def test_Layer_unit():
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
     red, green = map(Colour, ("red", "green"))
-    coloured = Ty(Wire('w', red, green))
-    layer = Layer(coloured[:0], Box('c', coloured, coloured), coloured[1:])
+    coloured = Ty(Wire("w", red, green))
+    layer = Layer(coloured[:0], Box("c", coloured, coloured), coloured[1:])
 
     assert Layer.unit() == Ty() == Ty.unit()
     assert Layer.unit() @ Layer(f) == Layer(f) == Layer(f) @ Layer.unit()
@@ -386,7 +386,7 @@ def test_Layer_unit():
 
 def test_Layer_tensor():
     x, y, z = map(Ty, "xyz")
-    f, g = Box('f', x, y), Box('g', y, z)
+    f, g = Box("f", x, y), Box("g", y, z)
     left, right = Layer(f, y), Layer(z, g)
 
     assert (left @ right).boxes_or_types == (f, y @ z, g)
@@ -400,7 +400,7 @@ def test_Layer_tensor():
     assert Layer(x, f) @ g == Layer(x, f, g)
     assert x @ Layer(f) == Layer(x, f)
     red, green = map(Colour, ("red", "green"))
-    coloured = Box('c', Ty(Wire('w', red, green)), Ty(Wire('w', red, green)))
+    coloured = Box("c", Ty(Wire("w", red, green)), Ty(Wire("w", red, green)))
     with raises(AxiomError):
         Layer(coloured) @ Layer(coloured)
     assert Layer.normalise((Ty(), x, f, y, z)) == (x, f, y @ z)
@@ -408,16 +408,16 @@ def test_Layer_tensor():
 
 def test_Diagram_init():
     with raises(TypeError) as err:
-        Diagram((), 1, Ty('x'))
+        Diagram((), 1, Ty("x"))
     with raises(TypeError) as err:
-        Diagram((), Ty('x'), 1)
+        Diagram((), Ty("x"), 1)
     with raises(TypeError) as err:
-        Diagram((1, ), Ty('x'), Ty('x'))
+        Diagram((1, ), Ty("x"), Ty("x"))
 
 
 def test_Diagram_eq():
-    assert Diagram((), Ty('x'), Ty('x')) != Ty('x')
-    assert Diagram((), Ty('x'), Ty('x')) == Id(Ty('x'))
+    assert Diagram((), Ty("x"), Ty("x")) != Ty("x")
+    assert Diagram((), Ty("x"), Ty("x")) == Id(Ty("x"))
 
 
 def whiskered(layers):
@@ -428,17 +428,17 @@ def whiskered(layers):
 
 
 def test_Diagram_iter():
-    x, y = Ty('x'), Ty('y')
-    f0, f1 = Box('f0', x, y), Box('f1', y, y)
-    g0 = Box('g', y @ y, x)
+    x, y = Ty("x"), Ty("y")
+    f0, f1 = Box("f0", x, y), Box("f1", y, y)
+    g0 = Box("g", y @ y, x)
     g1 = g0.dagger()
     d = (f0 >> f1) @ Id(y @ x) >> g0 @ g1 >> f0 @ g0
     assert Id(x @ y @ x).then(*whiskered(d)) == d
 
 
 def test_Diagram_getitem():
-    x, y = Ty('x'), Ty('y')
-    f0, f1, g = Box('f0', x, y), Box('f1', y, y), Box('g', y @ y, x)
+    x, y = Ty("x"), Ty("y")
+    f0, f1, g = Box("f0", x, y), Box("f1", y, y), Box("g", y @ y, x)
     diagram = f0 @ Id(y @ x)\
         >> f1 @ Id(y @ x)\
         >> g @ Id(x)\
@@ -461,9 +461,9 @@ def test_Diagram_getitem():
 
 
 def test_Diagram_offsets():
-    assert Diagram((), Ty('x'), Ty('x')).offsets == []
-    x = Ty('x')
-    f, g = Box('f', x, x @ x), Box('g', x, x)
+    assert Diagram((), Ty("x"), Ty("x")).offsets == []
+    x = Ty("x")
+    f, g = Box("f", x, x @ x), Box("g", x, x)
     layer = Layer(Ty(), f, Ty(), g, Ty())
     diagram = Diagram((layer,), layer.dom, layer.cod)
     assert layer.boxes_and_offsets == [(f, 0), (g, 2)]
@@ -471,26 +471,26 @@ def test_Diagram_offsets():
 
 
 def test_Diagram_hash():
-    assert {Id(Ty('x')): 42}[Id(Ty('x'))] == 42
+    assert {Id(Ty("x")): 42}[Id(Ty("x"))] == 42
 
 
 def test_Diagram_str():
-    x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
+    x, y, z, w = Ty("x"), Ty("y"), Ty("z"), Ty("w")
     assert str(Diagram((), x, x)) == "Id(x)"
-    f0, f1 = Box('f0', x, y), Box('f1', z, w)
+    f0, f1 = Box("f0", x, y), Box("f1", z, w)
     assert str(Diagram((Layer(f0), ), x, y)) == "f0"
     assert str(f0 @ Id(z) >> Id(y) @ f1) == "f0 @ z >> y @ f1"
     assert str(f0 @ Id(z) >> Id(y) @ f1) == "f0 @ z >> y @ f1"
 
 
 def test_Diagram_matmul():
-    assert Id(Ty('x')) @ Id(Ty('y')) == Id(Ty('x', 'y'))
-    assert Id(Ty('x')) @ Id(Ty('y')) == Id(Ty('x')).tensor(Id(Ty('y')))
+    assert Id(Ty("x")) @ Id(Ty("y")) == Id(Ty("x", "y"))
+    assert Id(Ty("x")) @ Id(Ty("y")) == Id(Ty("x")).tensor(Id(Ty("y")))
 
 
 def test_Diagram_interchange():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     d = f @ f.dagger()
     # The preconditions come first, in order: the indices then the layers.
     folded = (d >> d.dagger()).foliation()
@@ -507,11 +507,11 @@ def test_Diagram_interchange():
     assert d.interchange(0, 1) == Id(x) @ f.dagger() >> f @ Id(x)
     assert (d >> d.dagger()).interchange(0, 2) ==\
         Id(x) @ f.dagger() >> Id(x) @ f >> f @ Id(y) >> f.dagger() @ Id(y)
-    cup, cap = Box('cup', x @ x, Ty()), Box('cap', Ty(), x @ x)
+    cup, cap = Box("cup", x @ x, Ty()), Box("cap", Ty(), x @ x)
     assert (cup >> cap).interchange(0, 1) == cap @ Id(x @ x) >> Id(x @ x) @ cup
     assert (cup >> cap).interchange(0, 1, left=True) ==\
         Id(x @ x) @ cap >> cup @ Id(x @ x)
-    f0, f1 = Box('f0', x, y), Box('f1', y, x)
+    f0, f1 = Box("f0", x, y), Box("f1", y, x)
     d = f0 @ Id(y) >> f1 @ f1 >> Id(x) @ f0
     with raises(IndexError):
         d.interchange(42, 43)
@@ -523,7 +523,7 @@ def test_Diagram_interchange():
 
 def test_Diagram_size():
     x, y, z = map(Wire, "xyz")
-    f, g = Box('f', x, y), Box('g', y, z)
+    f, g = Box("f", x, y), Box("g", y, z)
     assert Id(x).size == 0
     assert f.size == 1
     assert (f >> g).size == 2
@@ -531,13 +531,13 @@ def test_Diagram_size():
 
     a, b, c, d = map(Ty, "abcd")
     diagram = (
-        Box('f', a, b) @ Box('g', c, d)).foliation()
+        Box("f", a, b) @ Box("g", c, d)).foliation()
     assert len(diagram) == 1 and diagram.size == 2
 
 
 def test_Diagram_width():
-    x = Ty('x')
-    f = Box('f', x, x @ x)
+    x = Ty("x")
+    f = Box("f", x, x @ x)
     assert Id().width == 0 and Id(x @ x).width == 2
     assert f.width == (f >> f.dagger()).width == 2
 
@@ -549,8 +549,8 @@ def test_Bubble_dagger():
     would be sent to an unequal image and a functor would not be well
     defined on bubbles.
     """
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     assert f.bubble().dagger() != f.dagger().bubble()
     assert f.bubble().dagger().dagger() == f.bubble()
 
@@ -565,17 +565,17 @@ def test_Bubble_every_level():
             comarkov, closed.monoidal, closed.symmetric, closed.markov,
             rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
             abstract):
-        x, y = module.Ty('x'), module.Ty('y')
-        bubble = module.Box('f', x, y).bubble(name="N")
+        x, y = module.Ty("x"), module.Ty("y")
+        bubble = module.Box("f", x, y).bubble(name="N")
         assert type(bubble) is module.Box and bubble.args, module
-        diagram = bubble >> module.Box('h', y, y)
+        diagram = bubble >> module.Box("h", y, y)
         assert isinstance(diagram, module.Diagram) and diagram.cod == y
         assert module.Functor.id(module.Diagram)(diagram) == diagram
         assert loads(dumps(diagram)) == diagram
 
 
 def test_Bubble_data():
-    f = Box('f', Ty('x'), Ty('y'))
+    f = Box("f", Ty("x"), Ty("y"))
     bubble = f.bubble(data=42, is_dagger=True)
     for b in (bubble, from_tree(bubble.to_tree()), loads(dumps(bubble))):
         assert b == bubble and (b.data, b.is_dagger) == (42, True)
@@ -589,7 +589,7 @@ def test_Bubble_data():
 
 
 def test_Bubble_identity_Functor():
-    f = Box('f', Ty('x'), Ty('y'))
+    f = Box("f", Ty("x"), Ty("y"))
     bubble = f.bubble(name="N", drawing_name="L", draw_as_frame=True,
                       data=42, is_dagger=True)
     image = Functor.id(Diagram)(bubble)
@@ -617,20 +617,20 @@ def test_Diagram_substitute():
 
 
 def test_Diagram_normalize():
-    x, y = Ty('x'), Ty('y')
-    f0, f1 = Box('f0', x, y), Box('f1', y, x)
+    x, y = Ty("x"), Ty("y")
+    f0, f1 = Box("f0", x, y), Box("f1", y, x)
     assert list((f0 >> f1).normalize()) == []
 
 
 def test_Diagram_normal_form():
     assert Id(Ty()).normal_form() == Id(Ty())
-    assert Id(Ty('x', 'y')).normal_form() == Id(Ty('x', 'y'))
-    s0, s1 = Box('s0', Ty(), Ty()), Box('s1', Ty(), Ty())
+    assert Id(Ty("x", "y")).normal_form() == Id(Ty("x", "y"))
+    s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
     with raises(NotImplementedError) as err:
         (s0 >> s1).normal_form()
     assert str(err.value) == messages.NOT_CONNECTED.format(s0 >> s1)
-    x, y = Ty('x'), Ty('y')
-    f0, f1 = Box('f0', x, y), Box('f1', y, x)
+    x, y = Ty("x"), Ty("y")
+    f0, f1 = Box("f0", x, y), Box("f1", y, x)
     assert f0.normal_form() == f0
     assert (f0 >> f1).normal_form() == f0 >> f1
     assert (Id(x) @ f1 >> f0 @ Id(x)).normal_form() == f0 @ f1
@@ -638,9 +638,9 @@ def test_Diagram_normal_form():
 
 
 def test_locations():
-    x = Ty('x')
+    x = Ty("x")
     io, mem = (Box(n, x, x, locations={n}) for n in ("io", "mem"))
-    both, pure = Box('both', x, x, locations={'io', 'mem'}), Box('a', x, x)
+    both, pure = Box("both", x, x, locations={"io", "mem"}), Box("a", x, x)
     assert pure.is_central and not (pure @ io).is_central
     assert InterchangeEquation(io @ x >> x @ mem, x @ mem >> io @ x)
     assert not InterchangeEquation(io @ x >> x @ both, x @ both >> io @ x)
@@ -655,14 +655,14 @@ def test_locations():
     for left in (False, True):
         forms = {other.normal_form(left=left) for other in orbit}
         assert len(forms) == 1 and forms.pop() in orbit
-    assert from_tree(both.to_tree()) == both != Box('both', x, x)
-    from_generator = Box('f', x, x, locations=iter(['io']))
-    assert from_tree(from_generator.to_tree()) == io.rebuild(name='f')
+    assert from_tree(both.to_tree()) == both != Box("both", x, x)
+    from_generator = Box("f", x, x, locations=iter(["io"]))
+    assert from_tree(from_generator.to_tree()) == io.rebuild(name="f")
     assert both.dagger().locations == both.locations
     with raises(TypeError):
-        from_tree(io.to_tree() | {'locations': 'io'})
-    assert hash(both) == hash(Box('both', x, x, locations=['mem', 'io']))
-    assert eval(repr(both), vars(monoidal) | {'monoidal': monoidal}) == both
+        from_tree(io.to_tree() | {"locations": "io"})
+    assert hash(both) == hash(Box("both", x, x, locations=["mem", "io"]))
+    assert eval(repr(both), vars(monoidal) | {"monoidal": monoidal}) == both
     assert loads(dumps(diagram)) == diagram
     assert pickle.loads(pickle.dumps(diagram)) == diagram
     first, then = io @ x >> x @ both, x @ both >> io @ x
@@ -675,7 +675,7 @@ def test_locations():
     assert Diagram.disjoint_interchange(pure, io)
     assert Diagram.disjoint_interchange(io, mem)
     assert Diagram.disjoint_interchange(io, both)
-    scalar = Box('s', Ty(), Ty(), locations={'io'})
+    scalar = Box("s", Ty(), Ty(), locations={"io"})
     assert Diagram.disjoint_interchange(scalar, scalar)
     from discopy import symmetric
     with raises(NotImplementedError):
@@ -683,8 +683,8 @@ def test_locations():
 
 
 def test_Diagram_normal_form_foliated():
-    x, y = Ty('x'), Ty('y')
-    f, g = Box('f', x, y), Box('g', y, x)
+    x, y = Ty("x"), Ty("y")
+    f, g = Box("f", x, y), Box("g", y, x)
     diagram = f @ g >> g @ f
     assert diagram.foliation().normal_form() == diagram.normal_form()
     assert diagram.foliation().normal_form(left=True)\
@@ -692,8 +692,8 @@ def test_Diagram_normal_form_foliated():
 
 
 def test_normalize_reads_each_layer_once_per_sweep(monkeypatch):
-    x = Ty('x')
-    diagram = Id(x).then(*(10 * [Box('f', x, x)]))
+    x = Ty("x")
+    diagram = Id(x).then(*(10 * [Box("f", x, x)]))
     reads, boxes_and_offsets = [], Layer.boxes_and_offsets.fget
     monkeypatch.setattr(Layer, "boxes_and_offsets", property(
         lambda layer: reads.append(layer) or boxes_and_offsets(layer)))
@@ -701,9 +701,9 @@ def test_normalize_reads_each_layer_once_per_sweep(monkeypatch):
 
 
 def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
-    x, n = Ty('x'), 4
-    fs = Id(x).then(*(Box(f'f{i}', x, x) for i in range(n)))
-    gs = Id(Ty()).tensor(*(Box(f'g{i}', x, x) for i in range(n)))
+    x, n = Ty("x"), 4
+    fs = Id(x).then(*(Box(f"f{i}", x, x) for i in range(n)))
+    gs = Id(Ty()).tensor(*(Box(f"g{i}", x, x) for i in range(n)))
     diagram = fs @ x ** n >> x @ gs
     pairs, merge = [], Layer.merge
     monkeypatch.setattr(
@@ -714,22 +714,22 @@ def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
 
 
 def test_sum_foliates():
-    x = Ty('x')
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
     assert (f + g).foliation() == (f + g).merge_layers() == f + g
 
 
 def test_AxiomError():
-    inside = (Layer(Box('f', Ty('x'), Ty('y'))), )
+    inside = (Layer(Box("f", Ty("x"), Ty("y"))), )
     with raises(AxiomError) as err:
-        Diagram(inside, Ty('x'), Ty('x'))
+        Diagram(inside, Ty("x"), Ty("x"))
     with raises(AxiomError) as err:
-        Diagram(inside, Ty('y'), Ty('y'))
+        Diagram(inside, Ty("y"), Ty("y"))
 
 
 def test_InterchangerError():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f, g = Box('f', x, y), Box('g', y, z)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f, g = Box("f", x, y), Box("g", y, z)
     with raises(AxiomError) as err:
         (f >> g).interchange(0, 1)
     assert str(err.value) == messages.INTERCHANGER_ERROR.format(f, g)
@@ -760,10 +760,10 @@ def test_interchanges_to_planar_match():
 def test_rewrite_to_and_normalization_edge_cases():
     """ Two empty diagrams of different types are not one move apart, and a
     normaliser without a name still names its steps. """
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     with raises(AxiomError):
         Id(x).rewrite_to(Id(y))
-    f, g = Box('f', x, x), Box('g', x, x)
+    f, g = Box("f", x, x), Box("g", x, x)
 
     class Replace:
         def __call__(self, diagram, **params):
@@ -773,48 +773,48 @@ def test_rewrite_to_and_normalization_edge_cases():
 
 
 def test_Id_init():
-    assert Id(Ty('x')) == Diagram.id(Ty('x'))
+    assert Id(Ty("x")) == Diagram.id(Ty("x"))
 
 
 def test_Id_repr():
-    assert repr(Id(Ty('x')))\
+    assert repr(Id(Ty("x")))\
         == "monoidal.Diagram.id(monoidal.Ty(monoidal.Wire('x')))"
 
 
 def test_Id_str():
-    assert str(Id(Ty('x'))) == "Id(x)"
+    assert str(Id(Ty("x"))) == "Id(x)"
 
 
 def test_Box_init():
-    f = Box('f', Ty('x', 'y'), Ty('z'), data=42)
-    assert (f.name, f.dom, f.cod, f.data) == ('f', Ty('x', 'y'), Ty('z'), 42)
+    f = Box("f", Ty("x", "y"), Ty("z"), data=42)
+    assert (f.name, f.dom, f.cod, f.data) == ("f", Ty("x", "y"), Ty("z"), 42)
 
 
 def test_Box_hash():
-    f = Box('f', Ty('x', 'y'), Ty('z'), data=42)
+    f = Box("f", Ty("x", "y"), Ty("z"), data=42)
     assert {f: 42}[f] == 42
 
 
 def test_Box_eq():
-    f = Box('f', Ty('x', 'y'), Ty('z'), data=42)
-    assert f == Diagram((Layer(f), ), Ty('x', 'y'), Ty('z')) and f != 'f'
+    f = Box("f", Ty("x", "y"), Ty("z"), data=42)
+    assert f == Diagram((Layer(f), ), Ty("x", "y"), Ty("z")) and f != "f"
 
 
 def test_Functor_init():
-    F = Functor({Ty('x'): Ty('y')}, {})
-    assert F(Id(Ty('x'))) == Id(Ty('y'))
+    F = Functor({Ty("x"): Ty("y")}, {})
+    assert F(Id(Ty("x"))) == Id(Ty("y"))
 
 
 def test_Functor_repr():
-    assert repr(Functor({Ty('x'): Ty('y')}, {})) ==\
+    assert repr(Functor({Ty("x"): Ty("y")}, {})) ==\
         "monoidal.Functor("\
         "ob_map={monoidal.Ty(monoidal.Wire('x')): "\
         "monoidal.Ty(monoidal.Wire('y'))}, ar_map={})"
 
 
 def test_Functor_call():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     F = Functor({x: y, y: x}, {f: f.dagger()})
     assert F(x) == y
     assert F(f) == f.dagger()
@@ -843,14 +843,14 @@ def test_Nat_Functor_list_ob():
 
 
 def test_Functor_sum():
-    x, y = Ty('x'), Ty('y')
-    f, g = Box('f', x, y), Box('g', x, y)
+    x, y = Ty("x"), Ty("y")
+    f, g = Box("f", x, y), Box("g", x, y)
     F = Functor(ob_map={x: y, y: x}, ar_map={f: g[::-1], g: f[::-1]})
     assert F(f + g) == F(f) + F(g)
 
 
 def test_Functor_maps_a_layer_with_one_tensor(monkeypatch):
-    x = Ty('x')
+    x = Ty("x")
     boxes = [Box(f"f{i}", x, x) for i in range(9)]
     fold = x
     for box in boxes:
@@ -870,7 +870,7 @@ def test_Functor_maps_a_layer_of_permutations_as_the_fold():
     from discopy import symmetric
 
     x, y, z = map(symmetric.Ty, "xyz")
-    f, g = symmetric.Box('f', x, x), symmetric.Box('g', z, z)
+    f, g = symmetric.Box("f", x, x), symmetric.Box("g", z, z)
     F = symmetric.Functor(
         {x: y @ y, z: z @ z},
         {f: symmetric.Swap(y, y), g: symmetric.Swap(z, z)})
@@ -886,8 +886,8 @@ def test_Functor_folds_a_layer_into_a_Category():
     from discopy.kleisli.monad import Maybe
 
     Safe = multiplicative.Channel[Maybe]
-    x = Ty('x')
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
     F = Functor({x: int}, {
         f: Safe(lambda n: n + 1, int, int),
         g: Safe(lambda n: 2 * n, int, int)}, cod=Safe)
@@ -937,9 +937,9 @@ def test_Functor_then_unit():
 
 
 def test_Functor_then_applies_the_first_functor():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
-    F = Functor({x: 'y', y: 'x'}, {f: f[::-1]})
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
+    F = Functor({x: "y", y: "x"}, {f: f[::-1]})
     G = Functor({x: x, y: y}, {f: f})
     assert (F >> G)(f @ x) == G(F(f @ x))
 
@@ -953,7 +953,7 @@ def test_coloured_Functor_repr():
 
 def test_coloured_Functor_unit():
     red, green = Colour("red"), Colour("green")
-    x, s = Ty('x'), Box('s', Ty(), Ty())
+    x, s = Ty("x"), Box("s", Ty(), Ty())
     F = Functor({x: x}, {s: s}, colour_map={red: green})
     assert F(Ty()) == Ty() and F(Id(Ty())) == Id(Ty()) and F(s) == s
     assert F(Ty.id(red)) == Ty.id(green)
@@ -984,17 +984,17 @@ def test_Functor_sends_equal_wires_to_equal_images():
     however each was built: from a name or a wire, daggered or built with
     ``is_dagger=True`` (next#445). """
     red, green, pink, lime = map(Colour, ("red", "green", "pink", "lime"))
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    c, d = Ty(Wire('x', red, green)), Ty(Wire('x', green, red))
-    X, W = Ty(Wire('X', pink, lime)), Ty(Wire('W', lime, pink))
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    c, d = Ty(Wire("x", red, green)), Ty(Wire("x", green, red))
+    X, W = Ty(Wire("X", pink, lime)), Ty(Wire("W", lime, pink))
     F = Functor({x: y @ z, c: X, d: W}, {},
                 colour_map={red: pink, green: lime})
     types = [x, x[::-1], c, c[::-1], d, d[::-1]]
-    twins = [Ty(Wire('x')), Ty(Wire('x', is_dagger=True)),
-             Ty(Wire('x', red, green)),
-             Ty(Wire('x', green, red, is_dagger=True)),
-             Ty(Wire('x', red, green, is_dagger=True))[::-1],
-             Ty(Wire('x', green, red))[::-1]]
+    twins = [Ty(Wire("x")), Ty(Wire("x", is_dagger=True)),
+             Ty(Wire("x", red, green)),
+             Ty(Wire("x", green, red, is_dagger=True)),
+             Ty(Wire("x", red, green, is_dagger=True))[::-1],
+             Ty(Wire("x", green, red))[::-1]]
     assert all(a == b for a, b in zip(types, twins))
     for a, b in [(a, b) for a in types for b in twins if a == b]:
         assert F(a) == F(b), (a, b)
@@ -1006,7 +1006,7 @@ def test_daggered_wire_str_reads_back():
     """ The string of a daggered wire ends in ``[::-1]``, as that of a
     daggered box does, so that it reads back to the wire and not to the
     one it daggers (next#445). """
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert str(x[::-1]) == "x[::-1]" and str(x @ y[::-1]) == "x @ y[::-1]"
     for term in (x[::-1], x @ y[::-1], (x @ y)[::-1]):
         assert Ty.str_transparency(term)
@@ -1016,12 +1016,12 @@ def test_daggered_wire_str_reads_back():
 def test_daggered_Wire_str_reads_back():
     """ A wire on its own reads its string back too: ``x[::-1]`` is its
     dagger, and it is not sliced otherwise (next#445). """
-    red, green = Colour('red'), Colour('green')
-    for x in (Wire('x'), Wire('x', red, green)):
-        assert eval(str(x.dagger()), {'x': x}) == x.dagger() == x[::-1]
+    red, green = Colour("red"), Colour("green")
+    for x in (Wire("x"), Wire("x", red, green)):
+        assert eval(str(x.dagger()), {"x": x}) == x.dagger() == x[::-1]
         assert x[::-1][::-1] == x
     with raises(TypeError):
-        Wire('x')[0]
+        Wire("x")[0]
 
 
 def test_order_of_types_is_total():
@@ -1029,8 +1029,8 @@ def test_order_of_types_is_total():
     their wires share a name, so that sorting does not depend on the input
     order (next#445). """
     red, green = Colour("red"), Colour("green")
-    x, c = Ty('x'), Ty(Wire('x', red, green))
-    types = [x, x[::-1], c, c[::-1], Ty(Wire('x', green, red)), Ty(),
+    x, c = Ty("x"), Ty(Wire("x", red, green))
+    types = [x, x[::-1], c, c[::-1], Ty(Wire("x", green, red)), Ty(),
              Ty.id(red), Ty.id(green), x @ x[::-1], x[::-1] @ x]
     for a, b in [(a, b) for a in types for b in types]:
         assert [a < b, a == b, b < a].count(True) == 1, (a, b)
@@ -1066,14 +1066,14 @@ def test_coloured_serialization():
 
 
 def test_Sum():
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
     with raises(ValueError):
         Sum(())
     with raises(AxiomError):
         Sum((f, ), dom=Ty())
     with raises(AxiomError):
-        f + Box('g', Ty(), x)
+        f + Box("g", Ty(), x)
     assert Sum([f]) == f
     assert {Sum([f]): 42}[Sum([f])] == 42
     assert Id(x).then(*(3 * (f + f, ))) == sum(8 * [f >> f >> f])
@@ -1081,7 +1081,7 @@ def test_Sum():
 
 
 def test_Layer_merge_cup_cap():
-    unit, counit = Box("unit", Ty(), 'x'), Box("counit", 'x', Ty())
+    unit, counit = Box("unit", Ty(), "x"), Box("counit", "x", Ty())
     layer0, layer1 = Layer(unit), Layer(counit)
     with raises(AxiomError):
         layer0.merge(layer1)
@@ -1094,8 +1094,8 @@ def test_Layer_scalars():
 
 
 def test_Diagram_from_callable():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     with raises(AxiomError):
         @Diagram.from_callable(y, x)
         def diagram(wire):
@@ -1150,25 +1150,25 @@ def test_List():
     assert all(issubclass(Ty, base)
                for base in (cat.Ob, cat.FreeCategory, abc.ColouredMonoid))
     assert Dim(2, 3)[::-1] == Dim(3, 2) and Dim(2, 3)[0] == Dim(2)
-    red = monoidal.Colour('red')
-    assert Ty.cast(('x', 'y')) == Ty('x', 'y') == Ty.cast(Ty('x', 'y'))
+    red = monoidal.Colour("red")
+    assert Ty.cast(("x", "y")) == Ty("x", "y") == Ty.cast(Ty("x", "y"))
     assert eval(repr(Ty.id(red))) == Ty.id(red)
     with raises(AxiomError):
-        Ty(Wire('x', red, red), Wire('y'))
+        Ty(Wire("x", red, red), Wire("y"))
 
 
 def test_coloured_diagram_has_no_hypergraph():
     red = Colour("red")
-    x = Ty(Wire('x', red, red))
+    x = Ty(Wire("x", red, red))
     for convert in (Diagram.to_hypergraph, Diagram.to_map):
         with raises(AxiomError):
-            convert(Box('f', x, x))
+            convert(Box("f", x, x))
 
 
 def test_coloured_diagram_foliates():
     red = Colour("red")
-    x = Ty(Wire('x', red, red))
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ty(Wire("x", red, red))
+    f, g = Box("f", x, x), Box("g", x, x)
     assert (f @ g).foliation().inside == (Layer(f, g), )
     assert (f @ g).depth() == 1 and Diagram.id(x).depth() == 0
 
@@ -1177,10 +1177,10 @@ def test_foliation_up_to_interchangers():
     from discopy import rigid, tensor
     interchangers = lambda d: d.to_staircases().normal_form(
         normalize=Diagram.normalize)
-    x, y = Ty('x'), Ty('y')
-    f, g, h = Box('f', x, y), Box('g', y, x), Box('h', x, x)
-    a = rigid.Ty('a')
-    k = rigid.Box('k', a, a)
+    x, y = Ty("x"), Ty("y")
+    f, g, h = Box("f", x, y), Box("g", y, x), Box("h", x, x)
+    a = rigid.Ty("a")
+    k = rigid.Box("k", a, a)
     snake = a @ rigid.Cap(a.r, a) >> rigid.Cup(a, a.r) @ a
     for diagram in [f @ g >> g @ f, f.bubble(name="N") @ h, snake, k @ snake]:
         foliated = diagram.foliation()
@@ -1196,9 +1196,9 @@ def test_foliations_up_to_interchangers():
     from discopy import rigid
     interchangers = lambda d: d.to_staircases().normal_form(
         normalize=Diagram.normalize)
-    x = Ty('x')
-    f, g, h = Box('f', x, x), Box('g', x, x), Box('h', x @ x, x)
-    a = rigid.Ty('a')
+    x = Ty("x")
+    f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x @ x, x)
+    a = rigid.Ty("a")
     snake = a @ rigid.Cap(a.r, a) >> rigid.Cup(a, a.r) @ a
     for diagram in [
             f @ g @ f >> h @ x >> f @ x >> h, f @ f @ f >> f @ f @ f,
@@ -1216,9 +1216,9 @@ def test_foliations_up_to_interchangers():
 
 
 def test_foliations_of_states_and_effects():
-    x = Ty('x')
-    f, cup = Box('f', x, x), Box('cup', Ty(), x @ x)
-    s, e = Box('s', Ty(), x), Box('e', x, Ty())
+    x = Ty("x")
+    f, cup = Box("f", x, x), Box("cup", Ty(), x @ x)
+    s, e = Box("s", Ty(), x), Box("e", x, Ty())
     assert (cup >> x @ s @ x).dependencies() == ((), (0, ))
     assert [str(d) for d in (cup >> x @ s @ x >> f @ x @ x).foliations()]\
         == ["cup >> f @ s @ x"]
@@ -1234,9 +1234,9 @@ def test_foliations_of_states_and_effects():
 
 
 def test_foliations_of_a_state_enclosed_by_a_box():
-    x = Ty('x')
-    f, g = Box('f', x, x), Box('g', x, x)
-    cup, s = Box('cup', Ty(), x @ x), Box('s', Ty(), x)
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
+    cup, s = Box("cup", Ty(), x @ x), Box("s", Ty(), x)
     diagram = cup >> f @ x >> x @ s @ x >> x @ g @ x
     assert diagram.dependencies() == ((), (0, ), (0, ), (2, ))
     assert "cup >> x @ s @ x >> f @ g @ x"\
@@ -1244,9 +1244,9 @@ def test_foliations_of_a_state_enclosed_by_a_box():
 
 
 def test_foliations_of_a_state_enclosed_after_an_effect():
-    x = Ty('x')
-    a, b = Box('a', Ty(), x @ x), Box('b', x, x @ x)
-    e, s, g = Box('e', x, Ty()), Box('s', Ty(), x), Box('g', x, x)
+    x = Ty("x")
+    a, b = Box("a", Ty(), x @ x), Box("b", x, x @ x)
+    e, s, g = Box("e", x, Ty()), Box("s", Ty(), x), Box("g", x, x)
     diagram = a >> b @ x >> x @ e @ x >> x @ s @ x >> x @ g @ x
     assert diagram.dependencies()[3] == (0, )
     assert "a >> x @ s @ x >> b @ g @ x >> x @ e @ x @ x"\
@@ -1254,8 +1254,8 @@ def test_foliations_of_a_state_enclosed_after_an_effect():
 
 
 def test_foliations_of_a_deep_diagram():
-    x = Ty('x')
-    f, diagram = Box('f', x, x), Diagram.id(x)
+    x = Ty("x")
+    f, diagram = Box("f", x, x), Diagram.id(x)
     for _ in range(1000):
         diagram = diagram >> f
     assert diagram.foliations(limit=1) == [diagram]
@@ -1264,28 +1264,28 @@ def test_foliations_of_a_deep_diagram():
 
 
 def test_foliations_below_an_effect_between_inputs():
-    x = Ty('x')
-    e, h = Box('e', x, Ty()), Box('h', x @ x, x)
+    x = Ty("x")
+    e, h = Box("e", x, Ty()), Box("h", x @ x, x)
     diagram = x @ e @ x >> h
     assert diagram.dependencies() == ((), (0, ))
     assert diagram.foliations() == [diagram]
-    s = Box('s', Ty(), x)
+    s = Box("s", Ty(), x)
     assert "x @ s @ x >> h @ e"\
         in [str(d) for d in (x @ e >> x @ s >> h).foliations()]
-    f, g, k = Box('f', x, x), Box('g', x, x), Box('k', x, x)
+    f, g, k = Box("f", x, x), Box("g", x, x), Box("k", x, x)
     assert [str(d) for d in ((f >> g) @ k).foliations()]\
         == ["f @ k >> g @ x", "f @ x >> g @ k"]
 
 
 def test_foliations_limit():
-    f = Box('f', Ty('x'), Ty('x'))
+    f = Box("f", Ty("x"), Ty("x"))
     assert (f @ f).foliations(limit=0) == []
     assert len((f @ f).foliations(limit=1)) == 1
 
 
 def test_foliations_merge_by_the_level():
     from discopy import symmetric
-    p = symmetric.Permutation(symmetric.Ty('x') ** 3, [1, 2, 0])
+    p = symmetric.Permutation(symmetric.Ty("x") ** 3, [1, 2, 0])
     assert (p >> p).foliations() == [(p >> p).foliation()]
 
 def test_box_factory():
@@ -1311,12 +1311,12 @@ def test_box_factory():
 
 def test_decode_without_boxes_and_offsets():
     with raises(ValueError):
-        Diagram.decode(Ty('x'))
+        Diagram.decode(Ty("x"))
 
 
 def test_encode_layers():
-    x, y = Ty('x'), Ty('y')
-    f, g = Box('f', x, y), Box('g', x, y)
+    x, y = Ty("x"), Ty("y")
+    f, g = Box("f", x, y), Box("g", x, y)
     left = f @ x >> y @ g
     right = x @ g >> f @ y
     middle = Diagram((Layer(f, g), ), x @ x, y @ y)
@@ -1326,7 +1326,7 @@ def test_encode_layers():
     for diagram in (left, right, middle):
         assert Diagram.decode(*diagram.encode()) == diagram
     assert middle.to_staircases() == left
-    h = Box('h', y @ y, x)
+    h = Box("h", y @ y, x)
     for diagram in (f @ g >> h, x @ f @ g @ x >> x @ h @ x, h.dagger()):
         for foliated in (diagram, diagram.foliation()):
             assert Diagram.decode(*foliated.encode()) == foliated
@@ -1348,16 +1348,16 @@ def test_List_repr():
         assert eval(repr(x)) == x and eval(str(x)) == x
 
 def test_tensor_of_sum_with_diagram():
-    x = Ty('x')
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
     assert f.tensor(g + g, f) == (f @ g @ f) + (f @ g @ f)
     assert (f + f).tensor(g, f) == (f @ g @ f) + (f @ g @ f)
 
 
 def test_Functor_and_Equation_tree():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
-    red, blue = Colour('red'), Colour('blue')
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
+    red, blue = Colour("red"), Colour("blue")
     F = Functor({x: y, y: x @ x}, {f: f[::-1] @ x}, colour_map={red: blue})
     assert loads(dumps(F)) == F and loads(dumps(F))(red) == blue
     assert loads(dumps(Functor({x: y}, {}))) == Functor({x: y}, {})
@@ -1368,20 +1368,20 @@ def test_Functor_and_Equation_tree():
     assert type(loaded) is Equation and loaded.terms == equation.terms
     assert loaded.space == 3 and loads(dumps(Equation(f))).space == 1
     with raises(TypeError, match=r"Expected int \| float"):
-        Equation.from_tree(equation.to_tree() | {'space': 'x'})
+        Equation.from_tree(equation.to_tree() | {"space": "x"})
     with raises(TypeError, match=r"Expected int \| float"):
         dumps(Equation(f, f, space="x"))
 
 
 def test_Equation_modulo_keeps_space():
-    f = Box('f', Ty('x'), Ty('x'))
+    f = Box("f", Ty("x"), Ty("x"))
     equation = Equation(f, f, symbol="->", space=3).modulo(len)
     assert equation.space == 3 and equation.symbols == ("->", )
     assert loads(dumps(equation.modulo(None))).space == 3
 
 
 def test_Equation_eq_and_repr_keep_space():
-    f = Box('f', Ty('x'), Ty('x'))
+    f = Box("f", Ty("x"), Ty("x"))
     equation = Equation(f, f, symbol="->", space=2, name="e")
     assert repr(equation).endswith(", symbols=('->',), name='e', space=2)")
     assert eval(repr(equation), Diagram.environment()) == equation
@@ -1403,17 +1403,17 @@ def test_Equation_repr_without_terms():
 
 
 x, y, z = map(Ty, "xyz")
-f, g, h = Box('f', x, y), Box('g', x, z), Box('h', y @ z, x)
+f, g, h = Box("f", x, y), Box("g", x, z), Box("h", y @ z, x)
 a, b, c, d = (Variable(name, x) for name in "abcd")
 
 
 def test_one_output():
-    effect, state = Box('e', x, Ty()), Box('s', Ty(), x)
+    effect, state = Box("e", x, Ty()), Box("s", Ty(), x)
     for diagram in (f @ g, effect, Diagram.id(Ty()), Diagram.id(x @ y)):
         with raises(ValueError):
             diagram.to_term()
     with raises(ValueError):
-        Variable('a', Ty())
+        Variable("a", Ty())
     assert Diagram.id(x).to_term() == x(lambda x0: x0)
     assert f.to_term() == x(lambda x0: Constant(f)(x0))
     assert state.to_term() == Constant(state)
@@ -1421,7 +1421,7 @@ def test_one_output():
 
 def test_pack():
     X, Y, Z = map(closed.markov.Ty, "XYZ")
-    left, right = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
+    left, right = closed.markov.Box("f", X, Y), closed.markov.Box("g", X, Z)
     with raises(ValueError):
         TermBase.from_diagram(left @ right)
     diagram = left @ right >> closed.markov.Pack(Y * Z)
@@ -1433,8 +1433,8 @@ def test_pack():
 
 
 def test_eval():
-    k, e = Constant(Box('k', x @ y @ x, z)), Constant(Box('e', y, Ty()))
-    v = Variable('v', y)
+    k, e = Constant(Box("k", x @ y @ x, z)), Constant(Box("e", y, Ty()))
+    v = Variable("v", y)
     assert Kappa((b, ), k(a, Constant(f)(b), c)).eval()\
         == x @ f @ x >> k.box
     term = let(e(v), lambda: k(a, Constant(f)(b), c), offset=2)
@@ -1444,8 +1444,8 @@ def test_eval():
 
 
 def test_eval_partial_application():
-    k = Constant(Box('k', x @ y @ z @ x, x))
-    v, w = Variable('v', y), Variable('w', z)
+    k = Constant(Box("k", x @ y @ z @ x, x))
+    v, w = Variable("v", y), Variable("w", z)
     kappa = Kappa((v, w), k(a, v, w, c))
     assert kappa.stack == y @ z and kappa.eval() == k.box
     with raises(ValueError, match="outermost or bound by a let"):
@@ -1459,7 +1459,7 @@ def test_functor():
         {x: x @ x, y: y, z: Ty()},
         lambda box: Box(
             box.name.upper(), doubling(box.dom), doubling(box.cod)))
-    k, e = Box('k', x @ y, y), Box('e', x, Ty())
+    k, e = Box("k", x @ y, y), Box("e", x, Ty())
     diagram = x @ f @ x >> x @ y @ e >> k
     term = diagram.to_term()
     assert InterchangeEquation(term.eval(doubling), doubling(diagram))
@@ -1467,8 +1467,8 @@ def test_functor():
 
 
 def test_symmetric():
-    X = symmetric.Ty('x')
-    merge = symmetric.Box('m', X @ X, X)
+    X = symmetric.Ty("x")
+    merge = symmetric.Box("m", X @ X, X)
     diagram = symmetric.Diagram.swap(X, X) >> merge
     term = diagram.to_term()
     assert term.eval() == diagram
@@ -1476,7 +1476,7 @@ def test_symmetric():
 
 
 def test_normal_form_interchange():
-    state, k = Box('s', Ty(), x), Box('k', x @ x, y)
+    state, k = Box("s", Ty(), x), Box("k", x @ x, y)
     diagram = f @ g @ state >> h @ x >> k
     normal_form = diagram.to_term().normal_form()
     assert str(normal_form)\
@@ -1489,7 +1489,7 @@ def test_normal_form_interchange():
 
 
 def test_normal_form_keeps_several_outputs():
-    copy, k = Box('copy', x, x @ x), Box('k', x @ x @ x @ x, x)
+    copy, k = Box("copy", x, x @ x), Box("k", x @ x @ x @ x, x)
     first = copy @ x >> x @ x @ copy >> k
     second = x @ copy >> copy @ x @ x >> k
     assert first.to_hypergraph() == second.to_hypergraph()
@@ -1501,8 +1501,8 @@ def test_normal_form_keeps_several_outputs():
 
 def test_substitute_shifts_offset():
     k, e, m = (Constant(Box(name, dom, cod)) for name, dom, cod in [
-        ('k', x @ x, x), ('e', y, Ty()), ('m', x @ x, x)])
-    v, s = Variable('v', y), Constant(Box('s', Ty(), x))
+        ("k", x @ x, x), ("e", y, Ty()), ("m", x @ x, x)])
+    v, s = Variable("v", y), Constant(Box("s", Ty(), x))
     body = lambda bound: let(e(v), lambda: m(bound, d), offset=1)
     longer = let(k(a, c), body).normal_form()
     assert longer == let(e(v), lambda: m(k(a, c), d), offset=2)
@@ -1513,8 +1513,8 @@ def test_substitute_shifts_offset():
 
 
 def test_substitute_keeps_the_side_of_a_scalar():
-    k, m = Constant(Box('k', x @ x, x)), Constant(Box('m', x @ x, x))
-    s = Constant(Box('s', Ty(), Ty()))
+    k, m = Constant(Box("k", x @ x, x)), Constant(Box("m", x @ x, x))
+    s = Constant(Box("s", Ty(), Ty()))
     term = let(k(a, c), lambda bound: let(s, lambda: m(bound, d), offset=1))
     normal_form = term.normal_form()
     assert normal_form == let(s, lambda: m(k(a, c), d), offset=2)
@@ -1526,10 +1526,10 @@ def test_substitute_keeps_the_side_of_a_scalar():
 
 
 def test_interchange_equation():
-    s, e = Box('s', Ty(), Ty()), Box('e', x @ x, Ty())
-    cap, k = Box('cap', Ty(), x), Box('k', x @ x, y)
+    s, e = Box("s", Ty(), Ty()), Box("e", x @ x, Ty())
+    cap, k = Box("cap", Ty(), x), Box("k", x @ x, y)
     assert InterchangeEquation(f @ g, f @ x >> y @ g, x @ g >> f @ z)
-    assert not InterchangeEquation(f >> Box('u', y, y), f)
+    assert not InterchangeEquation(f >> Box("u", y, y), f)
     assert not InterchangeEquation(s @ x, x @ s)
     assert not InterchangeEquation(x @ s @ x >> k, s @ x @ x >> k)
     assert InterchangeEquation(s @ x @ x >> k, k >> s @ y)
@@ -1552,7 +1552,7 @@ def test_interchange_equation():
 
 
 def test_substitute_avoids_capture():
-    m, n = Constant(Box('m', x @ x, x)), Constant(Box('n', x, x))
+    m, n = Constant(Box("m", x @ x, x)), Constant(Box("n", x, x))
     term = x(lambda b: m(a, b))
     substituted = term.substitute({a: n(b)})
     assert substituted.freevars == [b]
@@ -1563,7 +1563,7 @@ def test_substitute_avoids_capture():
 
 
 def test_alpha():
-    m = Constant(Box('m', x @ x, x))
+    m = Constant(Box("m", x @ x, x))
     first = (x @ x)(lambda a, b: m(a, b))
     second = (x @ x)(lambda b, a: m(b, a))
     assert first != second and first.alpha_eq(second)
@@ -1575,19 +1575,19 @@ def test_alpha():
 
 
 def test_application_errors():
-    m = Constant(Box('m', x @ y, x))
+    m = Constant(Box("m", x @ y, x))
     with raises(ValueError):
-        m(Variable('v', y))
+        m(Variable("v", y))
     with raises(ValueError):
         m(m)
     with raises(ValueError):
-        m(a, Variable('v', y))(b)
+        m(a, Variable("v", y))(b)
     with raises(ValueError):
-        Constant(Box('n', x @ x, x))(a, a)
+        Constant(Box("n", x @ x, x))(a, a)
 
 
 def test_kappa_errors():
-    m = Constant(Box('m', x @ x @ x, x))
+    m = Constant(Box("m", x @ x @ x, x))
     for variables, body, offset in [
             ((a, c), m(a, b, c), None), ((b, a), m(a, b), None),
             ((a, ), m(a, b, c), 1), ((d, ), m(a, b, c), None),
@@ -1634,31 +1634,31 @@ def test_laws():
 
 def test_types_of_two_levels():
     from discopy import braided, comarkov, feedback, frobenius, markov
-    x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
-    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
-    assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
+    x, y, u = Ty("x"), braided.Ty("y"), symmetric.Ty("u")
+    assert x @ y == braided.Ty("x", "y") == braided.Ty.cast(x) @ y
+    assert y @ x == braided.Ty("y", "x") and x @ x == Ty("x", "x")
     assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
-    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
-    f = braided.Box('f', x, y @ x)
-    assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
-    assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
-    assert braided.Box('f', u, u).dom is u
-    assert markov.Copy(u).dom == markov.Ty('u') != u
+    assert braided.Ty.cast(u) is u and braided.Ty.cast("x") == braided.Ty("x")
+    f = braided.Box("f", x, y @ x)
+    assert (f.dom, f.cod) == (braided.Ty("x"), braided.Ty("y", "x"))
+    assert x @ f == braided.Ty("x") @ f and braided.Id(x).dom == f.dom
+    assert braided.Box("f", u, u).dom is u
+    assert markov.Copy(u).dom == markov.Ty("u") != u
     assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
     assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
     assert type(Nat(1) @ Nat(2)) is Nat
     with raises(TypeError, match="one level above the others"):
         markov.Nat(1) @ comarkov.Nat(1)
-    assert markov.Ty('x') @ u == markov.Ty('x', 'u') == u[:0] @ markov.Ty(
-        'x') @ u
+    assert markov.Ty("x") @ u == markov.Ty("x", "u") == u[:0] @ markov.Ty(
+        "x") @ u
     with raises(TypeError, match="one level above the others, got markov.Ty"):
-        markov.Ty('x') @ comarkov.Ty('y')
-    incomparable = comarkov.Ty('x')
+        markov.Ty("x") @ comarkov.Ty("y")
+    incomparable = comarkov.Ty("x")
     for refuse in (lambda: markov.Ty.cast(incomparable),
-                   lambda: markov.Box('f', incomparable, u),
+                   lambda: markov.Box("f", incomparable, u),
                    lambda: markov.Diagram.id(incomparable),
-                   lambda: incomparable @ markov.Box('f', u, u),
-                   lambda: comarkov.Merge(markov.Ty('x'))):
+                   lambda: incomparable @ markov.Box("f", u, u),
+                   lambda: comarkov.Merge(markov.Ty("x"))):
         with raises(TypeError, match="got (co)?markov.Ty"):
             refuse()
     for nat in (markov.Nat, comarkov.Nat):
@@ -1666,33 +1666,33 @@ def test_types_of_two_levels():
         assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
             1) @ frobenius.Nat(2)
         assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
-    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
-    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
-    delayed = feedback.Ty('x')
+    assert x @ u == symmetric.Ty("x", "u") and u @ x == symmetric.Ty("u", "x")
+    assert symmetric.Box("f", x, x).dom == symmetric.Ty("x")
+    delayed = feedback.Ty("x")
     assert type(delayed.inside[0]) is not type(x.inside[0])
-    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
-        'x', 'x')
+    assert feedback.balanced.Ty("x") @ delayed == feedback.balanced.Ty(
+        "x", "x")
     for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
                   lambda: x @ delayed, lambda: u @ delayed,
-                  lambda: feedback.symmetric.Ty('x') @ u,
-                  lambda: feedback.Box('f', x, x)):
+                  lambda: feedback.symmetric.Ty("x") @ u,
+                  lambda: feedback.Box("f", x, x)):
         with raises(TypeError):
             mixed()
 
 
 def test_Layer_level():
     from discopy import braided
-    x, y = Ty('x'), braided.Ty('y')
-    f = braided.Box('f', y, y)
+    x, y = Ty("x"), braided.Ty("y")
+    f = braided.Box("f", y, y)
     assert Layer.level(braided.Ty, braided.Box) is None
     assert Layer.level(braided.Ty) is Layer.level(Ty) is None
     assert Layer.level(braided.Nat, braided.Box) is None
     for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
         assert Layer.level(*kinds) is braided.Ty
     layer = Layer(x, f, x)
-    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
+    assert layer == Layer(braided.Ty("x"), f, braided.Ty("x"))
     assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
-    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
+    assert Layer.normalise((x, f)) == (braided.Ty("x"), f)
 
 
 def test_Functor_reads_a_higher_level_type_as_itself():
@@ -1700,17 +1700,17 @@ def test_Functor_reads_a_higher_level_type_as_itself():
     as itself, so that its images compose and a dict keyed on the type finds
     it (next#703). """
     from discopy import rigid, symmetric
-    for x in (rigid.Ty('x'), symmetric.Ty('x')):
-        f, F = Box('f', x, x), Functor.id(Diagram)
+    for x in (rigid.Ty("x"), symmetric.Ty("x")):
+        f, F = Box("f", x, x), Functor.id(Diagram)
         assert F(x) == x and F(f).dom == F(f.dom) and F(f >> f) == f >> f
-        assert Functor({x: Ty('y')}, {})(x @ x) == Ty('y', 'y')
-    G = rigid.Functor({rigid.Ty('y'): rigid.Ty('z')}, {})
-    F = Functor(lambda _: G(rigid.Wire('y')), {})  # G reads its own level
-    assert F(Ty('x')) == rigid.Ty('z')
+        assert Functor({x: Ty("y")}, {})(x @ x) == Ty("y", "y")
+    G = rigid.Functor({rigid.Ty("y"): rigid.Ty("z")}, {})
+    F = Functor(lambda _: G(rigid.Wire("y")), {})  # G reads its own level
+    assert F(Ty("x")) == rigid.Ty("z")
 
 
 def test_box_with_args_keeps_its_drawing_name():
-    f = Box('f', Ty('x'), Ty('x'))
+    f = Box("f", Ty("x"), Ty("x"))
     bubble = f.bubble(drawing_name="g")
     assert bubble[::-1].drawing_name == "g"
     assert bubble[::-1][::-1].drawing_name == "g"

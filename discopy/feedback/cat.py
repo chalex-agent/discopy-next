@@ -23,8 +23,8 @@ Summary
 
 Example
 -------
->>> x, y, z = Ob('x'), Ob('y'), Ob('z')
->>> f, g = Box('f', x, y), Box('g', y, z)
+>>> x, y, z = Ob("x"), Ob("y"), Ob("z")
+>>> f, g = Box("f", x, y), Box("g", y, z)
 >>> assert (f >> g).delay() == f.delay() >> g.delay()
 >>> assert Arrow.id(x).delay() == Arrow.id(x.delay())
 >>> assert f.delay(2) == f.delay().delay() != f
@@ -68,9 +68,9 @@ class Ob(cat.Ob):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ob('x')
-    >>> assert x.delay(2) == Ob('x', time_step=2) != x
-    >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == 'x.d'
+    >>> x = Ob("x")
+    >>> assert x.delay(2) == Ob("x", time_step=2) != x
+    >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == "x.d"
     >>> assert x.delay(2).reset() == x
     """
     serialised_attrs = ("name", "time_step")
@@ -112,12 +112,12 @@ class Ob(cat.Ob):
     def to_tree(self) -> dict:
         tree = super().to_tree()
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ob:
-        return cls(tree['name'], tree.get('time_step', 0))
+        return cls(tree["name"], tree.get("time_step", 0))
 
 
 @factory
@@ -165,17 +165,17 @@ class Box(cat.Box, Arrow):
     Example
     -------
     >>> from discopy import feedback
-    >>> f = Box('f', Ob('x'), Ob('y')).delay()
-    >>> assert f.time_step == 1 and f.dom == Ob('x').delay()
-    >>> assert eval(repr(f)) == f and f.reset() == Box('f', Ob('x'), Ob('y'))
+    >>> f = Box("f", Ob("x"), Ob("y")).delay()
+    >>> assert f.time_step == 1 and f.dom == Ob("x").delay()
+    >>> assert eval(repr(f)) == f and f.reset() == Box("f", Ob("x"), Ob("y"))
     >>> assert f.dagger().dagger() == f and f.dagger().time_step == 1
 
     A boundary below the box's ``time_step`` is read as the boundary of the
     box at time step zero, so it is delayed, as in :meth:`from_args`:
 
-    >>> g = Box('f', Ob('x'), Ob('y'), time_step=1)
-    >>> assert g == f and g.reset() == Box('f', Ob('x'), Ob('y'))
-    >>> assert Box('f', 'x', 'y', time_step=1) == f
+    >>> g = Box("f", Ob("x"), Ob("y"), time_step=1)
+    >>> assert g == f and g.reset() == Box("f", Ob("x"), Ob("y"))
+    >>> assert Box("f", "x", "y", time_step=1) == f
     """
     serialised_attrs = cat.Box.serialised_attrs + ("time_step", )
 
@@ -202,9 +202,9 @@ class Box(cat.Box, Arrow):
 
         Example
         -------
-        >>> g = Box('g', Ob('x'), Ob('y'))
+        >>> g = Box("g", Ob("x"), Ob("y"))
         >>> assert g.bubble(time_step=1) == g.bubble().delay()
-        >>> assert g.bubble(time_step=1).dom == Ob('x').delay()
+        >>> assert g.bubble(time_step=1).dom == Ob("x").delay()
         """
         boundary = [
             given if given is not None
@@ -245,13 +245,13 @@ class Box(cat.Box, Arrow):
     def to_tree(self) -> dict:
         tree = super().to_tree()
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
         return super().from_tree(tree).rebuild(
-            time_step=tree.get('time_step', 0))
+            time_step=tree.get("time_step", 0))
 
 
 class Wait(Box):
@@ -265,7 +265,7 @@ class Wait(Box):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert Wait(x).delay() == Wait(x.d) and eval(repr(Wait(x))) == Wait(x)
     """
     serialised_attrs = ("arg", "is_dagger")
@@ -293,14 +293,14 @@ class Wait(Box):
         return self.name + (".dagger()" if self.is_dagger else "")
 
     def to_tree(self) -> dict:
-        tree = {'factory': factory_name(type(self)), 'arg': self.arg.to_tree()}
+        tree = {"factory": factory_name(type(self)), "arg": self.arg.to_tree()}
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Wait:
-        return cls(from_tree(tree['arg']), tree.get('is_dagger', False))
+        return cls(from_tree(tree["arg"]), tree.get("is_dagger", False))
 
 
 class Functor(cat.Functor):
@@ -316,8 +316,8 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, y)
     >>> F = Functor({x: y, y: x}, {f: f[::-1]})
     >>> assert F(f.delay(2)) == F(f).delay(2) == f[::-1].delay(2)
 

@@ -34,10 +34,10 @@ Random walk
 -----------
 A random walk is a feedback loop: start at ``0`` and then add a random step.
 
->>> x = Ty('x')
->>> zero = Box('0', Ty(), x.head)
->>> rand = Box('rand', Ty(), x)
->>> plus = Box('+', x @ x, x)
+>>> x = Ty("x")
+>>> zero = Box("0", Ty(), x.head)
+>>> rand = Box("rand", Ty(), x)
+>>> plus = Box("+", x @ x, x)
 >>> walk = (rand.delay() @ x.delay() >> zero @ plus.delay()
 ...         >> FollowedBy(x) >> Copy(x)).feedback()
 >>> walk.draw(doctest="docs/_static/dataflow/feedback-random-walk.svg")
@@ -53,10 +53,10 @@ the category of streams of python types and functions.
 >>> from discopy import python, stream
 >>> from discopy.markov import Equation
 
->>> X = Ty('X')
+>>> X = Ty("X")
 >>> fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
->>> zero, one = Box('zero', Ty(), X.head), Box('one', Ty(), X.head)
->>> copy, plus = Copy(X), Box('plus', X @ X, X)
+>>> zero, one = Box("zero", Ty(), X.head), Box("one", Ty(), X.head)
+>>> copy, plus = Copy(X), Box("plus", X @ X, X)
 
 >>> @Diagram.feedback
 ... @Diagram.from_callable(X.d, X @ X)
@@ -88,7 +88,7 @@ The same in the category of streams of python types and probabilistic
 functions gives the random walk:
 
 >>> from random import choice, seed; seed(420)
->>> rand = Box('rand', Ty(), X)
+>>> rand = Box("rand", Ty(), X)
 >>> F.ar_map[rand] = lambda: choice([-1, +1])
 
 >>> @Diagram.feedback
@@ -133,8 +133,8 @@ class Ty(markov.Ty, symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -199,7 +199,7 @@ class Cofunction(markov.Cofunction, Box):
     """
     A cofunction in a Markov dataflow diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
     """
 

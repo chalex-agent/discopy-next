@@ -313,7 +313,7 @@ class Spider(diagram.Spider, ZXBox):
     @classmethod
     def from_tree(cls, tree: dict) -> "Spider":
         return cls(
-            tree['n_legs_in'], tree['n_legs_out'], tree.get('phase'))
+            tree["n_legs_in"], tree["n_legs_out"], tree.get("phase"))
 
     def subs(self, *args):
         phase = cat.rsubs(self.phase, *args)
@@ -537,14 +537,14 @@ class And(ZXBox):
     __str__ = diagram.unqualified_repr
 
     def to_tree(self) -> dict:
-        tree = {'factory': factory_name(type(self)), 'n': self.n}
+        tree = {"factory": factory_name(type(self)), "n": self.n}
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['n'], is_dagger=tree.get('is_dagger', False))
+        return cls(tree["n"], is_dagger=tree.get("is_dagger", False))
 
     def conjugate(self):
         return And(n=self.n, is_dagger=self.is_dagger)

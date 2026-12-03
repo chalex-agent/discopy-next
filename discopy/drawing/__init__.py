@@ -137,11 +137,11 @@ def to_typst(diagram, **params):
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> f = Box('f', Ty('x'), Ty('y'))
+    >>> f = Box("f", Ty("x"), Ty("y"))
     >>> doc = to_typst(f)
     >>> source = doc.render()
     >>> assert 'import "@preview/cetz' in source
-    >>> assert 'bezier' in source or 'line' in source
+    >>> assert "bezier" in source or "line" in source
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
@@ -189,9 +189,9 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    if 'figsize' not in params:
+    if "figsize" not in params:
         attrs = ("width", "height")
-        params['figsize'] = tuple(
+        params["figsize"] = tuple(
             max(getattr(step, attr) for step in steps)
             for attr in (attrs[::-1] if params["left_to_right"] else attrs))
     if tween > 1:
@@ -203,7 +203,7 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params.setdefault("ylim", (0, height))
     with TemporaryDirectory() as directory:
         for i, _diagram in enumerate(steps):
-            tmp_path = os.path.join(directory, f'{i}.png')
+            tmp_path = os.path.join(directory, f"{i}.png")
             _diagram.draw(path=tmp_path, **dict(params, show=False))
             frames.append(Image.open(tmp_path))
         if loop and diagrams and diagrams[-1] == diagram:
@@ -213,17 +213,17 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
 
         def save(actual_path):
             frames[0].save(
-                actual_path, format='GIF', append_images=frames[1:],
+                actual_path, format="GIF", append_images=frames[1:],
                 save_all=True, duration=timestep,
-                **{'loop': 0} if loop else {})
+                **{"loop": 0} if loop else {})
 
-        path = path or os.path.join(directory, 'tmp.gif')
+        path = path or os.path.join(directory, "tmp.gif")
         if compare:
             backend.save_and_compare(
-                path, save, tol=params.get("tol", backend.DEFAULT['plt_tol']))
+                path, save, tol=params.get("tol", backend.DEFAULT["plt_tol"]))
         else:
             save(path)
-        with open(path, 'rb') as file:
+        with open(path, "rb") as file:
             source = b64encode(file.read()).decode()
     image = ('<img alt="animated diagram" '
              f'src="data:image/gif;base64,{source}">')
@@ -242,8 +242,8 @@ def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> steps = [d.to_drawing() for d in (f @ x >> x @ g, x @ g >> f @ x)]
     >>> assert len(tweened(steps, 4)) == 1 + 4
     >>> assert len(tweened(steps + [f.to_drawing()], 1)) == 3
@@ -266,9 +266,9 @@ def spiral(n_cups):
     Implements the asymptotic worst-case for normal_form, see arXiv:1804.07832.
     """
     from discopy.monoidal import Ty, Box, Id
-    x = Ty('x')
-    unit, counit = Box('unit', Ty(), x), Box('counit', x, Ty())
-    cup, cap = Box('cup', x @ x, Ty()), Box('cap', Ty(), x @ x)
+    x = Ty("x")
+    unit, counit = Box("unit", Ty(), x), Box("counit", x, Ty())
+    cup, cap = Box("cup", x @ x, Ty()), Box("cap", Ty(), x @ x)
     for box in [unit, counit, cup, cap]:
         box.draw_as_spider, box.drawing_name = True, ""
         box.shape, box.color = "circle", "black"

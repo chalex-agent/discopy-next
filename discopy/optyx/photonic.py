@@ -101,7 +101,7 @@ Let's use the beam-splitter to experiment with the Hong-Ou-Mandel effect.
 Beam-splitter is just a box in the diagram, which we can draw:
 
 >>> BS = BBS(0)
->>> BS.draw(doctest='docs/_static/optyx/BS.png')
+>>> BS.draw(doctest="docs/_static/optyx/BS.png")
 
 .. image:: /_static/optyx/BS.png
     :align: center
@@ -130,7 +130,7 @@ photons on two output modes using postselection.
 >>> from discopy.optyx.photonic import Select
 >>> diagram_qpath = Create(1, 1) >> BS >> Select(1, 1)
 >>> diagram_qpath.draw(
-...     doctest='docs/_static/optyx/BS_hom_2.png', figsize=(3, 3))
+...     doctest="docs/_static/optyx/BS_hom_2.png", figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_hom_2.png
     :align: center
@@ -170,7 +170,7 @@ probability.
 ...     Select(1, 0)
 ... )
 >>> diagram_qpath.draw(
-...     doctest='docs/_static/optyx/BS_loss.png', figsize=(3, 3))
+...     doctest="docs/_static/optyx/BS_loss.png", figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_loss.png
     :align: center
@@ -214,7 +214,7 @@ The two internal states are random:
 ...     BS >> NumberResolvingMeasurement(2)
 ... )
 
->>> channel_HOM.draw(doctest='docs/_static/optyx/BS_hom_distinguishable.png',
+>>> channel_HOM.draw(doctest="docs/_static/optyx/BS_hom_distinguishable.png",
 ... figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_hom_distinguishable.png
@@ -301,11 +301,11 @@ class Select(Channel):
         return f"{factory_name(type(self))}({args})"
 
     def to_tree(self) -> dict:
-        return {**super().to_tree(), 'photons': list(self.photons)}
+        return {**super().to_tree(), "photons": list(self.photons)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(*tree['photons'])
+        return cls(*tree["photons"])
 
     def to_path(self, dtype=complex) -> path.Matrix:
         array = np.eye(len(self.photons))
@@ -333,7 +333,7 @@ class Scalar(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def subs(self, *args):
         data = rsubs(self.scalar, *args)
@@ -365,7 +365,7 @@ class Encode(EncodeChannel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 class Discard(DiscardChannel):
@@ -382,7 +382,7 @@ class Discard(DiscardChannel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 class PhotonThresholdMeasurement(Channel):
@@ -406,7 +406,7 @@ class PhotonThresholdMeasurement(Channel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 class NumberResolvingMeasurement(Measure):
@@ -423,7 +423,7 @@ class NumberResolvingMeasurement(Measure):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 class Create(Channel):
@@ -452,21 +452,21 @@ class Create(Channel):
         return f"{factory_name(type(self))}({args})"
 
     def to_tree(self) -> dict:
-        tree = {**super().to_tree(), 'photons': list(self.photons)}
+        tree = {**super().to_tree(), "photons": list(self.photons)}
         states = self.internal_states
         if isinstance(states, tuple):
-            tree['internal_states'] = [
+            tree["internal_states"] = [
                 np.asarray(state).tolist() for state in states]
         elif states is not None:  # the state of a single photon
-            tree['internal_states'] = np.asarray(states).tolist()
+            tree["internal_states"] = np.asarray(states).tolist()
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
+        states = tree.get("internal_states")
         if states and isinstance(states[0], list):
             states = tuple(states)
-        return cls(*tree['photons'], internal_states=states)
+        return cls(*tree["photons"], internal_states=states)
 
 
 class AbstractGate(Channel, ABC):
@@ -629,16 +629,16 @@ class Gate(AbstractGate):
             f"{len(self.dom)}, {len(self.cod)}, {self.name!r}{data})"
 
     def to_tree(self) -> dict:
-        return {**super().to_tree(), 'array': self.array.tolist()}
+        return {**super().to_tree(), "array": self.array.tolist()}
 
     @classmethod
     def from_tree(cls, tree: dict):
         return cls(
-            tree['array'],
-            len(from_tree(tree['dom'])),
-            len(from_tree(tree['cod'])),
-            tree['name'],
-            data=tree.get('data'),
+            tree["array"],
+            len(from_tree(tree["dom"])),
+            len(from_tree(tree["cod"])),
+            tree["name"],
+            data=tree.get("data"),
         )
 
     def lambdify(self, *symbols, **kwargs):
@@ -702,7 +702,7 @@ class Phase(AbstractGate):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def _compute_array(self):
         module = self.module
@@ -821,7 +821,7 @@ class BBS(AbstractGate):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'], tree.get('is_conj', False))
+        return cls(tree["data"], tree.get("is_conj", False))
 
     def _compute_array(self):
         module = self.module
@@ -904,7 +904,7 @@ class TBS(AbstractGate):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'], *(
+        return cls(tree["data"], *(
             tree.get(flag, False) for flag in ("is_gate_dagger", "is_conj")))
 
     @cached_property
@@ -1025,7 +1025,7 @@ class MZI(AbstractGate):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(*tree['data'], *(
+        return cls(*tree["data"], *(
             tree.get(flag, False) for flag in ("is_gate_dagger", "is_conj")))
 
     @cached_property
@@ -1100,8 +1100,8 @@ def ansatz(width, depth):
 
     Example
     -------
-    >>> ansatz(6, 4).draw(doctest='docs/_static/optyx/ansatz6_4.png')
-    >>> ansatz(5, 4).draw(doctest='docs/_static/optyx/ansatz5_4.png')
+    >>> ansatz(6, 4).draw(doctest="docs/_static/optyx/ansatz6_4.png")
+    >>> ansatz(5, 4).draw(doctest="docs/_static/optyx/ansatz5_4.png")
 
     .. image:: /_static/optyx/ansatz6_4.png
         :align: center
@@ -1170,14 +1170,14 @@ class DualRail(Channel):
     def to_tree(self) -> dict:
         tree = super().to_tree()
         if self.internal_states is not None:
-            tree['internal_states'] = [
+            tree["internal_states"] = [
                 np.asarray(state).tolist() for state in self.internal_states]
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
-        return cls(len(from_tree(tree['dom'])),
+        states = tree.get("internal_states")
+        return cls(len(from_tree(tree["dom"])),
                    None if states is None else tuple(states))
 
 
@@ -1199,7 +1199,7 @@ class PhaseShiftDR(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -1345,12 +1345,12 @@ class Swap(channel.Permutation):
         return len(self.left), len(self.right)
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'left': len(self.left), 'right': len(self.right)}
+        return {"factory": factory_name(type(self)),
+                "left": len(self.left), "right": len(self.right)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['left'], tree['right'])
+        return cls(tree["left"], tree["right"])
 
     def dagger(self):
         return type(self)(len(self.right), len(self.left))
@@ -1413,7 +1413,7 @@ class PhotonLoss(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(

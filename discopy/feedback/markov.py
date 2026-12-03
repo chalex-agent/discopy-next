@@ -33,8 +33,8 @@ Example
 -------
 A running sum feeds its output back, delayed, into its second input.
 
->>> x = Ty('x')
->>> plus = Box('+', x @ x.delay(), x)
+>>> x = Ty("x")
+>>> plus = Box("+", x @ x.delay(), x)
 >>> running_sum = (plus >> Copy(x)).feedback()
 >>> assert (running_sum.dom, running_sum.cod) == (x, x)
 
@@ -61,8 +61,8 @@ class Ty(markov.Ty, symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -108,7 +108,7 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         in, and the traces of copies, with none, i.e. what tracing a copy back
         into its own input encodes to as a hypergraph.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Diagram.spider_factory(0, 1, x) == Copy(x).trace(left=True)
         """
         if not n_legs_in and phase is None:
@@ -135,7 +135,7 @@ class Cofunction(markov.Cofunction, Box):
     """
     A cofunction in a Markov feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
     """
 
@@ -202,9 +202,9 @@ class TraceTerm(symmetric.TraceTerm, TermBase):
     The binding of a recursive variable in a Markov traced category, see
     :class:`~discopy.feedback.TraceTerm`.
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable("a", x), w))
     >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
     """
 

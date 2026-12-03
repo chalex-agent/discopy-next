@@ -279,7 +279,7 @@ class Matrix[dtype](
     def __class_getitem__(cls, values):
         dtype, = values if isinstance(values, tuple) else (values, )
         if getattr(dtype, "__module__", None) == "numpy":
-            with backend('numpy') as np:
+            with backend("numpy") as np:
                 dtype = next((python for python in (bool, int, float, complex)
                               if np.dtype(python).type is dtype), dtype)
         return super().__class_getitem__(dtype)
@@ -395,7 +395,7 @@ and 'Matrix[int]'
             return np.isclose(self.array, other.array, rtol, atol).all()
 
     def __repr__(self):
-        np_array = getattr(self.array, 'numpy', lambda: self.array)()
+        np_array = getattr(self.array, "numpy", lambda: self.array)()
         return type(self).__name__ + f"({array2string(np_array.reshape(-1))},"\
                                      f" dom={self.dom}, cod={self.cod})"
 
@@ -411,17 +411,17 @@ and 'Matrix[int]'
         -------
         >>> from discopy.utils import dumps, loads
         >>> m = Matrix[float]([1], 1, 1)
-        >>> m.to_tree()['factory']
+        >>> m.to_tree()["factory"]
         'matrix.Matrix[float]'
         >>> assert loads(dumps(m)) == m != Matrix([1], 1, 1)
         """
         with backend() as np:
             array = np.array(self.array).reshape(-1).tolist()
         return {
-            'factory': factory_name(type(self)),
-            'array': array,
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
+            "factory": factory_name(type(self)),
+            "array": array,
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Matrix:
@@ -443,8 +443,8 @@ and 'Matrix[int]'
         >>> assert from_tree(m.to_tree()) == m
         >>> assert Matrix.from_tree(m.to_tree()).dtype == float
         """
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        return cls(tree['array'], dom, cod)
+        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
+        return cls(tree["array"], dom, cod)
 
     def __iter__(self):
         for i in self.array:
@@ -464,7 +464,7 @@ and 'Matrix[int]'
 
     @classmethod
     def id(cls, dom=0) -> Matrix:
-        with backend('numpy') as np:
+        with backend("numpy") as np:
             array = np.identity(index(dom), dtype=int)
         return cls(array, dom, dom)
 
@@ -861,7 +861,7 @@ def asarray(entries, dtype=None):
     -------
     >>> import numpy
     >>> assert (asarray([[0, 1], [1, 0]]) == numpy.eye(2)[::-1]).all()
-    >>> with backend('pytorch'):  # doctest: +EXTRA
+    >>> with backend("pytorch"):  # doctest: +EXTRA
     ...     x = asarray([0.5])
     ...     assert asarray(x) is x
     """
@@ -892,22 +892,22 @@ def array2string(array, **params):
     spelled by :func:`spell_nonfinite` so that ``eval`` reads them back.
 
     >>> import numpy
-    >>> threshold = numpy.get_printoptions()['threshold']
+    >>> threshold = numpy.get_printoptions()["threshold"]
     >>> array2string(numpy.arange(3))
     '[0, 1, 2]'
     >>> array2string(numpy.array([1., numpy.nan]))
     "[1., float('nan')]"
-    >>> assert numpy.get_printoptions()['threshold'] == threshold
+    >>> assert numpy.get_printoptions()["threshold"] == threshold
     """
     import numpy
     array = numpy.asarray(array)
-    params = dict({'threshold': config.NUMPY_THRESHOLD,
-                   'formatter': {'object': repr_nonfinite}}, **params)
+    params = dict({"threshold": config.NUMPY_THRESHOLD,
+                   "formatter": {"object": repr_nonfinite}}, **params)
     string = numpy.array2string(
         array, **dict(
-            params, separator=', '))  # ty: ignore[invalid-argument-type]
-    string = string.replace('[ ', '[').replace('  ', ' ')
-    return spell_nonfinite(string) if array.dtype.kind in 'fc' else string
+            params, separator=", "))  # ty: ignore[invalid-argument-type]
+    string = string.replace("[ ", "[").replace("  ", " ")
+    return spell_nonfinite(string) if array.dtype.kind in "fc" else string
 
 
 NONFINITE = re.compile(r"\b(nan|inf)(j?)\b")
@@ -940,10 +940,10 @@ def repr_nonfinite(value) -> str:
     Any other value is its ``repr``, e.g. a symbol named ``inf`` stays one.
 
     >>> import sympy
-    >>> nan, inf = float('nan'), float('inf')
+    >>> nan, inf = float("nan"), float("inf")
     >>> repr_nonfinite([nan, [-inf, complex(1, nan)]])
     "[float('nan'), [float('-inf'), complex('(1+nanj)')]]"
-    >>> repr_nonfinite([sympy.Symbol('inf'), 1.0])
+    >>> repr_nonfinite([sympy.Symbol("inf"), 1.0])
     '[inf, 1.0]'
     >>> repr_nonfinite((nan, ))
     "(float('nan'),)"
@@ -1034,7 +1034,7 @@ class Contractor(Backend):
     Example
     -------
     >>> from discopy.tensor import Box, Dim
-    >>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+    >>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
     >>> diagram = vector >> vector[::-1]
     >>> assert diagram.eval(contractor=OptEinsum()) == diagram.eval()
     >>> OptEinsum(), Quimb(NumPy())
@@ -1161,10 +1161,10 @@ def is_complex(dtype) -> bool:
 
 
 BACKENDS = {
-    'numpy': NumPy,
-    'jax': JAX,
-    'pytorch': PyTorch,
-    'tensorflow': TensorFlow,
+    "numpy": NumPy,
+    "jax": JAX,
+    "pytorch": PyTorch,
+    "tensorflow": TensorFlow,
 }
 
 BackendName = Literal["numpy", "jax", "pytorch", "tensorflow"]
@@ -1204,10 +1204,10 @@ def set_backend(name: BackendName) -> None:
 
     Example
     -------
-    >>> set_backend('jax')
+    >>> set_backend("jax")
     >>> assert type(Matrix([0, 1, 1, 0], 2, 2).array).__module__\\
     ...     == 'jaxlib._jax'  # doctest: +EXTRA
-    >>> set_backend('numpy')
+    >>> set_backend("numpy")
     >>> assert type(Matrix([0, 1, 1, 0], 2, 2).array).__module__\\
     ...     == 'numpy'
     """
@@ -1220,9 +1220,9 @@ def get_backend() -> Backend:
 
     Example
     -------
-    >>> set_backend('jax')
+    >>> set_backend("jax")
     >>> assert isinstance(get_backend(), JAX)  # doctest: +EXTRA
-    >>> set_backend('numpy')
+    >>> set_backend("numpy")
     >>> assert isinstance(get_backend(), NumPy)
     """
     with backend() as result:

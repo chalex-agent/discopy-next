@@ -13,19 +13,19 @@ from discopy.symmetric import Box, Diagram, Ty
 from discopy.utils import AxiomError
 
 x, y, z, p, q = map(Ty, "xyzpq")
-f = Symmetric(x, y, Box('f', x @ p, y), p)
-g = Symmetric(y, z, Box('g', y @ q, z), q)
+f = Symmetric(x, y, Box("f", x @ p, y), p)
+g = Symmetric(y, z, Box("g", y @ q, z), q)
 
 
 def test_errors():
     with raises(AxiomError):
-        Symmetric(x, y, Box('f', x @ p, y), q)
+        Symmetric(x, y, Box("f", x @ p, y), q)
     with raises(AxiomError):
-        Symmetric(x, z, Box('f', x @ p, y), p)
+        Symmetric(x, z, Box("f", x @ p, y), p)
     with raises(AxiomError):
         g >> f
     with raises(AxiomError):
-        f.reparam(Box('r', q, q))
+        f.reparam(Box("r", q, q))
 
 
 def test_symmetric_axioms():
@@ -53,39 +53,39 @@ def test_permutation():
 def test_trace():
     x, y, z, p = map(feedback.symmetric.Ty, "xyzp")
     Box, Diagram = feedback.symmetric.Box, feedback.symmetric.Diagram
-    t = Traced(x @ y, z @ y, Box('t', x @ y @ p, z @ y), p)
+    t = Traced(x @ y, z @ y, Box("t", x @ y @ p, z @ y), p)
     assert t.trace(0) == t
     inside = x @ Diagram.swap(p, y) >> t.inside
     assert t.trace() == Traced(x, z, inside.trace(), p)
-    u = Traced(y @ x, y @ z, Box('u', y @ x @ p, y @ z), p)
+    u = Traced(y @ x, y @ z, Box("u", y @ x @ p, y @ z), p)
     assert u.trace(left=True) == Traced(x, z, u.inside.trace(left=True), p)
 
 
 def test_reparam():
-    r, s = Box('r', q, p), Box('s', p, q)
+    r, s = Box("r", q, p), Box("s", p, q)
     assert f.reparam(r).param == q
     assert f.reparam(r).reparam(s) == f.reparam(s >> r)
     assert (f @ g).reparam(r @ s).param == q @ p
 
 
 def test_markov():
-    X = markov.Ty('x')
+    X = markov.Ty("x")
     assert Markov.copy(X, 3) == Markov.lift(markov.Diagram.copy(X, 3))
     assert Markov.copy(X).param == markov.Ty()
 
 
 def test_comarkov():
-    X = comarkov.Ty('x')
+    X = comarkov.Ty("x")
     assert Comarkov.merge(X, 3) == Comarkov.lift(comarkov.Diagram.merge(X, 3))
     assert Comarkov.noise(X) == Comarkov.lift(comarkov.Noise(X))
     assert Comarkov.merge(X).param == comarkov.Ty()
-    X = frobenius.Ty('x')
+    X = frobenius.Ty("x")
     assert Hypergraph.merge(X) == Hypergraph.lift(frobenius.Spider(2, 1, X))
 
 
 def test_closed():
     a, b, c, P = map(closed.markov.Ty, "abcP")
-    k = Closed(a @ b, c, closed.markov.Box('k', a @ b @ P, c), P)
+    k = Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P)
     assert Closed.ev(c, b).param == closed.markov.Ty()
     left, right = k.curry(left=True), k.curry(left=False)
     assert k.curry() == left
@@ -95,12 +95,12 @@ def test_closed():
     assert left.inside\
         == (a @ closed.markov.Diagram.swap(P, b) >> k.inside).curry(left=True)
     with raises(ValueError):
-        Closed(a @ b, c, closed.markov.Box('k', a @ b, c @ P), copar=P).curry()
+        Closed(a @ b, c, closed.markov.Box("k", a @ b, c @ P), copar=P).curry()
 
 
 def test_closed_curry_stays_in_the_domain():
     a, b, c, P = map(closed.markov.Ty, "abcP")
-    k = Closed(a @ b, c, closed.markov.Box('k', a @ b @ P, c), P)
+    k = Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P)
     for n, left in [(3, True), (3, False), (-1, True), (-1, False)]:
         with raises(ValueError, match="off a @ b"):
             k.curry(n, left=left)
@@ -109,7 +109,7 @@ def test_closed_curry_stays_in_the_domain():
 def test_feedback():
     x, y, z, P = map(feedback.markov.Ty, "xyzP")
     f = Feedback(x @ y.delay(), z @ y,
-                 feedback.markov.Box('f', x @ y.delay() @ P, z @ y), P)
+                 feedback.markov.Box("f", x @ y.delay() @ P, z @ y), P)
     fb = f.feedback()
     assert (fb.dom, fb.cod, fb.param) == (x, z, P)
     assert fb == f.feedback(1) == f.feedback(mem=y) == f.feedback(cod=z)
@@ -123,16 +123,16 @@ def test_compact():
     assert Compact.cups(x, x.r) == Compact.lift(compact.Diagram.cups(x, x.r))
     assert Compact.caps(x, x.l).param == compact.Ty()
     k = Compact(x @ y, x,
-                compact.Box('k', x @ y @ compact.Ty('P'), x),
-                compact.Ty('P'))
+                compact.Box("k", x @ y @ compact.Ty("P"), x),
+                compact.Ty("P"))
     assert k.curry(left=True).cod == x << y
-    P = compact.Ty('P')
-    h = Compact(x @ y, x, compact.Box('h', x @ y, x @ P), copar=P)
+    P = compact.Ty("P")
+    h = Compact(x @ y, x, compact.Box("h", x @ y, x @ P), copar=P)
     assert (h.curry().cod, h.curry().copar) == (x << y, P)
 
 
 def test_hypergraph():
-    X = frobenius.Ty('x')
+    X = frobenius.Ty("x")
     assert Hypergraph.spiders(1, 2, X)\
         == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
 
@@ -148,34 +148,34 @@ def test_python():
 
 
 def test_copar():
-    m, n = Ty('m'), Ty('n')
-    t = Symmetric(x, y, Box('t', x @ p, y @ m), p, m)
+    m, n = Ty("m"), Ty("n")
+    t = Symmetric(x, y, Box("t", x @ p, y @ m), p, m)
     with raises(AxiomError):
-        Symmetric(x, y, Box('t', x @ p, y @ m), p, n)
+        Symmetric(x, y, Box("t", x @ p, y @ m), p, n)
     with raises(AxiomError):
-        Symmetric(x, y, Box('t', x @ p, y @ m), p)
+        Symmetric(x, y, Box("t", x @ p, y @ m), p)
     with raises(AxiomError):
-        t.recopar(Box('c', n, n))
+        t.recopar(Box("c", n, n))
     assert t >> Symmetric.id(y) == t == Symmetric.id(x) >> t
-    assert t.reparam(Box('r', q, p)).copar == m
-    assert t.recopar(Box('c', m, n)).param == p
+    assert t.reparam(Box("r", q, p)).copar == m
+    assert t.recopar(Box("c", m, n)).param == p
     assert (t @ t).param == p @ p and (t @ t).copar == m @ m
 
 
 def test_copar_trace():
     x, y, z, p, m = map(feedback.symmetric.Ty, "xyzpm")
     Box = feedback.symmetric.Box
-    t = Traced(x @ y, z @ y, Box('t', x @ y @ p, z @ y @ m), p, m)
+    t = Traced(x @ y, z @ y, Box("t", x @ y @ p, z @ y @ m), p, m)
     trace = t.trace()
     assert (trace.dom, trace.cod, trace.param, trace.copar) == (x, z, p, m)
-    u = Traced(y @ x, y @ z, Box('u', y @ x @ p, y @ z @ m), p, m)
+    u = Traced(y @ x, y @ z, Box("u", y @ x @ p, y @ z @ m), p, m)
     assert u.trace(left=True).copar == m
 
 
 def test_copar_feedback():
     x, y, z, m, P = map(feedback.markov.Ty, "xyzmP")
     f = Feedback(x @ y.delay(), z @ y,
-                 feedback.markov.Box('f', x @ y.delay() @ P, z @ y @ m), P, m)
+                 feedback.markov.Box("f", x @ y.delay() @ P, z @ y @ m), P, m)
     fb = f.feedback()
     assert (fb.dom, fb.cod, fb.param, fb.copar) == (x, z, P, m)
     assert f.delay().copar == m.delay()
@@ -191,12 +191,12 @@ def test_copar_python():
 
 
 def terms():
-    m, X = Ty('m'), frobenius.Ty('x')
+    m, X = Ty("m"), frobenius.Ty("x")
     a, b, c, P = map(closed.markov.Ty, "abcP")
     return (f, f >> g, f @ g, Symmetric.id(x),
-            Symmetric(x, y, Box('t', x @ p, y @ m), p, m),
+            Symmetric(x, y, Box("t", x @ p, y @ m), p, m),
             Hypergraph.spiders(1, 2, X),
-            Closed(a @ b, c, closed.markov.Box('k', a @ b @ P, c), P))
+            Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P))
 
 
 def test_tree():
@@ -209,4 +209,4 @@ def test_tree():
 def test_hash():
     for term in terms():
         assert hash(term) == hash(type(term)(*vars(term).values()))
-    assert len({f, Symmetric(x, y, Box('f', x @ p, y), p), g}) == 2
+    assert len({f, Symmetric(x, y, Box("f", x @ p, y), p), g}) == 2

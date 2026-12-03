@@ -760,7 +760,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step": 'c("s", M.Box("f", x, y), M.Box("g", x, y), data=v)',
     "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
-    "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
+    "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
 }

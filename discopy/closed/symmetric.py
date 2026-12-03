@@ -33,7 +33,7 @@ Currying on the left is currying on the right after a swap, which the free
 category does not quotient by.
 
 >>> x, y, z = map(Ty, "xyz")
->>> f = Box('f', x @ y, z)
+>>> f = Box("f", x @ y, z)
 >>> assert f.curry().cod == (Diagram.swap(y, x) >> f).curry(left=False).cod
 >>> assert f.curry() != (Diagram.swap(y, x) >> f).curry(left=False)
 """
@@ -59,14 +59,14 @@ class Ty(closed.monoidal.Ty, symmetric.Ty):
     A symmetric closed type is a biclosed type where left and right
     exponentials coincide.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert x << y == x ** y == y >> x
 
     Its terms, those of the linear lambda calculus, are not implemented: a
     type applied to a name or a function raises, see
     :mod:`~discopy.closed.markov` for the terms of a closed Markov category.
 
-    >>> x('a')
+    >>> x("a")
     Traceback (most recent call last):
     ...
     NotImplementedError: A symmetric closed type has no terms yet, see \
@@ -157,7 +157,7 @@ class Eval(closed.monoidal.Eval, Box):
         an exponential of a closed category is on either side, so its type
         alone does not say which.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> print(Eval(x << y, left=False))
         Eval(y >> x, left=False)
         """

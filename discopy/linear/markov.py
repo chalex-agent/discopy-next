@@ -48,8 +48,8 @@ Summary
 
 Example
 -------
->>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x, y)
+>>> x, y = Ty("x"), Ty("y")
+>>> f = Box("f", x, y)
 >>> assert Diagram.contraction(y) == Copy(y.bang())
 >>> assert Diagram.weakening(y) == Discard(y.bang())
 >>> twice = f.bang() >> Diagram.contraction(y)\\
@@ -75,8 +75,8 @@ class Ty(markov.Ty, swaps.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: f(a))
     >>> assert isinstance(term, swaps.Kappa) and term.eval() == f
     """
@@ -152,7 +152,7 @@ class Cofunction(markov.Cofunction, Box):
     """
     A cofunction in a Markov linear diagram, see :class:`markov.Cofunction`.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
     """
 

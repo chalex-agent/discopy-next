@@ -47,7 +47,7 @@ steps, matching the double-pushout normal form of
 
 >>> from discopy.frobenius import Ty, Box, Hypergraph as H
 >>> from discopy.inet import Net, combinators
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> gamma, delta = (Box(name, x, x @ x).to_hypergraph() for name in "γδ")
 >>> fig11 = (H.caps(x, x) >> delta @ delta >> x @ H.cups(x, x) @ x
 ...          >> gamma.transpose() >> delta >> gamma @ gamma)
@@ -80,8 +80,8 @@ class Symbol:
 
     Example
     -------
-    >>> d0 = Symbol('δ', 0)
-    >>> assert str(d0) == 'δ_0' and eval(repr(d0)) == d0
+    >>> d0 = Symbol("δ", 0)
+    >>> assert str(d0) == "δ_0" and eval(repr(d0)) == d0
     """
     name: str
     label: Any = None
@@ -592,7 +592,7 @@ class Net:
         >>> wire = Net.from_wires(sig, [], [(0, 1)])
         >>> wire.path(0, ((1,), ()))
         (1, ((1,), ()))
-        >>> pair = Net.from_wires(sig, ['γ', 'γ'], [
+        >>> pair = Net.from_wires(sig, ["γ", "γ"], [
         ...     ((0, 0), (1, 0)),
         ...     (0, (0, 1)), (1, (0, 2)),
         ...     (2, (1, 1)), (3, (1, 2)),
@@ -636,7 +636,7 @@ class Net:
         >>> sig = combinators()
         >>> wire = Net.from_wires(sig, [], [(0, 1)])
         >>> assert int_path(wire.to_int(), 0, ((2,), ())) == (1, ((2,), ()))
-        >>> pair = Net.from_wires(sig, ['γ', 'γ'], [
+        >>> pair = Net.from_wires(sig, ["γ", "γ"], [
         ...     ((0, 0), (1, 0)),
         ...     (0, (0, 1)), (1, (0, 2)),
         ...     (2, (1, 1)), (3, (1, 2)),
@@ -936,7 +936,7 @@ def combinators(labels: Iterable[Any] | int | None = None) -> Signature:
     Collapsing distinct ``δ`` labels changes the normal form of nested
     duplicators:
 
-    >>> d0, d1 = Symbol('δ', 0), Symbol('δ', 1)
+    >>> d0, d1 = Symbol("δ", 0), Symbol("δ", 1)
     >>> wires = [
     ...     ((0, 0), (1, 0)),
     ...     ((0, 1), (2, 0)), ((0, 2), (3, 0)),
@@ -946,7 +946,7 @@ def combinators(labels: Iterable[Any] | int | None = None) -> Signature:
     ... ]
     >>> nf_lab = Net.from_wires(
     ...     combinators(2), [d0, d1, d1, d1, d0, d0], wires).reduce()
-    >>> nf_unlab = Net.from_wires(combinators(), ['δ'] * 6, wires).reduce()
+    >>> nf_unlab = Net.from_wires(combinators(), ["δ"] * 6, wires).reduce()
     >>> assert nf_lab.link != nf_unlab.link
     """
     allowed: tuple[Any, ...] | None = (

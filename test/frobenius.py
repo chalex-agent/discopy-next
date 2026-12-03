@@ -4,9 +4,9 @@ from discopy.frobenius import *
 
 
 def test_Functor_call():
-    x = Ty('x')
+    x = Ty("x")
     cup, cap = Cup(x, x.r), Cap(x.r, x)
-    box1, box2 = Box('box', x, x), Box('box', x @ x, x @ x)
+    box1, box2 = Box("box", x, x), Box("box", x @ x, x @ x)
     spider = Spider(0, 2, x)
     F = Functor(lambda x: x @ x, {box1: box2})
     assert F(cup) == Id(x) @ cup @ Id(x.r) >> cup
@@ -20,8 +20,8 @@ def test_Functor_call():
 
 
 def test_Functor_phased_spider():
-    x = Ty('x')
-    phased, box = Spider(1, 1, x, .5), Box('box', x, x)
+    x = Ty("x")
+    phased, box = Spider(1, 1, x, .5), Box("box", x, x)
     F = Functor({x: x}, {phased: box})
     assert F(phased) == box and F(Spider(1, 1, x)) == Spider(1, 1, x)
     assert Functor.id(Diagram)(phased) == phased
@@ -34,8 +34,8 @@ def test_Functor_phased_spider():
 
 def test_Spider_dagger():
     from discopy.lambek import pregroup
-    x = Ty('x')
-    phased, box = Spider(1, 1, x, .5), Box('box', x, x)
+    x = Ty("x")
+    phased, box = Spider(1, 1, x, .5), Box("box", x, x)
     F = Functor({x: x}, {phased: box})
     assert F(phased.dagger()) == F(phased).dagger() == box.dagger()
     for spider in (phased, Spider(2, 3, x, "$\\phi$")):
@@ -44,7 +44,7 @@ def test_Spider_dagger():
         assert dagger.dagger() == spider and dagger.r == spider.r.dagger()
         assert dagger.unfuse() == spider.unfuse().dagger()
     assert eval(str(phased.dagger())) == phased.dagger()
-    n = pregroup.Ty('n')
+    n = pregroup.Ty("n")
     word = pregroup.Spider(1, 2, n, "a")
     assert word.dagger().r == word.r.dagger()
     for spider in (Spider(1, 1, x, 0), Spider(1, 2, x, is_dagger=True)):
@@ -56,16 +56,16 @@ def test_Spider_dagger():
 
 
 def test_Bubble_flags_rotate():
-    x = Ty('x')
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
     noisy = f.bubble(is_affine=False).r
     assert not noisy.l.affine and Functor({x: x}, {f: g})(noisy) == (
         g.bubble(is_affine=False).r)
 
 
 def test_Box_hash():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     assert f == f @ Id()
     assert hash(f) == hash(f @ Id())
     assert hash(f) == hash(Id() @ f)
@@ -76,16 +76,16 @@ def test_Box_hash():
 
 
 def test_spider_adjoint():
-    n = Ty('n')
-    one = Box('one', Ty(), n)
-    two = Box('two', Ty(), n)
+    n = Ty("n")
+    one = Box("one", Ty(), n)
+    two = Box("two", Ty(), n)
     diagram = one @ two >> Spider(2, 1, n)
 
     assert diagram.r == diagram.l == Spider(1, 2, n) >> two.r @ n >> one.r
 
 
 def test_spider_factory():
-    a, b, c = map(Ty, 'abc')
+    a, b, c = map(Ty, "abc")
     ts = [a, a @ b, a @ b @ c]
     for i in range(5):
         for j in range(5):
@@ -98,7 +98,7 @@ def test_spider_factory():
 
 def test_spiders_take_index():
     from discopy import abc
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert Spider(abc.Nat(2), abc.Nat(1), x) == Spider(2, 1, x)
     for typ in (x, x @ y):
         assert Diagram.spiders(abc.Nat(2), abc.Nat(0), typ)\
@@ -106,7 +106,7 @@ def test_spiders_take_index():
 
 
 def test_spider_decomposition():
-    n = Ty('n')
+    n = Ty("n")
 
     assert Spider(0, 0, n).unfuse() == Spider(0, 1, n) >> Spider(1, 0, n)
     assert Spider(1, 0, n).unfuse() == Spider(1, 0, n)
@@ -120,7 +120,7 @@ def test_spider_decomposition():
 
 
 def test_unfuse_unfuses_the_spiders_of_a_cospan():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     for diagram in (Spider(1, 4, x) @ y, Spider(1, 3, x) @ Spider(1, 3, y),
                     Diagram.spiders(1, 4, x @ y)):
         unfused = diagram.unfuse()
@@ -130,7 +130,7 @@ def test_unfuse_unfuses_the_spiders_of_a_cospan():
 
 
 def test_Sum():
-    f = Box('f', 'x', 'x')
+    f = Box("f", "x", "x")
     assert Sum([f]) == f
     assert isinstance(f + f, Sum) and (f + f).terms == (f, f)
     image = Functor(lambda x: x, {f: f + f})(f)
@@ -139,7 +139,7 @@ def test_Sum():
 
 def test_Spider_to_tree():
     from discopy.utils import dumps, loads
-    x = Ty('x')
+    x = Ty("x")
     for spider in (Spider(1, 2, x), Spider(2, 0, x, 0.5), Spider(0, 3, x).l,
                    Spider(1, 2, x, is_dagger=True)):
         assert loads(dumps(spider)) == spider
@@ -149,7 +149,7 @@ def test_Spider_to_tree():
 
 def test_Spider_repr():
     from discopy import frobenius
-    x = Ty('x')
+    x = Ty("x")
     assert repr(Spider(1, 2, x, 0.5))\
         == "frobenius.Spider(1, 2, frobenius.Ty(frobenius.Wire('x')), 0.5)"
     for spider in (Spider(1, 2, x, 0.5), Spider(2, 0, x, is_dagger=True),
@@ -158,46 +158,46 @@ def test_Spider_repr():
 
 
 def test_Spider_loads_a_legacy_state_with_its_legs_and_type():
-    x = Ty('x')
+    x = Ty("x")
     for n_legs_in, n_legs_out in [(2, 1), (0, 3)]:
         old = Spider.__new__(Spider)
         old.__setstate__({
-            '_name': 'Spider', '_data': None, '_dagger': False,
-            '_dom': Nat(n_legs_in), '_cod': Nat(n_legs_out), '_boxes': [],
-            '_layers': [], '_z': 0, '_typ': x})
+            "_name": "Spider", "_data": None, "_dagger": False,
+            "_dom": Nat(n_legs_in), "_cod": Nat(n_legs_out), "_boxes": [],
+            "_layers": [], "_z": 0, "_typ": x})
         spider = Spider(n_legs_in, n_legs_out, x)
         assert old.name == spider.name and repr(old) == repr(spider)
 
 
 def test_Wire_adjoints():
     from discopy.monoidal import Colour
-    a, b = Colour('a'), Colour('b')
-    x = Wire('x', dom=a, cod=b)
+    a, b = Colour("a"), Colour("b")
+    x = Wire("x", dom=a, cod=b)
     for adjoint in (x.l, x.r):
-        assert (adjoint.name, adjoint.dom, adjoint.cod) == ('x', b, a)
+        assert (adjoint.name, adjoint.dom, adjoint.cod) == ("x", b, a)
         assert adjoint.l == adjoint.r == x
     assert Ty(x).l == Ty(x).r == Ty(x.l) and Ty(x).l.dom == b
-    assert Wire('y').l == Wire('y').r == Wire('y')
+    assert Wire("y").l == Wire("y").r == Wire("y")
 
 
 def test_Wire_modulo_windings():
     from pickle import dumps as pickle_dumps, loads as pickle_loads
-    x = Wire('x')
-    assert Wire('x', 1) == Wire('x', -1) == x and Wire('x', 1).l.l == x
-    assert Functor({Ty('x'): Ty('y')}, {})(Ty(Wire('x', 1))) == Ty('y')
-    wound = Wire('x')
+    x = Wire("x")
+    assert Wire("x", 1) == Wire("x", -1) == x and Wire("x", 1).l.l == x
+    assert Functor({Ty("x"): Ty("y")}, {})(Ty(Wire("x", 1))) == Ty("y")
+    wound = Wire("x")
     wound.z = 1
     assert pickle_loads(pickle_dumps(wound)) == x
     old = Wire.__new__(Wire)
-    old.__setstate__({'name': 'x', '_z': 1, 'dom': None, 'cod': None})
+    old.__setstate__({"name": "x", "_z": 1, "dom": None, "cod": None})
     assert old == x
     from discopy.utils import dumps, loads
-    assert loads(dumps(Ty(Wire('x', 1)))) == Ty('x')
+    assert loads(dumps(Ty(Wire("x", 1)))) == Ty("x")
 
 
 def test_feedback_is_the_trace():
-    x = Ty('x')
-    f = Box('f', x @ x, x @ x)
+    x = Ty("x")
+    f = Box("f", x @ x, x @ x)
     for traced in (f.feedback(), f.feedback(mem=x), f.trace(mem=x)):
         assert isinstance(traced, Diagram) and traced == f.trace()
     assert Equation(f.feedback(2, left=True), f.trace(2, left=True))
@@ -208,7 +208,7 @@ def test_Cospan():
     from discopy import frobenius
     from discopy.python import finset
     from discopy.utils import dumps, loads
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f = Cospan(x @ y, [0, 1, 0], [1, 1])
     assert f.dom == x @ y @ x and f.cod == y @ y and f.size == 2
     assert f.legs == finset.Cospan([0, 1, 0], [1, 1])
@@ -230,7 +230,7 @@ def test_Cospan():
 
 
 def test_Cospan_fuse():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     snake = x @ Cap(x, x) >> Cup(x, x) @ x
     assert snake.foliation() == Id(x)
     frobenius_law = Spider(1, 2, x) @ x >> x @ Spider(2, 1, x)
@@ -244,8 +244,8 @@ def test_Cospan_fuse():
 
 def test_Layer_with_Cospan():
     from discopy import tensor
-    x, y = Ty('x'), Ty('y')
-    box = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    box = Box("f", x, y)
     assert Layer(Spider(1, 2, x), y, box).boxes_or_types == (
         Cospan(x @ y, [0, 1], [0, 0, 1]), box)
     assert Diagram.spiders(1, 2, x @ y) == Cospan(x @ y, [0, 1], [0, 1, 0, 1])
@@ -261,7 +261,7 @@ def test_Layer_with_Cospan():
 
 def test_Cospan_Functor():
     from discopy import tensor
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     F = Functor({x: tensor.Dim(2), y: tensor.Dim(3)}, {}, cod=tensor.Diagram)
     f, g = Cospan(x @ y, [0, 1, 0], [1, 1]), Cospan(y @ x, [0, 0], [1, 1, 0])
     assert F(f).eval() == F(x @ Swap(y, x)).eval()\
@@ -272,8 +272,8 @@ def test_Cospan_Functor():
 def test_identity_spider_in_a_layer():
     """ A spider with one leg on each side merges into the plumbing of its
     layer as the identity it is, rather than as a diagram. """
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
     diagram = x @ (f >> Spider(1, 1, x)) @ f
     assert diagram.dom == diagram.cod == x @ x @ x
     assert all(isinstance(component, (Ty, Box))
@@ -284,7 +284,7 @@ def test_identity_spider_in_a_layer():
 def test_str_transparency_of_a_spider():
     """ A spider names no generator of its own, its string is a call on its
     type, so a spider reads back from its string. """
-    x = Ty('x')
+    x = Ty("x")
     spider = Spider(0, 0, x)
     assert spider.atoms() == [x]
     assert eval(str(spider), Diagram.str_environment(spider)) == spider
@@ -295,8 +295,8 @@ def test_str_transparency_of_a_packed_layer():
     """ A layer that packs a cospan beside a box prints as their tensor,
     which reads back as two layers: the same hypergraph, not the same
     diagram, so the law holds up to :meth:`Diagram.to_hypergraph`. """
-    a = Ty('a')
-    f, cospan = Box('f', a, a), Cospan(a @ a, [0, 1], [1])
+    a = Ty("a")
+    f, cospan = Box("f", a, a), Cospan(a @ a, [0, 1], [1])
     packed = Diagram((Layer(cospan, f), ), cospan.dom @ a, cospan.cod @ a)
     unpacked = eval(str(packed), Diagram.str_environment(packed))
     assert unpacked != packed
@@ -312,8 +312,8 @@ def test_tensor_drops_a_whiskered_identity_spider():
     """ Whiskering a spider with one leg on each side leaves the identity,
     i.e. no layer, so that the tensor serialises, foliates and draws. """
     from discopy.utils import dumps, loads
-    x = Ty('x')
-    f, spider = Box('f', x, x), Spider(1, 1, x)
+    x = Ty("x")
+    f, spider = Box("f", x, x), Spider(1, 1, x)
     for diagram in (spider @ f, f @ spider, (f >> spider) @ f):
         assert all(layer.boxes for layer in diagram.inside)
         assert loads(dumps(diagram)) == diagram
@@ -324,12 +324,12 @@ def test_tensor_drops_a_whiskered_identity_spider():
 
 def test_Ty_is_a_closed_markov_type():
     from discopy import closed
-    assert isinstance(Ty('x'), closed.markov.Ty)
-    assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)
+    assert isinstance(Ty("x"), closed.markov.Ty)
+    assert isinstance(Diagram.id(Ty("x")), closed.markov.Diagram)
 
 
 def test_loops_of_a_cospan_in_any_order():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     loop = lambda w: Spider(0, 0, w)
     assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
     assert (x @ loop(y) @ loop(x)).foliation()\

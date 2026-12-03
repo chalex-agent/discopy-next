@@ -15,8 +15,8 @@ from discopy.cat import Sum
 from discopy.utils import AxiomError
 
 x, y, z = map(cat.Ob, "xyz")
-f, g = cat.Box('f', x, y), cat.Box('g', x, y)
-h, k = cat.Box('h', y, z), cat.Box('k', y, z)
+f, g = cat.Box("f", x, y), cat.Box("g", x, y)
+h, k = cat.Box("h", y, z), cat.Box("k", y, z)
 Sums = Arrow[cat.Arrow, List]
 
 
@@ -128,8 +128,8 @@ def test_algebra_of_tensors_adds_them():
 
 
 def test_tensor_of_coins():
-    a, b = Ty('a'), Ty('b')
-    u, v, w = Box('u', a, b), Box('v', a, b), Box('w', b, a)
+    a, b = Ty("a"), Ty("b")
+    u, v, w = Box("u", a, b), Box("v", a, b), Box("w", b, a)
     Coins = Arrow[Diagram, Subdistribution]
     coin = Coins(frozenset({(u, .5), (v, .5)}), a, b)
     sure = Coins(frozenset({(w, 1.)}), b, a)
@@ -164,7 +164,7 @@ def test_to_channel_of_several_types():
 
 
 def test_extension_maps_objects_with_the_functor_of_diagrams():
-    a = monoidal.Ty('a')
+    a = monoidal.Ty("a")
     F = Functor({a: 1}, {}, dom=Arrow[monoidal.Diagram, List],
                 cod=Matrix[int])
     assert F(a @ a) == Nat(2)
@@ -184,8 +184,8 @@ def test_extension_of_diagrams_uses_their_functor():
     With ``F(f) = [[2]]``, ``F(f >> f) = [[4]]``, so ``[f >> f]`` goes to
     ``[[4]]`` and ``[f, f >> f]`` to ``[[2 + 4]] = [[6]]``.
     """
-    a = monoidal.Ty('a')
-    u = monoidal.Box('u', a, a)
+    a = monoidal.Ty("a")
+    u = monoidal.Box("u", a, a)
     F = Functor({a: 1}, {u: [2]}, dom=Arrow[monoidal.Diagram, List],
                 cod=Matrix[int])
     assert F(Arrow[monoidal.Diagram, List]([u >> u], a, a))\

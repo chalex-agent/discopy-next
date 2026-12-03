@@ -31,7 +31,7 @@ Summary
 
 Example
 -------
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> assert Merge(x).delay() == Merge(x.d)
 >>> assert Swap(x, x).trace().dom == x
 """
@@ -56,8 +56,8 @@ class Ty(comarkov.Ty, symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -113,7 +113,7 @@ class Function(comarkov.Function, Box):
     """
     A function in a comarkov feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Function(x, [0, 0]) == Diagram.merge(x)
     """
 
@@ -180,9 +180,9 @@ class TraceTerm(symmetric.TraceTerm, TermBase):
     The binding of a recursive variable in a comarkov traced category, see
     :class:`~discopy.feedback.TraceTerm`.
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable("a", x), w))
     >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
     """
 

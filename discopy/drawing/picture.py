@@ -149,8 +149,8 @@ def kind(box) -> str | None:
     The structural generator a box is, if any, else ``None``.
 
     >>> from discopy import compact
-    >>> x = compact.Ty('x')
-    >>> kind(compact.Cup(x, x.r)), kind(compact.Box('f', x, x))
+    >>> x = compact.Ty("x")
+    >>> kind(compact.Cup(x, x.r)), kind(compact.Box("f", x, x))
     ('cup', None)
     """
     from discopy import compact, frobenius, symmetric
@@ -170,8 +170,8 @@ def substitute(diagram, func: Callable):
     layers as they are.
 
     >>> from discopy.frobenius import Ty, Box, Swap
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x @ x, x @ x), Box('g', x @ x, x @ x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x @ x, x @ x), Box("g", x @ x, x @ x)
     >>> print(substitute(f @ f, lambda _: g))
     g @ x @ x >> x @ x @ g
     >>> print(substitute(x @ f, lambda _: Swap(x, x) >> g))
@@ -213,7 +213,7 @@ def elementary(diagram):
     of two wires and every spider is one dot.
 
     >>> from discopy.frobenius import Ty, Cospan
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> print(elementary(Cospan(x @ y, [0, 1, 0], [1, 1])))
     x @ Swap(y, x) >> Cup(x, x) @ y >> Spider(1, 2, y)
     """
@@ -298,9 +298,9 @@ def drawable(diagram, module: str, max_boxes=6) -> bool:
     module, no spider with no legs, every wire typed in :data:`TYPES`.
 
     >>> from discopy.symmetric import Ty, Box, Swap
-    >>> x, y = Ty('a'), Ty('y')
-    >>> assert drawable(Box('f', x, x @ x) >> Swap(x, x), "symmetric")
-    >>> assert not drawable(Box('f', y, y), "symmetric")
+    >>> x, y = Ty("a"), Ty("y")
+    >>> assert drawable(Box("f", x, x @ x) >> Swap(x, x), "symmetric")
+    >>> assert not drawable(Box("f", y, y), "symmetric")
     >>> assert not drawable(Swap(x, x), "monoidal")
     """
     allowed = (load(module).Box, ) + tuple(
@@ -317,7 +317,7 @@ def drawable(diagram, module: str, max_boxes=6) -> bool:
 def structural_boxes(module: str) -> list:
     """ One structural generator of each kind in a module. """
     mod = load(module)
-    x = mod.Ty('a')
+    x = mod.Ty("a")
     return [{"swap": lambda: mod.Swap(x, x),
              "cup": lambda: mod.Cup(x, x.r),
              "cap": lambda: mod.Cap(x, x.r),
@@ -399,7 +399,7 @@ class Mask(Matplotlib):
                 continue
             box = source if source.kind == "box" else target
             label = self.label(box) if box.kind == "box"\
-                else str(getattr(source, 'x', None) or target.x)
+                else str(getattr(source, "x", None) or target.x)
             with self.stroke(label):
                 self.draw_wire(
                     graph.positions[source], graph.positions[target],
@@ -411,7 +411,7 @@ class Mask(Matplotlib):
         import matplotlib as mpl
         self.axis.add_patch(PathPatch(
             Path(list(points), [Path.MOVETO] + 3 * [Path.CURVE4]),
-            facecolor='none', linewidth=self.linewidth,
+            facecolor="none", linewidth=self.linewidth,
             edgecolor=mpl.rcParams["patch.edgecolor"]))
 
     def draw_boxes(self, graph, **params):
@@ -459,8 +459,8 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
     ``graphviz=layout(diagram)`` draws a layout already computed.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('a')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("a")
+    >>> f = Box("f", x, x)
     >>> image, mask = render(f, 64), render(f, 64, mask=True)
     >>> image.shape, mask.shape
     ((64, 64, 3), (64, 64))
@@ -550,7 +550,7 @@ def port_table(name: str, dom: int, cod: int, border=1) -> str:
     name, with a row of ``dom`` port columns above and ``cod`` below, each
     port as wide as the others on its side, its border ``border`` wide.
 
-    >>> print(port_table('f', 0, 1))  # doctest: +NORMALIZE_WHITESPACE
+    >>> print(port_table("f", 0, 1))  # doctest: +NORMALIZE_WHITESPACE
     <TABLE BORDER="0" CELLSPACING="0"><TR><TD BORDER="1" CELLPADDING="6"
     COLSPAN="1">f</TD></TR><TR><TD PORT="c0" BORDER="0" CELLPADDING="0"
     COLSPAN="1" WIDTH="18" HEIGHT="0"></TD></TR></TABLE>
@@ -580,8 +580,8 @@ def wiring(diagram) -> tuple[list[str], list[tuple[str, str, str]]]:
     are ranked first and the outputs last, each from left to right.
 
     >>> from discopy.frobenius import Ty, Box
-    >>> x = Ty('a')
-    >>> nodes, edges = wiring(Box('f', x, x @ x))
+    >>> x = Ty("a")
+    >>> nodes, edges = wiring(Box("f", x, x @ x))
     >>> for edge in edges:
     ...     print(edge)
     ('in0', 'b0:d0:n', 'a')
@@ -626,7 +626,7 @@ def to_dot(nodes: list[str], edges: list[tuple[str, str, str]]) -> str:
     each edge with its index as ``id``, for :func:`layout`.
 
     >>> from discopy.frobenius import Ty, Box
-    >>> print(to_dot(*wiring(Box('f', Ty('a'), Ty()))))  # doctest: +ELLIPSIS
+    >>> print(to_dot(*wiring(Box("f", Ty("a"), Ty()))))  # doctest: +ELLIPSIS
     graph diagram {
     ...
       b0 [tooltip="f", label=<...>];
@@ -674,8 +674,8 @@ def crossings(graph: dict, margin=.1) -> list[tuple[int, int]]:
     right, as each runs from its source to its target.
 
     >>> from discopy.symmetric import Ty, Box, Swap
-    >>> x = Ty('a')
-    >>> f, g = Box('f', Ty(), x @ x), Box('g', x @ x, Ty())
+    >>> x = Ty("a")
+    >>> f, g = Box("f", Ty(), x @ x), Box("g", x @ x, Ty())
     >>> graph = layout(f >> Swap(x, x) >> g, rounds=1)
     >>> crossings(graph), [o["tooltip"] for o in graph["objects"]
     ...                    if o["name"].startswith("x")]
@@ -825,14 +825,14 @@ def graphs(module: str, seed=0, max_boxes=6) -> Iterator:
     if max_boxes < 3:
         raise ValueError(f"Expected max_boxes >= 3, got {max_boxes}.")
     mod, rng = load(module), np.random.default_rng(seed)
-    x = mod.Ty('a')
+    x = mod.Ty("a")
     while True:
         family, n = rng.choice(list(FAMILIES)), int(
             rng.integers(3, max_boxes + 1))
         graph = nx.convert_node_labels_to_integers(FAMILIES[family](n, rng))
         smaller = {v: sorted(u for u in graph[v] if u < v) for v in graph}
         larger = {v: sorted(u for u in graph[v] if u > v) for v in graph}
-        boxes = [mod.Box('f', x ** len(smaller[v]), x ** len(larger[v]))
+        boxes = [mod.Box("f", x ** len(smaller[v]), x ** len(larger[v]))
                  for v in graph]
         yield elementary(mod.CMap.from_wiring(boxes, [
             ((u, len(smaller[u]) + larger[u].index(v)),
@@ -854,7 +854,7 @@ def augment(image, mask, rng: np.random.Generator, **flags):
     * ``jpeg``: JPEG compression at a low quality.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> f = Box('f', Ty('a'), Ty('a'))
+    >>> f = Box("f", Ty("a"), Ty("a"))
     >>> image, mask = render(f, 64), render(f, 64, mask=True)
     >>> rng = np.random.default_rng(0)
     >>> moved, labels = augment(image, mask, rng, rotate=True, jpeg=True)
@@ -1022,8 +1022,8 @@ def equal(diagram, other, module: str) -> bool:
     with every box by interchange.
 
     >>> from discopy.symmetric import Ty, Box, Swap
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> assert equal(f @ g >> Swap(x, x), Swap(x, x) >> g @ f, "symmetric")
     """
     return form(diagram, module) == form(other, module)
@@ -1036,8 +1036,8 @@ def form(diagram, module: str):
     its hypergraph otherwise.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> assert form(f @ g, "monoidal") == form(f @ x >> x @ g, "monoidal")
     """
     if module == "monoidal":
@@ -1062,8 +1062,8 @@ class Sample(Testable):
     Example
     -------
     >>> from discopy.symmetric import Ty, Box, Swap
-    >>> x = Ty('a')
-    >>> sample = Sample("symmetric", Box('f', x, x @ x) >> Swap(x, x))
+    >>> x = Ty("a")
+    >>> sample = Sample("symmetric", Box("f", x, x @ x) >> Swap(x, x))
     >>> assert Sample.section(sample)
     """
     module: str
@@ -1150,8 +1150,8 @@ def decode(mask: np.ndarray, module: str, min_pixels=3):
     swap, else the first of :data:`TYPES`.
 
     >>> from discopy.symmetric import Ty, Box, Swap
-    >>> x, y = Ty('a'), Ty('b')
-    >>> diagram = Box('f', x, x @ y) >> Swap(x, y)
+    >>> x, y = Ty("a"), Ty("b")
+    >>> diagram = Box("f", x, x @ y) >> Swap(x, y)
     >>> mask = render(diagram, 96, mask=True)
     >>> print(decode(mask, "symmetric"))
     f >> Swap(a, b)
@@ -1402,14 +1402,14 @@ def refine(classes, boxes, wires, names: dict, types: dict) -> np.ndarray:
     outside :data:`NAMES` and :data:`TYPES`.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> f = Box('f', Ty('a'), Ty('b'))
+    >>> f = Box("f", Ty("a"), Ty("b"))
     >>> mask = render(f, 64, mask=True)
     >>> classes = coarsen(mask)
     >>> boxes, wires, labels = regions(classes)
     >>> names = {b: "f" for b in np.unique(boxes[boxes >= 0])}
     >>> mask = refine(classes, boxes, wires, names, {})
     >>> assert equal(decode(mask, "monoidal"),
-    ...              Box('f', Ty('a'), Ty('a')), "monoidal")
+    ...              Box("f", Ty("a"), Ty("a")), "monoidal")
     """
     for name in names.values():
         if name not in NAMES:
@@ -1437,12 +1437,12 @@ def scan(classes: np.ndarray, types=(), min_pixels=3) -> str:
     and ``compact`` at least if one of the ``types`` read is an adjoint.
 
     >>> from discopy.symmetric import Ty, Box, Swap
-    >>> x = Ty('a')
-    >>> scan(coarsen(render(Box('f', x, x), 64, mask=True)))
+    >>> x = Ty("a")
+    >>> scan(coarsen(render(Box("f", x, x), 64, mask=True)))
     'monoidal'
     >>> scan(coarsen(render(Swap(x, x), 64, mask=True)))
     'symmetric'
-    >>> scan(coarsen(render(Swap(x, x), 64, mask=True)), ['a.r'])
+    >>> scan(coarsen(render(Swap(x, x), 64, mask=True)), ["a.r"])
     'compact'
     """
     def appears(name):

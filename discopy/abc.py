@@ -161,8 +161,8 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         quotient, e.g. :class:`~discopy.stream.Stream`, says which.
 
         >>> from discopy.monoidal import Ty, Diagram
-        >>> assert Diagram.ob_equation(Ty('x'), Ty('x'))
-        >>> assert not Diagram.ob_equation(Ty('x'), Ty('y'))
+        >>> assert Diagram.ob_equation(Ty("x"), Ty("x"))
+        >>> assert not Diagram.ob_equation(Ty("x"), Ty("y"))
         """
         return Equation(*objects)
 
@@ -483,12 +483,12 @@ class Nat(Monoid["Nat"]):
 
     def to_tree(self) -> dict:
         """ The tree of a natural number, see :func:`~discopy.utils.dumps`. """
-        return {'factory': factory_name(type(self)), 'n': self.n}
+        return {"factory": factory_name(type(self)), "n": self.n}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Nat:
         """ The natural number of a tree, see :func:`~discopy.utils.loads`. """
-        return cls(tree['n'])
+        return cls(tree["n"])
 
     @classmethod
     def strategy(cls, *, max_size=3, **_):
@@ -548,7 +548,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> f, g = Box('f', Ty('x'), Ty('y')), Box('g', Ty('y'), Ty('z'))
+        >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("z"))
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
 
@@ -862,7 +862,7 @@ class FeedbackCategory[
         -------
         >>> from discopy.feedback import Ty, Box
         >>> x, y, m = map(Ty, "xym")
-        >>> f = Box('f', x @ m.delay(), y @ m)
+        >>> f = Box("f", x @ m.delay(), y @ m)
         >>> assert f.split_memory() == f.split_memory(mem=m) == (x, y, m)
         >>> assert f.split_memory(cod=y) == f.split_memory(1) == (x, y, m)
         """
@@ -1192,8 +1192,8 @@ class TracedCategory[
             outside in, the boxes of ``f``, then the ``n`` cups inside out.
 
         >>> from discopy.compact import Ty, Box, Cup, Cap, Diagram
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x @ y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x @ y, x @ y)
         >>> dom, cod, legs, order, boxes = Diagram.trace_boundary(
         ...     f.dom, f.cod, (f, ))
         >>> assert dom == cod == x and legs == [(y, y.r)] and order == (0, )
@@ -1353,7 +1353,7 @@ class SpacialTracedCategory[
     Example
     -------
     >>> from discopy.feedback.symmetric import Ty, Box, Diagram
-    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> f = Box("f", Ty("x"), Ty("x"))
     >>> assert Diagram.spherical(f=f)
     """
     @axiom
@@ -1918,7 +1918,7 @@ class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
             other : The alleged left or right adjoint.
 
         >>> from discopy.rigid import Ty
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert x.is_adjoint(x.l) and x.is_adjoint(x.r)
         >>> assert not x.is_adjoint(x)
         """
@@ -2032,7 +2032,7 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
         >>> from discopy.monoidal import Equation
         >>> from discopy.rigid import Ty, Box
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y)
+        >>> f = Box("f", x, y)
         >>> Equation(f.transpose(left=True), f, f.transpose(),
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/transpose.svg")
@@ -2189,7 +2189,7 @@ class BraidedCategory[
         Example
         -------
         >>> from discopy.braided import Ty, Diagram
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.braid_inverse(x, y) == Diagram.braid(x, y).dagger()
         """
         return cls.braid(left, right).dagger()

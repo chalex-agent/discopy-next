@@ -37,7 +37,7 @@ Example
 >>> s, n = map(pregroup.Ty, "sn")
 >>> Alice, loves, Bob\\
 ...     = Word('Alice', n), Word('loves', n.r @ s @ n.l), Word('Bob', n)
->>> who = Word('who', n.r @ n @ (n.r @ s).l)
+>>> who = Word("who", n.r @ n @ (n.r @ s).l)
 >>> noun_phrase = Alice @ who @ loves @ Bob\\
 ...     >> Cup(n, n.r) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l, n)
 
@@ -45,10 +45,10 @@ Example
 >>> S, N = map(T, "SN")
 >>> F = Functor(
 ...     ob_map={s: Ty[T](S), n: Ty[T](N)},
-...     ar_map={Alice: Box('A', T(), N),
-...         who: Box('W', S @ N, N @ N),
-...         loves: Box('L', N @ N, S),
-...         Bob: Box('B', T(), N)},
+...     ar_map={Alice: Box("A", T(), N),
+...         who: Box("W", S @ N, N @ N),
+...         loves: Box("L", N @ N, S),
+...         Bob: Box("B", T(), N)},
 ...     cod=Int(D))
 >>> image = F(noun_phrase).inside.to_hypergraph().interchange(1, 3)\\
 ...     .to_diagram().interchange(1, 2).naturality(2, left=False)
@@ -184,24 +184,24 @@ class Ty[natural](Pregroup, TestableGeneric):
 
         >>> from discopy.utils import dumps, loads
         >>> from discopy.ribbon import Ty as T
-        >>> for x in (Ty[T](T('x'), T('y')), Ty[int](1, 2)):
+        >>> for x in (Ty[T](T("x"), T("y")), Ty[int](1, 2)):
         ...     assert loads(dumps(x)) == x
         """
         positive, negative = (
-            half.to_tree() if hasattr(half, 'to_tree') else half
+            half.to_tree() if hasattr(half, "to_tree") else half
             for half in (self.positive, self.negative))
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'natural': factory_name(self.natural),
-            'positive': positive, 'negative': negative}
+            "factory": factory_name(get_origin(type(self))),
+            "natural": factory_name(self.natural),
+            "positive": positive, "negative": negative}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ty:
         """ Decode a serialised integer type, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['natural'])]
+        factory = cls[resolve_factory(tree["natural"])]
         return factory(*(
             from_tree(half) if isinstance(half, dict) else half
-            for half in (tree['positive'], tree['negative'])))
+            for half in (tree["positive"], tree["negative"])))
 
     def __repr__(self):
         factory, natural = map(
@@ -226,7 +226,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         The tensor of a pair with itself ``n_times``.
 
         >>> from discopy.ribbon import Ty as T
-        >>> x = Ty[T](T('x'), T('y'))
+        >>> x = Ty[T](T("x"), T("y"))
         >>> assert x ** 2 == x @ x and x ** 0 == Ty[T]()
         """
         return type(self)().tensor(*index(n_times) * [self])
@@ -318,8 +318,8 @@ class Diagram[natural](
     Example
     -------
     >>> from discopy.ribbon import Ty as T, Box
-    >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-    >>> f = Diagram(Box('f', T('x', 'v'), T('y', 'u')), x, y)
+    >>> x, y = Ty[T]("x", "u"), Ty[T]("y", "v")
+    >>> f = Diagram(Box("f", T("x", "v"), T("y", "u")), x, y)
     >>> assert f.inside.dom == x.positive @ y.negative
     >>> assert f.inside.cod == y.positive @ x.negative
 
@@ -419,23 +419,23 @@ class Diagram[natural](
 
         >>> from discopy.utils import dumps, loads
         >>> from discopy.ribbon import Ty as T, Box
-        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-        >>> f = Diagram(Box('f', T('x', 'v'), T('y', 'u')), x, y)
+        >>> x, y = Ty[T]("x", "u"), Ty[T]("y", "v")
+        >>> f = Diagram(Box("f", T("x", "v"), T("y", "u")), x, y)
         >>> assert loads(dumps(f)) == f
         """
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'natural': factory_name(self.natural),
-            'inside': self.inside.to_tree(),
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
+            "factory": factory_name(get_origin(type(self))),
+            "natural": factory_name(self.natural),
+            "inside": self.inside.to_tree(),
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Diagram:
         """ Decode a serialised integer diagram, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['natural'])]
+        factory = cls[resolve_factory(tree["natural"])]
         return factory(*map(from_tree, (
-            tree['inside'], tree['dom'], tree['cod'])))
+            tree["inside"], tree["dom"], tree["cod"])))
 
     @classmethod
     def has_dagger(cls) -> bool:
@@ -472,7 +472,7 @@ class Diagram[natural](
         category is symmetric.
 
         >>> from discopy.compact import Ty as T, Diagram as D
-        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
+        >>> x, y = Ty[T]("x", "u"), Ty[T]("y", "v")
         >>> assert Diagram[D].swap(x, y) == Diagram[D].braid(x, y)
         """
         if not cls.is_symmetric():
@@ -544,9 +544,9 @@ class Diagram[natural](
         >>> x0, y0, z0 = map(T, [obj + "0" for obj in "xyz"])
         >>> x1, y1, z1 = map(T, [obj + "1" for obj in "xyz"])
         >>> X, Y, Z = Ty[T](x0, x1), Ty[T](y0, y1), Ty[T](z0, z1)
-        >>> f = Diagram[D](B('f', x0 @ y1, y0 @ x1), X, Y)
-        >>> g = Diagram[D](B('g', y0 @ z1, z0 @ y1), Y, Z)
-        >>> (f >> g).draw(doctest='docs/_static/int/composition.svg')
+        >>> f = Diagram[D](B("f", x0 @ y1, y0 @ x1), X, Y)
+        >>> g = Diagram[D](B("g", y0 @ z1, z0 @ y1), Y, Z)
+        >>> (f >> g).draw(doctest="docs/_static/int/composition.svg")
 
         .. image:: /_static/int/composition.svg
             :align: center
@@ -560,13 +560,13 @@ class Diagram[natural](
         >>> from discopy.compact import Ty, Box, Swap, Cup, Cap
         >>> x0, y0, z0 = map(Ty, ["x0", "y0", "z0"])
         >>> x1, y1, z1 = map(Ty, ["x1", "y1", "z1"])
-        >>> f_, g_ = Box('f', x0 @ y1, x1 @ y0), Box('g', y0 @ z1, y1 @ z0)
+        >>> f_, g_ = Box("f", x0 @ y1, x1 @ y0), Box("g", y0 @ z1, y1 @ z0)
         >>> caps = (x0 @ Cap(y1, y1.r) @ Cap(y0.r, y0) @ z1).foliation()
         >>> cups = (x1 @ Cup(y0, y0.r) @ Cup(y1.r, y1) @ z0).foliation()
         >>> symmetric_feedback =\\
         ...     caps >> (f_ @ Swap(y1.r, y0.r) @ g_).foliation() >> cups
         >>> symmetric_feedback.draw(
-        ...     doctest='docs/_static/int/symmetric-feedback.svg')
+        ...     doctest="docs/_static/int/symmetric-feedback.svg")
 
         .. image:: /_static/int/symmetric-feedback.svg
             :align: center
@@ -598,15 +598,15 @@ class Diagram[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> f = Diagram[D](B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> f = Diagram[D](B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
         >>> (Diagram[D].id(x @ -u) >> f).draw(
-        ...     doctest='docs/_static/int/idl.svg')
+        ...     doctest="docs/_static/int/idl.svg")
 
         .. image:: /_static/int/idl.svg
             :align: center
 
         >>> (f >> Diagram[D].id(y @ -v)).draw(
-        ...     doctest='docs/_static/int/idr.svg')
+        ...     doctest="docs/_static/int/idr.svg")
 
         .. image:: /_static/int/idr.svg
             :align: center
@@ -629,11 +629,11 @@ class Diagram[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> x_, y_, u_, v_ = map(lambda x: Ty[T](x + '_'), "xyuv")
-        >>> f = Diagram[D](B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> x_, y_, u_, v_ = map(lambda x: Ty[T](x + "_"), "xyuv")
+        >>> f = Diagram[D](B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
         >>> f_ = Diagram[D](
-        ...     B('f_', T('x_', 'v_'), T('y_', 'u_')), x_ @ -u_, y_ @ -v_)
-        >>> (f @ f_).draw(doctest='docs/_static/int/tensor.svg')
+        ...     B("f_", T("x_", "v_"), T("y_", "u_")), x_ @ -u_, y_ @ -v_)
+        >>> (f @ f_).draw(doctest="docs/_static/int/tensor.svg")
 
         .. image:: /_static/int/tensor.svg
             :align: center
@@ -704,7 +704,7 @@ class Diagram[natural](
         This is what the snake equations look like:
 
         >>> from discopy.monoidal import Equation
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> Equation(
         ...     Diagram.caps(x, -x) @ x >> x @ Diagram.cups(-x, x),
         ...     Diagram.id(x),
@@ -737,7 +737,7 @@ class Diagram[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> f = Diagram[D](B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> f = Diagram[D](B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
         >>> from discopy.monoidal import Equation
         >>> Equation(f, f[::-1], symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/int/dagger.svg")
@@ -763,7 +763,7 @@ class Diagram[natural](
         Example
         -------
         >>> from discopy import frobenius
-        >>> x = Ty[frobenius.Ty]('x')
+        >>> x = Ty[frobenius.Ty]("x")
         >>> D = Diagram[frobenius.Diagram]
         >>> left_snake = D.id(-x).transpose(left=True)
         >>> right_snake = D.id(-x).transpose(left=False)
@@ -804,7 +804,7 @@ class Diagram[natural](
         >>> a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
         >>> A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
         >>> f = Diagram[D](
-        ...     Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
+        ...     Box("f", a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
         >>> assert f.trace().dom == A and f.trace().cod == B
         >>> f.trace().draw(doctest="docs/_static/int/trace.svg")
 
@@ -853,7 +853,7 @@ class Diagram[natural](
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> a, a_, u, u_ = map(T, ["a", "a'", "u", "u'"])
         >>> A, U = Ty[T](a, a_), Ty[T](u, u_)
-        >>> box = Box('f', a @ u @ u_ @ a_, a @ u @ u_ @ a_)
+        >>> box = Box("f", a @ u @ u_ @ a_, a @ u @ u_ @ a_)
         >>> f = Diagram[D](box, A @ U, A @ U)
         >>> assert f.split_memory() == f.split_memory(mem=U) == (A, A, U)
         >>> assert f.trace(mem=U) == f.trace() == f.feedback(cod=A)
@@ -895,9 +895,9 @@ class Diagram[natural](
         Example
         -------
         >>> from discopy import compact
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Diagram.twist(x).dom == x == Diagram.twist(x).cod
-        >>> X = Ty[compact.Ty]('x')
+        >>> X = Ty[compact.Ty]("x")
         >>> assert Diagram[compact.Diagram].twist(X)\\
         ...     == Diagram[compact.Diagram].id(X)
         """
@@ -923,7 +923,7 @@ class Diagram[natural](
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
         >>> X, Y = Ty[T](x, x_), Ty[T](y, y_)
-        >>> f = Diagram[D](Box('f', x @ y_, y @ x_), X, Y)
+        >>> f = Diagram[D](Box("f", x @ y_, y @ x_), X, Y)
         >>> assert f.curry().dom == Ty[T]() and f.curry().cod == Y @ -X
         >>> assert f.curry().uncurry().inside.to_hypergraph()\\
         ...     == f.inside.to_hypergraph()

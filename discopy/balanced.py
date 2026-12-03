@@ -49,7 +49,7 @@ Axioms
 ------
 The axiom for the twist holds on the nose.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert Diagram.twist(x @ y) == (Braid(x, y)
 ...     >> Twist(y) @ Twist(x) >> Braid(y, x))
 >>> Diagram.twist(x @ y).draw(doctest="docs/_static/balanced/twist.svg")
@@ -111,8 +111,8 @@ class Ribbon(Colour):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree['name'], label=tree.get('label'),
-                   width=tree['width'])
+        return cls(tree["name"], label=tree.get("label"),
+                   width=tree["width"])
 
 
 def double_rail(
@@ -146,8 +146,8 @@ class Ty(braided.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -220,10 +220,10 @@ class Diagram(braided.Diagram, BalancedCategory):
         Example
         -------
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> braided_twist = Diagram.twist(x).to_braided()
 
-        >>> Equation(Twist(x), braided_twist, symbol='$\\\\mapsto$').draw(
+        >>> Equation(Twist(x), braided_twist, symbol="$\\\\mapsto$").draw(
         ...     wire_labels=False,
         ...     doctest="docs/_static/balanced/twist_dual_rail.svg")
 
@@ -250,7 +250,7 @@ class BraidWord(braided.BraidWord, Box):
     """
     A braid word in a balanced diagram.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
     """
 
@@ -301,22 +301,22 @@ class DualRailBraid(Box):
         Serialise a dual rail braid, keeping which ribbon goes over.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> braid = DualRailBraid(x @ x, y @ y)
         >>> assert loads(dumps(braid)) == braid
         >>> assert loads(dumps(braid.dagger())) == braid.dagger()
         """
         tree = {
-            'factory': factory_name(type(self)),
-            'left': self.left.to_tree(), 'right': self.right.to_tree()}
+            "factory": factory_name(type(self)),
+            "left": self.left.to_tree(), "right": self.right.to_tree()}
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> DualRailBraid:
-        left, right = map(from_tree, (tree['left'], tree['right']))
-        return cls(left, right, is_dagger=tree.get('is_dagger', False))
+        left, right = map(from_tree, (tree["left"], tree["right"]))
+        return cls(left, right, is_dagger=tree.get("is_dagger", False))
 
 
 class DualRailTwist(Box):
@@ -355,12 +355,12 @@ class DualRailTwist(Box):
         with the ribbon it twists as both its domain and its codomain.
 
         >>> from discopy.utils import dumps, loads
-        >>> twist = DualRailTwist(Ty('x') @ Ty('x'))
+        >>> twist = DualRailTwist(Ty("x") @ Ty("x"))
         >>> assert loads(dumps(twist)) == twist
         >>> assert loads(dumps(twist.dagger())) == twist.dagger()
         """
         return cls(
-            from_tree(tree['dom']), is_dagger=tree.get('is_dagger', False))
+            from_tree(tree["dom"]), is_dagger=tree.get("is_dagger", False))
 
 
 class Twist(Box):
@@ -416,17 +416,17 @@ class Twist(Box):
         Serialise a twist by its type, keeping whether it is an inverse.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert loads(dumps(Twist(x).dagger())) == Twist(x).dagger()
         """
-        tree = {'factory': factory_name(type(self)), 'dom': self.dom.to_tree()}
+        tree = {"factory": factory_name(type(self)), "dom": self.dom.to_tree()}
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Twist:
-        return cls(from_tree(tree['dom']), tree.get('is_dagger', False))
+        return cls(from_tree(tree["dom"]), tree.get("is_dagger", False))
 
 
 class Sum(braided.Sum, Box):
@@ -483,7 +483,7 @@ class DualRail(Functor):
     functor but the identity, see :meth:`~discopy.cat.Functor.then`: apply the
     two in turn instead.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> D, E = DualRail(), DualRail(colour="red")
     >>> D >> E
     Traceback (most recent call last):

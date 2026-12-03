@@ -32,8 +32,8 @@ The promotion of an arrow ``!x -> y`` to ``!x -> !y`` is the digging then
 the bang, and derelicting it is the arrow up to the comonad laws, which the
 free category does not quotient by.
 
->>> x, y = Ob('x'), Ob('y')
->>> g = Box('g', x.bang(), y)
+>>> x, y = Ob("x"), Ob("y")
+>>> g = Box("g", x.bang(), y)
 >>> promotion = Digging(x) >> g.bang()
 >>> assert (promotion.dom, promotion.cod) == (x.bang(), y.bang())
 >>> assert promotion >> Dereliction(y) != g
@@ -65,7 +65,7 @@ class Ob(cat.Ob):
 
         Example
         -------
-        >>> x = Ob('x')
+        >>> x = Ob("x")
         >>> assert x.bang() == BangOb(x) != x
         >>> assert eval(str(x.bang().bang())) == x.bang().bang()
         """
@@ -82,7 +82,7 @@ class BangOb(Ob):
     Example
     -------
     >>> from discopy import linear
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert eval(repr(BangOb(x))) == BangOb(x)
     >>> assert str(BangOb(x)) == "x.bang()"
     """
@@ -113,12 +113,12 @@ class BangOb(Ob):
         return factory_name(type(self)) + f"({self.arg!r})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree()}
+        return {"factory": factory_name(type(self)),
+                "arg": self.arg.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']))
+        return cls(from_tree(tree["arg"]))
 
 
 Ob.bang_factory = BangOb
@@ -156,8 +156,8 @@ class Arrow(cat.Arrow, ComonadCategory):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y)
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f = Box("f", x, y)
         >>> assert f.bang() == Bang(f) and f.bang().dom == x.bang()
         >>> assert Arrow.id(x).bang() != Arrow.id(x.bang())
         """
@@ -189,8 +189,8 @@ class Bang(Box):
     Example
     -------
     >>> from discopy import linear
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, y)
     >>> assert Bang(f).dom == x.bang() and Bang(f).cod == y.bang()
     >>> assert eval(repr(Bang(f))) == Bang(f) and eval(str(Bang(f))) == Bang(f)
     >>> print(Bang(f >> f[::-1]))
@@ -209,12 +209,12 @@ class Bang(Box):
         return self.name
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree()}
+        return {"factory": factory_name(type(self)),
+                "arg": self.arg.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']))
+        return cls(from_tree(tree["arg"]))
 
     def dagger(self) -> Bang:
         """ The dagger of a bang is the bang of the dagger. """
@@ -238,7 +238,7 @@ class Structural(Box):
         return f"{factory_name(type(self))}({', '.join(arguments)})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self))} | {
+        return {"factory": factory_name(type(self))} | {
             attr: value.to_tree() if isinstance(value, cat.Ob) else value
             for attr, value in zip(
                 self.serialised_attrs, self.__getnewargs__())}
@@ -254,7 +254,7 @@ class Structural(Box):
         A structural box has no dagger, but for the exchange of
         :mod:`linear.monoidal <discopy.linear.monoidal>`.
 
-        >>> Dereliction(Ob('x')).dagger()
+        >>> Dereliction(Ob("x")).dagger()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Dereliction(x) has no dagger: ...
@@ -272,7 +272,7 @@ class Dereliction(Structural):
 
     Example
     -------
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert Dereliction(x).dom == x.bang() and Dereliction(x).cod == x
     """
     serialised_attrs = ("x", )
@@ -292,7 +292,7 @@ class Digging(Structural):
 
     Example
     -------
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert Digging(x).cod == x.bang().bang()
     """
     serialised_attrs = ("x", )
@@ -322,8 +322,8 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, y)
     >>> F = Functor({x: y, y: x}, {f: f[::-1]})
     >>> assert F(Digging(x) >> f.bang().bang() >> Dereliction(y).bang())\\
     ...     == Digging(y) >> f[::-1].bang().bang() >> Dereliction(x).bang()

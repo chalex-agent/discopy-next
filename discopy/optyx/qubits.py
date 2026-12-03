@@ -89,7 +89,7 @@ SWAP                    ``(X(1, 2) @ Id(1)) >> (Id(1) @ Z(2, 1)) >> (X(1, 2) @ I
 A single-qubit phase gate:
 
 >>> rz = Z(1, 1, 0.5)      # Rz(pi)
->>> rz.draw(doctest='docs/_static/optyx/rz.svg')
+>>> rz.draw(doctest="docs/_static/optyx/rz.svg")
 
 .. image:: /_static/optyx/rz.svg
    :align: center
@@ -98,7 +98,7 @@ A single-qubit phase gate:
 CNOT expressed in ZX:
 
 >>> cnot_zx = (Id(1) @ Z(1, 2)) >> (X(2, 1) @ Id(1))
->>> cnot_zx.draw(doctest='docs/_static/optyx/cnot_zx.svg', figsize=(4, 2))
+>>> cnot_zx.draw(doctest="docs/_static/optyx/cnot_zx.svg", figsize=(4, 2))
 
 .. image:: /_static/optyx/cnot_zx.svg
    :align: center
@@ -106,7 +106,7 @@ CNOT expressed in ZX:
 CZ gate expressed in ZX:
 
 >>> cz_zx = (Id(1) @ Z(1, 2)) >> Id(1) @ H() @ Id(1) >> (Z(2, 1) @ Id(1))
->>> cz_zx.draw(doctest='docs/_static/optyx/cz_zx.svg', figsize=(4, 2))
+>>> cz_zx.draw(doctest="docs/_static/optyx/cz_zx.svg", figsize=(4, 2))
 
 .. image:: /_static/optyx/cz_zx.svg
     :align: center
@@ -132,7 +132,7 @@ operations on the results, such as copying or discarding bits.
 
 :code:`XClassical(1, 1, 0.5)` acts as a NOT gate on the classical bit result.
 
->>> classical_state_operation.draw(doctest='docs/_static/optyx/classical_state.svg',
+>>> classical_state_operation.draw(doctest="docs/_static/optyx/classical_state.svg",
 ... figsize=(3, 5))
 
 .. image:: /_static/optyx/classical_state.svg
@@ -159,7 +159,7 @@ to correct the state of the qubit depending on the measurement result.
 ...     BitControlledGate(Z(1, 1, 0.5))
 ... )
 
->>> teleportation.draw(doctest='docs/_static/optyx/teleportation_qubit.svg',
+>>> teleportation.draw(doctest="docs/_static/optyx/teleportation_qubit.svg",
 ... figsize=(4, 6))
 
 .. image:: /_static/optyx/teleportation_qubit.svg
@@ -574,16 +574,16 @@ class QubitChannel(Channel):
     """Qubit channel."""
 
     def to_tree(self) -> dict:
-        tree = {**super().to_tree(), 'kraus': self.kraus.to_tree()}
+        tree = {**super().to_tree(), "kraus": self.kraus.to_tree()}
         if self.env:
-            tree['env'] = self.env.to_tree()
+            tree["env"] = self.env.to_tree()
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        env = from_tree(tree['env']) if 'env' in tree else diagram.Ty()
-        return cls(tree['name'], from_tree(tree['kraus']), dom, cod, env)
+        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
+        env = from_tree(tree["env"]) if "env" in tree else diagram.Ty()
+        return cls(tree["name"], from_tree(tree["kraus"]), dom, cod, env)
 
     # def decomp(self):
     #     """Decompose into elementary gates."""
@@ -746,7 +746,7 @@ class Measure(MeasureChannel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 class Discard(DiscardChannel):
@@ -765,7 +765,7 @@ class Discard(DiscardChannel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 class Encode(EncodeChannel):
@@ -784,7 +784,7 @@ class Encode(EncodeChannel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
+        return cls(len(from_tree(tree["dom"])))
 
 
 # pylint: disable=invalid-name
@@ -815,9 +815,9 @@ class Z(Channel):
     @classmethod
     def from_tree(cls, tree: dict):
         return cls(
-            len(from_tree(tree['dom'])),
-            len(from_tree(tree['cod'])),
-            tree.get('data', 0),
+            len(from_tree(tree["dom"])),
+            len(from_tree(tree["cod"])),
+            tree.get("data", 0),
         )
 
     def lambdify(self, *symbols, **kwargs):
@@ -1040,7 +1040,7 @@ class Scalar(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -1090,11 +1090,11 @@ class BitFlipError(Channel):
         return f"{factory_name(type(self))}({self.prob!r})"
 
     def to_tree(self) -> dict:
-        return {**Channel.to_tree(self), 'prob': self.prob}
+        return {**Channel.to_tree(self), "prob": self.prob}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['prob'])
+        return cls(tree["prob"])
 
     def dagger(self):
         return self
@@ -1166,11 +1166,11 @@ class Ket(Channel):
         return f"{factory_name(type(self))}({self.value!r}{cod})"
 
     def to_tree(self) -> dict:
-        return {**Channel.to_tree(self), 'value': self.value}
+        return {**Channel.to_tree(self), "value": self.value}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['value'], from_tree(tree['cod']))
+        return cls(tree["value"], from_tree(tree["cod"]))
 
 
 class Bra(Channel):
@@ -1194,7 +1194,7 @@ class Bra(Channel):
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['value'], from_tree(tree['dom']))
+        return cls(tree["value"], from_tree(tree["dom"]))
 
 
 def Id(n):

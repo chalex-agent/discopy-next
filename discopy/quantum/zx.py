@@ -520,7 +520,7 @@ class Spider(tensor.Spider[complex], Box):
     def __setstate__(self, state):
         if "_name" in state and state["_name"] == type(self).__name__:
             phase = state.get("_data", None)
-            phase_str = f', {self.format_phase(phase)}' if phase else ''
+            phase_str = f", {self.format_phase(phase)}" if phase else ""
             state["_name"] = (
                 type(self).__name__ +
                 f"({state['_dom'].n}, {state['_cod'].n}{phase_str})"
@@ -545,7 +545,7 @@ class Spider(tensor.Spider[complex], Box):
         >>> assert loads(dumps(Z(1, 2, .5))) == Z(1, 2, .5)
         """
         return cls(
-            tree['n_legs_in'], tree['n_legs_out'], tree.get('phase', 0))
+            tree["n_legs_in"], tree["n_legs_out"], tree.get("phase", 0))
 
     def subs(self, *args):
         phase = cat.rsubs(self.phase, *args)
@@ -595,8 +595,8 @@ class Spider(tensor.Spider[complex], Box):
 
 class Z(Spider):
     """ Z spider, in the computational basis. """
-    tikzstyle_name = 'Z'
-    color = 'green'
+    tikzstyle_name = "Z"
+    color = "green"
 
 
 class Y(Spider):
@@ -610,7 +610,7 @@ class Y(Spider):
     ...     == S.dagger() @ S.dagger() >> X(2, 1, .3) >> S
     >>> assert Y(2, 1, .3).to_x().eval().is_close(Y(2, 1, .3).eval())
     """
-    tikzstyle_name = 'Y'
+    tikzstyle_name = "Y"
     color = "blue"
     basis = ((2 ** -.5, 2 ** -.5), (2 ** -.5 * 1j, -2 ** -.5 * 1j))
 
@@ -625,7 +625,7 @@ class Y(Spider):
 
 class X(Spider):
     """ X spider, in the Hadamard basis. """
-    tikzstyle_name = 'X'
+    tikzstyle_name = "X"
     color = "red"
     basis = ((2 ** -.5, 2 ** -.5), (2 ** -.5, -2 ** -.5))
 
@@ -658,7 +658,7 @@ class Scalar(Box):
         >>> from discopy.utils import dumps, loads
         >>> assert loads(dumps(scalar(2))) == scalar(2)
         """
-        return cls(tree['data'])
+        return cls(tree["data"])
 
     def subs(self, *args):
         data = cat.rsubs(self.data, *args)
@@ -726,10 +726,10 @@ circuit2zx = quantum.circuit.Functor(
     ob_map={qubit: Nat(1)}, ar_map=gate2zx,
     dom=Circuit, cod=Diagram)
 
-H = Box('H', Nat(1), Nat(1), data=[x / 2 ** .5 for x in (1, 1, 1, -1)],
+H = Box("H", Nat(1), Nat(1), data=[x / 2 ** .5 for x in (1, 1, 1, -1)],
         is_deterministic=False, is_affine=False, is_dagger=None)
 H.draw_as_spider = True
-H.drawing_name, H.tikzstyle_name, = '', 'H'
+H.drawing_name, H.tikzstyle_name, = "", "H"
 H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
@@ -907,16 +907,16 @@ class Number:
         ...     * Number(factor=-3)
         >>> assert loads(dumps(number)) == number
         """
-        return {'factory': factory_name(Number), 'power2': self.power2,
-                'phase': self.phase, 'factor': self.factor, 'sums': [
+        return {"factory": factory_name(Number), "power2": self.power2,
+                "phase": self.phase, "factor": self.factor, "sums": [
                     [list(term) for term in terms] for terms in self.sums]}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Number:
         """ Decode a serialised number, see :meth:`to_tree`. """
-        return cls(tree['power2'], tree['phase'], tuple(
-            tuple(tuple(term) for term in terms) for terms in tree['sums']),
-            tree['factor'])
+        return cls(tree["power2"], tree["phase"], tuple(
+            tuple(tuple(term) for term in terms) for terms in tree["sums"]),
+            tree["factor"])
 
     def to_pyzx(self):
         """
@@ -1108,13 +1108,13 @@ class Hypergraph(hypergraph.Hypergraph):
         >>> assert loads(dumps(graph)) == graph
         """
         return super().to_tree() | (
-            {} if self.scalar == ONE else {'scalar': self.scalar.to_tree()})
+            {} if self.scalar == ONE else {"scalar": self.scalar.to_tree()})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Hypergraph:
         result = super().from_tree(tree)
-        return result.scaled(Number.from_tree(tree['scalar']))\
-            if 'scalar' in tree else result
+        return result.scaled(Number.from_tree(tree["scalar"]))\
+            if "scalar" in tree else result
 
     @classmethod
     def from_diagram(cls, old: Diagram) -> Hypergraph:

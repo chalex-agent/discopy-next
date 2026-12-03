@@ -52,7 +52,7 @@ unlink.
 >>> e = Representation[H].anyon(0, -1)
 >>> m = Representation[H].anyon(1, 1)
 >>> V = Representation[H].direct_sum([e, m])
->>> x = ribbon.Ty('x')
+>>> x = ribbon.Ty("x")
 >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[H])
 >>> braid = ribbon.Braid(x, x)
 >>> hopf_link = (braid >> braid).trace(n=2)
@@ -84,7 +84,7 @@ Associativity, ``(nabla @ H) >> nabla == (H @ nabla) >> nabla``:
 
 >>> lhs, rhs = H.mult @ ty >> H.mult, ty @ H.mult >> H.mult
 >>> assert H.is_associative()
->>> Equation(lhs, rhs).draw(doctest='docs/_static/hopf/associativity.svg')
+>>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/associativity.svg")
 
 .. image:: /_static/hopf/associativity.svg
     :align: center
@@ -95,7 +95,7 @@ The bialgebra law, ``Delta`` is an algebra homomorphism:
 >>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
 ...     >> H.mult @ H.mult
 >>> assert H.is_bialgebra()
->>> Equation(lhs, rhs).draw(doctest='docs/_static/hopf/bialgebra.svg')
+>>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
 
 .. image:: /_static/hopf/bialgebra.svg
     :align: center
@@ -106,7 +106,7 @@ The antipode axiom, ``comult >> (S @ H) >> mult == counit >> unit``:
 >>> right = H.comult >> ty @ H.antipode >> H.mult
 >>> unit = H.counit >> H.unit
 >>> assert H.has_antipode()
->>> Equation(left, unit, right).draw(doctest='docs/_static/hopf/antipode.svg')
+>>> Equation(left, unit, right).draw(doctest="docs/_static/hopf/antipode.svg")
 
 .. image:: /_static/hopf/antipode.svg
     :align: center
@@ -117,7 +117,7 @@ product of :math:`D(H) = H \\otimes H^*`, drawn as a :class:`.tensor.CMap` (the
 tensor network that gets contracted):
 
 >>> Double(GroupAlgebra(Cyclic[2])).mult.to_map().draw(  # doctest: +EXTRA
-...     doctest='docs/_static/hopf/double-mult.dot')
+...     doctest="docs/_static/hopf/double-mult.dot")
 
 .. graphviz:: /_static/hopf/double-mult.dot
     :align: center
@@ -189,7 +189,7 @@ class Algebra:
         if np.isclose(np.linalg.det(array), 0):
             raise ValueError("the antipode is not invertible")
         return Box[complex](
-            'S⁻¹', self.ty, self.ty,
+            "S⁻¹", self.ty, self.ty,
             np.linalg.inv(array).reshape(-1).tolist())
 
     @cached_property
@@ -221,8 +221,8 @@ class Algebra:
             raise ValueError(
                 "the Drinfeld element needs a quasitriangular structure")
         _, _, mult, _, S, R = self.arrays
-        return Box[complex]('u', Dim(1), self.ty,
-                            np.einsum('ij,ja,aik->k', R, S, mult).tolist())
+        return Box[complex]("u", Dim(1), self.ty,
+                            np.einsum("ij,ja,aik->k", R, S, mult).tolist())
 
     @cached_property
     def pivotal_element(self):
@@ -245,24 +245,24 @@ class Algebra:
         _, counit, mult, comult, S, _ = self.arrays
         if np.allclose(S @ S, np.eye(n)):
             return self.unit
-        system = np.einsum('xw,wgz->xzg', S @ S, mult).reshape(-1, n) \
-            - np.einsum('gxz->xzg', mult).reshape(-1, n)
+        system = np.einsum("xw,wgz->xzg", S @ S, mult).reshape(-1, n) \
+            - np.einsum("gxz->xzg", mult).reshape(-1, n)
         _, values, vectors = np.linalg.svd(system, full_matrices=False)
         space = vectors[np.sum(values > 1e-7 * values[0]):].conj().T
         functional = np.exp(2j * np.pi * np.sqrt(2) * np.arange(n))
-        operator = np.einsum('ipq,q->pi', comult, functional)
+        operator = np.einsum("ipq,q->pi", comult, functional)
         projected = space.conj().T @ operator @ space
         candidates = [g / (counit @ g)
                       for g in (space @ np.linalg.eig(projected)[1]).T
                       if abs(counit @ g) > 1e-8]
         found = [g for g in candidates
-                 if np.allclose(np.einsum('i,ipq->pq', g, comult),
+                 if np.allclose(np.einsum("i,ipq->pq", g, comult),
                                 np.outer(g, g), atol=1e-6)]
         if not found:
             raise ValueError("the square of the antipode is not inner "
                              "by a grouplike, there is no pivotal element")
         found.sort(key=lambda g: repr(np.round(g, 6).tolist()))
-        states = [Box[complex]('g', Dim(1), self.ty, g.tolist())
+        states = [Box[complex]("g", Dim(1), self.ty, g.tolist())
                   for g in found]
         if self.R is not None and len(states) > 1:
             states.sort(key=lambda state: not self.is_ribbon(state))
@@ -282,13 +282,13 @@ class Algebra:
         _, _, mult, _, S, _ = self.arrays
         u = self.drinfeld_element.eval(dtype=complex).array.reshape(n)
         g = pivot.eval(dtype=complex).array.reshape(n)
-        v = np.einsum('i,j,ijk->k', u, S.T @ g, mult)
-        return np.allclose(np.einsum('i,ijk->jk', v, mult),
-                           np.einsum('i,jik->jk', v, mult), atol=1e-6) \
+        v = np.einsum("i,j,ijk->k", u, S.T @ g, mult)
+        return np.allclose(np.einsum("i,ijk->jk", v, mult),
+                           np.einsum("i,jik->jk", v, mult), atol=1e-6) \
             and np.allclose(S.T @ v, v, atol=1e-6) \
             and np.allclose(
-                np.einsum('i,j,ijk->k', v, v, mult),
-                np.einsum('i,j,ijk->k', u, S.T @ u, mult), atol=1e-6)
+                np.einsum("i,j,ijk->k", v, v, mult),
+                np.einsum("i,j,ijk->k", u, S.T @ u, mult), atol=1e-6)
 
     @cached_property
     def ribbon_element(self):
@@ -311,8 +311,8 @@ class Algebra:
         _, _, mult, _, S, _ = self.arrays
         u = self.drinfeld_element.eval(dtype=complex).array.reshape(n)
         g = self.pivotal_element.eval(dtype=complex).array.reshape(n)
-        v = np.einsum('i,j,ijk->k', u, S.T @ g, mult)
-        return Box[complex]('v', Dim(1), self.ty, v.tolist())
+        v = np.einsum("i,j,ijk->k", u, S.T @ g, mult)
+        return Box[complex]("v", Dim(1), self.ty, v.tolist())
 
     def __repr__(self):
         optional = "" if self.R is None else f", R={self.R!r}"
@@ -339,8 +339,8 @@ class Algebra:
         >>> H = Algebra.sweedler()
         >>> assert loads(dumps(H)) == H
         """
-        names = ('unit', 'counit', 'mult', 'comult', 'antipode', 'R')
-        return dict({'factory': factory_name(type(self))}, **{
+        names = ("unit", "counit", "mult", "comult", "antipode", "R")
+        return dict({"factory": factory_name(type(self))}, **{
             name: generator.to_tree()
             for name, generator in zip(names, self.generators)
             if generator is not None})
@@ -349,7 +349,7 @@ class Algebra:
     def from_tree(cls, tree: dict) -> Algebra:
         return cls(**{name: from_tree(generator)
                       for name, generator in tree.items()
-                      if name != 'factory'})
+                      if name != "factory"})
 
     @classmethod
     def from_arrays(cls, unit, counit, mult, comult, antipode, R=None):
@@ -370,12 +370,12 @@ class Algebra:
             return Box[complex](name, dom, cod, array.tolist())
 
         return cls(
-            unit=gen('η', Dim(1), ty, unit),
-            counit=gen('ε', ty, Dim(1), counit),
-            mult=gen('∇', ty @ ty, ty, mult),
-            comult=gen('Δ', ty, ty @ ty, comult),
-            antipode=gen('S', ty, ty, antipode),
-            R=None if R is None else gen('R', Dim(1), ty @ ty, R))
+            unit=gen("η", Dim(1), ty, unit),
+            counit=gen("ε", ty, Dim(1), counit),
+            mult=gen("∇", ty @ ty, ty, mult),
+            comult=gen("Δ", ty, ty @ ty, comult),
+            antipode=gen("S", ty, ty, antipode),
+            R=None if R is None else gen("R", Dim(1), ty @ ty, R))
 
     def is_associative(self):
         """ ``(mult @ ty) >> mult == (ty @ mult) >> mult``. """
@@ -676,12 +676,12 @@ class Double(Algebra):
 
     def to_tree(self) -> dict:
         """ Serialise a double by the tree of its base. """
-        return {'factory': factory_name(type(self)),
-                'base': self.base.to_tree()}
+        return {"factory": factory_name(type(self)),
+                "base": self.base.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Double:
-        return cls(from_tree(tree['base']))
+        return cls(from_tree(tree["base"]))
 
 
 class Representation[algebra](TestableGeneric, frobenius.Dim):
@@ -723,7 +723,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
     >>> assert V == Dim(2)
     >>> ty = V.action.cod
     >>> (D.mult @ ty >> V.action).to_map().draw(  # doctest: +EXTRA
-    ...     doctest='docs/_static/hopf/module.dot')
+    ...     doctest="docs/_static/hopf/module.dot")
 
     .. graphviz:: /_static/hopf/module.dot
         :align: center
@@ -774,15 +774,15 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         >>> V = Representation[D].anyon(1, 1)
         >>> assert loads(dumps(V)) == V and loads(dumps(V)).action == V.action
         """
-        return {'factory': factory_name(get_origin(type(self))),
-                'algebra': self.algebra.to_tree(),
-                'dim': Dim(*self.inside).to_tree(),
-                'action': self.action.to_tree()}
+        return {"factory": factory_name(get_origin(type(self))),
+                "algebra": self.algebra.to_tree(),
+                "dim": Dim(*self.inside).to_tree(),
+                "action": self.action.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Representation:
-        return cls[from_tree(tree['algebra'])](
-            from_tree(tree['dim']), from_tree(tree['action']))
+        return cls[from_tree(tree["algebra"])](
+            from_tree(tree["dim"]), from_tree(tree["action"]))
 
     def tensor(self, *others):
         """
@@ -928,7 +928,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
                     table[inverse[transversal[new]], h], transversal[c]])
                 array[new, h, i * d:(i + 1) * d, j * d:(j + 1) * d] = pi[z].T
         action = Box[complex](
-            'ρ', double.ty @ Dim(dim), Dim(dim), array.reshape(-1).tolist())
+            "ρ", double.ty @ Dim(dim), Dim(dim), array.reshape(-1).tolist())
         return cls(Dim(dim), action)
 
     @classmethod
@@ -958,7 +958,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         for i, g in enumerate(H.elements):
             array[i, range(n), list(action(g))] = 1
         return cls(Dim(n), Box[complex](
-            'ρ', H.ty @ Dim(n), Dim(n), array.reshape(-1).tolist()))
+            "ρ", H.ty @ Dim(n), Dim(n), array.reshape(-1).tolist()))
 
     @classmethod
     def direct_sum(cls, reps):
@@ -984,7 +984,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             array[..., block_slice, block_slice] = block
             offset += dim
         action = Box[complex](
-            'ρ', H.ty @ Dim(d), Dim(d), array.reshape(-1).tolist())
+            "ρ", H.ty @ Dim(d), Dim(d), array.reshape(-1).tolist())
         return cls(Dim(d), action)
 
 
@@ -1040,7 +1040,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     >>> lhs, rhs = action >> braid.inside, Id(D.ty) @ braid.inside >> action
     >>> assert lhs.eval(dtype=complex).is_close(rhs.eval(dtype=complex))
     >>> lhs.to_map().draw(  # doctest: +EXTRA
-    ...   doctest='docs/_static/hopf/intertwiner.dot')
+    ...   doctest="docs/_static/hopf/intertwiner.dot")
 
     .. graphviz:: /_static/hopf/intertwiner.dot
         :align: center
@@ -1069,7 +1069,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
                     for x in (dom, cod))
         spaces = Dim(*dom.inside), Dim(*cod.inside)
         if not isinstance(inside, Diagram):
-            inside = Box('', *spaces, inside)
+            inside = Box("", *spaces, inside)
         if inside.dom != spaces[0]:
             raise ValueError(messages.WRONG_DOM.format(spaces[0], inside.dom))
         if inside.cod != spaces[1]:
@@ -1105,19 +1105,19 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         >>> braid = Intertwiner[D].braid(V, V)
         >>> assert loads(dumps(braid)) == braid
         """
-        tree = {'factory': factory_name(get_origin(type(self))),
-                'inside': self.inside.to_tree(),
-                'dom': self.dom.to_tree(), 'cod': self.cod.to_tree()}
+        tree = {"factory": factory_name(get_origin(type(self))),
+                "inside": self.inside.to_tree(),
+                "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
         if self.algebra is not None:
-            tree['algebra'] = self.algebra.to_tree()
+            tree["algebra"] = self.algebra.to_tree()
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Intertwiner:
         """ Load an intertwiner as a member of ``cls[algebra]``. """
-        algebra = from_tree(tree['algebra']) if 'algebra' in tree else None
+        algebra = from_tree(tree["algebra"]) if "algebra" in tree else None
         return cls[algebra](*map(
-            from_tree, (tree['inside'], tree['dom'], tree['cod'])))
+            from_tree, (tree["inside"], tree["dom"], tree["cod"])))
 
     @classmethod
     def id(cls, dom=None):
@@ -1248,8 +1248,8 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         if not is_dagger:
             unit, _, mult, *_ = H.arrays
             v = state.eval(dtype=complex).array.reshape(H.dim)
-            inverse = np.linalg.solve(np.einsum('i,ijk->kj', v, mult), unit)
-            state = Box[complex]('v⁻¹', Dim(1), H.ty, inverse.tolist())
+            inverse = np.linalg.solve(np.einsum("i,ijk->kj", v, mult), unit)
+            state = Box[complex]("v⁻¹", Dim(1), H.ty, inverse.tolist())
         body = state @ Id(Dim(*dom.inside)) >> dom.action
         return cls(body, dom, dom)
 
@@ -1361,7 +1361,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         ...     >> Id(Dim(16)) @ (V @ V).action >> Q.inside
         >>> assert lhs.eval(dtype=complex).is_close(rhs.eval(dtype=complex))
         >>> lhs.to_map().draw(  # doctest: +EXTRA
-        ...   doctest='docs/_static/hopf/chart.dot')
+        ...   doctest="docs/_static/hopf/chart.dot")
 
         .. graphviz:: /_static/hopf/chart.dot
             :align: center
@@ -1418,13 +1418,13 @@ class Functor(ribbon.Functor):
     >>> e = Representation[D].anyon(0, -1)
     >>> m = Representation[D].anyon(1, 1)
     >>> V = Representation[D].direct_sum([e, m])
-    >>> x = ribbon.Ty('x')
+    >>> x = ribbon.Ty("x")
     >>> F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     >>> network = F(ribbon.Braid(x, x).trace(left=True))
     >>> assert network.eval(dtype=complex).is_close(
     ...     F(ribbon.Twist(x)).eval(dtype=complex))
     >>> network.inside.to_map().draw(  # doctest: +EXTRA
-    ...     doctest='docs/_static/hopf/ribbon-functor.dot')
+    ...     doctest="docs/_static/hopf/ribbon-functor.dot")
 
     .. graphviz:: /_static/hopf/ribbon-functor.dot
         :align: center

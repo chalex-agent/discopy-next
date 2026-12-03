@@ -230,21 +230,21 @@ class BitControlledGate(Channel):
                 | self.default_gate.free_symbols
 
         def to_tree(self) -> dict:
-            tree = {'factory': factory_name(BitControlledGate),
-                    'control_gate': self.control_gate.to_tree(),
-                    'default_gate': self.default_gate.to_tree()}
+            tree = {"factory": factory_name(BitControlledGate),
+                    "control_gate": self.control_gate.to_tree(),
+                    "default_gate": self.default_gate.to_tree()}
             if self.is_dagger:
-                tree['is_dagger'] = True
+                tree["is_dagger"] = True
             if self.classical:
-                tree['classical'] = True
+                tree["classical"] = True
             return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(from_tree(tree['control_gate']),
-                   from_tree(tree['default_gate']),
-                   is_dagger=tree.get('is_dagger', False),
-                   classical=tree.get('classical', False))
+        return cls(from_tree(tree["control_gate"]),
+                   from_tree(tree["default_gate"]),
+                   is_dagger=tree.get("is_dagger", False),
+                   classical=tree.get("classical", False))
 
     def __new__(cls, diag, default_box=None, is_dagger=False, classical=False):
         if default_box is not None:
@@ -326,14 +326,14 @@ class ClassicalBox(CQMap):
     Base class for classical boxes.
     """
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'name': self.name,
-                'density_matrix': self.density_matrix.to_tree(),
-                'dom': self.dom.to_tree(), 'cod': self.cod.to_tree()}
+        return {"factory": factory_name(type(self)), "name": self.name,
+                "density_matrix": self.density_matrix.to_tree(),
+                "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['name'], from_tree(tree['density_matrix']),
-                   from_tree(tree['dom']), from_tree(tree['cod']))
+        return cls(tree["name"], from_tree(tree["density_matrix"]),
+                   from_tree(tree["dom"]), from_tree(tree["cod"]))
 
 
 class Scalar(ClassicalBox):
@@ -354,11 +354,11 @@ class Scalar(ClassicalBox):
         return f"{factory_name(type(self))}({self.value!r})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'value': self.value}
+        return {"factory": factory_name(type(self)), "value": self.value}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['value'])
+        return cls(tree["value"])
 
 
 class Add(ClassicalBox):
@@ -379,11 +379,11 @@ class Add(ClassicalBox):
         return f"{factory_name(type(self))}({len(self.dom)})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'n': len(self.dom)}
+        return {"factory": factory_name(type(self)), "n": len(self.dom)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['n'])
+        return cls(tree["n"])
 
 
 class Sub(ClassicalBox):
@@ -409,7 +409,7 @@ class Sub(ClassicalBox):
         return f"{factory_name(type(self))}()"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self))}
+        return {"factory": factory_name(type(self))}
 
     @classmethod
     def from_tree(cls, tree: dict):
@@ -501,11 +501,11 @@ class CopyN(ClassicalBox):
         return f"{factory_name(type(self))}({len(self.cod)})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'n': len(self.cod)}
+        return {"factory": factory_name(type(self)), "n": len(self.cod)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['n'])
+        return cls(tree["n"])
 
 
 class SwapN(ClassicalBox):
@@ -567,11 +567,11 @@ class PostselectBit(ClassicalBox):
         return f"{factory_name(type(self))}({bits})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)), 'bits': list(self.bits)}
+        return {"factory": factory_name(type(self)), "bits": list(self.bits)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(*tree['bits'])
+        return cls(*tree["bits"])
 
 
 class PostselectDigit(ClassicalBox):
@@ -603,12 +603,12 @@ class PostselectDigit(ClassicalBox):
         return f"{factory_name(type(self))}({digits})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'digits': list(self.digits)}
+        return {"factory": factory_name(type(self)),
+                "digits": list(self.digits)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(*tree['digits'])
+        return cls(*tree["digits"])
 
 
 class Not(ClassicalBox):
@@ -770,13 +770,13 @@ class Z(ClassicalBox):
             f"{len(self.cod)}, {self.phase!r})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'n_legs_in': len(self.dom), 'n_legs_out': len(self.cod),
-                'phase': self.phase}
+        return {"factory": factory_name(type(self)),
+                "n_legs_in": len(self.dom), "n_legs_out": len(self.cod),
+                "phase": self.phase}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['n_legs_in'], tree['n_legs_out'], tree['phase'])
+        return cls(tree["n_legs_in"], tree["n_legs_out"], tree["phase"])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(len(self.dom), len(self.cod), lambdify(
@@ -921,12 +921,12 @@ class BinaryMatrix(ControlChannel):
         return f"{factory_name(type(self))}({matrix})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'matrix': self.density_matrix.matrix.tolist()}
+        return {"factory": factory_name(type(self)),
+                "matrix": self.density_matrix.matrix.tolist()}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['matrix'])
+        return cls(tree["matrix"])
 
 
 class Digit(ClassicalBox):
@@ -956,12 +956,12 @@ class Digit(ClassicalBox):
         return f"{factory_name(type(self))}({photons})"
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'photons': list(self.photons)}
+        return {"factory": factory_name(type(self)),
+                "photons": list(self.photons)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(*tree['photons'])
+        return cls(*tree["photons"])
 
 
 Bit = lambda *bits: PostselectBit(*bits).dagger()  # noqa: E731

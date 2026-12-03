@@ -109,10 +109,10 @@ class Wire(pivotal.Wire):
         z : The winding number, zero up to its one winding.
 
     >>> from discopy.monoidal import Colour
-    >>> x = Wire('x', dom=Colour('a'), cod=Colour('b'))
+    >>> x = Wire("x", dom=Colour("a"), cod=Colour("b"))
     >>> assert x.l == x.r and (x.l.dom, x.l.cod) == (x.cod, x.dom)
-    >>> assert x.l.l == x and Wire('y').l == Wire('y')
-    >>> assert Wire('y', 1) == Wire('y') and Wire('y', 1).l.l == Wire('y')
+    >>> assert x.l.l == x and Wire("y").l == Wire("y")
+    >>> assert Wire("y", 1) == Wire("y") and Wire("y", 1).l.l == Wire("y")
     """
     def __setstate__(self, state):
         super().__setstate__(state)
@@ -142,7 +142,7 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     and a traced closed Markov one.
 
     >>> from discopy import closed
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert isinstance(x, closed.markov.Ty)
     >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
 
@@ -212,8 +212,8 @@ class Layer(compact.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert Layer(Spider(1, 2, x), y, f).boxes_or_types == (
     ...     Cospan(x @ y, [0, 1], [0, 0, 1]), f)
     """
@@ -271,7 +271,7 @@ class Diagram(
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.from_cospan(x @ y, [1, 0], [0, 1]) == Swap(y, x)
         """
         left, right = list(left), list(right)
@@ -290,7 +290,7 @@ class Diagram(
         """
         The cospan of a cofunction, i.e. with the identity as left leg.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
         ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
         """
@@ -304,7 +304,7 @@ class Diagram(
         """
         The cospan of a function, i.e. with the identity as right leg.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
         ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
         """
@@ -349,9 +349,9 @@ class Diagram(
 
         Example
         -------
-        >>> spider = Spider(3, 5, Ty(''), "$\\\\phi$") @ Ty()
+        >>> spider = Spider(3, 5, Ty(""), "$\\\\phi$") @ Ty()
         >>> Equation(spider, spider.unfuse(), symbol="$\\\\mapsto$").draw(
-        ...     doctest='docs/_static/hypergraph/unfuse.svg')
+        ...     doctest="docs/_static/hypergraph/unfuse.svg")
 
         .. image:: /_static/hypergraph/unfuse.svg
             :align: center
@@ -377,10 +377,10 @@ class Box(traced.Box, compact.Box, comarkov.Box, Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x, is_affine=False)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x, is_affine=False)
     >>> assert f.r[::-1][::-1] == f.r and f.r.l == f
-    >>> assert Box('g', x, x).is_cartesian and not Box('g', x, x).r.is_affine
+    >>> assert Box("g", x, x).is_cartesian and not Box("g", x, x).r.is_affine
     """
     serialised_attrs = pivotal.Box.serialised_attrs + (
         "is_deterministic", "is_affine")
@@ -430,7 +430,7 @@ class Cospan(Box):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
     >>> assert f.dom == x @ y @ x and f.cod == y @ y
     >>> assert Equation(f, x @ Swap(y, x) >> Spider(2, 0, x) @ Spider(1, 2, y))
@@ -441,7 +441,7 @@ class Cospan(Box):
 
     >>> assert Spider(2, 0, x) @ Spider(1, 2, y) @ x\\
     ...     == Cospan(x @ y @ x, [0, 0, 1, 2], [1, 1, 2])
-    >>> f.draw(doctest='docs/_static/frobenius/cospan.svg')
+    >>> f.draw(doctest="docs/_static/frobenius/cospan.svg")
 
     .. image:: /_static/frobenius/cospan.svg
         :align: center
@@ -499,7 +499,7 @@ class Cospan(Box):
         apex without exactly one leg in and one out, so that a permutation
         counts zero and a cup or a cap one, as their boxes do.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.spiders(2, 1, x @ y).size == 2
         >>> assert Cospan(x @ y, [0, 1], [1, 0]).size == 0
         """
@@ -522,7 +522,7 @@ class Cospan(Box):
         the same side a cup or a cap. It is how a cospan is drawn and how a
         functor sends it, as each of these boxes.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> print(Cospan(x @ y, [0, 1, 0], [1, 1]).to_spiders())
         Permutation(x @ y @ x, [0, 2, 1]) >> Cup(x, x) @ Spider(1, 2, y)
         """
@@ -556,7 +556,7 @@ class Cospan(Box):
         Serialise a cospan, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
         >>> assert loads(dumps(f)) == f
         """
@@ -566,7 +566,7 @@ class Cospan(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Cospan:
-        return cls(from_tree(tree['apex']), tree['left'], tree['right'])
+        return cls(from_tree(tree["apex"]), tree["left"], tree["right"])
 
     def dagger(self) -> Diagram:
         """ The cospan the other way round, i.e. its legs swapped. """
@@ -587,7 +587,7 @@ class Cospan(Box):
         Parameters:
             other : The cospan to compose with.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Spider(1, 2, x).fuse(Spider(2, 1, x)) == Id(x)
         >>> assert Cap(x, x).fuse(Cup(x, x)) == Spider(0, 0, x)
         """
@@ -606,7 +606,7 @@ class Cospan(Box):
         apexes, from which point the layers are those of an ordinary
         :meth:`~discopy.monoidal.Diagram.tensor`.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Spider(1, 0, x).tensor(y, Cup(x, x))\\
         ...     == Cospan(x @ y @ x, [0, 1, 2, 2], [1])
         """
@@ -670,7 +670,7 @@ class Cup(compact.Cup, Box):
         """
         Load a cup with its flags, which a pickle from before them lacks.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> cup, state = Cup(x, x.r), dict(Cup(x, x.r).__dict__)
         >>> del state["affine"]
         >>> old = Cup.__new__(Cup)
@@ -712,7 +712,7 @@ class Permutation(
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert isinstance(Swap(x, y), Cospan)
     >>> assert Swap(x, y).legs == finset.Cospan([0, 1], [1, 0])
     """
@@ -757,7 +757,7 @@ class Spider(Box):
 
     Examples
     --------
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> spider = Spider(1, 2, x)
     >>> assert spider.dom == x and spider.cod == x @ x
     >>> assert spider.is_cartesian and not spider.r.is_affine
@@ -793,7 +793,7 @@ class Spider(Box):
             phase = state.get("_data", None)
             str_data = "" if phase is None else f", {phase}"
             dom, cod, state["typ"] = (
-                state['_dom'], state['_cod'], state.pop('_typ'))
+                state["_dom"], state["_cod"], state.pop("_typ"))
             state["_name"] = type(self).__name__\
                 + f"({dom.n}, {cod.n}, {state['typ']}{str_data})"
         super().__setstate__(state)
@@ -804,7 +804,7 @@ class Spider(Box):
     def __getnewargs__(self):
         """ The arguments of the constructor, which a pickle reads.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> spider = Spider(1, 2, x, .5)
         >>> assert Spider(*spider.__getnewargs__()) == spider
         """
@@ -850,7 +850,7 @@ class Spider(Box):
         and negating a phase is left to :mod:`~discopy.quantum.zx`, where
         phases form a group.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> spider = Spider(1, 2, x, "$\\\\phi$")
         >>> print(spider.dagger())
         Spider(1, 2, x, $\\phi$)[::-1]
@@ -867,23 +867,23 @@ class Spider(Box):
         Serialise a spider by its legs, type and phase.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert loads(dumps(Spider(1, 2, x))) == Spider(1, 2, x)
         """
-        tree = {'factory': factory_name(type(self)),
-                'n_legs_in': len(self.dom), 'n_legs_out': len(self.cod),
-                'typ': self.typ.to_tree()}
+        tree = {"factory": factory_name(type(self)),
+                "n_legs_in": len(self.dom), "n_legs_out": len(self.cod),
+                "typ": self.typ.to_tree()}
         if self.phase is not None:
-            tree['phase'] = self.phase
+            tree["phase"] = self.phase
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Spider:
-        return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase'),
-                   is_dagger=tree.get('is_dagger', False))
+        return cls(tree["n_legs_in"], tree["n_legs_out"],
+                   from_tree(tree["typ"]), tree.get("phase"),
+                   is_dagger=tree.get("is_dagger", False))
 
     def rotate(self, left=False):
         del left
@@ -990,7 +990,7 @@ def coherence(cls: type, factory: Callable
 
     Example
     -------
-    >>> print(Spider(2, 2, Ty('x'), 0.5).unfuse())
+    >>> print(Spider(2, 2, Ty("x"), 0.5).unfuse())
     Spider(2, 1, x) >> Spider(1, 1, x, 0.5) >> Spider(1, 2, x)
     """
     def method(a, b, x, phase=None):

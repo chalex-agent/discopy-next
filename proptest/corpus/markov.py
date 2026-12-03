@@ -6,9 +6,9 @@ argument of a box and nested on the left of another.
 
 from discopy.markov import Box, Constant, TermBase, Ty, Variable, let
 
-x, y = Ty('x'), Ty('y')
-f, g = Constant(Box('f', x, y)), Constant(Box('g', y @ y, x))
-a = Variable('a', x)
+x, y = Ty("x"), Ty("y")
+f, g = Constant(Box("f", x, y)), Constant(Box("g", y @ y, x))
+a = Variable("a", x)
 
 copied = g(f(let(f(a), lambda b: g(b, b))), f(a))
 nested = let(let(f(a), lambda b: g(b, b)), lambda c: g(f(c), f(a)))

@@ -150,8 +150,8 @@ We can check that this channel is causal:
 
 We can calculate the probability of an input-output pair:
 
->>> state = Channel('state', zw.Create(1, 0, 1, 0))
->>> effect = Channel('effect', zw.Select(1, 0, 1, 0))
+>>> state = Channel("state", zw.Create(1, 0, 1, 0))
+>>> effect = Channel("effect", zw.Select(1, 0, 1, 0))
 >>> prob = (state >> channel >> effect).double(\\
 ...     ).to_tensor().eval().array
 >>> amp = (zw.Create(1, 0, 1, 0) >> circ >> zw.Select(1, 0, 1, 0)\\
@@ -160,8 +160,8 @@ We can calculate the probability of an input-output pair:
 
 We can check that the probabilities of a normalised state sum to 1:
 
->>> bell_state = Channel('Bell', diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
->>> dual_rail = Channel('2R', diagram.dual_rail(2))
+>>> bell_state = Channel("Bell", diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
+>>> dual_rail = Channel("2R", diagram.dual_rail(2))
 >>> measure = Discard(qmode ** 3) @ Measure(qmode)
 >>> setup = bell_state >> dual_rail >> channel >> measure
 >>> assert np.isclose(sum(setup.double().to_tensor().eval().array), 1)
@@ -1448,7 +1448,7 @@ class Diagram(frobenius.Diagram):
                 any(not ty.is_classical for ty in generator.dom.inside)
             ):
                 return False
-            if hasattr(generator, 'env') and generator.env != diagram.Ty():
+            if hasattr(generator, "env") and generator.env != diagram.Ty():
                 return False
 
             # if we prepare quantum from classical types, it's not pure
@@ -2167,7 +2167,7 @@ class Measure(Channel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of its domain, the one argument it is built from. """
-        return cls(from_tree(tree['dom']))
+        return cls(from_tree(tree["dom"]))
 
     def inflate(self, d):
         r""" A specific choice of inflation for the Measure channel.
@@ -2223,14 +2223,14 @@ class Encode(Channel):
         """
         tree = super().to_tree()
         if self.internal_states is not None:
-            tree['internal_states'] = [
+            tree["internal_states"] = [
                 list(state) for state in self.internal_states]
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
-        return cls(from_tree(tree['dom']), None if states is None
+        states = tree.get("internal_states")
+        return cls(from_tree(tree["dom"]), None if states is None
                    else tuple(map(list, states)))
 
     def inflate(self, d):
@@ -2286,7 +2286,7 @@ class Discard(Channel):
     @classmethod
     def from_tree(cls, tree: dict):
         """ Decode a box of its domain, the one argument it is built from. """
-        return cls(from_tree(tree['dom']))
+        return cls(from_tree(tree["dom"]))
 
     def inflate(self, d):
         """

@@ -155,15 +155,15 @@ class Equation[T]:
     so we can compare arrows up to the function that counts them modulo 2:
 
     >>> from discopy.cat import Ob, Box, Equation
-    >>> x = Ob('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ob("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> parity = lambda term: len(term.inside) % 2
     >>> assert not Equation(f, f >> g >> g)
     >>> assert Equation(f, f >> g >> g, up_to=parity)
 
     A name labels an equation without changing whether it holds:
 
-    >>> involution = Equation(f >> f, Box('id', x, x), name="involution")
+    >>> involution = Equation(f >> f, Box("id", x, x), name="involution")
     >>> print(involution)
     Equation(f >> f, id, name='involution')
     >>> assert involution != Equation(*involution.terms)
@@ -193,8 +193,8 @@ class Equation[T]:
         :attr:`up_to`, whose name the attribute already takes.
 
         >>> from discopy.cat import Ob, Box, Equation
-        >>> x = Ob('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ob("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> assert Equation(f >> g, g >> f).modulo(lambda _: True)
         """
         result = copy(self)
@@ -211,8 +211,8 @@ class Equation[T]:
         type. Whether an equation holds is :meth:`__bool__`, not this.
 
         >>> from discopy.cat import Ob, Box, Equation
-        >>> x = Ob('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ob("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> assert Equation(f, g) == Equation(f, g) != Equation(g, f)
         >>> assert Equation(f, g) != Equation(f, g, symbol="->")
         >>> assert Equation(f, g, name="e") != Equation(f, g, name="d")
@@ -231,7 +231,7 @@ class Equation[T]:
         hashable when its terms are.
 
         >>> from discopy.cat import Ob, Equation
-        >>> assert hash(Equation(Ob('x'))) == hash(Equation(Ob('x')))
+        >>> assert hash(Equation(Ob("x"))) == hash(Equation(Ob("x")))
         >>> hash(Equation([1], [1]))
         Traceback (most recent call last):
         ...
@@ -248,9 +248,9 @@ class Equation[T]:
         an ``up_to`` of its own, a callable with no representation.
 
         >>> from discopy.cat import Ob, Box, Equation
-        >>> Equation(Box('f', Ob('x'), Ob('x')))
+        >>> Equation(Box("f", Ob("x"), Ob("x")))
         cat.Equation(cat.Box('f', cat.Ob('x'), cat.Ob('x')))
-        >>> Equation(Ob('x'), Ob('y'), symbol="->", name="e")
+        >>> Equation(Ob("x"), Ob("y"), symbol="->", name="e")
         cat.Equation(cat.Ob('x'), cat.Ob('y'), symbols=('->',), name='e')
         """
         symbols = () if all(symbol == self.symbol for symbol in self.symbols)\
@@ -312,8 +312,8 @@ def quotient(category, term):
 
     >>> from discopy import symmetric
     >>> from discopy.matrix import Matrix
-    >>> x = symmetric.Ty('x')
-    >>> f = symmetric.Box('f', x, x)
+    >>> x = symmetric.Ty("x")
+    >>> f = symmetric.Box("f", x, x)
     >>> assert quotient(symmetric.Diagram, f) == f.to_hypergraph()
     >>> m = Matrix[int].id(2)
     >>> assert quotient(Matrix[int], m) is m
@@ -450,7 +450,7 @@ def substitute(annotation, scope: dict):
 
     >>> from discopy.monoidal import Ty
     >>> A, B = TypeVar("A"), TypeVar("B")
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert substitute(Tensor[A, B], {A: x, B: y}) == x @ y
     """
     if isinstance(annotation, TypeVar | TypeVarTuple | ParamSpec)\
@@ -475,8 +475,8 @@ class Constructor:
 
     >>> from discopy.monoidal import Ty
     >>> A = TypeVar("A")
-    >>> assert isinstance(Tensor[A, Ty('y')], GenericAlias)
-    >>> assert Tensor[Ty('x'), Ty('y')] == Ty('x', 'y')
+    >>> assert isinstance(Tensor[A, Ty("y")], GenericAlias)
+    >>> assert Tensor[Ty("x"), Ty("y")] == Ty("x", "y")
     """
     def __class_getitem__(cls, args):
         args = args if isinstance(args, tuple) else (args, )
@@ -496,7 +496,7 @@ class Tensor[*Objects](Constructor):
     typechecker and the object ``A @ B`` once the variables are sampled.
 
     >>> from discopy.monoidal import Ty
-    >>> assert Tensor[Ty('x'), Ty('y')] == Ty('x', 'y')
+    >>> assert Tensor[Ty("x"), Ty("y")] == Ty("x", "y")
     """
     @staticmethod
     def form(*objects):
@@ -541,7 +541,7 @@ class Delay[Coarse, Object](Constructor):
     its own, e.g. a natural number, is its own delay.
 
     >>> from discopy.feedback import Ty, Diagram
-    >>> assert Delay[Diagram, Ty('x')] == Ty('x').delay()
+    >>> assert Delay[Diagram, Ty("x")] == Ty("x").delay()
     """
     @staticmethod
     def form(*args):
@@ -555,7 +555,7 @@ class Head[Object](Constructor):
     :class:`~discopy.abc.DataflowCategory`.
 
     >>> from discopy.dataflow.symmetric import Ty
-    >>> assert Head[Ty('x')] == Ty('x').head
+    >>> assert Head[Ty("x")] == Ty("x").head
     """
     @staticmethod
     def form(*args):
@@ -579,7 +579,7 @@ class Bang[Coarse, Object](Constructor):
     identity reads each object as its own bang.
 
     >>> from discopy.linear.monoidal import Ty, Diagram
-    >>> assert Bang[Diagram, Ty('x')] == Ty('x').bang()
+    >>> assert Bang[Diagram, Ty("x")] == Ty("x").bang()
     """
     @staticmethod
     def form(*args):
@@ -619,7 +619,7 @@ class Repeat[Object, N](Constructor):
     An object repeated a number of times in a signature, ``x ** n``.
 
     >>> from discopy.monoidal import Ty
-    >>> assert Repeat[Ty('x'), 2] == Ty('x', 'x')
+    >>> assert Repeat[Ty("x"), 2] == Ty("x", "x")
     """
     @staticmethod
     def form(*args):
@@ -669,8 +669,8 @@ def inhabits(value, kind) -> bool:
     subclass of ``T``.
 
     >>> from discopy.monoidal import Ty, Box, Diagram
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert inhabits(f, Hom[Diagram, x, y])
     >>> assert not inhabits(f, Hom[Diagram, y, x])
     >>> assert inhabits(Equation(f, f), Equation[Hom[Diagram, x, y]])
@@ -1137,7 +1137,7 @@ class Rule[**P, T](Declaration[P, T]):
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
     ['ax', 'cut']
-    >>> f, g = Box('f', Ob('x'), Ob('y')), Box('g', Ob('y'), Ob('z'))
+    >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.cut(f, g) == f >> g
     """
 
@@ -1180,7 +1180,7 @@ class Rule[**P, T](Declaration[P, T]):
 
         >>> from discopy.abc import Category
         >>> from discopy.cat import Ob
-        >>> Category.cut.given(Ob('x'), Ob('y'))
+        >>> Category.cut.given(Ob("x"), Ob("y"))
         {'A': cat.Ob('x'), 'C': cat.Ob('y')}
         """
         variables = {
@@ -1452,7 +1452,7 @@ class Serialisable[T](Testable[T]):
         lexicographically.
 
         >>> from discopy.cat import Box, Ob
-        >>> print(*Box('f', Ob('x'), Ob('y'), data=[1]).order_key())
+        >>> print(*Box("f", Ob("x"), Ob("y"), data=[1]).order_key())
         cat.Box (2, 'f') (3, ('cat.Ob', (2, 'x'))) (3, ('cat.Ob', (2, 'y'))) \
 (1, False) (5, '[1]') (4, 0, ()) (2, 'bubble')
         """
@@ -1472,18 +1472,18 @@ class Serialisable[T](Testable[T]):
 
         >>> from discopy.cat import Box, Ob
         >>> x, y, z = map(Ob, "xyz")
-        >>> f, g = Box('f', x, y), Box('f', x, z)
+        >>> f, g = Box("f", x, y), Box("f", x, z)
         >>> assert f < g and not g < f and g > f and f <= f and g >= f
-        >>> assert Box('f', y, y) < Box('g', x, x)
-        >>> h = Box('f', x, y, data=1)
+        >>> assert Box("f", y, y) < Box("g", x, x)
+        >>> h = Box("f", x, y, data=1)
         >>> assert (f < h) != (h < f) and not f < f
         >>> assert sorted([g, f]) == sorted([f, g]) == [f, g]
 
         Wires are ordered by name, then by colours and dagger.
 
         >>> from discopy.monoidal import Colour, Diagram, Ty, Wire
-        >>> w = Wire('x')
-        >>> assert Wire('w') < w < w.dagger() and not w.dagger() < w
+        >>> w = Wire("x")
+        >>> assert Wire("w") < w < w.dagger() and not w.dagger() < w
         >>> assert w.dagger() > w and not w > w.dagger() and not w < w
 
         Types are ordered by length first, then lexicographically on the
@@ -1492,13 +1492,13 @@ class Serialisable[T](Testable[T]):
         >>> x, y, z = map(Ty, "xyz")
         >>> assert sorted([z, x @ y, x, y]) == [x, y, z, x @ y]
         >>> assert x < x[::-1] and x[::-1] > x and not x > x[::-1]
-        >>> assert Ty.id(Colour('green')) < Ty.id(Colour('red'))
+        >>> assert Ty.id(Colour("green")) < Ty.id(Colour("red"))
 
         Terms of distinct factories are ordered by factory, and a term with
         no :code:`serialised_attrs`, e.g. a diagram, is not ordered.
 
         >>> from discopy.tensor import Dim
-        >>> assert Dim(2) < Colour('x') < Ty('x') < Wire('x')
+        >>> assert Dim(2) < Colour("x") < Ty("x") < Wire("x")
         >>> Diagram.id(x) < Diagram.id(y)
         Traceback (most recent call last):
         ...
@@ -1536,7 +1536,7 @@ class Serialisable[T](Testable[T]):
 
         >>> import numpy as np
         >>> from discopy.tensor import Box, Dim
-        >>> b = Box[np.float32]('f', Dim(1), Dim(1), [0.5])
+        >>> b = Box[np.float32]("f", Dim(1), Dim(1), [0.5])
         >>> assert eval(repr(b), type(b).environment()) == b
         """
         import numpy
@@ -1797,7 +1797,7 @@ def assert_laws(laws: tuple[Axiom, ...], term) -> None:
     Example
     -------
     >>> from discopy.cat import Arrow, Box, Ob
-    >>> assert_laws((Arrow.repr_transparency, ), Box('f', Ob('x'), Ob('y')))
+    >>> assert_laws((Arrow.repr_transparency, ), Box("f", Ob("x"), Ob("y")))
     """
     for law in laws:
         verdict = law(term)

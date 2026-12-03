@@ -6,11 +6,11 @@ from discopy.pivotal import *
 
 def test_trace():
     with raises(AxiomError):
-        Box('f', 'x', 'y').trace()
+        Box("f", "x", "y").trace()
 
 
 def test_Sum():
-    f = Box('f', 'x', 'x')
+    f = Box("f", "x", "x")
     assert Sum([f]) == f
     assert isinstance(f + f, Sum) and (f + f).terms == (f, f)
     image = Functor(lambda x: x, {f: f + f})(f)
@@ -19,25 +19,25 @@ def test_Sum():
 
 def test_Box_is_traced():
     from discopy import feedback
-    x = Ty('x')
-    assert isinstance(Box('f', x, x), feedback.Box)
+    x = Ty("x")
+    assert isinstance(Box("f", x, x), feedback.Box)
 
 
 def test_subs_keeps_winding_number_and_time_step():
     phi = importorskip("sympy").Symbol("phi")
     from discopy.lambek.pregroup import Ty as P, Word
-    x = Ty('x')
-    f = Box('f', x, x @ x, data=phi)
+    x = Ty("x")
+    f = Box("f", x, x @ x, data=phi)
     assert f.delay().r.subs(phi, 1) == f.subs(phi, 1).delay().r
     assert f.lambdify(phi)(1).r[::-1] == f.r[::-1].lambdify(phi)(1)
-    n, s = P('n'), P('s')
-    word = Word('w', n @ s, dom=n.r, data=phi)
-    assert word.l.subs(phi, 1) == Word('w', n @ s, dom=n.r, data=1).l
+    n, s = P("n"), P("s")
+    word = Word("w", n @ s, dom=n.r, data=phi)
+    assert word.l.subs(phi, 1) == Word("w", n @ s, dom=n.r, data=1).l
 
 
 def test_Bubble_rotate():
-    x, y = Ty('x'), Ty('y')
-    bubble = Box('f', x, y).bubble()
+    x, y = Ty("x"), Ty("y")
+    bubble = Box("f", x, y).bubble()
     assert bubble.r.z == bubble.l.z == 1 and bubble.r.r == bubble
 
 
@@ -52,7 +52,7 @@ def test_TemperleyLieb_against_compact_hypergraphs():
     from discopy import compact
 
     def build(steps):
-        x, y = Ty('x'), Ty('y')
+        x, y = Ty("x"), Ty("y")
         result = Id(x @ y)
         for kind, i, atom in steps:
             cod = result.cod
@@ -82,13 +82,13 @@ def test_TemperleyLieb_against_compact_hypergraphs():
                      for layer in result.inside)
         assert compact.Equation(to_compact(diagram), to_compact(result))
     assert fused > 50
-    x = Ty('x')
+    x = Ty("x")
     assert not compact.Equation(
         to_compact(Cap(x, x.r) >> Cup(x, x.r)), to_compact(Id(Ty())))
 
 
 def test_TemperleyLieb_loops():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
     nested = Cap(x, x.r) >> x @ loop(y) @ x.r >> Cup(x, x.r)
     assert nested.foliation() == TemperleyLieb(

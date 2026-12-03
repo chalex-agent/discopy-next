@@ -41,7 +41,7 @@ and embeds faithfully into the free balanced traced category.
 The trace of a braid is not its twist on the nose, and a braid delays as
 its wires do.
 
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> assert Braid(x, x).trace() != Twist(x) and Braid(x, x).trace().dom == x
 >>> assert Braid(x, x).delay() == Braid(x.d, x.d)
 """
@@ -66,8 +66,8 @@ class Ty(balanced.Ty, feedback.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -133,7 +133,7 @@ class BraidWord(balanced.BraidWord, Box):
     """
     A braid word in a balanced feedback diagram.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
     """
 
@@ -176,10 +176,10 @@ class DualRail(balanced.DualRail, Functor):
     The dual rail encoding of a balanced feedback diagram, which lands in
     balanced feedback diagrams, so that a trace has somewhere to go.
 
-    >>> z = Ty('z')
-    >>> g = Box('g', z @ z, z @ z)
+    >>> z = Ty("z")
+    >>> g = Box("g", z @ z, z @ z)
     >>> rails = balanced.double_rail(z @ z)
-    >>> assert g.trace().to_braided() == Box('g', rails, rails).trace(n=2)
+    >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
     """
     cod = Diagram
     dual_rail_twist_factory = DualRailTwist
@@ -208,9 +208,9 @@ class TraceTerm(feedback.TraceTerm, TermBase):
     The binding of a recursive variable in a balanced traced category, see
     :class:`~discopy.feedback.TraceTerm`.
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> term = u.trace(lambda w: Constant(f)(Variable("a", x), w))
     >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
     """
 

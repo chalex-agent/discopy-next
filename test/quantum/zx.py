@@ -68,8 +68,8 @@ def test_scalar():
 
 
 def test_Functor():
-    x = frobenius.Ty('x')
-    f = frobenius.Box('f', x, x)
+    x = frobenius.Ty("x")
+    f = frobenius.Box("f", x, x)
     F = frobenius.Functor(
         ob_map=lambda _: Nat(1),
         ar_map=lambda f: Z(len(f.dom), len(f.cod)),
@@ -126,7 +126,7 @@ def test_grad_numeric():
 def test_to_pyzx_errors():
     pytest.importorskip("pyzx", minversion=PYZX)
     with raises(NotImplementedError):
-        Box('f', Nat(1), Nat(1)).to_pyzx()
+        Box("f", Nat(1), Nat(1)).to_pyzx()
 
 
 def test_to_pyzx():
@@ -222,7 +222,7 @@ def test_from_pyzx_errors():
 def test_backnforth_pyzx_1():
     pytest.importorskip("pyzx", minversion=PYZX)
     from pyzx import Graph
-    path = 'test/fixtures/zx-graph.json'
+    path = "test/fixtures/zx-graph.json"
     graph = Graph.from_json(open(path).read())
     diagram = Diagram.from_pyzx(graph)
     backnforth = lambda diagram: Diagram.from_pyzx(diagram.to_pyzx())
@@ -482,7 +482,7 @@ def test_feedback_is_the_trace():
 
 
 def test_functor_into_zx_rebuilds_spiders():
-    x = frobenius.Ty('x')
+    x = frobenius.Ty("x")
     F = frobenius.Functor(ob_map={x: Nat(1)}, ar_map={}, cod=Diagram)
     assert F(frobenius.Spider(1, 2, x)) == Z(1, 2)
     assert F(frobenius.Diagram.spiders(2, 1, x @ x)).eval().is_close(
@@ -720,7 +720,7 @@ def test_Hypergraph_to_diagram_cuts_backward_wires():
     A wire that points backward is cut open and traced with a cup and a cap
     that stay boxes, rather than spiders that dissolve back into the wire.
     """
-    f = Box('f', Nat(1), Nat(1)).to_hypergraph()
+    f = Box("f", Nat(1), Nat(1)).to_hypergraph()
     cycle = Hypergraph.caps(Nat(1), Nat(1)) >> Hypergraph.cups(Nat(1), Nat(1))
     for graph in (cycle, (f >> f).interchange(0, 1),
                   (f @ Nat(1) >> Hypergraph.cups(Nat(1), Nat(1))).dagger()):
@@ -730,7 +730,7 @@ def test_Hypergraph_to_diagram_cuts_backward_wires():
 def test_Hypergraph_to_pyzx_errors():
     pytest.importorskip("pyzx", minversion=PYZX)
     with raises(ValueError):
-        Box('f', Nat(1), Nat(1)).to_hypergraph().to_pyzx()
+        Box("f", Nat(1), Nat(1)).to_hypergraph().to_pyzx()
 
 
 @pytest.mark.parametrize("seed", range(6))
