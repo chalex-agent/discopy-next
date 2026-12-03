@@ -197,9 +197,10 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         wire of the type to a term of the relational machine calculus, see
         :class:`Kappa`: it binds the variables and pops the stack into them,
         the first variable first, as the head of the stack is its first
-        wire. So a kappa in a kappa binds the wires in order, as at the
-        levels below. A string is a constant: the box of that name with no
-        input, applied to no value.
+        wire. A kappa is only outermost or the head of a ``let``: a kappa in
+        a kappa would be a lambda, which is not built yet, so it is refused
+        rather than read as a pop. A string is a constant: the box of that
+        name with no input, applied to no value.
 
         Parameters:
             function : The body, as a function of the variables.
@@ -212,14 +213,20 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         >>> assert copy.desugar() == x.exists(lambda a: a << a << a.dagger())
         >>> assert Equation(copy.eval(), Spider(1, 2, x))
         >>> g = Box('g', x @ y, x)
-        >>> nested = x(lambda a: y(lambda b: g(a, b)))
-        >>> assert nested.dom == x @ y and Equation(
-        ...     nested.eval(), g, (x @ y)(lambda a, b: g(a, b)).eval())
+        >>> assert Equation((x @ y)(lambda a, b: g(a, b)).eval(), g)
+        >>> x(lambda a: y(lambda b: g(a, b)))
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a kappa outermost or bound by a let, got \
+y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         >>> assert x('c') == Box('c', Ty(), x)()
         """
         if isinstance(function, str):
             return Application(Diagram.box_factory(function, self[:0], self))
         variables, body = self.bind(function)
+        if isinstance(body, Kappa):
+            raise ValueError("Expected a kappa outermost or bound by a let, "
+                             f"got {body}: a kappa in a kappa is a lambda.")
         return Kappa(variables, body, location) if variables else body
 
     def exists(self, function: Callable, phase=None) -> TermBase:
@@ -1579,9 +1586,8 @@ class TermBase(Serialisable):
         Example
         -------
         >>> x = Ty('x')
-        >>> print(x(lambda a: x(lambda b: a << b)).desugar())
-        x.exists(lambda a: x.exists(lambda b: a << b << b.dagger()) \
-<< a.dagger())
+        >>> print((x @ x)(lambda a, b: a << b).desugar())
+        (x @ x).exists(lambda a, b: a << b << b.dagger() << a.dagger())
         """
         return type(self)(*(
             part.desugar() if isinstance(part, TermBase)

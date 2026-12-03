@@ -50,8 +50,8 @@ to values runs on the stack they push: the strings the levels below print read a
 (toumix, 2026-12-01, on which wire the outer of two kappas binds.) So **the head of a stack is its
 first wire, and a sequence is written from right to left** as functions compose:
 
-- `x(lambda a: y(lambda b: g(a, b)))` is `g`, of domain `x @ y`, as at `markov`. With the head the
-  last wire, as the pull request first had it, it was `Swap(y, x) >> g`.
+- `(x @ y)(lambda a, b: g(a, b))` is `g`, of domain `x @ y`. With the head the last wire, as the
+  pull request first had it, it was `Swap(y, x) >> g`.
 - `b << a` pushes `a` then `b` and its codomain is `b.cod @ a.cod`: a term reads from left to
   right as its outputs do.
 - `(x @ y)(lambda a, b: M)` is `∃a b. M << b.dagger() << a.dagger()`: the first wire is popped
@@ -59,6 +59,16 @@ first wire, and a sequence is written from right to left** as functions compose:
 - what a term does not touch lies to the right: the `k ⊗ M` of the paper is `M @ k`.
 
 It is the mirror image of the paper's convention, so every law of the paper holds as it is stated.
+
+> nested kappas don't exist anymore: they are lambdas and refused anywhere below closed. frobenius
+> is closed so the nested lambdas exist but it's compact closed so their canonical form is a flat
+> kappa.
+
+(toumix, 2026-12-03, after the terms of #837.) So **a kappa is only outermost or the head of a
+`let`**, as the record of 2026-12-01 has it at every level: a kappa in a kappa is never read as a
+pop. It is a `Lambda`, whose canonical form is a flat kappa through the cap of a self-dual type.
+Until that lambda is built ([#931](https://github.com/rel-int/discopy-next/issues/931)), a kappa in
+a kappa is refused, and the tuple form `(x @ y)(lambda a, b: ...)` binds several wires.
 
 A term evaluates by running the machine on spiders rather than values: a pop merges spiders and a
 box applies to the head of the stack. What the machine builds is the `Hypergraph` of the term, in
@@ -99,5 +109,5 @@ first and then the others by name.
 
 ## Status
 
-Accepted on 2026-11-25 and carried out by the pull request that adds this record, which the ruling
-of 2026-12-01 amended before it landed.
+Accepted on 2026-11-25 and carried out by the pull request that adds this record, which the rulings
+of 2026-12-01 and 2026-12-03 amended before it landed.

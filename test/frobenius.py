@@ -348,25 +348,19 @@ def test_relational_machine_calculus():
 
 
 def test_term_head_of_the_stack_is_the_first_wire():
-    """ A kappa in a kappa binds the wires in order, as a kappa of two
-    variables does at markov, where a kappa is only outermost. """
-    from discopy import markov
+    """ A kappa binds the wires in order and refuses a kappa in its body,
+    which is a lambda (toumix, 2026-12-03). """
     x, y = Ty('x'), Ty('y')
     g, d = Box('g', x @ y, x), Box('d', x, x @ y)
-    nested = x(lambda a: y(lambda b: g(a, b)))
-    assert nested.dom == x @ y and Equation(nested.eval(), g)
+    flat = (x @ y)(lambda a, b: g(a, b))
+    assert flat.dom == x @ y and Equation(flat.eval(), g)
     assert Equation(x(lambda a: d(a)).eval(), d)
-    assert str(nested) == "x(lambda a: y(lambda b: g(a, b)))"
-    mx, my = markov.Ty('x'), markov.Ty('y')
-    mg = markov.Constant(markov.Box('g', mx @ my, mx))
-    lower = (mx @ my)(lambda a, b: mg(a, b))
-    assert lower.eval().dom == mx @ my
-    assert Equation(eval(str(lower), {"x": x, "y": y, "g": g}).eval(),
-                    nested.eval(), g)
+    with raises(ValueError, match="a kappa in a kappa is a lambda"):
+        x(lambda a: y(lambda b: g(a, b)))
     a, b = Variable('a', x), Variable('b', y)
     assert (b << a).cod == y @ x and b << a == a >> b == b(a)
-    assert str(nested.dagger()) == (
-        "x.exists(lambda a: a << y.exists(lambda b: b << g(a, b).dagger()))")
+    assert str(flat.dagger()) == (
+        "(x @ y).exists(lambda a, b: a << b << g(a, b).dagger())")
 
 
 def test_term_of_a_level_below_reads_here():
