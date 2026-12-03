@@ -13,5 +13,5 @@
 - [x] 10: remove TermBase.to_closed, keep the ADR line (toumix)
 - [x] 11: reply, no change: binder works with free inputs, u.trace(lambda w: f(a, w)) prints and binds
 - [x] 12: t >> u and u << t on closed terms, composition as judgements (toumix)
-- [ ] 13, 15: split the removed entry into sentences, qualify the inlining of lets
+- [x] 13, 15: split the removed entry into sentences, qualify the inlining of lets
 - [ ] 14: ADR status as test/adr.py expects
