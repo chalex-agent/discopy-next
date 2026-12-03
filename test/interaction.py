@@ -541,10 +541,48 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
                    for step in steps)
         assert any(isinstance(step, Interaction) for step in steps)
         assert reduction.cod.to_hypergraph()\
-            == net.to_hypergraph().normal_form(*rules)
+            == net.to_hypergraph().normal_form(*rules)\
+            == net.reduce(combinators).to_hypergraph()
         assert not reduction.cod.reduction(combinators).inside
         for step in steps:
             assert step.dagger().rebuild() == step.dagger()
+
+
+@st.composite
+def layered_nets(draw):
+    """
+    Nets of upright agents, a permutation and upside-down agents below,
+    whose active pairs all meet through permutations, as the strict
+    :meth:`Net.reduction` needs, see #898.
+    """
+    A = compact.Ty('A')
+
+    def agents():
+        return st.lists(st.sampled_from(
+            [Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)] + [
+                Agent('δ', A @ A, A, data=label) for label in (0, 1)]),
+            max_size=3)
+    top, bottom = draw(agents()), draw(agents())
+    n = max(len(top), len(bottom))
+    upper = Net.id().tensor(*top) @ A ** (n - len(top))
+    lower = Net.id().tensor(*(a[::-1] for a in bottom))\
+        @ A ** (n - len(bottom))
+    return upper >> Net.permutation(
+        draw(st.permutations(range(n))), A ** n) >> lower
+
+
+@settings(max_examples=15, deadline=None)
+@given(layered_nets())
+def test_reduce_is_the_normal_form_of_reduction(net):
+    """
+    Reducing a net in place gives the codomain of its strict reduction,
+    up to hypergraphs, when the strict reduction reaches a normal form.
+    """
+    reduction = net.reduction(combinators).cod.to_hypergraph()
+    rewriter = Rewriter(reduction)
+    assume(all(rewriter.redex(combinators, spider) is None
+               for spider in range(reduction.n_spiders)))
+    assert net.reduce(combinators).to_hypergraph() == reduction
 
 
 def test_Interaction_at_needs_an_active_pair():
