@@ -11,6 +11,6 @@
 > > CI: `discopy.dataflow.symmetric.Diagram.to_stream` and `test/dataflow/markov.py::test_an_undelayed_trace_has_no_stream` fail: "Trace(f) has no trace, only a delayed feedback" instead of "stream.Stream[markov.Diagram] has no trace".
 
 - [x] Drop the trace guard and NO_TRACE message #894 duplicates from main's #843 fix (findings 1, 5, CI)
-- [WIP] @T-a455b24e-2026-12-03 17:59 Constant.atoms of a box with no time step, e.g. Copy (finding 4)
+- [x] Constant.atoms of a box with no time step, e.g. Copy (finding 4)
 - [WIP] @T-a455b24e-2026-12-03 17:59 Changelog: AxiomError, linked next#843 or dropped, rewrites qualified as stream-checked (findings 2, 3, 6)
 - [WIP] @T-a455b24e-2026-12-03 17:59 from_diagram documents tuple outputs from feedback up (finding 7)
