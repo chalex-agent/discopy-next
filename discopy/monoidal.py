@@ -3255,8 +3255,6 @@ class Box(cat.Box, Diagram):
 
     serialised_attrs = (*cat.Box.serialised_attrs, "locations")
 
-    locations: frozenset[str] = frozenset()
-
     def __init__(self, name: str, dom: Ty, cod: Ty, *,
                  locations: Iterable[str] = frozenset(), **params):
         if isinstance(locations, str):
@@ -3265,7 +3263,7 @@ class Box(cat.Box, Diagram):
         locations = frozenset(locations)
         for location in locations:
             assert_isinstance(location, str)
-        self.locations = locations
+        vars(self)["locations"] = locations
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3322,6 +3320,40 @@ class Box(cat.Box, Diagram):
     def frame_colour(self, colour):
         vars(self)["frame_colour"] = colour
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a box, i.e. those it was given and those of its
+        args: a bubble has the effects of the diagrams inside it. The
+        :meth:`fields` of a box hold only those it was given, so that a box
+        rebuilt on other args, e.g. by a functor, has theirs.
+
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x, locations={'io'}), Box('g', x, x)
+        >>> assert f.bubble().locations == {'io'} and not f.bubble().is_central
+        >>> F = Functor(lambda x: x, {f: g})
+        >>> assert F(f.bubble()).is_central
+        """
+        return vars(self).get("locations", frozenset()).union(*(
+            getattr(arg, "locations", ()) for arg in self.args))
+
+    @locations.setter
+    def locations(self, locations: frozenset[str]):
+        vars(self)["locations"] = locations
+
+    def fields(self, **changes) -> dict:
+        """
+        Those of :class:`cat.Box`, with the :attr:`locations` the box was
+        given rather than those of its args.
+
+        >>> x = Ty('x')
+        >>> f = Box('f', x, x, locations={'io'})
+        >>> assert f.bubble().fields()["locations"] == frozenset()
+        """
+        own = {"locations": vars(self).get("locations", frozenset())}\
+            if "locations" in self.serialised_attrs else {}
+        return super().fields(**own | changes)
+
     def rebuild(self, **changes):
         """
         Rebuild a box, keeping the drawing attributes it was given that its
@@ -3354,7 +3386,7 @@ class Box(cat.Box, Diagram):
         >>> x = Ty('x')
         >>> assert Box('f', x, x, locations={'io'}) != Box('f', x, x)
         """
-        locations = tuple(sorted(self.locations))
+        locations = tuple(sorted(vars(self).get("locations", ())))
         return super().setoid() + ((locations, ) if locations else ())
 
     is_identity = False
@@ -3498,6 +3530,17 @@ class Sum(cat.Sum, Box):
     >>> print(f @ (f + f))
     (f @ x >> x @ f) + (f @ x >> x @ f)
     """
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a sum, i.e. the union of those of its terms.
+
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x, locations={'io'}), Box('g', x, x)
+        >>> assert (f + g).locations == {'io'} and (g + g).is_central
+        """
+        return frozenset().union(*(term.locations for term in self.terms))
+
     def tensor(self, *others):
         """
         The tensor of sums distributes over the sum, i.e. its terms are the
@@ -3745,8 +3788,9 @@ class Functor(cat.Functor):
             return other.to_drawing()
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
+            fields = other.fields()
             kept = {
-                attr: getattr(other, attr) for attr in other.serialised_attrs
+                attr: fields[attr] for attr in other.serialised_attrs
                 if attr in getattr(
                     self.cod, "Elementwise", self.cod.Box
                 ).serialised_attrs
