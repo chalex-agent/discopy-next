@@ -271,6 +271,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     ob = Ty
     # A hypergraph is faithful from symmetric categories on.
     bifunctoriality = SymmetricCategory.bifunctoriality
+    disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
+        messages.SYMMETRIC_INTERCHANGE)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
     dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
@@ -306,7 +308,10 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         return Equation(*terms)
 
     @classmethod
-    def strategy(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def strategy(  # pylint: disable=arguments-differ,too-many-arguments
+            # terminal strategy: declares its own keyword-only bounds
+            cls, *, dom=None, cod=None, fuel=FUEL, within=None,
+            locations=False):
         """
         Draw a diagram by one of two ways: :meth:`search`, the derivation from
         the rules of the category, or :meth:`quotient_strategy`, the downgrade
@@ -327,6 +332,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         """
         from hypothesis import strategies as st
 
+        if locations:
+            raise NotImplementedError(messages.SYMMETRIC_INTERCHANGE)
         derivations = cls.search(dom=dom, cod=cod, fuel=fuel, within=within)
         if within is not None:
             return derivations

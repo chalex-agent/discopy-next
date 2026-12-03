@@ -660,6 +660,14 @@ def test_locations():
     assert pickle.loads(pickle.dumps(diagram)) == diagram
     with raises(NotImplementedError):
         diagram.to_hypergraph()
+    assert Diagram.disjoint_interchange(pure, io)
+    assert Diagram.disjoint_interchange(io, mem)
+    assert Diagram.disjoint_interchange(io, both)
+    scalar = Box('s', Ty(), Ty(), locations={'io'})
+    assert Diagram.disjoint_interchange(scalar, scalar)
+    from discopy import symmetric
+    with raises(NotImplementedError):
+        symmetric.Diagram.strategy(locations=True)
 
 
 def test_Diagram_normal_form_foliated():

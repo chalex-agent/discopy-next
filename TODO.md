@@ -10,6 +10,6 @@
 - [x] symmetric and up: foliation through the hypergraph and the hypergraph Equation forget the order of non-central boxes: fall back to merge_layers and raise in to_hypergraph until the runtime wire is threaded (follow-up)
 - [x] CMap planar DPO (#829): keep only the matches whose interchanges_to witness exists
 - [x] Functors: no check that a central box goes to a central arrow (a concrete codomain is monoidal, so every arrow is central), documented
-- [ ] Property matrix: boxes drawn non-central sometimes at the planar levels, and a central_interchange law
+- [x] Property matrix: boxes drawn with locations sometimes at the planar levels, hypergraph/map laws weakened to `locations=False`, and a `disjoint_interchange` law
 - [x] Lean: Signature.central and the free effectful category, filed as an issue, filed as #884
 - [x] changelog.d fragment, ADR, docs and doctests

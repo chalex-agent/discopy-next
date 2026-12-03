@@ -182,8 +182,8 @@ from discopy.abc import (
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Hom, Obj, TestableGeneric,
-    Var, axiom)
+    GENERATORS, Equation as AbstractEquation, Hom, Obj, Tensor,
+    TestableGeneric, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -2087,6 +2087,29 @@ let(e(x2), lambda: h(x1), offset=1)))
         return self.ar.decode(dom, [
             pair for layer in layers for pair in layer])
 
+    @classmethod
+    def generator_strategy(  # pylint: disable=arguments-differ
+            # terminal strategy: declares its own keyword-only bounds
+            cls, *, dom=None, cod=None, locations=None):
+        """
+        Generate the boxes of the category, see :meth:`Box.strategy`: from
+        :class:`~discopy.abc.SymmetricCategory` up, boxes carry no
+        :attr:`locations` yet, so ``locations=False`` is a no-op and
+        ``locations=True`` is refused.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> assert find(Diagram.generator_strategy(locations=False),
+        ...             lambda box: True).is_central
+        """
+        if issubclass(cls, abc.SymmetricCategory):
+            if locations:
+                raise NotImplementedError(messages.SYMMETRIC_INTERCHANGE)
+            return super().generator_strategy(dom=dom, cod=cod)
+        return super().generator_strategy(
+            dom=dom, cod=cod, locations=locations)
+
     @axiom
     def hypergraph_identity[X: Obj[Ty]](
             cls, x: Var[Ty, X]) -> testable.Equation[hypergraph.Hypergraph]:
@@ -2124,6 +2147,33 @@ let(e(x2), lambda: h(x1), offset=1)))
     ) -> testable.Equation[hypergraph.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
         return cat.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
+
+    hypergraph_composition = hypergraph_composition.weaken(locations=False)
+    hypergraph_tensor = hypergraph_tensor.weaken(locations=False)
+    hypergraph_section = hypergraph_section.weaken(locations=False)
+    map_agreement = map_agreement.weaken(locations=False)
+
+    @axiom
+    def disjoint_interchange[
+            A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
+            cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
+    ) -> testable.Equation[tuple[Hom[Self, Tensor[A, C], Tensor[B, D]], ...]]:
+        """
+        Two diagrams interchange iff their :attr:`locations` are disjoint:
+        sliding the boxes of ``g`` past those of ``f`` yields
+        ``f.dom @ g >> f @ g.cod`` when they are disjoint, and raises
+        :class:`~discopy.utils.AxiomError` when they share a location.
+        """
+        moved, n = (f @ g).to_staircases(), len(f.boxes)
+        try:
+            for i in range(n, len(moved)):
+                moved = moved.interchange(i, i - n, left=True)
+            result: tuple = (moved, )
+        except AxiomError:
+            result = ()
+        expected = ((f.dom @ g >> f @ g.cod).to_staircases(), )\
+            if f.locations.isdisjoint(g.locations) else ()
+        return testable.Equation(result, expected)
 
     @axiom
     def drawing_dagger_involution[A: Obj[Ty], B: Obj[Ty]](
@@ -3177,6 +3227,36 @@ class Box(cat.Box, Diagram):
         return box  # ty: ignore[invalid-return-type]
 
     is_identity = False
+
+    @classmethod
+    def strategy(
+            cls, *, types=None, dom=None, cod=None, locations=None):
+        """
+        Generate fresh free boxes, with :attr:`locations` drawn sometimes at
+        the planar levels (never from :class:`~discopy.abc.SymmetricCategory`
+        up unless asked explicitly), so the property matrix exercises
+        located boxes without breaking the hypergraph laws above them.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> assert find(Box.strategy(), lambda box: box.is_central).is_central
+        >>> assert find(Box.strategy(), lambda box: box.locations).locations
+        """
+        from hypothesis import strategies as st
+
+        if locations is None:
+            locations = not issubclass(cls, abc.SymmetricCategory)
+        if not locations:
+            return super().strategy(types=types, dom=dom, cod=cod)
+        types = cls.ob.strategy() if types is None else types
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        effect_sets = st.sampled_from(
+            ((), ("a", ), ("b", ), ("c", ), ("a", "b")))
+        return st.tuples(st.uuids(), doms, cods, effect_sets).map(
+            lambda args: cls(
+                f"f_{args[0].hex}", args[1], args[2], locations=args[3]))
 
     @classmethod
     def atomic_strategy(cls, types=None):

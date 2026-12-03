@@ -67,6 +67,9 @@ FORGETS_LOCATIONS = "A {} forgets the order of the boxes of {} on their "\
                     "locations {}."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
+SYMMETRIC_INTERCHANGE = (
+    "From symmetric categories on, bifunctoriality checks interchange "
+    "through the hypergraph, which draws no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
