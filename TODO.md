@@ -9,7 +9,7 @@
 > 8. [P3] changelog.d/amp-terms-not-boxes.removed.md:1 Reword as "ordinary application refuses a kappa as its function or argument".
 
 - [ ] 1: reply, no change: the generated Let inherits statement = True, and multi-output diagrams read back as let terms at every level
-- [WIP] @T-e616f057-2026-12-03 17:13 2: map a term to a term only into a closed Diagram category, evaluate it otherwise (CMap), with a regression test
+- [x] 2: map a term to a term only into a closed Diagram category, evaluate it otherwise (CMap), with a regression test
 - [ ] 3: reply, no change: below closed a functor does not take a term as the image of a box, F(f) already raises; the closed composite works
 - [ ] 4, 5: fix the domain of an inner lambda and the closure in the reading equation in the ADR
 - [ ] 6, 8: list every feedback level of TraceTerm and reword the kappa restriction in the changelog
