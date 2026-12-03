@@ -84,7 +84,7 @@ from typing import ClassVar
 
 from discopy import (
     balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    interaction, monoidal, rigid)
+    interaction, monoidal, rewrite, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, DaggerMonoidalCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
@@ -504,6 +504,7 @@ class DualRail(symmetric.DualRail, ribbon.DualRail):
 
 
 CMap = cmap.CMap[Diagram]
+Rewrite = rewrite.Rewrite[Diagram]
 
 Id = Diagram.id
 

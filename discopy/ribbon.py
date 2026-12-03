@@ -22,6 +22,9 @@ Summary
     BraidWord
     Twist
     Tangle
+    Uncurl
+    Uncross
+    BraidedUnsnake
     Feedback
     Feedforward
     Trace
@@ -97,11 +100,17 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import pivotal, balanced, braided, feedback, messages
+from networkx import Graph, node_connected_component
+
+from discopy import (
+    pivotal, balanced, braided, feedback, messages, rewrite, rigid)
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import factory
-from discopy.utils import classproperty, factory_key, factory_name, from_tree
+from discopy.drawing import Backend, Drawing
+from discopy.drawing.planegraph import between
+from discopy.utils import (
+    AxiomError, Point, classproperty, factory_key, factory_name, from_tree)
 
 
 @factory
@@ -782,6 +791,526 @@ Diagram.dual_rail_factory = DualRail
 Diagram.tangle_factory = Tangle
 Diagram.plumbing_factory = classproperty(lambda cls: cls.tangle_factory)
 Layer.plumbing = (Ty, Tangle, BraidWord)
+Rewrite = rewrite.Rewrite[Diagram]
+
+
+class Uncurl[category](rewrite.Step):
+    """
+    A curl yanked into a twist, or into a wire in a compact category: the
+    instance of ``yanking`` of :class:`~discopy.abc.BalancedTracedCategory`,
+    the first Reidemeister move, a step of the rewrites of the ``category``,
+    that of ``x`` when not given.
+
+    Parameters:
+        x : The type of the wire.
+        left : Whether the curl loops on the left of the wire, else right.
+        inverse : Whether the braid in the curl is reversed, giving the
+            inverse twist.
+        is_dagger : Whether the step goes the other way, from the twist or
+            wire to the curl.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> step = Uncurl(x)
+    >>> print(step.dom, "|", step.cod)
+    x @ Cap(x, x.r) >> Braid(x, x) @ x.r >> x @ Cup(x, x.r) | Twist(x)
+    >>> print(Uncurl(x, left=True, inverse=True).cod)
+    Twist(x)[::-1]
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+    >>> _ = step.to_gif(tween=8, timestep=80, loop=True,
+    ...     doctest="docs/_static/ribbon/uncurl.gif")
+
+    .. image:: /_static/ribbon/uncurl.gif
+        :align: center
+
+    In :mod:`~discopy.compact`, the twist is the identity so a curl yanks
+    straight into a wire:
+
+    >>> from discopy import compact
+    >>> cx = compact.Ty('x')
+    >>> print(Uncurl(cx).dom, "|", Uncurl(cx).cod)
+    x @ Cap(x, x.r) >> Permutation(x @ x @ x.r, [1, 0, 2]) >> x @ Cup(x, x.r) \
+| Id(x)
+    """
+    serialised_attrs = ("x", "*", "left", "inverse", "is_dagger")
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which an uncurl is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of ``x``, or ribbon diagrams by default. """
+        x = args[0] if args else kwargs.get("x")
+        return rewrite.Step.diagram_of(x, Diagram)
+
+    def __init__(self, x: Ty, *, left=False, inverse=False, is_dagger=False):
+        self.x, self.left, self.inverse = x, left, inverse
+        braid = self.category.braid(x, x)
+        braid = braid[::-1] if inverse else braid
+        twist = self.category.twist(x)
+        twist = twist[::-1] if inverse else twist
+        if left:
+            curl = self.category.caps(x.r, x) @ x >> x.r @ braid\
+                >> self.category.cups(x.r, x) @ x
+        else:
+            curl = x @ self.category.caps(x, x.r) >> braid @ x.r\
+                >> x @ self.category.cups(x, x.r)
+        rewrite.Step.__init__(
+            self, f"Uncurl({x}{self.flags})",
+            *((twist, curl) if is_dagger else (curl, twist)),
+            is_dagger=is_dagger)
+
+    @property
+    def flags(self) -> str:
+        """ The arguments ``left`` and ``inverse`` that are not default. """
+        return (", left=True" if self.left else "")\
+            + (", inverse=True" if self.inverse else "")
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"ribbon.Uncurl({self.x!r}{self.flags})"
+
+    def dagger(self) -> Uncurl:
+        return type(self)(self.x, left=self.left, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    @staticmethod
+    def shrink(source: Drawing, target: Drawing, t: float) -> Drawing:
+        """
+        Shrink a drawing of cups, caps and crossings along each strand into
+        ``target``, keeping the layer order throughout: to the bottom of each
+        wire when ``target`` has no boxes (e.g. an identity wire, whose height
+        goes to zero), or to the middle height of ``target`` when it has boxes
+        (e.g. a twist).
+        """
+        if t == 0:
+            return source
+        if t == 1:
+            return target
+        has_boxes = bool(target.boxes)
+        top_y = target.height if has_boxes else 0
+        mid_y = target.height / 2 if has_boxes else 0
+        strands = Graph()
+        strands.add_nodes_from(source.nodes)
+        for u, v in source.edges:
+            if not any(n.kind == "box" and n.box.is_crossing for n in (u, v)):
+                strands.add_edge(u, v)
+        for node in source.box_nodes:
+            if node.box.is_crossing:
+                strands.add_edges_from(Backend.crossing_wires(node))
+        end = {}
+        for node in source.dom_nodes:
+            x = target.positions[node].x
+            for other in node_connected_component(strands, node):
+                y = top_y if other.kind == "dom"\
+                    else 0 if other.kind == "cod" else mid_y
+                end[other] = Point(x, y)
+        for node in source.box_nodes:
+            if node not in end:
+                ports = [end[port] for port in source.graph.predecessors(node)]
+                end[node] = Point(
+                    sum(p.x for p in ports) / len(ports), mid_y)
+        result = source.relabel_nodes(positions={
+            node: between(p, end[node], t)
+            for node, p in source.positions.items()}).resized(
+                source, target, t)
+        if not has_boxes:
+            result.height = (1 - t) * source.height
+        return result
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The curl shrinks into the twist or wire along its strand, see
+        :meth:`shrink`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        return self.shrink(self.dom.to_drawing(), self.cod.to_drawing(), t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
+        """
+        The uncurl of the cap, braid and cup at layers ``i``, ``i + 1`` and
+        ``i + 2`` of a diagram with one box in each layer, whiskered by the
+        rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The layer of the cap.
+
+        Raises:
+            AxiomError : When the three layers are not a curl.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> curl = y @ x @ Cap(x, x.r) >> y @ Braid(x, x) @ x.r\\
+        ...     >> y @ x @ Cup(x, x.r)
+        >>> print(Uncurl.at(curl, 0))
+        y @ Uncurl(x)
+        >>> Uncurl.at(Braid(x, y) >> Braid(y, x), 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 0 to 2 are not a curl.
+        """
+        factory_ = cls if cls.category is not None else cls[diagram.factory]
+        if i + 2 < len(diagram) and all(
+                len(diagram.inside[j].boxes) == 1 for j in range(i, i + 3)):
+            cap, mid, cup = diagram.boxes[i:i + 3]
+            c, mid_off, u = diagram.offsets[i:i + 3]
+            crossing = braided.Unbraid.crossing(mid, mid_off)
+            if isinstance(cap, rigid.Cap) and crossing is not None\
+                    and isinstance(cup, rigid.Cup):
+                b, left_ty, right_ty, is_dagger = crossing
+                match = (False, b, left_ty) if c == b + 1 == u\
+                    else (True, c, right_ty) if b == c + 1 and u == c\
+                    else None
+                if match is not None:
+                    left, start, x = match
+                    step = factory_(x, left=left, inverse=is_dagger)
+                    wires = diagram.inside[i].dom
+                    outside = wires[:start], wires[start + 1:]
+                    if diagram[i:i + 3] == outside[0] @ step.dom @ outside[1]:
+                        return step.whisker(
+                            diagram[:i], diagram[i + 3:], *outside)
+        raise AxiomError(messages.NOT_A_CURL.format(i, i + 2))
+
+
+class Uncross[category](rewrite.Step):
+    """
+    A cap followed by a braid, or a braid followed by a cup, uncrossed into a
+    plain cap or cup (and a twist in a ribbon category): the instance of
+    ``reidemeister_1_cap`` and ``reidemeister_1_cup`` of
+    :class:`~discopy.abc.CompactCategory`, a step of the rewrites of the
+    ``category``, that of ``x`` when not given.
+
+    Parameters:
+        x : The left type of the crossed cap, or of the braid above the cup.
+        cup : Whether to uncross a cup, else a cap.
+        inverse : Whether the braid is reversed, giving the positive twist.
+        is_dagger : Whether the step goes the other way.
+
+    Example
+    -------
+    >>> from discopy import compact
+    >>> cx = compact.Ty('x')
+    >>> step = Uncross(cx)
+    >>> print(step.dom, "|", step.cod)
+    Cap(x, x.r) >> Swap(x, x.r) | Cap(x.r, x)
+    >>> print(Uncross(cx, cup=True).dom, "|", Uncross(cx, cup=True).cod)
+    Swap(x, x.r) >> Cup(x.r, x) | Cup(x, x.r)
+    >>> _ = step.to_gif(tween=8, timestep=80, loop=True,
+    ...     doctest="docs/_static/ribbon/uncross.gif")
+
+    .. image:: /_static/ribbon/uncross.gif
+        :align: center
+
+    In :mod:`~discopy.ribbon`, uncrossing leaves a twist on one leg:
+
+    >>> x = Ty('x')
+    >>> print(Uncross(x).cod)
+    Cap(x.r, x) >> x.r @ Twist(x)[::-1]
+    >>> print(Uncross(x, cup=True, inverse=True).cod)
+    Twist(x) @ x.r >> Cup(x, x.r)
+    """
+    serialised_attrs = ("x", "*", "cup", "inverse", "is_dagger")
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which an uncross is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of ``x``, or ribbon diagrams by default. """
+        x = args[0] if args else kwargs.get("x")
+        return rewrite.Step.diagram_of(x, Diagram)
+
+    def __init__(self, x: Ty, *, cup=False, inverse=False, is_dagger=False):
+        self.x, self.cup, self.inverse = x, cup, inverse
+        braid = self.category.braid(x.r, x)[::-1] if inverse\
+            else self.category.braid(x, x.r)
+        twist = self.category.twist(x) if inverse\
+            else self.category.twist(x)[::-1]
+        if cup:
+            crossed = braid >> self.category.cups(x.r, x)
+            plain = twist @ x.r >> self.category.cups(x, x.r)
+        else:
+            crossed = self.category.caps(x, x.r) >> braid
+            plain = self.category.caps(x.r, x) >> x.r @ twist
+        rewrite.Step.__init__(
+            self, f"Uncross({x}{self.flags})",
+            *((plain, crossed) if is_dagger else (crossed, plain)),
+            is_dagger=is_dagger)
+
+    @property
+    def flags(self) -> str:
+        """ The arguments ``cup`` and ``inverse`` that are not default. """
+        return (", cup=True" if self.cup else "")\
+            + (", inverse=True" if self.inverse else "")
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"ribbon.Uncross({self.x!r}{self.flags})"
+
+    def dagger(self) -> Uncross:
+        return type(self)(self.x, cup=self.cup, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The crossing pinches into the apex of the cap or cup while the free
+        legs open into the uncrossed bend.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        crossed, plain = self.dom.to_drawing(), self.cod.to_drawing()
+        if t == 0:
+            return crossed
+        if t == 1:
+            return plain
+        apex = Point(plain.width / 2, .5 if self.cup else plain.height - .5)
+        target = {}
+        if self.cup:
+            for node in crossed.dom_nodes:
+                p = plain.positions[node]
+                target[node] = p
+                for port in crossed.graph.successors(node):
+                    target[port] = Point(p.x, apex.y)
+        else:
+            for node in crossed.cod_nodes:
+                p = plain.positions[node]
+                target[node] = p
+                for port in crossed.graph.predecessors(node):
+                    target[port] = Point(p.x, apex.y)
+        return crossed.relabel_nodes(positions={
+            node: between(p, target.get(node, apex), t)
+            for node, p in crossed.positions.items()}).resized(
+                crossed, plain, t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
+        """
+        The uncross of the cap and braid, or braid and cup, at layers ``i``
+        and ``i + 1`` of a diagram with one box in each layer, whiskered by
+        the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The layer of the first box.
+
+        Raises:
+            AxiomError : When the two layers are not a crossed cap or cup.
+
+        Example
+        -------
+        >>> from discopy import compact
+        >>> x, y = compact.Ty('x'), compact.Ty('y')
+        >>> diagram = y @ compact.Cap(x, x.r) >> y @ compact.Swap(x, x.r)
+        >>> print(Uncross.at(diagram, 0))
+        y @ Uncross(x)
+        >>> Uncross.at(compact.Swap(x, y) >> compact.Swap(y, x), 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 0 and 1 are not a crossed cap or cup.
+        """
+        factory_ = cls if cls.category is not None else cls[diagram.factory]
+        if i + 1 < len(diagram) and all(
+                len(diagram.inside[j].boxes) == 1 for j in (i, i + 1)):
+            first, second = diagram.boxes[i:i + 2]
+            off0, off1 = diagram.offsets[i:i + 2]
+            wires = diagram.inside[i].dom
+            step, outside = None, ()
+            if isinstance(first, rigid.Cap):
+                crossing = braided.Unbraid.crossing(second, off1)
+                if crossing is not None and crossing[0] == off0:
+                    step = factory_(
+                        first.cod[:1], cup=False, inverse=crossing[3])
+                    outside = wires[:off0], wires[off0:]
+            elif isinstance(second, rigid.Cup):
+                crossing = braided.Unbraid.crossing(first, off0)
+                if crossing is not None and crossing[0] == off1:
+                    step = factory_(
+                        crossing[1], cup=True, inverse=crossing[3])
+                    outside = wires[:off1], wires[off1 + 2:]
+            if step is not None and diagram[i:i + 2]\
+                    == outside[0] @ step.dom @ outside[1]:
+                return step.whisker(
+                    diagram[:i], diagram[i + 2:], *outside)
+        raise AxiomError(messages.NOT_A_CROSSED_BEND.format(i, i + 1))
+
+
+class BraidedUnsnake[category](rewrite.Step):
+    """
+    A braided snake yanked into a twist, or into a wire in a compact
+    category: a snake whose cap or cup crosses itself, a step of the rewrites
+    of the ``category``, that of ``x`` when not given.
+
+    Parameters:
+        x : The type of the wire.
+        left : Whether the cap is on the left of the wire, else right.
+        cap : Whether the crossing sits on the cap, else on the cup.
+        inverse : Whether the braid is reversed, giving the positive twist.
+        is_dagger : Whether the step goes the other way.
+
+    Example
+    -------
+    >>> from discopy import compact
+    >>> cx = compact.Ty('x')
+    >>> step = BraidedUnsnake(cx)
+    >>> print(step.dom, "|", step.cod)
+    x @ Cap(x, x.r) >> Permutation(x @ x @ x.r, [0, 2, 1]) >> Cup(x, x.r) @ x \
+| Id(x)
+    >>> _ = step.to_gif(tween=8, timestep=80, loop=True,
+    ...     doctest="docs/_static/ribbon/braided-unsnake.gif")
+
+    .. image:: /_static/ribbon/braided-unsnake.gif
+        :align: center
+
+    In :mod:`~discopy.ribbon`, yanking a braided snake leaves a twist:
+
+    >>> x = Ty('x')
+    >>> print(BraidedUnsnake(x, left=True, cap=False).dom)
+    Cap(x, x.r) @ x >> x @ Braid(x.r, x) >> x @ Cup(x, x.r)
+    >>> print(BraidedUnsnake(x, left=True, cap=False).cod)
+    Twist(x)[::-1]
+    """
+    serialised_attrs = ("x", "*", "left", "cap", "inverse", "is_dagger")
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which a braided unsnake is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of ``x``, or ribbon diagrams by default. """
+        x = args[0] if args else kwargs.get("x")
+        return rewrite.Step.diagram_of(x, Diagram)
+
+    # pylint: disable-next=too-many-arguments  # snake orientation flags
+    def __init__(self, x: Ty, *, left=False, cap=True, inverse=False,
+                 is_dagger=False):
+        self.x, self.left, self.cap, self.inverse = x, left, cap, inverse
+        twist = self.category.twist(x) if inverse\
+            else self.category.twist(x)[::-1]
+
+        def crossing(a, b):
+            return self.category.braid(b, a)[::-1] if inverse\
+                else self.category.braid(a, b)
+
+        if left and cap:
+            snake = self.category.caps(x.r, x) @ x >> crossing(x.r, x) @ x\
+                >> x @ self.category.cups(x.r, x)
+        elif left:
+            snake = self.category.caps(x, x.r) @ x >> x @ crossing(x.r, x)\
+                >> x @ self.category.cups(x, x.r)
+        elif cap:
+            snake = x @ self.category.caps(x, x.r) >> x @ crossing(x, x.r)\
+                >> self.category.cups(x, x.r) @ x
+        else:
+            snake = x @ self.category.caps(x.r, x) >> crossing(x, x.r) @ x\
+                >> self.category.cups(x.r, x) @ x
+        rewrite.Step.__init__(
+            self, f"BraidedUnsnake({x}{self.flags})",
+            *((twist, snake) if is_dagger else (snake, twist)),
+            is_dagger=is_dagger)
+
+    @property
+    def flags(self) -> str:
+        """ The arguments ``left``, ``cap`` and ``inverse`` not default. """
+        return (", left=True" if self.left else "")\
+            + (", cap=False" if not self.cap else "")\
+            + (", inverse=True" if self.inverse else "")
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"ribbon.BraidedUnsnake({self.x!r}{self.flags})"
+
+    def dagger(self) -> BraidedUnsnake:
+        return type(self)(self.x, left=self.left, cap=self.cap,
+                          inverse=self.inverse, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The braided snake straightens and shrinks along its strand, see
+        :meth:`Uncurl.shrink`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        return Uncurl.shrink(self.dom.to_drawing(), self.cod.to_drawing(), t)
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
+        """
+        The braided unsnake of the cap, braid and cup at layers ``i``,
+        ``i + 1`` and ``i + 2`` of a diagram with one box in each layer,
+        whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The layer of the cap.
+
+        Raises:
+            AxiomError : When the three layers are not a braided snake.
+
+        Example
+        -------
+        >>> from discopy import compact
+        >>> x, y = compact.Ty('x'), compact.Ty('y')
+        >>> snake = y @ x @ compact.Cap(x, x.r) >> y @ x @ compact.Swap(x, x.r)\\
+        ...     >> y @ compact.Cup(x, x.r) @ x
+        >>> print(BraidedUnsnake.at(snake, 0))
+        y @ BraidedUnsnake(x)
+        >>> BraidedUnsnake.at(compact.Swap(x, y) >> compact.Swap(y, x), 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 0 to 2 are not a braided snake.
+        """
+        factory_ = cls if cls.category is not None else cls[diagram.factory]
+        if i + 2 < len(diagram) and all(
+                len(diagram.inside[j].boxes) == 1 for j in range(i, i + 3)):
+            cap_box, mid, cup_box = diagram.boxes[i:i + 3]
+            c, mid_off, u = diagram.offsets[i:i + 3]
+            crossing = braided.Unbraid.crossing(mid, mid_off)
+            if isinstance(cap_box, rigid.Cap) and crossing is not None\
+                    and isinstance(cup_box, rigid.Cup):
+                b, _, _, is_dagger = crossing
+                match = (
+                    (False, True, u, cap_box.cod[:1]) if c == b == u + 1
+                    else (False, False, u, cap_box.cod[1:])
+                    if c == u + 1 and b == u
+                    else (True, True, c, cap_box.cod[1:])
+                    if u == c + 1 and b == c
+                    else (True, False, c, cap_box.cod[:1])
+                    if u == b == c + 1 else None)
+                if match is not None:
+                    left, cap, start, x = match
+                    step = factory_(
+                        x, left=left, cap=cap, inverse=is_dagger)
+                    wires = diagram.inside[i].dom
+                    outside = wires[:start], wires[start + 1:]
+                    if diagram[i:i + 3] == outside[0] @ step.dom @ outside[1]:
+                        return step.whisker(
+                            diagram[:i], diagram[i + 3:], *outside)
+        raise AxiomError(messages.NOT_A_BRAIDED_SNAKE.format(i, i + 2))
+
 
 Id = Diagram.id
 

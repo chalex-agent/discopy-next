@@ -1157,6 +1157,37 @@ class Unbraid[category](rewrite.Step):
         result.height = (1 - t) * braids.height
         return result
 
+    @staticmethod
+    def crossing(box: monoidal.Box, offset: int
+                 ) -> tuple[int, monoidal.Ty, monoidal.Ty, bool] | None:
+        """
+        The offset, left type, right type and dagger flag of a single adjacent
+        crossing carried by ``box`` at ``offset`` — a :class:`Braid`, a
+        one-letter :class:`BraidWord` or a permutation of one adjacent
+        transposition — or ``None`` otherwise.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> Unbraid.crossing(Braid(x, y)[::-1], 1)
+        (1, braided.Ty(monoidal.Wire('y')), braided.Ty(monoidal.Wire('x')), \
+True)
+        """
+        if isinstance(box, Braid):
+            return offset, box.dom[:1], box.dom[1:], box.is_dagger
+        if isinstance(box, BraidWord) and len(box.word) == 1:
+            letter = box.word[0]
+            k = abs(letter) - 1
+            return (offset + k, box.dom[k:k + 1], box.dom[k + 1:k + 2],
+                    letter < 0)
+        if getattr(box, "draw_as_permutation", False):
+            moved = [k for k, p in enumerate(box.permutation_indices)
+                     if p != k]
+            if len(moved) == 2 and moved[1] == moved[0] + 1:
+                k = moved[0]
+                return offset + k, box.dom[k:k + 1], box.dom[k + 1:k + 2], False
+        return None
+
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
         """
@@ -1187,15 +1218,18 @@ class Unbraid[category](rewrite.Step):
 inverse.
         """
         factory_ = cls if cls.category is not None else cls[diagram.factory]
-        first, second = diagram.boxes[i:i + 2] if i + 1 < len(diagram)\
-            else (None, None)
-        if isinstance(first, Braid) and first[::-1] == second\
-                and diagram.offsets[i] == diagram.offsets[i + 1]:
-            x, y = (first.cod if first.is_dagger else first.dom)
-            step = factory_(x, y, inverse=first.is_dagger)
-            offset, wires = diagram.offsets[i], diagram.inside[i].dom
-            outside = wires[:offset], wires[offset + 2:]
-            return step.whisker(diagram[:i], diagram[i + 2:], *outside)
+        if i + 1 < len(diagram) and all(
+                len(diagram.inside[j].boxes) == 1 for j in (i, i + 1)):
+            first = cls.crossing(diagram.boxes[i], diagram.offsets[i])
+            second = cls.crossing(diagram.boxes[i + 1], diagram.offsets[i + 1])
+            if first is not None and second is not None and first[0] == second[0]:
+                offset, a, b, is_dagger = first
+                x, y = (b, a) if is_dagger else (a, b)
+                step = factory_(x, y, inverse=is_dagger)
+                wires = diagram.inside[i].dom
+                outside = wires[:offset], wires[offset + 2:]
+                if diagram[i:i + 2] == outside[0] @ step.dom @ outside[1]:
+                    return step.whisker(diagram[:i], diagram[i + 2:], *outside)
         raise AxiomError(messages.NOT_A_BRAID_PAIR.format(i, i + 1))
 
 
