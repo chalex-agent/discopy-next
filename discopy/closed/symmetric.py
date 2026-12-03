@@ -146,7 +146,6 @@ class Box(closed.monoidal.Box, symmetric.Box, Diagram):
 class Eval(closed.monoidal.Eval, Box):
     """ The evaluation of an exponential type, on either side. """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs + ("*", )
-    drawing_name = "__call__"
 
     def __getnewargs__(self):
         """ The arguments of the constructor, which a pickle reads. """
