@@ -12,7 +12,7 @@ from discopy.utils import AxiomError, dumps, loads
 def test_Swap():
     x, y = Ty('x'), Ty('y')
     assert repr(Swap(x, y)) == "symmetric.Swap("\
-        "monoidal.Ty(monoidal.Wire('x')), monoidal.Ty(monoidal.Wire('y')))"
+        "symmetric.Ty(monoidal.Wire('x')), symmetric.Ty(monoidal.Wire('y')))"
     assert Swap(x, y).dagger() == Swap(y, x)
     with raises(ValueError):
         Swap(x ** 2, Ty())
@@ -82,8 +82,11 @@ def test_Diagram_permutation(monkeypatch):
     monkeypatch.setattr(Diagram, "ob", Nat)
     assert Diagram.swap(x, x ** 2)\
         == Diagram.swap(x, x) @ Id(x) >> Id(x) @ Diagram.swap(x, x)\
+        == Diagram.permutation([1, 2, 0]).to_swaps()
+    assert Diagram.permutation([1, 0], [x, x ** 2])\
         == Diagram.permutation([1, 2, 0])\
-        == Diagram.permutation([2, 0, 1]).dagger()
+        == Diagram.permutation([2, 0, 1]).dagger()\
+        == Permutation(x ** 3, [1, 2, 0])
     with raises(ValueError):
         Diagram.permutation([2, 0])
     with raises(ValueError):
@@ -459,6 +462,30 @@ def test_default_Permutation_to_hypergraph():
     assert Equation(perm, perm.to_swaps())
 
 
+def test_Functor_asks_the_level_of_its_codomain():
+    from discopy.abc import SymmetricCategory
+    from discopy.drawing import Drawing
+    from discopy.python import Function
+    from discopy.stream import Stream
+
+    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(Stream, SymmetricCategory)
+
+    x, y = Ty('x'), Ty('y')
+    left, right = x.to_drawing(), y.to_drawing()
+    assert Drawing.swap(left, right).cod == (y @ x).to_drawing()
+
+    z = Ty('z')
+    double = Functor(lambda ob: ob @ ob, {})
+    assert double(Permutation(x @ y @ z, [1, 2, 0]))\
+        == Permutation(x @ x @ y @ y @ z @ z, [2, 3, 4, 5, 0, 1])
+
+    functor = Functor({x: int, y: str}, {}, cod=Function)
+    cycle = functor(Permutation(x @ y @ x, [1, 2, 0]))
+    assert cycle(0, "a", 1) == ("a", 1, 0)
+    assert functor(Swap(x, y))(0, "a") == Function.swap(int, str)(0, "a")
+
+
 def test_Permutation_to_drawing():
     from discopy.drawing import Drawing
 
@@ -606,13 +633,36 @@ def test_term_errors_and_levels():
     assert Kappa((), f(a, b), 1).freevars == [a, b]
     read = (y @ x)(lambda b, a: f(a, b))
     assert type(read) is Kappa and read == Kappa((b, a), f(a, b))
-    low = monoidal.Constant(monoidal.Box('f', x @ y, x))
-    with raises(ValueError, match="block of variables"):
-        (y @ x)(lambda b, a: low(a, b))
-    assert type(x(lambda a: a)) is monoidal.Kappa
+    assert type(x(lambda a: a)) is Kappa
     assert x(lambda a: a) == Kappa((a, ), a)
-    assert type(f(a)) is Application and type(low(a)) is Application
-    assert type(low(monoidal.Variable('a', x))) is monoidal.Application
+    assert type(f(a)) is Application
+    assert type(f(monoidal.Variable('a', x))) is Application
+
+
+def test_term_refuses_a_box_of_a_lower_level_when_built():
+    from discopy import compact, markov
+    x, y = Ty('x'), Ty('y')
+    a, b = Variable('a', x), Variable('b', y)
+    box = monoidal.Box('f', x @ y, x)
+    low = monoidal.Constant(box)
+    planar = low(monoidal.Variable('a', x), monoidal.Variable('b', y))
+    assert type(planar) is monoidal.Application
+    for build in (
+            lambda: Constant(box), lambda: low(a), lambda: low(a, b),
+            lambda: Application(low, a), lambda: Kappa((), planar, 0),
+            lambda: (y @ x)(lambda b, a: low(a, b)),
+            lambda: markov.Constant(Box('f', x, x)),
+            lambda: Constant(Box('f', x, x))(markov.Variable('a', x))):
+        with raises(TypeError, match="Expected (symmetric|markov).Diagram"):
+            build()
+    high = Constant(compact.Box('f', compact.Ty('x'), compact.Ty('x')))
+    a = Variable('a', compact.Ty('x'))
+    term = Kappa((a, ), high(a))
+    assert term.category is compact.Diagram and term.eval() == high.box
+    lowest = monoidal.Kappa((monoidal.Variable('a', x), ), Constant(
+        Box('f', x, x))(monoidal.Variable('a', x)))
+    assert type(lowest.body) is Application and lowest.eval() == Box(
+        'f', x, x)
 
 
 def test_term_laws():
@@ -637,3 +687,14 @@ def test_term_laws():
     sampler = Sampler(TermBase, iter([0, 1]), [x], "a")
     v, w = Variable('v', x), Variable('w', x)
     assert str(sampler.state(y, (v, w))) == "c0(w, v)"
+
+
+def test_permutation_of_natural_numbers_at_each_level():
+    from discopy import comarkov, compact, frobenius, markov
+    for module in (symmetric, markov, comarkov, compact, frobenius):
+        nat = module.Diagram.ob.nat_factory
+        assert isinstance(nat(2), module.Diagram.ob)
+        diagram = module.Diagram.permutation([1, 0])
+        assert diagram.dom == nat(2) == diagram.cod
+        assert diagram == module.Diagram.swap(nat(1), nat(1))
+        assert module.Diagram.from_permutation([1, 0]).dom == nat(2)

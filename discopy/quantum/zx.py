@@ -67,7 +67,8 @@ from discopy.quantum.gates import (
 from discopy.quantum.gates import Scalar as GatesScalar
 from discopy.rigid import Sum, Nat
 from discopy.tensor import Dim, backend
-from discopy.utils import assert_isatomic, factory_name, unbiased
+from discopy.utils import (
+    BinaryBoxConstructor, assert_isatomic, factory_name, unbiased)
 
 
 @factory
@@ -94,6 +95,13 @@ class Diagram(tensor.Diagram[complex]):
     sum_factory: ClassVar[type["Sum"]]
     permutation_factory: ClassVar[type["Permutation"]]
     ob = Nat
+
+    strategy = classmethod(frobenius.Diagram.strategy.__func__)
+    """
+    The strategy of a free hypergraph category, see
+    :meth:`~discopy.symmetric.Diagram.strategy`, with spiders, :data:`H`
+    and scalars as boxes, see :meth:`Box.strategy`.
+    """
 
     @classmethod
     def dim(cls, typ: Nat) -> Dim:
@@ -371,6 +379,40 @@ class Box(tensor.Box[complex], Diagram):
     def dagger(self):
         return self if self.is_dagger is None else super().dagger()
 
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None):
+        """
+        Generate the generators of ZX diagrams: a :class:`Z`, :class:`X` or
+        :class:`Y` spider with a phase in :attr:`Hypergraph.phases_drawn`,
+        and :data:`H` or a scalar when the boundary is that of one.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`~discopy.rigid.Nat` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> assert find(Box.strategy(dom=Nat(1), cod=Nat(1)),
+        ...             lambda box: box.name == "H") == H
+        """
+        from hypothesis import strategies as st
+
+        types = Nat.strategy() if types is None else types
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        spiders = st.builds(
+            lambda spider, x, y, phase: spider(len(x), len(y), phase),
+            st.sampled_from((Z, X, Y)), doms, cods,
+            st.sampled_from(Hypergraph.phases_drawn))
+        others = [box for box in (H, scalar(2), scalar(.5j))
+                  if dom in (None, box.dom) and cod in (None, box.cod)]
+        return st.one_of(spiders, st.sampled_from(others)) if others\
+            else spiders
+
     def __repr__(self):
         if self.is_dagger is None:
             return super().__repr__()[:-1] + ", is_dagger=None)"
@@ -408,7 +450,7 @@ class Permutation(tensor.Permutation[complex], Box):
     "A permutation in a ZX diagram."
 
 
-class Swap(Permutation, tensor.Swap[complex], Box):
+class Swap(Permutation, tensor.Swap[complex], BinaryBoxConstructor, Box):
     """
     Swap in a ZX diagram.
 
@@ -983,9 +1025,11 @@ class Hypergraph(
     # pylint: disable=redefined-outer-name
     def __init__(
             self, dom, cod, boxes, wires, spider_types=None, offsets=None,
-            phases=None, scalar: Number = None, _scan: bool = True):
+            phases=None, scalar: Number = None, _scan: bool = True,
+            unchecked=None):
         super().__init__(
-            dom, cod, boxes, wires, spider_types, offsets, phases, _scan=_scan)
+            dom, cod, boxes, wires, spider_types, offsets, phases, _scan=_scan,
+            unchecked=unchecked)
         self.scalar = ONE if scalar is None else scalar
     # pylint: enable=too-many-arguments,too-many-positional-arguments
     # pylint: enable=redefined-outer-name

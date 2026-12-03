@@ -21,10 +21,7 @@ There is no plain ``closed.balanced`` level: its braids and twists come from
 :mod:`~discopy.feedback.balanced`.
 
 >>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x @ y, x @ y)
 >>> assert Braid(x, x).trace().dom == x and Twist(x << y).dom == x << y
->>> assert f.curry(2).to_compact() == (f >> Coeval(
-...     (x @ y) << (x @ y), left=True)).trace(2)
 
 Summary
 -------
@@ -34,19 +31,18 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
     Diagram
     Box
     Eval
-    Coeval
     Curry
+    BraidWord
     Braid
     Twist
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
 """
@@ -60,7 +56,26 @@ from discopy.feedback import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
 from discopy.feedback.closed.monoidal import (  # noqa: F401
-    Wire, HeadOb, TailOb, Ty, Exp, Over, Under, Equation)
+    Wire, Exp, Over, Under, Equation)
+
+
+@factory
+class Ty(planar.Ty, balanced.Ty):
+    """
+    A balanced closed feedback type is a closed feedback type and a balanced
+    feedback one, as its diagrams are.
+
+    Its diagrams read as the kappa terms of
+    :mod:`~discopy.feedback.balanced`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = f.to_term()
+    >>> assert isinstance(term, balanced.Kappa) and term.eval() == f
+    """
+    generator_factory = Wire
 
 
 @factory
@@ -76,7 +91,10 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
+    layer_factory = balanced.Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
+    spherical = BalancedTracedCategory.spherical.failing(
+        messages.FREE_SPHERICAL)
 
 
 class Box(planar.Box, balanced.Box, Diagram):
@@ -87,12 +105,17 @@ class Eval(planar.Eval, Box):
     """ The evaluation of an exponential type, with a time step. """
 
 
-class Coeval(planar.Coeval, Box):
-    """ The coevaluation of an exponential type, with a time step. """
-
-
 class Curry(planar.Curry, Box):
     """ The currying of a balanced closed feedback diagram. """
+
+
+class BraidWord(balanced.BraidWord, Box):
+    """
+    A braid word in a balanced closed feedback diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
+    """
 
 
 class Braid(balanced.Braid, Box):
@@ -128,13 +151,12 @@ for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 

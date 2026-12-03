@@ -12,8 +12,6 @@ def test_errors():
     with raises(AxiomError):
         S(now, dom, cod)
     with raises(AxiomError):
-        S(now, dom, cod, mem.head)
-    with raises(AxiomError):
         non_constant = T(dom, _later=lambda: dom)
         S(now, non_constant, cod, mem)
     mismatched_cod = python.Function(lambda x: x, (int, ), (int, ))
@@ -102,6 +100,11 @@ def test_last_and_without():
         symmetric.Ty("y1"), symmetric.Ty("x1")]
     with raises(ValueError):
         XY.without(X)
+
+
+def test_power_of_a_stream_type():
+    X = Ty.sequence("x")
+    assert X ** 0 == Ty() and (X ** 3).later.now == symmetric.Ty(*3 * ["x1"])
 
 
 def test_feedback_laws():

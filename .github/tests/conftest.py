@@ -30,3 +30,8 @@ def benchmark_comment():
 @pytest.fixture(scope="session")
 def changelog_fragment():
     return load(GITHUB / "scripts" / "changelog_fragment.py")
+
+
+@pytest.fixture(scope="session")
+def doctest_coverage():
+    return load(GITHUB / "scripts" / "doctest_coverage.py")

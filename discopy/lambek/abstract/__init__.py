@@ -19,11 +19,10 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Copy
     Discard
-    Function
+    Cofunction
     Permutation
     Swap
     Sum
@@ -343,6 +342,7 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial
@@ -397,7 +397,6 @@ class Diagram(closed.markov.Diagram):
     swap_factory: ClassVar[type["Swap"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     discard_factory: ClassVar[type["Discard"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
@@ -478,10 +477,6 @@ class Eval(closed.markov.Eval, Box):
     "The evaluation of an exponential type."
 
 
-class Coeval(closed.markov.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
-
-
 class Curry(closed.markov.Curry, Box):
     "The currying of an abstract diagram."
 
@@ -494,10 +489,10 @@ class Discard(closed.markov.Discard, Copy):
     "The discard of an abstract type, i.e. a copy with zero legs."
 
 
-class Function(closed.markov.Function, Box):
+class Cofunction(closed.markov.Cofunction, Box):
     """
-    A markov function in an abstract diagram, which copies or discards, so
-    that plumbing tensors into a function of this level rather than of
+    A Markov cofunction in an abstract diagram, which copies or discards, so
+    that plumbing tensors into a cofunction of this level rather than of
     :mod:`~discopy.closed`.
 
     >>> x = Ty('x')
@@ -509,10 +504,10 @@ class Permutation(closed.markov.Permutation, Box):
     "A permutation of abstract types."
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, closed.markov.Swap, Box):
+class Swap(Permutation, closed.markov.Swap, BinaryBoxConstructor, Box):
     "The symmetric swap of two abstract types."
 
 
@@ -723,12 +718,11 @@ type Term = Constant | Variable | Application | Abstraction
 Id = Diagram.id
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.permutation_factory = Permutation
 Diagram.swap_factory = Swap
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.discard_factory = Discard
 Diagram.sum_factory = Sum
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)

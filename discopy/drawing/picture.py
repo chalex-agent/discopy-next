@@ -31,10 +31,20 @@ Summary
     dress
     diagrams
     render
+    port_table
+    wiring
+    to_dot
+    splines
+    crossings
+    intersections
+    layout
+    graphs
     augment
     sample
     samples
     decode
+    drawable
+    form
     equal
     coarse
     coarsen
@@ -45,6 +55,13 @@ Summary
     read
     decode_least
     crop
+
+.. autosummary::
+    :template: class.rst
+    :nosignatures:
+    :toctree:
+
+    Sample
 """
 
 from __future__ import annotations
@@ -52,13 +69,20 @@ from __future__ import annotations
 import importlib
 from collections import defaultdict
 from collections.abc import Callable, Iterator
-from contextlib import nullcontext
+import html
+import json
+import shutil
+import subprocess
+from contextlib import contextmanager, nullcontext
 from io import BytesIO
+from dataclasses import dataclass
+from math import ceil, lcm
 
+import networkx as nx
 import numpy as np
 
 from discopy.drawing.backend import Backend, Matplotlib
-from discopy.testable import GENERATORS
+from discopy.testable import GENERATORS, Equation, Testable, axiom
 from discopy.utils import AxiomError, Node
 
 #: The modules a picture is read in, from the fewest generators to the most.
@@ -96,7 +120,21 @@ CROP = (24, 48)
 AUGMENTATIONS = (
     "warp", "rotate", "perspective", "chalk", "whiteboard", "blur", "jpeg")
 
+#: The families of graphs :func:`graphs` draws: the graph of each name
+#: with about ``n`` vertices, drawn by ``rng`` when it is random.
+FAMILIES = {
+    "complete": lambda n, rng: nx.complete_graph(n),
+    "star": lambda n, rng: nx.star_graph(n - 1),
+    "cycle": lambda n, rng: nx.cycle_graph(n),
+    "cube": lambda n, rng: nx.hypercube_graph(3),
+    "grid": lambda n, rng: nx.grid_2d_graph(2, max(n // 2, 2)),
+    "tree": lambda n, rng: nx.random_labeled_tree(
+        n, seed=int(rng.integers(1 << 16)))}
+
 DPI, SPIDER, WIRE, TEXT = 72, .15, LABELS.index("wire"), 7
+
+#: The units of a picture in an inch of a graphviz layout.
+INCH = 3
 
 
 def load(module: str):
@@ -233,8 +271,6 @@ def diagrams(module: str, seed=0, max_boxes=6, batch=100) -> Iterator:
     from hypothesis import HealthCheck, Phase, given, settings
     from hypothesis import seed as hypothesis_seed
     cls, rng = load(module).Diagram, np.random.default_rng(seed)
-    allowed = (load(module).Box, ) + tuple(
-        type(box) for box in structural_boxes(module))
     for round_ in range(1 << 30):
         found = []
 
@@ -251,15 +287,31 @@ def diagrams(module: str, seed=0, max_boxes=6, batch=100) -> Iterator:
                 diagram = elementary(found[i])
             except NotImplementedError:
                 continue
-            if len(diagram.boxes) <= max_boxes and all(
-                    type(box) in allowed for box in diagram.boxes)\
-                    and not any(kind(box) == "spider" and not (
-                        box.dom or box.cod) for box in diagram.boxes)\
-                    and all(str(x[i:i + 1]) in TYPES for x in [
-                        diagram.dom, diagram.cod] + [
-                        y for box in diagram.boxes for y in (box.dom, box.cod)]
-                        for i in range(len(x))):
+            if drawable(diagram, module, max_boxes):
                 yield diagram
+
+
+def drawable(diagram, module: str, max_boxes=6) -> bool:
+    """
+    Whether a picture can show an elementary diagram of a module: at most
+    ``max_boxes`` boxes, each a box or a structural generator of the
+    module, no spider with no legs, every wire typed in :data:`TYPES`.
+
+    >>> from discopy.symmetric import Ty, Box, Swap
+    >>> x, y = Ty('a'), Ty('y')
+    >>> assert drawable(Box('f', x, x @ x) >> Swap(x, x), "symmetric")
+    >>> assert not drawable(Box('f', y, y), "symmetric")
+    >>> assert not drawable(Swap(x, x), "monoidal")
+    """
+    allowed = (load(module).Box, ) + tuple(
+        type(box) for box in structural_boxes(module))
+    types = [diagram.dom, diagram.cod] + [
+        x for box in diagram.boxes for x in (box.dom, box.cod)]
+    return len(diagram.boxes) <= max_boxes\
+        and all(type(box) in allowed for box in diagram.boxes)\
+        and not any(kind(box) == "spider" and not (box.dom or box.cod)
+                    for box in diagram.boxes)\
+        and all(str(x[i:i + 1]) in TYPES for x in types for i in range(len(x)))
 
 
 def structural_boxes(module: str) -> list:
@@ -402,6 +454,9 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
     The diagram is centred at ``scale`` pixels per unit, ``24`` by default,
     its text ``fontsize`` pixels high, its strokes ``linewidth`` wide.
     ``xkcd=True`` draws it by hand, see :func:`matplotlib.pyplot.xkcd`.
+    ``graphviz=True`` draws it as laid out by :func:`layout` instead, with
+    no wire labels, an inch of the layout ``INCH`` units wide, and
+    ``graphviz=layout(diagram)`` draws a layout already computed.
 
     >>> from discopy.monoidal import Ty, Box
     >>> x = Ty('a')
@@ -413,6 +468,11 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
     ['a', 'background', 'f', 'label a']
     """
     scale = params.pop("scale", 24)
+    graph = params.pop("graphviz", False)
+    if graph:
+        params.pop("wire_labels", None)
+        graph = graph if isinstance(graph, dict) else layout(diagram)
+        return paint_layout(graph, size, scale, mask, **params)
     xkcd, drawing = params.pop("xkcd", False), diagram.to_drawing()
     params = {"fontsize": .4 * scale, "wire_labels": True,
               "nodesize": np.pi * (SPIDER * scale) ** 2 / 300 * np.sqrt(
@@ -432,8 +492,10 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
     return labels
 
 
-def paint(drawing, size, scale, xkcd, backend, mask, mode=None, **params):
-    """ The pixels of a drawing on a backend, see :func:`render`. """
+@contextmanager
+def canvas(size, xkcd, mask):
+    """ A square figure of ``size`` pixels and its axis, black for a mask
+    and drawn without antialiasing, by hand when ``xkcd`` is set. """
     import matplotlib as mpl
     import matplotlib.pyplot as plt
     with plt.xkcd(randomness=1, scale=.5, length=50) if xkcd\
@@ -443,24 +505,339 @@ def paint(drawing, size, scale, xkcd, backend, mask, mode=None, **params):
         figure, axis = plt.subplots(
             figsize=(size / DPI, size / DPI), dpi=DPI,
             facecolor="black" if mask else "white")
+        try:
+            yield figure, axis
+        finally:
+            plt.close(figure)
+
+
+def pixels(figure, axis, centre, size, scale) -> np.ndarray:
+    """ The pixels of a figure, its axis centred on a point in units. """
+    half = size / scale / 2
+    axis.set_xlim(centre[0] - half, centre[0] + half)
+    axis.set_ylim(centre[1] - half, centre[1] + half)
+    figure.canvas.draw()
+    return np.asarray(figure.canvas.buffer_rgba())[..., :3].copy()
+
+
+def paint(drawing, size, scale, xkcd, backend, mask, mode=None, **params):
+    """ The pixels of a drawing on a backend, see :func:`render`. """
+    with canvas(size, xkcd, mask) as (figure, axis):
         painter = backend(axis, params.pop("linewidth", 1.5), scale=scale,
                           mode=mode) if mask else backend(
             axis, linewidth=params.pop("linewidth", 1.5))
         drawing.draw(backend=painter, show=False, aspect="equal", **params)
-        half = size / scale / 2
-        axis.set_xlim(drawing.width / 2 - half, drawing.width / 2 + half)
-        axis.set_ylim(drawing.height / 2 - half, drawing.height / 2 + half)
-        figure.canvas.draw()
-        pixels = np.asarray(figure.canvas.buffer_rgba())[..., :3].copy()
-        plt.close(figure)
-    return pixels
+        return pixels(figure, axis, (drawing.width / 2, drawing.height / 2),
+                      size, scale)
 
 
-def fits(diagram, size=160, scale=24, margin=1) -> bool:
+def fits(diagram, size=160, scale=24, margin=1, graphviz=False) -> bool:
     """ Whether the picture of a diagram fits in the image, with a margin
     in units around it. """
-    drawing = diagram.to_drawing()
-    return max(drawing.width, drawing.height) + 2 * margin <= size / scale
+    if graphviz:
+        graph = graphviz if isinstance(graphviz, dict) else layout(diagram)
+        *_, width, height = map(float, graph["bb"].split(","))
+        extent = INCH * max(width, height) / 72
+    else:
+        drawing = diagram.to_drawing()
+        extent = max(drawing.width, drawing.height)
+    return extent + 2 * margin <= size / scale
+
+
+def port_table(name: str, dom: int, cod: int, border=1) -> str:
+    """
+    The HTML table of a box for :func:`to_dot`: a bordered cell of its
+    name, with a row of ``dom`` port columns above and ``cod`` below, each
+    port as wide as the others on its side, its border ``border`` wide.
+
+    >>> print(port_table('f', 0, 1))  # doctest: +NORMALIZE_WHITESPACE
+    <TABLE BORDER="0" CELLSPACING="0"><TR><TD BORDER="1" CELLPADDING="6"
+    COLSPAN="1">f</TD></TR><TR><TD PORT="c0" BORDER="0" CELLPADDING="0"
+    COLSPAN="1" WIDTH="18" HEIGHT="0"></TD></TR></TABLE>
+    """
+    grid, width, rows = lcm(dom or 1, cod or 1), 18 * max(dom, cod, 1), []
+    for side, arity in (("d", dom), ("c", cod)):
+        if arity:
+            rows.append("<TR>" + "".join(
+                f'<TD PORT="{side}{j}" BORDER="0" CELLPADDING="0" '
+                f'COLSPAN="{grid // arity}" WIDTH="{width // arity}" '
+                f'HEIGHT="0"></TD>' for j in range(arity)) + "</TR>")
+    rows.insert(bool(dom), f'<TR><TD BORDER="{border}" CELLPADDING="6" '
+                           f'COLSPAN="{grid}">{name}</TD></TR>')
+    return '<TABLE BORDER="0" CELLSPACING="0">' + "".join(rows) + "</TABLE>"
+
+
+def wiring(diagram) -> tuple[list[str], list[tuple[str, str, str]]]:
+    """
+    The node statements and the edges of the hypergraph of a diagram, for
+    :func:`to_dot`, each edge a triple ``(source, target, type)``.
+
+    A box is an HTML table with one column per port, its domain above and
+    its codomain below, each from left to right, so that each wire leaves
+    the box where its port is. A wire with two ends is an edge from its
+    source, an input or a codomain port, to its target, and a spider with
+    any other number of ends is a dot with an edge to each. The inputs
+    are ranked first and the outputs last, each from left to right.
+
+    >>> from discopy.frobenius import Ty, Box
+    >>> x = Ty('a')
+    >>> nodes, edges = wiring(Box('f', x, x @ x))
+    >>> for edge in edges:
+    ...     print(edge)
+    ('in0', 'b0:d0:n', 'a')
+    ('b0:c0:s', 'out0', 'a')
+    ('b0:c1:s', 'out1', 'a')
+    """
+    graph = diagram.to_hypergraph()
+    nodes, edges, ends = [], [], defaultdict(list)
+    for side, wires in (("in", graph.dom_wires), ("out", graph.cod_wires)):
+        for i, spider in enumerate(wires):
+            nodes.append(f'{side}{i} [shape=point, width=0, label=""]')
+            ends[spider].append((side == "out", f"{side}{i}"))
+        if len(wires) > 1:
+            nodes.append("{ rank=" + ("min" if side == "in" else "max")
+                         + "; " + " -- ".join(
+                             f"{side}{i}" for i in range(len(wires)))
+                         + " [style=invis]; }")
+    for i, (box, (dom, cod)) in enumerate(
+            zip(graph.boxes, graph.box_wires)):
+        name = html.escape(str(box.name))
+        nodes.append(f'b{i} [tooltip="{name}", '
+                     f'label=<{port_table(name, len(dom), len(cod))}>]')
+        for j, spider in enumerate(dom):
+            ends[spider].append((True, f"b{i}:d{j}:n"))
+        for j, spider in enumerate(cod):
+            ends[spider].append((False, f"b{i}:c{j}:s"))
+    for spider, obj in enumerate(graph.spider_types):
+        ends[spider].sort(key=lambda end: end[0])
+        if len(ends[spider]) != 2:
+            nodes.append(f's{spider} [shape=point, '
+                         f'width={2 * SPIDER / INCH}, label=""]')
+        edges += [(*pair, html.escape(str(obj))) for pair in (
+            [[end for _, end in ends[spider]]] if len(ends[spider]) == 2
+            else [(f"s{spider}", end) if is_target else (end, f"s{spider}")
+                  for is_target, end in ends[spider]])]
+    return nodes, edges
+
+
+def to_dot(nodes: list[str], edges: list[tuple[str, str, str]]) -> str:
+    """
+    The DOT source of the node statements and edges of :func:`wiring`,
+    each edge with its index as ``id``, for :func:`layout`.
+
+    >>> from discopy.frobenius import Ty, Box
+    >>> print(to_dot(*wiring(Box('f', Ty('a'), Ty()))))  # doctest: +ELLIPSIS
+    graph diagram {
+    ...
+      b0 [tooltip="f", label=<...>];
+      in0 -- b0:d0:n [id="0", label="a"];
+    }
+    """
+    return "\n".join([
+        "graph diagram {",
+        "  graph [rankdir=TB, nodesep=.3, ranksep=.35];",
+        '  node [shape=plain, fontname="DejaVu Sans", fontsize=12];'] + [
+        f"  {node};" for node in nodes] + [
+        f'  {source} -- {target} [id="{i}", label="{label}"];'
+        for i, (source, target, label) in enumerate(edges)] + ["}"])
+
+
+def splines(graph: dict) -> dict[int, np.ndarray]:
+    """
+    The spline of each edge of a :func:`layout` by its ``id``, flattened
+    to a polyline of sixteen segments per cubic, in units of the picture,
+    from its source to its target.
+    """
+    steps = np.linspace(0, 1, 17)[1:, None]
+    result = {}
+    for edge in graph.get("edges", []):
+        if "id" not in edge:
+            continue
+        points = INCH / 72 * np.array([
+            [float(x) for x in point.split(",")]
+            for point in edge["pos"].split()
+            if not point.startswith(("s,", "e,"))])
+        flat = [points[:1]] + [
+            (1 - steps) ** 3 * a + 3 * (1 - steps) ** 2 * steps * b
+            + 3 * (1 - steps) * steps ** 2 * c + steps ** 3 * d
+            for a, b, c, d in (points[i:i + 4]
+                               for i in range(0, len(points) - 1, 3))]
+        result[int(edge["id"])] = np.concatenate(flat)
+    return result
+
+
+def crossings(graph: dict, margin=.1) -> list[tuple[int, int]]:
+    """
+    The pairs of edges of a :func:`layout` whose splines cross further
+    than ``margin`` units from their ends, by ``id``, the edge that comes
+    from the left first, i.e. with the direction of the other on its
+    right, as each runs from its source to its target.
+
+    >>> from discopy.symmetric import Ty, Box, Swap
+    >>> x = Ty('a')
+    >>> f, g = Box('f', Ty(), x @ x), Box('g', x @ x, Ty())
+    >>> graph = layout(f >> Swap(x, x) >> g, rounds=1)
+    >>> crossings(graph), [o["tooltip"] for o in graph["objects"]
+    ...                    if o["name"].startswith("x")]
+    ([], ['swap'])
+    """
+    lines, found = splines(graph), []
+    for i, j in ((i, j) for i in lines for j in lines if i < j):
+        ends = np.concatenate([lines[i][[0, -1]], lines[j][[0, -1]]])
+        for point, turn in intersections(lines[i], lines[j]):
+            if np.linalg.norm(ends - point, axis=1).min() > margin:
+                found.append((i, j) if turn < 0 else (j, i))
+                break
+    return found
+
+
+def intersections(p: np.ndarray, q: np.ndarray) -> list:
+    """
+    Each point where a segment of the polyline ``p`` meets one of ``q``,
+    with the cross product of their directions, negative when ``q`` comes
+    from the right of ``p`` as both run down.
+
+    >>> p, q = np.array([[0, 1], [1, -1]]), np.array([[1, 1], [0, -1]])
+    >>> [(point.tolist(), float(turn)) for point, turn in intersections(p, q)]
+    [([0.5, 0.0], -4.0)]
+    """
+    a, r = p[:-1, None], (p[1:] - p[:-1])[:, None]
+    b, s = q[None, :-1], (q[1:] - q[:-1])[None]
+    cross = r[..., 0] * s[..., 1] - r[..., 1] * s[..., 0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = ((b - a)[..., 0] * s[..., 1] - (b - a)[..., 1] * s[..., 0]) / cross
+        u = ((b - a)[..., 0] * r[..., 1] - (b - a)[..., 1] * r[..., 0]) / cross
+    return [(a[k, 0] + t[k, m] * r[k, 0], cross[k, m]) for k, m in zip(
+        *np.nonzero((t >= 0) & (t < 1) & (u >= 0) & (u < 1)))]
+
+
+def layout(diagram, rounds=12) -> dict:
+    """
+    The layout of a diagram by graphviz's ``dot``, as the JSON it writes:
+    the bounding box ``bb``, each node of :func:`wiring` with its ``pos``,
+    ``width`` and ``height``, and each edge with the points of its spline.
+
+    Where two edges cross, see :func:`crossings`, they are cut there and
+    joined by a swap, a node ``x`` with two ports above and two below, and
+    the diagram is laid out again, ``rounds`` times at most, so that its
+    picture crosses wires at swaps only. Raises :class:`ValueError` when
+    edges still cross after the last round, and :class:`RuntimeError`
+    when ``dot`` is not installed.
+    """
+    if shutil.which("dot") is None:
+        raise RuntimeError("Graphviz executable 'dot' was not found.")
+    nodes, edges = wiring(diagram)
+    for round_ in range(rounds + 1):
+        graph = json.loads(subprocess.run(
+            ["dot", "-Tjson"], input=to_dot(nodes, edges).encode(),
+            capture_output=True, check=True).stdout)
+        pairs = crossings(graph)
+        if not pairs:
+            return graph
+        if round_ == rounds:
+            break
+        cut = set()
+        for left, right in pairs:
+            if cut & {left, right}:
+                continue
+            cut |= {left, right}
+            swap = f"x{len(nodes)}"
+            nodes.append(f'{swap} [tooltip="swap", '
+                         f'label=<{port_table("", 2, 2, border=0)}>]')
+            edges += [(f"{swap}:c1:s", *edges[left][1:]),
+                      (f"{swap}:c0:s", *edges[right][1:])]
+            edges[left] = (edges[left][0], f"{swap}:d0:n", edges[left][2])
+            edges[right] = (edges[right][0], f"{swap}:d1:n", edges[right][2])
+    raise ValueError(f"Edges still cross after {rounds} rounds.")
+
+
+def paint_layout(  # pylint: disable=too-many-locals  # one figure, as paint
+        graph: dict, size, scale, mask, **params) -> np.ndarray:
+    """
+    The pixels of a :func:`layout`, see :func:`render`: a box is a
+    rectangle of its name with the name inside, a swap two wires that
+    cross from its ports above to its ports below, a spider a dot and a wire
+    the spline of its edge, each in the colour of its label for a mask,
+    by hand when ``xkcd`` is set, its strokes ``linewidth`` wide.
+    """
+    xkcd, linewidth = params.get("xkcd", False), params.get("linewidth", 1.5)
+    from matplotlib.patches import Circle, PathPatch, Rectangle
+    from matplotlib.path import Path
+
+    def point(pos):
+        return tuple(INCH * float(x) / 72 for x in pos.split(","))
+
+    def colour(label):
+        return (LABELS.index(label) / 255, 0, 0) if mask else "black"
+    with canvas(size, xkcd, mask) as (figure, axis):
+        axis.axis("off")
+        for edge in graph.get("edges", []):
+            if edge.get("style") == "invis":
+                continue
+            points = [point(p) for p in edge["pos"].split()
+                      if not p.startswith(("s,", "e,"))]
+            axis.add_patch(PathPatch(Path(points, [Path.MOVETO] + [
+                Path.CURVE4] * (len(points) - 1)), facecolor="none",
+                linewidth=linewidth,
+                edgecolor=colour(html.unescape(edge["label"]))))
+        for node in filter(lambda node: "pos" in node, graph["objects"]):
+            (x, y), name = point(node["pos"]), node["name"]
+            width, height = (INCH * float(node[k]) for k in (
+                "width", "height"))
+            if name[0] == "s":
+                axis.add_patch(Circle((x, y), SPIDER, color=colour("spider")))
+            elif name[0] == "x":
+                for sign in (1, -1):
+                    axis.plot([x - sign * width / 4, x + sign * width / 4],
+                              [y + height / 2, y - height / 2],
+                              color=colour("swap"), linewidth=linewidth,
+                              solid_capstyle="butt")
+            elif name[0] == "b":
+                label = html.unescape(node["tooltip"])
+                axis.add_patch(Rectangle(
+                    (x - width / 2, y - height / 2), width, height,
+                    linewidth=linewidth, edgecolor=colour(label),
+                    facecolor=colour(label) if mask else "white"))
+                if not mask:
+                    axis.text(x, y, label, ha="center", va="center",
+                              fontsize=params.get("fontsize", .4 * scale))
+        *_, right, top = map(float, graph["bb"].split(","))
+        result = pixels(figure, axis, point(f"{right / 2},{top / 2}"),
+                        size, scale)
+    if not mask:
+        return result
+    labels = result[..., 0].astype(np.int64)
+    labels[result[..., 1] > 0] = 0
+    return labels
+
+
+def graphs(module: str, seed=0, max_boxes=6) -> Iterator:
+    """
+    Yield the graphs of the :data:`FAMILIES` with three to ``max_boxes``
+    vertices, the cube with eight, as closed diagrams of a module: a vertex
+    is a box named ``f`` with an input for each smaller neighbour and an
+    output for each larger, an edge a wire of type ``a`` between them.
+    Raises :class:`ValueError` when ``max_boxes`` is less than three.
+
+    >>> first = next(graphs("compact", seed=1))
+    >>> assert not (first.dom or first.cod)
+    """
+    if max_boxes < 3:
+        raise ValueError(f"Expected max_boxes >= 3, got {max_boxes}.")
+    mod, rng = load(module), np.random.default_rng(seed)
+    x = mod.Ty('a')
+    while True:
+        family, n = rng.choice(list(FAMILIES)), int(
+            rng.integers(3, max_boxes + 1))
+        graph = nx.convert_node_labels_to_integers(FAMILIES[family](n, rng))
+        smaller = {v: sorted(u for u in graph[v] if u < v) for v in graph}
+        larger = {v: sorted(u for u in graph[v] if u > v) for v in graph}
+        boxes = [mod.Box('f', x ** len(smaller[v]), x ** len(larger[v]))
+                 for v in graph]
+        yield elementary(mod.CMap.from_wiring(boxes, [
+            ((u, len(smaller[u]) + larger[u].index(v)),
+             (v, smaller[v].index(u))) for u, v in map(sorted, graph.edges)
+        ]).to_diagram())
 
 
 def augment(image, mask, rng: np.random.Generator, **flags):
@@ -586,24 +963,38 @@ def samples(module: str, seed=0, size=160, max_boxes=6, scales=(20, 28),
     A picture is drawn at a scale drawn from ``scales``, in pixels per unit,
     its text a fraction of it drawn from ``text`` if given, else ``.4``.
 
+    ``graphviz`` lays the diagram out by graphviz, see :func:`layout`, and
+    ``graphs`` draws it from :func:`graphs` instead of :func:`diagrams`.
+
     Every flag is drawn at random when set to ``"random"``, e.g.
     ``samples("compact", blur="random")`` blurs half the images.
     """
     rng = np.random.default_rng(seed)
     defaults = {"heights": True, "widths": True, "triangles": True,
-                "wire_labels": True}
-    for diagram in diagrams(module, seed, max_boxes):
+                "wire_labels": True, "graphviz": False, "graphs": False}
+    sources = diagrams(module, seed, max_boxes), graphs(
+        module, seed, max_boxes)
+    while True:
         drawn = {key: rng.random() < .5 if value == "random" else value
                  for key, value in (defaults | flags).items()}
+        diagram = next(sources[drawn.pop("graphs")], None)
+        if diagram is None:
+            return
         diagram = dress(diagram, rng, **{
             key: drawn.pop(key) for key in ("heights", "widths", "triangles")})
+        try:
+            graph = drawn.pop("graphviz") and layout(diagram)
+        except ValueError:
+            continue
         params = {"xkcd": drawn.pop("xkcd", False),
                   "wire_labels": drawn.pop("wire_labels"),
+                  "graphviz": graph,
                   "scale": rng.uniform(*scales),
                   "linewidth": rng.uniform(1, 2.5)}
         if text is not None:
             params["fontsize"] = params["scale"] * rng.uniform(*text)
-        if not fits(diagram, size, params["scale"]):
+        if not fits(diagram, size, params["scale"],
+                    graphviz=params["graphviz"]):
             continue
         image = render(diagram, size, **params)
         mask = render(diagram, size, mask=True, **params)
@@ -635,12 +1026,75 @@ def equal(diagram, other, module: str) -> bool:
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> assert equal(f @ g >> Swap(x, x), Swap(x, x) >> g @ f, "symmetric")
     """
+    return form(diagram, module) == form(other, module)
+
+
+def form(diagram, module: str):
+    """
+    The normal form of a diagram up to the axioms of its module, see
+    :func:`equal`: its normal form for a monoidal diagram with no scalar,
+    its hypergraph otherwise.
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> x = Ty('x')
+    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> assert form(f @ g, "monoidal") == form(f @ x >> x @ g, "monoidal")
+    """
     if module == "monoidal":
         try:
-            return diagram.normal_form() == other.normal_form()
+            return diagram.normal_form()
         except NotImplementedError:
             pass  # A closed component is a scalar, which commutes.
-    return diagram.to_hypergraph() == other.to_hypergraph()
+    return diagram.to_hypergraph()
+
+
+@dataclass(frozen=True)
+class Sample(Testable):
+    """
+    A diagram of a module that a picture can show, see :func:`drawable`,
+    with the law that reading its picture gives it back: :func:`decode`
+    is a section of :func:`render`, up to the axioms of the module.
+
+    Parameters:
+        module : One of :data:`MODULES`.
+        diagram : An elementary diagram of that module.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Ty, Box, Swap
+    >>> x = Ty('a')
+    >>> sample = Sample("symmetric", Box('f', x, x @ x) >> Swap(x, x))
+    >>> assert Sample.section(sample)
+    """
+    module: str
+    diagram: object
+
+    @classmethod
+    def strategy(cls, **params):
+        """
+        A module, an elementary diagram its strategy draws that a picture
+        can show, and its boxes renamed and drawn as :func:`dress` does.
+        """
+        from hypothesis import strategies as st
+
+        def of(module):
+            return load(module).Diagram.strategy(**params).map(
+                elementary).filter(lambda d: drawable(d, module)).flatmap(
+                lambda d: st.integers(0, 2 ** 32 - 1).map(
+                    lambda seed: cls(module, dress(
+                        d, np.random.default_rng(seed)))))
+        return st.sampled_from(MODULES).flatmap(of)
+
+    @axiom
+    def section(cls, sample: Sample) -> Equation:
+        """ Reading the picture of a diagram gives it back, up to the
+        axioms of its module, the picture large enough to show it. """
+        drawing, scale = sample.diagram.to_drawing(), 24
+        size = ceil(scale * (max(drawing.width, drawing.height) + 2))
+        read = decode(render(sample.diagram, size, mask=True, scale=scale),
+                      sample.module)
+        return Equation(read, sample.diagram).modulo(
+            lambda diagram: form(diagram, sample.module))
 
 
 SHIFTS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]

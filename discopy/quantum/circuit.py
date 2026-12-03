@@ -14,8 +14,6 @@ Summary
     Wire
     Digit
     Qudit
-    HeadOb
-    TailOb
     Ty
     Circuit
     Box
@@ -74,11 +72,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
-from discopy import feedback, messages, tensor, frobenius
+from discopy import messages, tensor, frobenius
+from discopy.abc import (
+    ComarkovCategory, DelayCategory, FeedbackCategory, HypergraphCategory,
+    MarkovCategory)
 from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
-from discopy.utils import assert_isinstance, deprecated_alias, factory_name
+from discopy.utils import (
+    BinaryBoxConstructor, assert_isinstance, deprecated_alias, factory_name,
+    product)
 
 
 class Wire(frobenius.Wire):
@@ -92,15 +95,14 @@ class Wire(frobenius.Wire):
     Note
     ----
     This class can only be instantiated via its subclasses :class:`Digit` and
-    :class:`Qudit`, and as the :class:`HeadOb` or :class:`TailOb` of one,
-    with its dimension, but feel free to open a pull-request if you discover
-    a third kind of information unit.
+    :class:`Qudit`, but feel free to open a pull-request if you discover a
+    third kind of information unit.
     """
+    is_quantum: ClassVar[bool]
+
     def __init__(self, name: str, dim=2, z=0, **params):
-        assert_isinstance(self, (Digit, Qudit, HeadOb, TailOb))
-        if isinstance(self, (HeadOb, TailOb)):
-            dim = self.arg.dim  # pylint: disable=no-member  # set before
         assert_isinstance(dim, int)
+        assert_isinstance(self, (Digit, Qudit))
         if dim < 2:
             raise ValueError
         self.dim = dim
@@ -108,18 +110,6 @@ class Wire(frobenius.Wire):
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.dim}{self.repr_time_step()})"
-
-    @property
-    def is_quantum(self) -> bool:
-        """
-        Whether the wire is a :class:`Qudit`, or the head or the tail of one,
-        which is of the same kind and dimension as its argument.
-
-        >>> assert qubit.head.inside[0].is_quantum
-        >>> assert not bit.head.inside[0].is_quantum
-        >>> assert qubit.head.inside[0].dim == 2
-        """
-        return self.arg.is_quantum  # pylint: disable=no-member  # a head
 
     def atoms(self) -> list:
         """ A circuit object names no atom, its module binds it: qubit. """
@@ -129,8 +119,7 @@ class Wire(frobenius.Wire):
     def from_tree(cls, tree: dict) -> Wire:
         dim, z = tree['dim'], tree.get('z', 0)
         return cls(  # ty: ignore[missing-argument]
-            dim=dim, z=z, time_step=tree.get('time_step', 0),
-            is_constant=tree.get('is_constant', True))
+            dim=dim, z=z, time_step=tree.get('time_step', 0))
 
     def to_tree(self) -> dict:
         return dict(dim=self.dim, **super().to_tree())
@@ -177,9 +166,6 @@ class Qudit(Wire):
 
     __setstate__ = Digit.__setstate__
     is_quantum = True
-
-
-HeadOb, TailOb = feedback.structural_wires(Wire)
 
 
 @factory
@@ -230,6 +216,50 @@ class Circuit(tensor.Diagram[complex]):
     sum_factory: ClassVar[type["Sum"]]
     permutation_factory: ClassVar[type["Permutation"]]
     ob = Ty
+
+    @classmethod
+    def strategy(cls, **params):
+        """
+        Derive circuits from gates and free boxes with an array, see
+        :meth:`Box.strategy`, by the rules of the category alone, see
+        :meth:`~discopy.cat.Arrow.search`: the hypergraphs a frobenius
+        diagram is also drawn from have spiders on bits, which a circuit
+        does not.
+
+        Parameters are those of :meth:`~discopy.cat.Arrow.search`.
+
+        >>> from hypothesis import find
+        >>> circuit = find(Circuit.strategy(dom=qubit, cod=bit),
+        ...                lambda circuit: len(circuit) > 1)
+        >>> assert (circuit.dom, circuit.cod) == (qubit, bit)
+        """
+        return cls.search(**params)
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace of :class:`~discopy.testable.Serialisable` with the
+        public names of :mod:`~discopy.quantum.gates` on top, so that the
+        string of a circuit, which names its gates, reads back.
+
+        >>> from discopy.quantum.gates import CCX, H
+        >>> circuit = CCX >> H @ qubit ** 2
+        >>> assert eval(str(circuit), Circuit.environment()) == circuit
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.quantum import gates
+        return super().environment() | {
+            name: value for name, value in vars(gates).items()
+            if not name.startswith("_")}
+
+    waiting = DelayCategory.waiting.failing(messages.CIRCUIT_WAIT)
+    feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.CIRCUIT_WAIT)
+    spider = HypergraphCategory.spider.failing(messages.CIRCUIT_SPIDER)
+    multiplication = ComarkovCategory.multiplication.failing(
+        messages.CIRCUIT_SPIDER)
+    comultiplication = MarkovCategory.comultiplication.failing(
+        messages.CIRCUIT_SPIDER)
 
     @classmethod
     def id(cls, dom: int | Ty | None = None):
@@ -906,15 +936,33 @@ class Circuit(tensor.Diagram[complex]):
 
     @staticmethod
     def spider_factory(n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a circuit with no phase: on qubits built from gates,
+        on bits from :class:`Match`, :class:`Copy` and the discard of a bit.
+
+        >>> from discopy.quantum.gates import Copy, Match, Discard
+        >>> assert Circuit.copy(bit) == Copy()
+        >>> assert Circuit.merge(bit) == Match()
+        >>> assert Circuit.copy(bit, 0) == Discard(bit)
+        >>> assert Circuit.copy(bit.delay()) == Copy(time_step=1)
+        """
         if phase is not None:
             raise NotImplementedError
 
         def factory(n_legs_in, n_legs_out, typ):
-            if typ != qubit:
+            time_step = typ.inside[0].time_step
+            if time_step:
+                return factory(
+                    n_legs_in, n_legs_out, typ.delay(-time_step)
+                ).delay(time_step)
+            if typ not in (qubit, bit):
                 raise NotImplementedError
             if (n_legs_in, n_legs_out) not in [(0, 1), (2, 1)]:
-                return factory(n_legs_out, n_legs_in, qubit).dagger()
-            from discopy.quantum.gates import CX, H, Bra, Ket, sqrt
+                return factory(n_legs_out, n_legs_in, typ).dagger()
+            from discopy.quantum.gates import (
+                CX, H, Bra, Ket, sqrt, Discard, Match)
+            if typ == bit:
+                return Discard(bit).dagger() if n_legs_in == 0 else Match()
             if (n_legs_in, n_legs_out) == (0, 1):
                 return sqrt(2) >> Ket(0) >> H
             return CX >> qubit @ Bra(0)
@@ -968,9 +1016,8 @@ class Box(tensor.Box[complex], Circuit):
         tensor.Box[complex].__init__(self, name, dom, cod, data, **params)
 
     def __setstate__(self, state):
-        if "_is_mixed" not in state:
-            state["_is_mixed"] = state["_mixed"]
-            del state["_mixed"]
+        if "_mixed" in state:
+            state["_is_mixed"] = state.pop("_mixed")
         super().__setstate__(state)
 
     @property
@@ -1012,6 +1059,55 @@ class Box(tensor.Box[complex], Circuit):
 
     def rotate(self, left=False):
         return self if self.z is None else super().rotate(left)
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None, max_size=16):
+        """
+        Generate the boxes of a circuit: one of the gates of
+        :mod:`~discopy.quantum.gates` that has the boundary asked for, or a
+        free box named by an identifier with an array of zeros and ones,
+        unless it has more than ``max_size`` entries, mixed when its
+        boundary has both bits and qubits.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`Ty` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+            max_size : The most entries a box has an array of.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> from discopy.quantum.gates import QuantumGate
+        >>> gate = find(Box.strategy(dom=qubit, cod=qubit),
+        ...             lambda box: isinstance(box, QuantumGate))
+        >>> assert gate.dom == gate.cod == qubit
+        """
+        from hypothesis import strategies as st
+
+        # pylint: disable-next=import-outside-toplevel  # gates imports this
+        from discopy.quantum.gates import SAMPLE
+
+        types = Ty.strategy() if types is None else types
+        gates = [gate for gate in SAMPLE
+                 if dom in (None, gate.dom) and cod in (None, gate.cod)]
+
+        @st.composite
+        def boxes(draw):
+            uuid = draw(st.uuids())
+            x = dom if dom is not None else draw(types)
+            y = cod if cod is not None else draw(types)
+            size = product([obj.dim for obj in (x @ y).inside])
+            data = None if size > max_size else draw(st.lists(
+                st.integers(0, 1), min_size=size, max_size=size))
+            is_mixed = len({obj.is_quantum for obj in (x @ y).inside}) == 2\
+                or draw(st.booleans())
+            return cls(f"f_{uuid.hex}", x, y, data, is_mixed=is_mixed)
+
+        return st.one_of(st.sampled_from(gates), boxes()) if gates\
+            else boxes()
 
 
 class Sum(tensor.Sum[complex], Box):
@@ -1081,7 +1177,7 @@ class Permutation(tensor.Permutation[complex], Box):
                    for left, right in zip(self.dom, self.cod))
 
 
-class Swap(Permutation, tensor.Swap, Box):
+class Swap(Permutation, tensor.Swap, BinaryBoxConstructor, Box):
     """
     The logical swap of two circuit wires, i.e. plumbing.
 
@@ -1122,6 +1218,20 @@ def bitstring2index(bitstring):
     return sum(value * 2 ** i for i, value in enumerate(bitstring[::-1]))
 
 
+for law in (
+        "merge_associativity", "merge_commutativity", "merge_unitality",
+        "copy_counitality", "copy_coassociativity", "copy_cocommutativity",
+        "spider_fusion", "spider_specialness", "spider_commutativity"):
+    setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
+        messages.CIRCUIT_SPIDER))
+for law in (
+        "joining", "yanking", "spherical", "trace_dinaturality_left",
+        "trace_dinaturality_right", "currying_left", "currying_right",
+        "currying_eta_left", "currying_eta_right", "snake_equations",
+        "transpose_contravariance", "pivotality", "reidemeister_1_cap",
+        "reidemeister_1_cup"):
+    setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
+        messages.CIRCUIT_CUP))
 Circuit.box_factory = Box
 Circuit.swap_factory, Circuit.sum_factory = Swap, Sum
 Circuit.elementwise_factory = Elementwise

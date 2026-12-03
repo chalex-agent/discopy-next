@@ -26,7 +26,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Bang
     Dereliction
@@ -104,10 +103,6 @@ class Box(bang.Box, categorial.Box, Diagram):
 
 class Eval(categorial.Eval, Box):
     """ The evaluation of an exponential type, a box of ``!L*``. """
-
-
-class Coeval(categorial.Coeval, Box):
-    """ The coevaluation of an exponential type, a box of ``!L*``. """
 
 
 class Curry(categorial.Curry, Box):
@@ -205,7 +200,7 @@ class Kappa(TermBase, bang.Kappa):
 
 
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
-Diagram.eval_factory, Diagram.coeval_factory = Eval, Coeval
+Diagram.eval_factory = Eval
 Diagram.curry_factory, Diagram.bang_factory = Curry, Bang
 Diagram.dereliction_factory, Diagram.digging_factory = Dereliction, Digging
 Diagram.contraction_factory, Diagram.weakening_factory = (

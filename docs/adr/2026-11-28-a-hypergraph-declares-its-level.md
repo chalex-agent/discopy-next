@@ -12,13 +12,15 @@ issue is the contravariance: monogamous acyclic hypergraphs are a subclass of hy
 symmetric monoidal categories they represent are a superclass of hypergraph categories", then, on
 the offsets of a planar hypergraph, "for boundary connected the offset can be computed from the
 structure alone", and, on a category with copies and merges but no Frobenius law, "merge is a box
-copy is wiring".
+copy is wiring". On 2026-12-03, on #514, he ruled that the subscript gives the level and "the
+same should apply to CMap: it should only declare as much structure as its base category does".
 
 ## Decision
 
-- Subclassing follows the structure, not the terms. `Hypergraph[C]` and `CMap[C]` subclass the
-  abcs of `C` up to `HypergraphCategory`, set by `NamedGeneric` when the subscript is built
-  (`level_bases`, `hypergraph.level`). No subscript subclasses another.
+- Subclassing follows the structure, not the terms. `Hypergraph[C]` subclasses the abcs of `C`
+  whose methods a hypergraph implements and `CMap[C]` those up to `CompactCategory`, set by
+  `NamedGeneric` when the subscript is built (`subscript_bases`). No subscript subclasses
+  another.
 - The inclusion of terms is checked on the instance. `Hypergraph.scan_level`, called by
   `__init__` unless `_scan=False`, refuses a wiring that is no morphism of the level: spiders with
   two ports below rigid, one producer below Markov, one consumer below comarkov, monogamous
@@ -28,7 +30,8 @@ copy is wiring".
 - A Markov category that is not a hypergraph category copies on its spiders and keeps its merges
   as boxes: spiders for both would prove the Frobenius law. Its hypergraphs are neither comarkov
   nor dagger.
-- A closed level that is not rigid keeps its curry as a box and declares the currying laws failing.
+- A closed level that is not rigid is not declared: its curry stays a box of the hypergraph, and
+  no currying law is checked on it.
 - Below symmetric, `to_diagram` places a state where the faces of its map put it; an offset only
   places a scalar.
 

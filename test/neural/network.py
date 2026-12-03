@@ -3,14 +3,15 @@
 import subprocess
 import sys
 
+from hypothesis import given, settings
 from pytest import importorskip, raises
 
-from discopy import neural, python
+from discopy import neural, python, testable
 from discopy.neural.network import (
-    Box, Cofunction, Copy, Dim, Dims, Discard, Equation, Function, Functor,
+    Box, Function, Copy, Dim, Dims, Discard, Equation, Cofunction, Functor,
     Id, Lens, Merge, Network, Noise, Permutation, Swap, Trace, Unroll, Zeros,
     autodiff, tape, zeros)
-from discopy.utils import AxiomError, dumps, loads
+from discopy.utils import AxiomError, dumps, loads, tuplify
 
 
 def test_lazy_torch_import():
@@ -88,13 +89,13 @@ def test_structure():
     assert Network.from_permutation([2, 0, 1], x @ y @ x)\
         == Permutation(x @ y @ x, [2, 0, 1])
     assert Network.copy(x) == Copy(x) and Network.copy(x, 0) == Discard(x)
-    assert Network.copy(x @ y) == Function(x @ y, [0, 1, 0, 1])
+    assert Network.copy(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
     assert Equation(
         Network.copy(x @ y), Copy(x) @ Copy(y) >> x @ Swap(x, y) @ y)
     assert Network.merge(x) == Merge(x) == Copy(x).dagger()
     assert Merge(x).dagger() == Copy(x) and Discard(x).dagger() == Noise(x)
     assert Network.noise(x) == Noise(x) == Merge(x, 0) == Discard(x).dagger()
-    assert Network.merge(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
+    assert Network.merge(x @ y) == Function(x @ y, [0, 1, 0, 1])
     assert Equation(
         Network.merge(x @ y), x @ Swap(y, x) @ y >> Merge(x) @ Merge(y))
     assert isinstance(Network.discard(x).boxes[0], Discard)
@@ -539,3 +540,72 @@ def test_unroll_jax():
 def test_delay_is_the_identity():
     f = Box('f', Dims(2), Dims(3)) >> Copy(Dims(3))
     assert Dims(2).delay() == Dims(2) and f.delay() == f
+
+
+def functor_laws():
+    """ Random networks over the integers or over Z2, both exact, with the
+    tensors to compare their lenses on. """
+    import operator
+    import numpy as np
+    from hypothesis import strategies as st
+    from discopy.neural.network import add
+    x = Dims(3)
+    plus = Box('plus', x @ x, x, module=add, vjp=lambda v, w, dv: (dv, dv))
+    times = Box('times', x @ x, x, module=operator.mul,
+                vjp=lambda v, w, dv: (w * dv, v * dv))
+    swap, copy, discard = Swap(x, x), Network.copy(x), Network.discard(x)
+
+    @st.composite
+    def networks(draw, width):
+        network = Id(x ** width)
+        for _ in range(draw(st.integers(0, 4))):
+            layer = draw(st.sampled_from([
+                layer for layer in (copy, discard, plus, times, swap)
+                if len(layer.dom) <= len(network.cod)] or [Id()]))
+            offset = draw(st.integers(0, len(network.cod) - len(layer.dom)))
+            network >>= x ** offset @ layer\
+                @ x ** (len(network.cod) - offset - len(layer.dom))
+        return network
+
+    @st.composite
+    def laws(draw):
+        dtype = draw(st.sampled_from([bool, int]))
+        f = draw(networks(draw(st.integers(0, 2))))
+        g, h = draw(networks(len(f.cod))), draw(networks(1))
+        tensors = st.lists(st.integers(0, 1 if dtype is bool else 9),
+                           min_size=3, max_size=3).map(
+            lambda v: np.array(v, dtype=dtype))
+        # f @ h has up to 2 + 1 inputs and 6 + 5 outputs, f >> g 2 and 10.
+        values = draw(st.lists(tensors, min_size=14, max_size=14))
+        return f, g, h, values
+
+    return laws()
+
+
+def graph(values):
+    """ A lens up to its get and put on some tensors. """
+    def up_to(lens):
+        n, m = len(lens.dom.positive), len(lens.cod.positive)
+        assert n + m <= len(values)
+        get = lens.get(*values[:n])
+        put = lens.put(*values[:n], *values[n:n + m])
+        return tuple(tuple(v.tolist()) for v in tuplify(get) + tuplify(put))
+    return up_to
+
+
+@settings(max_examples=200, deadline=None)
+@given(functor_laws())
+def test_to_lens_is_a_functor(law):
+    """ Backprop as functor: ``to_lens`` preserves composition, tensor,
+    identity, copy and discard, over the integers and over Z2. """
+    f, g, h, values = law
+    F, x = (lambda network: network.to_lens()), Dims(3)
+    pair = Lens.ob((object, ), (object, ))
+    up_to = graph(values)
+    for left, right in [
+            (F(f >> g), F(f) >> F(g)),
+            (F(f @ h), F(f) @ F(h)),
+            (F(Id(f.dom)), Lens.id(pair ** len(f.dom))),
+            (F(Network.copy(x, 3)), Lens.copy(pair, 3)),
+            (F(Network.discard(x)), Lens.discard(pair))]:
+        assert testable.Equation(left, right, up_to=up_to)

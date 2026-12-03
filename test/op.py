@@ -15,12 +15,13 @@ def test_enrolled():
         assert level[Matrix[int]] in enrolled
 
 
-def test_FinSet():
-    FinSet, one, two = op.Comarkov[Function], Nat(1), Nat(2)
-    assert FinSet.merge(one) == FinSet(Function([0, 0], 1, 2))
-    assert FinSet.swap(one, two) == FinSet(Function.swap(two, one))
-    assert FinSet.noise(two).dom == Nat(0) and FinSet.noise(two).cod == two
-    assert op.Markov.copy(one).inside == FinSet.merge(one)
+def test_FinSet_op():
+    FinSetOp, one, two = op.Markov[Function], Nat(1), Nat(2)
+    assert FinSetOp.copy(one) == FinSetOp(Function([0, 0], 2, 1))
+    assert FinSetOp.swap(one, two) == FinSetOp(Function.swap(two, one))
+    assert FinSetOp.discard(two).dom == two
+    assert FinSetOp.discard(two).cod == Nat(0)
+    assert op.Comarkov.merge(one).inside == FinSetOp.copy(one)
 
 
 def test_transparency():
@@ -32,6 +33,6 @@ def test_transparency():
 
 def test_wrong_category():
     with raises(TypeError):
-        op.Comarkov[Function](Matrix[int].id(1))
+        op.Markov[Function](Matrix[int].id(1))
     with raises(TypeError):
         op.Comarkov[Matrix[int]].id(1) >> op.Markov[Matrix[int]].id(1)

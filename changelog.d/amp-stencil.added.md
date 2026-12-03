@@ -1,0 +1,1 @@
+`neural.geometric.stencil`, the neighbourhood of every point of a grid as the translations of a tensor by every offset in `{-r, ..., r}^d`, zero off the grid or around a torus: the perception of a neural cellular automaton (Etcheverry et al., arXiv:2609.36126), a convolution when mixed with one weight per offset.

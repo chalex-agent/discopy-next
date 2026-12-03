@@ -20,7 +20,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Swap
     Permutation
@@ -48,7 +47,7 @@ from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
 from discopy.abc import (
     BalancedCategory, ClosedSymmetricCategory, DaggerMonoidalCategory)
 from discopy.cat import factory
-from discopy.utils import factory_name
+from discopy.utils import BinaryBoxConstructor, factory_name
 
 
 class Wire(closed.monoidal.Wire):
@@ -56,7 +55,7 @@ class Wire(closed.monoidal.Wire):
 
 
 @factory
-class Ty(closed.monoidal.Ty):
+class Ty(closed.monoidal.Ty, symmetric.Ty):
     """
     A symmetric closed type is a biclosed type where left and right
     exponentials coincide.
@@ -118,7 +117,6 @@ class Diagram(
     permutation_factory: ClassVar[type["Permutation"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
 
@@ -149,7 +147,6 @@ class Box(closed.monoidal.Box, symmetric.Box, Diagram):
 class Eval(closed.monoidal.Eval, Box):
     """ The evaluation of an exponential type, on either side. """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs + ("*", )
-    drawing_name = "__call__"
 
     def __getnewargs__(self):
         """ The arguments of the constructor, which a pickle reads. """
@@ -168,13 +165,6 @@ class Eval(closed.monoidal.Eval, Box):
         return self.name if self.left else self.name[:-1] + ", left=False)"
 
 
-class Coeval(closed.monoidal.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
-    serialised_attrs = closed.monoidal.Coeval.serialised_attrs + ("*", )
-    __getnewargs__ = Eval.__getnewargs__
-    __str__ = Eval.__str__
-
-
 class Curry(closed.monoidal.Curry, Box):
     """ The currying of a symmetric closed diagram. """
 
@@ -183,7 +173,7 @@ class Permutation(symmetric.Permutation, Box):
     """ A permutation in a symmetric closed diagram. """
 
 
-class Swap(Permutation, symmetric.Swap, Box):
+class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
     """ The symmetric swap in a symmetric closed diagram. """
 
 
@@ -218,7 +208,6 @@ Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.sum_factory = Sum
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
