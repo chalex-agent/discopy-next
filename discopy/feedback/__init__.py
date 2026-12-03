@@ -74,7 +74,6 @@ Summary
         :nosignatures:
         :toctree:
 
-        structural_boxes
         wait
 
 Axioms
@@ -279,8 +278,9 @@ from discopy.abc import (
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Equation, let)
-from discopy.cat import kappa_calculus
+from discopy.cat import kappa_calculus, Structural
 from discopy.utils import (
+    export,
     deprecated_alias,
     factory, factory_name, assert_isinstance, AxiomError, from_tree,
     subclass,
@@ -380,11 +380,11 @@ class Wire(monoidal.Wire):
 @factory
 class Ty(monoidal.Ty):
     """ A feedback type is a monoidal type with a `delay`. """
-    generator_factory = Wire
+    Atom = Wire
 
     def delay(self, n_steps=1):
         """ The delay of a feedback type by `n_steps`. """
-        return self.factory(*(x.delay(n_steps) for x in self.inside))
+        return self.ar(*(x.delay(n_steps) for x in self.inside))
 
     d = Wire.d
 
@@ -405,8 +405,8 @@ class Ty(monoidal.Ty):
         >>> print(term)
         x(lambda a: u.trace(lambda w: f(a, w)))
         """
-        binder = self.term_factory.kappa_factory.from_callable(self)(function)
-        return self.term_factory.trace_factory(binder.variables, binder.body)
+        binder = self.TermBase.Kappa.from_callable(self)(function)
+        return self.TermBase.TraceTerm(binder.variables, binder.body)
 
     def feedback(self, function: Callable, dom: Ty | None = None):
         """
@@ -427,7 +427,7 @@ class Ty(monoidal.Ty):
         >>> print(term)
         x(lambda a: s.feedback(lambda b, t: f(b, t), dom=x)(a))
         """
-        factory = self.term_factory
+        factory = self.TermBase
         names = list(signature(function).parameters)
         if dom is None and len(names) > len(self):
             return lambda *arguments: self.feedback(function, self[:0].tensor(
@@ -437,28 +437,11 @@ class Ty(monoidal.Ty):
         if len(names) != len(wires):
             raise ValueError(
                 f"Expected {len(wires)} variables, got {len(names)}")
-        variables = tuple(map(factory.variable_factory, names, wires))
+        variables = tuple(map(factory.Variable, names, wires))
         n = len(dom)
-        return factory.feedback_factory(
+        return factory.FeedbackTerm(
             variables[:n], variables[n:],
             factory.from_python(function(*variables)))
-
-
-@factory
-class Nat(monoidal.Nat, Ty):
-    """
-    A feedback ``Nat`` is a natural number ``n`` seen as a feedback type of
-    length ``n``, i.e. the objects of a PRO below feedback. Its generator
-    has no time step, so it has no delay.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-
-
-Ty.nat_factory = Nat
 
 
 class Layer(monoidal.Layer):
@@ -482,13 +465,13 @@ class Diagram(monoidal.Diagram, TracedCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
-    layer_factory = Layer
+    Layer = Layer
 
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    feedback_factory: ClassVar[type["Feedback"]]
-    trace_factory: ClassVar[type["Trace"]]
-    wait_factory: ClassVar[type["Wait"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Feedback: ClassVar[type["Feedback"]]
+    Trace: ClassVar[type["Trace"]]
+    Wait: ClassVar[type["Wait"]]
 
     yanking = TracedCategory.yanking.inapplicable(
         messages.PLANAR_YANKING)
@@ -503,8 +486,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
         """
         Feed a memory ``mem`` back, one wire at a time, the last first or the
         first when ``left``, each into the box the one before it gave, in one
-        pass: through :attr:`trace_factory` when the wire fed
-        back is the memory itself and :attr:`feedback_factory` when it is its
+        pass: through :attr:`Trace` when the wire fed
+        back is the memory itself and :attr:`Feedback` when it is its
         delay. The keyword form ``dom``, ``cod``, ``mem`` is primary, the
         positional ``n`` its fallback, see
         :meth:`~discopy.abc.FeedbackCategory.split_memory`.
@@ -533,8 +516,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
             if (self.dom, self.cod) != ((fed @ dom, mem @ cod) if left
                                         else (dom @ fed, cod @ mem)):
                 raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
-            return self.trace_factory(self, left)
-        return self.feedback_factory(
+            return self.Trace(self, left)
+        return self.Feedback(
             self, dom=dom, cod=cod, mem=mem, left=left)
 
     def trace(self, n=None, left=False, *, dom=None, cod=None, mem=None):
@@ -596,12 +579,12 @@ class Diagram(monoidal.Diagram, TracedCategory):
         """
         if not dom:
             return cls.id(dom)
-        if not issubclass(cls.wait_factory, cls):
+        if not issubclass(cls.Wait, cls):
             return super().wait(dom)
-        return cls.wait_factory(dom)
+        return cls.Wait(dom)
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=Functor)
 
     d = Wire.d
 
@@ -631,6 +614,7 @@ class Diagram(monoidal.Diagram, TracedCategory):
         messages.FREE_WAIT)
 
 
+@Diagram.extend
 class Box(monoidal.Box, Diagram):
     """
     A feedback box is a monoidal box in a feedback diagram.
@@ -665,7 +649,7 @@ class Box(monoidal.Box, Diagram):
         Example
         -------
         >>> x = markov.Ty('x')
-        >>> assert Box('f', x, x).delay(42).time_step == 42
+        >>> assert markov.Box('f', x, x).delay(42).time_step == 42
         >>> copy = markov.Copy(x).delay(42)
         >>> assert copy.time_step is None and copy.dom == x.delay(42)
         """
@@ -711,7 +695,7 @@ class Box(monoidal.Box, Diagram):
         Parameters:
             n_steps : The number of time steps to delay.
         """
-        if not issubclass(self.ob.generator_factory, monoidal.Wire):
+        if not issubclass(self.ob.Atom, monoidal.Wire):
             return self
         arguments = getattr(self, "__getnewargs__", None)
         if arguments is not None:
@@ -733,7 +717,7 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> from discopy.feedback.markov import Copy
+        >>> from discopy.feedback.markov import Box, Copy, Ty
         >>> x = Ty('x')
         >>> assert Box('f', x, x).delay(3).reset() == Box('f', x, x)
         >>> assert Copy(x).delay(3).reset() == Copy(x.delay(3))
@@ -788,47 +772,11 @@ class Box(monoidal.Box, Diagram):
             return str(self.reset()) + str_delayed(self.time_step)
         return super().__str__() + str_delayed(self.time_step)
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return super().__repr__()[:-1] + time_step + ")"
-
-    def to_tree(self) -> dict:
-        """
-        Serialise a feedback box, with the number of times it was delayed.
-
-        >>> from discopy.utils import dumps, loads
-        >>> f = Box('f', Ty('x'), Ty('y')).delay()
-        >>> assert loads(dumps(f)) == f
-
-        A delayed box with args is serialised as at time step zero, with its
-        time step, since its args are not delayed.
-
-        >>> bubble = Box('f', Ty('x'), Ty('y')).bubble().delay(2)
-        >>> assert loads(dumps(bubble)) == bubble
-        """
-        if self.args and self.time_step:
-            return self.reset().to_tree() | {'time_step': self.time_step}
-        tree = super().to_tree()
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Box:
-        if 'args' in tree and tree.get('time_step'):
-            reset = {k: v for k, v in tree.items() if k != 'time_step'}
-            return cls.from_tree(reset).delay(tree['time_step'])
-        result = super().from_tree(tree)
-        result._time_step = tree.get(  # pylint: disable=protected-access
-            'time_step', 0)
-        return result  # ty: ignore[invalid-return-type]
-
     def setoid(self):
         return super().setoid() + (self.time_step, )
 
 
+@Diagram.factory
 class Feedback(Box):
     """
     Feedback is a bubble that takes a diagram from `dom @ mem.delay()` to
@@ -904,7 +852,7 @@ class Feedback(Box):
         def feedbacks(args):
             mem, dom, cod, left = args
             arg_dom, arg_cod = cls.arg_boundary(dom, cod, mem, left)
-            return cls.ar.box_factory.strategy(
+            return cls.ar.Box.strategy(
                 types=types, dom=arg_dom, cod=arg_cod).map(
                     lambda arg: cls(arg, mem=mem, left=left))
 
@@ -924,31 +872,6 @@ class Feedback(Box):
         left = ", left=True" if self.left else ""
         return factory_name(type(self)) + f"({self.arg!r}{mem}{left})"
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a feedback by its argument, its memory and its side.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> fb = Box('f', x @ (x @ y).delay(), x @ x @ y).feedback(mem=x @ y)
-        >>> assert loads(dumps(fb)) == fb
-        """
-        tree = {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree(), 'dom': self.dom.to_tree(),
-                'cod': self.cod.to_tree(), 'mem': self.mem.to_tree()}
-        if self.left:
-            tree['left'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Feedback:
-        arg, dom, cod, mem = (
-            from_tree(tree[key]) if key in tree else None
-            for key in ('arg', 'dom', 'cod', 'mem'))
-        return cls(
-            arg,  # ty: ignore[invalid-argument-type]
-            dom=dom, cod=cod, mem=mem, left='left' in tree)
-
     def dagger(self):
         """
         The dagger of a feedback is the :class:`Feedforward` of the dagger of
@@ -959,7 +882,7 @@ class Feedback(Box):
         >>> assert isinstance(fb.dagger(), Feedforward)
         >>> assert fb.dagger().dagger() == fb
         """
-        return self.ar.feedforward_factory(
+        return self.ar.Feedforward(
             self.arg.dagger(), mem=self.mem, left=self.left)
 
     def rotate(self, left=False):
@@ -973,6 +896,7 @@ class Feedback(Box):
         return self.arg.to_drawing().trace(len(self.mem), left=self.left)
 
 
+@Diagram.factory
 class Feedforward(Box):
     """
     Feedforward is the dual of :class:`Feedback`, the bubble a feedback's
@@ -1029,13 +953,11 @@ class Feedforward(Box):
     strategy = classmethod(Feedback.strategy.__func__)
     delay = Feedback.delay
     __str__, __repr__ = Feedback.__str__, Feedback.__repr__
-    to_tree = Feedback.to_tree
-    from_tree = classmethod(Feedback.from_tree.__func__)
     to_drawing = Feedback.to_drawing
 
     def dagger(self):
         """ The dagger of a feedforward, the :class:`Feedback` it dualises. """
-        return self.ar.feedback_factory(
+        return self.ar.Feedback(
             self.arg.dagger(), mem=self.mem, left=self.left)
 
     def rotate(self, left=False):
@@ -1043,6 +965,7 @@ class Feedforward(Box):
         raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
 
 
+@Diagram.factory
 class Trace(Feedback, Feedforward):
     """
     A trace is a :class:`Feedback` whose memory is not delayed, i.e. a diagram
@@ -1107,7 +1030,8 @@ class Trace(Feedback, Feedforward):
         return self.ar.to_drawing(self)
 
 
-class Wait(Box):
+@Diagram.factory
+class Wait(Structural, Box):
     """
     The wait on a type ``x``, from ``x`` to ``x.d``: the component at ``x`` of
     the natural transformation from the identity to the delay, see
@@ -1139,15 +1063,6 @@ class Wait(Box):
         Box.__init__(self, f"Wait({arg})", dom, cod, is_dagger=is_dagger,
                      draw_as_loop=True, height=2,
                      min_width=len(arg) + 1)
-
-    def __getnewargs__(self):
-        """
-        The type a wait is built from, which its delay delays.
-
-        >>> from pickle import dumps, loads
-        >>> assert loads(dumps(Wait(Ty('x')))) == Wait(Ty('x'))
-        """
-        return self.arg, self.is_dagger
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -1182,31 +1097,11 @@ class Wait(Box):
         """
         raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
 
-    def __repr__(self):
-        is_dagger = ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + f"({self.arg!r}{is_dagger})"
-
     def __str__(self):
         return self.name + (".dagger()" if self.is_dagger else "")
 
-    def to_tree(self) -> dict:
-        """
-        Serialise by the type and the direction.
 
-        >>> from discopy.utils import dumps, loads
-        >>> wait = Wait(Ty('x')).delay().dagger()
-        >>> assert loads(dumps(wait)) == wait
-        """
-        tree = {'factory': factory_name(type(self)), 'arg': self.arg.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Wait:
-        return cls(from_tree(tree['arg']), tree.get('is_dagger', False))
-
-
+@Diagram.extend
 class Sum(monoidal.Sum, Box):
     """
     A feedback sum is a sum of feedback diagrams, over which delay
@@ -1226,11 +1121,12 @@ class Sum(monoidal.Sum, Box):
     """
     def delay(self, n_steps=1):
         """ The delay of a sum, the sum of the delays of its terms. """
-        return self.sum_factory(
+        return self.Sum(
             tuple(term.delay(n_steps) for term in self.terms),
             self.dom.delay(n_steps), self.cod.delay(n_steps))
 
 
+@Diagram.extend
 class Functor(monoidal.Functor):
     """
     A feedback functor is a monoidal functor that preserves delay, feedback
@@ -1345,68 +1241,8 @@ class Functor(monoidal.Functor):
 
 CMap = cmap.CMap[Diagram]
 
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.feedback_factory = Feedback
-Diagram.feedforward_factory = Feedforward
-Diagram.trace_factory = Trace
-Diagram.wait_factory = Wait
-Diagram.sum_factory = Sum
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
-
-
-STRUCTURAL_BOXES = {
-    "Feedback": ("feedback_factory", "A feedback of {} diagrams."),
-    "Feedforward": (
-        "feedforward_factory", "A feedforward of {} diagrams."),
-    "Trace": ("trace_factory", "A trace of {} diagrams."),
-    "Wait": ("wait_factory", "The wait of a {} diagram."),
-}
-
-
-def structural_boxes(
-        diagram: type, box: type
-        ) -> tuple[type, type, type, type]:
-    """
-    The :class:`Feedback`, :class:`Feedforward`, :class:`Trace` and
-    :class:`Wait` of a level of the hierarchy, generated rather than written
-    by hand: each subclasses the one of every level ``diagram`` subclasses
-    and ``box``, lives in their module and is bound to the factory of
-    ``diagram`` that builds it. A level whose trace is not a bubble, e.g.
-    made of cups and caps in :mod:`~discopy.pivotal`, keeps its own
-    :attr:`Diagram.trace_factory`.
-
-    Parameters:
-        diagram : The diagram class of the level.
-        box : The box class of the level.
-
-    Example
-    -------
-    >>> from discopy.feedback import markov, symmetric
-    >>> assert issubclass(markov.Feedback, symmetric.Feedback)
-    >>> assert issubclass(markov.Feedback, markov.Box)
-    >>> assert markov.Diagram.feedback_factory is markov.Feedback
-    >>> assert repr(markov.Trace).endswith("'discopy.feedback.markov.Trace'>")
-    >>> assert issubclass(markov.Trace, markov.Feedforward)
-    """
-    parents = [base for base in diagram.__bases__ if issubclass(base, Diagram)]
-    module, level = diagram.__module__, diagram.__module__.split('.')[-1]
-    result = {}
-    for name, (attr, doc) in STRUCTURAL_BOXES.items():
-        own = [result["Feedback"], result["Feedforward"]]\
-            if name == "Trace" else [box]
-        bases = [getattr(parent, attr, None) for parent in parents]
-        bases = [base for base in bases if isinstance(base, type)] or [next(
-            vars(base)[attr] for base in diagram.__mro__
-            if isinstance(vars(base).get(attr), type))]
-        bases += own
-        result[name] = subclass(name, bases, module, doc.format(level))
-    for name, (attr, _) in STRUCTURAL_BOXES.items():
-        if name != "Trace" or isinstance(diagram.trace_factory, type):
-            setattr(diagram, attr, result[name])
-    return (result["Feedback"], result["Feedforward"], result["Trace"],
-            result["Wait"])
 
 
 __getattr__ = deprecated_alias(__name__, {
@@ -1417,11 +1253,11 @@ __getattr__ = deprecated_alias(__name__, {
     "Discard": "discopy.feedback.markov.Discard",
 })
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
+TermBase = kappa_calculus(Diagram)
 
 
-class Constant(TermBase.constant_factory):  # ty: ignore[unsupported-base]
+@TermBase.extend
+class Constant:
     """
     A feedback box as a term. It prints as the box, ``f.d`` once delayed,
     so that the delay of a constant applies to delayed arguments, and the
@@ -1484,10 +1320,11 @@ def wait(term: monoidal.TermBase) -> monoidal.TermBase:
     x(lambda a: wait(a))
     >>> assert term.eval() == Wait(x) and term.body.cod == x.d
     """
-    return term.constant_factory(
-        term.functor.cod.wait_factory(term.cod))(term)
+    return term.Constant(
+        term.functor.cod.Wait(term.cod))(term)
 
 
+@TermBase.factory
 class Tuple(TermBase):  # ty: ignore[unsupported-base]
     """
     The terms of no stack side by side, which a Python function returns as
@@ -1542,7 +1379,8 @@ got a, b.
         return cls(terms[0].cod.tensor(*(t.cod for t in terms[1:])))(*terms)
 
 
-class Let(TermBase.let_factory):  # ty: ignore[unsupported-base]
+@TermBase.extend
+class Let:
     """
     A feedback statement, see :class:`~discopy.monoidal.Let`, whose
     canonical form also inlines an expression of several outputs into a
@@ -1562,7 +1400,7 @@ class Let(TermBase.let_factory):  # ty: ignore[unsupported-base]
     def canonical_form(self):
         result = super().canonical_form()
         if not isinstance(result, Let) or not result.func.variables\
-                or not isinstance(result.func.body, Application):
+                or not isinstance(result.func.body, TermBase.Application):
             return result
         head, arguments = result.func.body.spine
         variables, n = list(result.func.variables), len(result.func.variables)
@@ -1577,6 +1415,7 @@ class Let(TermBase.let_factory):  # ty: ignore[unsupported-base]
         return result
 
 
+@TermBase.factory
 class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
     """
     The binding of a recursive variable: ``U.trace(lambda w: e)`` binds
@@ -1624,14 +1463,14 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body = variables, body
         self.freevars = [x for x in body.freevars if x not in variables]
-        self.kappa_factory(tuple(self.freevars) + variables, body)
+        self.Kappa(tuple(self.freevars) + variables, body)
         self.cod = body.cod[:len(body.cod) - len(variables)]
         self.stack, self.offset = typ[:0], None
 
     @property
     def binder(self) -> monoidal.Kappa:
         """ The kappa of the variables fed back over the body. """
-        return self.kappa_factory(self.variables, self.body)
+        return self.Kappa(self.variables, self.body)
 
     def __str__(self):
         binder = self.binder
@@ -1648,7 +1487,7 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
 
     def eval(self, functor=None):
         functor = self.identity(functor)
-        diagram = self.kappa_factory(
+        diagram = self.Kappa(
             tuple(self.freevars) + self.variables, self.body).eval(functor)
         dom = diagram.dom[:len(diagram.dom) - len(
             functor(self.body.types(self.variables)))]
@@ -1676,6 +1515,7 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
                 scopes, [other.binder for other in others], depth)
 
 
+@TermBase.factory
 class FeedbackTerm(TermBase):  # ty: ignore[unsupported-base]
     """
     The binding of a state: ``S.feedback(lambda *xs, s: (*ys, t))`` binds
@@ -1851,9 +1691,9 @@ state t delayed, and its body to output the state last.
             return body
         closed = type(self)(self.inputs, self.state, body).close()
         head, arguments = closed.spine if isinstance(
-            closed, Application) else (closed, [])
+            closed, TermBase.Application) else (closed, [])
         inner, bound = head.body.spine if isinstance(
-            head.body, Application) else (head.body, [])
+            head.body, TermBase.Application) else (head.body, [])
         if not isinstance(inner, FeedbackTerm) or inner.freevars\
                 or bound != list(head.inputs + head.state):
             return closed
@@ -1903,7 +1743,7 @@ state t delayed, and its body to output the state last.
         (g(a), s.feedback(lambda t: f(b, t)))
         """
         head, arguments = self.body.spine if isinstance(
-            self.body, Application) else (self.body, [])
+            self.body, TermBase.Application) else (self.body, [])
         if self.inputs or not isinstance(head, Tuple):
             return self
         floated, outputs = 0, 0
@@ -1949,11 +1789,12 @@ state t delayed, and its body to output the state last.
         def outputs(arguments):
             return arguments[:n] + [arguments[n + i] for i in permutation]
         head, arguments = body.spine if isinstance(
-            body, Application) else (body, [])
+            body, TermBase.Application) else (body, [])
         if isinstance(head, Tuple) and len(arguments) == len(body.cod):
             return type(self)(
                 self.inputs, state, Tuple.of(*outputs(arguments)))
-        if isinstance(body, Let) and isinstance(body.func.body, Application)\
+        if isinstance(body, Let)\
+                and isinstance(body.func.body, TermBase.Application)\
                 and isinstance(body.func.body.spine[0], Tuple)\
                 and len(body.func.body.spine[1]) == len(body.cod):
             variables, expression = body.func.variables, body.arg
@@ -1961,12 +1802,12 @@ state t delayed, and its body to output the state last.
         else:
             variables, expression = [], body
             for wire in self.wires(body.cod):
-                variables.append(self.variable_factory.fresh(
+                variables.append(self.Variable.fresh(
                     "y", wire, body, *variables))
             arguments = outputs(variables)
         if list(arguments) == list(variables):
             return type(self)(self.inputs, state, expression)
-        return type(self)(self.inputs, state, self.let_factory(
+        return type(self)(self.inputs, state, self.Let(
             self.bind(variables, Tuple.of(*arguments)), expression))
 
     def slides(self) -> list[tuple[int, ...]]:
@@ -2023,7 +1864,7 @@ state t delayed, and its body to output the state last.
         """
         kappa = cls.from_diagram(box.arg)
         n = len(kappa.variables) - len(box.mem)
-        return cls.feedback_factory(
+        return cls.FeedbackTerm(
             kappa.variables[:n], kappa.variables[n:], kappa.body)
 
 
@@ -2040,18 +1881,14 @@ def read(cls, box: Box) -> monoidal.TermBase:
     """
     if isinstance(box, Feedback) and not isinstance(box, Trace)\
             and not box.left:
-        return cls.feedback_factory.from_box(box)
-    return cls.constant_factory(box)
+        return cls.FeedbackTerm.from_box(box)
+    return cls.Constant(box)
 
 
 TermBase.read = classmethod(read)
-TermBase.constant_factory = Constant
-TermBase.let_factory = Let
-TermBase.trace_factory = TraceTerm
-TermBase.feedback_factory = FeedbackTerm
-TermBase.tuple_factory = Tuple
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm\
-    | FeedbackTerm
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm\
+    | TermBase.FeedbackTerm
 
 
 Bubble = Box.from_args
@@ -2061,3 +1898,5 @@ Bubble = Box.from_args
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
     cat, spacial, balanced, symmetric, markov, comarkov, biproduct, closed)
+
+export(__name__)

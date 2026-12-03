@@ -15,7 +15,7 @@ def test_Swap_is_a_ribbon_Braid():
     x, y = Ty("x"), Ty("y")
     swap = Swap(x, y)
     assert isinstance(swap, ribbon.Braid)
-    assert isinstance(symmetric.Swap(x, y), balanced.Braid)
+    assert isinstance(symmetric.Swap(*map(symmetric.Ty, "xy")), balanced.Braid)
     assert (swap.left, swap.right, swap.dom, swap.cod) == (x, y, x @ y, y @ x)
     assert swap.dagger() == Swap(y, x) == Swap.from_tree(swap.dagger().to_tree())
 
@@ -41,7 +41,7 @@ def test_cup_chaining():
 
 def test_Permutation():
     x, y, z = map(Ty, "xyz")
-    assert Diagram.permutation_factory is Permutation
+    assert Diagram.Permutation is Permutation
     perm = Permutation(x @ y @ z, [2, 0, 1])
     assert isinstance(perm, Box) and perm.cod == z @ x @ y
     assert Equation(perm >> perm.dagger(), Id(x @ y @ z))
@@ -91,11 +91,6 @@ def test_feedback_is_the_trace():
         assert isinstance(traced, Diagram) and traced == f.trace()
     assert f.feedback(left=True) == f.trace(left=True)
     assert Equation(f.feedback(2), f.trace(2), f.trace(mem=x @ x))
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_Ty_is_a_closed_symmetric_type():

@@ -62,3 +62,12 @@ def test_Functor_matrix():
     G = Functor({x: x @ y, y: Ty()}, {})
     assert G(plumbing) == Matrix(x @ y, x @ y, [[2, 0], [0, 2]])
     assert Functor({x: x, y: y}, {})(plumbing) == plumbing
+
+
+def test_Functor_matrix_into_copies_and_merges():
+    from discopy.hypergraph import Hypergraph
+    H = Hypergraph[Diagram]
+    assert Matrix(x, x @ x, [[1, 2]]).to_hypergraph()\
+        == H.copy(x, 3) >> x @ H.merge(x)
+    assert (Discard(x) >> Noise(x)).to_hypergraph()\
+        == H.discard(x) >> H.noise(x)

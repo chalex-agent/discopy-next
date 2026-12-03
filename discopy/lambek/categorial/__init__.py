@@ -61,6 +61,7 @@ from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import factory
 from discopy.lambek import thue
 from discopy.utils import (
+    export,
     BinaryBoxConstructor,
     AxiomError,
     factory_key,
@@ -73,19 +74,21 @@ from discopy.utils import (
 @factory
 class Ty(closed.monoidal.Ty):
     "Base class for categorial grammar types."
-    variable_factory: ClassVar[type["Variable"]]
-    constant_factory: ClassVar[type["Constant"]]
-    lambda_factory: ClassVar[type["Lambda"]]
-    over_factory: ClassVar[type["Over"]]
-    under_factory: ClassVar[type["Under"]]
+    Variable: ClassVar[type["Variable"]]
+    Constant: ClassVar[type["Constant"]]
+    Lambda: ClassVar[type["Lambda"]]
+    Over: ClassVar[type["Over"]]
+    Under: ClassVar[type["Under"]]
 
 
+@Ty.extend
 class Over(closed.monoidal.Over):
     "Categorial grammar type ``base << exponent``."
 
     ob = Ty
 
 
+@Ty.extend
 class Under(closed.monoidal.Under):
     "Categorial grammar type ``exponent >> base``."
 
@@ -97,10 +100,10 @@ class Diagram(closed.monoidal.Diagram):
     """
     A categorial diagram is a biclosed diagram with rules and words as boxes.
     """
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    curry_factory: ClassVar[type["Curry"]]
-    eval_factory: ClassVar[type["Eval"]]
+    Box: ClassVar[type["closed.monoidal.Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Curry: ClassVar[type["closed.monoidal.Curry"]]
+    Eval: ClassVar[type["closed.monoidal.Eval"]]
     ob = Ty
 
     def to_pregroup(self):
@@ -122,25 +125,27 @@ class Diagram(closed.monoidal.Diagram):
     @staticmethod
     def fa(left, right):
         """ Forward application. """
-        return Eval(left << right)
+        return Diagram.Eval(left << right)
 
     @staticmethod
     def ba(left, right):
         """ Backward application. """
-        return Eval(left >> right)
+        return Diagram.Eval(left >> right)
 
     @staticmethod
     def fc(left, middle, right):
         """ Forward composition. """
         return (
-            (left << middle) @ Eval(middle << right) >> Eval(left << middle)
+            (left << middle) @ Diagram.Eval(middle << right)
+            >> Diagram.Eval(left << middle)
         ).curry(n=len(right), left=True)
 
     @staticmethod
     def bc(left, middle, right):
         """ Backward composition. """
         return (
-            Eval(left >> middle) @ (middle >> right) >> Eval(middle >> right)
+            Diagram.Eval(left >> middle) @ (middle >> right)
+            >> Diagram.Eval(middle >> right)
         ).curry(n=len(left), left=False)
 
     @staticmethod
@@ -154,13 +159,7 @@ class Diagram(closed.monoidal.Diagram):
         return BackwardCrossedComposition(middle << left, middle >> right)
 
 
-class Box(closed.monoidal.Box, Diagram):
-    """
-    A categorial box is a grammar rule in a categorial diagram.
-    """
-
-
-class Word(thue.Word, Box):
+class Word(thue.Word, Diagram.Box):
     """
     A categorial word is a rule with a ``name``, a grammatical type as ``cod``
     and an optional domain ``dom``.
@@ -173,19 +172,7 @@ class Word(thue.Word, Box):
     """
 
 
-class Eval(closed.monoidal.Eval, Box):
-    """
-    Evaluation box in a categorial grammar.
-    """
-
-
-class Curry(closed.monoidal.Curry, Box):
-    """
-    The currying of a categorial diagram.
-    """
-
-
-class ForwardCrossedComposition(BinaryBoxConstructor, Box):
+class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
     """ Forward crossed composition rule. """
     serialised_attrs = ("left", "right")
 
@@ -197,7 +184,7 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Box):
                 left, right, left.exponent, right.base))
         name = f"ForwardCrossedComposition({left}, {right})"
         dom, cod = left @ right, right.exponent >> left.base
-        Box.__init__(self, name, dom, cod)
+        Diagram.Box.__init__(self, name, dom, cod)
         BinaryBoxConstructor.__init__(self, left, right)
 
     def dagger(self):
@@ -214,7 +201,7 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Box):
         raise AxiomError(messages.COMBINATOR_HAS_NO_DAGGER)
 
 
-class BackwardCrossedComposition(BinaryBoxConstructor, Box):
+class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
     """ Backward crossed composition rule. """
     serialised_attrs = ("left", "right")
 
@@ -226,12 +213,13 @@ class BackwardCrossedComposition(BinaryBoxConstructor, Box):
                 left, right, left.base, right.exponent))
         name = f"BackwardCrossedComposition({left}, {right})"
         dom, cod = left @ right, right.base << left.exponent
-        Box.__init__(self, name, dom, cod)
+        Diagram.Box.__init__(self, name, dom, cod)
         BinaryBoxConstructor.__init__(self, left, right)
 
     dagger = ForwardCrossedComposition.dagger
 
 
+@Diagram.extend
 class Functor(closed.monoidal.Functor):
     """
     A categorial functor is a biclosed functor with a predefined mapping
@@ -282,6 +270,7 @@ class TermBase(closed.monoidal.TermBase):
         return Diagram.from_categorial(self)
 
 
+@Ty.extend
 class Constant(TermBase, closed.monoidal.Constant):
     serialised_attrs = ("name", "cod")
 
@@ -289,6 +278,7 @@ class Constant(TermBase, closed.monoidal.Constant):
         return self
 
 
+@Ty.extend
 class Variable(TermBase, closed.monoidal.Variable):
     serialised_attrs = closed.monoidal.Variable.serialised_attrs
 
@@ -296,6 +286,7 @@ class Variable(TermBase, closed.monoidal.Variable):
         return self
 
 
+@Ty.extend
 class Lambda(TermBase, closed.monoidal.Lambda):
     """
     The abstraction of a variable in a categorial term.
@@ -312,7 +303,8 @@ class Lambda(TermBase, closed.monoidal.Lambda):
         return type(self)(self.var, self.body.simplify(), self.left)
 
 
-class Kappa(Lambda, closed.monoidal.Kappa):
+@Ty.extend
+class Kappa(TermBase):
     """
     The outermost abstraction of a variable in a categorial term.
 
@@ -329,12 +321,12 @@ class FA(TermBase, closed.monoidal.Application):
         closed.monoidal.Application.__init__(
             self, function, argument, left=False)
 
+    def simplify(self):
+        return self.function.simplify()(self.argument.simplify())
+
     @classmethod
     def from_tree(cls, tree):
         return cls(*cls.subtrees(tree))
-
-    def simplify(self):
-        return self.function.simplify()(self.argument.simplify())
 
 
 class BA(TermBase, closed.monoidal.Application):
@@ -345,12 +337,12 @@ class BA(TermBase, closed.monoidal.Application):
         closed.monoidal.Application.__init__(
             self, function, argument, left=True)
 
+    def simplify(self):
+        return self.argument.simplify()(self.function.simplify(), left=True)
+
     @classmethod
     def from_tree(cls, tree):
         return cls(*cls.subtrees(tree)[::-1])
-
-    def simplify(self):
-        return self.argument.simplify()(self.function.simplify(), left=True)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -466,6 +458,10 @@ class BinaryTerm(TermBase):
         """
         return factory_key(type(self)), self.left, self.right
 
+    @property
+    def constants(self):
+        return self.left.constants + self.right.constants
+
     def __repr__(self):
         return factory_name(type(self)) + f"({self.left!r}, {self.right!r})"
 
@@ -476,10 +472,6 @@ class BinaryTerm(TermBase):
     @classmethod
     def from_tree(cls, tree):
         return cls(*map(from_tree, (tree['left'], tree['right'])))
-
-    @property
-    def constants(self):
-        return self.left.constants + self.right.constants
 
 
 class FC(BinaryTerm):
@@ -535,9 +527,9 @@ class FX(BinaryTerm):
         ob = functor.cod.ob
         f, g = (functor.map_term(term, context)
                 for term in (self.left, self.right))
-        var = ob.variable_factory.fresh(
+        var = ob.Variable.fresh(
             "x", functor(self.right.cod.exponent), f, g)
-        return ob.lambda_factory(var, f(g(var)))
+        return ob.Lambda(var, f(g(var)))
 
 
 class BX(BinaryTerm):
@@ -559,9 +551,9 @@ class BX(BinaryTerm):
         ob = functor.cod.ob
         f, g = (functor.map_term(term, context)
                 for term in (self.left, self.right))
-        var = ob.variable_factory.fresh(
+        var = ob.Variable.fresh(
             "x", functor(self.left.cod.exponent), f, g)
-        return ob.lambda_factory(var, g(f(var)))
+        return ob.Lambda(var, g(f(var)))
 
 
 type Term = (
@@ -634,7 +626,7 @@ def tree2diagram(tree: dict, dom=Ty()) -> Diagram:
             dom.inside[0].exponent,
             dom.inside[1].exponent)
     else:
-        rule = Box(tree['type'], dom, cod)
+        rule = Diagram.Box(tree['type'], dom, cod)
     return Id().tensor(*children) >> rule
 
 
@@ -727,18 +719,12 @@ def parse(sentence, k: int = 1, goal: Ty | None = None
 
 
 Id = Diagram.id
-Diagram.box_factory, Diagram.functor_factory = Box, Functor
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
 
-Ty.variable_factory = Variable
-Ty.constant_factory = Constant
-Ty.application_factory =\
+Ty.Application =\
     lambda func, args, left=False: BA(args, func) if left else FA(func, args)
-Ty.lambda_factory = Lambda
-Ty.kappa_factory = Kappa
-
-Ty.over_factory, Ty.under_factory = Over, Under
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+
+export(__name__)

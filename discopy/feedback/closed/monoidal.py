@@ -17,7 +17,7 @@ With the delay the identity, it is a traced closed monoidal category, and a
 :mod:`~discopy.pivotal` category is one where the exponential of ``x`` is
 its adjoint. Its planar diagrams have no swap, so there is no Int here:
 :cite:t:`Hasegawa09` shows that a balanced traced category is closed if and
-only if its embedding into :class:`~discopy.interaction.Int` has a right
+only if its embedding into :func:`~discopy.interaction.Int` has a right
 adjoint, a theorem that starts at :mod:`~discopy.feedback.closed.balanced`.
 
 Summary
@@ -53,11 +53,11 @@ from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
 from discopy.abc import DaggerMonoidalCategory
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
 from discopy.drawing import Drawing
-from discopy.utils import factory_name
+from discopy.utils import export, factory_name
 
 
 class Wire(feedback.Wire, closed.monoidal.Wire):
@@ -67,7 +67,7 @@ class Wire(feedback.Wire, closed.monoidal.Wire):
 @factory
 class Ty(closed.monoidal.Ty, feedback.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
-    generator_factory = Wire
+    Atom = Wire
 
 
 class Exp(Wire, closed.monoidal.Exp):
@@ -90,6 +90,7 @@ class Exp(Wire, closed.monoidal.Exp):
             + f"({self.base!r}, {self.exponent!r}{self.repr_time_step()})"
 
 
+@Ty.extend
 class Over(Exp, closed.monoidal.Over):
     """
     An exponent over a base with a time step, called with ``<<``.
@@ -100,6 +101,7 @@ class Over(Exp, closed.monoidal.Over):
     """
 
 
+@Ty.extend
 class Under(Exp, closed.monoidal.Under):
     """ A base under an exponent with a time step, called with ``>>``. """
 
@@ -114,14 +116,15 @@ class Diagram(closed.monoidal.Diagram, feedback.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    trace_factory: ClassVar[type["Trace"]]  # ty: ignore[invalid-type-form]
+    Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
     ob = Ty
-    layer_factory = feedback.Layer
+    Layer = feedback.Layer
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=Functor)
 
 
+@Diagram.extend
 class Box(closed.monoidal.Box, feedback.Box, Diagram):
     """ A closed feedback box is a closed box and a feedback box. """
     serialised_attrs = feedback.Box.serialised_attrs
@@ -163,30 +166,27 @@ class Timed(Box):
     def dagger(self):
         return super().dagger().delay(self.time_step)
 
-    def repr_time_step(self) -> str:
-        """ The keyword of the time step, as :meth:`__repr__` reads it. """
-        return f", time_step={self.time_step}" if self.time_step else ""
+    @property
+    def rule(self):
+        """
+        The rule the box concludes when it is not delayed: a functor sends a
+        delayed box as any other, the delay being no closed functor.
 
-    def __repr__(self):
-        return super().__repr__()[:-1] + self.repr_time_step() + ")"
+        Example
+        -------
+        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> assert ev.rule is not None and ev.delay().rule is None
+        """
+        return None if self.time_step else super().rule
 
     def __str__(self):
         if not self.time_step:
             return super().__str__()
         return str(self.reset()) + feedback.str_delayed(self.time_step)
 
-    def to_tree(self):
-        tree = super().to_tree()
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
 
-    @classmethod
-    def from_tree(cls, tree):
-        return super().from_tree(tree).delay(tree.get('time_step', 0))
-
-
-class Eval(Timed, closed.monoidal.Eval):
+@Diagram.extend
+class Eval(Structural, Timed, closed.monoidal.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
@@ -197,25 +197,15 @@ class Eval(Timed, closed.monoidal.Eval):
     serialised_attrs = closed.monoidal.Eval.serialised_attrs\
         + ("*", "time_step")
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a delay reads. """
-        return self.x, self.left
 
-
-class Curry(Timed, closed.monoidal.Curry):
+@Diagram.extend
+class Curry(Structural, Timed, closed.monoidal.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.monoidal.Curry.serialised_attrs\
         + ("time_step", )
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a delay reads. """
-        return self.arg, self.n, self.left
 
-
-class Sum(closed.monoidal.Sum, feedback.Sum, Box):
-    """ A closed feedback sum is a closed and a feedback sum. """
-
-
+@Diagram.extend
 class Functor(closed.monoidal.Functor, feedback.Functor):
     """
     A closed feedback functor is a closed and a feedback functor: a delayed
@@ -236,21 +226,16 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
         return super().__call__(other)
 
 
-Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.sum_factory = Sum
-Ty.over_factory, Ty.under_factory = Over, Under
 
 Id = Diagram.id
 
 
 Bubble = Box.from_args
+
+export(__name__)

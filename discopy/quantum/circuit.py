@@ -76,15 +76,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
-from discopy import feedback, messages, tensor, frobenius
+from discopy import messages, tensor, frobenius
 from discopy.abc import (
     ComarkovCategory, HypergraphCategory, MarkovCategory)
 from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
-    BinaryBoxConstructor, assert_isinstance, deprecated_alias, factory_name,
-    product)
+    export, assert_isinstance, deprecated_alias, factory_name, product)
 
 
 class Wire(frobenius.Wire):
@@ -196,8 +195,8 @@ class Ty(frobenius.Ty):
     >>> print(bit ** 2 @ qubit ** 3)
     bit @ bit @ qubit @ qubit @ qubit
     """
-    generator_factory = Wire
-    box_factory = None
+    Atom = Wire
+    Box = None
     """ No generator of one colour is named, so there is no canonical
     instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
@@ -220,9 +219,9 @@ class Circuit(tensor.Diagram[complex]):
         dom (quantum.circuit.Ty) : The domain of the circuit diagram.
         cod (quantum.circuit.Ty) : The codomain of the circuit diagram.
     """
-    swap_factory: ClassVar[type["Swap"]]
-    sum_factory: ClassVar[type["Sum"]]
-    permutation_factory: ClassVar[type["Permutation"]]
+    Swap: ClassVar[type["Swap"]]
+    Sum: ClassVar[type["Sum"]]
+    Permutation: ClassVar[type["Permutation"]]
     ob = Ty
 
     @classmethod
@@ -925,7 +924,14 @@ class Circuit(tensor.Diagram[complex]):
         return super().permutation(perm, doms)
 
     @staticmethod
-    def cup_factory(left, right):
+    def Cup(left, right):
+        """
+        The cup of a qubit, a Bell effect, or of a bit, a match.
+
+        Example
+        -------
+        >>> assert Circuit.Cup(qubit, qubit).dom == qubit @ qubit
+        """
         from discopy.quantum.gates import CX, H, sqrt, Bra, Match, Discard
 
         if left == right == qubit:
@@ -935,12 +941,19 @@ class Circuit(tensor.Diagram[complex]):
         raise ValueError
 
     @staticmethod
-    def cap_factory(left, right):
-        """ The cap of a circuit, the dagger of its cup. """
-        return Circuit.cup_factory(left, right).dagger()
+    def Cap(left, right):
+        """
+        The cap of a circuit, the dagger of its cup.
+
+        Example
+        -------
+        >>> cup = Circuit.Cup(qubit, qubit)
+        >>> assert Circuit.Cap(qubit, qubit) == cup.dagger()
+        """
+        return Circuit.Cup(left, right).dagger()
 
     @staticmethod
-    def spider_factory(n_legs_in, n_legs_out, typ, phase=None):
+    def Spider(n_legs_in, n_legs_out, typ, phase=None):
         """
         The spiders of a circuit with no phase: on qubits built from gates,
         on bits from :class:`Match`, :class:`Copy` and the discard of a bit.
@@ -998,6 +1011,7 @@ class Circuit(tensor.Diagram[complex]):
             >> self.cod[:offset] @ gate @ self.cod[offset + len(gate.dom):]
 
 
+@Circuit.extend
 class Box(tensor.Box[complex], Circuit):
     """
     A circuit box is a tensor box in a circuit diagram.
@@ -1019,6 +1033,8 @@ class Box(tensor.Box[complex], Circuit):
             raise ValueError(messages.BOX_IS_MIXED)
         self._is_mixed = is_mixed
         tensor.Box[complex].__init__(self, name, dom, cod, data, **params)
+
+    _is_mixed: bool | None = None
 
     def __setstate__(self, state):
         if "_mixed" in state:
@@ -1043,7 +1059,18 @@ class Box(tensor.Box[complex], Circuit):
 
     @property
     def is_mixed(self):
-        return self._is_mixed
+        """
+        Whether the box is mixed: as it was built, or for a box built from
+        its arguments by a factory, e.g. a wait, whether its boundary has
+        both bits and qubits or one of its arguments is mixed.
+
+        >>> assert not Circuit.Wait(qubit).is_mixed
+        >>> assert Circuit.Wait(qubit @ bit).is_mixed
+        """
+        if self._is_mixed is not None:
+            return self._is_mixed
+        return len({x.is_quantum for x in (self.dom @ self.cod).inside}) == 2\
+            or any(arg.is_mixed for arg in self.args)
 
     @property
     def is_classical(self):
@@ -1115,7 +1142,10 @@ class Box(tensor.Box[complex], Circuit):
             else boxes()
 
 
-class Sum(tensor.Sum[complex], Box):
+@Circuit.extend
+class Sum(  # ty: ignore[inconsistent-mro]
+        tensor.Diagram.Sum[complex],  # ty: ignore[not-subscriptable]
+        Box):
     """ Sums of circuits. """
     @property
     def is_mixed(self):
@@ -1153,7 +1183,9 @@ class Sum(tensor.Sum[complex], Box):
         return [circuit.to_tk() for circuit in self.terms]
 
 
-class Elementwise(tensor.Elementwise[complex], Box):
+@Circuit.extend
+class Elementwise(  # ty: ignore[inconsistent-mro]
+        tensor.Elementwise[complex], Box):
     """
     A circuit elementwise box is a tensor one in a circuit, mixed when its
     boundary has both bits and qubits or its args are mixed. It
@@ -1173,6 +1205,7 @@ class Elementwise(tensor.Elementwise[complex], Box):
             or any(arg.is_mixed for arg in self.args)
 
 
+@Circuit.extend
 class Permutation(tensor.Permutation[complex], Box):
     "A permutation in a quantum circuit."
 
@@ -1182,7 +1215,8 @@ class Permutation(tensor.Permutation[complex], Box):
                    for left, right in zip(self.dom, self.cod))
 
 
-class Swap(Permutation, tensor.Swap, BinaryBoxConstructor, Box):
+@Circuit.extend
+class Swap(Permutation, tensor.Diagram.Swap, Box):
     """
     The logical swap of two circuit wires, i.e. plumbing.
 
@@ -1237,16 +1271,6 @@ for law in (
         "reidemeister_1_cup"):
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_CUP))
-Circuit.box_factory = Box
-Circuit.swap_factory, Circuit.sum_factory = Swap, Sum
-Circuit.elementwise_factory = Elementwise
-Circuit.permutation_factory = Permutation
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Circuit, Box)
-Feedback.is_mixed = Feedforward.is_mixed = Trace.is_mixed = Wait.is_mixed =\
-    property(lambda self: len(
-        {obj.is_quantum for obj in (self.dom @ self.cod).inside}) == 2
-        or isinstance(self.arg, Circuit) and self.arg.is_mixed,
-        doc="Whether the boundary or the circuit of the box is mixed.")
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
 
@@ -1255,3 +1279,6 @@ __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
 
 Bubble = Elementwise.from_args
+
+
+export(__name__)
