@@ -1194,9 +1194,11 @@ class TracedCategory[
         >>> *_, boxes = Diagram.trace_boundary(f.dom, f.cod, (f, ), 2, True)
         >>> assert boxes == (
         ...     Cap(y.r, y), Cap(x.r, x), f, Cup(x.r, x), Cup(y.r, y))
+        >>> assert Diagram.trace_boundary(f.dom, f.cod, (f, ), 0) == (
+        ...     f.dom, f.cod, [], (), (f, ))
         """
         dom, cod, traced = (dom[n:], cod[n:], dom[:n]) if left\
-            else (dom[:-n], cod[:-n], dom[-n:])
+            else (dom[:len(dom) - n], cod[:len(cod) - n], dom[len(dom) - n:])
         legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
                 else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
         order = tuple(reversed(range(n))) if left else tuple(range(n))
