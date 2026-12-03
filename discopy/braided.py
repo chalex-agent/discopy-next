@@ -28,6 +28,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     Equation
 
 .. admonition:: Functions
@@ -1184,9 +1185,9 @@ class Equation(monoidal.Equation):
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(
-    Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+Term = Variable | Constant | Application | Kappa | Let
 
 
 Bubble = Box.from_args

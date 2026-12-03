@@ -76,6 +76,7 @@ class Exp(Wire, closed.symmetric.Exp):
     >>> assert eval(repr((x ** y).delay())) == (x ** y).delay()
     >>> assert str((x ** y).delay()) == "(y >> x).d"
     """
+    serialised_attrs = ("base", "exponent", "*", "time_step")
     ob = Ty
 
     @cached_property

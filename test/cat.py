@@ -731,25 +731,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "c(box(c, x @ y, x, v), 1, False)",
     "feedback.closed.{monoidal,balanced,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False, time_step=1)",
-    "closed.monoidal.Constant": 'c("c", x, data=v)',
-    "{closed.markov,lambek.categorial}.Constant "
-    "closed.{monoidal,markov}.Variable":
-    'c("c", x)',
-    "closed.{monoidal,markov}.Application lambek.categorial.FA": "c(f, a)",
-    "{closed.monoidal,closed.markov,lambek.categorial}.Abstraction":
-    "c(u, f(u))",
     "closed.markov.{Pack,Unpack}": "c(x * y)",
     "feedback.closed.markov.{Pack,Unpack}": "c(x * y, 1)",
-    "closed.markov.Tuple": "c(a, u)",
-    "closed.markov.Projection": "c(closed.markov.Tuple(a, u), 1)",
-    "closed.markov.Let": "c(closed.markov.Tuple(a), [u], u)",
-    "lambek.categorial.BA": 'c(a, cg.Constant("f", y >> x))',
-    "lambek.categorial.{FTR,BTR}": "c(y, a)",
-    "lambek.categorial.TypeRaising": "c(y, a, y << (x >> y))",
-    "lambek.categorial.FC": 'c(f, cg.Constant("g", y << x))',
-    "lambek.categorial.BC":
-    'c(cg.Constant("f", x >> y), cg.Constant("g", y >> x))',
-    "lambek.categorial.{FX,BX}": 'c(f, cg.Constant("g", x >> y))',
     "lambek.categorial.ForwardCrossedComposition": "c(x << y, x >> y)",
     "lambek.categorial.BackwardCrossedComposition": "c(y << x, y >> x)",
     "lambek.thue.Rule": 'c(x @ y, x, "r", data=v)',
@@ -785,8 +768,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
 
 def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
-    from discopy import braided, closed, monoidal, rewrite, rigid, tensor
-    from discopy.lambek import categorial as cg
+    from discopy import braided, monoidal, rewrite, rigid, tensor
     from discopy.neural.network import Dims
     from discopy.quantum import circuit, gates
     from discopy.rigid import Nat
@@ -806,14 +788,9 @@ def example(cls, value):
         else (Nat(1), Nat(1)) if ob is Nat else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Box):
         x, y = circuit.qubit, circuit.qubit
-    terms = getattr(ob, "constant_factory", None) and (
-        ob.constant_factory("f", x << y), ob.constant_factory("a", y),
-        ob.variable_factory("u", y))
-    f, a, u = terms or (None, None, None)
     return eval(templates[factory_name(base)], dict(
-        c=cls, x=x, y=y, v=value, f=f, a=a, u=u, sys=sys, closed=closed,
-        M=monoidal, B=braided, R=rigid,
-        cg=cg, gates=gates, box=lambda c, x, y, v: c.ar.box_factory(
+        c=cls, x=x, y=y, v=value, sys=sys, M=monoidal, B=braided, R=rigid,
+        gates=gates, box=lambda c, x, y, v: c.ar.box_factory(
             "f", x, y, data=v)))
 
 
@@ -867,9 +844,6 @@ BROKEN = {
         "it is built from its type alone",
     },
     "dagger": {
-        "*.{Constant,Variable,Abstraction,Application} "
-        "closed.markov.{Tuple,Projection,Let} lambek.categorial.{FA,BA,*TR,"
-        "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
@@ -881,6 +855,9 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "quantum.circuit.Trace":
+        "its dagger is the dual trace of its argument's, a circuit of cups "
+        "and caps, as circuit traces are gates (next#807)",
     },
     "rotation": {
         PIVOTALS + ".{Feedback,Feedforward}":
@@ -889,10 +866,13 @@ BROKEN = {
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,feedback.closed.*,neural.network}.Wait "
         "feedback.{spacial,balanced,symmetric,markov,comarkov,biproduct}.Wait "
-        "dataflow.*.Wait "
+        "dataflow.*.Wait quantum.circuit.Wait "
         + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",
         "quantum.zx.Scalar": "it takes no dom, cod or z",
+        "quantum.circuit.Trace":
+        "its rotation is the dual trace of its argument's, a circuit of cups "
+        "and caps, as circuit traces are gates (next#807)",
     },
     "subs": {
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
@@ -901,7 +881,6 @@ BROKEN = {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
         "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
-        "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
@@ -1045,19 +1024,14 @@ def test_term_normal_form():
     f, g, h = (Constant(box) for box in (
         Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)))
     a = Variable("a", X)
-    statement = let(f(a), lambda b: let(g(b), lambda c: h(c)))
-    assert str(statement) == "let(f(a), lambda b: let(g(b), lambda c: h(c)))"
-    assert statement.normal_form() == h(g(f(a)))
-    assert statement.eval() == f.box >> g.box >> h.box
+    sequence = X(lambda a: h(g(f(a))))
+    assert sequence.normal_form() == sequence
+    assert sequence.eval() == f.box >> g.box >> h.box
     closed = Y(lambda b: g(b))
     assert closed.normal_form() == closed and closed.eval() == g.box
-    assert X(lambda a: closed(f(a))).normal_form()\
-        == X(lambda a: g(f(a)))
+    assert closed.expand() == closed
     assert g.expand() == Y(lambda x: g(x)) and a.expand() == a
-    k = Constant(Box("k", X, X))
-    shadowed = X(lambda a: let(k(a), lambda a: k(a)))
-    assert shadowed.normal_form() == X(lambda a: k(k(a)))
-    for term in (statement, closed, g, a, h(g(f(a))), shadowed):
+    for term in (sequence, closed, g, a, h(g(f(a)))):
         assert TermBase.normal_form_completeness(term)
         assert TermBase.eta(term) and TermBase.reading(term)
         assert loads(dumps(term)) == term
@@ -1072,7 +1046,7 @@ def test_term_alpha_and_substitute():
     assert AlphaEquation(first, second) and not AlphaEquation(f(a), f(b))
     assert not first.alpha_eq(f) and not f(a).alpha_eq(a)
     assert not a.alpha_eq(f(a))
-    assert not let(a, lambda c: f(c)).alpha_eq(f(a))
+    assert not X(lambda c: f(c)).alpha_eq(f(a))
     assert f(a).substitute({a: b}) == f(b) and f.substitute({a: b}) == f
     assert first.substitute({a: b}) == first
     assert Variable.fresh("a", X, f(a)) == Variable("a_", X)
@@ -1176,7 +1150,8 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
     term = diagram.to_term()
     assert type(term) is terms.Kappa and term.category is module.Diagram
     assert term.eval() == diagram
-    assert type(X(lambda a: a)) is closed.monoidal.Abstraction
+    assert type(X(lambda a: a)) is closed.monoidal.Kappa
+    assert type(module.Ty()(lambda: X(lambda a: a))) is closed.monoidal.Lambda
 
 
 def test_term_laws():

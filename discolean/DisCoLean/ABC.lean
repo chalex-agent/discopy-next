@@ -93,8 +93,13 @@ structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCat
 structure ColouredMonoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   tensor : Hom → Hom → Hom
 
+/-- Sequential composition is the monoid product. -/
+def ColouredMonoid.then_is_tensor (cat : ColouredMonoid Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.comp f g = cat.tensor f g
+
 /-- The laws of `ColouredMonoid`. -/
-structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory
+structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  then_is_tensor : cat.then_is_tensor
 
 /-- A functor of `ColouredMonoid`: it preserves each of its operations. -/
 structure ColouredMonoid.Functor (cat : ColouredMonoid Ob Hom) (cat' : ColouredMonoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
