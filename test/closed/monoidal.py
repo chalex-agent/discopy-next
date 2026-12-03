@@ -548,3 +548,84 @@ def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
 
+
+def test_Functor_identity_respects_codomain():
+    from discopy import drawing
+    from discopy.lambek import categorial
+    from discopy.utils import identity
+
+    X = Ty('X')
+    k = X(lambda x: x)
+    assert Functor(identity, identity)(k) == k
+    assert Functor.id()(k) == k
+    assert isinstance(
+        Functor(identity, identity, cod=drawing.Drawing)(k), drawing.Drawing)
+    assert Functor(identity, identity, cod=categorial.Diagram)(k)\
+        == categorial.Id(categorial.Ty('X'))
+    with raises(TypeError):
+        Functor(identity, identity, cod=closed.markov.Diagram)(k)
+    assert Functor(identity, identity, cod=closed.markov.Diagram)(
+        Variable('x', Ty())) == closed.markov.Id(closed.markov.Ty())
+
+
+def test_Functor_term_vs_diagram_without_constants():
+    from discopy import rigid
+
+    X, Y = Ty('X'), Ty('Y')
+    f = (Y << X)('f')
+    k, kf = X(lambda x: x), X(lambda x: f(x))
+
+    F = Functor(lambda ob: ob, lambda box: box, cod=Diagram)
+    assert F(k) == Id(X) and isinstance(F(k), Diagram)
+    assert F(kf) == kf.eval() and isinstance(F(kf), Diagram)
+
+    G = Functor({X: X, Y: Y}, {f: Box('g', Ty(), Y << X)}, cod=Diagram)
+    assert G(k) == Id(X) and isinstance(G(k), Diagram)
+    assert isinstance(G(kf), Diagram)
+
+    H = Functor({X: Y, Y: X}, {f: (X << Y)('g')}, cod=Diagram)
+    assert H(k) == Y(lambda x: x) and isinstance(H(k), Kappa)
+    assert H(kf) == Y(lambda x: (X << Y)('g')(x))
+
+    assert closed.markov.TermBase.from_biclosed(k)\
+        == closed.markov.Ty('X')(lambda x: x)
+
+    R = Functor({X: rigid.Ty('X')}, {}, cod=rigid.Diagram)
+    assert R(k) == rigid.Id(rigid.Ty('X'))
+
+    S = Functor({X: closed.symmetric.Ty('X')}, {},
+                cod=closed.symmetric.Diagram)
+    assert S(k) == closed.symmetric.Id(closed.symmetric.Ty('X'))
+
+
+def test_then_with_non_term_raises_type_error():
+    X = Ty('X')
+    k = X(lambda x: x)
+    for bad in (Id(X), 42):
+        with raises(TypeError):
+            _ = k >> bad
+        with raises(TypeError):
+            _ = bad >> k
+        with raises(TypeError):
+            _ = k << bad
+        with raises(TypeError):
+            _ = bad << k
+
+
+def test_Variable_casts_cod():
+    from discopy import feedback
+    from discopy.lambek import abstract, categorial
+
+    assert Variable('a', monoidal.Ty('x')) == Variable('a', Ty('x'))
+    with raises(TypeError):
+        Variable('a', feedback.Ty('x'))
+    with raises(TypeError):
+        closed.markov.Variable('a', feedback.Ty('x'))
+    with raises(TypeError):
+        closed.markov.Variable('a', Ty('x'))
+    with raises(TypeError):
+        abstract.Variable('a', feedback.Ty('x'))
+    with raises(TypeError):
+        categorial.Variable('a', feedback.Ty('x'))
+
+
