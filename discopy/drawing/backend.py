@@ -1663,13 +1663,15 @@ class Backend(ABC):
         swap = [(dom[n - 1 - i][0], middle) for i in range(n)]
         colors = [getattr(box.dom.inside[i].ribbon, "name", None)
                   for i in range(0, n, 2)]
+        filled = [c is not None and not self.is_transparent(c)
+                  for c in colors]
         centre = (dom[0][0] + dom[-1][0]) / 2
         depths = [(dom[i][0] + dom[i + 1][0]) / 2 - centre
                   for i in range(0, n, 2)]
         scale = max(map(abs, depths)) or 1
         # Only a filled ribbon hides what is behind it: unfilled ribbons
         # all turn edge on at once and the rails behind are broken instead.
-        tilt = DUAL_RAIL_TWIST_TILT * all(c is not None for c in colors)
+        tilt = DUAL_RAIL_TWIST_TILT * all(filled)
         halves = [((dom, swap), (dom[0][1] + middle) / 2),
                   ((swap, cod), (middle + cod[0][1]) / 2)]
         height = dom[0][1] - middle
@@ -1699,7 +1701,7 @@ class Backend(ABC):
                 for r, rail in sorted(
                         zip((sign < 0, sign > 0), rails(k, m)),
                         key=lambda pair: pair[0]):
-                    whole = colors[m] is not None and (
+                    whole = filled[m] and (
                         r or len(depths) > 1) or r and m == order[-1]
                     self.draw_braid_strand(
                         *rail, gap=0 if whole else 0.15,
