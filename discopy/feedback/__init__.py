@@ -1056,6 +1056,7 @@ class Wait(Structural, Box):
     """
     serialised_attrs = ("arg", "is_dagger")
     arg: Ty = None  # ty: ignore[invalid-assignment]  # shadows Box.arg
+    term_name = "wait"
 
     def __init__(self, arg: Ty, is_dagger: bool = False):
         self.arg = arg
@@ -1261,7 +1262,8 @@ class Constant:
     """
     A feedback box as a term. It prints as the box, ``f.d`` once delayed,
     so that the delay of a constant applies to delayed arguments, and the
-    constant of a :class:`Wait` prints as :func:`wait`.
+    constant of a box with a ``term_name``, e.g. a :class:`Wait`, prints as
+    that name, :func:`wait`, which reads its delay from its argument.
 
     Parameters:
         box : The box.
@@ -1275,14 +1277,15 @@ class Constant:
     >>> assert f.d(a).eval() == f.box.d and f.d == Constant(f.box.d)
     """
     def __str__(self):
-        if isinstance(self.box, Wait) and not self.box.is_dagger:
-            return "wait"
+        name = getattr(self.box, "term_name", None)
+        if name and not self.box.is_dagger:
+            return name
         return str(self.box)
 
     def atoms(self) -> list:
         """
         The atoms of a constant: itself, undelayed when it is delayed, for
-        its string to name, and none for a wait.
+        its string to name, and none for one printed as a ``term_name``.
 
         >>> from discopy.feedback.markov import Copy
         >>> x = Ty('x')
@@ -1291,7 +1294,7 @@ class Constant:
         >>> copy = Constant(Copy(x))
         >>> assert copy.atoms() == [copy]
         """
-        if isinstance(self.box, Wait):
+        if getattr(self.box, "term_name", None) and not self.box.is_dagger:
             return []
         if not self.box.time_step:
             return [self]
@@ -1610,8 +1613,36 @@ state t delayed, and its body to output the state last.
         names = "".join(
             f" {x.name}," for x in self.inputs + self.state).rstrip(",")
         mem = str(self.mem) if len(self.mem) == 1 else f"({self.mem})"
+        if self.fixed is not None:
+            return f"{mem}.fix(lambda{names}: {self.fixed})"
         dom = f", dom={self.stack}" if self.inputs else ""
         return f"{mem}.feedback(lambda{names}: {self.body}{dom})"
+
+    @property
+    def fixed(self) -> monoidal.TermBase | None:
+        """
+        The expression of a recursive definition ``x = e``, see
+        :meth:`~discopy.feedback.markov.Ty.fix`, when the term is one: a
+        binder of no input and some state whose body lets ``y = e`` and
+        outputs ``y`` twice, once as the next state.
+
+        >>> from discopy.feedback import markov
+        >>> x = markov.Ty('x')
+        >>> f = markov.Constant(markov.Box('f', x.d, x))
+        >>> assert x.fix(lambda a: f(a)).fixed == f(markov.Variable('a', x.d))
+        >>> e = markov.Constant(markov.Box('e', markov.Ty(), x))()
+        >>> stateless = markov.FeedbackTerm(
+        ...     (), (), monoidal.let(e, lambda y: Tuple.of(y, y)))
+        >>> assert stateless.fixed is None
+        """
+        body = self.body
+        if self.inputs or not self.state or not isinstance(body, Let)\
+                or not isinstance(body.func.body, TermBase.Application):
+            return None
+        head, arguments = body.func.body.spine
+        variables = list(body.func.variables)
+        return body.arg if isinstance(head, Tuple)\
+            and arguments == variables + variables else None
 
     def atoms(self) -> list:
         bound = self.inputs + self.state

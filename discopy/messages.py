@@ -420,6 +420,9 @@ NO_TUPLE = (
 NOT_FED_FORWARD = (
     "Expected the last inputs of the binder of {} to be the state {} delayed,"
     " and its body to output the state last.")
+NOT_FIXED = (
+    "Expected the expression of the fixpoint of {} to be of that type, "
+    "got {}.")
 MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
 NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
 ILL_TYPED_PATH = "There is no path from {} to {}."

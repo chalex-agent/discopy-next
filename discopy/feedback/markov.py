@@ -43,7 +43,10 @@ See :mod:`~discopy.dataflow` for the head and the tail of streams.
 
 from __future__ import annotations
 
-from discopy import cmap, hypergraph, markov, monoidal
+from collections.abc import Callable
+from inspect import signature
+
+from discopy import cmap, feedback, hypergraph, markov, messages, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
@@ -51,6 +54,63 @@ from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.utils import export
+
+
+@factory
+class Ty(markov.Ty, symmetric.Ty):
+    """
+    A markov feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+    def fix(self, function: Callable) -> feedback.FeedbackTerm:
+        """
+        The recursive definition ``x = e`` of a Python function from ``x``,
+        the previous values of the stream, to ``e``, its next value: the
+        :class:`FeedbackTerm` of no input whose body copies ``e``, once as
+        its output and once as the next state, which it prints as.
+
+        Parameters:
+            function : The function from a variable for each wire of this
+                type delayed to the expression.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f = Constant(Box('f', x.d, x))
+        >>> term = x.fix(lambda a: f(a))
+        >>> print(term)
+        x.fix(lambda a: f(a))
+        >>> print(term.body)
+        let(f(a), lambda y: (y, y))
+        >>> Ty().fix(lambda: Constant(Box('g', Ty(), x)))
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected the expression of the fixpoint of Ty() to be of \
+that type, got x.
+        """
+        factory = self.TermBase
+        names = list(signature(function).parameters)
+        state = tuple(map(factory.Variable, names,
+                          factory.wires(self.delay())))
+        expression = factory.from_python(function(*state))
+        if expression.cod != self:
+            raise ValueError(messages.NOT_FIXED.format(
+                self, expression.cod))
+        outputs: list = []
+        for wire in factory.wires(expression.cod):
+            outputs.append(factory.Variable.fresh(
+                "y", wire, expression, *outputs))
+        body = factory.Let(factory.bind(
+            outputs, factory.Tuple.of(*outputs, *outputs)),
+            expression)
+        return factory.FeedbackTerm((), state, body)
 
 
 class Layer(markov.Layer, symmetric.Layer):
@@ -68,6 +128,7 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
+    ob = Ty
     Layer = Layer
 
     @classmethod
@@ -113,7 +174,8 @@ Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm\
+    | TermBase.FeedbackTerm
 
 
 Bubble = Box.from_args
