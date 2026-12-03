@@ -379,3 +379,7 @@ ILL_TYPED_PATH = "There is no path from {} to {}."
 SCALAR_SPIDER = (
     "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
     "which a biproduct category identifies with the identity of the unit.")
+OPAQUE_TRACE = (
+    "A trace is a box of the paths normal form of a biproduct diagram: "
+    "deciding its laws needs the rational series of the paths around its "
+    "loop.")

@@ -16,7 +16,8 @@ the hierarchy with feedback, each subclassing the ordinary module of the same
 name: :mod:`~discopy.feedback.spacial`, :mod:`~discopy.feedback.balanced`,
 :mod:`~discopy.feedback.symmetric` for the usual notion of trace,
 :mod:`~discopy.feedback.markov` for the syntax of streams,
-:mod:`~discopy.feedback.comarkov` and the package
+:mod:`~discopy.feedback.comarkov`, :mod:`~discopy.feedback.biproduct` for
+the traced biproduct categories and the package
 :mod:`~discopy.feedback.closed`. The ordinary modules are not feedback
 categories, except :mod:`~discopy.pivotal` and the levels below it, whose
 wires still carry a time step. Note that these diagrams are planar, so that
@@ -33,6 +34,7 @@ the interpretation of streams, the main example of a feedback category.
     symmetric
     markov
     comarkov
+    biproduct
     closed
 
 Summary
@@ -1357,4 +1359,4 @@ Bubble = Box.from_args
 # The levels with feedback subclass this one, so they are imported last.
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
-    cat, spacial, balanced, symmetric, markov, comarkov, closed)
+    cat, spacial, balanced, symmetric, markov, comarkov, biproduct, closed)

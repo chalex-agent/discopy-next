@@ -27,7 +27,7 @@ GRID = [
      ["compact"]],
     [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
      ["closed.markov"], ["frobenius"]],
-    [["biproduct"], [], [], []],
+    [["biproduct"], ["feedback.biproduct"], [], []],
 ]
 
 
@@ -90,6 +90,9 @@ def picture(name):
     if name == "feedback.comarkov":
         cofix = (m.Merge(x) >> f).trace()
         return eq(cofix, f >> cofix)
+    if name == "feedback.biproduct":
+        loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
+        return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
     if name.startswith("closed."):
         z = m.Ty("z")
         f = m.Box("f", x @ y, z)
