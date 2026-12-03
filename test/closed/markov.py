@@ -865,7 +865,6 @@ def test_ev_at_the_unit():
 def test_Eval_defaults_left():
     X, Y = Ty('X'), Ty('Y')
     assert Eval(X >> Y) == Diagram.ev(Y, X) == Eval(X >> Y, left=True)
-    assert Coeval(X >> Y) == Eval(X >> Y).dagger()
     assert Eval(X >> Y).dom == (X >> Y) @ X
 
 

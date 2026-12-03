@@ -17,7 +17,7 @@ Summary
     Layer
     Diagram
     Box
-    Cofunction
+    Function
     Swap
     Permutation
     Merge
@@ -70,8 +70,7 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import (
-    symmetric, monoidal, cmap, hypergraph, messages, op)
+from discopy import symmetric, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.cat import factory, kappa_calculus
@@ -87,19 +86,19 @@ from discopy.utils import (
 class Layer(symmetric.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
-    a type when it is the identity and a :class:`Cofunction` otherwise, i.e.
+    a type when it is the identity and a :class:`Function` otherwise, i.e.
     merges, noise and permutations, the dual of :class:`~discopy.markov.Layer`.
 
     Parameters:
         inside : Generators and plumbing, with at least one generator or one
-                 cofunction other than the identity.
+                 function other than the identity.
 
     Example
     -------
     >>> x, y = Ty('x'), Ty('y')
     >>> f = Box('f', x, y)
     >>> assert Layer(Merge(x), y, f, Noise(y)).boxes_or_types == (
-    ...     Cofunction(x @ y, [0, 0, 1]), f, Noise(y))
+    ...     Function(x @ y, [0, 0, 1]), f, Noise(y))
     """
 
 
@@ -115,7 +114,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
     """
     Merge: ClassVar[type["Merge"]]
     Noise: ClassVar[type["Noise"]]
-    Cofunction: ClassVar[type["Cofunction"]]
+    Function: ClassVar[type["Function"]]
     Layer = Layer
 
     map_agreement = monoidal.Diagram.map_agreement.failing(
@@ -152,146 +151,146 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
         Note
         ----
-        A category with native cofunctions merges a type as one
-        :class:`Cofunction`.
+        A category with native functions merges a type as one
+        :class:`Function`.
 
         >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.merge(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
+        >>> assert Diagram.merge(x @ y) == Function(x @ y, [0, 1, 0, 1])
         """
-        if cls.Cofunction.ar is cls:
-            return cls.from_cofunction(finset.Function.copy(len(x), n), x)
+        if cls.Function.ar is cls:
+            return cls.from_function(finset.Function.merge(len(x), n), x)
         from discopy import frobenius
         return frobenius.Diagram.spiders.__func__(
             cls, n, 1, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
-    def from_cofunction(cls, cofunc, cod: monoidal.Ty) -> Diagram:
+    def from_function(cls, func, cod: monoidal.Ty) -> Diagram:
         """
-        A native :class:`Cofunction` box when the category has a matching
-        cofunction factory, its decomposition by
-        :meth:`~discopy.abc.ComarkovCategory.cofunction` otherwise. A
+        A native :class:`Function` box when the category has a matching
+        function factory, its decomposition by
+        :meth:`~discopy.abc.ComarkovCategory.function` otherwise. A
         bijection becomes the permutation that undoes it, see
         :meth:`from_permutation`, the identity the identity diagram.
 
         Parameters:
-            cofunc : The output each input goes to, as a list or a
-                     :class:`finset.Function`.
+            func : The output each input goes to, as a list.
             cod : The type to merge into.
 
         Example
         -------
         >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cofunction(x @ y, [1, 0, 0])
-        >>> assert Diagram.from_cofunction([1, 0], x @ y) == Swap(y, x)
+        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
+        ...     == Function(x @ y, [1, 0, 0])
+        >>> assert Diagram.from_function([1, 0], x @ y) == Swap(y, x)
         """
-        cofunc = list(cofunc)
-        if sorted(cofunc) == list(range(len(cod))):
-            dom = cod[:0].tensor(*(cod[i] for i in cofunc))
+        func = list(func)
+        if sorted(func) == list(range(len(cod))):
+            dom = cod[:0].tensor(*(cod[i] for i in func))
             return cls.from_permutation(  # ty: ignore[invalid-return-type]
-                finset.Permutation(cofunc).dagger(), dom)
-        if cls.Cofunction.ar is cls:
-            return cls.Cofunction(cod, cofunc)
-        return super().from_cofunction(cofunc, cod)
+                finset.Permutation(func).dagger(), dom)
+        if cls.Function.ar is cls:
+            return cls.Function(cod, func)
+        return super().from_function(func, cod)
 
 
 @Diagram.factory
-class Cofunction(Diagram.Box):
+class Function(Diagram.Box):
     """
     A function between finite sets as plumbing: input ``i`` goes to output
-    ``cofunc[i]``, i.e. ``dom[i] == cod[cofunc[i]]``. An output that no input
-    goes to is noise, one that several inputs go to is their merge, so that
-    a cofunction holds an arrow of :class:`op.Comarkov[finset.Function]
-    <discopy.op.Comarkov>`, the free comarkov category on one object.
+    ``func[i]``, i.e. ``dom[i] == cod[func[i]]``. In a comarkov category
+    plumbing is a function: the list is a function from inputs to outputs,
+    read forwards. An output that no input goes to is noise, one that
+    several inputs go to is their merge, so that a function holds an arrow
+    of :class:`finset.Function <discopy.python.finset.Function>`, the free
+    comarkov category on one object, i.e. the category of finite sets and
+    functions.
 
-    It is the formal reverse of :class:`~discopy.markov.Function` with the
+    It is the formal reverse of :class:`~discopy.markov.Cofunction` with the
     same arguments, which is its dagger in a category that is both. A
     :class:`Layer` stores it as plumbing rather than as a generator. A
-    bijection constructs a :class:`Permutation`, a cofunction onto one wire
+    bijection constructs a :class:`Permutation`, a function onto one wire
     a :class:`Merge` or a :class:`Noise`, see
-    :meth:`Diagram.from_cofunction`.
+    :meth:`Diagram.from_function`.
 
     Parameters:
         cod : The codomain, i.e. the wires to merge into.
-        cofunc : The output each input goes to, as a list or a
-                 :class:`finset.Function <discopy.python.finset.Function>`.
+        func : The output each input goes to, as a list.
 
     Examples
     --------
     >>> x, y = Ty('x'), Ty('y')
-    >>> f = Cofunction(x @ y, [1, 0, 0])
+    >>> f = Function(x @ y, [1, 0, 0])
     >>> assert f.dom == y @ x @ x
     >>> assert Equation(f, y @ Merge(x) >> Swap(y, x))
-    >>> assert Cofunction(x, [0, 0]) == Merge(x)
-    >>> assert Cofunction(x, []) == Noise(x)
-    >>> assert Cofunction(x @ y, [1, 0]) == Swap(y, x)
+    >>> assert Function(x, [0, 0]) == Merge(x)
+    >>> assert Function(x, []) == Noise(x)
+    >>> assert Function(x @ y, [1, 0]) == Swap(y, x)
 
-    Tensoring cofunctions gives one cofunction:
+    Tensoring functions gives one function:
 
-    >>> assert Merge(x) @ Noise(y) == Cofunction(x @ y, [0, 0])
-    >>> f.draw(doctest='docs/_static/comarkov/cofunction.svg')
+    >>> assert Merge(x) @ Noise(y) == Function(x @ y, [0, 0])
+    >>> f.draw(doctest='docs/_static/comarkov/function.svg')
 
-    .. image:: /_static/comarkov/cofunction.svg
+    .. image:: /_static/comarkov/function.svg
         :align: center
     """
-    def __new__(cls, cod: monoidal.Ty | None = None, cofunc=None):
-        if cod is None or cls is not cls.ar.Cofunction:
+    def __new__(cls, cod: monoidal.Ty | None = None, func=None):
+        if cod is None or cls is not cls.ar.Function:
             # the box a factory builds, which pylint misreads
             # pylint: disable-next=no-value-for-parameter
             return super().__new__(cls)
-        cofunc = list(cofunc)  # ty: ignore[invalid-argument-type]
-        if sorted(cofunc) == list(range(len(cod))):
-            return cls.ar.from_cofunction(cofunc, cod)
-        if len(cod) == 1 and not any(cofunc):
-            return cls.ar.Merge(cod, len(cofunc))
+        func = list(func)  # ty: ignore[invalid-argument-type]
+        if sorted(func) == list(range(len(cod))):
+            return cls.ar.from_function(func, cod)
+        if len(cod) == 1 and not any(func):
+            return cls.ar.Merge(cod, len(func))
         # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
         return super().__new__(cls)
 
-    def __init__(self, cod: monoidal.Ty, cofunc):
-        func = finset.Function(
-            list(cofunc), finset.Nat(len(cod)), finset.Nat(len(cofunc)))
-        self.cofunc = op.Comarkov(func)  # ty: ignore[invalid-argument-type]
-        dom = cod[:0].tensor(*(cod[i] for i in func))
-        Diagram.Box.__init__(self, f"Cofunction({list(func)})", dom, cod)
+    def __init__(self, cod: monoidal.Ty, func):
+        self.func = finset.Function(
+            list(func), finset.Nat(len(func)), finset.Nat(len(cod)))
+        dom = cod[:0].tensor(*(cod[i] for i in self.func))
+        Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
     def __getnewargs__(self):
         """
         The arguments of :meth:`__new__`, which a pickle reads.
 
         >>> x, y = map(Ty, "xy")
-        >>> f = Cofunction(x @ y, [1, 0, 0])
-        >>> assert Cofunction(*f.__getnewargs__()) == f
+        >>> f = Function(x @ y, [1, 0, 0])
+        >>> assert Function(*f.__getnewargs__()) == f
         """
-        return self.cod, list(self.cofunc.inside)
+        return self.cod, list(self.func)
 
     @property
     def is_identity(self) -> bool:
-        """ Whether the underlying cofunction is the identity. """
-        return list(self.cofunc.inside) == list(range(len(self.cod)))
+        """ Whether the underlying function is the identity. """
+        return list(self.func) == list(range(len(self.cod)))
 
     @property
     def size(self) -> int:
         """
-        The number of merges and noises the cofunction fuses, i.e. of its
+        The number of merges and noises the function fuses, i.e. of its
         outputs not reached exactly once, so that a permutation counts zero.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Merge(x).size == Noise(x).size == 1
-        >>> assert Cofunction(x @ y, [0, 0]).size == 2
+        >>> assert Function(x @ y, [0, 0]).size == 2
         """
-        counts, _ = self.cofunc.inside.factorise()
+        counts, _ = self.func.factorise()
         return sum(n != 1 for n in counts)
 
     def setoid(self):
         if self.is_identity:
             return (), self.dom, self.cod
-        return factory_key(type(self)), self.cod, tuple(self.cofunc.inside)
+        return factory_key(type(self)), self.cod, tuple(self.func)
 
     def to_drawing(self):
         """ Draw the permutation of the inputs, then the merges. """
         from discopy.drawing import Drawing
-        counts, perm = self.cofunc.inside.factorise()
+        counts, perm = self.func.factorise()
         merges = Drawing.id().tensor(*(
             self.Merge(self.cod[j:j + 1], n).to_drawing() if n != 1
             else Drawing.id(self.cod[j:j + 1].to_drawing())
@@ -302,7 +301,7 @@ class Cofunction(Diagram.Box):
 
     def dagger(self) -> Diagram:
         """
-        The function of the same list, when the category is also Markov.
+        The cofunction of the same list, when the category is also Markov.
 
         >>> Merge(Ty('x')).dagger()
         Traceback (most recent call last):
@@ -313,69 +312,68 @@ is not a dagger category.
         if not issubclass(self.ar, MarkovCategory):
             raise AxiomError(messages.NOT_A_DAGGER.format(
                 self, factory_name(self.ar)))
-        return self.ar.Function(self.cod, list(self.cofunc.inside))
+        return self.ar.Cofunction(self.cod, list(self.func))
 
-    def fuse(self, other: Cofunction) -> Diagram:
+    def fuse(self, other: Function) -> Diagram:
         """
-        The composite with another cofunction as one cofunction, i.e. the
+        The composite with another function as one function, i.e. the
         identity diagram when it is the identity.
 
         Parameters:
-            other : The cofunction to compose with.
+            other : The function to compose with.
 
         >>> x = Ty('x')
         >>> assert (Noise(x) @ x).fuse(Merge(x)) == Id(x)
         """
         assert_iscomposable(self, other)
-        return self.ar.from_cofunction(
-            (self.cofunc >> other.cofunc).inside, other.cod)
+        return self.ar.from_function(
+            list(self.func >> other.func), other.cod)
 
     def tensor(self, *others):
         """
-        Tensoring plumbing with plumbing gives one wider cofunction, the
-        dual of :meth:`~discopy.markov.Function.tensor`.
+        Tensoring plumbing with plumbing gives one wider function, the
+        dual of :meth:`~discopy.markov.Cofunction.tensor`.
 
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Merge(x).tensor(y, Noise(x))\\
-        ...     == Cofunction(x @ y @ x, [0, 0, 1])
+        ...     == Function(x @ y @ x, [0, 0, 1])
         """
-        cofuncs, cod, plumbing = [self.cofunc], self.cod, 0
+        funcs, cod, plumbing = [self.func], self.cod, 0
         while plumbing < len(others) and (
                 isinstance(others[plumbing], monoidal.Ty)
-                or isinstance(others[plumbing], Cofunction)
+                or isinstance(others[plumbing], Function)
                 and self.ar.Layer.is_plumbing_box(others[plumbing])
                 or isinstance(others[plumbing], Diagram)
                 and not others[plumbing].inside):
             other, plumbing = others[plumbing], plumbing + 1
             typ = other if isinstance(other, monoidal.Ty) else other.cod
-            cofuncs.append(
-                other.cofunc  # ty: ignore[invalid-argument-type]
-                if isinstance(other, Cofunction)
-                else op.Comarkov.id(len(typ)))
+            funcs.append(
+                other.func if isinstance(other, Function)
+                else finset.Function.id(len(typ)))
             cod = cod @ typ
-        result = self if len(cofuncs) == 1 else self.ar.from_cofunction(
-            cofuncs[0].tensor(*cofuncs[1:]).inside, cod)
+        result = self if len(funcs) == 1 else self.ar.from_function(
+            list(funcs[0].tensor(*funcs[1:])), cod)
         rest = others[plumbing:]
         return result if not rest else result.ar.tensor(result, *rest)
 
     def __rmatmul__(self, other):
         if not isinstance(other, monoidal.Ty):
             return super().__rmatmul__(other)
-        cofunc = op.Comarkov.id(len(other)) @ self.cofunc
-        return self.ar.from_cofunction(cofunc.inside, other @ self.cod)
+        func = finset.Function.id(len(other)) @ self.func
+        return self.ar.from_function(list(func), other @ self.cod)
 
     def __str__(self):
-        return f"Cofunction({self.cod}, {list(self.cofunc.inside)})"
+        return f"Function({self.cod}, {list(self.func)})"
 
 
-Layer.plumbing = (monoidal.Ty, Cofunction)
+Layer.plumbing = (monoidal.Ty, Function)
 
 
 @Diagram.extend
 class Permutation(symmetric.Permutation, Diagram.Box):
     """
     A permutation in a comarkov category, i.e. a bijective
-    :class:`Cofunction`, registered as a virtual subclass so that it keeps
+    :class:`Function`, registered as a virtual subclass so that it keeps
     the constructor of :class:`~discopy.symmetric.Permutation`: input ``i``
     goes to the output that reads it.
 
@@ -386,29 +384,28 @@ class Permutation(symmetric.Permutation, Diagram.Box):
     Example
     -------
     >>> x, y = Ty('x'), Ty('y')
-    >>> assert isinstance(Swap(x, y), Cofunction)
-    >>> assert Swap(x, y) @ Merge(x) == Cofunction(y @ x @ x, [1, 0, 2, 2])
+    >>> assert isinstance(Swap(x, y), Function)
+    >>> assert Swap(x, y) @ Merge(x) == Function(y @ x @ x, [1, 0, 2, 2])
     """
-    cofunc = property(lambda self: op.Comarkov(
-        finset.Function(  # ty: ignore[invalid-argument-type]
-            list(self.perm.dagger()),
-            finset.Nat(len(self.cod)), finset.Nat(len(self.dom)))))
-    fuse, tensor = Cofunction.fuse, Cofunction.tensor
+    func = property(lambda self: finset.Function(
+        list(self.perm.dagger()),
+        finset.Nat(len(self.dom)), finset.Nat(len(self.cod))))
+    fuse, tensor = Function.fuse, Function.tensor
 
 
-Cofunction.register(Permutation)
+Function.register(Permutation)
 
 
 @Diagram.factory(ComarkovCategory.multiplication)
-class Merge(Cofunction):
+class Merge(Function):
     """
     The merge of an atomic type :code:`x` some :code:`n` number of times,
-    i.e. the :class:`Cofunction` onto one wire that ``n`` inputs go to.
+    i.e. the :class:`Function` onto one wire that ``n`` inputs go to.
 
     Parameters:
         x : The type of wires to merge.
-        n : The number of wires to merge, or the cofunction ``[0] * n``
-            when a :class:`Cofunction` constructs it.
+        n : The number of wires to merge, or the function ``[0] * n``
+            when a :class:`Function` constructs it.
     """
     def __init__(self, x: monoidal.Ty, n: int = 2):
         assert_isatomic(x, monoidal.Ty)
@@ -464,12 +461,10 @@ class Merge(Cofunction):
         return st.builds(
             cls, cls.atomic_strategy(types), st.sampled_from((2, 3)))
 
-    cofunc = property(lambda self: op.Comarkov(
-        finset.Function.copy(
-            1, len(self.dom))))  # ty: ignore[invalid-argument-type]
+    func = property(lambda self: finset.Function.merge(1, len(self.dom)))
 
     def to_drawing(self):
-        return super(Cofunction, self).to_drawing()
+        return super(Function, self).to_drawing()
 
     def __repr__(self):
         return (
@@ -539,19 +534,19 @@ class Functor(symmetric.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Cofunction) and hasattr(
-                self.cod.ar, "Cofunction") and other.rule is None\
+        if isinstance(other, Function) and hasattr(
+                self.cod.ar, "Function") and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             sizes = [finset.Nat(len(self(x))) for x in other.cod]
-            return self.cod.ar.from_cofunction(finset.Function.function(
-                other.cofunc.inside, sizes).inside, self(other.cod))
-        if isinstance(other, Cofunction) and hasattr(self.cod, "merge")\
+            return self.cod.ar.from_function(list(finset.Function.function(
+                other.func, sizes)), self(other.cod))
+        if isinstance(other, Function) and hasattr(self.cod, "merge")\
                 and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
-            cofunction = getattr(self.cod, "cofunction", None)\
-                or ComarkovCategory.cofunction.__func__.__get__(self.cod)
-            return cofunction(  # ty: ignore[invalid-argument-type]
-                list(other.cofunc.inside), list(map(self, other.cod)))
+            function = getattr(self.cod, "function", None)\
+                or ComarkovCategory.function.__func__.__get__(self.cod)
+            return function(  # ty: ignore[invalid-argument-type]
+                list(other.func), list(map(self, other.cod)))
         return super().__call__(other)
 
 

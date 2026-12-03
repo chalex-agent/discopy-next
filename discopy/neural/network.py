@@ -31,8 +31,8 @@ Summary
     Dims
     Network
     Box
-    Function
     Cofunction
+    Function
     Swap
     Permutation
     Copy

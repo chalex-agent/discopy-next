@@ -43,6 +43,7 @@ Summary
     DataflowCategory
     DaggerDataflowCategory
     TracedCategory
+    SpacialTracedCategory
     ResiduatedMonoid
     ClosedMonoidalCategory
     ComonadCategory
@@ -56,6 +57,7 @@ Summary
     PROP
     MarkovCategory
     ComarkovCategory
+    BiproductCategory
     ClosedSymmetricCategory
     ClosedMarkovCategory
     BalancedCategory
@@ -1291,6 +1293,32 @@ class TracedCategory[
         return f.trace(len(mem))
 
 
+class SpacialTracedCategory[
+        C0: ColouredMonoid, C1: SpacialTracedCategory](
+            SpacialCategory[C0, C1], TracedCategory[C0, C1]):
+    """
+    A spacial traced category is a :class:`SpacialCategory` and a
+    :class:`TracedCategory` whose left and right traces agree on scalars,
+    the spherical axiom, see :cite:t:`Selinger10`: its diagrams are planar
+    traced diagrams up to isomorphism rather than planar isotopy, a loop
+    going round the back of the sphere from one side to the other. Every
+    :class:`BalancedTracedCategory` is one.
+
+    Example
+    -------
+    >>> from discopy.feedback.symmetric import Ty, Box, Diagram
+    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> assert Diagram.spherical(f=f)
+    """
+    @axiom
+    def spherical[A: Obj[C0]](
+            cls, f: Hom[C1, A, A]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The left trace of an endomorphism is its right trace. """
+        return cls.Equation(
+            f.trace(mem=f.dom, left=True),  # ty: ignore[unknown-argument]
+            f.trace(mem=f.dom))  # ty: ignore[unknown-argument]
+
+
 class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
     """
     A monoid is residuated when it comes with methods ``over`` and ``under``
@@ -2446,34 +2474,49 @@ class MarkovCategory[
         return cls.copy(x, 0)
 
     @classmethod
-    def function(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
+    def cofunction(cls, xs: Sequence[int], doms: Sequence[C0]) -> C1:
         """
-        Copy, discard and permute the objects in ``doms`` so that output
-        ``i`` is a copy of ``doms[xs[i]]``: the copies of each object, as
-        many as the outputs that read it, then the permutation that puts
-        each copy in its place, see
+        The cofunction that copies, discards and permutes the objects in
+        ``doms`` so that output ``i`` is a copy of ``doms[xs[i]]``, i.e. the
+        function ``xs`` from outputs to inputs read backwards: the copies of
+        each object, as many as the outputs that read it, then the
+        permutation that puts each copy in its place, see
         :meth:`~discopy.python.finset.Function.factorise`.
 
         Parameters:
             xs : The object of ``doms`` that each output reads.
             doms : The objects to copy, discard and permute.
+
+        Example
+        -------
+        Over integer matrices, output ``i`` reads input ``xs[i]``:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].cofunction([1, 0, 0], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[0, 1, 1], [1, 0, 0]]
         """
         from discopy.python.finset import Function
         doms = list(doms)
         counts, perm = Function(
-            list(xs), Nat(len(doms)), Nat(len(xs))).factorise()
+            list(xs), Nat(len(xs)), Nat(len(doms))).factorise()
         copies = list(map(cls.copy, doms, counts)) or [cls.id(cls.ob())]
         return copies[0].tensor(*copies[1:]) >> cls.permutation(
             perm, [dom for dom, n in zip(doms, counts) for _ in range(n)])
 
     @classmethod
-    def from_function(cls, func: Sequence[int], dom: C0) -> C1:
+    def from_cofunction(cls, cofunc: Sequence[int], dom: C0) -> C1:
         """
-        The function on the atomic objects of ``dom`` by :meth:`function`;
-        a free category overrides it with a native box, see
-        :meth:`~discopy.markov.Diagram.from_function`.
+        The cofunction on the atomic objects of ``dom`` by
+        :meth:`cofunction`; a free category overrides it with a native box,
+        see :meth:`~discopy.markov.Diagram.from_cofunction`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_cofunction([1, 0, 0], Nat(2))\\
+        ...     == Matrix[int].cofunction([1, 0, 0], [Nat(1), Nat(1)])
         """
-        return cls.function(func, [dom[i:i + 1] for i in range(len(dom))])
+        return cls.cofunction(
+            cofunc, [dom[i:i + 1] for i in range(len(dom))])
 
     @axiom
     def copy_counitality[X: Obj[C0]](
@@ -2563,34 +2606,50 @@ class ComarkovCategory[
         return cls.merge(x, 0)
 
     @classmethod
-    def cofunction(cls, xs: Sequence[int], cods: Sequence[C0]) -> C1:
+    def function(cls, xs: Sequence[int], cods: Sequence[C0]) -> C1:
         """
-        Permute, merge and add noise to the objects in ``cods`` so that
-        input ``i`` goes to ``cods[xs[i]]``, the dual of
-        :meth:`MarkovCategory.function`: the permutation that puts the
+        The function that permutes, merges and adds noise to the objects in
+        ``cods`` so that input ``i`` goes to ``cods[xs[i]]``, the dual of
+        :meth:`MarkovCategory.cofunction`: the permutation that puts the
         inputs in place then the merges of each object, as many as the
         inputs that go to it.
 
         Parameters:
             xs : The object of ``cods`` that each input goes to.
             cods : The objects to merge into.
+
+        Example
+        -------
+        Over integer matrices, input ``i`` goes to output ``xs[i]``, the
+        dagger of the cofunction of the same list:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].function([1, 0, 0], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[0, 1], [1, 0], [1, 0]]
+        >>> assert f == Matrix[int].cofunction(
+        ...     [1, 0, 0], [Nat(1), Nat(1)]).dagger()
         """
         from discopy.python.finset import Function
         cods = list(cods)
         counts, perm = Function(
-            list(xs), Nat(len(cods)), Nat(len(xs))).factorise()
+            list(xs), Nat(len(xs)), Nat(len(cods))).factorise()
         merges = list(map(cls.merge, cods, counts)) or [cls.id(cls.ob())]
         return cls.permutation(perm.dagger(), [cods[i] for i in xs])\
             >> merges[0].tensor(*merges[1:])
 
     @classmethod
-    def from_cofunction(cls, cofunc: Sequence[int], cod: C0) -> C1:
+    def from_function(cls, func: Sequence[int], cod: C0) -> C1:
         """
-        The cofunction on the atomic objects of ``cod`` by
-        :meth:`cofunction`; a free category overrides it with a native box,
-        see :meth:`~discopy.comarkov.Diagram.from_cofunction`.
+        The function on the atomic objects of ``cod`` by :meth:`function`;
+        a free category overrides it with a native box, see
+        :meth:`~discopy.comarkov.Diagram.from_function`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_function([1, 0, 0], Nat(2))\\
+        ...     == Matrix[int].function([1, 0, 0], [Nat(1), Nat(1)])
         """
-        return cls.cofunction(cofunc, [cod[i:i + 1] for i in range(len(cod))])
+        return cls.function(func, [cod[i:i + 1] for i in range(len(cod))])
 
     @axiom
     def merge_associativity[X: Obj[C0]](
@@ -2639,6 +2698,146 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
+class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
+        MarkovCategory[C0, C1], ComarkovCategory[C0, C1]):
+    """
+    A biproduct category is a :class:`MarkovCategory` and a
+    :class:`ComarkovCategory` where copy, discard, merge and noise are
+    natural, i.e. where the tensor is both a product and a coproduct, see
+    :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
+    copying then merging, and composition is bilinear. The bialgebra laws
+    between copy and merge are the naturality of one in the other.
+
+    With no boxes, the free biproduct category on one object is that of
+    matrices over the natural numbers with the direct sum, see
+    :meth:`matrix`.
+
+    Example
+    -------
+    Integer matrices with the direct sum form a biproduct category, where
+    merging then copying is the matrix of ones:
+
+    >>> from discopy.matrix import Matrix
+    >>> M = Matrix[int]
+    >>> assert issubclass(M, BiproductCategory)
+    >>> x = Nat(1)
+    >>> assert M.merge(x) >> M.copy(x) == M([[1, 1], [1, 1]], 2, 2)
+    """
+    @classmethod
+    def matrix(cls, array: Sequence[Sequence[int]], doms: Sequence[C0],
+               cods: Sequence[C0]) -> C1:
+        """
+        The plumbing with ``array[i][j]`` paths from ``doms[i]`` to
+        ``cods[j]``, i.e. the span of finite sets with one point for each
+        path: :meth:`cofunction` copies each input once for each path that
+        leaves it, then :meth:`function` merges the paths into each output.
+
+        Parameters:
+            array : The number of paths from each input to each output.
+            doms : The objects of the inputs.
+            cods : The objects of the outputs.
+
+        Example
+        -------
+        Over integer matrices, it is the matrix of blocks ``array[i][j]``
+        times the identity:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[1, 2]]
+        >>> Matrix[int].matrix([[-1]], [Nat(1)], [Nat(1)])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a natural number of paths, got [[-1]] instead.
+        """
+        rows = [[index(n) for n in row] for row in array]
+        if len(rows) != len(doms)\
+                or any(len(row) != len(cods) for row in rows):
+            raise ValueError(messages.MATRIX_SHAPE.format(
+                len(doms), len(cods), rows))
+        if any(n < 0 for row in rows for n in row):
+            raise ValueError(messages.NEGATIVE_PATHS.format(rows))
+        paths = [(i, j) for i, row in enumerate(rows)
+                 for j, n in enumerate(row) for _ in range(n)]
+        return cls.cofunction([i for i, _ in paths], doms)\
+            >> cls.function([j for _, j in paths], cods)
+
+    @classmethod
+    def from_matrix(cls, array: Sequence[Sequence[int]], dom: C0, cod: C0
+                    ) -> C1:
+        """
+        The plumbing between the atomic objects of ``dom`` and ``cod`` by
+        :meth:`matrix`; a free category overrides it with a native box, see
+        :meth:`~discopy.biproduct.Diagram.from_matrix`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_matrix([[1, 2]], Nat(1), Nat(2))\\
+        ...     == Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
+        """
+        return cls.matrix(array, [dom[i:i + 1] for i in range(len(dom))],
+                          [cod[j:j + 1] for j in range(len(cod))])
+
+    @axiom
+    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
+        """ Copying the output is applying the box to two copies. """
+        return cls.Equation(
+            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
+
+    @axiom
+    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
+        """ Discarding the output is discarding the input. """
+        return cls.Equation(
+            f >> cls.discard(f.cod), cls.discard(f.dom))
+
+    @axiom
+    def merge_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
+        """ Merging the inputs is applying the box to each and merging. """
+        return cls.Equation(
+            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
+
+    @axiom
+    def noise_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
+        """ Applying a box to noise is noise. """
+        return cls.Equation(
+            cls.noise(f.dom) >> f, cls.noise(f.cod))
+
+    @axiom
+    def bialgebra[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[
+                C1, Tensor[X, X], Tensor[X, X]]]:
+        """ Merging then copying is copying each, swapping and merging. """
+        copy, merge, identity = cls.copy(x), cls.merge(x), cls.id(x)
+        return cls.Equation(
+            merge >> copy, copy @ copy >> identity @ cls.swap(x, x) @ identity
+            >> merge @ merge)
+
+    @axiom
+    def copy_noise[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Tensor[X, X]]]:
+        """ Copying noise is two noises. """
+        return cls.Equation(
+            cls.noise(x) >> cls.copy(x), cls.noise(x) @ cls.noise(x))
+
+    @axiom
+    def discard_merge[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Tensor[X, X], Unit[C0]]]:
+        """ Discarding a merge is discarding both of its inputs. """
+        return cls.Equation(
+            cls.merge(x) >> cls.discard(x), cls.discard(x) @ cls.discard(x))
+
+    @axiom
+    def discard_noise[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ Discarding noise is the identity of the unit. """
+        return cls.Equation(
+            cls.noise(x) >> cls.discard(x), cls.id(x[:0]))
+
+
 class ClosedSymmetricCategory[
         C0: ResiduatedMonoid, C1: ClosedSymmetricCategory](
             ClosedMonoidalCategory[C0, C1], SymmetricCategory[C0, C1]):
@@ -2670,11 +2869,13 @@ class ClosedMarkovCategory[
 
 class BalancedTracedCategory[
         C0: ColouredMonoid, C1: BalancedTracedCategory](
-            BalancedCategory[C0, C1], TracedCategory[C0, C1]):
+            BalancedCategory[C0, C1], SpacialTracedCategory[C0, C1]):
     """
     A balanced traced category is a :class:`BalancedCategory` and a
     :class:`TracedCategory` whose yanking gives the twist, see
-    :cite:t:`JoyalEtAl96`.
+    :cite:t:`JoyalEtAl96`. It is a :class:`SpacialTracedCategory`: a left
+    trace is a right trace braided round the other wires, see
+    :cite:t:`Selinger10`.
     """
     @axiom
     def yanking[X: Atom[C0]](
@@ -3007,9 +3208,9 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         apexes = list(apexes)
         n = Nat(len(apexes))
         ins, gather = Function(
-            list(left), n, Nat(len(left))).factorise()
+            list(left), Nat(len(left)), n).factorise()
         outs, scatter = Function(
-            list(right), n, Nat(len(right))).factorise()
+            list(right), Nat(len(right)), n).factorise()
         spiders = list(map(cls.spiders, ins, outs, apexes))\
             or [cls.id(cls.ob())]
         return cls.permutation(gather.dagger(), [apexes[k] for k in left])\

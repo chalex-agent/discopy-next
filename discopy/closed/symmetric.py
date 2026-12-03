@@ -20,7 +20,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Swap
     Permutation
@@ -116,7 +115,6 @@ class Diagram(
     Permutation: ClassVar[type["symmetric.Permutation"]]
     Curry: ClassVar[type["closed.monoidal.Curry"]]
     Eval: ClassVar[type["Eval"]]
-    Coeval: ClassVar[type["Coeval"]]
     Sum: ClassVar[type["closed.monoidal.Sum"]]
     ob = Ty
 
@@ -137,7 +135,6 @@ class Diagram(
 class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
     """ The evaluation of an exponential type, on either side. """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs + ("*", )
-    drawing_name = "__call__"
 
     def __str__(self):
         """
@@ -150,13 +147,6 @@ class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
         Eval(y >> x, left=False)
         """
         return self.name if self.left else self.name[:-1] + ", left=False)"
-
-
-@Diagram.extend
-class Coeval(Structural, closed.monoidal.Coeval, Diagram.Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
-    serialised_attrs = closed.monoidal.Coeval.serialised_attrs + ("*", )
-    __str__ = Eval.__str__
 
 
 CMap = cmap.CMap[Diagram]

@@ -644,10 +644,11 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         inside = tuple(kwargs.pop('inside', inside))
         if kwargs:
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
-        for obj in inside:
-            assert_isinstance(obj, (str, self.Atom) + (
-                (cat.Ob, ) if issubclass(self.Atom, Wire) else ()))
-        inside = tuple(map(self.cast_wire, inside))
+        if _scan:
+            for obj in inside:
+                assert_isinstance(obj, (str, self.Atom) + (
+                    (cat.Ob, ) if issubclass(self.Atom, Wire) else ()))
+            inside = tuple(map(self.cast_wire, inside))
         if dom is None and inside:
             dom = inside[0].dom
         if cod is None and inside:
@@ -1313,13 +1314,19 @@ class Layer(cat.Box, ColouredMonoid):
     @classmethod
     def normalise(cls, inside):
         """
-        The canonical word of boxes and non-empty plumbing: either we
-        append or we tensor with the last element. Plumbing that tensors
-        into an identity, e.g. a spider with one leg on each side, leaves
-        its type behind, and any other diagram leaves the two apart. A
+        The canonical word of boxes and non-empty plumbing: either we append or
+        we tensor with the last element. Identity plumbing is read as its type,
+        so a layer whose only component is an identity permutation raises the
+        same :class:`ValueError` as a layer without a box; a box being
+        unpickled has no data yet, hence is not an identity. Plumbing that
+        tensors into an identity, e.g. a spider with one leg on each side,
+        leaves its type behind, and any other diagram leaves the two apart. A
         type of another level than the boxes raises, see :meth:`Ty.cast`.
         """
-        result, inside = [], tuple(inside)
+        result, inside = [], tuple(
+            value.dom if cls.is_plumbing_box(value)
+            and getattr(value, 'is_identity', False) else value
+            for value in inside)
         ob = next((x.ob for x in inside if isinstance(x, Box)), None)
         for x in inside:
             if ob is not None and isinstance(x, Ty):
@@ -1423,6 +1430,20 @@ class Layer(cat.Box, ColouredMonoid):
             and isinstance(self.boxes_or_types[0], Box)
 
     @property
+    def is_plumbing(self) -> bool:
+        """
+        Whether the layer plumbs its wires non-trivially, i.e. one of its
+        plumbing components is a box rather than a type, see
+        :meth:`is_plumbing_box`.
+
+        >>> from discopy.symmetric import Ty, Box, Layer, Permutation
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Layer(Permutation(x @ y, [1, 0])).is_plumbing
+        >>> assert not Layer(x, Box('f', x, y), y).is_plumbing
+        """
+        return any(map(self.is_plumbing_box, self))
+
+    @property
     def generator(self):
         return self.boxes_or_types[0] if self.is_generator else None
 
@@ -1451,7 +1472,48 @@ class Layer(cat.Box, ColouredMonoid):
                 offset += len(box_or_typ.cod)
         return result
 
-    def merge(self, other: "Layer") -> "Layer":
+    def fuse(self, other: "Layer") -> "Diagram | None":
+        """
+        The composite of two layers of plumbing alone as a diagram of at most
+        one layer, ``None`` when either has a generator.
+
+        The :attr:`~Diagram.Plumbing` of their diagrams, when it is
+        not ``None``, reads each layer with ``from_layer``, which gives
+        ``None`` on a layer with a generator, composes them with
+        ``compose``, and the composite stays one generator when it unfolds
+        into one layer with ``to_generators``. Otherwise each layer is one
+        piece of plumbing, which fuses with its own ``fuse``, e.g.
+        :meth:`~discopy.symmetric.Permutation.fuse`.
+
+        Parameters:
+            other : The layer below.
+
+        Example
+        -------
+        >>> from discopy.braided import Ty, Layer, Braid, BraidWord
+        >>> x, y, z = map(Ty, "xyz")
+        >>> layer0, layer1 = Layer(Braid(x, y), z), Layer(y, Braid(x, z))
+        >>> assert layer0.fuse(layer1) == BraidWord(x @ y @ z, [1, 2])
+        >>> assert not layer0.fuse(Layer(Braid(x, y)[::-1], z)).inside
+        """
+        assert_iscomposable(self, other)
+        ar = (self.boxes + other.boxes)[0].ar
+        factory = ar.Plumbing
+        if factory is None:
+            if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
+                    and self.is_plumbing and other.is_plumbing:
+                return self.boxes_or_types[0].fuse(other.boxes_or_types[0])
+            return None
+        first, second = factory.from_layer(self), factory.from_layer(other)
+        if first is None or second is None:
+            return None
+        value = first.compose(second)
+        if value.is_identity:
+            return ar.id(value.dom)
+        unfolded = value.to_generators()
+        return unfolded if len(unfolded.inside) == 1 else value
+
+    def merge(self, other: "Layer", fuse: bool = True) -> "Layer":
         """
         Merge two layers into one or raise :class:`AxiomError`,
         used by :meth:`Diagram.foliation`: two layers merge when their
@@ -1460,6 +1522,7 @@ class Layer(cat.Box, ColouredMonoid):
 
         Parameters:
             other : The other layer with which to merge.
+            fuse : Whether to fuse plumbing, see :meth:`fuse`.
 
         Example
         -------
@@ -1468,8 +1531,23 @@ class Layer(cat.Box, ColouredMonoid):
         >>> layer0 = Layer(e,  f,  e @ c @ e)
         >>> layer1 = Layer(e @ b @ e,  g,  e)
         >>> assert layer0.merge(layer1) == Layer(e, f, e, g, e)
+
+        Two layers of plumbing alone merge by fusing it, see :meth:`fuse`,
+        e.g. two permutations into one, and raise when they fuse to the
+        identity, which is no layer.
+
+        >>> from discopy.symmetric import Layer, Permutation, Ty
+        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> layer0 = Layer(Permutation(x @ y @ z, [1, 0, 2]))
+        >>> layer1 = Layer(Permutation(y @ x @ z, [0, 2, 1]))
+        >>> assert layer0.merge(layer1) == Layer(
+        ...     Permutation(x @ y @ z, [1, 2, 0]))
         """
-        assert_iscomposable(self, other)
+        fused = self.fuse(other) if fuse else None
+        if fused is not None:
+            if len(fused.inside) != 1:
+                raise AxiomError(messages.NOT_MERGEABLE.format(self, other))
+            return type(self)(*fused.inside[0])
         staircases = self.boxes[0].ar(
             (self, other), self.dom, other.cod).to_staircases()
         try:
@@ -1553,6 +1631,12 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         for key in ("dom", "cod"):
             if key in state:
                 self.ob.cast(state[key])  # raises on another level
+        factory = type(self).Layer
+        for layer in state.get('inside', ()):
+            if type(layer) is not factory and issubclass(factory, type(layer)):
+                # pickled before its level had a layer, which it may still be
+                # unpickling, i.e. a box is in its own layer: only its class
+                layer.__class__ = factory
         super().__setstate__(state)
 
     def __init__(
@@ -1659,6 +1743,19 @@ instead.
     @property
     def size(self):
         return sum(box.size for box in self.inside)
+
+    @property
+    def is_plumbing(self) -> bool:
+        """
+        Whether one of the layers plumbs its wires non-trivially, see
+        :meth:`Layer.is_plumbing`.
+
+        >>> from discopy.symmetric import Ty, Box, Swap
+        >>> x = Ty('x')
+        >>> assert (Box('f', x, x) @ x >> Swap(x, x)).is_plumbing
+        >>> assert not (Box('f', x, x) @ x).is_plumbing
+        """
+        return any(layer.is_plumbing for layer in self.inside)
 
     @property
     def is_generator(self):
@@ -2156,9 +2253,17 @@ let(e(x2), lambda: h(x1), offset=1)))
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
-        to bottom and merges layers eagerly.
+        to bottom and merges layers eagerly, which fuses adjacent plumbing,
+        see :meth:`Layer.fuse`. A diagram with plumbing, e.g. a
+        :class:`~discopy.symmetric.Permutation`, merges its layers alone, as a
+        hypergraph forgets that plumbing is native.
+
+        >>> from discopy.braided import Ty, Braid, Id
+        >>> x, y = map(Ty, "xy")
+        >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        if not isinstance(self, abc.SymmetricCategory):
+        if self.is_plumbing or self.Plumbing is not None\
+                or not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
         graph = self.to_hypergraph()
         if graph.is_monogamous and graph.is_causal\
@@ -2168,15 +2273,35 @@ let(e(x2), lambda: h(x1), offset=1)))
             return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
-    def merge_layers(self):
+    Plumbing: ClassVar[type | None] = None
+
+    def merge_layers(self, fuse: bool = True):
+        """
+        Merge adjacent layers eagerly, see :meth:`Layer.merge`, dropping two
+        layers of plumbing alone that fuse to the identity, which is the
+        empty diagram rather than a layer.
+
+        >>> from discopy.symmetric import Ty, Permutation
+        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> perm = Permutation(x @ y @ z, [1, 2, 0])
+        >>> assert (perm >> perm[::-1] >> perm).merge_layers() == perm
+
+        Parameters:
+            fuse : Whether to fuse plumbing, see :meth:`Layer.fuse`, which
+                ``to_generators`` turns off to stay in generators.
+        """
         diagram, i = self, 0
         while i < len(diagram.inside) - 1:
+            first, second = diagram.inside[i:i + 2]
             try:
-                merged = diagram.inside[i].merge(diagram.inside[i + 1])
+                merged = (first.merge(second, fuse), )
             except AxiomError:
-                i += 1
-                continue
-            inside = diagram.inside[:i] + (merged, ) + diagram.inside[i + 2:]
+                fused = first.fuse(second) if fuse else None
+                if fused is None or fused.inside:
+                    i += 1
+                    continue
+                merged = ()
+            inside = diagram.inside[:i] + merged + diagram.inside[i + 2:]
             diagram = diagram.ar(inside, diagram.dom, diagram.cod)
             i = max(i - 1, 0)
         return diagram
@@ -2717,7 +2842,13 @@ let(e(x2), lambda: h(x1), offset=1)))
             warn("Outdated dumps", DeprecationWarning)
             boxes, offsets = map(from_tree, tree['boxes']), tree['offsets']
             return cls.decode(from_tree(tree['dom']), zip(boxes, offsets))
-        return super().from_tree(tree)
+        result, factory = super().from_tree(tree), cls.Layer
+        if all(type(layer) is factory for layer in result.inside):
+            return result
+        return cls(tuple(  # layers dumped before their level had one
+            factory(*layer, normalise=False) if issubclass(
+                factory, type(layer)) else layer for layer in result.inside),
+            result.dom, result.cod, _scan=False)
 
 
 @Diagram.extend
@@ -3774,9 +3905,22 @@ class Variable(TermBase, cat.Variable):
     Traceback (most recent call last):
         ...
     ValueError: Expected exactly one output, got x @ x: a term has one.
+
+    Its type is of the level of its terms or of one below, so that one of a
+    level neither above nor below raises, and so does a kappa binding it:
+
+    >>> from discopy import balanced, feedback
+    >>> balanced.Variable('a', feedback.Ty('x'))
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected a type of balanced.Ty, got one of feedback.Ty instead.
     """
 
     def __init__(self, name: str, cod: Ty):
+        ob = self.functor.cod.ob
+        if isinstance(cod, Ty) and not isinstance(cod, ob):
+            raise TypeError(messages.MIXED_LEVELS.format(
+                factory_name(ob.level), factory_name(cod.level)))
         if len(cod) != 1:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(cod))
         super().__init__(name, cod)

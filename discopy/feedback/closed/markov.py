@@ -28,11 +28,10 @@ Summary
     Box
     Timed
     Eval
-    Coeval
     Curry
     Pack
     Unpack
-    Function
+    Cofunction
     Swap
     Permutation
     Copy
@@ -194,38 +193,6 @@ class Diagram(closed.markov.Diagram, markov.Diagram, symmetric.Diagram):
     Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
     ob = Ty
 
-    def to_compact(self) -> Diagram:
-        """
-        Open the curry bubbles into coevaluation and feedback, which stays
-        a :class:`Diagram` as a closed feedback category is traced: each curry
-        becomes its argument followed by :class:`Coeval`, traced over the
-        curried wires.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.curry().to_compact() == (
-        ...     f >> Coeval(z << y, left=True)).trace()
-        """
-        def image(box):
-            if box.time_step:
-                return image(box.reset()).delay(box.time_step)
-            if isinstance(box, Curry) and not box.n:
-                return box.arg.to_compact()
-            if isinstance(box, Curry):
-                return (box.arg.to_compact() >> Coeval(
-                    box.cod, left=box.left)).trace(
-                        len(box.cod.exponent), left=not box.left)
-            return box
-        result = self.id(self.dom)
-        for layer in self.inside:
-            for box, offset in layer.boxes_and_offsets:
-                cod = result.cod
-                result >>= cod[:offset] @ image(box)\
-                    @ cod[offset + len(box.dom):]
-        return result
-
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
@@ -303,28 +270,9 @@ class Eval(Timed, closed.markov.Eval):
 
 
 @Diagram.extend
-class Coeval(Timed, closed.markov.Coeval):
-    """ The coevaluation of an exponential type, with a time step. """
-    serialised_attrs = closed.markov.Coeval.serialised_attrs + ("time_step", )
-
-
-@Diagram.extend
 class Curry(Timed, closed.markov.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.markov.Curry.serialised_attrs + ("time_step", )
-
-    def to_drawing(self):
-        """
-        A delayed curry is drawn as the delay of its argument followed by the
-        delay of the coevaluation, traced over the delayed wires it curries.
-        """
-        if not self.time_step:
-            return super().to_drawing()
-        if not self.n:
-            return self.arg.delay(self.time_step).to_drawing()
-        coeval = self.Coeval(self.reset().cod, left=self.left)
-        return (self.arg >> coeval).delay(self.time_step).to_drawing()\
-            .trace(self.n, left=not self.left)
 
 
 @Diagram.extend
@@ -362,7 +310,7 @@ class Unpack(Timed, closed.markov.Unpack):
     __getnewargs__, __str__ = Pack.__getnewargs__, Pack.__str__
 
 
-Diagram.Function.register(Diagram.Permutation)
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
 @Diagram.extend

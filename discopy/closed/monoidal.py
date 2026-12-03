@@ -19,7 +19,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Sum
     Functor
@@ -59,24 +58,6 @@ Axioms
 ...         doctest='docs/_static/biclosed/uncurry.svg')
 
 .. image:: /_static/biclosed/uncurry.svg
-    :align: center
-
-Compact currying
-----------------
-
-:meth:`Diagram.to_compact` bends curry bubbles into coevaluation and feedback,
-which lands in :class:`CMap` as a biclosed category has no trace.
-
->>> g.curry(left=True).uncurry(left=True).to_compact().draw(show=False,
-...     doctest="docs/_static/cmap/biclosed-curry-left.dot")
-
-.. graphviz:: /_static/cmap/biclosed-curry-left.dot
-    :align: center
-
->>> g.curry(left=False).uncurry(left=False).to_compact().draw(show=False,
-...     doctest="docs/_static/cmap/biclosed-curry-right.dot")
-
-.. graphviz:: /_static/cmap/biclosed-curry-right.dot
     :align: center
 
 """
@@ -406,7 +387,6 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     Box: ClassVar[type["monoidal.Box"]]
     Curry: ClassVar[type["Curry"]]
     Eval: ClassVar[type["Eval"]]
-    Coeval: ClassVar[type["Coeval"]]
     Sum: ClassVar[type["monoidal.Sum"]]
     Functor: ClassVar[type["Functor"]]
 
@@ -446,21 +426,6 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
             return cls.id(base)
         return cls.Eval(
             base << exponent if left else exponent >> base)
-
-    def to_compact(self) -> CMap:
-        """
-        Bend curry bubbles into coevaluation and feedback, which lands in
-        :class:`CMap` as a biclosed category has no trace, see
-        :meth:`~discopy.cmap.CMap.to_compact`.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.curry().to_compact() == (
-        ...     f.to_map() >> CMap.ev(z, y).dagger()).trace()
-        """
-        return self.to_map().to_compact()
 
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
@@ -543,8 +508,18 @@ class Eval(Diagram.Box):
                 args[0] << args[1] if args[2] else args[1] >> args[0],
                 left=args[2]))
 
-    def dagger(self) -> Coeval:
-        return self.Coeval(self.x, self.left)
+    def dagger(self):
+        """
+        An evaluation has no dagger, which would be a coevaluation: a closed
+        category has none unless its exponentials are dual objects.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> Eval(x << y).dagger()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: An evaluation has no dagger.
+        """
+        raise AxiomError(messages.EVAL_HAS_NO_DAGGER)
 
     @property
     def rule(self) -> Rule:
@@ -577,49 +552,6 @@ class Eval(Diagram.Box):
 
 
 @Diagram.factory
-class Coeval(Diagram.Box):
-    """
-    The coevaluation of an exponential type, i.e. the dagger of :class:`Eval`.
-
-    Parameters:
-        x : The exponential type to coevaluate.
-        left : Whether to coevaluate on the left or right, as :class:`Eval`.
-
-    Note
-    ----
-    This is not the unit of the adjunction, which sends ``z`` to
-    ``(z @ x) << x``, but the transpose of :class:`Eval`, which needs the
-    exponent to be dualisable: a biclosed category has no such morphism
-    unless its exponential is read at a reflexive object, see `Zeilberger
-    (2016) <https://arxiv.org/abs/1512.06751>`_. It is used by
-    :meth:`Curry.to_drawing` and :meth:`Diagram.to_compact`.
-    """
-    serialised_attrs = ("x", "left")
-    drawing_name = "lambda"
-
-    strategy = classmethod(Eval.strategy.__func__)
-
-    def __init__(self, x: Exp, left=None):
-        assert x.is_exp
-        self.x = x
-        exp = x.inside[0]
-        self.left = not isinstance(exp, Under) if left is None else left
-        if isinstance(exp, Under if self.left else Over):
-            raise AxiomError(messages.WRONG_SIDE.format(
-                not self.left, x, self.left))
-        cod, dom = (x @ x.exponent, x.base) if self.left\
-            else (x.exponent @ x, x.base)
-        super().__init__("Coeval" + str(x), dom, cod)
-
-    def __setstate__(self, state):
-        super().__setstate__(state)
-        self.name = "Coeval" + str(self.x)
-
-    def dagger(self) -> Eval:
-        return self.Eval(self.x, self.left)
-
-
-@Diagram.factory
 class Curry(Diagram.Box):
     """
     The currying of a biclosed diagram.
@@ -648,21 +580,10 @@ class Curry(Diagram.Box):
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
         Diagram.Box.__init__(self, name, dom, cod, args=(arg, ),
-                             drawing_name="$\\Lambda$")
+                             drawing_name="<<" if left else ">>")
 
     def __str__(self):
         return self.name
-
-    def to_drawing(self):
-        """
-        A curry is drawn as its argument followed by a coevaluation, traced
-        over the ``n`` wires it curries; a curry of no wire is drawn as its
-        argument, as :meth:`Diagram.curry` of no wire is the diagram itself.
-        """
-        if not self.n:
-            return self.arg.to_drawing()
-        f, e = self.arg, self.Coeval(self.cod, left=self.left)
-        return (f >> e).to_drawing().trace(self.n, left=not self.left)
 
     def dagger(self):
         """
@@ -738,8 +659,6 @@ class Functor(monoidal.Functor):
         if isinstance(other, Curry) and hasattr(self.cod, "curry"):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
-        if isinstance(other, Coeval) and hasattr(self.cod, "ev"):
-            return self(other.dagger()).dagger()
         if self.cod is Drawing:
             if isinstance(other, Ty) and other.inside == (other, ):
                 # Avoid infinite recursion when drawing.

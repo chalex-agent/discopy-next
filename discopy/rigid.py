@@ -1344,7 +1344,6 @@ __getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})
 
 Bubble = Box.from_args
 
-Diagram.Eval, Diagram.Coeval, Diagram.Curry = (
-    closed.monoidal.Eval, closed.monoidal.Coeval, closed.monoidal.Curry)
+Diagram.Eval, Diagram.Curry = closed.monoidal.Eval, closed.monoidal.Curry
 
 export(__name__)

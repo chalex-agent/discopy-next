@@ -39,5 +39,8 @@ types in a ribbon or compact diagram, no longer loads. Reading or assigning an
 old `*_factory` still works, with a `DeprecationWarning`. The rewrites of a
 level are `Diagram.Rewrite`, their steps `Rewrite.Box` and their layers
 `Rewrite.Layer`, in place of `rewrite_factory`, `box_factory` and
-`generator_factory`
+`generator_factory`. The braid words, matchings, Brauer diagrams and tangles of
+a level's plumbing, and the matrices of `biproduct`, are factories too:
+`Diagram.Plumbing` and `Diagram.Layer` replace `plumbing_factory` and
+`layer_factory`
 ([next#763](https://github.com/rel-int/discopy-next/pull/763)).

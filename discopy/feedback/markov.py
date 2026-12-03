@@ -17,7 +17,7 @@ Summary
     Layer
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -101,10 +101,10 @@ class Box(markov.Box, symmetric.Box, Diagram):
     serialised_attrs = markov.Box.serialised_attrs + ("time_step", )
 
 
-Layer.plumbing = (monoidal.Ty, Diagram.Function)
+Layer.plumbing = (monoidal.Ty, Diagram.Cofunction)
 
 
-Diagram.Function.register(Diagram.Permutation)
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
 CMap = cmap.CMap[Diagram]

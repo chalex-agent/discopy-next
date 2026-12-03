@@ -21,10 +21,7 @@ There is no plain ``closed.balanced`` level: its braids and twists come from
 :mod:`~discopy.feedback.balanced`.
 
 >>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x @ y, x @ y)
 >>> assert Braid(x, x).trace().dom == x and Twist(x << y).dom == x << y
->>> assert f.curry(2).to_compact() == (f >> Coeval(
-...     (x @ y) << (x @ y), left=True)).trace(2)
 
 Summary
 -------
@@ -38,8 +35,8 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
+    BraidWord
     Braid
     Twist
     Feedback
@@ -76,6 +73,8 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
+    spherical = BalancedTracedCategory.spherical.failing(
+        messages.FREE_SPHERICAL)
 
 
 CMap = cmap.CMap[Diagram]

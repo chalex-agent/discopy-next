@@ -111,7 +111,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 
-from discopy import messages, symmetric, testable
+from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
     ComarkovCategory, DelayCategory, FeedbackCategory, MarkovCategory,
     NamedGeneric, SymmetricCategory)
@@ -352,7 +352,7 @@ class Ty[base](NamedGeneric):
             types.map(lambda x: cls(x).delay()))
 
     __matmul__ = symmetric.Ty.__matmul__
-    __pow__ = symmetric.Ty.__pow__
+    __pow__ = monoidal.List.__pow__
 
 
 NO_TREE = messages.NO_TREE_STREAM
@@ -548,7 +548,7 @@ class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
         The underlying category, so that the property matrix checks streams
         over it: a law is read up to :data:`STEPS` steps, see
         :meth:`Equation`, a boundary too, see :meth:`ob_equation`,
-        and the three laws whose sides feed back the same memory in another
+        and the five laws whose sides feed back the same memory in another
         order up to a permutation of it, see :func:`up_to_memory`
         (`#533 <https://github.com/rel-int/discopy-next/issues/533>`_).
         """
@@ -605,7 +605,7 @@ class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
         >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
         >>> f = S.sequence("f", x, x, m.delay())
         >>> print(f.head.now)
-        f0 >> Function(x0 @ m0, [0])
+        f0 >> Cofunction(x0 @ m0, [0])
         >>> assert (f.head.dom, f.head.cod) == (x.head, x.head)
         >>> x, m = [Ty.sequence(symmetric.Ty(n)) for n in "xm"]
         >>> Stream.sequence("g", x, x, m.delay()).head
@@ -636,14 +636,13 @@ memory m0 has no head: no step before it writes that memory.
 
     sliding = FeedbackCategory.sliding.failing(messages.STREAM_SLIDING)
     bifunctoriality = FeedbackCategory.bifunctoriality.modulo(up_to_memory)
+    scalar_sliding = SymmetricCategory.scalar_sliding.modulo(up_to_memory)
+    braid_naturality = SymmetricCategory.braid_naturality.modulo(
+        up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)
     wait_naturality = DelayCategory.wait_naturality.failing(
         messages.STREAM_WAIT)
-    braid_naturality = SymmetricCategory.braid_naturality.failing(
-        messages.STREAM_SYMMETRY)
-    scalar_sliding = SymmetricCategory.scalar_sliding.failing(
-        messages.STREAM_SYMMETRY)
 
     @classmethod
     def wait(cls, dom: Ty) -> Stream:
@@ -941,7 +940,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """
         now = cls.category.copy(dom.now, n)
-        cod = dom ** n if n else type(dom)()
+        cod = dom ** n
         _later = None if dom.is_constant else lambda: cls.copy(dom.later, n)
         return cls(now, dom, cod,
                    _later=_later)

@@ -19,11 +19,10 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Copy
     Discard
-    Function
+    Cofunction
     Permutation
     Swap
     Sum
@@ -399,7 +398,6 @@ class Diagram(closed.markov.Diagram):
     Swap: ClassVar[type["closed.markov.Swap"]]
     Curry: ClassVar[type["closed.markov.Curry"]]
     Eval: ClassVar[type["closed.markov.Eval"]]
-    Coeval: ClassVar[type["closed.markov.Coeval"]]
     Discard: ClassVar[type["closed.markov.Discard"]]
     Sum: ClassVar[type["closed.markov.Sum"]]
     ob = Ty
@@ -472,7 +470,7 @@ class Diagram(closed.markov.Diagram):
         return functor(diagram)
 
 
-Diagram.Function.register(Diagram.Permutation)
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
 class Lexicon(Diagram.Functor):

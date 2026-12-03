@@ -8,7 +8,7 @@ from pytest import importorskip, raises
 
 from discopy import neural, python, testable
 from discopy.neural.network import (
-    Box, Cofunction, Copy, Dim, Dims, Discard, Equation, Function, Functor,
+    Box, Function, Copy, Dim, Dims, Discard, Equation, Cofunction, Functor,
     Id, Lens, Merge, Network, Noise, Permutation, Swap, Trace, Unroll, Zeros,
     autodiff, tape, zeros)
 from discopy.utils import AxiomError, dumps, loads, tuplify
@@ -89,13 +89,13 @@ def test_structure():
     assert Network.from_permutation([2, 0, 1], x @ y @ x)\
         == Permutation(x @ y @ x, [2, 0, 1])
     assert Network.copy(x) == Copy(x) and Network.copy(x, 0) == Discard(x)
-    assert Network.copy(x @ y) == Function(x @ y, [0, 1, 0, 1])
+    assert Network.copy(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
     assert Equation(
         Network.copy(x @ y), Copy(x) @ Copy(y) >> x @ Swap(x, y) @ y)
     assert Network.merge(x) == Merge(x) == Copy(x).dagger()
     assert Merge(x).dagger() == Copy(x) and Discard(x).dagger() == Noise(x)
     assert Network.noise(x) == Noise(x) == Merge(x, 0) == Discard(x).dagger()
-    assert Network.merge(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
+    assert Network.merge(x @ y) == Function(x @ y, [0, 1, 0, 1])
     assert Equation(
         Network.merge(x @ y), x @ Swap(y, x) @ y >> Merge(x) @ Merge(y))
     assert isinstance(Network.discard(x).boxes[0], Discard)

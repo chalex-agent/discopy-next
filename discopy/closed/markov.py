@@ -38,11 +38,10 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Pack
     Unpack
-    Function
+    Cofunction
     Swap
     Permutation
     Copy
@@ -307,12 +306,11 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
     Box: ClassVar[type["Box"]]
     Functor: ClassVar[type["Functor"]]
     Copy: ClassVar[type["markov.Copy"]]
-    Function: ClassVar[type["Function"]]
+    Cofunction: ClassVar[type["Cofunction"]]
     Swap: ClassVar[type["markov.Swap"]]
     Permutation: ClassVar[type["markov.Permutation"]]
     Curry: ClassVar[type["Curry"]]
     Eval: ClassVar[type["closed.symmetric.Eval"]]
-    Coeval: ClassVar[type["closed.symmetric.Coeval"]]
     Discard: ClassVar[type["markov.Discard"]]
     Sum: ClassVar[type["Sum"]]
     ob = Ty
@@ -466,13 +464,18 @@ class Unpack(Structural, Box):
 
 
 @Diagram.extend
-class Function(markov.Function, Box):
-    "A markov function in a closed diagram, which copies or discards."
+class Cofunction(markov.Cofunction, Box):
+    """
+    A Markov cofunction in a closed diagram, which copies or discards.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
     is_linear = False
 
 
-Function.register(Diagram.Permutation)
+Cofunction.register(Diagram.Permutation)
 
 
 @Diagram.extend

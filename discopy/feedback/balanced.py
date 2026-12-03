@@ -16,6 +16,8 @@ Summary
     Nat
     Diagram
     Box
+    Layer
+    BraidWord
     Braid
     Twist
     DualRailBraid
@@ -46,14 +48,27 @@ its wires do.
 
 from __future__ import annotations
 
-from discopy import balanced, cmap, feedback, hypergraph, messages
+from discopy import (
+    balanced, braided, cmap, feedback, hypergraph, messages, monoidal)
 from discopy.abc import BalancedTracedCategory
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Layer)
+    Wire)
 from discopy.utils import export
+
+
+class Layer(feedback.Layer, braided.Layer):
+    """
+    A balanced feedback layer is a feedback layer whose plumbing is a
+    :class:`BraidWord` when it braids its wires.
+
+    >>> x, y, z = map(Ty, "xyz")
+    >>> assert Layer(BraidWord(x @ y, [1]), z)\\
+    ...     == Layer(BraidWord(x @ y @ z, [1]))
+    >>> assert Layer.is_plumbing_box(BraidWord(x @ y, [1]))
+    """
 
 
 @factory
@@ -68,6 +83,11 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
     """
     Layer = Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
+    spherical = BalancedTracedCategory.spherical.failing(
+        messages.FREE_SPHERICAL)
+
+
+Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
 
 
 class DualRailBraid(balanced.DualRailBraid, Diagram.Box):

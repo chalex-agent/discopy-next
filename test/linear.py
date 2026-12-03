@@ -120,7 +120,7 @@ def test_symmetric_and_markov_structure_of_the_bang():
     assert F(Contraction(x)) == markov.Copy(X.bang())
     assert F(Weakening(x)) == markov.Discard(X.bang())
     assert F(Dereliction(x)) == markov.Dereliction(X)
-    assert isinstance(markov.Swap(X, Y), markov.Function)
+    assert isinstance(markov.Swap(X, Y), markov.Cofunction)
     g = markov.Box('f', X, X)
     assert X(lambda a: g(a)).eval() == g
 

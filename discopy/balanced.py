@@ -15,6 +15,7 @@ Summary
     Nat
     Diagram
     Box
+    BraidWord
     Braid
     Twist
     Ribbon

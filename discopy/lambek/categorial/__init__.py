@@ -31,7 +31,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Word
     ForwardCrossedComposition
@@ -117,7 +116,6 @@ class Diagram(closed.monoidal.Diagram):
     Functor: ClassVar[type["Functor"]]
     Curry: ClassVar[type["closed.monoidal.Curry"]]
     Eval: ClassVar[type["closed.monoidal.Eval"]]
-    Coeval: ClassVar[type["closed.monoidal.Coeval"]]
     ob = Ty
 
     def to_pregroup(self):
@@ -129,6 +127,12 @@ class Diagram(closed.monoidal.Diagram):
                                           Diagram.to_pregroup(f.dom),
                                           Diagram.to_pregroup(f.cod)),
             cod=pregroup.Diagram)(self)
+
+    dagger_involution_monoidal = closed.monoidal.Diagram\
+        .dagger_involution_monoidal.failing(messages.COMBINATOR_HAS_NO_DAGGER)
+    dagger_contravariance_monoidal = closed.monoidal.Diagram\
+        .dagger_contravariance_monoidal.failing(
+            messages.COMBINATOR_HAS_NO_DAGGER)
 
     @staticmethod
     def fa(left, right):
@@ -195,6 +199,19 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
         Diagram.Box.__init__(self, name, dom, cod)
         BinaryBoxConstructor.__init__(self, left, right)
 
+    def dagger(self):
+        """
+        A crossed composition has no dagger, as no combinator goes back from
+        its codomain to its domain, see :meth:`Curry.dagger`.
+
+        >>> x, y, z = map(Ty, "xyz")
+        >>> ForwardCrossedComposition(x << y, z >> y).dagger()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A crossed composition has no dagger...
+        """
+        raise AxiomError(messages.COMBINATOR_HAS_NO_DAGGER)
+
 
 class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
     """ Backward crossed composition rule. """
@@ -210,6 +227,8 @@ class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
         dom, cod = left @ right, right.base << left.exponent
         Diagram.Box.__init__(self, name, dom, cod)
         BinaryBoxConstructor.__init__(self, left, right)
+
+    dagger = ForwardCrossedComposition.dagger
 
 
 @Diagram.extend
@@ -485,7 +504,7 @@ class FX(BinaryTerm):
         return f @ g >> functor.cod.fx(*map(functor, [X, Y, Z]))
 
     def map(self, functor, context):
-        if not issubclass(get_origin(functor.cod), ClosedSymmetricCategory):
+        if not issubclass(functor.cod, ClosedSymmetricCategory):
             raise AxiomError(
                 "Crossed composition requires a closed codomain.")
         ob = functor.cod.ob
@@ -509,7 +528,7 @@ class BX(BinaryTerm):
         return f @ g >> functor.cod.bx(*map(functor, [X, Y, Z]))
 
     def map(self, functor, context):
-        if not issubclass(get_origin(functor.cod), ClosedSymmetricCategory):
+        if not issubclass(functor.cod, ClosedSymmetricCategory):
             raise AxiomError(
                 "Crossed composition requires a closed codomain.")
         ob = functor.cod.ob

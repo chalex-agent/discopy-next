@@ -1,4 +1,6 @@
-from discopy import balanced, symmetric
+from pytest import raises
+
+from discopy import balanced, feedback, symmetric
 from discopy.balanced import *
 
 
@@ -180,3 +182,12 @@ def test_dual_rail_delay():
     x, y = Ty('x'), Ty('y')
     for diagram in [Twist(x).dagger(), Braid(x, y) >> Twist(y) @ x]:
         assert diagram.delay().to_braided() == diagram.to_braided().delay()
+
+
+def test_a_kappa_on_a_type_of_an_incomparable_level_raises():
+    a = feedback.Ty('a')
+    with raises(TypeError, match="feedback.Ty"):
+        TermBase.generate(a, [1], [a], ['x'])
+    t = TermBase.generate(Ty('a'), [1], [Ty('a')], ['x'])
+    back = eval(str(t), TermBase.str_environment(t))
+    assert type(back) is type(t) and back == t

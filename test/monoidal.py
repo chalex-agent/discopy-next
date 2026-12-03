@@ -661,8 +661,9 @@ def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
     gs = Id(Ty()).tensor(*(Box(f'g{i}', x, x) for i in range(n)))
     diagram = fs @ x ** n >> x @ gs
     pairs, merge = [], Layer.merge
-    monkeypatch.setattr(Layer, "merge", lambda layer, other: pairs.append(
-        (layer, other)) or merge(layer, other))
+    monkeypatch.setattr(
+        Layer, "merge", lambda layer, other, *args: pairs.append(
+            (layer, other)) or merge(layer, other, *args))
     assert len(diagram.merge_layers()) == n
     assert len(set(pairs)) == len(pairs)
 

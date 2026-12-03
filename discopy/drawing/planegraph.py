@@ -420,6 +420,24 @@ class Drawing(
         .failing(messages.DRAWING_DAGGER_LAYOUT)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.DRAWING_DAGGER_LAYOUT)
+    permutation_composition = SymmetricCategory.permutation_composition\
+        .failing(messages.DRAWING_PLUMBING)
+    permutation_inverse = SymmetricCategory.permutation_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    permutation_swaps = SymmetricCategory.permutation_swaps.failing(
+        messages.DRAWING_PLUMBING)
+    swap_inverse = SymmetricCategory.swap_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+        messages.DRAWING_PLUMBING)
+    hexagon_left = SymmetricCategory.hexagon_left.failing(
+        messages.DRAWING_PLUMBING)
+    hexagon_right = SymmetricCategory.hexagon_right.failing(
+        messages.DRAWING_PLUMBING)
+    braid_naturality = SymmetricCategory.braid_naturality.failing(
+        messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
         """
@@ -1460,11 +1478,14 @@ which to_drawing recomputes.
     @classmethod
     def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Drawing:
         """
-        Draw the swap of two types, as the permutation of two blocks.
+        Draw the swap of two blocks of wires, see :meth:`permutation`.
 
         >>> from discopy.monoidal import Ty
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert Drawing.swap(x, y) == Drawing.permutation([1, 0], [x, y])
+        >>> x, y, z = map(Ty, "xyz")
+        >>> drawing = Drawing.swap(x @ y, z)
+        >>> assert drawing.dom == (x @ y @ z).to_drawing()
+        >>> assert drawing.cod == (z @ x @ y).to_drawing()
+        >>> assert drawing == Drawing.permutation([1, 0], [x @ y, z])
         """
         return cls.permutation([1, 0], [left, right])
 
@@ -1483,7 +1504,7 @@ which to_drawing recomputes.
         doms = list(doms)
         dom = cls.ob().tensor(*doms)
         wires = finset.Permutation(finset.Function.permutation(
-            xs, [len(block) for block in doms]).inside)
+            xs, [len(block) for block in doms])).dagger()
         if wires.is_identity:
             return Drawing.id(dom)
         return Drawing.from_box(Drawing.permutation_box(dom, wires))

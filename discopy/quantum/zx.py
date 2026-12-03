@@ -991,9 +991,11 @@ class Hypergraph(
     # pylint: disable=redefined-outer-name
     def __init__(
             self, dom, cod, boxes, wires, spider_types=None, offsets=None,
-            phases=None, scalar: Number = None, _scan: bool = True):
+            phases=None, scalar: Number = None, _scan: bool = True,
+            unchecked=None):
         super().__init__(
-            dom, cod, boxes, wires, spider_types, offsets, phases, _scan=_scan)
+            dom, cod, boxes, wires, spider_types, offsets, phases, _scan=_scan,
+            unchecked=unchecked)
         self.scalar = ONE if scalar is None else scalar
     # pylint: enable=too-many-arguments,too-many-positional-arguments
     # pylint: enable=redefined-outer-name

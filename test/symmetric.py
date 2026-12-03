@@ -84,7 +84,10 @@ def test_Diagram_permutation(monkeypatch):
         == Diagram.swap(x, x) @ Id(x) >> Id(x) @ Diagram.swap(x, x)\
         == Diagram.swaps([1, 2, 0])\
         == Diagram.swaps([2, 0, 1]).dagger()
-    assert Diagram.permutation([1, 2, 0]) == Permutation(x ** 3, [1, 2, 0])
+    assert Diagram.permutation([1, 0], [x, x ** 2])\
+        == Diagram.permutation([1, 2, 0])\
+        == Diagram.permutation([2, 0, 1]).dagger()\
+        == Permutation(x ** 3, [1, 2, 0])
     with raises(ValueError):
         Diagram.permutation([2, 0])
     with raises(ValueError):
@@ -462,6 +465,30 @@ def test_default_Permutation_to_hypergraph():
     assert Equation(perm, perm.to_swaps())
 
 
+def test_Functor_asks_the_level_of_its_codomain():
+    from discopy.abc import SymmetricCategory
+    from discopy.drawing import Drawing
+    from discopy.python import Function
+    from discopy.stream import Stream
+
+    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(Stream, SymmetricCategory)
+
+    x, y = Ty('x'), Ty('y')
+    left, right = x.to_drawing(), y.to_drawing()
+    assert Drawing.swap(left, right).cod == (y @ x).to_drawing()
+
+    z = Ty('z')
+    double = Functor(lambda ob: ob @ ob, {})
+    assert double(Permutation(x @ y @ z, [1, 2, 0]))\
+        == Permutation(x @ x @ y @ y @ z @ z, [2, 3, 4, 5, 0, 1])
+
+    functor = Functor({x: int, y: str}, {}, cod=Function)
+    cycle = functor(Permutation(x @ y @ x, [1, 2, 0]))
+    assert cycle(0, "a", 1) == ("a", 1, 0)
+    assert functor(Swap(x, y))(0, "a") == Function.swap(int, str)(0, "a")
+
+
 def test_Permutation_to_drawing():
     from discopy.drawing import Drawing
 
@@ -626,7 +653,8 @@ def test_term_refuses_a_box_of_a_lower_level_when_built():
             lambda: (y @ x)(lambda b, a: low(a, b)),
             lambda: markov.Constant(Box('f', x, x)),
             lambda: Constant(Box('f', x, x))(markov.Variable('a', x))):
-        with raises(TypeError, match="Expected (symmetric|markov).Diagram"):
+        with raises(TypeError, match="Expected (symmetric|markov).Diagram"
+                    "|Expected a type of markov.Ty"):
             build()
     high = Constant(compact.Box('f', compact.Ty('x'), compact.Ty('x')))
     a = Variable('a', compact.Ty('x'))

@@ -1,11 +1,11 @@
 import Lean.Data.Json
 import DisCoLean.EGraph
-import DisCoLean.Premonoidal.Oracle
+import DisCoLean.Monoidal.Oracle
 
 /-!
 The model as an executable: one JSON case per line on the standard input and
 what the model gives for it on the standard output. A case with `op` is an
-operation on diagrams, see `DisCoLean/Premonoidal/Oracle.lean`. A case with `pairs` is a
+operation on diagrams, see `DisCoLean/Monoidal/Oracle.lean`. A case with `pairs` is a
 partition, `{"spiders": 4, "pairs": [[3, 1], [1, 2]]}` giving
 `{"partition": [0, 1, 1, 1]}`. Any other is a history: `nodes`, each
 `[head, det, inputs, outputs]`, the `classes` of the spiders and `operations`,
@@ -16,7 +16,7 @@ gave, from the partition of the classes as `EGraph.__init__` takes it. A case ma
 `"run": ["build"]`: the fold searches the nodes at each step.
 -/
 
-open Lean EGraph
+open Lean DisCoLean.EGraph
 
 def entry (α : Type) [FromJson α] (array : Array Json) (i : Nat) : Except String α :=
   fromJson? (array[i]?.getD Json.null)
@@ -66,7 +66,7 @@ def build (g : Graph) (operations : List Operation) : Json :=
 def answer (line : String) : Except String Json := do
   let case ← Json.parse line
   if let .ok op := case.getObjValAs? String "op" then
-    return ← Premonoidal.answer op case
+    return ← DisCoLean.Monoidal.answer op case
   if let .ok pairs := case.getObjValAs? (List (Nat × Nat)) "pairs" then
     let spiders ← case.getObjValAs? Nat "spiders"
     return Json.mkObj [("partition", toJson (partition spiders pairs))]

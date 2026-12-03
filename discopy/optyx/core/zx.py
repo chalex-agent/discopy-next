@@ -369,6 +369,16 @@ class ZBox(Spider):
 
     tikzstyle_name = "ZBox"
 
+    def conjugate(self):
+        """
+        The complex conjugate of the amplitude, where a phase is negated.
+
+        >>> assert ZBox(1, 1, 3).conjugate() == ZBox(1, 1, 3)
+        >>> assert ZBox(1, 1, 2 + 1j).conjugate() == ZBox(1, 1, 2 - 1j)
+        """
+        return type(self)(
+            self.n_legs_in, self.n_legs_out, self.phase.conjugate())
+
     def grad(self, var, **params):
         """
         The array is linear in the amplitude, so the gradient is
@@ -484,6 +494,7 @@ class And(ZXBox):
     """
 
     serialised_attrs = ("n", "is_dagger", "dom", "cod", "time_step")
+    __str__ = diagram.unqualified_repr
 
     def __init__(self, n=2, is_dagger: bool = False):
         self.n = n
@@ -544,6 +555,7 @@ class Or(ZXBox):
     """
 
     serialised_attrs = ("n", "is_dagger", "dom", "cod", "time_step")
+    __str__ = diagram.unqualified_repr
 
     def __init__(self, n: int = 2, is_dagger: bool = False):
         self.n = n

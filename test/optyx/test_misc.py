@@ -84,3 +84,11 @@ def test_max_dim_counts_only_the_photons_in_the_light_cone():
     assert get_max_dim_for_box(0, merge, 1, [], [(0, create)]) == 1 + 2 + 1
     assert get_max_dim_for_box(1, merge, 0, [], [(0, create)]) == 2 + 3 + 1
     assert get_max_dim_for_box(0, merge, 0, [3, 1], []) == 2 * (3 + 1) + 1
+
+
+def test_a_classical_function_adds_photons():
+    from discopy.optyx.core import control
+    inc = control.ClassicalFunctionBox(
+        lambda x: [x[0] + 1], diagram.Mode(1), diagram.Mode(1))
+    array = (zw.Create(1) >> inc).to_tensor().eval().array
+    assert np.allclose(array, np.eye(len(array))[2])

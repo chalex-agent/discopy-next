@@ -102,6 +102,11 @@ def test_last_and_without():
         XY.without(X)
 
 
+def test_power_of_a_stream_type():
+    X = Ty.sequence("x")
+    assert X ** 0 == Ty() and (X ** 3).later.now == symmetric.Ty(*3 * ["x1"])
+
+
 def test_feedback_laws():
     from pytest import raises
     from discopy.abc import FeedbackCategory

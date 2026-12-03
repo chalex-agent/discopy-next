@@ -74,8 +74,8 @@ from discopy import (
     messages
 )
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory,
-    SymmetricCategory, TracedCategory)
+    CompactCategory, DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup,
+    RibbonCategory, SymmetricCategory, TracedCategory)
 from discopy.testable import (
     Equation, Equation as AbstractEquation, TestableGeneric, quotient)
 from discopy.cat import assert_iscomposable
@@ -458,6 +458,35 @@ class Diagram[natural](
         >>> assert not Diagram[python.Function].has_dagger()
         """
         return issubclass(cls.natural, DaggerCategory)
+
+    @classmethod
+    def levels(cls, natural=None) -> tuple[type, ...]:
+        """
+        Compact rather than ribbon when the :attr:`natural` category is
+        symmetric, so that integer diagrams declare as much structure as
+        they have, see :meth:`is_symmetric`.
+
+        >>> from discopy import compact
+        >>> assert issubclass(Diagram[compact.Diagram], CompactCategory)
+        >>> assert not issubclass(Diagram, CompactCategory)
+        """
+        return (CompactCategory, ) if isinstance(natural, type)\
+            and issubclass(natural, SymmetricCategory) else ()
+
+    @classmethod
+    def swap(cls, left: Ty, right: Ty) -> Diagram:
+        """
+        The swap of integer diagrams, their braid when the :attr:`natural`
+        category is symmetric.
+
+        >>> from discopy.compact import Ty as T, Diagram as D
+        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
+        >>> assert Diagram[D].swap(x, y) == Diagram[D].braid(x, y)
+        """
+        if not cls.is_symmetric():
+            raise AxiomError(messages.NO_SWAP.format(
+                factory_name(cls.natural)))
+        return cls.braid(left, right)
 
     @classmethod
     def is_symmetric(cls) -> bool:

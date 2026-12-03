@@ -2493,20 +2493,17 @@ for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
         (messages.OPTYX_DELAY, (
             "delay_unit", "delay_composition", "spider_delay")),
-        (messages.CHANNEL_TREE, ("serialisation", "str_transparency")),
+        (messages.CHANNEL_TREE, ("serialisation", )),
+        (messages.CHANNEL_STRING, ("str_transparency", )),
         (messages.CHANNEL_DAGGER, (
-            "dagger_involution", "dagger_contravariance",
-            "dagger_monoidality", "dagger_involution_traced",
-            "dagger_contravariance_traced", "dagger_monoidality_symmetric",
-            "dagger_involution_rigid", "dagger_contravariance_rigid",
-            "rotate_contravariance_rigid", "adjunction_rigid", "generation"))):
+            "dagger_involution", "dagger_involution_traced",
+            "dagger_involution_rigid", "rotate_contravariance_rigid",
+            "adjunction_rigid", "generation"))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 for reason, laws in (
         (messages.CHANNEL_TREE, ("serialisation", )),
-        (messages.CHANNEL_DAGGER, (
-            "dagger_involution", "dagger_contravariance",
-            "dagger_monoidality"))):
+        (messages.CHANNEL_DAGGER, ("dagger_involution", ))):
     for law in laws:
         setattr(Hypergraph, law, getattr(
             hypergraph.Hypergraph, law).failing(reason))

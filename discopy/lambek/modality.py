@@ -26,7 +26,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Bang
     Dereliction
@@ -66,7 +65,7 @@ from discopy.linear import monoidal as bang
 from discopy.abc import ClosedMonoidalCategory
 from discopy.cat import factory
 from discopy.lambek import categorial
-from discopy.utils import export, get_origin
+from discopy.utils import export
 
 
 @factory
@@ -116,7 +115,7 @@ class Functor(bang.Functor, categorial.Functor):
 
     def __init__(self, ob_map, ar_map, **params):
         cod = params.get("cod") or type(self).cod
-        if not issubclass(get_origin(cod), self.requires):
+        if not issubclass(cod, self.requires):
             raise TypeError("A functor from !L* needs a closed monoidal "
                             f"codomain, got {cod}.")
         super().__init__(ob_map, ar_map, **params)

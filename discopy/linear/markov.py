@@ -32,7 +32,7 @@ Summary
     Layer
     Diagram
     Box
-    Function
+    Cofunction
     Copy
     Discard
     Permutation
@@ -105,7 +105,7 @@ class Diagram(markov.Diagram, swaps.Diagram):
         return cls.discard(x.bang())
 
 
-Diagram.Function.register(Diagram.Permutation)
+Diagram.Cofunction.register(Diagram.Permutation)
 
 Diagram.ob.TermBase = Diagram.TermBase
 Id = Diagram.id

@@ -17,7 +17,7 @@ Summary
     Layer
     Diagram
     Box
-    Cofunction
+    Function
     Permutation
     Swap
     Merge
@@ -66,10 +66,10 @@ class Diagram(comarkov.Diagram, symmetric.Diagram):
     Layer = Layer
 
 
-Layer.plumbing = (monoidal.Ty, Diagram.Cofunction)
+Layer.plumbing = (monoidal.Ty, Diagram.Function)
 
 
-Diagram.Cofunction.register(Diagram.Permutation)
+Diagram.Function.register(Diagram.Permutation)
 
 
 CMap = cmap.CMap[Diagram]
