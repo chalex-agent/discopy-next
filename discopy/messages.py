@@ -267,8 +267,10 @@ CHANNEL_TREE = (
     "drop their legs (next#809).")
 CHANNEL_DAGGER = (
     "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810), and a box with no array has none (next#811).")
-OPTYX_DAGGER = "An optyx box with no array has no dagger (next#811)."
+    "channel (next#810).")
+OPTYX_ROTATE = (
+    "Rotating an optyx box rebuilds it with an is_dagger argument its "
+    "constructor does not take (next#410).")
 OPTYX_STRING = (
     "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
     "read back (next#812).")
