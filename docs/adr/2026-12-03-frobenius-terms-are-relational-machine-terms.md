@@ -114,6 +114,6 @@ first and then the others by name.
 
 ## Status
 
-Accepted, 2026-12-03, with the rulings of 2026-11-25, 2026-12-01 and 2026-12-03 quoted above and those of 2026-12-02
-on phases and pregroup, and
-carried out by [next#734](https://github.com/rel-int/discopy-next/pull/734).
+Accepted, 2026-12-03, with the rulings of 2026-11-25, 2026-12-01 and 2026-12-03 quoted above and
+those of 2026-12-02 on phases and pregroup, and carried out by
+[next#734](https://github.com/rel-int/discopy-next/pull/734).
