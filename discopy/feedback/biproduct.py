@@ -95,7 +95,12 @@ Ty.nat_factory = Nat
 
 
 class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
-    """ A biproduct feedback layer is a biproduct layer that delays. """
+    """
+    A biproduct feedback layer is a biproduct layer that delays.
+
+    >>> x = Ty('x')
+    >>> assert Layer(Copy(x), x).delay() == Layer(Copy(x.d), x.d)
+    """
 
 
 @factory
@@ -108,6 +113,13 @@ class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> loop = (Merge(x) >> f >> Copy(x)).trace()
+    >>> assert Equation(loop >> Copy(x), Copy(x) >> loop @ loop)
     """
     ob = Ty
     layer_factory = Layer
@@ -161,7 +173,12 @@ Layer.plumbing = (monoidal.Ty, Matrix)
 
 
 class Permutation(biproduct.Permutation, symmetric.Permutation, Box):
-    """ A permutation in a biproduct feedback diagram. """
+    """
+    A permutation in a biproduct feedback diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert Permutation(x @ y, [1, 0]).rows == [[0, 1], [1, 0]]
+    """
 
 
 Matrix.register(Permutation)
@@ -169,27 +186,59 @@ Matrix.register(Permutation)
 
 class Swap(Permutation, biproduct.Swap, symmetric.Swap,
            BinaryBoxConstructor, Box):
-    """ A swap in a biproduct feedback diagram. """
+    """
+    A swap in a biproduct feedback diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert Swap(x, y).delay() == Swap(x.d, y.d)
+    """
 
 
 class Copy(biproduct.Copy, Matrix):
-    """ A copy in a biproduct feedback diagram. """
+    """
+    A copy in a biproduct feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Copy(x).delay() == Copy(x.d)
+    """
 
 
 class Discard(biproduct.Discard, Copy):
-    """ A discard in a biproduct feedback diagram. """
+    """
+    A discard in a biproduct feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Discard(x).dagger() == Noise(x)
+    """
 
 
 class Merge(biproduct.Merge, Matrix):
-    """ A merge in a biproduct feedback diagram. """
+    """
+    A merge in a biproduct feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Merge(x).delay() == Merge(x.d)
+    """
 
 
 class Noise(biproduct.Noise, Merge):
-    """ A noise in a biproduct feedback diagram. """
+    """
+    A noise in a biproduct feedback diagram.
+
+    >>> x = Ty('x')
+    >>> loop = Box('f', x @ x, x @ x).trace()
+    >>> assert Equation(Noise(x) >> loop, Noise(x))
+    """
 
 
 class Sum(biproduct.Sum, markov.Sum, comarkov.Sum, Box):
-    """ A biproduct feedback sum is a biproduct and a feedback sum. """
+    """
+    A biproduct feedback sum is a biproduct and a feedback sum.
+
+    >>> x = Ty('x')
+    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> assert Equation(f + g, Copy(x) >> f @ g >> Merge(x))
+    """
 
 
 class Functor(biproduct.Functor, markov.Functor, comarkov.Functor):
@@ -201,6 +250,12 @@ class Functor(biproduct.Functor, markov.Functor, comarkov.Functor):
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain, :code:`Diagram` by default.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> F = Functor({x: x @ x}, {})
+    >>> assert F(Copy(x)) == Diagram.copy(x @ x)
     """
     dom = cod = Diagram
 
