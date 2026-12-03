@@ -710,3 +710,42 @@ def test_closed_markov_is_closed_symmetric():
     swap = markov.Swap(x, y).delay()
     assert isinstance(swap, symmetric.Swap) and isinstance(x, symmetric.Ty)
     assert isinstance(markov.Box('f', x, y).curry(), symmetric.Diagram)
+
+
+def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
+    # next#541: the nest of n one-wire traces recursed once per wire and
+    # each level rebuilt types of length n wire by wire, so it was quadratic.
+    def nested(self, dom, cod, mem, left):
+        """ The recursion the nest was built by, one wire split off. """
+        size = len(mem)
+        fed = self.dom[:size] if left else self.dom[len(self.dom) - size:]
+        if size == 1:
+            return self.feedback(dom=dom, cod=cod, mem=mem, left=left)
+        if left:
+            return nested(nested(
+                self, fed[1:] @ dom, mem[1:] @ cod, mem[:1], True),
+                dom, cod, mem[1:], True)
+        return nested(nested(
+            self, dom @ fed[:-1], cod @ mem[:-1], mem[-1:], False),
+            dom, cod, mem[:-1], False)
+
+    x, y, z = map(Ty, "xyz")
+    for n in range(1, 5):
+        mem = (x @ y @ z) ** n
+        for left in (False, True):
+            for fed in (mem, mem.delay()):
+                f = Box('f', fed @ x if left else x @ fed,
+                        mem @ y if left else y @ mem)
+                assert f.feedback(mem=mem, left=left)\
+                    == nested(f, x, y, mem, left)
+    from discopy import monoidal
+    cast, wires = monoidal.Ty.cast_wire, []
+    monkeypatch.setattr(monoidal.Ty, "cast_wire", lambda self, obj: (
+        wires.append(obj), cast(self, obj))[1])
+    counts = []
+    for n in (64, 512):
+        f = Box('f', x ** (n + 1), x ** (n + 1))
+        wires.clear()
+        assert f.trace(n).dom == x
+        counts.append(len(wires))
+    assert counts[1] <= 8 * counts[0]
