@@ -1589,6 +1589,17 @@ class EmbeddingTensor(tensor.Box):
     def conjugate(self):
         return self
 
+    def dagger(self) -> EmbeddingTensor:
+        """
+        The dagger of the embedding of ``i`` into ``o`` dimensions, i.e. the
+        embedding of ``o`` into ``i``, its array the conjugate transpose.
+
+        >>> f = EmbeddingTensor(2, 3)
+        >>> assert f.dagger() == EmbeddingTensor(3, 2)
+        >>> assert (f.dagger().array == f.array.conj().T).all()
+        """
+        return type(self)(self.output_dim, self.input_dim)
+
 
 def dual_rail(n, internal_states=None):
     """
@@ -1783,7 +1794,26 @@ class Feedback(Box):
             "The dagger of a feedback loop is not defined.")
 
     def to_drawing(self):
-        return self.arg.to_drawing().trace(len(self.mem))
+        """
+        The drawing of `arg` with its memory traced, with the `state` drawn
+        as a box at the start of the memory wire and the `effect` as a box at
+        its end, each where it is not the default, so that loops which unroll
+        differently draw differently.
+
+        >>> loop = lambda state: Diagram.swap(mode, mode).feedback(state=state)
+        >>> from discopy.optyx.core.zw import Create
+        >>> assert loop(Create(1)).to_drawing() != loop(None).to_drawing()
+        """
+        factory, mem = type(self.arg), self.mem
+        start, end = (
+            factory.id(mem)
+            if boundary == getattr(self, f"default_{attr}")(mem)
+            else factory.box_factory(str(boundary), mem, mem)
+            for attr, boundary in (("state", self.state),
+                                   ("effect", self.effect)))
+        body = factory.id(self.dom) @ start >> self.arg\
+            >> factory.id(self.cod) @ end
+        return body.to_drawing().trace(len(mem))
 
 
 class Functor(frobenius.Functor):

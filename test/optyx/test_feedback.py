@@ -269,6 +269,18 @@ def test_to_drawing():
     assert core_wait.to_drawing() is not None
 
 
+def test_a_loop_draws_its_boundaries_where_not_the_default():
+    cnot = qubits.Z(1, 2) @ qubit >> qubit @ qubits.X(2, 1)
+    loop = lambda **params: (cnot >> Diagram.swap(qubit, qubit)).feedback(
+        **params).to_drawing()
+    plus, zero, default = loop(state=qubits.Ket("+")), \
+        loop(state=qubits.Ket("0")), loop()
+    assert plus != zero and plus != default and zero != default
+    assert default == (cnot >> Diagram.swap(qubit, qubit)).to_drawing().trace()
+    assert loop(effect=qubits.Bra(0)) != default
+    assert loop(effect=Discard(qubit)) == default
+
+
 def test_compound_memory_draws(tmp_path):
     """#239: the default effect of a loop over a compound memory is one
     multi-wire `Discard`, which the drawing backend used to refuse."""

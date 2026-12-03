@@ -886,6 +886,25 @@ def test_tikz_twist_colors():
     return Diagram.twist(x).to_ribbons()
 
 
+def test_twist_of_transparent_ribbons_breaks_the_rails_behind(tmp_path):
+    # A ribbon that is transparent, even only in part, does not hide what is
+    # behind it, so a twist of several is not seen from above, each whole:
+    # the rails behind are broken, as unfilled.
+    from discopy.balanced import DualRailTwist, Ty, double_rail
+
+    def rails(colour):
+        path = tmp_path / "twist.tikz"
+        DualRailTwist(double_rail(Ty('x', 'y'), colour=colour)).draw(
+            path=str(path), to_tikz=True, wire_labels=False)
+        return [line for line in path.read_text().splitlines()
+                if "controls" in line and "fill" not in line]
+    # Four rails go through two crossings: all whole when filled, and all but
+    # the one in front broken in two when transparent.
+    assert len(rails("gray")) == 4 * 2
+    for colour in (config.TRANSPARENT, "#abcdef00", "#abcdef80"):
+        assert len(rails(colour)) == 2 * (1 + 3 * 2)
+
+
 def test_darken():
     # A darker shade of a colour keeps each RGB channel smaller, and the
     # darker shades filling the back of a twisting ribbon are precomputed

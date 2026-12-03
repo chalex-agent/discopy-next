@@ -83,6 +83,7 @@ from discopy import (
     balanced,
     cat,
     compact,
+    feedback,
     frobenius,
     hypergraph,
     pivotal,
@@ -1071,8 +1072,6 @@ class Net(compact.Diagram):
     """
     trace_factory = classmethod(compact.Diagram.dual_trace.__func__)
 
-    joining = compact.Diagram.joining.inapplicable(
-        "A net has no delay: its feedback is its trace, a cap and a cup.")
     str_transparency = compact.Diagram.str_transparency.failing(
         "The string of a self-dual wire reads back as a typed one, see "
         "https://github.com/rel-int/discopy-next/issues/901.")
@@ -1336,7 +1335,24 @@ class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Box):
     """
 
 
+class Brauer(compact.Brauer, Box):
+    """
+    An oriented Brauer diagram in an interaction net: its plumbing of cups,
+    caps and swaps, fused into one layer by its foliation.
+
+    Example
+    -------
+    >>> x, y = compact.Ty('x'), compact.Ty('y')
+    >>> crossed = Cup(x, x.r) @ y >> Cap(x, x.r) @ y >> x @ Swap(x.r, y)
+    >>> brauer = crossed.foliation().inside[0][0]
+    >>> assert isinstance(brauer, Brauer) and brauer == Brauer(
+    ...     x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
+    """
+
+
 Net.box_factory = Agent
+Net.brauer_factory = Brauer
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Net, Box)
 
 Net.cup_factory, Net.cap_factory = Cup, Cap
 Net.swap_factory, Net.permutation_factory = Swap, Permutation
