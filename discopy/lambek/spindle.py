@@ -220,14 +220,20 @@ class Tagger(  # pylint: disable=too-many-instance-attributes,abstract-method
         return self.root_to_fringe(roots)[:, :, None] * self.paths(depth)
 
     @torch.no_grad()
-    def decode(self, roots) -> tuple[list[list[int]], list]:
+    def decode(self, roots, temperature: float = 0., generator=None
+               ) -> tuple[list[list[int]], list]:
         """
         The heap of symbols of each slot, by the most likely symbol of each
-        node, with the states of the nodes at each depth.
+        node or, at a positive ``temperature``, by one drawn from the softmax
+        of its logits over the temperature, with the states of the nodes at
+        each depth.
 
         Parameters:
             roots : The states of the goal then of the words,
                 ``(1, slots, hidden)``.
+            temperature : The temperature, zero for the most likely symbol.
+            generator : The :class:`torch.Generator` the symbols are drawn
+                with.
         """
         heaps = torch.zeros(roots.shape[1], 2 ** self.levels, dtype=torch.long)
         active = torch.ones(1, roots.shape[1], 1, dtype=torch.bool,
@@ -243,7 +249,14 @@ class Tagger(  # pylint: disable=too-many-instance-attributes,abstract-method
             states.append(fringe[0])
             logits = fringe @ self.embedder.weight.T
             logits[..., 0] = -torch.inf
-            ids = torch.where(active, logits.argmax(-1), 0)
+            if temperature:
+                probs = (logits / temperature).softmax(-1)
+                ids = torch.multinomial(
+                    probs.view(-1, probs.shape[-1]), 1, generator=generator
+                ).view(probs.shape[:-1])
+            else:
+                ids = logits.argmax(-1)
+            ids = torch.where(active, ids, 0)
             heaps[:, 2 ** depth:2 ** (depth + 1)] = ids[0].cpu()
             nodes = self.embedder(ids) * self.paths(depth)
             weight = active[..., None].float()
@@ -297,14 +310,22 @@ class Parser:
             ghost, from id 1.
         threshold : The probability of a ghost.
         combinations : How many choices of ghosts to drop are tried.
+        word_samples : How many times the types are drawn again at
+            ``temperature`` when the most likely ones do not parse.
+        temperature : The temperature of the types drawn again.
+        seed : The seed they are drawn with, so that a sentence always has
+            the same parse.
     """
     def __init__(  # pylint: disable=too-many-arguments
             self, tagger: Tagger, encoder: Encoder, symbols: list[str],
             rules: list[tuple[str, str]], *, threshold: float = .5,
-            combinations: int = 50000):
+            combinations: int = 50000, word_samples: int = 0,
+            temperature: float = 1., seed: int = 0):
         self.tagger, self.encoder = tagger, encoder
         self.symbols, self.rules = symbols, rules
         self.threshold, self.combinations = threshold, combinations
+        self.word_samples, self.temperature = word_samples, temperature
+        self.seed = seed
 
     @classmethod
     def from_pretrained(cls, directory, device: str = "cpu", **params
@@ -444,8 +465,9 @@ class Parser:
         """
         The proof net of a sentence, its words split on spaces if it is a
         string, ``None`` if no choice of ghosts balances it or its goal has
-        no linked atom. A sentence longer than the encoder reads is cut to
-        the words it reads. The net need not be correct, see
+        no linked atom, for the most likely types and then for each of the
+        ``word_samples`` drawn again. A sentence longer than the encoder reads
+        is cut to the words it reads. The net need not be correct, see
         :attr:`~discopy.lambek.abstract.proofnet.ProofNet.is_correct`.
         """
         words = sentence.split() if isinstance(sentence, str) else sentence
@@ -455,21 +477,39 @@ class Parser:
             states, mask = self.encoder([words])
             roots = torch.cat([states[:, :1], states[mask][None]], dim=1)
             words = words[:roots.shape[1] - 1]
-            heaps, nodes = self.tagger.decode(roots)
             spans = self.tagger.ghosts(roots, self.threshold)
-            ghosts = [self.ghost(rule) for *_, rule in spans]
-            kept = self.kept(self.given(heaps), [
-                self.given([heap], polarity=True) for _, heap in ghosts])
-            if kept is None:
-                return None
-            if kept:
-                nodes = [torch.cat(pair) for pair in zip(
-                    nodes, self.tagger.ghost_states(
-                        roots, [spans[k][:2] for k in kept]))]
-            result = self.sequent(words, heaps, [ghosts[k] for k in kept])
-            if result is None or not result[0].is_balanced:
-                return None
-            return self.link(*result, nodes)
+            generator = torch.Generator(roots.device).manual_seed(self.seed)
+            decodes = itertools.chain([self.tagger.decode(roots)], (
+                self.tagger.decode(roots, self.temperature, generator)
+                for _ in range(self.word_samples)))
+            for heaps, nodes in decodes:
+                net = self.close(words, roots, heaps, nodes, spans)
+                if net is not None:
+                    return net
+            return None
+
+    def close(  # pylint: disable=too-many-arguments
+            self, words: list[str], roots, heaps: list[list[int]],
+            nodes: list, spans: list[tuple[int, int, int]]
+            ) -> ProofNet | None:
+        """
+        The proof net of the heaps and the states of a decode, with the ghosts
+        of ``spans`` that balance it, ``None`` if none does or its goal has no
+        linked atom.
+        """
+        ghosts = [self.ghost(rule) for *_, rule in spans]
+        kept = self.kept(self.given(heaps), [
+            self.given([heap], polarity=True) for _, heap in ghosts])
+        if kept is None:
+            return None
+        if kept:
+            nodes = [torch.cat(pair) for pair in zip(
+                nodes, self.tagger.ghost_states(
+                    roots, [spans[k][:2] for k in kept]))]
+        result = self.sequent(words, heaps, [ghosts[k] for k in kept])
+        if result is None or not result[0].is_balanced:
+            return None
+        return self.link(*result, nodes)
 
     def given(self, heaps: list[list[int]], polarity: bool = False
               ) -> Counter:

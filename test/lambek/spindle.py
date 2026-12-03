@@ -44,7 +44,8 @@ def test_kept():
     assert parser(combinations=1).kept(Counter(), [ghost]) is None
 
 
-def test_Parser_from_pretrained(tmp_path):
+@pytest.fixture
+def pretrained(tmp_path):
     transformers = pytest.importorskip("transformers")
     tokenizers = pytest.importorskip("tokenizers")
     torch.manual_seed(0)
@@ -77,8 +78,22 @@ def test_Parser_from_pretrained(tmp_path):
              "ghost_rules.json": {"rules": [["N", "NP"]]}}
     for name, data in files.items():
         (tmp_path / name).write_text(json.dumps(data))
-    parser = Parser.from_pretrained(tmp_path)
+    return tmp_path
+
+
+def test_Parser_from_pretrained(pretrained):
+    parser = Parser.from_pretrained(pretrained)
     net = parser("Alice")
     assert net.sequent.goal == NP and net.links == ((1, 0), )
     assert str(net.to_term()) == "Alice"
     assert parser("Alice Bob") is None and parser("") is None
+
+
+def test_word_samples(pretrained):
+    parser = Parser.from_pretrained(pretrained, word_samples=100)
+    net = parser("Alice Bob")
+    assert net is not None and net.sequent.is_balanced
+    assert parser("Alice Bob") == net
+    assert parser("Alice").links == ((1, 0), )
+    assert Parser.from_pretrained(
+        pretrained, word_samples=100, temperature=1e-6)("Alice Bob") is None
