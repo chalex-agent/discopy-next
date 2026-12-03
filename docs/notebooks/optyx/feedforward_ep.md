@@ -51,16 +51,16 @@ from discopy.optyx.classical import BitControlledGate, ClassicalFunction, CopyN
 from discopy.optyx.photonic import (
     TBS, Create, HadamardBS, NumberResolvingMeasurement, Swap)
 
-U = qmode @ HadamardBS() @ qmode >> HadamardBS() @ HadamardBS()
+u = qmode @ HadamardBS() @ qmode >> HadamardBS() @ HadamardBS()
 parity = ClassicalFunction(lambda n: [n[0] % 2], mode, bit)
 flip = BitControlledGate(Swap())
 
 
 def tick(theta, switch=True):
-    """One tick: a fresh qubit and the loop through U, two outputs counted,
+    """One tick: a fresh qubit and the loop through u, two outputs counted,
     the switch on the two that stay in the loop."""
     fresh = Create(1) @ Create(0) >> TBS(theta)
-    step = (fresh @ qmode ** 2 >> U
+    step = (fresh @ qmode ** 2 >> u
             >> NumberResolvingMeasurement(2) @ qmode ** 2)
     if not switch:
         return step
