@@ -27,6 +27,7 @@ GRID = [
      ["compact"]],
     [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
      ["closed.markov"], ["frobenius"]],
+    [["biproduct"], [], [], []],
 ]
 
 
@@ -65,6 +66,10 @@ def picture(name):
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
     if name == "comarkov":
         return eq(x @ m.Merge(x, 0) >> m.Merge(x), m.Id(x))
+    if name == "biproduct":
+        copy, merge = m.Copy(x), m.Merge(x)
+        return eq(merge >> copy,
+                  copy @ copy >> x @ m.Swap(x, x) @ x >> merge @ merge)
     if name == "feedback.cat":
         f = m.Box("f", x, y)
         return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())

@@ -40,6 +40,7 @@ table.
     symmetric
     markov
     comarkov
+    biproduct
     closed
     linear
     rigid
