@@ -137,7 +137,8 @@ def test_Channel_CQ_structure():
     assert f.trace(mem=bit) == Channel.single(f.to_tensor().trace())
     assert f.trace(mem=bit, left=True)\
         == Channel.single(f.to_tensor().trace(left=True))
-    with raises(TypeError):
-        Channel.id(x @ x).trace()
+    for positional in (lambda f: f.trace(), lambda f: f.trace(1, mem=x)):
+        with raises(TypeError):
+            positional(Channel.id(x @ x))
     with raises(AxiomError):
         Channel.id(x).trace(mem=Q(Dim(2)))
