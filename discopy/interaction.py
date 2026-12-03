@@ -1043,6 +1043,10 @@ class Net(compact.Diagram):
         Parameters:
             system : The interaction system.
 
+        Raises:
+            AxiomError : When a layer has more than one box, e.g. after
+                :meth:`foliation`, rather than miss an active pair.
+
         Example
         -------
         >>> A = compact.Ty('A')
@@ -1063,6 +1067,8 @@ class Net(compact.Diagram):
         """
         result = self.rewrite_factory.id(self)
         while True:
+            if any(len(layer.boxes) != 1 for layer in result.cod.inside):
+                raise AxiomError(messages.NOT_ONE_BOX_EACH.format(result.cod))
             for i in range(len(result.cod)):
                 try:
                     result >>= Interaction.at(result.cod, i, system)
@@ -1328,7 +1334,8 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
-            AxiomError : When the principal port of agent ``i`` meets no
+            AxiomError : When a layer has more than one box, or the
+                principal port of agent ``i`` meets no
                 principal port through permutations, or ``system`` does not
                 rewrite the pair.
 
@@ -1344,6 +1351,8 @@ class Interaction[category](rewrite.Step):
         γ >> Slide(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
+        if any(len(layer.boxes) != 1 for layer in net.inside):
+            raise AxiomError(messages.NOT_ONE_BOX_EACH.format(net))
         if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
