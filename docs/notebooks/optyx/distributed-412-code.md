@@ -45,7 +45,7 @@ logical_0 = X(0, 1) @ Scalar(1 / np.sqrt(2)) >> _encoder
 # Defining the logical |0> and <0|
 logical_0_measurement = logical_0.dagger()
 logical_plus = Z(0, 1) @ Scalar(1 / np.sqrt(2)) >> _encoder
-logical_plus_measurement = logical_0.dagger()
+logical_plus_measurement = logical_plus.dagger()
 # Defining the logical |+> and <+|
 (logical_0 @ logical_plus).draw()
 ```
@@ -65,7 +65,7 @@ Z_detector.draw()
 
 ```python {.marimo}
 p_error = 0.95
-Imperfect_circuit = logical_plus >> BitFlipError(p_error) ** 4 >> X_detector
+Imperfect_circuit = logical_0 >> BitFlipError(p_error) ** 4 >> X_detector
 Imperfect_circuit.draw()
 ```
 
@@ -74,7 +74,7 @@ Imperfect_circuit.draw()
 ```python {.marimo}
 _P_s_eq_0 = Imperfect_circuit >> Discard(4) @ Bit_0 @ Bit_0
 _p_s_eq_0 = _P_s_eq_0.double().to_tensor().eval().array
-_P_00_and_s_eq_0 = Imperfect_circuit >> logical_plus_measurement @ Bit_0 @ Bit_0
+_P_00_and_s_eq_0 = Imperfect_circuit >> logical_0_measurement @ Bit_0 @ Bit_0
 _p_00_and_s_eq_0 = _P_00_and_s_eq_0.double().to_tensor().eval().array
 fidelity = _p_00_and_s_eq_0 / _p_s_eq_0
 print('Fidelity after X error detection:', fidelity.real)
