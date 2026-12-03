@@ -24,6 +24,7 @@ Summary
     Feedback
     Compact
     Hypergraph
+    Functor
 
 .. admonition:: Functions
 
@@ -172,10 +173,10 @@ Parametric maps compose like layers of a neural network, e.g. over
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Self
+from typing import Self, overload
 
 from discopy import (
-    symmetric, markov, comarkov, closed, compact, frobenius, messages)
+    cat, symmetric, markov, comarkov, closed, compact, frobenius, messages)
 from discopy.feedback import markov as feedback_markov
 from discopy.feedback import symmetric as traced
 from discopy.testable import (
@@ -773,17 +774,119 @@ def origin(category: type) -> type[Symmetric]:
         found[0] if found else Symmetric)
 
 
-def Para(category: type) -> type[Symmetric]:
+class Functor(cat.Functor):
+    """
+    The action of :func:`Para` on a functor ``F : C -> D`` between symmetric
+    categories, i.e. the functor ``Para(F) : Para(C) -> Para(D)`` applying
+    ``F`` to the boundary, the hidden spaces and the inside of a map.
+
+    Parameters:
+        functor : The functor ``F`` between symmetric categories.
+
+    Example
+    -------
+    >>> from discopy.markov import Ty, Box, Diagram, Functor as F
+    >>> x, p = Ty('x'), Ty('p')
+    >>> G = F({x: p, p: x}, {Box('f', x @ p, x): Box('g', p @ x, p)},
+    ...       cod=Diagram)
+    >>> f = Markov(x, x, Box('f', x @ p, x), p)
+    >>> assert Para(G)(f) == Markov(p, p, Box('g', p @ x, p), x)
+    """
+    def __init__(self, functor: cat.Functor):
+        assert_isinstance(functor, cat.Functor)
+        self.functor = functor
+        super().__init__(self, self,
+                         dom=Para(functor.dom), cod=Para(functor.cod))
+
+    @classmethod
+    def id(cls, dom: type[Symmetric] | None = None) -> Functor:
+        """
+        The identity on parametric maps over a free category, the action of
+        the identity functor on it.
+
+        Parameters:
+            dom : The category of parametric maps, :class:`Symmetric` by
+                default.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Box
+        >>> x, p = Ty('x'), Ty('p')
+        >>> f = Symmetric(x, x, Box('f', x @ p, x), p)
+        >>> assert Functor.id()(f) == f
+        """
+        category = (dom or Symmetric).category
+        return cls(category.Functor.id(category))
+
+    @unbiased
+    def then(self, other: Functor) -> Functor:
+        """
+        The composition of the actions of two functors, the action of their
+        composite: ``Para(F) >> Para(G) == Para(F >> G)``.
+
+        Parameters:
+            other : The other functor with which to compose.
+        """
+        assert_isinstance(other, Functor)
+        return type(self)(self.functor.then(other.functor))
+
+    def __call__(self, other):
+        if isinstance(other, self.dom):
+            return self.cod(*map(self.functor, (
+                other.dom, other.cod, other.inside, other.param,
+                other.copar)))
+        if isinstance(other, self.dom.ob):
+            return self.functor(other)
+        raise TypeError(messages.TYPE_ERROR.format(
+            Symmetric, factory_name(type(other))))
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.functor == other.functor
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.functor!r})"
+
+    def to_tree(self) -> dict:
+        """
+        Serialise the action of a functor as the tree of the functor.
+
+        >>> from discopy.markov import Ty, Diagram, Functor as F
+        >>> from discopy.utils import dumps, loads
+        >>> x = Ty('x')
+        >>> G = Para(F({x: x}, {}, cod=Diagram))
+        >>> assert loads(dumps(G)) == G
+        """
+        return {"factory": factory_name(type(self)),
+                "functor": self.functor.to_tree()}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Functor:
+        """ Decode a serialised action of a functor, see :meth:`to_tree`. """
+        return cls(from_tree(tree["functor"]))
+
+
+@overload
+def Para(category: cat.Functor) -> Functor: ...
+
+
+@overload
+def Para(category: type) -> type[Symmetric]: ...
+
+
+def Para(category: type | cat.Functor) -> type[Symmetric] | Functor:
     """
     The category of parametric maps over a symmetric `category`, declaring
     exactly the levels it has, i.e. the subscript of its :func:`origin`
-    subclassing its other :func:`levels`.
+    subclassing its other :func:`levels`, and its action on a functor
+    between two of them, a :class:`Functor`.
 
     Parameters:
-        category : A symmetric category, i.e. an arrow type.
+        category : A symmetric category, i.e. an arrow type, or a functor
+            between two of them.
 
     Raises:
-        TypeError : When `category` is not a symmetric category.
+        TypeError : When `category` is not a symmetric category, or a functor
+            whose domain or codomain is not.
 
     Example
     -------
@@ -797,6 +900,8 @@ def Para(category: type) -> type[Symmetric]:
     ...
     TypeError: monoidal.Diagram is not a symmetric category.
     """
+    if isinstance(category, cat.Functor):
+        return Functor(category)
     if not isinstance(category, type)\
             or not issubclass(category, SymmetricCategory):
         raise TypeError(messages.NOT_SYMMETRIC_CATEGORY.format(
