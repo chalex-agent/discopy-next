@@ -4,8 +4,8 @@ from pytest import mark, raises
 
 from discopy import compact, frobenius, hypergraph
 from discopy.interaction import (
-    Agent, Compact, Configuration, Id, Int, Interaction, Name, Net, Rewriter,
-    Ribbon, System, Term, Ty, combinators)
+    Agent, Compact, Configuration, Functor, Id, Int, Interaction, Name, Net,
+    Rewriter, Ribbon, System, Term, Ty, combinators)
 from discopy.monoidal import Interchange
 from discopy.symmetric import Slide
 from discopy.monoidal import List
@@ -636,3 +636,45 @@ def test_reduce_an_active_pair_of_dual_types():
         expected = to_frobenius(net.to_hypergraph()).normal_form(*rules)
         assert to_frobenius(net.reduce(combinators).to_hypergraph())\
             == expected != to_frobenius(net.to_hypergraph())
+
+
+def test_Int_acts_on_functors():
+    from discopy import ribbon, symmetric
+    from discopy.compact import Ty as T, Box, Diagram as D, Functor as F
+    from discopy.python import Function
+    x, y, z = map(T, "xyz")
+    f, g = Box('f', x @ x, y @ y), Box('g', y @ y, z @ x)
+    G = F({x: x @ y, y: x, z: y}, {
+        f: D.swap(x @ y, x @ y) >> Box('h', x @ y @ x @ y, x @ x),
+        g: Box('k', x @ x, y @ y @ x) >> D.swap(y, y @ x)}, cod=D)
+    flip = F({x: y, y: x, z: z}, {}, cod=D)
+    H = F(flip.ob_map, lambda box: Box(
+        box.name + "'", flip(box.dom), flip(box.cod)), cod=D)
+    X, Y, Z = Ty[T](x, y), Ty[T](y, x), Ty[T](z, y)
+    f_, g_ = Int(D)(f, X, Y), Int(D)(g, Y, Z)
+    hypergraph = lambda diagram: (
+        diagram.dom, diagram.cod, diagram.inside.to_hypergraph())
+    assert hypergraph(Int(G)(f_ >> g_))\
+        == hypergraph(Int(G)(f_) >> Int(G)(g_))
+    assert hypergraph(Int(G)(f_ @ g_))\
+        == hypergraph(Int(G)(f_) @ Int(G)(g_))
+    assert Int(G)(X) == Ty[T](x @ y, x) and Int(G)(-X) == -Int(G)(X)
+    assert Int(G) >> Int(H) == Int(G >> H)
+    assert (Int(G) >> Int(H))(f_) == Int(H)(Int(G)(f_))
+    assert Functor.id(Int(D))(f_) == f_
+    R, S = ribbon.Ty('r'), ribbon.Ty('s')
+    b = ribbon.Box('b', R @ R, S @ S)
+    J = ribbon.Functor({R: S, S: R}, {b: ribbon.Box('c', S @ S, R @ R)},
+                       cod=ribbon.Diagram)
+    r = Int(ribbon.Diagram)(b, Ty(R, S), Ty(S, R))
+    assert Int(J)(r >> r.dagger()) == Int(J)(r) >> Int(J)(r.dagger())
+    K = F({x: int, y: int, z: int},
+          {f: Function(lambda a, b: (b, a + b), (int, int), (int, int)),
+           g: Function(lambda a, b: (a * b, a), (int, int), (int, int))},
+          cod=Function)
+    assert Int(K)(f_ >> g_).inside(2, 3)\
+        == (Int(K)(f_) >> Int(K)(g_)).inside(2, 3)
+    with raises(TypeError, match="not a balanced traced category"):
+        Int(symmetric.Functor({}, {}, cod=D))
+    with raises(TypeError):
+        Int(G)(f)

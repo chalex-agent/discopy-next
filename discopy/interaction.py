@@ -20,6 +20,7 @@ Summary
     Ty
     Ribbon
     Compact
+    Functor
     Net
     Box
     Agent
@@ -76,7 +77,7 @@ Example
 
 from __future__ import annotations
 from types import FunctionType
-from typing import Callable, Self, Sequence, cast
+from typing import Callable, Self, Sequence, cast, overload
 from dataclasses import dataclass
 from functools import wraps
 from itertools import combinations
@@ -1049,18 +1050,121 @@ class Compact(Ribbon, CompactCategory):
         return cls(inside, dom, cod)
 
 
-def Int(category: type) -> type[Ribbon]:
+class Functor(cat.Functor):
+    """
+    The action of the Int construction on a traced functor ``F : C -> D``,
+    i.e. the functor ``Int(F) : Int(C) -> Int(D)`` applying ``F`` to both
+    halves of a type and to the inside of a diagram.
+
+    Parameters:
+        functor : The traced functor ``F`` between balanced traced categories.
+
+    Example
+    -------
+    >>> from discopy.compact import Ty as T, Box, Diagram as D, Functor as F
+    >>> x, y = T('x'), T('y')
+    >>> G = F({x: y, y: x}, {Box('f', x, y): Box('g', y, x)}, cod=D)
+    >>> f = Int(D)(Box('f', x, y), Ty[T](x), Ty[T](y))
+    >>> assert Int(G)(f) == Int(D)(Box('g', y, x), Ty[T](y), Ty[T](x))
+    >>> assert Int(G).dom is Int(D) is Int(G).cod
+    """
+    def __init__(self, functor: cat.Functor):
+        assert_isinstance(functor, cat.Functor)
+        self.functor = functor
+        super().__init__(functor.ob_map, functor.ar_map,
+                         dom=Int(functor.dom), cod=Int(functor.cod))
+
+    @classmethod
+    def id(cls, dom: type[Ribbon] | None = None) -> Functor:
+        """
+        The identity on integer diagrams over a free category, the action of
+        the identity functor on it.
+
+        Parameters:
+            dom : The category of integer diagrams, :class:`Ribbon` by
+                default.
+
+        Example
+        -------
+        >>> from discopy import compact
+        >>> X = Ty[compact.Ty]('x')
+        >>> I = Functor.id(Int(compact.Diagram))
+        >>> assert I(X) == X and I(Int(compact.Diagram).id(X))\\
+        ...     == Int(compact.Diagram).id(X)
+        """
+        natural = (dom or Ribbon).natural
+        return cls(natural.functor_factory.id(natural))
+
+    def then(self, *others: Functor) -> Functor:
+        """
+        The composition of the actions of two functors, the action of their
+        composite: ``Int(F) >> Int(G) == Int(F >> G)``.
+
+        Parameters:
+            others : The other functors with which to compose.
+        """
+        for other in others:
+            assert_isinstance(other, Functor)
+        return type(self)(self.functor.then(
+            *(other.functor for other in others)))
+
+    def __call__(self, other):
+        if isinstance(other, Ty):
+            return self.cod.ob(*map(self.functor, other))
+        if isinstance(other, Ribbon):
+            return self.cod(self.functor(other.inside),
+                            self(other.dom), self(other.cod))
+        raise TypeError(messages.TYPE_ERROR.format(
+            Ribbon, factory_name(type(other))))
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.functor == other.functor
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.functor!r})"
+
+    def to_tree(self) -> dict:
+        """
+        Serialise the action of a functor as the tree of the functor.
+
+        >>> from discopy.compact import Ty as T, Box, Diagram as D
+        >>> from discopy.utils import dumps, loads
+        >>> x = T('x')
+        >>> F = Int(D.functor_factory({x: x}, {}, cod=D))
+        >>> assert loads(dumps(F)) == F
+        """
+        return {"factory": factory_name(type(self)),
+                "functor": self.functor.to_tree()}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Functor:
+        """ Decode a serialised action of a functor, see :meth:`to_tree`. """
+        return cls(from_tree(tree["functor"]))
+
+
+@overload
+def Int(category: cat.Functor) -> Functor: ...
+
+
+@overload
+def Int(category: type) -> type[Ribbon]: ...
+
+
+def Int(category: type | cat.Functor) -> type[Ribbon] | Functor:
     """
     The Int construction :cite:p:`JoyalEtAl96`: the free compact category
     :class:`Compact` on a symmetric traced `category`, or else the free
     ribbon category :class:`Ribbon` on a balanced traced one, with
-    :class:`Ty` as objects in both.
+    :class:`Ty` as objects in both, and its action on a traced functor
+    between them, a :class:`Functor`.
 
     Parameters:
-        category : A balanced traced category, i.e. an arrow type.
+        category : A balanced traced category, i.e. an arrow type, or a
+            traced functor between two of them.
 
     Raises:
-        TypeError : When `category` is not a balanced traced category.
+        TypeError : When `category` is not a balanced traced category, or a
+            functor whose domain or codomain is not.
 
     Example
     -------
@@ -1071,7 +1175,13 @@ def Int(category: type) -> type[Ribbon]:
     Traceback (most recent call last):
     ...
     TypeError: symmetric.Diagram is not a balanced traced category.
+    >>> Int(symmetric.Functor({}, {}, cod=compact.Diagram))
+    Traceback (most recent call last):
+    ...
+    TypeError: symmetric.Diagram is not a balanced traced category.
     """
+    if isinstance(category, cat.Functor):
+        return Functor(category)
     if isinstance(category, type) and issubclass(category, TracedCategory):
         if issubclass(category, SymmetricCategory):
             return Compact[category]
