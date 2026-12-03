@@ -114,9 +114,10 @@ def test_an_unexecuted_notebook_runs_only_when_named(
 
 
 def test_the_docs_build_does_not_run_an_unexecuted_notebook(monkeypatch):
-    pages = {}
+    pages, exported = {}, set()
     monkeypatch.delenv(export_notebooks.SKIP, raising=False)
-    monkeypatch.setattr(export_notebooks, "export", lambda *_, **__: None)
+    monkeypatch.setattr(export_notebooks, "export", lambda nb, **_: (
+        exported.add(export_notebooks.name_of(nb))))
     monkeypatch.setattr(export_notebooks, "write_page", lambda nb, **kw: (
         pages.setdefault(export_notebooks.name_of(nb), kw)))
 
@@ -124,6 +125,8 @@ def test_the_docs_build_does_not_run_an_unexecuted_notebook(monkeypatch):
 
     assert pages["optyx/readme_example"] == {"rendered": False}
     assert pages["optyx/fixpoints"] == {"rendered": True}
+    assert "optyx/readme_example" not in exported
+    assert "optyx/fixpoints" in exported
 
 
 def test_the_docs_extra_installs_what_the_optyx_notebooks_need():
