@@ -46,13 +46,15 @@ from __future__ import annotations
 from discopy import frobenius, messages, tensor
 from discopy.cat import factory
 from discopy.frobenius import Box
-from discopy.abc import CompactCategory, DaggerMonoidalCategory
+from discopy.abc import (
+    ComarkovCategory, CompactCategory, DaggerMonoidalCategory)
 from discopy.matrix import Array, backend
 from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
-    assert_isinstance, assert_iscomposable, factory_name, from_tree,
+    AxiomError, assert_isinstance, assert_iscomposable, factory_name,
+    from_tree,
     product, unbiased)
 
 
@@ -181,6 +183,18 @@ class CQ:
 
     __add__ = __matmul__
 
+    def __pow__(self, n_times: int) -> CQ:
+        """
+        The tensor of ``n_times`` copies of a classical-quantum dimension.
+
+        Parameters:
+            n_times : The number of copies.
+
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert x ** 2 == x @ x and x ** 0 == CQ()
+        """
+        return CQ(self.classical ** n_times, self.quantum ** n_times)
+
     r = l = property(lambda self: CQ(self.classical[::-1], self.quantum[::-1]))
 
 
@@ -205,14 +219,17 @@ def Q(dim=Dim(1)) -> CQ:
 
 
 @factory
-class Channel(Array, CompactCategory, DaggerMonoidalCategory):
+class Channel(
+        Array, CompactCategory, ComarkovCategory, DaggerMonoidalCategory):
     """
     A channel is an :class:`~discopy.matrix.Array` with :class:`CQ` types as
     ``dom`` and ``cod``, a sibling of :class:`~discopy.tensor.Tensor` rather
-    than one: it is a dagger :class:`~discopy.abc.CompactCategory`, with
-    :meth:`copy` and :meth:`discard` on every wire but no merge, so not a
-    hypergraph category. Its composition, tensor and dagger are those of
-    the tensors it doubles to, see :meth:`to_tensor`.
+    than one: it is a dagger :class:`~discopy.abc.CompactCategory` and a
+    :class:`~discopy.abc.ComarkovCategory`, its :meth:`spiders` the
+    classical ones tensored with the double of the quantum ones. It is not
+    Markov, hence not a hypergraph category: discarding a copy of a quantum
+    wire decoheres it, see :meth:`copy`. Its composition, tensor and dagger
+    are those of the tensors it doubles to, see :meth:`to_tensor`.
 
     Parameters:
         array : The array of shape ``dom.to_dim() @ cod.to_dim()``
@@ -427,50 +444,115 @@ class Channel(Array, CompactCategory, DaggerMonoidalCategory):
         return cls.single(Tensor[cls.dtype].copy(x.classical, n))\
             @ cls.double(Tensor[cls.dtype].copy(x.quantum, n))
 
+    @classmethod
+    def twist(cls, dom: CQ) -> Channel:
+        """
+        The twist of a classical-quantum dimension, i.e. the identity, that
+        of its classical dimension tensored with the double of that of its
+        quantum one, as the twist of a tensor is.
+
+        Parameters:
+            dom : The classical-quantum dimension to twist.
+
+        Example
+        -------
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert Channel.twist(x) == Channel.single(Tensor.id(Dim(2)))\\
+        ...     @ Channel.double(Tensor.id(Dim(3)))
+        """
+        return cls.id(dom)
+
+    @classmethod
+    def spiders(cls, n_legs_in: int, n_legs_out: int, typ: CQ, phase=None
+                ) -> Channel:
+        """
+        The spiders of a classical-quantum dimension, i.e. the classical
+        spiders of its classical dimension tensored with the double of the
+        spiders of its quantum one, and with them :meth:`copy` and
+        :meth:`merge`.
+
+        Parameters:
+            n_legs_in : The number of legs in for each spider.
+            n_legs_out : The number of legs out for each spider.
+            typ : The type of the spiders.
+            phase : The phase of the spiders, as for
+                :meth:`~discopy.tensor.Tensor.spiders`.
+
+        Example
+        -------
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert Channel.spiders(1, 2, x)\\
+        ...     == Channel.single(Tensor.spiders(1, 2, Dim(2)))\\
+        ...     @ Channel.double(Tensor.spiders(1, 2, Dim(3)))
+        >>> bit = C(Dim(2))
+        >>> assert Channel.copy(bit) >> Channel.merge(bit)\\
+        ...     == Channel.single(Tensor.copy(Dim(2)) >> Tensor.merge(Dim(2)))
+        """
+        return cls.single(Tensor.spiders(
+            n_legs_in, n_legs_out, typ.classical, phase))\
+            @ cls.double(Tensor.spiders(
+                n_legs_in, n_legs_out, typ.quantum, phase))
+
+    @classmethod
+    def merge(cls, x: CQ, n: int = 2) -> Channel:
+        """
+        The merge of ``n`` copies of ``x``, the spider with ``n`` legs in
+        and one out, whose unit for ``n = 0`` is the double of the quantum
+        spider rather than the dagger of :meth:`discard`.
+
+        >>> bit = C(Dim(2))
+        >>> assert Channel.merge(bit) == Channel.copy(bit).dagger()
+        """
+        return cls.spiders(n, 1, x)
+
     l = property(lambda self: self.transpose(left=True))
     r = property(lambda self: self.transpose(left=False))
 
-    def trace(self, n: int | None = None, left=False, *,
-              dom: CQ | None = None, cod: CQ | None = None,
-              mem: CQ | None = None) -> Channel:
+    def trace(self, n=None, left=False, *, dom=None, cod=None, mem=None
+              ) -> Channel:
         """
-        The trace of a channel over a memory ``mem``, as a cap, the channel
-        and a cup, in the keyword form of
-        :meth:`~discopy.abc.FeedbackCategory.feedback` alone: a
-        :class:`CQ` type is a classical and a quantum block rather than a
-        list of wires, so there are no last ``n`` wires to count. The memory
-        is the end of each block, the start when ``left``.
+        The trace of a channel over a classical-quantum memory ``mem``, i.e.
+        the trace of its classical dimension and that of both copies of its
+        quantum one, made of :meth:`cups` and :meth:`caps`. A channel is
+        traced in the keyword form of
+        :meth:`~discopy.abc.FeedbackCategory.feedback` only: a
+        :class:`CQ` has no length for ``n`` to count objects of.
 
         Parameters:
-            n : Not taken, there being no wires to count.
-            left : Whether the memory is the start of each block.
-            dom : Not taken, the domain is what the memory leaves.
-            cod : Not taken, the codomain is what the memory leaves.
+            n : Not taken, the memory being ``mem``.
+            left : Whether to trace the first objects rather than the last.
+            dom : The domain of the trace, what ``mem`` leaves by default.
+            cod : The codomain of the trace, what ``mem`` leaves by default.
             mem : The memory to trace over.
 
         Example
         -------
-        >>> x = Q(Dim(2)) @ C(Dim(2))
-        >>> assert Channel.swap(x, x).trace(mem=x) == Channel.id(x)
-        >>> assert Channel.swap(x, x).trace(mem=x, left=True) == Channel.id(x)
-        >>> Channel.swap(x, x).trace(1)
+        >>> x = CQ(Dim(2), Dim(3))
+        >>> assert Channel.swap(x, x).trace(mem=x) == Channel.id(x)\\
+        ...     == Channel.swap(x, x).trace(mem=x, left=True)
+        >>> assert Channel.id(x @ x).trace(mem=x) == Channel.id(x) @ Channel(
+        ...     18, CQ(), CQ())
+        >>> Channel.id(x).trace()  # doctest: +ELLIPSIS
         Traceback (most recent call last):
-        ...
-        TypeError: A channel is traced over a CQ memory, not over 1 wires: \
-a CQ type has no last wire.
+            ...
+        TypeError: A channel is traced over a memory mem, e.g. ...
         """
-        if mem is None or (n, dom, cod) != (None, None, None):
-            raise TypeError(messages.CHANNEL_TRACE.format(n))
-        dom, cod = (CQ(*(
-            dim[len(part):] if left else dim[:len(dim) - len(part)]
-            for dim, part in zip(
-                (typ.classical, typ.quantum), (mem.classical, mem.quantum))))
-            for typ in (self.dom, self.cod))
+        if n is not None or mem is None:
+            raise TypeError(messages.CQ_TRACE)
+        k, m = len(mem.classical), len(mem.quantum)
+        rest = [CQ(x.classical[k:], x.quantum[m:]) if left else CQ(
+            x.classical[:len(x.classical) - k], x.quantum[:len(x.quantum) - m])
+            for x in (self.dom, self.cod)]
+        dom, cod = (y if x is None else x for x, y in zip((dom, cod), rest))
+        if (self.dom, self.cod) != (
+                (mem @ dom, mem @ cod) if left else (dom @ mem, cod @ mem)):
+            raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
+        cls = type(self)
         if left:
-            return self.caps(mem.r, mem) @ dom >> mem.r @ self\
-                >> self.cups(mem.r, mem) @ cod
-        return dom @ self.caps(mem, mem.r) >> self @ mem.r\
-            >> cod @ self.cups(mem, mem.r)
+            return cls.caps(mem.r, mem) @ cls.id(dom)\
+                >> cls.id(mem.r) @ self >> cls.cups(mem.r, mem) @ cls.id(cod)
+        return cls.id(dom) @ cls.caps(mem, mem.r)\
+            >> self @ cls.id(mem.r) >> cls.id(cod) @ cls.cups(mem, mem.r)
 
     @classmethod
     def measure(cls, dim: Dim, destructive=True) -> Channel:

@@ -92,8 +92,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, replace
-from functools import cached_property, reduce, wraps
-from operator import index, matmul
+from functools import cached_property, partialmethod, reduce, wraps
+from operator import ge, gt, index, le, lt, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
@@ -1409,12 +1409,112 @@ matrix until it implements its own.
 """
 
 
+def attribute_key(value) -> tuple:
+    """
+    The key an attribute is compared by in :meth:`Serialisable.order_key`,
+    ranked by kind so that any two keys compare: ``None``, then numbers,
+    strings, terms with :code:`serialised_attrs`, tuples, shortest first then
+    lexicographically, and anything else by its ``repr``.
+
+    >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
+    >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
+    >>> assert attribute_key(("b", )) < attribute_key(("a", "a"))
+    """
+    if value is None:
+        return (0, )
+    if isinstance(value, (int, float)) and value == value:
+        return (1, value)
+    if isinstance(value, str):
+        return (2, value)
+    if isinstance(value, Serialisable) and hasattr(value, "serialised_attrs"):
+        return (3, value.order_key())
+    if isinstance(value, tuple):
+        return (4, len(value), tuple(map(attribute_key, value)))
+    return (5, repr(value))
+
+
 class Serialisable[T](Testable[T]):
     """
     A type whose terms are written down and read back: by their
     representation, their string, their pickle, their deep copy and their
     tree, each with the law that it is a roundtrip.
+
+    A type that declares :code:`serialised_attrs`, the arguments of its
+    constructor as its signature lists them, is ordered by them, see
+    :meth:`compare`.
     """
+    serialised_attrs: ClassVar[tuple[str, ...]]
+
+    def order_key(self) -> tuple:
+        """
+        The factory of a term then the :func:`attribute_key` of each of its
+        :code:`serialised_attrs`, which :meth:`compare` compares
+        lexicographically.
+
+        >>> from discopy.cat import Box, Ob
+        >>> print(*Box('f', Ob('x'), Ob('y'), data=[1]).order_key())
+        cat.Box (2, 'f') (3, ('cat.Ob', (2, 'x'))) (3, ('cat.Ob', (2, 'y'))) \
+(1, False) (5, '[1]') (4, 0, ()) (2, 'bubble')
+        """
+        return (factory_name(type(self)), *(
+            attribute_key(getattr(self, attr.lstrip("*")))
+            for attr in self.serialised_attrs if attr != "*"))
+
+    def compare(self, other, relation: Callable[[Any, Any], bool]) -> bool:
+        """
+        Whether two terms are in a ``relation`` between keys, e.g.
+        :func:`operator.lt`: each is keyed by its :meth:`order_key`, i.e. by
+        factory then by its :code:`serialised_attrs` lexicographically, then
+        by ``repr``, which is how ``<``, ``<=``, ``>`` and ``>=`` are defined.
+        Of two terms with distinct ``repr``, as transparency asks of unequal
+        ones, exactly one is less than the other, and two equal terms of
+        distinct ``repr``, e.g. colours of distinct labels, are ordered too.
+
+        >>> from discopy.cat import Box, Ob
+        >>> x, y, z = map(Ob, "xyz")
+        >>> f, g = Box('f', x, y), Box('f', x, z)
+        >>> assert f < g and not g < f and g > f and f <= f and g >= f
+        >>> assert Box('f', y, y) < Box('g', x, x)
+        >>> h = Box('f', x, y, data=1)
+        >>> assert (f < h) != (h < f) and not f < f
+        >>> assert sorted([g, f]) == sorted([f, g]) == [f, g]
+
+        Wires are ordered by name, then by colours and dagger.
+
+        >>> from discopy.monoidal import Colour, Diagram, Ty, Wire
+        >>> w = Wire('x')
+        >>> assert Wire('w') < w < w.dagger() and not w.dagger() < w
+        >>> assert w.dagger() > w and not w > w.dagger() and not w < w
+
+        Types are ordered by length first, then lexicographically on the
+        objects inside, then by colour.
+
+        >>> x, y, z = map(Ty, "xyz")
+        >>> assert sorted([z, x @ y, x, y]) == [x, y, z, x @ y]
+        >>> assert x < x[::-1] and x[::-1] > x and not x > x[::-1]
+        >>> assert Ty.id(Colour('green')) < Ty.id(Colour('red'))
+
+        Terms of distinct factories are ordered by factory, and a term with
+        no :code:`serialised_attrs`, e.g. a diagram, is not ordered.
+
+        >>> from discopy.tensor import Dim
+        >>> assert Dim(2) < Colour('x') < Ty('x') < Wire('x')
+        >>> Diagram.id(x) < Diagram.id(y)
+        Traceback (most recent call last):
+        ...
+        TypeError: '<' not supported between instances of 'Diagram' and \
+'Diagram'
+        """
+        if not all(hasattr(term, "serialised_attrs") and isinstance(
+                term, Serialisable) for term in (self, other)):
+            return NotImplemented
+        return relation(
+            (self.order_key(), repr(self)), (other.order_key(), repr(other)))
+
+    __lt__ = partialmethod(compare, relation=lt)
+    __le__ = partialmethod(compare, relation=le)
+    __gt__ = partialmethod(compare, relation=gt)
+    __ge__ = partialmethod(compare, relation=ge)
 
     @classmethod
     def environment(cls) -> dict:

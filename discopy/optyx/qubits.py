@@ -393,7 +393,7 @@ class Circuit(Diagram):
         if name == "CRy":
             return Controlled(Ry(*phases))
         if name in GATES and phases:
-            return GATES[name](*phases)  # ty: ignore[call-non-callable]
+            return GATES[name](*phases)
         if name in GATES:
             return GATES[name]
         if name.removesuffix("dg") in GATES:

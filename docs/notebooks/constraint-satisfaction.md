@@ -12,18 +12,18 @@ import marimo as mo
 [*Tiny Recursive Message Passing*](https://arxiv.org/abs/2610.18649) solves constraint satisfaction problems with tiny weight-shared message-passing networks trained on the problem's own graph.
 In DisCoPy, the problem and the network are two readings of the same diagram:
 
-* [`discopy.csp`](../../_api/discopy.csp.html) writes an instance as a [`frobenius.Hypergraph`](../../_api/discopy.frobenius.Hypergraph.html) with one spider per variable and one box per constraint, and interprets its [`Language`](../../_api/discopy.csp.Language.html) as a tensor functor;
-* [`discopy.neural`](../../_api/discopy.neural.html) turns each variable into a stateful site and each constraint symbol into one shared module, so that the parameters are indexed by the signature rather than by the size of the instance.
+* [`discopy.csp`](../_api/discopy.csp.html) writes an instance as a [`frobenius.Hypergraph`](../_api/discopy.frobenius.Hypergraph.html) with one spider per variable and one box per constraint, and interprets its [`Language`](../_api/discopy.csp.Language.html) as a tensor functor;
+* [`discopy.neural`](../_api/discopy.neural.html) turns each variable into a stateful site and each constraint symbol into one shared module, so that the parameters are indexed by the signature rather than by the size of the instance.
 
 ## 1. A problem is a diagram
 
-An instance of [`discopy.csp`](../../_api/discopy.csp.html) is an arrow of the free hypergraph category on a relational signature: every variable is a spider of its sort, and every constraint is a box plugged onto the tuple of variables in its scope.
+An instance of [`discopy.csp`](../_api/discopy.csp.html) is an arrow of the free hypergraph category on a relational signature: every variable is a spider of its sort, and every constraint is a box plugged onto the tuple of variables in its scope.
 Four families from the paper come built in:
 
-* [`csp.sudoku(n)`](../../_api/discopy.csp.sudoku.html) has $n^4$ spiders of sort `digit` (values $0, \dots, n^2 - 1$) and $3 n^2$ `AllDifferent` boxes on the rows, columns and $n \times n$ blocks;
-* [`csp.queens(n)`](../../_api/discopy.csp.queens.html) has $n^2$ spiders of sort `bit`, `ExactlyOne` on each row and column, and `AtMostOne` on each diagonal of at least two squares;
-* [`csp.cnf(clauses)`](../../_api/discopy.csp.cnf.html) has one `bit` per Boolean variable, one `Or` box per clause, and a fresh `bit` wired through `Not` for every negated literal so that `Or` is one symmetric symbol at every arity;
-* [`csp.maze(grid)`](../../_api/discopy.csp.maze.html) has one `bit` per walkable edge saying whether the path takes it, `ExactlyOne` at the start `S` and goal `G`, and `ZeroOrTwo` at every other walkable cell `.`.
+* [`csp.sudoku(n)`](../_api/discopy.csp.sudoku.html) has $n^4$ spiders of sort `digit` (values $0, \dots, n^2 - 1$) and $3 n^2$ `AllDifferent` boxes on the rows, columns and $n \times n$ blocks;
+* [`csp.queens(n)`](../_api/discopy.csp.queens.html) has $n^2$ spiders of sort `bit`, `ExactlyOne` on each row and column, and `AtMostOne` on each diagonal of at least two squares;
+* [`csp.cnf(clauses)`](../_api/discopy.csp.cnf.html) has one `bit` per Boolean variable, one `Or` box per clause, and a fresh `bit` wired through `Not` for every negated literal so that `Or` is one symmetric symbol at every arity;
+* [`csp.maze(grid)`](../_api/discopy.csp.maze.html) has one `bit` per walkable edge saying whether the path takes it, `ExactlyOne` at the start `S` and goal `G`, and `ZeroOrTwo` at every other walkable cell `.`.
 
 ```python {.marimo}
 from discopy import csp
@@ -63,8 +63,8 @@ mo.md(f"""
 """)
 ```
 
-Because a hypergraph category has cups and caps, a planar diagram whose boxes have both inputs and outputs represents the same instance once converted with `Hypergraph.from_diagram`: [`csp.scopes`](../../_api/discopy.csp.scopes.html) reads each box's inputs followed by its outputs.
-[`csp.maze_diagram`](../../_api/discopy.csp.maze_diagram.html) draws the maze directly in the plane, one layer per row of the grid, a vertical wire to the row below and a cup for each horizontal edge:
+Because a hypergraph category has cups and caps, a planar diagram whose boxes have both inputs and outputs represents the same instance once converted with `Hypergraph.from_diagram`: [`csp.scopes`](../_api/discopy.csp.scopes.html) reads each box's inputs followed by its outputs.
+[`csp.maze_diagram`](../_api/discopy.csp.maze_diagram.html) draws the maze directly in the plane, one layer per row of the grid, a vertical wire to the row below and a cup for each horizontal edge:
 
 ```python {.marimo}
 csp.maze_diagram(MAZE).draw(wire_labels=False, figsize=(5, 5))
@@ -72,8 +72,8 @@ csp.maze_diagram(MAZE).draw(wire_labels=False, figsize=(5, 5))
 
 ## 2. Its language is a functor
 
-A [`csp.Language`](../../_api/discopy.csp.Language.html) sends each sort to a finite set `range(size)` and each constraint symbol to its relation.
-`Language.functor` turns that interpretation into a [`tensor.Functor`](../../_api/discopy.tensor.Functor.html): over `bool`, an open instance evaluates to the projection of its solutions onto its free output wires; over `int`, a closed instance contracts to the number of its solutions without enumerating them.
+A [`csp.Language`](../_api/discopy.csp.Language.html) sends each sort to a finite set `range(size)` and each constraint symbol to its relation.
+`Language.functor` turns that interpretation into a [`tensor.Functor`](../_api/discopy.tensor.Functor.html): over `bool`, an open instance evaluates to the projection of its solutions onto its free output wires; over `int`, a closed instance contracts to the number of its solutions without enumerating them.
 
 ```python {.marimo}
 counts = {
@@ -89,8 +89,8 @@ assert counts == {
 mo.md(", ".join(f"**{_k}**: {_v} solution(s)" for _k, _v in counts.items()))
 ```
 
-Before searching or learning, [`Language.propagate`](../../_api/discopy.csp.Language.html#discopy.csp.Language.propagate) runs arc consistency: each variable starts with a set of candidate values, and each round keeps only the values supported by an assignment of every incident scope.
-It never discards a value that some solution takes, and [`Language.holds`](../../_api/discopy.csp.Language.html#discopy.csp.Language.holds) checks whether a complete assignment satisfies every constraint of the instance.
+Before searching or learning, [`Language.propagate`](../_api/discopy.csp.Language.html#discopy.csp.Language.propagate) runs arc consistency: each variable starts with a set of candidate values, and each round keeps only the values supported by an assignment of every incident scope.
+It never discards a value that some solution takes, and [`Language.holds`](../_api/discopy.csp.Language.html#discopy.csp.Language.holds) checks whether a complete assignment satisfies every constraint of the instance.
 
 On the tree-shaped maze, `propagate` narrows all 16 edges to singletons — the unique path of length 10 from `S` to `G`.
 On a $4 \times 4$ Sudoku with five clues, `propagate` likewise deduces the whole board; drop one clue to restore the symmetry between digits `2` and `3` (values `1` and `2` in code), and arc consistency stops with pairs of candidates on the eight unfixed cells.
@@ -135,9 +135,9 @@ Solved $4 \\times 4$ Sudoku from 5 clues (`holds = True`):
 ## 3. A network is a functor on the same diagram, read with the variable as a box
 
 Where `Language.functor` sends a variable spider to tensor contraction and a constraint box to a fixed relation table, recursive message passing replaces each variable spider with a stateful `cell` box and assigns **one PyTorch module per box name**.
-Because every cell shares one [`Site`](../../_api/discopy.neural.cell.Site.html) (or [`PeerSite`](../../_api/discopy.neural.cell.PeerSite.html)) and every constraint of the same symbol shares one permutation-equivariant [`DeepSet`](../../_api/discopy.neural.cell.DeepSet.html), the parameter count is fixed by the signature and the widths `(dim, state_dim, hidden, y_dim)` rather than by the size of the board.
+Because every cell shares one [`Site`](../_api/discopy.neural.cell.Site.html) (or [`PeerSite`](../_api/discopy.neural.cell.PeerSite.html)) and every constraint of the same symbol shares one permutation-equivariant [`DeepSet`](../_api/discopy.neural.cell.DeepSet.html), the parameter count is fixed by the signature and the widths `(dim, state_dim, hidden, y_dim)` rather than by the size of the board.
 
-[`discopy.neural.signature`](../../_api/discopy.neural.signature.html) draws both wirings as closed maps in `discopy.frobenius`, and [`discopy.neural.wiring`](../../_api/discopy.neural.wiring.html) compiles the scopes of `csp.sudoku(3)` directly into the gather tables of [`FactorNet`](../../_api/discopy.neural.recursion.FactorNet.html) (on the 27 scopes of 9 cells) and [`PeerNet`](../../_api/discopy.neural.recursion.PeerNet.html) (on their primal graph, 20 peers per cell):
+[`discopy.neural.signature`](../_api/discopy.neural.signature.html) draws both wirings as closed maps in `discopy.frobenius`, and [`discopy.neural.wiring`](../_api/discopy.neural.wiring.html) compiles the scopes of `csp.sudoku(3)` directly into the gather tables of [`FactorNet`](../_api/discopy.neural.recursion.FactorNet.html) (on the 27 scopes of 9 cells) and [`PeerNet`](../_api/discopy.neural.recursion.PeerNet.html) (on their primal graph, 20 peers per cell):
 
 ```python {.marimo}
 import torch
@@ -186,10 +186,10 @@ mo.md(f"""
 """)
 ```
 
-In [`discopy.neural.lattice`](../../_api/discopy.neural.lattice.html), a $9 \times 9$ Sudoku puzzle is carried as a candidate lattice `x` in $\{0, 1\}^{B \times 81 \times 9}$: each given clue is one-hot and each blank cell starts with all nine digits alive.
+In [`discopy.neural.lattice`](../_api/discopy.neural.lattice.html), a $9 \times 9$ Sudoku puzzle is carried as a candidate lattice `x` in $\{0, 1\}^{B \times 81 \times 9}$: each given clue is one-hot and each blank cell starts with all nine digits alive.
 One supervision step (`factor_net.step`) runs 10 cycles of 5 message-passing rounds, reads the keep/kill (`bce`), symbol (`sm`) and conflict (`conf`) heads off the answer trace, kills candidates below threshold (never touching a given), and pins one multi-candidate cell when no conflict fires.
 
-At test time, [`lattice.solve`](../../_api/discopy.neural.lattice.solve.html) steps parallel chains of candidate lattices, resetting chains that enter conflict, and grades each accepted board against its stored solution with `grade`, `lattice.exact` by default.
+At test time, [`lattice.solve`](../_api/discopy.neural.lattice.solve.html) steps parallel chains of candidate lattices, resetting chains that enter conflict, and grades each accepted board against its stored solution with `grade`, `lattice.exact` by default.
 `sudoku_language.holds(sudoku_graph, assignment)` checks a board against the constraints themselves instead, with no stored solution.
 Below is one untrained step on a 30-clue $9 \times 9$ board, showing the candidate-set sizes ($1$–$9$) per cell before and after projection:
 

@@ -89,8 +89,8 @@ docstring. A module whose import itself needs an extra goes in `UNIMPORTABLE` in
 `test/plugin.py`, and a package goes in `UNIMPORTABLE_PACKAGES`.
 
 CI also runs every marimo notebook in `docs/notebooks/` but those of `UNEXECUTED` below on
-each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build links to each notebook
-instead of running it, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
+each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build shows each notebook
+without running it, its outputs left out, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
 `all` group synced, run `uv run python docs/export_notebooks.py --check`, adding notebook names
 (e.g. `qnlp` or `optyx/bose_hubbard`) to check only those (a name that matches no notebook
 fails the command) and `--jobs N` to run N at a time.
@@ -98,7 +98,7 @@ A notebook that a tracked bug breaks is listed in `KNOWN_BROKEN` in that script 
 and `--check` expects it to fail: it fails when such a notebook executes, so the entry is
 removed once its bug is fixed. A notebook listed in `UNEXECUTED`, e.g. the old optyx
 README `optyx/readme_example`, runs only when named: neither `--check` nor the docs build runs
-it, and its page links to its source. Each notebook runs from its own directory on the `discopy`
+it, and its page shows its cells without outputs. Each notebook runs from its own directory on the `discopy`
 of the script's own tree, so a git worktree checks its own code, not the main checkout's
 editable install.
 
@@ -408,32 +408,6 @@ GitHub workflow runs all four on `main` and on a pull request touching
 `benchmark/test_egraph.py`, which the test replays, or what installs the
 environment.
 
-## Build the paper
-
-`paper/` holds the source of the tool paper, in [Typst](https://typst.app), and it is checked
-as the code is. `test/paper_build.py` runs its Python listings in order in one namespace, as
-`test/readme.py` runs the README's, draws each figure from the value a listing named, once
-with the Typst backend and once with the TikZ one, writes its LaTeX with `paper/transpile.py`,
-and compiles both where their compiler is installed:
-
-```shell
-uv sync --group all
-uv run pytest test/paper_build.py -rs
-uv run python -m paper.build --pdf  # paper/main.pdf from Typst, paper/latex.pdf from LaTeX
-```
-
-Typst downloads the CeTZ package on its first run. The LaTeX build needs `latexmk` and what
-`paper/preamble.tex` loads, on Debian the packages the `paper` workflow installs: its test is
-skipped without `latexmk`, and fails with it when a package is missing. A `python` fence of the paper runs, a `py` fence is shown and not run, and
-`#drawing("name")` is the drawing of the value `name` of the listings. `paper/transpile.py`
-reads the part of Typst its docstring lists and raises `Unsupported` on anything else: write
-the paper within it, or add the LaTeX of what you need to it. The references are those of the
-docs, `docs/discopy.bib`. `paper/figures/`, `paper/main.tex` and the PDFs are built, not
-committed: the `paper` workflow uploads them as the `paper` artifact, on `main` and on a pull
-request that touches the paper or the library its listings run. The tests that build the paper
-are marked `slow`, since its listings import PyTorch and JAX: on a pull request that workflow
-is what runs them.
-
 ## Build the docs
 
 You can build the documentation locally with [sphinx](https://www.sphinx-doc.org/en/master/):
@@ -446,8 +420,7 @@ uv run sphinx-build -j auto docs docs/_build/html
 
 You do not need to build them to see what a pull request changes: the `docs`
 job of the `build` workflow builds them and uploads them as the `docs`
-artifact, to download, though its notebooks do not show when opened from disk
-([#526](https://github.com/discopy/discopy/issues/526)). Upstream, Read the Docs
+artifact, which you can download; its notebooks are shown without their outputs. Upstream, Read the Docs
 also builds every pull request, the marimo notebooks included, and its check
 links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's
@@ -561,9 +534,9 @@ We use the following convention so that documentation images are generated and c
 ```
 Example
 -------
->>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
->>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
->>> (f0 @ f1).draw(doctest='docs/_static/monoidal/tensor-example.svg')
+>>> X, Y, Z, W = Ty("X"), Ty("Y"), Ty("Z"), Ty("W")
+>>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+>>> (f0 @ f1).draw(doctest="docs/_static/monoidal/tensor-example.svg")
 
 .. image:: /_static/monoidal/tensor-example.svg
     :align: center
