@@ -435,9 +435,7 @@ for law in (
         "merge_associativity", "merge_commutativity", "merge_unitality",
         "merge_coherence", "copy_counitality", "copy_coassociativity",
         "copy_cocommutativity", "discard_coherence", "copy_coherence",
-        "multiplication", "comultiplication", "copy_naturality",
-        "discard_naturality", "merge_naturality", "noise_naturality",
-        "bialgebra", "copy_noise", "discard_merge", "discard_noise"):
+        "multiplication", "comultiplication"):
     setattr(Channel, law, getattr(Tensor, law).failing(messages.CQ_CHANNEL))
 
 

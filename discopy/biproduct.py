@@ -297,8 +297,14 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         >>> x, y = Ty('x'), Ty('y')
         >>> f = Diagram.from_cofunction([1, 0, 0], x @ y)
         >>> assert f == Matrix(x @ y, y @ x @ x, [[0, 1, 1], [1, 0, 0]])
+        >>> Diagram.from_cofunction([-1], x @ y)
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected indices below 2, got [-1] instead.
         """
-        cofunc = list(cofunc)
+        cofunc = [index(i) for i in cofunc]
+        if any(not 0 <= i < len(dom) for i in cofunc):
+            raise ValueError(messages.OUT_OF_RANGE.format(len(dom), cofunc))
         cod = dom[:0].tensor(*(dom[i] for i in cofunc))
         return cls.from_matrix([[int(i == k) for k in cofunc]
                                 for i in range(len(dom))], dom, cod)
@@ -312,7 +318,9 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         >>> f = Diagram.from_function([1, 0, 0], x @ y)
         >>> assert f == Matrix(y @ x @ x, x @ y, [[0, 1], [1, 0], [1, 0]])
         """
-        func = list(func)
+        func = [index(j) for j in func]
+        if any(not 0 <= j < len(cod) for j in func):
+            raise ValueError(messages.OUT_OF_RANGE.format(len(cod), func))
         dom = cod[:0].tensor(*(cod[j] for j in func))
         return cls.from_matrix([[int(j == k) for j in range(len(cod))]
                                 for k in func], dom, cod)

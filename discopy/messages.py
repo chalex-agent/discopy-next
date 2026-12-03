@@ -379,3 +379,7 @@ ILL_TYPED_PATH = "There is no path from {} to {}."
 SCALAR_SPIDER = (
     "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
     "which a biproduct category identifies with the identity of the unit.")
+OUT_OF_RANGE = "Expected indices below {}, got {} instead."
+KRONECKER_NO_BIPRODUCT = (
+    "The Kronecker product is no biproduct: copy, discard, merge and noise "
+    "are spiders, natural only on the basis vectors.")
