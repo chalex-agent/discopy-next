@@ -901,7 +901,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(Ty())
         """
         now = cls.category.copy(dom.now, n)
-        cod = dom ** n if n else type(dom)()
+        cod = dom ** n
         _later = None if dom.is_constant else lambda: cls.copy(dom.later, n)
         return cls(now, dom, cod,
                    _later=_later)
