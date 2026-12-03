@@ -1,6 +1,6 @@
 """
 The rules of every enrolled category, see
-:meth:`discopy.testable.Testable.matrix`.
+:meth:`discopy.testable.Testable.axiom_matrix`.
 """
 
 import pytest
@@ -17,7 +17,7 @@ def cells():
     One parameter per rule, skipped when it does not apply and a strict
     expected failure when it is declared broken.
     """
-    for rule in Testable.matrix(once=PROFILE == "fast", kind=Rule):
+    for rule in Testable.axiom_matrix(once=PROFILE == "fast", kind=Rule):
         reason = (rule.__doc__ or "").strip()
         if not rule.applicable:
             marks = pytest.mark.skip(reason=reason)
