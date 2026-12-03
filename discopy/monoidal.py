@@ -3213,6 +3213,14 @@ class Box(cat.Box, Diagram):
         vars(self)["locations"] = locations
 
     def fields(self, **changes) -> dict:
+        """
+        Those of :class:`cat.Box`, with the :attr:`locations` the box was
+        given rather than those of its args.
+
+        >>> x = Ty('x')
+        >>> f = Box('f', x, x, locations={'io'})
+        >>> assert f.bubble().fields()["locations"] == frozenset()
+        """
         own = {"locations": vars(self).get("locations", frozenset())}\
             if "locations" in self.serialised_attrs else {}
         return super().fields(**own | changes)
