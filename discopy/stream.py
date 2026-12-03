@@ -111,7 +111,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 
-from discopy import messages, symmetric, testable
+from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
     DelayCategory, FeedbackCategory, MarkovCategory, NamedGeneric)
 from discopy.testable import TestableGeneric
@@ -340,7 +340,7 @@ class Ty[base](NamedGeneric):
             types.map(lambda x: cls(x).delay()))
 
     __matmul__ = symmetric.Ty.__matmul__
-    __pow__ = symmetric.Ty.__pow__
+    __pow__ = monoidal.List.__pow__
 
 
 NO_TREE = messages.NO_TREE_STREAM
