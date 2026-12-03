@@ -125,7 +125,7 @@ class Diagram(
         return cls.Eval(exponent >> base, left=left)
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor=Diagram.Functor)
+        return monoidal.Diagram.to_drawing(self, functor=self.Functor)
 
     currying_symmetry = ClosedSymmetricCategory.currying_symmetry.failing(
         messages.FREE_CURRY)

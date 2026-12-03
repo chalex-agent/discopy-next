@@ -319,9 +319,6 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
     def is_linear(self):
         return all(box.is_linear for box in self.boxes)
 
-    def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor=Functor)
-
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.CURRY_HAS_NO_DAGGER)
     dagger_monoidality_monoidal = DaggerMonoidalCategory.dagger_monoidality\
