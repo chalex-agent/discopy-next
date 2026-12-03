@@ -127,6 +127,10 @@ what the identity functor does to a lambda term, he ruled:
   it takes a single prompt for anyone to update with the new syntax so breaking changes are not a
   big deal".
 - No method compiles a term of one level into another, e.g. no `to_frobenius`: a functor does.
+- The property matrix states the equations of this record as laws of the terms: `reading` at
+  every level from `cat` up, and from `closed` up `eval_functoriality`, a term evaluated by a
+  functor is the image of its diagram, and `kappa_currying`, the lambda of a term is the currying
+  of its kappa.
 
 ## Status
 
