@@ -20,7 +20,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Swap
     Permutation
@@ -117,7 +116,6 @@ class Diagram(
     permutation_factory: ClassVar[type["Permutation"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
 
@@ -148,7 +146,6 @@ class Box(closed.monoidal.Box, symmetric.Box, Diagram):
 class Eval(closed.monoidal.Eval, Box):
     """ The evaluation of an exponential type, on either side. """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs + ("*", )
-    drawing_name = "__call__"
 
     def __getnewargs__(self):
         """ The arguments of the constructor, which a pickle reads. """
@@ -165,13 +162,6 @@ class Eval(closed.monoidal.Eval, Box):
         Eval(y >> x, left=False)
         """
         return self.name if self.left else self.name[:-1] + ", left=False)"
-
-
-class Coeval(closed.monoidal.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
-    serialised_attrs = closed.monoidal.Coeval.serialised_attrs + ("*", )
-    __getnewargs__ = Eval.__getnewargs__
-    __str__ = Eval.__str__
 
 
 class Curry(closed.monoidal.Curry, Box):
@@ -217,7 +207,6 @@ Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.sum_factory = Sum
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)

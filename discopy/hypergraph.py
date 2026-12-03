@@ -85,8 +85,8 @@ from discopy import cat, cmap, messages
 from discopy.abc import (
     BalancedCategory, BraidedCategory, ColouredMonoid, ComarkovCategory,
     CompactCategory, DaggerMonoidalCategory, HypergraphCategory,
-    MarkovCategory, PivotalCategory, RigidCategory, SymmetricCategory,
-    TracedCategory)
+    MarkovCategory, MonoidalCategory, PivotalCategory, RigidCategory,
+    SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -653,6 +653,34 @@ class Hypergraph[category](
             tuple(-phase for phase in self.phases))
 
     @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of the category that a hypergraph implements, so that its
+        hypergraphs declare as much structure as it has and no more: not the
+        currying of a closed category that is not compact, nor the head and
+        tail of a dataflow category.
+
+        >>> from discopy import braided, markov, closed
+        >>> from discopy.abc import ClosedMonoidalCategory
+        >>> assert issubclass(Hypergraph[markov.Diagram], MarkovCategory)
+        >>> assert not issubclass(
+        ...     Hypergraph[braided.Diagram], SymmetricCategory)
+        >>> assert not issubclass(
+        ...     Hypergraph[closed.markov.Diagram], ClosedMonoidalCategory)
+        """
+        def implements(level, name):
+            return any(
+                hasattr(owner, name) and not getattr(
+                    getattr(owner, name), "__isabstractmethod__", False)
+                for owner in (cls, level))
+        return tuple(
+            level for level in category.__mro__
+            if level.__module__ == "discopy.abc"
+            and issubclass(level, MonoidalCategory)
+            and all(implements(level, name)
+                    for name in level.__abstractmethods__))
+
+    @classmethod
     def swap(cls, left, right):
         """
         The swap of a symmetric category, absorbed into the wiring.
@@ -732,7 +760,8 @@ class Hypergraph[category](
         cod = cls.ob.tensor(*(doms[i] for i in xs)) if dom else cls.ob.unit()
         boxes = ()
         dom_wires = tuple(range(len(dom)))
-        cod_wires = tuple(Function.permutation(xs, [len(typ) for typ in doms]))
+        cod_wires = tuple(Permutation(Function.permutation(
+            xs, [len(typ) for typ in doms])).dagger())
         return cls(dom, cod, boxes, (dom_wires, (), cod_wires))
 
     @classmethod
@@ -2728,9 +2757,9 @@ class Hypergraph[category](
         spider_types = dict(enumerate(self.spider_types))
         depths = list(range(len(self.boxes)))
         insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (input_wires, _)) in enumerate(
+        for spider, (typ, (input_wires, output_wires)) in enumerate(
                 zip(self.spider_types, self.spider_wires)):
-            if len(input_wires) == 1:
+            if len(input_wires) == 1 or not (input_wires or output_wires):
                 continue
             producer = getattr(
                 self.ports[max(input_wires)], "depth", None
@@ -2763,9 +2792,9 @@ class Hypergraph[category](
         spider_types = dict(enumerate(self.spider_types))
         depths, n_boxes = list(range(len(self.boxes))), len(self.boxes)
         insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (_, output_wires)) in enumerate(
+        for spider, (typ, (input_wires, output_wires)) in enumerate(
                 zip(self.spider_types, self.spider_wires)):
-            if len(output_wires) == 1:
+            if len(output_wires) == 1 or not (input_wires or output_wires):
                 continue
             consumer = getattr(
                 self.ports[min(output_wires)], "depth", None
@@ -3354,9 +3383,11 @@ class Hypergraph[category](
         if not isclass(trace) or issubclass(category, SymmetricCategory):
             trace = ()
         permutation = getattr(category, "permutation_factory", ())
+        wait = getattr(category, "wait_factory", ())
 
         def image(box):
-            if isinstance(box, trace):
+            if isinstance(box, trace)\
+                    or isinstance(box, wait) and box.dom != box.cod:
                 return factory.from_box(box)
             if isinstance(box, permutation):
                 wires = tuple(range(len(box.dom))), (), tuple(box.perm)

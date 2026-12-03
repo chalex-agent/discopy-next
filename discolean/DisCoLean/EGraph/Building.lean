@@ -7,7 +7,7 @@ The law `EGraph.building` of the Python: for every history that the Python
 accepts, `History.build` is `History.fold`.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 namespace Builder
 
@@ -365,4 +365,4 @@ theorem adding (g : Graph) (valid : g.Valid)
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

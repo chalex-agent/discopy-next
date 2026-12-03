@@ -38,11 +38,10 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Pack
     Unpack
-    Function
+    Cofunction
     Swap
     Permutation
     Copy
@@ -305,12 +304,11 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
     box_factory: ClassVar[type["Box"]]
     functor_factory: ClassVar[type["Functor"]]
     copy_factory: ClassVar[type["Copy"]]
-    function_factory: ClassVar[type["Function"]]
+    cofunction_factory: ClassVar[type["Cofunction"]]
     swap_factory: ClassVar[type["Swap"]]
     permutation_factory: ClassVar[type["Permutation"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     discard_factory: ClassVar[type["Discard"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
@@ -402,10 +400,6 @@ class Eval(closed.symmetric.Eval, Box):
     "The evaluation of an exponential type in a closed Markov diagram."
 
 
-class Coeval(closed.symmetric.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
-
-
 class Curry(closed.symmetric.Curry, Box):
     "The currying of a closed Markov diagram, linear when its argument is."
 
@@ -490,8 +484,13 @@ class Unpack(Box):
     to_tree, from_tree = Pack.to_tree, classmethod(Pack.from_tree.__func__)
 
 
-class Function(markov.Function, Box):
-    "A markov function in a closed diagram, which copies or discards."
+class Cofunction(markov.Cofunction, Box):
+    """
+    A Markov cofunction in a closed diagram, which copies or discards.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    """
 
     is_linear = False
 
@@ -500,7 +499,7 @@ class Permutation(markov.Permutation, closed.symmetric.Permutation, Box):
     "A permutation in a closed diagram."
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
 class Swap(Permutation, markov.Swap, closed.symmetric.Swap,
@@ -508,7 +507,7 @@ class Swap(Permutation, markov.Swap, closed.symmetric.Swap,
     "Symmetric swap in a closed diagram."
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     "A markov copy in a closed category"
 
 
@@ -579,7 +578,7 @@ for law in (
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.box_factory = Box
@@ -587,7 +586,6 @@ Diagram.pack_factory = Pack
 Diagram.unpack_factory = Unpack
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.discard_factory = Discard
 Diagram.sum_factory = Sum
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)
