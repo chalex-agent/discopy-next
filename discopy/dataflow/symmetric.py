@@ -102,6 +102,8 @@ class Wire(feedback.Wire):
     >>> x = Wire('x', is_constant=False)
     >>> assert eval(repr(x.delay(2))) == x.delay(2) != Wire('x').delay(2)
     """
+    serialised_attrs = (
+        "name", "dom", "cod", "is_dagger", "*", "is_constant", "time_step")
     is_constant = True
     head_factory: ClassVar[type]
     tail_factory: ClassVar[type]
@@ -185,6 +187,7 @@ class HeadOb(Wire):
         arg : The wire to take the head of.
         time_step : The number of times the head has been delayed.
     """
+    serialised_attrs = ("arg", "time_step")
     part = "head"
 
     def __init__(self, arg, time_step: int = 0):
@@ -258,6 +261,7 @@ class TailOb(Wire):
     >>> x = Wire('x', is_constant=False)
     >>> assert x.tail == TailOb(x)
     """
+    serialised_attrs = ("arg", "time_step")
     part = "tail"
 
     def __init__(self, arg, time_step: int = 0):
@@ -698,5 +702,6 @@ Diagram.followed_by_factory = FollowedBy
 Diagram.hypergraph_factory = Hypergraph
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+Term = Variable | Constant | Application | Kappa | Let

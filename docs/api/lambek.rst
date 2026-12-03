@@ -14,4 +14,6 @@ lambek
     pregroup
     dependency
     abstract
+    bobcat
+    spindle
     tokenise

@@ -72,6 +72,7 @@ class Ty(closed.markov.Ty, markov.Ty, symmetric.Ty):
 
 class Exp(Wire, closed.markov.Exp, symmetric.Exp):
     """ An exponential object with a time step, delayed as a whole. """
+    serialised_attrs = ("base", "exponent", "*", "time_step")
     ob = Ty
 
     @cached_property
@@ -100,6 +101,7 @@ class Product(closed.markov.Product, Wire):
     >>> X, Y = Ty("X"), Ty("Y")
     >>> assert eval(repr((X * Y).delay())) == (X * Y).delay()
     """
+    serialised_attrs = ("*factors", "time_step")
     ob = Ty
 
     @cached_property
@@ -146,6 +148,8 @@ class Unitype(closed.markov.Unitype, Exp):
     >>> assert U == U >> U
     >>> assert U.delay() == (U >> U).delay() != U.delay() >> U.delay()
     """
+    serialised_attrs = ("time_step", )
+
     def __init__(self, time_step: int = 0):
         monoidal.Wire.__init__(self, "U")
         self.time_step = time_step
