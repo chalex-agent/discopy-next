@@ -558,6 +558,11 @@ def test_Interaction_at_needs_an_active_pair():
         Interaction.at(delta[::-1], 0, combinators)
     with raises(ValueError):  # a rule of the wrong boundaries
         (gamma >> delta[::-1]).reduction(lambda a, b: Net.id(A))
+
+    def failing(alpha, beta):
+        raise AxiomError(f"{alpha} and {beta}")
+    with raises(ValueError):  # a rule that raises, not a missing pair
+        (gamma >> delta[::-1]).reduction(failing)
     epsilon = Agent('ε', compact.Ty(), A)
     foliated = (epsilon @ epsilon >> gamma >> delta[::-1]).foliation()
     with raises(AxiomError):  # a layer of two boxes, not a normal form

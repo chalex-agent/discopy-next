@@ -2177,8 +2177,8 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
-            ValueError : When ``system`` sends the pair to a net of other
-                boundaries.
+            ValueError : When ``system`` raises on the pair, or sends it to
+                a net of other boundaries.
             AxiomError : When a layer has more than one box, or the
                 principal port of agent ``i`` meets no
                 principal port through permutations, or ``system`` does not
@@ -2214,7 +2214,12 @@ class Interaction[category](rewrite.Step):
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:
-                pair, rule = alpha >> below, system(alpha, below.dagger())
+                pair = alpha >> below
+                try:
+                    rule = system(alpha, below.dagger())
+                except AxiomError as error:
+                    raise ValueError(messages.RULE_RAISED.format(
+                        alpha, below.dagger(), error)) from error
                 if rule is None:
                     break
                 if (rule.dom, rule.cod) != (pair.dom, pair.cod):

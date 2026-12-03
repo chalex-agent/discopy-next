@@ -68,6 +68,7 @@ NO_PERMUTATION_TO_SLIDE = (
     "Box {} has no permutation {} to slide through at wire {}.")
 NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
+RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
