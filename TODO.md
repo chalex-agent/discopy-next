@@ -1,6 +1,6 @@
 > toumix (12-03): "i've also added comments on this style PR spawn a thread to answer them then merge the PR then open a new one to apply the style guide throughout the repo and the open PRs"
 
-- [WIP] @amp-T-57ece1b4-2026-12-03 18:02 double quotes everywhere (library, tests, proptest, benchmarks, docs, notebooks, doctest sources) and ruff `Q` turned on
+- [x] double quotes everywhere (library, tests, proptest, benchmarks, docs, notebooks, doctest sources) and ruff `Q` turned on
 - [ ] names, stacked pull request: core levels (`cat`, `monoidal`, `symmetric`, `braided`, `balanced`, `markov`, `comarkov`) with their tests and drawings
 - [ ] names, stacked pull request: `rigid`, `pivotal`, `ribbon`, `compact`, `frobenius`, `hypergraph`, `cmap`, `interaction` with their tests and drawings
 - [ ] names, stacked pull request: `closed`, `linear`, `feedback`, `dataflow`, `stream`, `biproduct`, `rewrite`, `drawing` with their tests and drawings
