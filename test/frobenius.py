@@ -348,7 +348,8 @@ def test_relational_machine_calculus():
 
 
 def test_term_head_of_the_stack_is_the_first_wire():
-    """ A kappa in a kappa binds the wires in order, as at markov. """
+    """ A kappa in a kappa binds the wires in order, as a kappa of two
+    variables does at markov, where a kappa is only outermost. """
     from discopy import markov
     x, y = Ty('x'), Ty('y')
     g, d = Box('g', x @ y, x), Box('d', x, x @ y)
@@ -358,8 +359,10 @@ def test_term_head_of_the_stack_is_the_first_wire():
     assert str(nested) == "x(lambda a: y(lambda b: g(a, b)))"
     mx, my = markov.Ty('x'), markov.Ty('y')
     mg = markov.Constant(markov.Box('g', mx @ my, mx))
-    lower = mx(lambda a: my(lambda b: mg(a, b)))
-    assert str(lower) == str(nested) and lower.eval().dom == mx @ my
+    lower = (mx @ my)(lambda a, b: mg(a, b))
+    assert lower.eval().dom == mx @ my
+    assert Equation(eval(str(lower), {"x": x, "y": y, "g": g}).eval(),
+                    nested.eval(), g)
     a, b = Variable('a', x), Variable('b', y)
     assert (b << a).cod == y @ x and b << a == a >> b == b(a)
     assert str(nested.dagger()) == (

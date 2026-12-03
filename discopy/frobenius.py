@@ -2532,15 +2532,16 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
     -------
     >>> from discopy import markov
     >>> x = markov.Ty('x')
-    >>> f, g = markov.Box('f', x @ x, x), markov.Box('g', x, x)
+    >>> f, g = markov.Box('f', x, x @ x), markov.Box('g', x @ x, x)
     >>> string = str((f >> g).to_term())
     >>> print(string)
-    (x @ x)(lambda x0, x1: let(f(x0, x1), lambda x2: g(x2)))
+    x(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
     >>> x = Ty('x')
-    >>> f, g = Box('f', x @ x, x), Box('g', x, x)
+    >>> f, g = Box('f', x, x @ x), Box('g', x @ x, x)
     >>> assert Equation(eval(string).eval(), f >> g)
-    >>> assert let(f(Variable('a', x), Variable('b', x)), lambda c: g(c))\\
-    ...     == x(lambda c: g(c)) << f(Variable('a', x), Variable('b', x))
+    >>> a = Variable('a', x)
+    >>> assert let(f(a), lambda b, c: g(b, c))\\
+    ...     == (x @ x)(lambda b, c: g(b, c)) << f(a)
     """
     del offset
     return expression.cod(body)(expression)
