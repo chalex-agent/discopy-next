@@ -224,7 +224,8 @@ from discopy import messages
 from discopy.drawing import backend, Node, Point
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
-from discopy.abc import DaggerMonoidalCategory, TracedCategory
+from discopy.abc import (
+    DaggerMonoidalCategory, SymmetricCategory, TracedCategory)
 from discopy.python import finset
 from discopy.utils import (
     assert_isinstance, assert_iscomposable, unbiased, factory, RichDisplay)
@@ -368,6 +369,7 @@ def swap_colours(wire):
 @dataclass
 class Drawing(
         TracedCategory["monoidal.Ty", "Drawing"],
+        SymmetricCategory["monoidal.Ty", "Drawing"],
         DaggerMonoidalCategory["monoidal.Ty", "Drawing"], RichDisplay):
     """
     A drawing is a plane graph with designated input and output types.
@@ -418,6 +420,24 @@ class Drawing(
         .failing(messages.DRAWING_DAGGER_LAYOUT)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.DRAWING_DAGGER_LAYOUT)
+    permutation_composition = SymmetricCategory.permutation_composition\
+        .failing(messages.DRAWING_PLUMBING)
+    permutation_inverse = SymmetricCategory.permutation_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    permutation_swaps = SymmetricCategory.permutation_swaps.failing(
+        messages.DRAWING_PLUMBING)
+    swap_inverse = SymmetricCategory.swap_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    braid_then_inverse = SymmetricCategory.braid_then_inverse.failing(
+        messages.DRAWING_PLUMBING)
+    inverse_then_braid = SymmetricCategory.inverse_then_braid.failing(
+        messages.DRAWING_PLUMBING)
+    hexagon_left = SymmetricCategory.hexagon_left.failing(
+        messages.DRAWING_PLUMBING)
+    hexagon_right = SymmetricCategory.hexagon_right.failing(
+        messages.DRAWING_PLUMBING)
+    braid_naturality = SymmetricCategory.braid_naturality.failing(
+        messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
         """
@@ -1456,6 +1476,20 @@ which to_drawing recomputes.
         return target.kind == "cod" and target.i == len(self.cod) - 1
 
     @classmethod
+    def swap(cls, left: "monoidal.Ty", right: "monoidal.Ty") -> Drawing:
+        """
+        Draw the swap of two blocks of wires, see :meth:`permutation`.
+
+        >>> from discopy.monoidal import Ty
+        >>> x, y, z = map(Ty, "xyz")
+        >>> drawing = Drawing.swap(x @ y, z)
+        >>> assert drawing.dom == (x @ y @ z).to_drawing()
+        >>> assert drawing.cod == (z @ x @ y).to_drawing()
+        >>> assert drawing == Drawing.permutation([1, 0], [x @ y, z])
+        """
+        return cls.permutation([1, 0], [left, right])
+
+    @classmethod
     def permutation(cls, xs: Sequence[int], doms) -> Drawing:
         """
         Draw a permutation of blocks of wires, the ``i``-th block of its
@@ -1470,7 +1504,7 @@ which to_drawing recomputes.
         doms = list(doms)
         dom = cls.ob().tensor(*doms)
         wires = finset.Permutation(finset.Function.permutation(
-            xs, [len(block) for block in doms]).inside)
+            xs, [len(block) for block in doms])).dagger()
         if wires.is_identity:
             return Drawing.id(dom)
         return Drawing.from_box(Drawing.permutation_box(dom, wires))

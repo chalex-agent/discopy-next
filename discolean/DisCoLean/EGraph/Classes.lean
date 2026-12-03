@@ -9,7 +9,7 @@ Normal lists are equal when they relate the same spiders, so that an equation
 between e-graphs is an equivalence between what their classes relate.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 /-- The class of a spider, itself when it is not there. -/
 def find (classes : List Nat) (i : Nat) : Nat := classes.getD i i
@@ -144,4 +144,4 @@ theorem partition_normal (n : Nat) (pairs : List (Nat × Nat))
       exact (canonical.related i).trans this.symm
     · exact canonical.equal i j
 
-end EGraph
+end DisCoLean.EGraph

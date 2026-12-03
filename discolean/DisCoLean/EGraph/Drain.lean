@@ -8,7 +8,7 @@ outputs, when the invariant still needs the pair. No method reads the
 worklist, they only append to it, so the pair may as well leave after.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 namespace Builder
 
@@ -257,4 +257,4 @@ theorem drain_spec :
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

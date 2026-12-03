@@ -218,8 +218,8 @@ every random circuit must reduce to the canonical form of its map.
 
 #gap[
   A reducer specialised to interaction nets and checked against the
-  double-pushout rewriter above: an open issue of the repository plans
-  it as a module `discopy.inet`. A listing for Boolean circuits also
+  double-pushout rewriter above: an open pull request of the repository
+  adds it as `discopy.interaction.Net`. A listing for Boolean circuits also
   waits: the rules of the notebook are schemas, written as functions of
   a match.
 ]

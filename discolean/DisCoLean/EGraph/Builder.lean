@@ -16,7 +16,7 @@ where the Python has no entry, and `parents[root]` is empty where it has
 none. `heads` and `known` number the boxes, which a node has done already.
 -/
 
-namespace EGraph
+namespace DisCoLean.EGraph
 
 structure Builder where
   label : Array Nat
@@ -191,4 +191,4 @@ def build (g : Graph) (operations : List Operation) : Graph :=
 
 end Builder
 
-end EGraph
+end DisCoLean.EGraph

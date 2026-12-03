@@ -13,10 +13,7 @@ geometry of interaction, :cite:t:`AbramskyEtAl02`, where
 :class:`~discopy.interaction.Int` takes a traced category to a compact one.
 
 >>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x @ y, x)
 >>> assert Swap(x, x).trace().dom == x
->>> assert (Swap(y, x) >> f).curry().to_compact() == (
-...     Swap(y, x) >> f >> Coeval(x << x, left=True)).trace()
 
 Summary
 -------
@@ -32,7 +29,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Swap
     Permutation
@@ -125,11 +121,11 @@ class Diagram(
     trace_dinaturality_right = TracedCategory.trace_dinaturality_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
+    spherical = BalancedTracedCategory.spherical
     currying_symmetry = closed.symmetric.Diagram.currying_symmetry
     twist_factory = vars(symmetric.Diagram)["twist_factory"]
     braid_factory = vars(symmetric.Diagram)["braid_factory"]
 
-    to_compact = planar.Diagram.to_compact
     to_drawing = planar.Diagram.to_drawing
 
 
@@ -144,12 +140,6 @@ class Eval(balanced.Eval, closed.symmetric.Eval, Box):
     serialised_attrs = closed.symmetric.Eval.serialised_attrs\
         + ("time_step", )
     __str__ = balanced.Eval.__str__
-
-
-class Coeval(balanced.Coeval, closed.symmetric.Coeval, Box):
-    """ The coevaluation of an exponential type, with a time step. """
-    serialised_attrs = closed.symmetric.Coeval.serialised_attrs\
-        + ("time_step", )
 
 
 class Curry(balanced.Curry, closed.symmetric.Curry, Box):
@@ -196,7 +186,6 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.sum_factory = Sum

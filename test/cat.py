@@ -689,6 +689,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
+    "braided.BraidWord": "c(x @ y @ x, [1, -2])",
+    "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
+    "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
+    "ribbon.Tangle": 'c(sys.modules["discopy.ribbon"].Braid(x, y))',
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
@@ -701,10 +705,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "markov.Copy comarkov.Merge": "c(x, 3)",
-    "markov.Discard comarkov.Noise quantum.gates.{Discard,MixedState} "
+    "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
+    "markov.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "markov.Function comarkov.Cofunction": "c(x @ y, [1, 0, 0])",
+    "markov.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
     "{rigid,frobenius}.Cup": "c(x, x.r)",
     "{rigid,frobenius}.Cap": "c(x, x.l)",
@@ -719,9 +724,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
     "linear.monoidal.Exchange": "c(x, y, True)",
     "linear.monoidal.Laxator": "c(x, y)",
-    "closed.monoidal.{Eval,Coeval}": "c(x << y)",
-    "closed.symmetric.{Eval,Coeval} closed.markov.{Eval,Coeval}": "c(x << y)",
-    "feedback.closed.{monoidal,balanced,symmetric,markov}.{Eval,Coeval}":
+    "closed.monoidal.Eval": "c(x << y)",
+    "closed.symmetric.Eval closed.markov.Eval": "c(x << y)",
+    "feedback.closed.{monoidal,balanced,symmetric,markov}.Eval":
     "c(x << y, time_step=1)",
     "closed.{monoidal,symmetric,markov}.Curry":
     "c(box(c, x @ y, x, v), 1, False)",
@@ -859,10 +864,9 @@ def globs(patterns: str) -> list[str]:
 PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
 BROKEN = {
     "rebuild": {
-        "{monoidal,symmetric,feedback,feedback.*,linear.*,markov,comarkov,"
-        "rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
-        "*.Merge *.Noise": "it keeps neither x nor n",
-        "*.Cofunction": "it keeps its cofunc in an op",
+        "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
+        "markov,"
+        "comarkov,biproduct,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
         "*.Cospan": "it keeps left and right as legs",
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed.markov,feedback.closed.markov}.{Pack,Unpack}":
@@ -874,12 +878,13 @@ BROKEN = {
         "TypeRaising,[FB][CX]}": "a term has no stated dagger",
         "lambek.categorial.*Composition": "a crossed composition has none",
         "*.Curry": "a curry has no dagger",
+        "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
         "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
-        ".{Copy,Discard,Function} "
-        "{comarkov,feedback.comarkov}.{Cofunction,Merge,Noise}":
+        ".{Copy,Discard,Cofunction} "
+        "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
     },
@@ -889,7 +894,7 @@ BROKEN = {
         "*.{Feedback,Feedforward} "
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,feedback.closed.*,neural.network}.Wait "
-        "feedback.{balanced,symmetric,markov,comarkov}.Wait "
+        "feedback.{spacial,balanced,symmetric,markov,comarkov,biproduct}.Wait "
         "dataflow.*.Wait "
         + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",
