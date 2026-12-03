@@ -61,8 +61,16 @@ MATRIX_ORDER_ERROR = "Matrices over {} have no pointwise order."
 BOX_IS_MIXED = "Pure boxes can have only digits or only qudits as dom and cod."
 LAYERS_MUST_HAVE_A_BOX = "Layers must have at least one box."
 NOT_MERGEABLE = "Layers {} and {} cannot be merged."
+LAYERS_DO_NOT_MONOID = (
+    "A layer tensors as a monoid but does not compose: compose diagrams.")
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
+LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
+                         "not the string {!r}: write {{{!r}}}."
+SYMMETRIC_INTERCHANGE = (
+    "From symmetric categories on, bifunctoriality and the naturality of "
+    "the swap hold only for boxes with disjoint locations, so the "
+    "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
@@ -181,6 +189,13 @@ RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
+FOLLOWED_BY_OF_A_DELAY = (
+    "The first step of the head and the tail of a delayed box followed by "
+    "each other takes an input it discards, see "
+    "rel-int/discopy-next#909.")
+NO_TRACE = (
+    "{} has no trace, only a delayed feedback: an undelayed trace has no "
+    "image there, e.g. no stream, see rel-int/discopy-next#843.")
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")
@@ -253,9 +268,6 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-CIRCUIT_WAIT = (
-    "The wait on a circuit type is a frobenius.Feedback, not a circuit "
-    "(next#801).")
 CIRCUIT_SPIDER = (
     "The spiders of a circuit are gates, so their laws hold only once it is "
     "evaluated (next#807), and a phased spider raises (next#802).")
@@ -288,8 +300,11 @@ OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
 CQ_CHANNEL = (
-    "A quantum channel has no copy or merge on a CQ type (next#814, "
-    "next#831).")
+    "The copy of a quantum channel is the double of a spider, whose counit "
+    "is not the discard of a channel, the trace (next#831).")
+CQ_TRACE = (
+    "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
+    "a CQ has no length to count n objects of.")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")

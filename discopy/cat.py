@@ -318,7 +318,7 @@ class FreeCategory(Category):
         return self.ar(inside=inside, dom=dom, cod=cod, _scan=False)
 
     @classmethod
-    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None, **params):
         """
         Derive the terms of a free category from its rules: a generator, or the
         conclusion of one of its :attr:`rules` chosen at random, its morphism
@@ -341,6 +341,8 @@ class FreeCategory(Category):
                 :class:`~discopy.abc.MonoidalCategory` for the terms of the
                 underlying monoidal category, the category itself if
                 ``None``.
+            params : Forwarded to :meth:`generator_strategy` and
+                :meth:`Rule.strategy <discopy.testable.Rule.strategy>`.
 
         Example
         -------
@@ -361,15 +363,16 @@ class FreeCategory(Category):
         def terms(draw):
             rule = draw(st.sampled_from([None, *rules]))
             if rule is None:
-                return draw(cls.generator_strategy(dom=dom, cod=cod))
+                return draw(cls.generator_strategy(
+                    dom=dom, cod=cod, **params))
             term = rule(**draw(rule.strategy(
-                dom, cod, fuel=fuel - 1, within=within)))
+                dom, cod, fuel=fuel - 1, within=within, **params)))
             if dom is not None and term.dom != dom:
                 term = draw(cls.generator_strategy(
-                    dom=dom, cod=term.dom)) >> term
+                    dom=dom, cod=term.dom, **params)) >> term
             if cod is not None and term.cod != cod:
                 term = term >> draw(cls.generator_strategy(
-                    dom=term.cod, cod=cod))
+                    dom=term.cod, cod=cod, **params))
             return term
 
         return terms()
@@ -479,9 +482,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls.search(**params)
 
     @classmethod
-    def generator_strategy(cls, *, dom=None, cod=None):
+    def generator_strategy(cls, *, dom=None, cod=None, **params):
         """ Generate the boxes of the category, see :meth:`Box.strategy`. """
-        return cls.box_factory.strategy(dom=dom, cod=cod)
+        return cls.box_factory.strategy(dom=dom, cod=cod, **params)
 
     def __setstate__(self, state):
         if "_dom" in state:  # Backward compatibility

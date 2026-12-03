@@ -1725,14 +1725,8 @@ class CMap[category](
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
             return result
-        dom, cod, traced = (self.dom[n:], self.cod[n:], self.dom[:n]) if left\
-            else (self.dom[:-n], self.cod[:-n], self.dom[-n:])
-        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
-                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
-        order = tuple(reversed(range(n))) if left else tuple(range(n))
-        boxes = tuple(self.category.cap_factory(*legs[i]) for i in order)\
-            + self.boxes + tuple(
-                self.category.cup_factory(*legs[i]) for i in order[::-1])
+        dom, cod, _, _, boxes = self.category.trace_boundary(
+            self.dom, self.cod, self.boxes, n, left)
         inside = self.n_ports - len(self.dom) - len(self.cod)
         caps = len(dom)
         cups = caps + 2 * n + inside

@@ -20,6 +20,10 @@ Summary
     Sum
     Elementwise
     Swap
+    Feedback
+    Feedforward
+    Trace
+    Wait
     Functor
 
 .. admonition:: Functions
@@ -72,10 +76,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
-from discopy import messages, tensor, frobenius
+from discopy import feedback, messages, tensor, frobenius
 from discopy.abc import (
-    ComarkovCategory, DelayCategory, FeedbackCategory, HypergraphCategory,
-    MarkovCategory)
+    ComarkovCategory, HypergraphCategory, MarkovCategory)
 from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
@@ -257,9 +260,6 @@ class Circuit(tensor.Diagram[complex]):
             name: value for name, value in vars(gates).items()
             if not name.startswith("_")}
 
-    waiting = DelayCategory.waiting.failing(messages.CIRCUIT_WAIT)
-    feedback_right = FeedbackCategory.feedback_right.failing(
-        messages.CIRCUIT_WAIT)
     spider = HypergraphCategory.spider.failing(messages.CIRCUIT_SPIDER)
     multiplication = ComarkovCategory.multiplication.failing(
         messages.CIRCUIT_SPIDER)
@@ -1230,7 +1230,7 @@ for law in (
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_SPIDER))
 for law in (
-        "joining", "yanking", "spherical", "trace_dinaturality_left",
+        "yanking", "spherical", "trace_dinaturality_left",
         "trace_dinaturality_right", "currying_left", "currying_right",
         "currying_eta_left", "currying_eta_right", "snake_equations",
         "transpose_contravariance", "pivotality", "reidemeister_1_cap",
@@ -1241,6 +1241,12 @@ Circuit.box_factory = Box
 Circuit.swap_factory, Circuit.sum_factory = Swap, Sum
 Circuit.elementwise_factory = Elementwise
 Circuit.permutation_factory = Permutation
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Circuit, Box)
+Feedback.is_mixed = Feedforward.is_mixed = Trace.is_mixed = Wait.is_mixed =\
+    property(lambda self: len(
+        {obj.is_quantum for obj in (self.dom @ self.cod).inside}) == 2
+        or isinstance(self.arg, Circuit) and self.arg.is_mixed,
+        doc="Whether the boundary or the circuit of the box is mixed.")
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
 
