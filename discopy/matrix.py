@@ -48,7 +48,8 @@ from collections.abc import Sequence
 from typing import Literal, Callable, Self, TYPE_CHECKING
 
 from discopy import config, messages
-from discopy.abc import BiproductCategory, DaggerMonoidalCategory, Nat
+from discopy.abc import (
+    BiproductCategory, DaggerCategory, DaggerMonoidalCategory, Nat)
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
     factory,
@@ -65,13 +66,14 @@ if TYPE_CHECKING:
     from discopy.monad.algebra import Algebra
 
 
-class Array[dtype](TestableGeneric, Serialisable):
+class Array[dtype](DaggerCategory, TestableGeneric, Serialisable):
     """
     An array with a ``dtype`` and a domain and codomain of type :attr:`ob`,
     from which its :meth:`shape` is read: what :class:`Matrix`, its direct
     sum, and :class:`~discopy.tensor.Tensor`, its Kronecker product, share.
-    It declares no category: each subclass declares the one its monoidal
-    product makes of it, and an array is no category until then. Arrays
+    It is a :class:`~discopy.abc.DaggerCategory`, its dagger the conjugate
+    transpose, and declares no monoidal category: each subclass declares the
+    one its monoidal product makes of it. Arrays
     have sums, a :meth:`map` on their entries and an identity
     :meth:`delay`, which a functor to either reads.
 
@@ -83,17 +85,20 @@ class Array[dtype](TestableGeneric, Serialisable):
     Example
     -------
     >>> from discopy.tensor import Tensor
-    >>> from discopy.abc import Category
+    >>> from discopy.abc import DaggerCategory, MonoidalCategory
     >>> assert issubclass(Matrix, Array) and issubclass(Tensor, Array)
     >>> assert not issubclass(Tensor, Matrix)
-    >>> assert not issubclass(Array, Category)
+    >>> assert issubclass(Array, DaggerCategory)
+    >>> assert not issubclass(Array, MonoidalCategory)
+    >>> m = Matrix[complex]([1j, 2], 1, 2)
+    >>> assert m.dagger() == m.conjugate().transpose()
     """
     ob = Nat
     ar: type  # The class of arrays, set on each subclass by @factory.
 
     @classmethod
     def checked_params(cls) -> tuple:
-        """ None: an array is no category, its subclasses say which. """
+        """ None: an array is enrolled through its subclasses. """
         return ()
 
     @classmethod
