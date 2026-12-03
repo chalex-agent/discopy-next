@@ -2643,8 +2643,19 @@ class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
         >>> f = Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
         >>> f.array.tolist()
         [[1, 2]]
+        >>> Matrix[int].matrix([[-1]], [Nat(1)], [Nat(1)])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a natural number of paths, got [[-1]] instead.
         """
-        paths = [(i, j) for i, row in enumerate(array)
+        rows = [[index(n) for n in row] for row in array]
+        if len(rows) != len(doms)\
+                or any(len(row) != len(cods) for row in rows):
+            raise ValueError(messages.MATRIX_SHAPE.format(
+                len(doms), len(cods), rows))
+        if any(n < 0 for row in rows for n in row):
+            raise ValueError(messages.NEGATIVE_PATHS.format(rows))
+        paths = [(i, j) for i, row in enumerate(rows)
                  for j, n in enumerate(row) for _ in range(n)]
         return cls.cofunction([i for i, _ in paths], doms)\
             >> cls.function([j for _, j in paths], cods)

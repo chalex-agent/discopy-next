@@ -383,3 +383,7 @@ OPAQUE_TRACE = (
     "A trace is a box of the paths normal form of a biproduct diagram: "
     "deciding its laws needs the rational series of the paths around its "
     "loop.")
+OUT_OF_RANGE = "Expected indices below {}, got {} instead."
+KRONECKER_NO_BIPRODUCT = (
+    "The Kronecker product is no biproduct: copy, discard, merge and noise "
+    "are spiders, natural only on the basis vectors.")
