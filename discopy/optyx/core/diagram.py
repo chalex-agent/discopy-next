@@ -1851,7 +1851,7 @@ for reason, laws in (
             "copy_cocommutativity", "snake_equations", "pivotality",
             "transpose_contravariance", "reidemeister_1_cap",
             "reidemeister_1_cup", "currying_left", "currying_right",
-            "currying_eta_left", "currying_eta_right", "yanking",
+            "currying_eta_left", "currying_eta_right", "yanking", "spherical",
             "trace_dinaturality_left", "trace_dinaturality_right"))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))

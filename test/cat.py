@@ -888,7 +888,7 @@ BROKEN = {
         "*.{Feedback,Feedforward} "
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,feedback.closed.*,neural.network}.Wait "
-        "feedback.{balanced,symmetric,markov,comarkov}.Wait "
+        "feedback.{spacial,balanced,symmetric,markov,comarkov}.Wait "
         "dataflow.*.Wait "
         + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",
