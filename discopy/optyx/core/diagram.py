@@ -352,6 +352,11 @@ class Diagram(frobenius.Diagram):
         :mod:`~discopy.optyx.core.zw` under those of this module, so that the
         string of a diagram, which names its generators, reads back.
 
+        The two modules both name a class ``ZBox``, and ``ZBox`` here is
+        :class:`zw.ZBox <discopy.optyx.core.zw.ZBox>`: the string of a
+        diagram holding a :class:`zx.ZBox <discopy.optyx.core.zx.ZBox>`
+        reads back in the namespace of :mod:`~discopy.optyx.core.zx` only.
+
         >>> from discopy.optyx.core.zw import W, ZBox
         >>> d = DualRail() >> ZBox(2, 1, [1, 1j]) >> W(2)
         >>> assert eval(str(d), Diagram.environment()) == d
