@@ -297,9 +297,6 @@ OPTYX_HYPERGRAPH_STRING = (
 OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
-CQ_CHANNEL = (
-    "The copy of a quantum channel is the double of a spider, whose counit "
-    "is not the discard of a channel, the trace (next#831).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")
@@ -414,6 +411,8 @@ OPAQUE_TRACE = (
     "deciding its laws needs the rational series of the paths around its "
     "loop.")
 OUT_OF_RANGE = "Expected indices below {}, got {} instead."
-KRONECKER_NO_BIPRODUCT = (
-    "The Kronecker product is no biproduct: copy, discard, merge and noise "
-    "are spiders, natural only on the basis vectors.")
+
+CQ_HAS_NO_WIRES = (
+    "A CQ type is a classical and a quantum block, not a list of wires: a "
+    "channel is traced over a CQ memory alone, and the law or rule splits "
+    "a type into wires.")
