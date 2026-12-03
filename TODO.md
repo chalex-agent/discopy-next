@@ -19,7 +19,7 @@
 - [x] Review, docs and small: the ADR quotes the rulings, beta is linear in the variable, a normal form is a section; no two variables of one name, no variable shadowing a type
 - [x] Review 11-30, left open: `Sum.to_term()` reads a sum as a choice, `converse()` of a pregroup diagram holds as an involution (checked), one union-find for `Machine` and `hypergraph` filed as #875
 - [x] A wire joined to its adjoint (a pregroup cup, a word typed `n.r`) stays refused: no term language reads pregroup diagrams, which can have cycles; their terms are ACG abstract terms, almost linear (copying ground types is fine), sent down by a lexicon (toumix, 12-02)
-- [WIP] @T-aa6d903b-2026-12-03 16:04 A spider with a phase (zx): the phase on the binder that makes the spider, `x.exists(lambda a: ..., phase=p)` (toumix, 12-02)
+- [x] A spider with a phase (zx): the phase on the binder that makes the spider, `x.exists(lambda a: ..., phase=p)` (toumix, 12-02)
 - [ ] After #837: the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, no `Kappa` or `Call` of their own (ADR 2026-12-01)
 - [x] Explicit kappa abstraction: `A(lambda x: e)` is a `Kappa` printed as such, compiled to exists and pops only by `desugar()` (toumix, 12-01)
 - [ ] `Trace` in frobenius (after #837): `U.trace(lambda w: e)` as sugar, `desugar()` compiles it to a pop of the fed-back outputs into `w`, then a push
