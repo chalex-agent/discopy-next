@@ -9,7 +9,7 @@
 > - Check `serialised_attrs`, `to_tree`/`from_tree`, `repr`/`eval(repr(...))`, `setoid`, `interchange`, `normal_form`, `dependencies`, `hypergraph`, and `test/cat.py` (which tests every box class).
 > - Also check `Sum` (`cat.Sum` / `monoidal.Sum`) if it inherits `Diagram.locations` — verify whether `(f + g).locations` already unions its terms or needs handling too.
 
-- [ ] Box.locations unions own and args' locations, fields keep own only
+- [x] Box.locations unions own and args' locations, fields keep own only
 - [ ] Functor rebuilds bubbles from own locations
 - [ ] Sum.locations unions its terms
 - [ ] Regression test and changelog fragment
