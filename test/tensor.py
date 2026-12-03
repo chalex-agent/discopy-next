@@ -373,6 +373,31 @@ def test_Diagram_eval_plumbing_has_the_dtype_of_the_identity():
     assert Diagram.spiders(1, 2, x).eval() == Tensor[float].spiders(1, 2, x)
 
 
+@pytest.mark.parametrize("dtype", [int, bool, float, complex])
+def test_subscripted_Diagram_plumbing_keeps_dtype(dtype):
+    x, y = Dim(2), Dim(3)
+    D, T = Diagram[dtype], Tensor[dtype]
+    swap = D.swap(x, x)
+    assert swap.eval() == swap.to_map().eval() == T.swap(x, x)
+    assert (swap >> swap).eval() == (swap >> swap).to_map().eval()\
+        == D.id(x @ x).eval() == T.id(x @ x)
+    assert D.id(x @ x) >> swap == swap == swap >> D.id(x @ x)
+    assert D.swap(x @ y, x).eval() == T.swap(x @ y, x)
+    assert D.permutation([1, 0], [x, y]).eval()\
+        == T.permutation([1, 0], [x, y])
+    for diagram, expected in [
+            (D.spiders(1, 2, x), T.spiders(1, 2, x)),
+            (D.spiders(1, 2, x @ y), T.spiders(1, 2, x @ y)),
+            (D.copy(x), T.copy(x)),
+            (D.merge(x), T.merge(x)),
+            (D.discard(x), T.discard(x)),
+            (D.noise(x), T.noise(x))]:
+        assert diagram.eval() == diagram.to_map().eval() == expected
+    assert D.zero(x, y).eval() == T.zero(x, y)
+    assert (D.id(x) + D.zero(x, x)).eval() == T.id(x)
+    assert (D.zero(x, x) + D.id(x)).eval() == T.id(x)
+
+
 def test_Box():
     f = Box[int]('f', Dim(2), Dim(2), [0, 1, 1, 0])
     assert repr(f) == "tensor.Box[int]('f', Dim(2), Dim(2), data=[0, 1, 1, 0])"

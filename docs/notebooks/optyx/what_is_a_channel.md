@@ -712,7 +712,7 @@ a channel with memory. The universal setup composes them all — and
 whatever photonic experiment you have in mind, it is an instance.
 
 To go further: see the
-[stateful channels notebook](fixpoints.md) for stream and fixed-point
+[stateful channels notebook](fixpoints.html) for stream and fixed-point
 semantics in depth, and the module documentation of
 [`discopy.optyx.photonic`](../../_api/discopy.optyx.photonic.html),
 [`discopy.optyx.classical`](../../_api/discopy.optyx.classical.html) and

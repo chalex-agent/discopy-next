@@ -381,6 +381,17 @@ class ZBox(Spider):
         return type(self)(
             self.n_legs_in, self.n_legs_out, self.phase.conjugate())
 
+    def dagger(self):
+        """
+        The adjoint swaps the legs and conjugates the amplitude, where a phase
+        is negated.
+
+        >>> assert ZBox(1, 2, 3).dagger() == ZBox(2, 1, 3)
+        >>> assert ZBox(1, 2, 2 + 1j).dagger() == ZBox(2, 1, 2 - 1j)
+        """
+        return type(self)(
+            self.n_legs_out, self.n_legs_in, self.phase.conjugate())
+
     def grad(self, var, **params):
         """
         The array is linear in the amplitude, so the gradient is

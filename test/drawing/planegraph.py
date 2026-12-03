@@ -905,6 +905,28 @@ def test_twist_of_transparent_ribbons_breaks_the_rails_behind(tmp_path):
         assert len(rails(colour)) == 2 * (1 + 3 * 2)
 
 
+def test_twist_of_mixed_opaque_and_transparent_ribbons_breaks_behind(tmp_path):
+    # When any ribbon is transparent, tilt is zero and all ribbons pinch at
+    # one crossing, so an opaque ribbon behind a transparent one must still
+    # break its rails rather than drawing unbroken across it.
+    from discopy.balanced import DualRailTwist, Ty, double_rail
+
+    def rails(left, right):
+        path = tmp_path / "mixed.tikz"
+        DualRailTwist(left @ right).draw(
+            path=str(path), to_tikz=True, wire_labels=False)
+        return [line for line in path.read_text().splitlines()
+                if "controls" in line and "fill" not in line]
+
+    opaque = double_rail(Ty('x'), colour="gray")
+    unfilled = [double_rail(Ty('y'), colour=colour)
+                for colour in (config.TRANSPARENT, "#abcdef00", "#abcdef80")]\
+        + [Ty('y', 'y')]
+    for other in unfilled:
+        assert len(rails(opaque, other)) == 2 * (1 + 3 * 2)
+        assert len(rails(other, opaque)) == 2 * (1 + 3 * 2)
+
+
 def test_darken():
     # A darker shade of a colour keeps each RGB channel smaller, and the
     # darker shades filling the back of a twisting ribbon are precomputed

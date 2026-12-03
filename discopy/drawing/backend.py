@@ -1701,14 +1701,14 @@ class Backend(ABC):
                         [self.braid_strand(*rail) for rail in rails(h, m)]
                         for h in range(k, 2)), color=colors[m])
                 # Where a ribbon alone is edge on, the rail in front is whole
-                # and the other goes under it, as does every rail of an
-                # unfilled ribbon that is not in front. A filled ribbon among
-                # others is whole, the ribbons in front hiding it.
+                # and the other goes under it, as does every rail that is not
+                # in front unless every ribbon is opaque and tilted apart, so
+                # that the ribbons in front hide those behind.
                 for r, rail in sorted(
                         zip((sign < 0, sign > 0), rails(k, m)),
                         key=lambda pair: pair[0]):
-                    whole = filled[m] and (
-                        r or len(depths) > 1) or r and m == order[-1]
+                    whole = all(filled) and len(depths) > 1\
+                        or r and m == order[-1]
                     self.draw_braid_strand(
                         *rail, gap=0 if whole else 0.15,
                         adaptive=colors[m] is None)
