@@ -8,4 +8,4 @@
 
 - [x] discopy/closed/monoidal.py:649 a term mapped to a Hypergraph evaluates to a diagram first
 - [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-03 18:07 changelog.d/amp-generators.project.md:3 qualify the proptest timeout: 45 minutes on main and dispatch, 30 on pull requests
-- [ ] discopy/closed/symmetric.py:128 to_drawing uses the Functor of its own level
+- [WIP] @T-6271be71-c7d7-4ae7-bf06-85bc2b06ce22-2026-12-03 18:07 discopy/closed/symmetric.py:128 to_drawing uses the Functor of its own level
