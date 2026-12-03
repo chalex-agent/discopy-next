@@ -18,6 +18,7 @@ dagger_monoidality_monoidal  # unused variable (discopy/closed/markov.py:326, di
 dagger_contravariance_monoidal  # unused variable (discopy/closed/monoidal.py:474, discopy/pivotal.py:303)
 _.is_progressive  # unused property (discopy/cmap.py:2322)
 _.dagger_involution_rigid  # unused attribute (discopy/compact.py:258)
+_.unary_head  # the checkpoint's parameter, which load_state_dict reads (discopy/lambek/spindle.py:204)
 _.dagger_contravariance_rigid  # unused attribute (discopy/compact.py:260)
 _.dagger_monoidality_symmetric  # unused attribute (discopy/compact.py:262)
 IGNORE_WARNINGS  # unused variable (discopy/config.py:38)
