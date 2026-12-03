@@ -9,7 +9,7 @@
 > Check the result in a browser on a few notebooks (light and dark theme) before reporting. Do the work yourself, no further threads. Reply to thread T-01a23ce6-05be-7301-92c1-019bbaa05edc when done, with before/after screenshots.
 
 - [x] Export each notebook to .ipynb with its outputs and render it with myst-nb, no iframe
-- [ ] No marimo banner nor build-provenance note on any notebook page
+- [x] No marimo banner nor build-provenance note on any notebook page
 - [ ] Publish the executed .ipynb on rendered-notebooks for Read the Docs
 - [ ] Update test/export_notebooks.py and add a changelog.d fragment
 - [ ] Check a few notebooks in a browser, light and dark
