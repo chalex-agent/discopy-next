@@ -11,5 +11,5 @@
 - [x] CMap planar DPO (#829): keep only the matches whose interchanges_to witness exists
 - [x] Functors: no check that a central box goes to a central arrow (a concrete codomain is monoidal, so every arrow is central), documented
 - [ ] Property matrix: boxes drawn non-central sometimes at the planar levels, and a central_interchange law
-- [ ] Lean: Signature.central and the free effectful category, filed as an issue
+- [x] Lean: Signature.central and the free effectful category, filed as an issue, filed as #884
 - [x] changelog.d fragment, ADR, docs and doctests
