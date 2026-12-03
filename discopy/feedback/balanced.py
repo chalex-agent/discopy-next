@@ -55,7 +55,7 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, Tuple, wait)
 from discopy.utils import export
 
 

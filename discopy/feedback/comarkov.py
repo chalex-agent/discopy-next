@@ -44,7 +44,7 @@ from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, Tuple, wait)
 from discopy.utils import export
 
 

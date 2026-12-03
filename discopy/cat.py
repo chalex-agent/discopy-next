@@ -2402,6 +2402,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     functor = classproperty(lambda cls: cls.arrow.Functor.id(cls.arrow))
     ar = classproperty(lambda cls: next(
         level for level in cls.__mro__ if "arrow" in vars(level)))
+    Tuple: ClassVar[Any] = None
 
     strategy = classmethod(AlphaEquivalence.strategy.__func__)
 
@@ -2498,6 +2499,26 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> F = Functor({X: Y, Y: X}, {f: g, g: f})
         >>> assert term.eval(F) == g >> f
         """
+
+    @classmethod
+    def from_python(cls, body: TermBase | tuple) -> TermBase:
+        """
+        The term a Python function returns, which is itself, or the
+        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        side, from :mod:`~discopy.feedback` up.
+
+        >>> X = Ob("X")
+        >>> X(lambda a: (a, a))
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected a term, got a tuple: terms are side by side \
+only from feedback up.
+        """
+        if not isinstance(body, tuple):
+            return body
+        if cls.Tuple is None:
+            raise TypeError(messages.NO_TUPLE)
+        return cls.Tuple.of(*body)
 
     def identity(self, functor):
         """ The identity functor of the :attr:`category` by default. """
@@ -3231,7 +3252,8 @@ class Kappa(TermBase):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")
             variables = tuple(map(cls.Variable, names, wires))
-            return cls(variables, function(*variables), offset)
+            return cls(variables, cls.from_python(function(*variables)),
+                       offset)
 
         return decorator
 
