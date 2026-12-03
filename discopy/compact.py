@@ -84,10 +84,9 @@ from typing import ClassVar
 
 from discopy import (
     balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    interaction, monoidal, rigid)
+    monoidal, rewrite, rigid)
 from discopy.abc import (
-    BalancedTracedCategory, CompactCategory, DaggerMonoidalCategory,
-    RigidCategory, SymmetricCategory, TracedCategory)
+    BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import (
@@ -516,16 +515,10 @@ Diagram.permutation_factory = Permutation
 Diagram.brauer_factory = Brauer
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Rewrite = rewrite.Rewrite[Diagram]
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.sum_factory = Sum
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
-interaction.Compact[Diagram].dagger_involution_rigid\
-    = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
-interaction.Compact[Diagram].dagger_contravariance_rigid\
-    = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
-interaction.Compact[Diagram].dagger_monoidality_symmetric\
-    = DaggerMonoidalCategory.dagger_monoidality.weaken(
-        within=SymmetricCategory)
 
 
 class Equation(symmetric.Equation):

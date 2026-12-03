@@ -72,10 +72,16 @@ SYMMETRIC_INTERCHANGE = (
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NO_PERMUTATION_TO_SLIDE = (
+    "Box {} has no permutation {} to slide through at wire {}.")
+NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
+NO_INTERACTION = "Agents {} and {} do not interact."
+RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
