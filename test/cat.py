@@ -703,6 +703,10 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "feedback.Wait feedback.cat.Wait": "c(x)",
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
+    "interaction.Feedback": 'c(c.ar.box_factory("f", y.delay(), y, data=v))',
+    "interaction.Feedforward":
+    'c(c.ar.box_factory("f", y, y.delay(), data=v))',
+    "interaction.Trace": 'c(c.ar.box_factory("f", y, y, data=v), left=True)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
     "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
@@ -856,7 +860,7 @@ def globs(patterns: str) -> list[str]:
     return result
 
 
-PIVOTALS = "{pivotal,ribbon,compact,frobenius}"
+PIVOTALS = "{pivotal,ribbon,compact,frobenius,interaction}"
 BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
@@ -882,8 +886,10 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "interaction.Trace": "a net traces with a cap and a cup",
     },
     "rotation": {
+        "interaction.Trace": "a net traces with a cap and a cup",
         PIVOTALS + ".{Feedback,Feedforward}":
         "it has no stated rotation",
         "*.{Feedback,Feedforward} "
