@@ -46,7 +46,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from inspect import signature
 
-from discopy import cmap, feedback, hypergraph, markov, monoidal
+from discopy import cmap, feedback, hypergraph, markov, messages, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
@@ -89,12 +89,20 @@ class Ty(markov.Ty, symmetric.Ty):
         x.fix(lambda a: f(a))
         >>> print(term.body)
         let(f(a), lambda y: (y, y))
+        >>> Ty().fix(lambda: Constant(Box('g', Ty(), x)))
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected the expression of the fixpoint of Ty() to be of \
+that type, got x.
         """
         factory = self.TermBase
         names = list(signature(function).parameters)
         state = tuple(map(factory.Variable, names,
                           factory.wires(self.delay())))
         expression = factory.from_python(function(*state))
+        if expression.cod != self:
+            raise ValueError(messages.NOT_FIXED.format(
+                self, expression.cod))
         outputs: list = []
         for wire in factory.wires(expression.cod):
             outputs.append(factory.Variable.fresh(
