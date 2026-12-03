@@ -56,36 +56,7 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire)
-
-
-@factory
-class Ty(balanced.Ty, feedback.Ty):
-    """
-    A balanced feedback type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(balanced.Nat, feedback.Nat, Ty):
-    """
-    A natural number ``n`` seen as a balanced feedback type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+from discopy.utils import export
 
 
 class Layer(feedback.Layer, braided.Layer):
@@ -110,68 +81,25 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
-    layer_factory = Layer
+    Layer = Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
     spherical = BalancedTracedCategory.spherical.failing(
         messages.FREE_SPHERICAL)
 
 
-class Box(balanced.Box, feedback.Box, Diagram):
-    """
-    A balanced feedback box is a balanced box and a feedback box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        time_step (int) : The number of times the box has been delayed.
-    """
+Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
 
 
-class BraidWord(balanced.BraidWord, Box):
-    """
-    A braid word in a balanced feedback diagram.
-
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
-    """
-
-
-class Braid(balanced.Braid, Box):
-    """ A braid in a balanced feedback diagram. """
-
-
-class Twist(balanced.Twist, Box):
-    """ A twist in a balanced feedback diagram. """
-
-
-class DualRailBraid(balanced.DualRailBraid, Box):
+class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
     """ A dual rail braid in a balanced feedback diagram. """
 
 
-class DualRailTwist(balanced.DualRailTwist, Box):
+class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
     """ A dual rail twist in a balanced feedback diagram. """
 
 
-class Sum(balanced.Sum, feedback.Sum, Box):
-    """ A balanced feedback sum is a balanced and a feedback sum. """
-
-
-class Functor(balanced.Functor, feedback.Functor):
-    """
-    A balanced feedback functor is a balanced functor and a feedback functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
-class DualRail(balanced.DualRail, Functor):
+@Diagram.extend
+class DualRail(balanced.DualRail, Diagram.Functor):
     """
     The dual rail encoding of a balanced feedback diagram, which lands in
     balanced feedback diagrams, so that a trace has somewhere to go.
@@ -182,41 +110,19 @@ class DualRail(balanced.DualRail, Functor):
     >>> assert g.trace().to_braided() == Box('g', rails, rails).trace(n=2)
     """
     cod = Diagram
-    dual_rail_twist_factory = DualRailTwist
-    dual_rail_braid_factory = DualRailBraid
+    DualRailTwist = DualRailTwist
+    DualRailBraid = DualRailBraid
 
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.braid_factory = Braid
-Diagram.braid_word_factory = BraidWord
-Layer.plumbing = (monoidal.Ty, BraidWord)
-Diagram.twist_factory = Twist
-Diagram.sum_factory = Sum
-Diagram.dual_rail_factory = DualRail
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 
-class TraceTerm(feedback.TraceTerm, TermBase):
-    """
-    The binding of a recursive variable in a balanced traced category, see
-    :class:`~discopy.feedback.TraceTerm`.
+Bubble = Diagram.Box.from_args
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
-    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
-    """
-
-
-TermBase.trace_factory = TraceTerm
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm
-
-
-Bubble = Box.from_args
+export(__name__)

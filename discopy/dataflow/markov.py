@@ -111,8 +111,7 @@ functions gives the random walk:
 
 from __future__ import annotations
 
-from discopy.utils import BinaryBoxConstructor
-from discopy import feedback, messages, stream
+from discopy import messages, stream
 from discopy.abc import (
     DaggerDataflowCategory, DataflowCategory, SymmetricCategory,
     SymmetricFeedbackCategory)
@@ -124,20 +123,7 @@ from discopy.dataflow.symmetric import (  # noqa: F401
 from discopy.feedback import markov
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Diagram as MarkovDiagram, Equation)
-
-
-@factory
-class Ty(markov.Ty, symmetric.Ty):
-    """
-    A Markov dataflow type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
+from discopy.utils import export
 
 
 @factory
@@ -158,7 +144,6 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     stream_factory = stream.Stream[MarkovDiagram]
     (head_monoidality, tail_monoidality, head_idempotence, tail_of_head,
      head_of_delay, tail_of_delay, followed_by_naturality) = (
@@ -180,94 +165,14 @@ class Diagram(markov.Diagram, symmetric.Diagram):
             DaggerDataflowCategory.tail_dagger))
 
 
-class Box(markov.Box, symmetric.Box, Diagram):
-    """
-    A Markov dataflow box is a Markov feedback box and a symmetric dataflow
-    box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        is_deterministic : Whether copying commutes with the box.
-        is_affine : Whether discarding commutes with the box.
-        time_step (int) : The number of times the box has been delayed.
-    """
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
-class Cofunction(markov.Cofunction, Box):
-    """
-    A cofunction in a Markov dataflow diagram.
-
-    >>> x = Ty('x')
-    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
-    """
-
-
-class Permutation(markov.Permutation, symmetric.Permutation, Box):
-    """ A permutation in a Markov dataflow diagram. """
-
-
-Cofunction.register(Permutation)
-
-
-class Swap(Permutation, markov.Swap, symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    """ A swap in a Markov dataflow diagram. """
-
-
-class Copy(markov.Copy, Cofunction):
-    """ A copy in a Markov dataflow diagram. """
-
-
-class Discard(markov.Discard, Copy):
-    """ A discard in a Markov dataflow diagram. """
-
-
-class Sum(markov.Sum, symmetric.Sum, Box):
-    """ A sum of Markov dataflow diagrams. """
-
-
-class Head(symmetric.Head, Box):
-    """ The head of a Markov dataflow diagram. """
-
-
-class Tail(symmetric.Tail, Box):
-    """ The tail of a Markov dataflow diagram. """
-
-
-class FollowedBy(symmetric.FollowedBy, Box):
-    """ The followed-by of a type in Markov dataflow diagrams. """
-
-
-class Functor(markov.Functor, symmetric.Functor):
-    """
-    A Markov dataflow functor is a Markov feedback functor and a symmetric
-    dataflow functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.copy_factory = Copy
-Diagram.cofunction_factory = Cofunction
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
-Diagram.head_factory, Diagram.tail_factory = Head, Tail
-Diagram.followed_by_factory = FollowedBy
 Hypergraph = symmetric.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let
+
+export(__name__)

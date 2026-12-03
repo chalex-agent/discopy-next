@@ -13,20 +13,20 @@ does not compile yet:
 - `LinearCategory`: it slices a symbol
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `SymmetricCategory`: N is not an object
+- `BalancedCategory`: ob is not declared
+- `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
 - `ComarkovCategory`: it extends SymmetricCategory
 - `BiproductCategory`: it extends MarkovCategory, ComarkovCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
-- `BalancedCategory`: ob is not declared
 - `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory
 - `SymmetricFeedbackCategory`: it extends SymmetricCategory
 - `RibbonCategory`: it extends PivotalCategory, BalancedTracedCategory
 - `GoISituation`: it extends LinearCategory, TracedCategory, SymmetricCategory
 - `CompactCategory`: it extends RibbonCategory, ClosedSymmetricCategory
-- `HypergraphCategory`: it extends CompactCategory, MarkovCategory, ComarkovCategory
+- `HypergraphCategory`: it extends ClosedMarkovCategory, CompactCategory, ComarkovCategory
 -/
 
 namespace DisCoLean.ABC

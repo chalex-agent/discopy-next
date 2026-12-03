@@ -86,7 +86,6 @@ from discopy import (
     balanced,
     cat,
     compact,
-    feedback,
     monoidal,
     frobenius,
     hypergraph,
@@ -103,7 +102,8 @@ from discopy.abc import (
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
-    Axiom, Equation, Testable, TestableGeneric, axiom, quotient)
+    Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
+    axiom, quotient)
 from discopy.cat import assert_iscomposable
 from discopy.feedback import symmetric as traced
 from discopy.python import finset
@@ -139,7 +139,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     which :class:`lens.Ty <discopy.lens.Ty>` overrides to keep them
     side by side.
 
-    >>> from discopy.pivotal import Ty as T
+    >>> from discopy.ribbon import Ty as T
     >>> x, y = Ty(T("x"), T("x'")), Ty(T("y"), T("y'"))
     >>> assert x @ y == Ty(T("x") @ T("y"), T("y'") @ T("x'"))
     """
@@ -311,7 +311,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         The negative halves of the two factors are tensored in the order of
         :attr:`negatives`, which is where the negative half is cut.
 
-        >>> from discopy.pivotal import Ty as T
+        >>> from discopy.ribbon import Ty as T
         >>> x, y = Ty(T("x"), T("x'")), Ty(T("y"), T("y'"))
         >>> assert (x @ y).split() == (x, y) == (x @ y).split(left=True)
         >>> assert (x @ y).split((1, 0))\\
@@ -330,7 +330,6 @@ class Ty[natural](Pregroup, TestableGeneric):
                 type(self)(positive[i:], second_negative))
 
 
-@factory
 @dataclass(unsafe_hash=True)
 class Ribbon[natural](
         RibbonCategory, DaggerMonoidalCategory, TestableGeneric):
@@ -379,10 +378,18 @@ class Ribbon[natural](
     cod: Ty
 
     @classmethod
-    def equation_factory(cls, *terms: Ribbon) -> Equation:
+    def Equation(cls, *terms: Ribbon) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the :attr:`natural` category on their insides.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty as T, Box as B, Diagram as D
+        >>> x = Ty[T](T('x'), T())
+        >>> f = Ribbon[D](B('f', T('x'), T('x')), x, x)
+        >>> assert Ribbon[D].Equation(f, f >> Ribbon[D].id(x))
+        >>> assert not Ribbon[D].Equation(f, f >> f)
         """
         return Equation(*terms, up_to=lambda diagram: (
             diagram.dom, diagram.cod, quotient(cls.natural, diagram.inside)))
@@ -1127,7 +1134,8 @@ class Net(compact.Diagram):
     >>> assert pair.to_hypergraph().to_diagram().boxes[:2] == [
     ...     gamma, gamma_r]
     """
-    trace_factory = classmethod(compact.Diagram.dual_trace.__func__)
+    ob = compact.Ty
+    Trace = classmethod(compact.Diagram.dual_trace.__func__)
 
     str_transparency = compact.Diagram.str_transparency.failing(
         "The string of a self-dual wire reads back as a typed one, see "
@@ -1328,7 +1336,7 @@ class Net(compact.Diagram):
         Interchange(ε, ε)
         Interaction(ε, δ)
         """
-        result = self.rewrite_factory.id(self)
+        result = self.Rewrite.id(self)
         while True:
             if any(len(layer.boxes) != 1 for layer in result.cod.inside):
                 raise AxiomError(messages.NOT_ONE_BOX_EACH.format(result.cod))
@@ -1342,6 +1350,7 @@ class Net(compact.Diagram):
                 return result
 
 
+@Net.extend
 class Box(compact.Box, Net):
     """
     A box in an interaction net: an :class:`Agent`, or a cup, a cap or a
@@ -1404,7 +1413,8 @@ class Agent(Box):
         return bool(self.is_dagger) != bool(self.z % 2)
 
 
-class Cup(compact.Cup, Box):
+@Net.extend
+class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
     A cup in an interaction net, where two principal ports meet.
 
@@ -1415,7 +1425,8 @@ class Cup(compact.Cup, Box):
     """
 
 
-class Cap(compact.Cap, Box):
+@Net.extend
+class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     """
     A cap in an interaction net.
 
@@ -1426,6 +1437,7 @@ class Cap(compact.Cap, Box):
     """
 
 
+@Net.extend
 class Permutation(compact.Permutation, Box):
     """
     A permutation in an interaction net.
@@ -1437,7 +1449,9 @@ class Permutation(compact.Permutation, Box):
     """
 
 
-class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Box):
+@Net.extend
+class Swap(  # ty: ignore[inconsistent-mro]
+        Permutation, compact.Swap, BinaryBoxConstructor, Box):
     """
     A swap in an interaction net.
 
@@ -1448,6 +1462,7 @@ class Swap(Permutation, compact.Swap, BinaryBoxConstructor, Box):
     """
 
 
+@Net.extend
 class Brauer(compact.Brauer, Box):
     """
     An oriented Brauer diagram in an interaction net: its plumbing of cups,
@@ -1461,14 +1476,6 @@ class Brauer(compact.Brauer, Box):
     >>> assert isinstance(brauer, Brauer) and brauer == Brauer(
     ...     x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
     """
-
-
-Net.box_factory = Box
-Net.brauer_factory = Brauer
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Net, Box)
-
-Net.cup_factory, Net.cap_factory = Cup, Cap
-Net.swap_factory, Net.permutation_factory = Swap, Permutation
 
 
 System = Callable[[Agent, Agent], "Net | None"]
@@ -2372,14 +2379,20 @@ class Interaction[category](rewrite.Step):
     serialised_attrs = ("alpha", "beta", "system", "*", "is_dagger")
 
     @classmethod
-    def subscript_bases(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an interaction is one. """
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The steps of the category, of which an interaction is one.
+
+        >>> from discopy import rewrite
+        >>> assert Interaction.levels(Net) == (rewrite.Step[Net], )
+        >>> assert issubclass(Interaction[Net], rewrite.Step[Net])
+        """
         return (rewrite.Step[category], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
         """ The category of the agent ``alpha``, the first argument. """
-        return (args[0] if args else kwargs["alpha"]).factory
+        return (args[0] if args else kwargs["alpha"]).ar
 
     def __init__(self, alpha: Agent, beta: Agent, system: System,
                  is_dagger=False):
@@ -2450,7 +2463,7 @@ class Interaction[category](rewrite.Step):
         if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
-        result = net.rewrite_factory.id(net)
+        result = net.Rewrite.id(net)
         while i + 1 < len(result.cod):
             diagram = result.cod
             alpha, below = diagram.boxes[i:i + 2]

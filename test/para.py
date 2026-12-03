@@ -41,8 +41,7 @@ def test_symmetric_axioms():
 
 def test_permutation():
     perm = Symmetric.permutation([1, 2, 0], (x, y, z))
-    assert perm.inside\
-        == Diagram.permutation([1, 2, 0], x @ y @ z).to_swaps()
+    assert perm.inside == Diagram.permutation([1, 2, 0], x @ y @ z)
     assert perm.param == perm.copar == Ty()
     i, s, fl = python.Ty(int), python.Ty(str), python.Ty(float)
     perm = Symmetric[Function].permutation([1, 2, 0], (i, s, fl))

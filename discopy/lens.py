@@ -77,7 +77,8 @@ from discopy import (
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
     ComarkovCategory, MarkovCategory, SymmetricCategory, TracedCategory)
-from discopy.testable import Equation, TestableGeneric, quotient
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
 from discopy.utils import (
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
     factory_name, get_origin, unbiased)
@@ -172,15 +173,25 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     cod: ob  # ty: ignore[invalid-type-form]
     forward: category
     backward: category
-    residual: category.ob = None  # ty: ignore[invalid-assignment]
+    residual: category.ob = None  # ty: ignore[invalid-type-form]
 
     @classmethod
-    def equation_factory(cls, *terms: Symmetric) -> Equation:
+    def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and the
         inside of their :meth:`to_int` up to the equation of the underlying
         category, e.g. its hypergraph, so that two lenses are equal when they
         wire the same legs, whatever their residual.
+
+        Example
+        -------
+        >>> from discopy.python import Function
+        >>> A = Ty[Function.ob]((int, ), (int, ))
+        >>> lens = Markov[Function](A, A,
+        ...     Function(lambda a: a, (int, ), (int, )),
+        ...     Function(lambda a, a_: a_, (int, int), (int, )))
+        >>> M = Markov[Function]
+        >>> assert M.Equation(lens, lens >> M.id(A))
         """
         return Equation(*terms, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.to_int().inside)))
@@ -558,6 +569,8 @@ class Markov(Symmetric):
     put = property(lambda self: self.backward)
 
     unitality = Symmetric.unitality.failing(messages.LENS_NATURALITY)
+    twist_naturality = Symmetric.twist_naturality.failing(
+        messages.LENS_NATURALITY)
     associativity = Symmetric.associativity.failing(messages.LENS_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.LENS_NATURALITY)
@@ -843,6 +856,8 @@ class Prism(Symmetric):
         super().__init__(dom, cod, forward, backward, negative)
 
     unitality = Symmetric.unitality.failing(messages.PRISM_NATURALITY)
+    twist_naturality = Symmetric.twist_naturality.failing(
+        messages.PRISM_NATURALITY)
     associativity = Symmetric.associativity.failing(
         messages.PRISM_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(

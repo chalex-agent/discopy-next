@@ -213,8 +213,15 @@ class Symbolic:
     def __call__(self, *args):
         return apply("unit", args, {}, "Ob")
 
-    def equation_factory(self, *terms):
-        """ The equation of the terms, unchecked. """
+    def Equation(self, *terms):
+        """
+        The equation of the terms, unchecked.
+
+        Example
+        -------
+        >>> from discopy.abc import Category
+        >>> assert Symbolic(Category).Equation(1, 2) == Equation(1, 2)
+        """
         return Equation(*terms)
 
     def __getattr__(self, name):
