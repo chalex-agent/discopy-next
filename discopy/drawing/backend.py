@@ -46,7 +46,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from matplotlib import cbook
-from matplotlib.colors import is_color_like, to_hex, to_rgb
+from matplotlib.colors import is_color_like, to_hex, to_rgb, to_rgba
 from matplotlib.testing.compare import compare_images
 from matplotlib.testing.exceptions import ImageComparisonFailure
 from matplotlib.patches import PathPatch, Patch
@@ -63,7 +63,7 @@ from discopy.drawing.typst_ast import (
 from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     BOX_DRAWING_ATTRIBUTES as ATTRIBUTES,
     DRAWING_DEFAULT as DEFAULT, COLORS, SHAPES, RIBBON_FOLD_DEPTH,
-    TRANSPARENT)
+    DUAL_RAIL_TWIST_TILT, TRANSPARENT)
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
@@ -1648,7 +1648,9 @@ class Backend(ABC):
         a ribbon crossing each other twice in quick succession. The twist of
         ribbons side by side turns them over as one band: each rail crosses
         to the mirror of its place and back, so the ribbons trade places
-        between the two crossings.
+        between the two crossings. The band is seen from slightly above, so
+        that each ribbon turns edge on higher the nearer it is: two ribbons
+        cross where both have a width, the nearer one over the other.
         """
         # pylint: disable=unused-argument  # draw_boxes passes params to all
         box, j, n = node.box, node.j, len(node.box.dom)
@@ -1659,32 +1661,66 @@ class Backend(ABC):
         _, middle = positions[node]
         # The rails swap at the middle then swap back, i.e. they twist.
         swap = [(dom[n - 1 - i][0], middle) for i in range(n)]
-        upper, lower = (dom[0][1] + middle) / 2, (middle + cod[0][1]) / 2
-        crossings = [[(dom[i], swap[i], upper) for i in range(n)],
-                     [(swap[i], cod[i], lower) for i in range(n)]]
         colors = [getattr(box.dom.inside[i].ribbon, "name", None)
                   for i in range(0, n, 2)]
-        for i, color in enumerate(colors):
-            if color is not None:
-                self.fill_twist(*(
-                    [self.braid_strand(*crossing[2 * i + k]) for k in (0, 1)]
-                    for crossing in crossings), color)
-        for k, strands in enumerate(crossings):
-            # A twist is a braid followed by another of the same handedness
-            # (not by its inverse), so the same diagonal stays on top. The
-            # band is edge on where its rails meet: the rail in front is
-            # whole and every rail behind it goes under.
-            front = n - 1 if (k == 0) != box.is_dagger else 0
-            for i in sorted(range(n), key=lambda i: i == front):
-                self.draw_braid_strand(
-                    *strands[i], gap=0 if i == front else 0.15,
-                    adaptive=colors[i // 2] is None)
+        # A ribbon hides what is behind it only if its fill is opaque: an
+        # xcolor expression is taken to be, a colour matplotlib reads is if
+        # it has no alpha below one.
+        filled = [c is not None and not self.is_transparent(c) and (
+            not is_color_like(self.resolve(c))
+            or to_rgba(self.resolve(c))[3] == 1) for c in colors]
+        centre = (dom[0][0] + dom[-1][0]) / 2
+        depths = [(dom[i][0] + dom[i + 1][0]) / 2 - centre
+                  for i in range(0, n, 2)]
+        scale = max(map(abs, depths)) or 1
+        # Only a filled ribbon hides what is behind it: unfilled ribbons
+        # all turn edge on at once and the rails behind are broken instead.
+        tilt = DUAL_RAIL_TWIST_TILT * all(filled)
+        halves = [((dom, swap), (dom[0][1] + middle) / 2),
+                  ((swap, cod), (middle + cod[0][1]) / 2)]
+        height = dom[0][1] - middle
 
-    def fill_twist(self, tops, bottoms, color):
+        def rails(k, m):
+            # A twist is a braid followed by another of the same handedness
+            # (not by its inverse): the ribbon in front at the first crossing
+            # is behind at the second, and turns edge on higher at the first.
+            (source, target), upper = halves[k]
+            sign = 1 if (k == 0) != box.is_dagger else -1
+            mid = upper + tilt * height * sign * depths[m] / scale
+            return [(source[i], target[i], mid) for i in (2 * m, 2 * m + 1)]
+        for k in range(2):
+            sign = 1 if (k == 0) != box.is_dagger else -1
+            order = sorted(range(len(depths)), key=lambda m: sign * depths[m])
+            for m in order:
+                # The second half of an opaque ribbon is filled again over
+                # the first, so that it covers the ribbons it crosses there:
+                # a translucent one would only stack its alpha.
+                if colors[m] is not None and (
+                        k == 0 or len(depths) > 1 and filled[m]):
+                    self.fill_twist(*(
+                        [self.braid_strand(*rail) for rail in rails(h, m)]
+                        for h in range(k, 2)), color=colors[m])
+                # Where a ribbon alone is edge on, the rail in front is whole
+                # and the other goes under it, as does every rail of an
+                # unfilled ribbon that is not in front. A filled ribbon among
+                # others is whole, the ribbons in front hiding it.
+                for r, rail in sorted(
+                        zip((sign < 0, sign > 0), rails(k, m)),
+                        key=lambda pair: pair[0]):
+                    whole = filled[m] and (
+                        r or len(depths) > 1) or r and m == order[-1]
+                    self.draw_braid_strand(
+                        *rail, gap=0 if whole else 0.15,
+                        adaptive=colors[m] is None)
+
+    def fill_twist(self, *halves, color=None):
         """
-        Fills a ribbon turning over between the two crossings of its rails,
-        given as the Bezier controls of its two rails above and below, e.g.
-        each of two ribbons twisted as one band.
+        Fills a ribbon turning over, given as the Bezier controls of its two
+        rails in each half of the twist, which cross at their midpoints
+        (t=0.5): its front up to the first crossing and after the second, and
+        its back between them. Given the second half alone, it fills that
+        half, e.g. over the first, so that the ribbons crossing there are
+        drawn in their order.
 
         >>> from discopy.balanced import DualRailTwist, Ty, double_rail
         >>> DualRailTwist(double_rail(Ty('x', 'y'))).draw(
@@ -1694,44 +1730,32 @@ class Backend(ABC):
         .. image:: /_static/balanced/twist-of-two-ribbons.svg
             :align: center
         """
-        top0, top1 = tops
-        bottom0, bottom1 = bottoms
-        # Each rail crosses the other at the midpoint (t=0.5) of `top`
-        # and of `bottom`. The two crossings pinch off a lens where the
-        # ribbon has turned over: fill it with a darker shade of the
-        # front colour, for a nicer visual of the twist. A colour
-        # matplotlib reads is darkened from matplotlib's RGB, in TikZ
-        # too, where the front of a name like purple is xcolor's RGB.
-        # Any other is an xcolor expression, mixed 60% with black, a
-        # trailing `!<pct>` being a mix with white.
+        # The lens pinched off between the two crossings, where the ribbon
+        # has turned over, is filled with a darker shade of the front
+        # colour, for a nicer visual of the twist. A colour matplotlib reads
+        # is darkened from matplotlib's RGB, in TikZ too, where the front of
+        # a name like purple is xcolor's RGB. Any other is an xcolor
+        # expression, mixed 60% with black, a trailing `!<pct>` being a mix
+        # with white.
         value = self.resolve(color)
         mix = f"{color}!white" if str(color).count("!") % 2 else color
         back = color if self.is_transparent(color)\
             else f"{mix}!60!black" if not is_color_like(value)\
             else config.darken(to_hex(value, keep_alpha=True))
-        front_top0, back_top0 = (
-            bezier_subcurve(top0, 0, .5), bezier_subcurve(top0, .5, 1))
-        back_bottom0, front_bottom0 = (
-            bezier_subcurve(bottom0, 0, .5),
-            bezier_subcurve(bottom0, .5, 1))
-        front_top1, back_top1 = (
-            bezier_subcurve(top1, 0, .5), bezier_subcurve(top1, .5, 1))
-        back_bottom1, front_bottom1 = (
-            bezier_subcurve(bottom1, 0, .5),
-            bezier_subcurve(bottom1, .5, 1))
-        self.draw_filled_shape(front_top0[0], [
-            ("curve", *front_top0[1:]), ("line", front_top1[3]),
-            ("curve", front_top1[2], front_top1[1], front_top1[0])],
-            color)
-        self.draw_filled_shape(back_top0[0], [
-            ("curve", *back_top0[1:]), ("curve", *back_bottom0[1:]),
-            ("line", back_bottom1[3]),
-            ("curve", back_bottom1[2], back_bottom1[1], back_bottom1[0]),
-            ("curve", back_top1[2], back_top1[1], back_top1[0])], back)
-        self.draw_filled_shape(front_bottom0[0], [
-            ("curve", *front_bottom0[1:]), ("line", front_bottom1[3]),
-            ("curve", front_bottom1[2], front_bottom1[1],
-             front_bottom1[0])], color)
+        halves = (None, ) * (2 - len(halves)) + halves
+        for piece, shade in zip([
+                [(0, 0, .5)], [(0, .5, 1), (1, 0, .5)], [(1, .5, 1)]],
+                [color, back, color]):
+            piece = [(h, *cut) for h, *cut in piece if halves[h] is not None]
+            if not piece:
+                continue
+            rail0, rail1 = ([bezier_subcurve(halves[h][r], t0, t1)
+                             for h, t0, t1 in piece] for r in (0, 1))
+            steps = [("curve", *curve[1:]) for curve in rail0]\
+                + [("line", rail1[-1][3])]\
+                + [("curve", curve[2], curve[1], curve[0])
+                   for curve in reversed(rail1)]
+            self.draw_filled_shape(rail0[0][0], steps, shade)
 
     def draw_brakets(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.gates.Ket` box. """
