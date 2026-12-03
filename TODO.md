@@ -4,7 +4,7 @@
 - [x] Tensor declares HypergraphCategory and DaggerMonoidalCategory, with its own braid, merge and basis
 - [x] quantum.Channel on Array, dagger compact with copy and discard on classical wires, to_tensor an explicit doubling functor
 - [x] peirce.alpha tests for Array rather than Matrix
-- [ ] requires on every functor class, checked at construction, call-time fallbacks deleted
+- [x] requires on every functor class, checked at construction, call-time fallbacks deleted, filed as #932
 - [x] Hypergraph and CMap, after the design thread T-d55d90a2 reports, filed as #783
 - [x] merge amp/dataflow once it is pushed
 - [ ] changelog, ADR, checks
