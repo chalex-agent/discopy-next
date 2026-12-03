@@ -3,4 +3,4 @@
 - [x] `interaction.Ribbon[C]` (C balanced traced) and `interaction.Compact[C]` (C symmetric traced, subclassing Ribbon), laid out as `para`; each declares only the structure C has
 - [x] `Int(C)` dispatches to `Compact[C]` or `Ribbon[C]`, and raises a clear error on anything else
 - [x] every call site, doc and notebook moved off `interaction.Diagram`, no alias
-- [ ] tests, changelog fragment, checks of CONTRIBUTING.md
+- [WIP] @T-34e6ecdf-2026-12-03 18:32 tests, changelog fragment, checks of CONTRIBUTING.md
