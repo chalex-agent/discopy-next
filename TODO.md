@@ -23,6 +23,6 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [WIP] @T-5beb02ee-2026-12-03 14:41 Rewriter keeps a topological index so is_convex reads the bound, closing #402
+- [x] Rewriter keeps a topological index so is_convex reads the bound, closing #402
 - [WIP] @T-5beb02ee-2026-12-03 14:41 scan_types is incremental: a composition or tensor scans only the ports it adds, closing #536
 - [WIP] @T-5beb02ee-2026-12-03 14:41 The n-wire trace of a diagram builds its nest in one pass, closing #541
