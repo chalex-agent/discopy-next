@@ -474,3 +474,9 @@ def test_a_core_diagram_traces_through_its_own_cup():
     mode, D = core.mode, core.Diagram
     assert D.id(mode @ mode).trace()\
         == mode @ D.caps(mode, mode) >> mode @ D.cups(mode, mode)
+
+
+def test_a_channel_on_a_free_kraus_map_has_a_dagger():
+    f = diagram.Box("f", diagram.bit, diagram.mode)
+    assert f.dagger().dagger() == f and f.dagger().dom == diagram.mode
+    assert Channel("f", f).dagger().kraus == f.dagger()
