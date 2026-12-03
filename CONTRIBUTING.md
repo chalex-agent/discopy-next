@@ -190,7 +190,7 @@ reasons, and `-x` to stop at the first genuine failure.
 
 `proptest/conftest.py` registers four Hypothesis profiles over the
 `.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `pr` for the small budget a pull request runs with, which CI
+by default, `pr` for the small budget `main` runs with, which CI
 runs under `--hypothesis-seed=0` so that it draws the same examples every
 time (the profile does not fix the seed itself: pass the flag locally too,
 and the database it replays still differs from CI's), and `explore` for
@@ -255,10 +255,13 @@ A test of the matrix carries `pytest.mark.cell`, which is what the report
 keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
-The `proptest` GitHub workflow runs this suite on every pull request, on
-`main` and on manual dispatch, each at `pr`'s twenty examples under
-`--hypothesis-seed=0`, with one worker per vCPU. It carries the report
-between runs as an artifact, and on narrower terms than the example database:
+The `proptest` GitHub workflow runs this suite on every pull request under
+`fast`, one cell per declaration of a law, and on `main` and on manual
+dispatch the whole matrix at `pr`'s twenty examples under
+`--hypothesis-seed=0`, each with one worker per vCPU: a law a pull request
+breaks only at a level that inherits it fails on `main` after the merge. It
+carries the report between runs of the whole matrix as an artifact, and on
+narrower terms than the example database:
 a baseline is a claim about what `main` checks rather than a pile of examples
 any run may add to, so it is taken from a **successful** run **of `main`**
 only. A pull request never uploads one, a dispatch on a feature branch that

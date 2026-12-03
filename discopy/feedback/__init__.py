@@ -1237,8 +1237,13 @@ class Functor(monoidal.Functor):
                         arg.boxes[0].dom, arg.boxes[0].cod)\
                     and arg.boxes[0].left == other.left:
                 arg = arg.boxes[0].arg
-            n = len(self(arg.dom)) - len(self(other.dom))
-            return self.cod.trace(self(arg), n, left=other.left)
+            n = len(arg.dom) - len(other.dom)
+            mem = arg.dom[:n] if other.left else arg.dom[len(other.dom):]
+            if not hasattr(self.cod, "trace"):
+                raise AxiomError(
+                    messages.NO_TRACE.format(factory_name(self.cod)))
+            return self.cod.trace(
+                self(arg), left=other.left, mem=self(mem))
         if isinstance(other, (Wire, Box)) and other.time_step:
             cod, mapping, key = (
                 self.cod.ob, self.ob_map.mapping, self.dom.ob(other))\
