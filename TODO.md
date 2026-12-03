@@ -12,7 +12,7 @@ Terms and diagrams as separate hierarchies at every level: no term is a `Box`, `
 - [x] `Functor` on terms: a functor whose `ar_map` sends a constant to a diagram evaluates a term, at every level, `cat` up; a term-to-term branch only where the codomain declares a term factory
 - [x] Rename `Abstraction` to `Lambda`, with a deprecated alias: a `Lambda` over `X` evaluates to a diagram of empty domain and codomain `X >> Y`, a `Kappa` over `X` to one of domain `X` and codomain `Y`
 - [x] Decide the spelling of each at the closed levels: `A(lambda x: e)` is a `Lambda` there, so the `Kappa` a level below prints needs its own, e.g. `A.kappa(lambda x: e)`
-- [WIP] @T-e616f057-2026-12-03 16:05 Update `lambek` (categorial, abstract, proof nets), `kleisli.token` and the notebooks that use `Abstraction` or a term as a box
+- [x] Update `lambek` (categorial, abstract, proof nets), `kleisli.token` and the notebooks that use `Abstraction` or a term as a box
 - [ ] Laws in the property matrix: `eval` is a functor on closed terms; the `Lambda` and the `Kappa` of a term are equal up to currying
 - [ ] Changelog fragment and an ADR: terms are not boxes
 - [x] Below `closed`, refuse a kappa of no variables over a body with a stack, e.g. `Ty()(lambda: x(lambda a: h(a)))`: from `closed` up the same term is the `Lambda` of its body (toumix, 12-01); `test/monoidal.py::test_kappa_errors` asserts it is accepted today
