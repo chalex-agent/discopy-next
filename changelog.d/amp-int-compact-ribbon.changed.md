@@ -3,4 +3,4 @@ category on a balanced traced `C`, and its subclass `interaction.Compact[C]`, th
 category on a symmetric traced `C`, each declaring only the structure `C` gives it.
 `interaction.Int(C)` dispatches to one or the other and raises `TypeError` on any other `C`.
 `interaction.Diagram` and `Diagram.is_symmetric` are removed, with no alias
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#933](https://github.com/rel-int/discopy-next/pull/933)).
