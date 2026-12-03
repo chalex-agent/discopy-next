@@ -1482,6 +1482,8 @@ which JSON cannot hold.
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
     def __call__(self, other):
+        if isinstance(other, AlphaEquivalence):
+            return other.eval(self)
         if isinstance(other, Ob):
             origin, result = get_origin(self.cod.ob), self.ob_map[other]
             if isinstance(result, origin):
@@ -1509,6 +1511,8 @@ which JSON cannot hold.
             return self(other.dagger()).dagger()
         if isinstance(other, Box):
             result = self.ar_map[other]
+            if isinstance(result, AlphaEquivalence):
+                return (result if other.dom else result.nested()).eval()
             # This allows some nice syntactic sugar for the ar mapping.
             return result if isinstance(result, self.cod)\
                 else self.cod(result, self(other.dom), self(other.cod))
@@ -2175,6 +2179,22 @@ class TermBase(Serialisable, AlphaEquivalence):
     def draw(self, **params):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
+
+    def nested(self) -> Self:
+        """
+        The term as it is inside another one: itself below ``closed``, see
+        :meth:`~discopy.closed.monoidal.TermBase.nested`. A functor that
+        sends a box to a term evaluates the term as it is there when the box
+        has no input, and as it is otherwise.
+
+        >>> X = Ob("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> term = X(lambda a: Constant(g)(Constant(g)(a)))
+        >>> assert term.nested() is term
+        >>> F, G = Functor({X: X}, {f: term}), Functor({X: X}, {g: f})
+        >>> assert F(f) == g >> g and (F >> G)(f) == f >> f
+        """
+        return self
 
     def __call__(self, *arguments: TermBase) -> TermBase:
         """ The term applied to each of the arguments in turn. """

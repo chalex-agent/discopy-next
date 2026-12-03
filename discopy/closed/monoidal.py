@@ -70,7 +70,7 @@ from functools import cached_property
 from inspect import signature
 from itertools import count
 from typing import (
-    TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
+    TYPE_CHECKING, Callable, ClassVar, Iterator, Self, Sequence)
 
 from discopy import cat, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
@@ -686,10 +686,6 @@ class Functor(monoidal.Functor):
                     for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
-        if isinstance(other, Box) and isinstance(
-                self.ar_map.mapping, Mapping) and isinstance(
-                    image := self.ar_map.mapping.get(other), TermBase):
-            return (image if other.dom else image.nested()).eval()
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
             if isinstance(other, cls):
                 base, exponent = self(other.base), self(other.exponent)
@@ -712,7 +708,8 @@ class Functor(monoidal.Functor):
     def map_variable(self, variable: Variable, context: dict) -> Variable:
         """
         The image of a variable, of the image of its type, renamed with
-        underscores until it differs from the images already in the context.
+        underscores until it differs from the free variables of the images
+        already in the context, so that a binder captures none of them.
 
         Parameters:
             variable : The variable to map.
@@ -720,7 +717,7 @@ class Functor(monoidal.Functor):
         """
         name, cod = variable.name, self(variable.cod)
         result = self.cod.ob.variable_factory(name, cod)
-        while result in context.values():
+        while any(result in image.freevars for image in context.values()):
             name += "_"
             result = self.cod.ob.variable_factory(name, cod)
         return result
@@ -729,8 +726,9 @@ class Functor(monoidal.Functor):
             self, term: "TermBase", context: dict | None = None) -> "TermBase":
         """
         The image of a term, a term in the internal language of the codomain,
-        checked to have the image of its type and exactly the images of its
-        free variables, in order when the codomain is planar.
+        checked to have the image of its type and exactly the free variables
+        of the images of its free variables, in order when the codomain is
+        planar: an image may be a term, which is substituted for the variable.
 
         Parameters:
             term : The term to map.
@@ -747,7 +745,7 @@ class Functor(monoidal.Functor):
             raise AxiomError(
                 f"Expected a term of type {self(term.cod)} for "
                 f"{term}, got {result} of type {result.cod}.")
-        expected = [context[v] for v in term.freevars]
+        expected = [x for v in term.freevars for x in context[v].freevars]
         ordered = self.cod.ob.over_factory is not self.cod.ob.under_factory
         valid = result.freevars == expected if ordered else (
             set(result.freevars) == set(expected))
@@ -963,12 +961,50 @@ class TermBase(Serialisable, AlphaEquivalence):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**kwargs)
 
-    def to_closed(self):
+    def then(self, other: "Term") -> "Term":
         """
-        Translate the term into the internal language of a closed category.
+        The composition of judgements ``self >> other``, also written
+        ``other << self``: the output of ``self`` substituted for the one
+        input of ``other``, its free variable or the variable of its
+        :class:`Kappa`. It evaluates to ``self.eval() >> other.eval()`` in
+        any closed category, though not always on the nose: a lambda of
+        ``other`` curries the diagram of ``self`` with its own. The variable
+        of a kappa ``self`` stays bound.
+
+        Parameters:
+            other : A term with one input, of the type of ``self``.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f, g = (Y << X)("f"), (Z << Y)("g")
+        >>> t, u = X(lambda x: f(x)), Y(lambda y: g(y))
+        >>> print(t >> u)
+        X(lambda x: (Z << Y)('g')((Y << X)('f')(x)))
+        >>> assert t >> u == u << t
+        >>> assert (t >> u).eval().normal_form()\\
+        ...     == (t.eval() >> u.eval()).normal_form()
         """
-        from discopy.closed.markov import TermBase
-        return TermBase.from_biclosed(self)
+        inputs = other.freevars + (
+            [other.var] if isinstance(other, Kappa) else [])
+        if len(inputs) != 1 or inputs[0].cod != self.cod:
+            raise AxiomError(messages.NOT_COMPOSABLE.format(
+                self, other, self.cod, other.dom))
+        output = self.body if isinstance(self, Kappa) else self
+        body = other.body if isinstance(other, Kappa) else other
+        functor = type(self.functor)(
+            ob_map=lambda x: x, ar_map=lambda box: self.ob.constant_factory(
+                box.name, box.cod, data=box.data, is_dagger=box.is_dagger),
+            cod=self.functor.cod)
+        result = body.map(functor, {inputs[0]: output.nested()})
+        return self.ob.kappa_factory(self.var, result, self.left)\
+            if isinstance(self, Kappa) else result
+
+    def __rshift__(self, other):
+        return self.then(other)
+
+    def __lshift__(self, other):
+        return other.then(self)
 
     def __call__(self, other, left=False):
         args = (other, self, left) if left else (self, other, left)

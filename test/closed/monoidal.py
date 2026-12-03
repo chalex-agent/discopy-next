@@ -156,6 +156,18 @@ def test_Term_Functor():
     assert H(var) == CMap.id(x)
 
 
+def test_then():
+    X, Y, Z = map(Ty, "XYZ")
+    y = Variable('y', Y)
+    f, g = (X << Y)('f'), ((Z << Y) << X)('g')
+    composite = f(y) >> X(lambda x: Y(lambda y: g(x)(y)))
+    assert composite.freevars == [y] and composite.var.name == "y_"
+    with raises(AxiomError):
+        f(y) >> (Y @ Y)(lambda x: x)
+    with raises(AxiomError):
+        f(y) >> X(lambda x: ((Z << X) << Y)('h')(Variable('w', Y))(x))
+
+
 def test_Abstraction_eval():
     x, y = Ty('x'), Ty('y')
     f, g = (y << x)("f"), (x >> y)("g")

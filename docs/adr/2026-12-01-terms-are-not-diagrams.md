@@ -135,7 +135,7 @@ what the identity functor does to a lambda term, he ruled:
 
 ## Status
 
-Accepted on 2026-12-01, carried out by
+Accepted, 2026-12-01, carried out by
 [#837](https://github.com/rel-int/discopy-next/pull/837), then
 [#734](https://github.com/rel-int/discopy-next/pull/734) and
 [#833](https://github.com/rel-int/discopy-next/pull/833).
