@@ -1,12 +1,13 @@
 """ DisCoPy's property-testing module in action. """
 
 import pickle
+import sys
 from typing import Self, TypeVar
 
 from hypothesis import Phase, find, settings
 from hypothesis import strategies as st
 from hypothesis.errors import NoSuchExample
-from pytest import mark, raises
+from pytest import mark, raises, warns
 
 from discopy import braided, cat, monoidal, rigid, testable
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
@@ -27,7 +28,7 @@ class ParityEquation(Equation):
 class Parity(int, Equivalence):
     """ An integer up to parity, an equivalence relation besides equality. """
 
-    equivalence_factory = ParityEquation
+    Equation = ParityEquation
 
     @classmethod
     def strategy(cls, **params):
@@ -326,9 +327,11 @@ def test_canonical_instances():
     statement fails here before the property matrix ever searches for a
     counterexample. """
     for category in Testable.enrolled():
-        if not category.__module__.startswith("discopy."):
-            continue  # a category another test defines, e.g. the README's
-        box = getattr(category, "box_factory", None)
+        if not category.__module__.startswith("discopy.") or getattr(
+                sys.modules[category.__module__], category.__qualname__,
+                None) is not category:
+            continue  # a category a test or a doctest defines
+        box = getattr(category, "Box", None)
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
@@ -355,7 +358,7 @@ def test_extensional():
     from discopy.python import Function
     f, g = (Function(lambda x, k=k: x + k, int, int) for k in (1, 1))
     assert f != g and Extensional(f, g)
-    assert Function.equation_factory(f >> Function.id(int), f)
+    assert Function.Equation(f >> Function.id(int), f)
     assert not Extensional(f, Function.id(int))
     with raises(TypeError):
         values(list)
@@ -456,6 +459,60 @@ def test_environment_binds_numpy_scalar_types():
     assert environment['matrix'] is matrix and 'bool' not in environment
 
 
+def test_legacy_factory():
+    """ A ``*_factory`` written before factories still reads and assigns one. """
+    from discopy import symmetric
+    from discopy.utils import factory
+    with warns(DeprecationWarning, match="symmetric.Diagram.Swap"):
+        assert symmetric.Diagram.swap_factory is symmetric.Swap
+
+    @factory
+    class Recipe(symmetric.Diagram):
+        pass
+
+    class Step(symmetric.Box, Recipe):
+        pass
+
+    assert Recipe.Box is not Step
+    with warns(DeprecationWarning, match="use .*Recipe.Box instead"):
+        Recipe.box_factory = Step
+    assert Recipe.Box is Step and issubclass(Recipe.Swap, Step)
+
+    with warns(DeprecationWarning):
+        @factory
+        class Boxless(symmetric.Diagram):
+            box_factory = None
+
+        assert Boxless.Box is None
+
+
+def test_legacy_method():
+    """
+    A ``*_factory`` that a method or a plain attribute replaced, rather than
+    a factory, reads it, and defining one in a body overrides it.
+    """
+    from discopy import hypergraph, monoidal
+    from discopy.tensor import Tensor
+    with warns(DeprecationWarning, match="use monoidal.Diagram.Equation"):
+        assert monoidal.Diagram.equation_factory == monoidal.Diagram.Equation
+    with warns(DeprecationWarning):
+        assert Tensor.cup_factory == Tensor.Cup
+    with warns(DeprecationWarning):
+        assert hypergraph.Hypergraph.cap_factory == hypergraph.Hypergraph.Cap
+
+    class Quotient(monoidal.Equation):
+        pass
+
+    with warns(DeprecationWarning, match="equation_factory"):
+        class Diagram(monoidal.Diagram):
+            @classmethod
+            def equation_factory(cls, *terms):
+                return Quotient(*terms)
+    assert isinstance(Diagram.Equation(Diagram.id(), Diagram.id()), Quotient)
+    with raises(AttributeError):
+        monoidal.Diagram.no_such_factory
+
+
 def test_order_is_total_across_levels():
     """
     Of two terms of distinct ``repr``, of any factories, exactly one is less,
@@ -488,3 +545,16 @@ def test_order_is_total_across_levels():
         assert (a <= b, a > b, a >= b) == (not b < a, b < a, not a < b)
     for a, b, c in product(terms, repeat=3):
         assert not (a < b < c) or a < c
+
+
+@mark.parametrize("module", (
+    "braided", "balanced", "symmetric", "markov", "comarkov", "feedback",
+    "rigid", "pivotal", "compact", "frobenius", "closed.monoidal",
+    "linear.monoidal"))
+def test_structural_boxes_draw_their_own_class(module):
+    from importlib import import_module
+    diagram = import_module(f"discopy.{module}").Diagram
+    for box in diagram.structural_boxes:
+        drawn = find(box.strategy(), lambda _: True, settings=settings(
+            database=None, phases=[Phase.generate]))
+        assert isinstance(drawn, box) and drawn.ar is diagram

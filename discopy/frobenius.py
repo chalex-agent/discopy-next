@@ -115,17 +115,19 @@ from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
-    monoidal, markov, comarkov, compact, pivotal, feedback, cmap,
+    monoidal, markov, comarkov, compact, pivotal, cmap,
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
-from discopy.cat import factory
+from discopy.cat import factory, parameters
 from discopy.feedback.closed import markov as traced
+from discopy.testable import Rule
 from discopy.python import finset
 from discopy.testable import Equation as AbstractEquation, Serialisable, axiom
 from discopy.utils import (
-    BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
-    deprecated_alias, factory_key, factory_name, from_tree)
+    export,
+    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
+    factory_name, from_tree)
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
@@ -135,7 +137,7 @@ DEFAULT = ""
 """ The location of a push or a pop that names none: the default stack. """
 
 
-class Wire(pivotal.Wire):
+class Wire(compact.Wire):
     """
     A frobenius object is a self-dual pivotal object: its adjoints are the
     object itself the other way round, from its codomain to its domain.
@@ -188,7 +190,7 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
     """
-    generator_factory = Wire
+    Atom = Wire
 
     def __call__(self, function: Callable | str,
                  location: str = DEFAULT) -> TermBase:
@@ -222,7 +224,7 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         >>> assert x('c') == Box('c', Ty(), x)()
         """
         if isinstance(function, str):
-            return Application(Diagram.box_factory(function, self[:0], self))
+            return Application(Diagram.Box(function, self[:0], self))
         variables, body = self.bind(function)
         if isinstance(body, Kappa):
             raise ValueError("Expected a kappa outermost or bound by a let, "
@@ -274,24 +276,6 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
 
 
 @factory
-class Nat(compact.Nat, feedback.markov.Nat, comarkov.Nat, Ty):
-    """
-    A ``Nat`` is a natural number ``n`` seen as a frobenius type with
-    unnamed objects.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-
-    l = r = property(lambda self: self)
-
-
-Ty.nat_factory = Nat
-
-
-@factory
 class Dim(monoidal.Dim, Ty):
     """
     A dimension is a tuple of integers greater than one seen as a type. Its
@@ -304,6 +288,7 @@ class Dim(monoidal.Dim, Ty):
     >>> assert Dim(2).unwind() == Dim(2)
     """
 
+    Nat = Ty.Nat
     l = r = property(lambda self: self.ar(*self.inside[::-1]))
 
     def unwind(self) -> Dim:
@@ -342,11 +327,11 @@ class Layer(compact.Layer):
     def is_plumbing_box(cls, value: Ty | Box) -> bool:
         """
         Whether a component is a permutation, or a cospan of a category that
-        has its own, see :attr:`Diagram.cospan_factory`.
+        has its own, see :attr:`Diagram.Cospan`.
         """
         return isinstance(value, symmetric.Permutation)\
             or getattr(value, "legs", None) is not None\
-            and value.ar.cospan_factory.ar is value.ar
+            and value.ar.Cospan.ar is value.ar
 
 
 @factory
@@ -361,17 +346,17 @@ class Diagram(
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    sum_factory: ClassVar[type["Sum"]]
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    cup_factory: ClassVar[type["Cup"]]
-    cap_factory: ClassVar[type["Cap"]]
-    swap_factory: ClassVar[type["Swap"]]
-    permutation_factory: ClassVar[type["Permutation"]]
+    Sum: ClassVar[type["compact.Sum"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Cup: ClassVar[type["Cup"]]
+    Cap: ClassVar[type["Cap"]]
+    Swap: ClassVar[type["Swap"]]
+    Permutation: ClassVar[type["Permutation"]]
 
     ob = Ty
-    layer_factory = Layer
-    plumbing_factory = None
+    Layer = Layer
+    Plumbing = None
 
     def converse(self) -> Diagram:
         """
@@ -408,7 +393,7 @@ class Diagram(
         >>> print(Spider(1, 2, x).to_term())
         x(lambda x0: x0 << x0)
         """
-        return self.term_factory.from_diagram(self)
+        return self.TermBase.from_diagram(self)
 
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
@@ -439,8 +424,8 @@ class Diagram(
             perm = [left.index(k) for k in right]
             result = cls.from_permutation(perm, dom)
             return result  # ty: ignore[invalid-return-type]
-        if cls.cospan_factory.ar is cls:
-            return cls.cospan_factory(apex, left, right)
+        if cls.Cospan.ar is cls:
+            return cls.Cospan(apex, left, right)
         return super().from_cospan(apex, left, right)
 
     @classmethod
@@ -452,7 +437,7 @@ class Diagram(
         >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
         ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
         """
-        if cls.cospan_factory.ar is not cls:
+        if cls.Cospan.ar is not cls:
             return super().from_cofunction(
                 cofunc, dom)  # ty: ignore[invalid-return-type]
         return cls.from_cospan(dom, range(len(dom)), cofunc)
@@ -466,7 +451,7 @@ class Diagram(
         >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
         ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
         """
-        if cls.cospan_factory.ar is not cls:
+        if cls.Cospan.ar is not cls:
             return super().from_function(
                 func, cod)  # ty: ignore[invalid-return-type]
         return cls.from_cospan(cod, func, range(len(cod)))
@@ -490,11 +475,11 @@ class Diagram(
         """
         n_legs_in, n_legs_out = index(n_legs_in), index(n_legs_out)
         if phases is None and len(typ) != 1\
-                and getattr(cls, "cospan_factory", None)\
-                and cls.cospan_factory.ar is cls:
+                and getattr(cls, "Cospan", None)\
+                and cls.Cospan.ar is cls:
             spiders = finset.Cospan.spiders(n_legs_in, n_legs_out, len(typ))
             return cls.from_cospan(typ, spiders.left, spiders.right)
-        return interleaving(cls, cls.spider_factory)(
+        return interleaving(cls, cls.Spider)(
             n_legs_in, n_legs_out, typ, phases)
 
     def unfuse(self) -> Diagram:
@@ -518,11 +503,12 @@ class Diagram(
             ob_map=lambda x: x, ar_map=lambda f:
                 f.unfuse() if isinstance(f, Spider)
                 else f.to_spiders().unfuse() if isinstance(f, Cospan) else f,
-            dom=self.factory, cod=self.factory)
+            dom=self.ar, cod=self.ar)
         return F(self)
 
 
-class Box(traced.Box, compact.Box, comarkov.Box, Diagram):
+@Diagram.extend
+class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
     """
     A frobenius box is a compact, Markov and comarkov box in a frobenius
     diagram, its rotations keeping its flags as its dagger does, which hold
@@ -596,6 +582,11 @@ class Cospan(Box):
     bijection constructs a :class:`Permutation`, a cospan with one point a
     :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
     numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
+    It is the plumbing of Frobenius diagrams alone, not a factory, and their
+    functions, copies and discards are those of Markov diagrams, their
+    cofunctions, merges and noise those of comarkov ones: a level below,
+    e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
+    own spiders and permutations instead.
 
     Parameters:
         apex : The type of each point of the apex.
@@ -621,19 +612,23 @@ class Cospan(Box):
         :align: center
     """
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
-        if apex is None or cls is not cls.ar.cospan_factory:
+        if apex is None or cls is not cls.ar.Cospan:
+            # the box a factory builds, which pylint misreads
+            # pylint: disable-next=no-value-for-parameter
             return super().__new__(cls)
         left, right = list(
             left), list(right)  # ty: ignore[invalid-argument-type]
         if len(apex) == 1 and not any(left + right)\
                 and not len(left) == len(right) == 1:
-            factory = {(2, 0): cls.ar.cup_factory, (0, 2): cls.ar.cap_factory
+            factory = {(2, 0): cls.ar.Cup, (0, 2): cls.ar.Cap
                        }.get((len(left), len(right)))
             return factory(apex, apex) if factory\
-                else cls.ar.spider_factory(len(left), len(right), apex)
+                else cls.ar.Spider(len(left), len(right), apex)
         if len(left) == len(right) == len(apex)\
                 and sorted(left) == sorted(right) == list(range(len(apex))):
             return cls.ar.from_cospan(apex, left, right)
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
         return super().__new__(cls)
 
     def __init__(self, apex: Ty, left, right):
@@ -709,14 +704,16 @@ class Cospan(Box):
         points = [self.apex[k:k + 1] for k in range(len(self.apex))]
         spiders = []
         for x, m, n in zip(points, ins, outs):
-            spider = x if (m, n) == (1, 1) else Cup(x, x) if (m, n) == (2, 0)\
-                else Cap(x, x) if (m, n) == (0, 2) else Spider(m, n, x)
+            spider = x if (m, n) == (1, 1)\
+                else self.Cup(x, x) if (m, n) == (2, 0)\
+                else self.Cap(x, x) if (m, n) == (0, 2)\
+                else self.Spider(m, n, x)
             if spiders and isinstance(spider, Ty)\
                     and isinstance(spiders[-1], Ty):
                 spiders[-1] = spiders[-1] @ spider
             else:
                 spiders.append(spider)
-        middle = self.layer_factory(*spiders, normalise=False)
+        middle = self.Layer(*spiders, normalise=False)
         return self.ar.from_permutation(gather.dagger(), self.dom)\
             >> self.ar((middle, ), middle.dom, middle.cod)\
             >> self.ar.from_permutation(scatter, middle.cod)
@@ -724,23 +721,6 @@ class Cospan(Box):
     def to_drawing(self):
         """ Draw the cospan as its spiders, see :meth:`to_spiders`. """
         return self.to_spiders().to_drawing()
-
-    def to_tree(self) -> dict:
-        """
-        Serialise a cospan, see :func:`~discopy.utils.dumps`.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
-        >>> assert loads(dumps(f)) == f
-        """
-        return dict(factory=factory_name(type(self)),
-                    apex=self.apex.to_tree(), left=self.legs.left,
-                    right=self.legs.right)
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cospan:
-        return cls(from_tree(tree['apex']), tree['left'], tree['right'])
 
     def dagger(self) -> Diagram:
         """ The cospan the other way round, i.e. its legs swapped. """
@@ -784,13 +764,13 @@ class Cospan(Box):
         >>> assert Spider(1, 0, x).tensor(y, Cup(x, x))\\
         ...     == Cospan(x @ y @ x, [0, 1, 2, 2], [1])
         """
-        if not self.ar.layer_factory.is_plumbing_box(self):
+        if not self.ar.Layer.is_plumbing_box(self):
             return self.ar.tensor(self, *others)
         left, right, apex = self.legs.left, self.legs.right, self.apex
         plumbing = 0
         while plumbing < len(others) and (
                 isinstance(others[plumbing], Ty)
-                or self.ar.layer_factory.is_plumbing_box(others[plumbing])
+                or self.ar.Layer.is_plumbing_box(others[plumbing])
                 or isinstance(others[plumbing], Diagram)
                 and not others[plumbing].inside):
             other, plumbing = others[plumbing], plumbing + 1
@@ -808,21 +788,18 @@ class Cospan(Box):
 
     def __rmatmul__(self, other):
         if not isinstance(other, Ty)\
-                or not self.ar.layer_factory.is_plumbing_box(self):
+                or not self.ar.Layer.is_plumbing_box(self):
             return super(Box, self).__rmatmul__(other)
         cospan = finset.Cospan.id(len(other)) @ self.legs
         return self.ar.from_cospan(
             other @ self.apex, cospan.left, cospan.right)
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.apex!r}, "\
-            f"{self.legs.left}, {self.legs.right})"
-
     def __str__(self):
         return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 
 
-class Cup(compact.Cup, Box):
+@Diagram.extend
+class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
     A frobenius cup is a compact cup in a frobenius diagram, i.e. the spider
     with two legs in, deterministic but not affine.
@@ -856,7 +833,8 @@ class Cup(compact.Cup, Box):
             self.affine = False
 
 
-class Cap(compact.Cap, Box):
+@Diagram.extend
+class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     """
     A frobenius cap is a compact cap in a frobenius diagram, i.e. the spider
     with two legs out, neither deterministic nor affine.
@@ -880,7 +858,8 @@ class Cap(compact.Cap, Box):
             self.deterministic = self.affine = False
 
 
-class Permutation(
+@Diagram.extend
+class Permutation(  # ty: ignore[inconsistent-mro]
         compact.Permutation, traced.Permutation, comarkov.Permutation,
         Box):
     """
@@ -896,8 +875,9 @@ class Permutation(
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
 
-class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
-           BinaryBoxConstructor, Box):
+@Diagram.extend
+class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
+           comarkov.Diagram.Swap, Box):
     """
     A frobenius swap is a compact, Markov and comarkov swap in a frobenius
     diagram.
@@ -912,6 +892,7 @@ class Swap(Permutation, compact.Swap, traced.Swap, comarkov.Swap,
         return self
 
 
+@Diagram.factory
 class Spider(Box):
     """
     The spider with :code:`n_legs_in` and :code:`n_legs_out`
@@ -944,6 +925,33 @@ class Spider(Box):
     legs = property(lambda self: finset.Cospan.spiders(
         len(self.dom), len(self.cod), 1) if self.phase is None else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The spider of the category, but for a spider with a phase.
+
+        Example
+        -------
+        >>> spider = Spider(2, 1, Ty('x'))
+        >>> assert spider.rule(**spider.premises) == spider
+        >>> assert Spider(2, 1, Ty('x'), data=.5).rule is None
+        """
+        return None if self.phase is not None else self.ar.spider
+
+    @property
+    def premises(self) -> dict:
+        """
+        The type of the spider and the number of its legs.
+
+        Example
+        -------
+        >>> spider = Spider(2, 1, Ty('x'))
+        >>> assert spider.premises == {"x": Ty('x'), "m": 2, "n": 1}
+        """
+        return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
+
+    serialised_attrs = ()
 
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
                  is_dagger=False, **params):
@@ -1036,28 +1044,22 @@ class Spider(Box):
         return type(self)(len(self.cod), len(self.dom), self.typ, self.phase,
                           is_dagger=not self.is_dagger)
 
-    def to_tree(self) -> dict:
+    @classmethod
+    def from_tree(cls, tree: dict) -> Spider:
         """
-        Serialise a spider by its legs, type and phase.
+        Decode a spider from its tree, whose phase a tree from before
+        rel-int/discopy-next#763 holds as :code:`phase`.
 
         >>> from discopy.utils import dumps, loads
         >>> x = Ty('x')
-        >>> assert loads(dumps(Spider(1, 2, x))) == Spider(1, 2, x)
+        >>> assert loads(dumps(Spider(1, 2, x, .5))) == Spider(1, 2, x, .5)
+        >>> tree = Spider(1, 2, x).to_tree() | {'phase': .5}
+        >>> assert Spider.from_tree(tree) == Spider(1, 2, x, .5)
         """
-        tree = {'factory': factory_name(type(self)),
-                'n_legs_in': len(self.dom), 'n_legs_out': len(self.cod),
-                'typ': self.typ.to_tree()}
-        if self.phase is not None:
-            tree['phase'] = self.phase
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Spider:
-        return cls(tree['n_legs_in'], tree['n_legs_out'],
-                   from_tree(tree['typ']), tree.get('phase'),
-                   is_dagger=tree.get('is_dagger', False))
+        return super().from_tree({
+            "data" if key == "phase" and "phase" not in {
+                param.name for param in parameters(cls)} else key: value
+            for key, value in tree.items()})
 
     def rotate(self, left=False):
         del left
@@ -1071,15 +1073,9 @@ class Spider(Box):
             len(self.dom), len(self.cod), self.typ, self.phase)
 
 
-class Sum(compact.Sum, traced.Sum, comarkov.Sum, Box):
-    """
-    A Frobenius sum is a sum of Frobenius diagrams.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
+@Diagram.extend
+class Sum:
+    """ A Frobenius sum, which has a converse. """
     def converse(self) -> Sum:
         """
         The sum of the :meth:`Diagram.converse` of its terms.
@@ -1095,6 +1091,7 @@ class Sum(compact.Sum, traced.Sum, comarkov.Sum, Box):
             self.cod, self.dom)
 
 
+@Diagram.extend
 class Functor(compact.Functor, traced.Functor, comarkov.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
@@ -1114,9 +1111,6 @@ class Functor(compact.Functor, traced.Functor, comarkov.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Spider) and other.phase is None:
-            return self.cod.spiders(
-                len(other.dom), len(other.cod), self(other.typ))
         if isinstance(other, Cospan)\
                 and not isinstance(other, symmetric.Permutation):
             return self(other.to_spiders())
@@ -1204,20 +1198,16 @@ def coherence(cls: type, factory: Callable
 
 CMap = cmap.CMap[Diagram]
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-for name in ("map_agreement", "term_factory"):
-    setattr(Diagram, name, vars(markov.Diagram)[name])
-Ty.term_factory = Diagram.term_factory
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-Diagram.swap_factory = Swap
-Diagram.spider_factory = Spider  # ty: ignore[invalid-assignment]
-Diagram.permutation_factory = Permutation
-Diagram.cospan_factory = Cospan
+Diagram.map_agreement = vars(markov.Diagram)["map_agreement"]
+Diagram.TermBase = Ty.TermBase = markov.Diagram.TermBase
+# Frobenius diagrams make no generators of their own for the plumbing their
+# spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
+Diagram.Cospan = Cospan
+Diagram.Cofunction, Diagram.Function = markov.Cofunction, comarkov.Function
+Diagram.Copy, Diagram.Discard = markov.Copy, markov.Discard
+Diagram.Merge, Diagram.Noise = comarkov.Merge, comarkov.Noise
 Layer.plumbing = (Ty, Cospan)
 Cospan.register(Permutation)
-Diagram.sum_factory = Sum
 Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
     Diagram.to_hypergraph)
 Hypergraph = hypergraph.Hypergraph[Diagram]
@@ -1646,7 +1636,7 @@ class TermBase(Serialisable):
         diagrams = [branch.to_hypergraph(dom).to_diagram()
                     for branch in self.branches()]
         diagram = diagrams[0] if len(diagrams) == 1\
-            else (diagrams[0] if diagrams else Diagram).sum_factory(
+            else (diagrams[0] if diagrams else Diagram).Sum(
                 tuple(diagrams), self.dom, self.cod)
         if functor is not None:
             return functor(diagram)
@@ -2658,7 +2648,7 @@ class Machine:
         find = self.find
         category = next((box.ar for box in self.boxes), Diagram)
         graph = getattr(
-            category, "hypergraph_factory", hypergraph.Hypergraph)[category]
+            category, "Hypergraph", hypergraph.Hypergraph)[category]
         cod_wires = [spider for location in sorted(self.stacks)
                      for spider in reversed(self.stacks[location])]
         dom, cod = (
@@ -2675,10 +2665,12 @@ class Machine:
                 (find(s), phase) for s, phase in enumerate(self.phases)))
 
 
-Diagram.term_factory = Ty.term_factory = TermBase
+Diagram.TermBase = Ty.TermBase = TermBase
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})
 
 
 Bubble = Box.from_args
+
+export(__name__)

@@ -84,19 +84,16 @@ from typing import ClassVar
 
 from discopy import (
     balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    monoidal, rewrite, rigid)
+    monoidal, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import factory
 from discopy.feedback.closed import symmetric as traced
-from discopy.utils import (
-    BinaryBoxConstructor, classproperty, deprecated_alias, from_tree)
-from discopy.pivotal import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+from discopy.utils import export, classproperty, deprecated_alias, from_tree
 
 
 @factory
-class Ty(ribbon.Ty, traced.Ty):
+class Ty(ribbon.Ty, traced.Ty):  # ty: ignore[inconsistent-mro]
     """
     A compact type is a pivotal type and a symmetric closed feedback type,
     as a compact diagram is a pivotal diagram and a traced one.
@@ -108,22 +105,7 @@ class Ty(ribbon.Ty, traced.Ty):
 
     Its terms are those of a biclosed type, applied to a name or a function.
     """
-    generator_factory = Wire
     __call__ = pivotal.Ty.__call__
-
-
-@factory
-class Nat(ribbon.Nat, feedback.symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a compact type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
 
 
 class Layer(feedback.symmetric.Layer, pivotal.Layer):
@@ -160,58 +142,26 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
 
-    sum_factory: ClassVar[type["Sum"]]
-    cup_factory: ClassVar[type["Cup"]]
-    cap_factory: ClassVar[type["Cap"]]
-    box_factory: ClassVar[type["Box"]]
-    swap_factory: ClassVar[type["Swap"]]
-    functor_factory: ClassVar[type["Functor"]]
-    permutation_factory: ClassVar[type["Permutation"]]
+    Sum: ClassVar[type["symmetric.Sum"]]
+    Cup: ClassVar[type["ribbon.Cup"]]
+    Cap: ClassVar[type["ribbon.Cap"]]
+    Box: ClassVar[type["symmetric.Box"]]
+    Swap: ClassVar[type["symmetric.Swap"]]
+    Functor: ClassVar[type["Functor"]]
+    Permutation: ClassVar[type["Permutation"]]
     ob = Ty
-    brauer_factory: ClassVar[type["Brauer"]]
-    layer_factory = Layer
-    plumbing_factory = classproperty(lambda cls: cls.brauer_factory)
+    Layer = Layer
+    Brauer: ClassVar[type["Brauer"]]
+    Plumbing = classproperty(lambda cls: cls.Brauer)
 
 
-for name in ("braid_factory", "twist_factory", "term_factory",
-             "dagger_monoidality"):
+for name in ("Braid", "Twist", "TermBase", "dagger_monoidality"):
     setattr(Diagram, name, vars(symmetric.Diagram)[name])
-Ty.term_factory = Diagram.term_factory
+Ty.TermBase = Diagram.TermBase
 
 
-# pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-class Box(ribbon.Box, traced.Box, Diagram):
-    """
-    A compact box is a symmetric and ribbon box in a compact diagram.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class Cup(ribbon.Cup, Box):
-    """
-    A compact cup is a ribbon cup in a compact diagram.
-
-    Parameters:
-        left (Ty) : The atomic type.
-        right (Ty) : Its adjoint.
-    """
-
-
-class Cap(ribbon.Cap, Box):
-    """
-    A compact cap is a ribbon cap in a compact diagram.
-
-    Parameters:
-        left (Ty) : The atomic type.
-        right (Ty) : Its adjoint.
-    """
-
-
-class Permutation(traced.Permutation, Box):
+@Diagram.extend
+class Permutation(traced.Permutation, Diagram.Box):
     """
     A compact permutation is a symmetric permutation in a compact category.
 
@@ -227,17 +177,8 @@ class Permutation(traced.Permutation, Box):
     r = property(lambda self: self.rotate(left=False))
 
 
-class Swap(Permutation, traced.Swap, ribbon.Braid, BinaryBoxConstructor, Box):
-    """
-    A compact swap is a symmetric swap in a compact diagram.
-
-    Parameters:
-        left (Ty) : The type on the top left and bottom right.
-        right (Ty) : The type on the top right and bottom left.
-    """
-
-
-class Brauer(pivotal.TemperleyLieb, Box):
+@Diagram.factory
+class Brauer(Diagram.TemperleyLieb):
     """
     An oriented Brauer diagram, i.e. a morphism of the free compact category
     on no boxes: a matching of the boundary points of a rectangle as for a
@@ -432,8 +373,8 @@ class Brauer(pivotal.TemperleyLieb, Box):
             result = type(self)(self.dom, self.cod, self.pairs).to_generators()
             for label in self.loops:
                 cod = result.cod
-                result = result >> self.cap_factory(label, label.r) @ cod\
-                    >> self.cup_factory(label, label.r) @ cod
+                result = result >> self.Cap(label, label.r) @ cod\
+                    >> self.Cup(label, label.r) @ cod
             return result.merge_layers(fuse=False)
         if self.is_planar:
             return super().to_generators().merge_layers(fuse=False)
@@ -448,28 +389,18 @@ class Brauer(pivotal.TemperleyLieb, Box):
         result = self.ar.from_permutation(top, dom)
         if cups:
             result = result >> self.id(dom[:0]).tensor(*(
-                self.cup_factory(dom[i:i + 1], dom[j:j + 1])
+                self.Cup(dom[i:i + 1], dom[j:j + 1])
                 for i, j in cups)) @ middle
         if caps:
             result = result >> middle @ self.id(dom[:0]).tensor(*(
-                self.cap_factory(cod[i:i + 1], cod[j:j + 1])
+                self.Cap(cod[i:i + 1], cod[j:j + 1])
                 for i, j in caps))
         inverse = [bottom.index(j) for j in range(len(cod))]
         result = result >> self.ar.from_permutation(inverse, result.cod)
         return result.merge_layers(fuse=False)
 
 
-class Sum(ribbon.Sum, traced.Sum, Box):
-    """
-    A compact sum is a sum of compact diagrams.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
+@Diagram.extend
 class Functor(traced.Functor, ribbon.Functor):
     """
     A compact functor is both a symmetric functor and a ribbon functor.
@@ -488,36 +419,12 @@ class Functor(traced.Functor, ribbon.Functor):
         return ribbon.Functor.__call__(self, other)
 
 
-class DualRail(symmetric.DualRail, ribbon.DualRail):
-    """
-    The functor sending a compact diagram to its dual rail encoding, i.e.
-    :class:`symmetric.DualRail <discopy.symmetric.DualRail>` sending a
-    :class:`Permutation` to the dual rail braids of its swaps, and
-    :class:`ribbon.DualRail <discopy.ribbon.DualRail>` otherwise.
-
-    >>> x, y, z = map(Ty, "xyz")
-    >>> diagram = (Swap(x, y) @ z).to_braided()
-    >>> assert [type(box) for box in diagram.boxes] == [ribbon.DualRailBraid]
-    """
-    dom = Diagram
-
-
 CMap = cmap.CMap[Diagram]
 
 Id = Diagram.id
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.swap_factory = Swap
-Diagram.functor_factory = Functor
-Diagram.dual_rail_factory = DualRail
-Diagram.permutation_factory = Permutation
-Diagram.brauer_factory = Brauer
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Rewrite = rewrite.Rewrite[Diagram]
-Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-Diagram.sum_factory = Sum
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 
@@ -529,4 +436,6 @@ class Equation(symmetric.Equation):
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

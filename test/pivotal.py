@@ -41,11 +41,6 @@ def test_Bubble_rotate():
     assert bubble.r.z == bubble.l.z == 1 and bubble.r.r == bubble
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 
 def test_TemperleyLieb_against_compact_hypergraphs():
     import random

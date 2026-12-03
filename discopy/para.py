@@ -179,7 +179,8 @@ from discopy import (
     cat, symmetric, markov, comarkov, closed, compact, frobenius, messages)
 from discopy.feedback import markov as feedback_markov
 from discopy.feedback import symmetric as traced
-from discopy.testable import Equation, TestableGeneric, quotient
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
 from discopy.abc import (
     ClosedSymmetricCategory, ClosedMarkovCategory, ComarkovCategory,
     CompactCategory,
@@ -224,7 +225,7 @@ class Symmetric[category](
         return (cls.category, )
 
     @classmethod
-    def subscript_bases(cls, category) -> tuple[type, ...]:
+    def levels(cls, category) -> tuple[type, ...]:
         """
         The other constructions whose level `category` has, when the class
         is the one :func:`Para` subscripts with it, so that ``Para(C)``
@@ -255,12 +256,19 @@ class Symmetric[category](
         messages.PARA_REPARAM)
 
     @classmethod
-    def equation_factory(cls, *terms: Symmetric) -> Equation:
+    def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary and the hidden spaces
         of its terms and their inside up to the equation of the underlying
         category, e.g. its hypergraph, the parameters and coparameters being
         plain wires of it.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Box
+        >>> x, p = Ty('x'), Ty('p')
+        >>> f = Symmetric(x, x, Box('f', x @ p, x), p)
+        >>> assert Symmetric.Equation(f, f >> Symmetric.id(x))
         """
         return Equation(*terms, up_to=lambda para: (
             para.dom, para.cod, para.param, para.copar,
@@ -396,6 +404,25 @@ class Symmetric[category](
             right : The object on the right of the swap.
         """
         return cls.lift(cls.category.swap(left, right))
+
+    @classmethod
+    def permutation(cls, xs, doms) -> Symmetric:
+        """
+        The permutation of the underlying category, with empty parameter
+        space, e.g. a native permutation box of a free symmetric category.
+
+        Parameters:
+            xs : The image of each position.
+            doms : The objects to permute.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Diagram, Permutation
+        >>> x, y = Ty('x'), Ty('y')
+        >>> perm = Symmetric[Diagram].permutation([1, 0], (x, y))
+        >>> assert isinstance(perm.inside, Permutation)
+        """
+        return cls.lift(cls.category.permutation(xs, doms))
 
     def reparam(self, other: category) -> Symmetric:
         """

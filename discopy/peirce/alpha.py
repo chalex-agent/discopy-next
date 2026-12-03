@@ -53,7 +53,7 @@ from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import no_strategy
-from discopy.utils import AxiomError, factory, factory_name, from_tree
+from discopy.utils import export, AxiomError, factory, factory_name
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -108,15 +108,15 @@ class Diagram(monoidal.Diagram):
         The functor that swaps the colours of every region, from ``cls`` to
         itself, the category of diagrams ``cls`` is a box of.
         """
-        diagram = cls.factory
+        diagram = cls.ar
 
         def ob_map(typ):
-            return typ.factory(*map(negative_wire, typ.inside))
+            return typ.ar(*map(negative_wire, typ.inside))
 
         def ar_map(box):
             negative = diagram.negative_functor()
             return box.rebuild(dom=negative(box.dom), cod=negative(box.cod))
-        return diagram.functor_factory(
+        return diagram.Functor(
             ob_map, ar_map, dom=diagram, cod=diagram, colour_map=NEGATIVE)
 
     def negative(self) -> Diagram:
@@ -187,6 +187,7 @@ class Diagram(monoidal.Diagram):
         return ~(~self @ ~other)
 
 
+@Diagram.extend
 class Box(monoidal.Box, Diagram):
     """
     An alpha box is a proposition, a box on the unit type of its region,
@@ -229,46 +230,8 @@ got white inside white.
             raise ValueError("A cut is a bubble, its method is 'bubble'.")
         super().__init__(name, dom, cod, args=(arg, ), **params)
 
-    def __repr__(self):
-        kwargs = "" if self.is_id_on_objects else (
-            f", dom={self.dom!r}, cod={self.cod!r}")
-        kwargs += f", name={self.name!r}" if self.name else ""
-        kwargs += "" if self.data is None else f", data={self.data!r}"
-        kwargs += ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.arg!r}{kwargs})"
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cut:
-        """
-        Decode a serialised cut from its arg and boundary.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(~Box('p'))) == ~Box('p')
-        """
-        kwargs = {
-            k: tree[k] for k in ("name", "data", "is_dagger") if k in tree}
-        arg, dom, cod = map(
-            from_tree, (tree.get('args', [tree.get('arg')])[0], tree['dom'],
-                        tree['cod']))
-        return cls(arg, dom=dom, cod=cod, **kwargs)
-
-
-class Sum(monoidal.Sum, Box):
-    """
-    A formal sum of alpha diagrams with the same boundary, which a model
-    reads as the union of their relations in the white region. Like every
-    structure of the black region, a black sum is the white one conjugated
-    by ¬, i.e. the intersection, so that the negative of a sum is still
-    its complement.
-
-    >>> p, q = Box('p'), Box('q')
-    >>> M = Model(ar={'p': True, 'q': False})
-    >>> assert isinstance(p + q, Sum) and M(p + q) == M(p) + M(q)
-    >>> assert M((p + q).negative()) == M(~(p + q))
-    >>> assert not M((p + q).negative()).array.any()
-    """
-
-
+@Diagram.extend
 class Functor(monoidal.Functor):
     """
     An alpha functor is a monoidal functor that sends a :class:`Cut` to the
@@ -347,20 +310,19 @@ class Model:
             return Tensor[bool](self.ar[box.name], *map(
                 functor, (box.dom, box.cod)))
 
-        functor = dom.functor_factory(
+        functor = dom.Functor(
             ob_map, ar_map, dom=dom, cod=Tensor[bool],
             colour_map=lambda _: None)
         return functor
 
     def __call__(self, diagram: Diagram) -> Tensor:
         result = self.functor(
-            diagram.factory)(diagram)  # ty: ignore[invalid-argument-type]
+            diagram.ar)(diagram)  # ty: ignore[invalid-argument-type]
         return result if diagram.colour == white\
             else result.map(operator.not_, dtype=bool)
 
 
-Diagram.box_factory = Box
-Diagram.sum_factory = Sum
-Diagram.functor_factory = Functor
 Model.diagram = Diagram
 Id = Diagram.id
+
+export(__name__)

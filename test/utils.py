@@ -154,9 +154,9 @@ def test_NamedGeneric_factory():
     class H[dtype](Category, NamedGeneric):
         """ A category that is not a factory, like Hypergraph. """
 
-    assert F[int].factory is F[int] is F[int].ar
+    assert F[int].ar is F[int] and is_level(F[int])
     assert G[int].ar is F
-    assert H[int].ar is H[int] and not hasattr(H[int], "factory")
+    assert H[int].ar is H[int] and not is_level(H[int])
     for wiring in (Hypergraph, CMap):
         assert wiring[symmetric.Diagram].ar is wiring[symmetric.Diagram]
 
@@ -263,41 +263,40 @@ def test_dumps_complex_gate():
         assert loads(dumps(gate)) == gate
 
 
-def test_trees_written_by_main_keep_their_bytes():
+def test_trees_written_by_main_still_load():
     """ Each line is a tree as `main` wrote it before tuples, arrays, numpy
-    scalars and sympy had nodes: it loads, and dumps back to the same bytes
-    (rel-int/discopy-next#168). """
+    scalars and sympy had nodes (rel-int/discopy-next#168): it loads, and
+    what it loads round-trips, though a box now writes the fields it is
+    rebuilt from rather than the keys `main` wrote (#763). """
     with open("test/fixtures/trees.jsonl") as file:
         for raw in file.read().splitlines():
-            assert dumps(loads(raw)) == raw
+            value = loads(raw)
+            assert loads(dumps(value)) == value
 
 
-def test_types_shared_between_levels_load_as_those_of_their_level():
+def test_types_shared_between_levels():
     """ The fixtures are the diagrams below as `main` wrote them while the
-    levels from `spacial` to `comarkov` shared the types of `monoidal`,
-    `ribbon` those of `pivotal`, and the modules of `feedback`, `linear` and
-    `dataflow` those of the first of their package: they load equal to the
-    diagrams built now, with the types of their level, as do the trees of a
-    hypergraph and of a map (rel-int/discopy-next#679). """
+    levels from `spacial` to `comarkov` shared the types of `monoidal`, and
+    the modules of `feedback`, `linear` and `dataflow` those of the first of
+    their package (rel-int/discopy-next#679). Their pickles name the types of
+    their level and load equal to the diagrams built now, but a tree names a
+    type of another level, and types of two levels never mix (#838): it
+    raises, as does the tree of a hypergraph. """
     import importlib
-    from discopy import compact, symmetric
     with open("test/fixtures/shared_types.jsonl") as file:
-        *trees, graph, cmap = file.read().splitlines()
+        *trees, graph = file.read().splitlines()
     with open("test/fixtures/pickles/shared_types.pickle", "rb") as file:
         pickles = pickle.load(file)
-    assert len(trees) == len(pickles) == 14
+    assert len(trees) == len(pickles) == 13
     for raw, (level, old) in zip(trees, pickles.items()):
         module = importlib.import_module(f"discopy.{level}")
         x, y = module.Ty('x'), module.Ty('y')
         f, g = module.Box('f', x @ y, y), module.Box('g', y @ x, x)
-        assert f"{level}.Ty" not in raw
-        assert loads(raw) == f @ x >> g == old
-        assert type(old.dom) is module.Ty is type(loads(raw).dom)
-    assert "symmetric.Ty" not in graph and "compact.Ty" not in cmap
-    assert loads(graph) == pickles["symmetric"].to_hypergraph()
-    x = compact.Ty('x')
-    assert loads(cmap) == compact.Box('f', x, x).to_map()
-    assert type(loads(graph).spider_types[0]) is symmetric.Ty
+        assert old == f @ x >> g and type(old.dom) is module.Ty
+        with pytest.raises(TypeError, match="Expected a type of"):
+            loads(raw)
+    with pytest.raises(TypeError, match="Expected a type of symmetric.Ty"):
+        loads(graph)
 
 
 @pytest.mark.parametrize('data', [

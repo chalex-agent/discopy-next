@@ -27,7 +27,7 @@ Dataflow Programming" (Di Lavore et al. 2022), with `discopy.stream` as their se
   raises on a codomain without them, whether its map is a mapping or a callable: they are the
   structure of the category, not generators. The hypergraph of a dataflow diagram has them, so
   `to_hypergraph` and `Equation` go through: `dataflow.symmetric.Hypergraph`, the
-  `hypergraph_factory` of both levels, has the head and the tail of the diagram it decodes to as
+  `Hypergraph` of both levels, has the head and the tail of the diagram it decodes to as
   boxes, the followed-by as a box and a delay of each box and spider.
 - Their laws are `abc.DataflowCategory` and `abc.DaggerDataflowCategory`, stated once as on
   every other structure: head and tail are monoidal endofunctors, `H∘H = H`, `T∘H = 1`,
