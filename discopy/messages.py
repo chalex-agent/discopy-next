@@ -237,6 +237,9 @@ OVERLAPPING_BOXES = (
     "{} at offset {} overlaps the box on its left, which ends at {}.")
 CURRY_HAS_NO_DAGGER = "A curry has no dagger."
 EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
+COMBINATOR_HAS_NO_DAGGER = (
+    "A crossed composition has no dagger: no combinator goes back from its "
+    "codomain to its domain (next#720).")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 STRUCTURAL_HAS_NO_DAGGER = (
