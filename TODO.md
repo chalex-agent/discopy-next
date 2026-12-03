@@ -13,4 +13,4 @@
 - [x] 3: reply, no change: below closed a functor does not take a term as the image of a box, F(f) already raises; the closed composite works
 - [x] 4, 5: fix the domain of an inner lambda and the closure in the reading equation in the ADR
 - [x] 6, 8: list every feedback level of TraceTerm and reword the kappa restriction in the changelog
-- [ ] 7: add Let to the summary of biproduct
+- [x] 7: add Let to the summary of biproduct
