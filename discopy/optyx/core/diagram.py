@@ -887,7 +887,7 @@ class Box(frobenius.Box, Diagram):
         and flips :code:`is_dagger`, so the dagger of the dagger is the box
         itself. Its array is the :meth:`array_adjoint`, and its
         :meth:`truncation` the dagger of the truncation of the box. A box
-        with no array is the dagger of :mod:`discopy.cat`, e.g. a free box.
+        with no array is the dagger of :mod:`~discopy.cat`, e.g. a free box.
 
         A box declares itself self-adjoint with ``is_dagger=None``, as
         :data:`~discopy.quantum.gates.SWAP` does, and is then its own dagger.
