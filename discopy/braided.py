@@ -207,9 +207,10 @@ class Diagram(monoidal.Diagram, BraidedCategory):
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
         The rewrite of one step from the diagram to ``other``: an
-        interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, or
-        an :class:`Unbraid` when ``other`` is the diagram without a braid and
-        its inverse, as :meth:`simplify` removes them.
+        interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, an
+        :class:`Unbraid` when ``other`` is the diagram without a braid and
+        its inverse, as :meth:`simplify` removes them, or a :class:`Slide`
+        when a box slid through a braid, see :meth:`naturality`.
 
         Parameters:
             other : The diagram to rewrite into.
@@ -221,17 +222,39 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         >>> diagram = Braid(x, y) >> Braid(x, y)[::-1]
         >>> print(diagram.rewrite_to(diagram.simplify()))
         Unbraid(x, y)
+        >>> f = Box('f', x, y)
+        >>> slide = y @ f >> Braid(y, y)
+        >>> print(slide.rewrite_to(slide.naturality(0)))
+        Slide(f, y)
         """
-        if len(self) == len(other) + 2:
+        if self.inside != other.inside and all(
+                len(layer.boxes) == 1 for layer in self.inside):
             i = next((i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that),
-                len(other))
-            try:
-                step = Unbraid.at(self, i)
-            except AxiomError:
-                step = None
-            if step is not None and step.cod == other:
-                return step
+                min(len(self), len(other)))
+            if len(self) == len(other) + 2:
+                for j in (i, i - 1):
+                    if not 0 <= j <= len(self) - 2:
+                        continue
+                    try:
+                        step = Unbraid.at(self, j)
+                    except AxiomError:
+                        continue
+                    if step.cod == other:
+                        return step
+            candidates = [(j, True) for j in (i, i - 1) if 0 <= j < len(self)]
+            if i < len(other) and len(other.inside[i].boxes) == 1:
+                k = i + len(other.inside[i].boxes[0].dom)
+                if 0 <= k < len(self):
+                    candidates.append((k, False))
+            for j, down in candidates:
+                for side in (True, False):
+                    try:
+                        step = Slide.at(self, j, left=side, down=down)
+                    except AxiomError:
+                        continue
+                    if step.cod == other:
+                        return step
         return super().rewrite_to(other, left)
 
     def naturality(self, i: int, left=True, down=True, braid=None) -> Diagram:
@@ -1068,8 +1091,9 @@ class Unbraid[category](rewrite.Step):
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
-        """ Braided diagrams, unless the class is given a category. """
-        return Diagram
+        """ The category of ``x``, or braided diagrams by default. """
+        x = args[0] if args else kwargs.get("x")
+        return rewrite.Step.diagram_of(x, Diagram)
 
     def __init__(self, x: Ty, y: Ty, *, inverse=False, is_dagger=False):
         self.x, self.y, self.inverse = x, y, inverse

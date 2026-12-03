@@ -18,6 +18,7 @@ Summary
     BraidWord
     Braid
     Twist
+    Untwist
     Ribbon
     DualRailBraid
     DualRailTwist
@@ -61,11 +62,17 @@ from __future__ import annotations
 from copy import copy
 from dataclasses import dataclass
 
-from discopy import config, monoidal, braided, cmap, hypergraph, messages
+from networkx import Graph, node_connected_component
+
+from discopy import (
+    config, monoidal, braided, cmap, hypergraph, messages, rewrite)
 from discopy.abc import BalancedCategory
 from discopy.cat import factory, kappa_calculus
+from discopy.drawing import Backend, Drawing
+from discopy.drawing.planegraph import between
 from discopy.monoidal import Colour
-from discopy.utils import factory_name, assert_isatomic, from_tree
+from discopy.utils import (
+    AxiomError, Point, assert_isatomic, factory_name, from_tree)
 
 
 @dataclass(frozen=True)
@@ -231,6 +238,40 @@ class Diagram(braided.Diagram, BalancedCategory):
             if width is None else width
         return self if not width\
             else self.dual_rail_factory(width, colour)(self)
+
+    def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
+        """
+        The rewrite of one step from the diagram to ``other``: an
+        :class:`Untwist` when ``other`` is the diagram without a twist and
+        its inverse, or a braided rewrite, see
+        :meth:`~discopy.braided.Diagram.rewrite_to`.
+
+        Parameters:
+            other : The diagram to rewrite into.
+            left : Passed to :meth:`~discopy.braided.Diagram.rewrite_to`.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> diagram = Twist(x) >> Twist(x)[::-1]
+        >>> print(diagram.rewrite_to(Id(x)))
+        Untwist(x)
+        """
+        if len(self) == len(other) + 2 and all(
+                len(layer.boxes) == 1 for layer in self.inside):
+            i = next((i for i, (layer, that) in enumerate(
+                zip(self.inside, other.inside)) if layer != that),
+                len(other))
+            for j in (i, i - 1):
+                if not 0 <= j <= len(self) - 2:
+                    continue
+                try:
+                    step = Untwist.at(self, j)
+                except AxiomError:
+                    continue
+                if step.cod == other:
+                    return step
+        return super().rewrite_to(other, left)
 
 
 class Box(braided.Box, Diagram):
@@ -526,6 +567,155 @@ Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail
+Rewrite = rewrite.Rewrite[Diagram]
+
+
+class Untwist[category](rewrite.Step):
+    """
+    A twist followed by its inverse cancelled into parallel wires, a step of
+    the rewrites of the ``category``, that of ``x`` when not given.
+
+    Parameters:
+        x : The type of the wire.
+        inverse : Whether the inverse twist comes first.
+        is_dagger : Whether the step goes the other way, from the wire to the
+            twists.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> step = Untwist(x)
+    >>> print(step.dom, "|", step.cod)
+    Twist(x) >> Twist(x)[::-1] | Id(x)
+    >>> print(Untwist(x, inverse=True).dom)
+    Twist(x)[::-1] >> Twist(x)
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+    >>> assert step.dagger().dagger() == step
+    """
+    serialised_attrs = ("x", "*", "inverse", "is_dagger")
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which an untwist is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of ``x``, or balanced diagrams by default. """
+        x = args[0] if args else kwargs.get("x")
+        return rewrite.Step.diagram_of(x, Diagram)
+
+    def __init__(self, x: Ty, *, inverse=False, is_dagger=False):
+        self.x, self.inverse = x, inverse
+        twist = self.category.twist(x)
+        twists = twist[::-1] >> twist if inverse else twist >> twist[::-1]
+        wire = self.category.id(x)
+        rewrite.Step.__init__(
+            self, f"Untwist({x}" + (", inverse=True)" if inverse else ")"),
+            *((wire, twists) if is_dagger else (twists, wire)),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"balanced.Untwist({self.x!r}"\
+            + (", inverse=True)" if self.inverse else ")")
+
+    def dagger(self) -> Untwist:
+        return type(self)(self.x, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> Drawing:
+        """
+        The twists shrink into the wire: each strand and each twist box moves
+        in a straight line to the bottom of its wire while the height goes to
+        zero, as for :meth:`~discopy.braided.Unbraid.frame`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        twists, wire = self.dom.to_drawing(), self.cod.to_drawing()
+        if t == 0:
+            return twists
+        if t == 1:
+            return wire
+        drawing = twists.relabel_nodes()
+        drawing.add_box_corners()
+        strands = Graph()
+        strands.add_nodes_from(
+            node for node in drawing.nodes if node.kind != "box"
+            and not node.kind.startswith("box-corner-"))
+        for source, target_node in drawing.edges:
+            if source.kind != "box" and target_node.kind != "box":
+                strands.add_edge(source, target_node)
+        for node in drawing.box_nodes:
+            if node.box.is_crossing:
+                strands.add_edges_from(Backend.crossing_wires(node))
+            elif len(node.box.dom) == 1 == len(node.box.cod):
+                dom_port = next(drawing.graph.predecessors(node))
+                cod_port = next(drawing.graph.successors(node))
+                strands.add_edge(dom_port, cod_port)
+        target = {}
+        for node in drawing.dom_nodes:
+            x = wire.positions[node].x
+            for other in node_connected_component(strands, node):
+                target[other] = Point(x, 0)
+        for node in drawing.box_nodes:
+            ports = [target[port] for port in drawing.graph.predecessors(node)]
+            target[node] = Point(
+                sum(p.x for p in ports) / len(ports), 0)
+        for node in drawing.nodes:
+            if node.kind.startswith("box-corner-"):
+                target[node] = target[drawing.box_nodes[node.j]]
+        result = drawing.relabel_nodes(positions={
+            node: between(p, target[node], t)
+            for node, p in drawing.positions.items()}).resized(
+                twists, wire, t)
+        result.height = (1 - t) * twists.height
+        return result
+
+    @classmethod
+    def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
+        """
+        The untwist of the twist at layer ``i`` and its inverse at layer
+        ``i + 1`` of a diagram with one box in each layer, whiskered by the
+        rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            i : The layer of the first twist.
+
+        Raises:
+            AxiomError : When the two layers are not a twist and its inverse.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> diagram = y @ Twist(x) >> y @ Twist(x)[::-1]
+        >>> print(Untwist.at(diagram, 0))
+        y @ Untwist(x)
+        >>> Untwist.at(Twist(x) >> Twist(x), 0)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Layers 0 and 1 are not a twist and its \
+inverse.
+        """
+        factory_ = cls if cls.category is not None else cls[diagram.factory]
+        if i + 1 < len(diagram) and all(
+                len(diagram.inside[j].boxes) == 1 for j in (i, i + 1)):
+            first, second = diagram.boxes[i:i + 2]
+            if isinstance(first, Twist) and first[::-1] == second\
+                    and diagram.offsets[i] == diagram.offsets[i + 1]:
+                step = factory_(first.dom, inverse=first.is_dagger)
+                offset, wires = diagram.offsets[i], diagram.inside[i].dom
+                outside = wires[:offset], wires[offset + 1:]
+                return step.whisker(diagram[:i], diagram[i + 2:], *outside)
+        raise AxiomError(messages.NOT_A_TWIST_PAIR.format(i, i + 1))
+
+
 Id = Diagram.id
 
 

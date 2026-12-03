@@ -83,6 +83,7 @@ x @ g >> Interchange(f, h, left=True)
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING
 
 from discopy import cat, messages
@@ -609,6 +610,31 @@ h: x -> x @ x instead.
     def category_of(*args, **kwargs) -> type:
         """ The category of the diagram ``dom``, the second argument. """
         return (args[1] if len(args) > 1 else kwargs["dom"]).factory
+
+    @staticmethod
+    def diagram_of(typ, default: type) -> type:
+        """
+        The ``Diagram`` class of the module of ``typ`` when it subclasses
+        ``default``, else ``default``: used by steps constructed from types,
+        e.g. :class:`~discopy.rigid.Unsnake`, so they land in the type's own
+        category.
+
+        Parameters:
+            typ : A type whose module names a diagram class.
+            default : The fallback diagram class.
+
+        Example
+        -------
+        >>> from discopy import compact, rigid
+        >>> assert Step.diagram_of(compact.Ty('x'), rigid.Diagram)\\
+        ...     is compact.Diagram
+        >>> assert Step.diagram_of(rigid.Ty('x'), compact.Diagram)\\
+        ...     is compact.Diagram
+        """
+        module = sys.modules.get(type(typ).__module__)
+        diagram = getattr(module, "Diagram", None)
+        return diagram if isinstance(diagram, type) and issubclass(
+            diagram, default) else default
 
     def __new__(cls, *args, **kwargs):
         return object.__new__(cls if cls.category is not None

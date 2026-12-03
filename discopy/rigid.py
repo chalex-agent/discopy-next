@@ -713,12 +713,15 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
             i = next((i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that),
                 len(other))
-            try:
-                step = Unsnake.at(self, i)
-            except AxiomError:
-                step = None
-            if step is not None and step.cod == other:
-                return step
+            for j in (i, i - 1):
+                if not 0 <= j <= len(self) - 2:
+                    continue
+                try:
+                    step = Unsnake.at(self, j)
+                except AxiomError:
+                    continue
+                if step.cod == other:
+                    return step
         return super().rewrite_to(other, left)
 
     def normal_form(self, **params):
@@ -1193,8 +1196,9 @@ class Unsnake[category](rewrite.Step):
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
-        """ Rigid diagrams, unless the class is given a category. """
-        return Diagram
+        """ The category of ``x``, or rigid diagrams by default. """
+        x = args[0] if args else kwargs.get("x")
+        return rewrite.Step.diagram_of(x, Diagram)
 
     def __init__(self, x: Ty, *, left=False, is_dagger=False):
         self.x, self.left = x, left
