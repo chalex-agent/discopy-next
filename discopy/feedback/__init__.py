@@ -439,7 +439,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
     def feedback(self, n=None, left=False, *, dom=None, cod=None, mem=None):
         """
         Feed a memory ``mem`` back, one wire at a time, the last first or the
-        first when ``left``: through :attr:`trace_factory` when the wire fed
+        first when ``left``, each into the box the one before it gave, in one
+        pass: through :attr:`trace_factory` when the wire fed
         back is the memory itself and :attr:`feedback_factory` when it is its
         delay. The keyword form ``dom``, ``cod``, ``mem`` is primary, the
         positional ``n`` its fallback, see
@@ -457,14 +458,14 @@ class Diagram(monoidal.Diagram, TracedCategory):
         fed = self.dom[:size] if left else self.dom[len(self.dom) - size:]
         if size == 0:
             return self
-        if size > 1 and left:
-            return self.feedback(
-                dom=fed[1:] @ dom, cod=mem[1:] @ cod, mem=mem[:1], left=True
-            ).feedback(dom=dom, cod=cod, mem=mem[1:], left=True)
         if size > 1:
-            return self.feedback(
-                dom=dom @ fed[:-1], cod=cod @ mem[:-1], mem=mem[-1:]
-            ).feedback(dom=dom, cod=cod, mem=mem[:-1])
+            result = self
+            for i in range(size) if left else reversed(range(size)):
+                result = result.feedback(
+                    dom=fed[i + 1:] @ dom if left else dom @ fed[:i],
+                    cod=mem[i + 1:] @ cod if left else cod @ mem[:i],
+                    mem=mem[i:i + 1], left=left)
+            return result
         if fed == mem or not isinstance(mem, Ty):
             if (self.dom, self.cod) != ((fed @ dom, mem @ cod) if left
                                         else (dom @ fed, cod @ mem)):

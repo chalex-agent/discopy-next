@@ -1057,14 +1057,23 @@ class Scalar(Channel):
 
 class BitFlipError(Channel):
     """
-    Represents a bit-flip error channel.
+    The bit-flip error channel :math:`p \\rho + (1 - p) X \\rho X`.
+
+    Its environment bit carries the weight
+    :math:`\\mathrm{diag}(\\sqrt{2p}, \\sqrt{2(1 - p)})`, built from two
+    :class:`~discopy.optyx.core.zx.ZBox` and two NOT so that nothing divides
+    by :math:`p`.
+
+    >>> rho = BitFlipError(0).double().to_tensor().eval().array
+    >>> assert np.allclose(rho.reshape(4, 4), np.kron(
+    ...     [[0, 1], [1, 0]], [[0, 1], [1, 0]]))
     """
 
     def __init__(self, prob):
         self.prob = prob
-        x_error = zx.X(1, 2) >> zx.Id(1) @ zx.ZBox(
-            1, 1, np.sqrt((1 - prob) / prob)
-        ) @ zx.scalar(np.sqrt(prob * 2))
+        x_error = zx.X(1, 2) >> zx.Id(1) @ (
+            zx.X(1, 1, .5) >> zx.ZBox(1, 1, np.sqrt(2 * prob))
+            >> zx.X(1, 1, .5) >> zx.ZBox(1, 1, np.sqrt(2 * (1 - prob))))
         super().__init__(
             name=f"BitFlipError({prob})",
             kraus=x_error,
@@ -1089,17 +1098,16 @@ class BitFlipError(Channel):
 
 class DephasingError(Channel):
     """
-    Represents a quantum dephasing error channel.
+    The dephasing error channel :math:`p \\rho + (1 - p) Z \\rho Z`,
+    the :class:`BitFlipError` conjugated by a Hadamard.
+
+    >>> rho = DephasingError(0).double().to_tensor().eval().array
+    >>> assert np.allclose(rho.reshape(4, 4), np.kron(
+    ...     [[1, 0], [0, -1]], [[1, 0], [0, -1]]))
     """
     def __init__(self, prob):
         self.prob = prob
-        z_error = (
-            zx.H
-            >> zx.X(1, 2)
-            >> zx.H
-            @ zx.ZBox(1, 1, np.sqrt((1 - prob) / prob))
-            @ zx.scalar(np.sqrt(prob * 2))
-        )
+        z_error = zx.H >> BitFlipError(prob).kraus >> zx.H @ zx.Id(1)
         super().__init__(
             name=f"DephasingError({prob})",
             kraus=z_error,
