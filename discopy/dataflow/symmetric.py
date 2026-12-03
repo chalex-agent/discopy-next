@@ -386,6 +386,16 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
         f0
         >>> print(f.tail.to_stream().now, "|", f.tail.to_stream().later.now)
         f1 | f2
+
+        A delayed feedback has a stream, an undelayed trace has none:
+
+        >>> g = Box('g', x @ x.delay(), x @ x)
+        >>> print(g.feedback().to_stream().now)
+        g0
+        >>> Box('g', x @ x, x @ x).trace().to_stream()
+        Traceback (most recent call last):
+            ...
+        discopy.utils.AxiomError: stream.Stream has no trace...
         """
         cod = self.stream_factory
 
