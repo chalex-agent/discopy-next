@@ -125,6 +125,12 @@ class Diagram(closed.monoidal.Diagram):
                                           Diagram.to_pregroup(f.cod)),
             cod=pregroup.Diagram)(self)
 
+    dagger_involution_monoidal = closed.monoidal.Diagram\
+        .dagger_involution_monoidal.failing(messages.COMBINATOR_HAS_NO_DAGGER)
+    dagger_contravariance_monoidal = closed.monoidal.Diagram\
+        .dagger_contravariance_monoidal.failing(
+            messages.COMBINATOR_HAS_NO_DAGGER)
+
     @staticmethod
     def fa(left, right):
         """ Forward application. """
@@ -206,6 +212,19 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Box):
         Box.__init__(self, name, dom, cod)
         BinaryBoxConstructor.__init__(self, left, right)
 
+    def dagger(self):
+        """
+        A crossed composition has no dagger, as no combinator goes back from
+        its codomain to its domain, see :meth:`Curry.dagger`.
+
+        >>> x, y, z = map(Ty, "xyz")
+        >>> ForwardCrossedComposition(x << y, z >> y).dagger()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A crossed composition has no dagger...
+        """
+        raise AxiomError(messages.COMBINATOR_HAS_NO_DAGGER)
+
 
 class BackwardCrossedComposition(BinaryBoxConstructor, Box):
     """ Backward crossed composition rule. """
@@ -221,6 +240,8 @@ class BackwardCrossedComposition(BinaryBoxConstructor, Box):
         dom, cod = left @ right, right.base << left.exponent
         Box.__init__(self, name, dom, cod)
         BinaryBoxConstructor.__init__(self, left, right)
+
+    dagger = ForwardCrossedComposition.dagger
 
 
 class Functor(closed.monoidal.Functor):
