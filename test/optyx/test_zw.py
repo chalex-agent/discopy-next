@@ -74,10 +74,14 @@ def test_Z_conj(legs: int):
 
 
 def test_IndexableAmplitudes():
-    i_a_1 = IndexableAmplitudes(lambda i: 1j)
-    i_a_2 = IndexableAmplitudes(lambda i: 1.0j)
-
-    assert i_a_1 == i_a_2
+    f = lambda i: 1j
+    assert IndexableAmplitudes(f) == IndexableAmplitudes(f)
+    assert IndexableAmplitudes(f) != IndexableAmplitudes(lambda i: 1j)
+    assert IndexableAmplitudes(f) != IndexableAmplitudes(f).conjugate()
+    assert ZBox(1, 1, lambda i: .5 ** i) != ZBox(1, 1, lambda i: .9 ** i)
+    assert ZBox(1, 2) == ZBox(1, 2)
+    with pytest.raises(TypeError):
+        hash(IndexableAmplitudes(f))
 
 
 def test_bSym():
@@ -158,10 +162,9 @@ def test_permutation_path_dagger():
 
 @pytest.mark.parametrize("legs", range(1, 3))
 def test_Z_eq_IndexableAmplitudes(legs: int):
-    Z_l = ZBox(legs, legs, lambda i: 1)
-    Z_r = ZBox(legs, legs, lambda i: 1).dagger()
-
-    assert Z_l == Z_r
+    f = lambda i: 1
+    assert ZBox(legs, legs, f).dagger() == ZBox(legs, legs, f).conjugate()
+    assert ZBox(legs, legs, f).dagger() != ZBox(legs, legs, f)
 
 
 @pytest.mark.parametrize("legs", range(1, 3))
@@ -502,7 +505,7 @@ def test_zbox_truncation():
 
 
 def test_zbox_repr_and_equality():
-    assert repr(ZBox(1, 1, [1, 2])) == "Z(1, 2)"
+    assert repr(ZBox(1, 1, [1, 2])) == "optyx.core.zw.ZBox(1, 1, [1, 2])"
     assert repr(ZBox(1, 1, lambda i: i + 1)) == "Z(1, 2, ...)"
     assert ZBox(1, 1, [1, 2]) != ZBox(1, 2, [1, 2])
 
