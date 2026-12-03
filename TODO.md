@@ -8,4 +8,4 @@
 >
 > When done, reply to this Puck thread with: what you fixed (PR links), what you skipped and why in one line each, and the decisions needed.
 
-- [ ] Each xdist worker records whether it measured anything, and build's Coverage step fails naming the workers that did not, closing #799, with .github tests
+- [WIP] @T-5beb02ee-2026-12-03 10:22 Each xdist worker records whether it measured anything, and build's Coverage step fails naming the workers that did not, closing #799, with .github tests
