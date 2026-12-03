@@ -119,12 +119,10 @@ from typing import ClassVar, Self
 
 from discopy import cat, monoidal, balanced, hypergraph, cmap, messages
 from discopy.abc import (
-    BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory,
-    DaggerMonoidalCategory, PivotalCategory, RigidCategory, SpacialCategory,
+    BalancedCategory, DaggerMonoidalCategory, SpacialCategory,
     SymmetricCategory)
 from discopy.testable import (
-    FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
+    FUEL, Equation as AbstractEquation, axiom)
 # pylint: disable-next=unused-import  # the redex a term prints as
 from discopy.cat import let  # noqa: F401
 from discopy.cat import factory
@@ -368,14 +366,22 @@ class Diagram(balanced.Diagram, SymmetricCategory):
             cls, xs: Sequence[int],
             doms: Sequence[monoidal.Ty] | Nat | None = None) -> Diagram:
         """
-        The diagram that encodes a given permutation as a composition of
-        swaps.
+        The permutation of the blocks of wires ``doms`` by ``xs``, widened
+        into one native :class:`Permutation` box on their wires when the
+        category has a matching factory, a composition of swaps otherwise.
 
         Parameters:
             xs : A permutation, as a sequence of integers or a
                  :class:`finset.Permutation`.
             doms : A sequence of types of the same length as :code:`xs`,
                    default is :code:`Nat(len(xs))`.
+
+        Examples
+        --------
+        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> assert Diagram.permutation([1, 0], [x @ y, z])\\
+        ...     == Permutation(x @ y @ z, [2, 0, 1])
+        >>> assert Diagram.permutation([0, 1], [x @ y, z]) == Id(x @ y @ z)
         """
 
         types = cls.ob.nat_factory(len(xs)) if doms is None else doms
@@ -389,6 +395,10 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         xs = finset.Permutation(xs, size)
         if xs.is_identity:
             return cls.id(dom)
+        if cls.permutation_factory.ar is cls:
+            return cls.permutation_factory(dom, finset.Permutation(
+                finset.Function.permutation(
+                    xs, [len(typ) for typ in types])).dagger())
         i = xs[0]
         left, head, right = (
             types[slice]
@@ -408,10 +418,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
             cls, perm: Sequence[int], dom: monoidal.Ty | None = None
     ) -> Diagram:
         """
-        Encode a permutation natively when the category has a matching
-        :class:`Permutation` factory. Descendant categories without one use
-        their own swap decomposition instead. An identity permutation always
-        becomes the identity diagram.
+        The :meth:`permutation` of the wires of ``dom``, one block each.
 
         Parameters:
             perm : A permutation, as a sequence of integers or a
@@ -424,22 +431,12 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
         >>> assert Diagram.from_permutation([1, 2, 0], x @ y @ z)\\
         ...     == Permutation(x @ y @ z, [1, 2, 0])
-        >>> assert Diagram.from_permutation(
-        ...     [0, 1, 2], x @ y @ z) == Id(x @ y @ z)
         """
-        dom = cls.ob.nat_factory(len(perm)) if dom is None else dom
-        perm = finset.Permutation(perm, len(dom))
-        if perm.is_identity:
-            return cls.id(dom)
-        if cls.permutation_factory.ar is cls:
-            return cls.permutation_factory(dom, perm)
         return cls.permutation(perm, dom)
 
     def permute(self, *xs: int) -> Diagram:
         """
-        Post-compose with a permutation written as the historical swap
-        decomposition. Use :meth:`from_permutation` to construct a native
-        :class:`Permutation` box.
+        Post-compose with the :meth:`permutation` of the output wires.
 
         Parameters:
             xs : A list of integers representing a permutation.
@@ -623,9 +620,14 @@ class Permutation(Box):
         >>> perm = Permutation(x @ y @ z, [1, 2, 0])
         >>> assert Equation(perm.to_swaps(), perm)
         """
-        doms = self.dom if isinstance(self.dom, Nat)\
-            else list(map(self.ob, self.dom.inside))
-        return self.ar.permutation(self.perm, doms)
+        if self.is_identity:
+            return self.ar.id(self.dom)
+        i = self.perm[0]
+        left, head, right = self.dom[:i], self.dom[i:i + 1], self.dom[i + 1:]
+        rest = self.ar.from_permutation(
+            [x - 1 if x > i else x for x in self.perm[1:]], left @ right)
+        return self.ar.swap(left, head) @ right >> head @ (
+            rest.to_swaps() if isinstance(rest, Permutation) else rest)
 
     def to_tree(self) -> dict:
         """
@@ -799,12 +801,13 @@ class Functor(balanced.Functor):
 
     Note
     ----
-    A :class:`Permutation` is sent to the permutation of the images of its
-    wires, one block per wire: the codomain's ``from_permutation`` when it
-    has a ``permutation_factory``, i.e. a native permutation box, so that the
-    identity functor is the identity, and its ``permutation`` otherwise. Into
-    a codomain with neither, it is sent to the images of the swaps of
-    :meth:`Permutation.to_swaps`, so that a whiskered swap maps like a swap.
+    A :class:`Permutation` is sent to the codomain's ``permutation`` of the
+    images of its wires, one block per wire, when the codomain is a
+    :class:`~discopy.abc.SymmetricCategory`: a free one widens it into one
+    native permutation box, see :meth:`Diagram.permutation`, so that the
+    identity functor is the identity. Into any other codomain, it is sent to
+    the images of the swaps of :meth:`Permutation.to_swaps`, so that a
+    whiskered swap maps like a swap.
 
     A :class:`Swap` is a permutation of two wires and goes the same way, so
     that a functor commutes with whiskering on the nose even when it sends an
@@ -823,16 +826,8 @@ class Functor(balanced.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Permutation) and hasattr(
-                self.cod.ar, "permutation_factory"):
-            sizes = [len(self(x)) for x in other.dom]
-            blocks = finset.Function.permutation(other.perm, sizes)
-            return self.cod.ar.from_permutation(list(
-                finset.Permutation(blocks).dagger()), self(other.dom))
-        if isinstance(other, Swap) and hasattr(self.cod.ar, "swap"):
-            return self.cod.ar.swap(self(other.dom[0]), self(other.dom[1]))
-        if isinstance(other, Permutation) and hasattr(
-                self.cod.ar, "permutation"):
+        if isinstance(other, Permutation) and issubclass(
+                self.cod.ar, SymmetricCategory):
             return self.cod.ar.permutation(
                 other.perm, list(map(self, other.dom)))
         if isinstance(other, Permutation) and not isinstance(other, Swap):
@@ -862,13 +857,6 @@ class DualRail(balanced.DualRail, Functor):
 
 
 CMap = cmap.CMap[Diagram]
-
-for level in (
-        ClosedMonoidalCategory, ClosedSymmetricCategory, RigidCategory,
-        PivotalCategory, CompactCategory):
-    for name, law in vars(level).items():
-        if isinstance(law, (Axiom, Rule)):
-            setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
 
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor

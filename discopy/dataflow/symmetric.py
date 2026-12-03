@@ -75,7 +75,7 @@ from typing import ClassVar
 from discopy import feedback, hypergraph, messages, stream
 from discopy.abc import (
     DaggerCategory, DaggerDataflowCategory, DataflowCategory,
-    SymmetricCategory)
+    FeedbackCategory, SymmetricCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
@@ -610,7 +610,7 @@ class Functor(symmetric.Functor):
             and self.cod.has_dagger() else result
 
 
-class Hypergraph(hypergraph.Hypergraph):
+class Hypergraph(hypergraph.Hypergraph, SymmetricCategory):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and
@@ -629,6 +629,22 @@ class Hypergraph(hypergraph.Hypergraph):
     ...     == Hypergraph.followed_by(x).delay()
     """
     category = Diagram
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of :meth:`hypergraph.Hypergraph.subscript_bases` but
+        feedback: a hypergraph traces where a dataflow diagram feeds back
+        through a delay.
+
+        >>> from discopy.abc import FeedbackCategory, MarkovCategory
+        >>> from discopy.dataflow import markov
+        >>> assert issubclass(Hypergraph[markov.Diagram], MarkovCategory)
+        >>> assert not issubclass(Hypergraph[markov.Diagram], FeedbackCategory)
+        """
+        return tuple(
+            level for level in super().subscript_bases(category)
+            if not issubclass(level, FeedbackCategory))
 
     @classmethod
     def checked_params(cls) -> tuple:

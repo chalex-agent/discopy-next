@@ -93,6 +93,8 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
     ob = Ty
     layer_factory = balanced.Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
+    spherical = BalancedTracedCategory.spherical.failing(
+        messages.FREE_SPHERICAL)
 
 
 class Box(planar.Box, balanced.Box, Diagram):

@@ -575,7 +575,7 @@ class Curry(Box):
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
         Box.__init__(self, name, dom, cod, args=(arg, ),
-                     drawing_name="$\\Lambda$")
+                     drawing_name="<<" if left else ">>")
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.arg!r}, " \
