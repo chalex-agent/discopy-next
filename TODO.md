@@ -10,7 +10,7 @@
 
 - [x] 1: reply, no change: the generated Let inherits statement = True, and multi-output diagrams read back as let terms at every level
 - [x] 2: map a term to a term only into a closed Diagram category, evaluate it otherwise (CMap), with a regression test
-- [ ] 3: reply, no change: below closed a functor does not take a term as the image of a box, F(f) already raises; the closed composite works
+- [x] 3: reply, no change: below closed a functor does not take a term as the image of a box, F(f) already raises; the closed composite works
 - [ ] 4, 5: fix the domain of an inner lambda and the closure in the reading equation in the ADR
 - [ ] 6, 8: list every feedback level of TraceTerm and reword the kappa restriction in the changelog
 - [ ] 7: add Let to the summary of biproduct
