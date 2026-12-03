@@ -514,7 +514,7 @@ class FX(BinaryTerm):
         return f @ g >> functor.cod.fx(*map(functor, [X, Y, Z]))
 
     def map(self, functor, context):
-        if not issubclass(get_origin(functor.cod), ClosedSymmetricCategory):
+        if not issubclass(functor.cod, ClosedSymmetricCategory):
             raise AxiomError(
                 "Crossed composition requires a closed codomain.")
         ob = functor.cod.ob
@@ -538,7 +538,7 @@ class BX(BinaryTerm):
         return f @ g >> functor.cod.bx(*map(functor, [X, Y, Z]))
 
     def map(self, functor, context):
-        if not issubclass(get_origin(functor.cod), ClosedSymmetricCategory):
+        if not issubclass(functor.cod, ClosedSymmetricCategory):
             raise AxiomError(
                 "Crossed composition requires a closed codomain.")
         ob = functor.cod.ob
