@@ -8,4 +8,4 @@
 >
 > When done, reply to this Puck thread with: what you fixed (PR links), what you skipped and why in one line each, and the decisions needed.
 
-- [WIP] @T-5beb02ee-2026-12-03 10:00 stream.Ty ** 0 returns the unit stream instead of raising AttributeError (upstream discopy/discopy#833), with a regression test
+- [x] stream.Ty ** 0 returns the unit stream instead of raising AttributeError (upstream discopy/discopy#833), with a regression test
