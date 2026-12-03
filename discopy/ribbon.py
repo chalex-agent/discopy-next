@@ -1229,8 +1229,10 @@ class Uncurl[category](rewrite.Step):
                     left, start, x = match
                     step = factory_(x, left=left, inverse=is_dagger)
                     wires = diagram.inside[i].dom
-                    outside = wires[:start], wires[start + 1:]
-                    if diagram[i:i + 3] == outside[0] @ step.dom @ outside[1]:
+                    outside = (wires[:start] or None,
+                               wires[start + 1:] or None)
+                    if diagram[i:i + 3] == step.whisker(
+                            left=outside[0], right=outside[1]).dom:
                         return step.whisker(
                             diagram[:i], diagram[i + 3:], *outside)
         raise AxiomError(messages.NOT_A_CURL.format(i, i + 2))
@@ -1390,15 +1392,15 @@ class Uncross[category](rewrite.Step):
                 if crossing is not None and crossing[0] == off0:
                     step = factory_(
                         first.cod[:1], cup=False, inverse=crossing[3])
-                    outside = wires[:off0], wires[off0:]
+                    outside = (wires[:off0] or None, wires[off0:] or None)
             elif isinstance(second, rigid.Cup):
                 crossing = braided.Unbraid.crossing(first, off0)
                 if crossing is not None and crossing[0] == off1:
                     step = factory_(
                         crossing[1], cup=True, inverse=crossing[3])
-                    outside = wires[:off1], wires[off1 + 2:]
-            if step is not None and diagram[i:i + 2]\
-                    == outside[0] @ step.dom @ outside[1]:
+                    outside = (wires[:off1] or None, wires[off1 + 2:] or None)
+            if step is not None and diagram[i:i + 2] == step.whisker(
+                    left=outside[0], right=outside[1]).dom:
                 return step.whisker(
                     diagram[:i], diagram[i + 2:], *outside)
         raise AxiomError(messages.NOT_A_CROSSED_BEND.format(i, i + 1))
@@ -1557,8 +1559,10 @@ class BraidedUnsnake[category](rewrite.Step):
                     step = factory_(
                         x, left=left, cap=cap, inverse=is_dagger)
                     wires = diagram.inside[i].dom
-                    outside = wires[:start], wires[start + 1:]
-                    if diagram[i:i + 3] == outside[0] @ step.dom @ outside[1]:
+                    outside = (wires[:start] or None,
+                               wires[start + 1:] or None)
+                    if diagram[i:i + 3] == step.whisker(
+                            left=outside[0], right=outside[1]).dom:
                         return step.whisker(
                             diagram[:i], diagram[i + 3:], *outside)
         raise AxiomError(messages.NOT_A_BRAIDED_SNAKE.format(i, i + 2))

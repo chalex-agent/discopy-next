@@ -159,3 +159,76 @@ def test_Brauer_and_TemperleyLieb_do_not_mix():
     for left, right in ((brauer, matching), (matching, brauer)):
         with raises(TypeError):
             left @ right
+
+
+def test_compact_isotopy_steps_and_normalization(tmp_path):
+    from discopy import compact, monoidal, pivotal, rewrite, ribbon
+    x, y = Ty('x'), Ty('y')
+    f, g = Box('f', x, x), Box('g', y, y)
+    namespace = dict(compact=compact, ribbon=ribbon, pivotal=pivotal)
+
+    # Unframed Reidemeister I (curls) and all four braided snakes yank to Id.
+    for left in (False, True):
+        curl = ribbon.Uncurl(x, left=left)
+        assert curl.cod == Id(x)
+        assert eval(repr(curl), namespace) == curl
+        rw = curl.dom.normalization()
+        assert rw.cod == Id(x)
+        assert [type(s).__origin__ for l in rw.inside for s in l.steps]\
+            == [ribbon.Uncurl]
+        for cap in (True, False):
+            bs = ribbon.BraidedUnsnake(x, left=left, cap=cap)
+            assert bs.cod == Id(x)
+            assert eval(repr(bs), namespace) == bs
+            rw = bs.dom.normalization()
+            assert rw.cod == Id(x)
+            assert [type(s).__origin__ for l in rw.inside for s in l.steps]\
+                == [ribbon.BraidedUnsnake]
+
+    # Reidemeister I on caps and cups, including self-dual Nat(1).
+    for typ in (x, Nat(1)):
+        for cup in (False, True):
+            uc = ribbon.Uncross(typ, cup=cup)
+            assert uc.dom.rewrite_to(uc.cod).inside[0].steps == (uc, )
+            rw = uc.dom.normalization()
+            assert rw.cod == uc.cod
+            assert [type(s).__origin__ for l in rw.inside for s in l.steps]\
+                == [ribbon.Uncross]
+
+    # Obstructions around curls and braided snakes interchange one layer at a
+    # time, leaving no plain rewrite.Step, and animate cleanly to a gif.
+    obstructed = [
+        (x @ Cap(x, x.r) @ y >> x @ x @ x.r @ g >> Swap(x, x) @ x.r @ y
+         >> x @ Cup(x, x.r) @ y, x @ g),
+        (x @ Cap(x.r, x) >> x @ x.r @ f >> Swap(x, x.r) @ x
+         >> Cup(x.r, x) @ x, f),
+        (f @ Cap(x, x.r) >> x @ Swap(x, x.r) >> Cup(x, x.r) @ x, f),
+        (Swap(x, y) @ y >> y @ x @ g >> Swap(y, x) @ y, x @ y @ g),
+    ]
+    for source, target in obstructed:
+        rw = source.normalization()
+        assert rw.cod == target
+        assert all(
+            type(step).__origin__ is not rewrite.Step
+            for layer in rw.inside for step in layer.steps)
+        frames = rw.frames(tween=4)
+        assert frames[0] == source.to_drawing()
+        assert frames[-1] == target.to_drawing()
+
+    # Isotopy between two compact diagrams equal up to R-I and braided snakes.
+    left_diag = x @ Cap(x, x.r) >> Swap(x, x) @ x.r >> x @ Cup(x, x.r)
+    right_diag = Cap(x, x.r) @ x >> x @ Swap(x.r, x) >> x @ Cup(x, x.r)
+    isotopy = left_diag.normalization() >> right_diag.normalization().dagger()
+    assert (isotopy.dom, isotopy.cod) == (left_diag, right_diag)
+    assert all(
+        type(step).__origin__ is not rewrite.Step
+        for layer in isotopy.inside for step in layer.steps)
+    gif_path = tmp_path / "compact-isotopy.gif"
+    isotopy.to_gif(tween=4, path=str(gif_path))
+    assert gif_path.exists() and gif_path.stat().st_size > 0
+    assert (f @ x @ y >> x @ Swap(x, y)).interchange(0, 1)\
+        == x @ Swap(x, y) >> f @ y @ x
+    assert isinstance(
+        (f @ x @ y >> x @ Swap(x, y)).rewrite_to(
+            x @ Swap(x, y) >> f @ y @ x).inside[0].steps[0],
+        monoidal.Interchange)

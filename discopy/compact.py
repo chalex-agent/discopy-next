@@ -174,7 +174,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     plumbing_factory = classproperty(lambda cls: cls.brauer_factory)
 
 
-for name in ("braid_factory", "twist_factory", "term_factory",
+for name in ("braid_factory", "twist", "twist_factory", "term_factory",
              "dagger_monoidality"):
     setattr(Diagram, name, vars(symmetric.Diagram)[name])
 Ty.term_factory = Diagram.term_factory

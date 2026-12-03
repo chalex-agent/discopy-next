@@ -288,7 +288,7 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     braid_factory = classproperty(lambda cls: cls.swap_factory)
     plumbing_factory = None
     layer_factory = Layer
-    twist_factory = classmethod(lambda cls, dom: cls.id(dom))
+    twist = twist_factory = classmethod(lambda cls, dom: cls.id(dom))
 
     @classmethod
     def equation_factory(cls, *terms: Diagram) -> Equation:

@@ -184,3 +184,27 @@ def test_dual_rail_delay():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_Untwist(tmp_path):
+    from discopy import monoidal
+    x, y = Ty('x'), Ty('y')
+    namespace = dict(balanced=balanced, monoidal=monoidal)
+    for typ in (x, x @ y):
+        for inverse in (False, True):
+            step = Untwist(typ, inverse=inverse)
+            assert step.cod == Id(typ)
+            assert step.dagger().dagger() == step
+            assert eval(repr(step), namespace) == step
+            assert eval(repr(step.dagger()), namespace) == step.dagger()
+            for t in (0, 0.25, 0.5, 0.75, 1):
+                assert step.frame(t).to_svg()
+                assert step.dagger().frame(t).to_svg()
+            assert step.frame(0) == step.dom.to_drawing()
+            assert step.frame(1) == step.cod.to_drawing()
+            assert step.frame(0.5).height == step.dom.to_drawing().height / 2
+    whiskered = y @ Twist(x) >> y @ Twist(x)[::-1]
+    assert whiskered.rewrite_to(Id(y @ x)) == Untwist(x).whisker(left=y)
+    path = tmp_path / "untwist.gif"
+    Untwist(x).to_gif(tween=4, path=str(path))
+    assert path.exists() and path.stat().st_size > 0

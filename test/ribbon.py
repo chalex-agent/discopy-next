@@ -268,3 +268,86 @@ def test_Tangle_absorbs_a_braid_word_beside_it():
     for diagram in (tangle @ word, word @ tangle, tangle @ x @ word):
         assert len(diagram.inside) == 1
         assert isinstance(diagram.inside[0].boxes[0], Tangle)
+
+
+def test_framed_reidemeister_1_and_braided_snakes(tmp_path):
+    import numpy as np
+    from discopy import balanced, monoidal, pivotal, rewrite, ribbon
+    from discopy.group import Cyclic
+    from discopy.hopf import (
+        Double, GroupAlgebra, Representation, Functor as Rep, Intertwiner)
+
+    D = Double(GroupAlgebra(Cyclic[3]))
+    a, b = Ty('a'), Ty('b')
+    Va = Representation[D].direct_sum([
+        Representation[D].anyon(1, np.exp(2j * np.pi / 3)),
+        Representation[D].anyon(2, np.exp(4j * np.pi / 3)),
+    ])
+    Vb = Representation[D].direct_sum([
+        Representation[D].anyon(0, np.exp(2j * np.pi / 3)),
+        Representation[D].anyon(1, 1),
+    ])
+    F = Rep(ob_map={a: Va, b: Vb}, ar_map={}, cod=Intertwiner[D])
+
+    def ev(diagram):
+        res = F(Id(diagram.dom)).eval(dtype=complex)
+        for layer in diagram.inside:
+            res = res >> F(
+                Diagram((layer, ), layer.dom, layer.cod)).eval(dtype=complex)
+        return res.array
+
+    namespace = dict(ribbon=ribbon, pivotal=pivotal, monoidal=monoidal)
+    for typ in (a, a @ b):
+        for inverse in (False, True):
+            for left in (False, True):
+                step = Uncurl(typ, left=left, inverse=inverse)
+                assert step.cod == (
+                    Diagram.twist(typ)[::-1] if inverse
+                    else Diagram.twist(typ))
+                assert np.allclose(ev(step.dom), ev(step.cod))
+                assert eval(repr(step), namespace) == step
+                assert step.dagger().dagger() == step
+                for t in (0, 0.5, 1):
+                    assert step.frame(t).to_svg()
+                    assert step.dagger().frame(t).to_svg()
+                for cap in (True, False):
+                    bs = BraidedUnsnake(
+                        typ, left=left, cap=cap, inverse=inverse)
+                    assert bs.cod == (
+                        Diagram.twist(typ) if inverse
+                        else Diagram.twist(typ)[::-1])
+                    assert np.allclose(ev(bs.dom), ev(bs.cod))
+                    assert eval(repr(bs), namespace) == bs
+                    for t in (0, 0.5, 1):
+                        assert bs.frame(t).to_svg()
+            for cup in (False, True):
+                uc = Uncross(typ, cup=cup, inverse=inverse)
+                assert np.allclose(ev(uc.dom), ev(uc.cod))
+                assert eval(repr(uc), namespace) == uc
+                for t in (0, 0.5, 1):
+                    assert uc.frame(t).to_svg()
+                    assert uc.dagger().frame(t).to_svg()
+
+    # Framing is preserved: a single curl normalises to Twist(a), not Id(a),
+    # while opposite curls or a braided snake + curl cancel via Untwist.
+    curl_pos = Uncurl(a).dom
+    curl_neg = Uncurl(a, inverse=True).dom
+    assert curl_pos.normalization().cod == Twist(a)
+    assert curl_neg.normalization().cod == Twist(a)[::-1]
+    assert isinstance(curl_pos.rewrite_to(Twist(a)).inside[0].steps[0], Uncurl)
+    assert isinstance(
+        Uncross(a).dom.rewrite_to(Uncross(a).cod).inside[0].steps[0], Uncross)
+
+    for pair in (curl_pos >> curl_neg, BraidedUnsnake(a).dom >> curl_pos):
+        rw = pair.normalization()
+        assert rw.cod == Id(a)
+        assert all(
+            type(step).__origin__ is not rewrite.Step
+            for layer in rw.inside for step in layer.steps)
+        assert any(
+            isinstance(step, balanced.Untwist)
+            for layer in rw.inside for step in layer.steps)
+        assert len(rw.frames(tween=4)) > 1
+    path = tmp_path / "ribbon-cancel.gif"
+    (curl_pos >> curl_neg).normalization().to_gif(tween=4, path=str(path))
+    assert path.exists() and path.stat().st_size > 0

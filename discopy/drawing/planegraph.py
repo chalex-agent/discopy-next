@@ -782,7 +782,12 @@ which to_drawing recomputes.
         for j, box in enumerate(self.boxes):
             tight, lo = Interchange.tight(box, 0)
             if lo or len(tight.dom) != len(box.dom):
-                updates[j] = (tight, lo, lo + len(tight.dom))
+                hi = lo + len(tight.dom)
+                perm = [p - lo for p in box.permutation_indices[lo:hi]]
+                updates[j] = (
+                    Drawing.from_box(
+                        Drawing.permutation_box(box.dom[lo:hi], perm)).boxes[0],
+                    lo, hi)
         if not updates:
             return self
         graph = self.graph.copy()

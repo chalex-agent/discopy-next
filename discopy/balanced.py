@@ -201,7 +201,7 @@ class Diagram(braided.Diagram, BalancedCategory):
         This calls :attr:`twist_factory`.
         """
         if len(dom) == 0:
-            return cls.id()
+            return cls.id(dom)
         return cls.braid(dom[0], dom[1:])\
             >> cls.twist(dom[1:]) @ cls.twist_factory(dom[0])\
             >> cls.braid(dom[1:], dom[0])

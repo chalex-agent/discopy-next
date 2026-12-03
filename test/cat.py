@@ -780,12 +780,17 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "balanced.Untwist": 'c(Bal.Ty("x"), inverse=True)',
+    "ribbon.Uncurl": 'c(Rib.Ty("x"), left=True, inverse=True)',
+    "ribbon.Uncross": 'c(Rib.Ty("x"), cup=True, inverse=True)',
+    "ribbon.BraidedUnsnake": 'c(Rib.Ty("x"), left=True, cap=False, inverse=True)',
 }
 
 
 def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
-    from discopy import braided, closed, monoidal, rewrite, rigid, tensor
+    from discopy import (
+        balanced, braided, closed, monoidal, rewrite, ribbon, rigid, tensor)
     from discopy.lambek import categorial as cg
     from discopy.neural.network import Dims
     from discopy.quantum import circuit, gates
@@ -812,7 +817,7 @@ def example(cls, value):
     f, a, u = terms or (None, None, None)
     return eval(templates[factory_name(base)], dict(
         c=cls, x=x, y=y, v=value, f=f, a=a, u=u, sys=sys, closed=closed,
-        M=monoidal, B=braided, R=rigid,
+        M=monoidal, B=braided, R=rigid, Bal=balanced, Rib=ribbon,
         cg=cg, gates=gates, box=lambda c, x, y, v: c.ar.box_factory(
             "f", x, y, data=v)))
 
@@ -899,6 +904,7 @@ BROKEN = {
     },
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
+        "balanced.Untwist ribbon.{Uncurl,Uncross,BraidedUnsnake} "
         "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "lambek.categorial.TypeRaising": "its tree drops its cod",
