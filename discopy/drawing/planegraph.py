@@ -784,10 +784,8 @@ which to_drawing recomputes.
             if lo or len(tight.dom) != len(box.dom):
                 hi = lo + len(tight.dom)
                 perm = [p - lo for p in box.permutation_indices[lo:hi]]
-                updates[j] = (
-                    Drawing.from_box(
-                        Drawing.permutation_box(box.dom[lo:hi], perm)).boxes[0],
-                    lo, hi)
+                tight_box = Drawing.permutation_box(box.dom[lo:hi], perm)
+                updates[j] = (Drawing.from_box(tight_box).boxes[0], lo, hi)
         if not updates:
             return self
         graph = self.graph.copy()

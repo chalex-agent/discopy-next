@@ -453,7 +453,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
             for a in range(n):
                 if isinstance(boxes[a], rigid.Cap):
                     off = offsets[a]
-                    t0, t1 = follow(diagram, a, off), follow(diagram, a, off + 1)
+                    t0 = follow(diagram, a, off)
+                    t1 = follow(diagram, a, off + 1)
                     if t0[0] == t1[0] < n and (t0[1], t1[1]) == (0, 1):
                         yield (a, t0[0]), Uncross, True
                 elif (cross := crossing_at(diagram, a)) is not None:
@@ -477,7 +478,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
             for step in move:
                 yield step
                 diagram = step
-        yield from monoidal.Diagram.normalize(diagram, left=left)
+        for step in monoidal.Diagram.normalize(diagram, left=left):
+            yield step  # ty: ignore[invalid-yield]
 
     normalize = snake_removal
 
@@ -1221,14 +1223,15 @@ class Uncurl[category](rewrite.Step):
             crossing = braided.Unbraid.crossing(mid, mid_off)
             if isinstance(cap, rigid.Cap) and crossing is not None\
                     and isinstance(cup, rigid.Cup):
-                b, left_ty, right_ty, is_dagger = crossing
-                match = (False, b, left_ty) if c == b + 1 == u\
-                    else (True, c, right_ty) if b == c + 1 and u == c\
+                b, _, _, is_dagger = crossing
+                match = (False, b) if c == b + 1 == u\
+                    else (True, c) if b == c + 1 and u == c\
                     else None
                 if match is not None:
-                    left, start, x = match
-                    step = factory_(x, left=left, inverse=is_dagger)
+                    left, start = match
                     wires = diagram.inside[i].dom
+                    step = factory_(
+                        wires[start:start + 1], left=left, inverse=is_dagger)
                     outside = (wires[:start] or None,
                                wires[start + 1:] or None)
                     if diagram[i:i + 3] == step.whisker(
@@ -1386,7 +1389,7 @@ class Uncross[category](rewrite.Step):
             first, second = diagram.boxes[i:i + 2]
             off0, off1 = diagram.offsets[i:i + 2]
             wires = diagram.inside[i].dom
-            step, outside = None, ()
+            step, outside = None, (None, None)
             if isinstance(first, rigid.Cap):
                 crossing = braided.Unbraid.crossing(second, off1)
                 if crossing is not None and crossing[0] == off0:
@@ -1397,7 +1400,7 @@ class Uncross[category](rewrite.Step):
                 crossing = braided.Unbraid.crossing(first, off0)
                 if crossing is not None and crossing[0] == off1:
                     step = factory_(
-                        crossing[1], cup=True, inverse=crossing[3])
+                        wires[off1:off1 + 1], cup=True, inverse=crossing[3])
                     outside = (wires[:off1] or None, wires[off1 + 2:] or None)
             if step is not None and diagram[i:i + 2] == step.whisker(
                     left=outside[0], right=outside[1]).dom:
@@ -1528,7 +1531,8 @@ class BraidedUnsnake[category](rewrite.Step):
         -------
         >>> from discopy import compact
         >>> x, y = compact.Ty('x'), compact.Ty('y')
-        >>> snake = y @ x @ compact.Cap(x, x.r) >> y @ x @ compact.Swap(x, x.r)\\
+        >>> snake = y @ x @ compact.Cap(x, x.r)\\
+        ...     >> y @ x @ compact.Swap(x, x.r)\\
         ...     >> y @ compact.Cup(x, x.r) @ x
         >>> print(BraidedUnsnake.at(snake, 0))
         y @ BraidedUnsnake(x)

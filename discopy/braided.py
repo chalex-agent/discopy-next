@@ -1185,7 +1185,8 @@ True)
                      if p != k]
             if len(moved) == 2 and moved[1] == moved[0] + 1:
                 k = moved[0]
-                return offset + k, box.dom[k:k + 1], box.dom[k + 1:k + 2], False
+                return (
+                    offset + k, box.dom[k:k + 1], box.dom[k + 1:k + 2], False)
         return None
 
     @classmethod
@@ -1222,7 +1223,8 @@ inverse.
                 len(diagram.inside[j].boxes) == 1 for j in (i, i + 1)):
             first = cls.crossing(diagram.boxes[i], diagram.offsets[i])
             second = cls.crossing(diagram.boxes[i + 1], diagram.offsets[i + 1])
-            if first is not None and second is not None and first[0] == second[0]:
+            if (first is not None and second is not None
+                    and first[0] == second[0]):
                 offset, a, b, is_dagger = first
                 x, y = (b, a) if is_dagger else (a, b)
                 step = factory_(x, y, inverse=is_dagger)
