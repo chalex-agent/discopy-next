@@ -1293,9 +1293,6 @@ class Functor(monoidal.Functor):
                 is not DelayCategory.wait.__func__):
             result = self.cod.wait(self(other.arg))
             return result.dagger() if other.is_dagger else result
-        if isinstance(other, Trace) and not hasattr(self.cod, "trace"):
-            raise AxiomError(messages.NO_TRACE.format(
-                other, factory_name(self.cod)))
         if isinstance(other, Trace):
             arg = other.arg
             while len(arg.boxes) == 1 and isinstance(arg.boxes[0], Trace)\
@@ -1450,9 +1447,18 @@ class Constant(TermBase.constant_factory):  # ty: ignore[unsupported-base]
         """
         The atoms of a constant: itself, undelayed when it is delayed, for
         its string to name, and none for a wait.
+
+        >>> from discopy.feedback.markov import Copy
+        >>> x = Ty('x')
+        >>> assert Constant(Box('f', x, x)).delay().atoms() == [
+        ...     Constant(Box('f', x, x))]
+        >>> copy = Constant(Copy(x))
+        >>> assert copy.atoms() == [copy]
         """
         if isinstance(self.box, Wait):
             return []
+        if not self.box.time_step:
+            return [self]
         return [type(self)(self.box.delay(-self.box.time_step))]
 
     def delay(self, n_steps=1) -> Constant:

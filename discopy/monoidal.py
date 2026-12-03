@@ -3907,7 +3907,9 @@ class TermBase(cat.TermBase):
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
         The term of a diagram with one output, see
-        :meth:`Diagram.to_term`.
+        :meth:`Diagram.to_term`, or of several from
+        :mod:`~discopy.feedback` up, where terms side by side are a
+        :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.

@@ -16,9 +16,6 @@ NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
-NO_TRACE = (
-    "Expected a codomain with a trace for {}, got {}: a feedback category, "
-    "e.g. of streams, has a feedback of a delayed memory and no trace.")
 NOT_UNCURRIABLE = "Cannot uncurry {} of the {} objects in the exponent of {}."
 NEGATIVE_STEPS = "Expected a non-negative number of steps, got {} instead."
 UNEQUAL_BOUNDARIES = "Expected boundaries of equal length, got {} and {}."

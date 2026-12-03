@@ -773,16 +773,6 @@ def test_FeedbackTerm():
         assert term.eval().to_term().alpha_eq(term.closure().canonical_form())
 
 
-def test_trace_into_streams():
-    from discopy import stream
-    x = Ty('x')
-    F = Functor(lambda x: stream.Ty.sequence(x.generator.name),
-                lambda f: stream.Stream.sequence(f.name, F(f.dom), F(f.cod)),
-                cod=stream.Stream)
-    with raises(AxiomError, match="no trace"):
-        F(Box('f', x @ x, x @ x).trace())
-
-
 def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
     # next#541: the nest of n one-wire traces recursed once per wire and
     # each level rebuilt types of length n wire by wire, so it was quadratic.
