@@ -7,4 +7,4 @@
 - [x] requires on every functor class, checked at construction, call-time fallbacks deleted, filed as #932
 - [x] Hypergraph and CMap, after the design thread T-d55d90a2 reports, filed as #783
 - [x] merge amp/dataflow once it is pushed
-- [WIP] @T-dd7f30d1-2026-12-03 18:14 changelog, ADR, checks
+- [x] changelog, ADR, checks
