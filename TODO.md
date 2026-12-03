@@ -10,6 +10,6 @@
 > - Also check `Sum` (`cat.Sum` / `monoidal.Sum`) if it inherits `Diagram.locations` — verify whether `(f + g).locations` already unions its terms or needs handling too.
 
 - [x] Box.locations unions own and args' locations, fields keep own only
-- [ ] Functor rebuilds bubbles from own locations
+- [x] Functor rebuilds bubbles from own locations
 - [ ] Sum.locations unions its terms
 - [ ] Regression test and changelog fragment
