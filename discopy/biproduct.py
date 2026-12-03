@@ -34,6 +34,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Plumbing
 --------

@@ -152,6 +152,9 @@ def test_Term_Functor():
     G = Functor(ob_map={x: x, y: y}, ar_map={h: k, a: b})
     assert G(a(h, left=True)) == b(k, left=True)
 
+    H = Functor(ob_map={x: x}, ar_map={}, cod=CMap)
+    assert H(var) == CMap.id(x)
+
 
 def test_Abstraction_eval():
     x, y = Ty('x'), Ty('y')

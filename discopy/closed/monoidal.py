@@ -681,7 +681,7 @@ class Functor(monoidal.Functor):
             if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
                     and not isinstance(other, Constant):
                 return self(other.eval())
-            if issubclass(get_origin(self.cod.ob), Ty) and all(
+            if issubclass(get_origin(self.cod), Diagram) and all(
                     isinstance(self.ar_map[constant.box], TermBase)
                     for constant in other.constants):
                 return self.map_term(other)

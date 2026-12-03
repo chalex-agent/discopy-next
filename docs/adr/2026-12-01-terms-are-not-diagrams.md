@@ -66,7 +66,8 @@ what the identity functor does to a lambda term, he ruled:
   box: nothing is keyed by a constant. The identity functor sends a term to itself; a constant
   with no image in a mapping still raises a `KeyError`.
 - `A(lambda x: e)` is a `Kappa` when it is the outermost abstraction of a term, of domain `A`.
-  Anywhere else it is a `Lambda` from `closed` up, of empty domain and codomain `A >> B`, and it
+  Anywhere else it is a `Lambda` from `closed` up, which curries `x` into a codomain `A >> B` and
+  keeps the free variables of the term around it in its domain, and it
   is refused below `closed`, which has no exponential. `Abstraction` is renamed `Lambda`.
   toumix restated it on 2026-12-02: "any outtermost binding is a Kappa, everything else is
   Lambda so that in closed X(lambda x: x) now returns the identity rather than the currying of
@@ -98,7 +99,7 @@ what the identity functor does to a lambda term, he ruled:
   `x: X`, or `x: X at a` on a location `a` other than the default, the data of
   [#839](https://github.com/rel-int/discopy-next/issues/839). Alpha equivalence is renaming wires.
 - Reading a diagram back gives the canonical form of its term,
-  `t.eval().to_term() == t.canonical_form()`, up to interchange in `monoidal`. `canonical_form`
+  `t.eval().to_term() == t.closure().canonical_form()`, up to interchange in `monoidal`. `canonical_form`
   rewrites lets and nothing else: it inlines a `let` whose expression has one output used once,
   and moves a `let` nested on the left to the right. It never reduces a lambda, so it terminates
   where `normal_form` need not, from `closed` up. `to_term` inlines every tree and nests its lets
