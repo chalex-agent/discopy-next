@@ -255,6 +255,12 @@ class Hypergraph[category](
             Number of wires left of each box, used by :meth:`to_diagram`.
         phases (Phases) :
             Optional mapping from spiders to phases, ``0`` when missing.
+        unchecked :
+            The labels of the spiders whose types are cast and checked
+            against their ports, all of them by default: the others are
+            taken as they are given, which a composition, a tensor or a
+            cut uses to check only what it fuses or adds, see
+            :meth:`scan_types`.
 
     Note
     ----
@@ -361,7 +367,8 @@ class Hypergraph[category](
             self, dom: "Ty", cod: "Ty", boxes: "tuple[Box, ...]",
             wires: Wiring, spider_types: SpiderTypes | None = None,
             offsets: tuple[int | None, ...] | None = None,
-            phases: Phases | None = None, _scan: bool = True):
+            phases: Phases | None = None, _scan: bool = True,
+            unchecked: Iterable | None = None):
         cast = self.category.ob.cast
         self.dom, self.cod, self.boxes = cast(dom), cast(cod), boxes
         dom_wires, box_wires, cod_wires = wires
@@ -372,14 +379,17 @@ class Hypergraph[category](
             chain.from_iterable(x + y for x, y in box_wires)) + cod_wires
 
         if spider_types is None:
+            unchecked = None
             spider_types = {spider: port.obj for spider, port in zip(
                 flat_wires, self.ports)}
         if not isinstance(spider_types, Mapping):
             spider_types = dict(enumerate(spider_types))
 
         new_index = relabeling(flat_wires, spider_types.keys())
+        unchecked = new_index if unchecked is None else set(unchecked)
         self.spider_types = tuple(
-            cast(spider_types[s]).unwind() for s in new_index)
+            cast(spider_types[s]).unwind() if s in unchecked
+            else spider_types[s] for s in new_index)
         phases = phases or {}
         if not isinstance(phases, Mapping):
             phases = dict(enumerate(phases))
@@ -397,7 +407,7 @@ class Hypergraph[category](
         ), tuple(map(index, cod_wires)))
         self.dom_wires, self.box_wires, self.cod_wires = self.wires
         if _scan:
-            self.scan_types()
+            self.scan_types(map(new_index.__getitem__, unchecked))
 
         self.offsets = offsets or tuple(len(boxes) * [None])
 
@@ -439,16 +449,34 @@ class Hypergraph[category](
                 raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
                     len(box.cod), box.cod, len(box_cod_wires)))
 
-    def scan_types(self) -> None:
+    def scan_types(self, spiders: Iterable[int] | None = None) -> None:
         """
         Raise unless each spider is atomic, typed like each of its ports, and
         joins adjoint types when it is a cup or a cap, see :meth:`scan_wires`.
+
+        Parameters:
+            spiders : The spiders to check, all of them by default, e.g. only
+                those a composition fuses, see the ``unchecked`` spiders of
+                :class:`Hypergraph`.
+
+        Example
+        -------
+        >>> from discopy.frobenius import Ty, Hypergraph as H
+        >>> x, y = Ty('x'), Ty('y')
+        >>> graph = H(x, x, (), ((0, ), (), (0, )), {0: y}, unchecked=())
+        >>> graph.scan_types([])
+        >>> graph.scan_types([0])
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: ...
         """
         ports = self.ports
-        for obj in self.spider_types:
-            assert_isatomic(obj, self.category.ob)
-        for obj, (producers, consumers) in zip(
-                self.spider_types, self.spider_wires):
+        spiders = range(self.n_spiders) if spiders is None else list(spiders)
+        for spider in spiders:
+            assert_isatomic(self.spider_types[spider], self.category.ob)
+        for obj, (producers, consumers) in (
+                (self.spider_types[spider], self.spider_wires[spider])
+                for spider in spiders):
             for i in producers | consumers:
                 if ports[i].obj.unwind() != obj:
                     raise AxiomError(messages.TYPE_ERROR.format(
@@ -590,7 +618,8 @@ class Hypergraph[category](
             ((left[i], phase) for i, phase in enumerate(self.phases)),
             ((right[i], phase) for i, phase in enumerate(other.phases))))
         return type(self)(
-            dom, cod, boxes, wires, spider_types, offsets, phases)
+            dom, cod, boxes, wires, spider_types, offsets, phases,
+            unchecked={left[i] for i in self.cod_wires})
 
     def tensor(self, *others: "Hypergraph"):
         """
@@ -627,7 +656,7 @@ class Hypergraph[category](
             self.dom.tensor(*(other.dom for other in others)),
             self.cod.tensor(*(other.cod for other in others)),
             tuple(boxes), wires, tuple(spiders), tuple(offsets),
-            tuple(phases))
+            tuple(phases), unchecked=())
 
     def dagger(self):
         """
@@ -2914,7 +2943,7 @@ class Hypergraph[category](
                      self.cod_wires + (spider, ))
             return type(self)(
                 dom, cod, self.boxes, wires, self.spider_types, self.offsets,
-                self.phases)
+                self.phases, unchecked=(spider, ))
         if self.is_topologically_ordered:
             return None
         causal_graph = self.causal_graph()
@@ -2934,7 +2963,7 @@ class Hypergraph[category](
         wires = self.rebracket(fwires, dom=dom)
         return type(self)(
             dom, cod, self.boxes, wires, spider_types, self.offsets,
-            self.phases)
+            self.phases, unchecked=(input_spider, output_spider))
 
     @property
     def is_generator(self):

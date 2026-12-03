@@ -1220,7 +1220,7 @@ def test_Hypergraph_make_methods_insert_in_one_pass(monkeypatch):
             graph = graph @ H.spiders(*legs, x)
         scans = []
         monkeypatch.setattr(
-            H, "scan_types", lambda self: scans.append(self))
+            H, "scan_types", lambda self, spiders=None: scans.append(self))
         result = getattr(graph, method)()
         monkeypatch.undo()
         assert len(scans) == 1 and len(result.boxes) == 10
@@ -1252,7 +1252,8 @@ def test_Hypergraph_make_monogamous_inserts_in_one_pass(monkeypatch):
     for _ in range(9):
         graph = graph @ transpose
     scans = []
-    monkeypatch.setattr(H, "scan_types", lambda self: scans.append(self))
+    monkeypatch.setattr(
+        H, "scan_types", lambda self, spiders=None: scans.append(self))
     result = graph.make_monogamous()
     monkeypatch.undo()
     assert len(scans) == 1 and len(result.boxes) == 30
@@ -1378,3 +1379,23 @@ def test_Hypergraph_trace_backward_wires_loops(monkeypatch):
     monkeypatch.undo()
     assert calls == [(20, 1)]
     assert len(result.boxes) == 40 and result.is_causal
+
+
+def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
+    # next#536: every composition and tensor checked the type of every
+    # spider again, so building a hypergraph step by step was quadratic.
+    from discopy import hypergraph
+    scanned = []
+    assert_isatomic = hypergraph.assert_isatomic
+    monkeypatch.setattr(hypergraph, "assert_isatomic", lambda *args: (
+        scanned.append(args), assert_isatomic(*args))[1])
+    x = Ty('x')
+    f = Box('f', x, x).to_hypergraph()
+    counts = []
+    for n in (8, 64):
+        scanned.clear()
+        H.id(x).then(*n * [f]).tensor(*n * [f])
+        counts.append(len(scanned))
+    assert counts[1] <= 8 * counts[0]
+    with raises(AxiomError):
+        H(x, x, (), ((0, ), (), (0, )), {0: Ty('y')})
