@@ -2148,11 +2148,6 @@ let(e(x2), lambda: h(x1), offset=1)))
         """ Encoding through a map or directly gives the same hypergraph. """
         return cat.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
 
-    hypergraph_composition = hypergraph_composition.weaken(locations=False)
-    hypergraph_tensor = hypergraph_tensor.weaken(locations=False)
-    hypergraph_section = hypergraph_section.weaken(locations=False)
-    map_agreement = map_agreement.weaken(locations=False)
-
     @axiom
     def disjoint_interchange[
             A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
@@ -2290,15 +2285,13 @@ let(e(x2), lambda: h(x1), offset=1)))
         to bottom and merges layers eagerly, which fuses adjacent plumbing,
         see :meth:`Layer.fuse`. A diagram with plumbing, e.g. a
         :class:`~discopy.symmetric.Permutation`, merges its layers alone, as a
-        hypergraph forgets that plumbing is native, and so does one with
-        :attr:`locations`, whose order a hypergraph forgets.
+        hypergraph forgets that plumbing is native.
 
         >>> from discopy.braided import Ty, Braid, Id
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
         if self.is_plumbing or self.plumbing_factory is not None\
-                or self.locations\
                 or not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
         graph = self.to_hypergraph()
@@ -3236,7 +3229,8 @@ class Box(cat.Box, Diagram):
         Generate fresh free boxes, with :attr:`locations` drawn sometimes at
         the planar levels (never from :class:`~discopy.abc.SymmetricCategory`
         up unless asked explicitly), so the property matrix exercises
-        located boxes without breaking the hypergraph laws above them.
+        located boxes without breaking the laws above them that interchange
+        any two boxes, e.g. bifunctoriality.
 
         Example
         -------

@@ -665,8 +665,13 @@ def test_locations():
     assert eval(repr(both), vars(monoidal) | {'monoidal': monoidal}) == both
     assert loads(dumps(diagram)) == diagram
     assert pickle.loads(pickle.dumps(diagram)) == diagram
-    with raises(NotImplementedError):
-        diagram.to_hypergraph()
+    first, then = io @ x >> x @ both, x @ both >> io @ x
+    assert first.to_hypergraph() != then.to_hypergraph()
+    assert first.to_map() != then.to_map()
+    assert (io @ x >> x @ pure).to_hypergraph()\
+        == (x @ pure >> io @ x).to_hypergraph()
+    assert diagram.to_hypergraph().to_diagram().to_hypergraph()\
+        == diagram.to_hypergraph()
     assert Diagram.disjoint_interchange(pure, io)
     assert Diagram.disjoint_interchange(io, mem)
     assert Diagram.disjoint_interchange(io, both)

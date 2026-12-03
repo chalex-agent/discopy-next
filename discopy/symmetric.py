@@ -323,9 +323,8 @@ class Diagram(balanced.Diagram, SymmetricCategory):
         has all the structure of the category.
 
         Parameters are those of :meth:`search`, but ``locations``, which
-        raises :class:`NotImplementedError` when true: a hypergraph, which
-        the sample goes through, does not keep the order of boxes on a
-        location yet.
+        raises :class:`NotImplementedError` when true, see
+        :meth:`~discopy.monoidal.Box.strategy`.
 
         >>> from hypothesis import find
         >>> x = Ty('x')

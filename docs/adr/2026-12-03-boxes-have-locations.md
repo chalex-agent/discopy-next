@@ -31,15 +31,18 @@ location is the runtime wire.
   is central and the diagram is boundary-connected.
 - Equality stays on the nose, and counts the locations. A tree and a `repr` show them only
   when there are some.
-- A hypergraph and a map forget the order of boxes on a location: `from_diagram` raises on a
-  diagram with locations until a runtime wire is threaded through them, and `foliation` merges
-  layers instead.
+- A hypergraph and a map keep their boxes in a list. A map compares that list on the nose, and
+  a hypergraph's graph, which its equality checks up to isomorphism, links each box to the
+  next one with the same location, so the isomorphism keeps their order: the runtime wire,
+  threaded as edges. A hypergraph with locations is compared by isomorphism, not by its
+  boundary-rooted canonical form.
 
 ## Consequences
 
 - Nothing changes for a diagram whose boxes have no locations.
-- From `symmetric` up, a diagram with locations has no `Equation` through its hypergraph, and
-  the property matrix draws no box with locations, until the follow-up.
+- From `symmetric` up, the property matrix draws no box with locations: laws such as
+  bifunctoriality and the naturality of the swap quantify over any two boxes, so they would
+  need weakening first.
 - A functor is not checked to send boxes with disjoint locations to arrows that interchange:
   its codomain says whether they do.
 - A location orders the boxes on it in time, as a runtime does. A location that carries data,
