@@ -448,3 +448,37 @@ def test_environment_binds_numpy_scalar_types():
     environment = type(box).environment()
     assert eval(repr(box), environment) == box
     assert environment['matrix'] is matrix and 'bool' not in environment
+
+
+def test_order_is_total_across_levels():
+    """
+    Of two terms of distinct ``repr``, of any factories, exactly one is less,
+    and less is transitive: on main, ``feedback.cat.Ob('x')`` and its delay,
+    a wire and a colour of one name, or two boxes of one name were
+    incomparable, and a type and a dimension raised.
+    """
+    from itertools import product
+    from discopy import feedback, frobenius, symmetric, tensor
+    from discopy.closed import markov
+    from discopy.feedback import cat as feedback_cat
+    red, x = monoidal.Colour('red'), monoidal.Ty('x')
+    terms = [
+        Ob('x'), Ob('y'), feedback_cat.Ob('x'), feedback_cat.Ob('x', 1),
+        red, monoidal.Colour('x'), monoidal.Wire('x'),
+        monoidal.Wire('x').dagger(), monoidal.Wire('x', red, red),
+        rigid.Wire('x', 2), rigid.Wire('x', 10),
+        feedback.Wire('x', time_step=1),
+        x, monoidal.Ty('y'), x @ x, monoidal.Ty.id(red), rigid.Ty('x').r,
+        tensor.Dim(2), tensor.Dim(2, 3), monoidal.Nat(2),
+        markov.Ty('x') ** markov.Ty('y'), markov.Unitype(),
+        Box('f', Ob('x'), Ob('y')), Box('f', Ob('x'), Ob('x')),
+        Box('f', Ob('x'), Ob('y'), data=[1]),
+        Box('f', Ob('x'), Ob('y')).dagger(), monoidal.Box('f', x, x),
+        symmetric.Swap(symmetric.Ty('x'), symmetric.Ty('y')),
+        frobenius.Spider(2, 1, frobenius.Ty('x'))]
+    for a, b in product(terms, repeat=2):
+        distinct = repr(a) != repr(b) or type(a) is not type(b)
+        assert (a < b) + (b < a) == distinct
+        assert (a <= b, a > b, a >= b) == (not b < a, b < a, not a < b)
+    for a, b, c in product(terms, repeat=3):
+        assert not (a < b < c) or a < c

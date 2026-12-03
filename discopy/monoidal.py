@@ -224,6 +224,7 @@ class Colour(cat.Ob):
 
     name: str
     label: "str | None" = field(default=None, compare=False)
+    serialised_attrs = ("name", "label")
 
     @classmethod
     def strategy(cls):
@@ -285,6 +286,7 @@ class Wire(cat.Ob):
     >>> assert x.dagger() != Wire('x', green, red) and x.dagger().dagger() == x
     >>> assert str(x.dagger()) == "x[::-1]" and str(x) == "x"
     """
+    serialised_attrs = ("name", "dom", "cod", "is_dagger")
 
     def __init__(self, name: str, dom: Colour | None = None,
                  cod: Colour | None = None, is_dagger: bool = False):
@@ -325,19 +327,6 @@ class Wire(cat.Ob):
         return hash(
             (factory_key(type(self)),
              self.name, self.dom, self.cod, self.is_dagger))
-
-    def __lt__(self, other):
-        """
-        Wires are ordered by name, then by ``repr``, which tells apart two
-        unequal wires of one name, e.g. a wire and its dagger: of two unequal
-        wires, exactly one is less than the other.
-
-        >>> x = Wire('x')
-        >>> assert Wire('w') < x < x.dagger() and not x.dagger() < x
-        >>> assert x.dagger() > x and not x > x.dagger() and not x < x
-        """
-        return self != other\
-            and (self.name, repr(self)) < (other.name, repr(other))
 
     def __repr__(self):
         colours = "" if self.dom is None and self.cod is None\
@@ -571,6 +560,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
 
     >>> assert t.name == "Ty" and str(t) == "x @ y @ z"
     """
+    serialised_attrs = ("*inside", "dom", "cod")
     ob = Colour
     generator_factory = Wire
     box_factory = classproperty(lambda cls: cls.generator_factory)
@@ -807,25 +797,6 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             for ob in self.inside if isinstance(ob, cat.Ob)
             for atom in ob.atoms()]
 
-    def __lt__(self, other):
-        """
-        Types are ordered by length first, then lexicographically on the
-        objects inside, e.g. ``Ty('a') < Ty('b') < Ty('a', 'b')``, then by
-        ``repr``, which tells apart the empty types of two colours: of two
-        unequal types, exactly one is less than the other. The remaining
-        comparisons are filled in by :func:`functools.total_ordering` on the
-        :class:`cat.Ob` base class.
-
-        >>> x, y, z = map(Ty, "xyz")
-        >>> assert sorted([z, x @ y, x, y]) == [x, y, z, x @ y]
-        >>> assert x < x[::-1] and x[::-1] > x and not x > x[::-1]
-        >>> assert Ty.id(Colour('green')) < Ty.id(Colour('red'))
-        """
-        assert_isinstance(other, Ty)
-        return self != other\
-            and (len(self.inside), self.inside, repr(self))\
-            < (len(other.inside), other.inside, repr(other))
-
     def __setstate__(self, state):
         if 'inside' not in state and "_objects" in state:
             state["inside"] = state['_objects']
@@ -937,6 +908,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     >>> assert CX @ 2 >> 2 @ CX == CX @ CX
     """
+    serialised_attrs = ("inside", "dom", "cod")
     ob = Colour
     generator_factory = int
     box_factory = None

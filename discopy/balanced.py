@@ -90,6 +90,7 @@ class Ribbon(Colour):
     -------
     >>> assert Ribbon() == Ribbon("gray", width=0.25)
     """
+    serialised_attrs = ("name", "label", "width")
     name: str = "gray"
     width: float | None = None
 

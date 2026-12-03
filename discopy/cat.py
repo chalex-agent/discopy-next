@@ -124,7 +124,7 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
-from functools import cached_property, total_ordering, reduce
+from functools import cached_property, reduce
 from inspect import signature
 from itertools import count
 from typing import (
@@ -163,7 +163,6 @@ if TYPE_CHECKING:
 dumps, loads = utils.dumps, utils.loads
 
 
-@total_ordering
 class Ob(Serialisable["Ob"]):
     """
     An object with a string as :code:`name`.
@@ -177,6 +176,7 @@ class Ob(Serialisable["Ob"]):
     >>> assert X == X_ and X != Y
     """
     equation_factory: ClassVar[type["Equation"]]
+    serialised_attrs = ("name", )
 
     def __setstate__(self, state):
         if "name" not in state and "_name" in state:
@@ -226,9 +226,6 @@ class Ob(Serialisable["Ob"]):
 
     def __hash__(self):
         return hash(repr(self))
-
-    def __lt__(self, other):
-        return self.name < other.name
 
     @classmethod
     def strategy(cls):
@@ -779,7 +776,6 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls(inside, dom, cod, _scan=False)
 
 
-@total_ordering
 class Box(Arrow):
     """
     A box is an arrow with a :code:`name` and the tuple of just itself inside.
@@ -1082,9 +1078,6 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         args = tuple(f.setoid() for f in self.args)
         return (factory_key(type(self)), self.name, self.dom, self.cod,
                 self.is_dagger, self.method, args, self.data)
-
-    def __lt__(self, other):
-        return self.name < other.name
 
     def to_tree(self) -> dict:
         tree = {

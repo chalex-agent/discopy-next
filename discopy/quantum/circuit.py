@@ -101,6 +101,7 @@ class Wire(frobenius.Wire):
     :class:`Qudit`, but feel free to open a pull-request if you discover a
     third kind of information unit.
     """
+    serialised_attrs = ("name", "dim", "z", "*", "time_step")
     is_quantum: ClassVar[bool]
 
     def __init__(self, name: str, dim=2, z=0, **params):
@@ -139,6 +140,8 @@ class Digit(Wire):
     --------
     >>> assert bit.inside == (Digit(2),)
     """
+    serialised_attrs = ("dim", "z", "*", "time_step")
+
     def __init__(self, dim: int, z=0, **params):
         name = "bit" if dim == 2 else f"Digit({dim})"
         super().__init__(name, dim, **params)
@@ -163,6 +166,8 @@ class Qudit(Wire):
     --------
     >>> assert qubit.inside == (Qudit(2),)
     """
+    serialised_attrs = ("dim", "z", "*", "time_step")
+
     def __init__(self, dim, z=0, **params):
         name = "qubit" if dim == 2 else f"Qudit({dim})"
         super().__init__(name, dim, **params)
