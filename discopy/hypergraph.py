@@ -1372,6 +1372,10 @@ class Hypergraph[category](
         sound for them but not complete, it misses the rewrites that need a
         trace, e.g. :cite:t:`BonchiEtAl22b`, Example 4.2.
 
+        A compact category rewrites any bijective hypergraph, with matches
+        that need not be convex: a subgraph bends into a subdiagram with cups
+        and caps, as the interaction nets of :mod:`~discopy.interaction` do.
+
         Example
         -------
         >>> from discopy.markov import Ty, Hypergraph as H
@@ -1379,8 +1383,11 @@ class Hypergraph[category](
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: ... is not rewritable: ...
+        >>> from discopy.compact import Ty, Hypergraph as H
+        >>> H.caps(Ty('x'), Ty('x').r).assert_isrewritable()
         """
-        if issubclass(self.category, HypergraphCategory):
+        if issubclass(self.category, HypergraphCategory) or issubclass(
+                self.category, CompactCategory) and self.is_bijective:
             return
         if not issubclass(self.category, SymmetricCategory)\
                 or not self.is_monogamous or not self.is_acyclic:
@@ -1390,8 +1397,8 @@ class Hypergraph[category](
         """
         The matches of a pattern, i.e. the :meth:`homomorphisms` that have a
         pushout complement, see :meth:`glues`, and that are convex over a
-        symmetric category that is not a hypergraph category, see
-        :meth:`is_convex`.
+        symmetric category that is neither a hypergraph category nor a
+        compact one, see :meth:`is_convex`.
 
         Parameters:
             pattern : The hypergraph to match, e.g. the left of a rule.
@@ -1412,8 +1419,9 @@ class Hypergraph[category](
         """
         self.assert_isrewritable()
         pattern.assert_isrewritable()
-        convex = not issubclass(self.category, HypergraphCategory)
-        for match in self.homomorphisms(pattern, injective=convex):
+        injective = not issubclass(self.category, HypergraphCategory)
+        convex = injective and not issubclass(self.category, CompactCategory)
+        for match in self.homomorphisms(pattern, injective=injective):
             if self.glues(pattern, match) and (
                     not convex or self.is_convex(match)):
                 yield match
@@ -3918,8 +3926,10 @@ class Rewriter:
         for spider in self.dom_wires + self.cod_wires:
             self.ports[spider] += 1
         self.parent = list(range(graph.n_spiders))
-        self.convex = not issubclass(graph.category, HypergraphCategory)
-        if self.convex:
+        self.injective = not issubclass(graph.category, HypergraphCategory)
+        self.convex = self.injective and not issubclass(
+            graph.category, CompactCategory)
+        if self.injective:
             graph.assert_isrewritable()
 
     def find(self, spider: int) -> int:
@@ -4072,13 +4082,13 @@ class Rewriter:
     def matches(self, left: Hypergraph, j: int) -> Iterator[Match]:
         """
         The matches of a pattern with one of its boxes sent to the box ``j``,
-        convex and injective over a symmetric category.
+        injective over a symmetric category, and convex unless it is compact.
         """
         for i, box in enumerate(left.boxes):
             if box != self.boxes[j]:
                 continue
             for match in self.homomorphisms(
-                    left, boxes={i: j}, injective=self.convex):
+                    left, boxes={i: j}, injective=self.injective):
                 if self.glues(left, match) and (
                         not self.convex or self.is_convex(match)):
                     yield match
