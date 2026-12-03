@@ -22,14 +22,18 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The whole matrix on main runs for about half an hour on 4 vCPUs.
+    timeout-minutes: 45
     env:
-      # Every run replays what the database remembers and generates the few
-      # examples of a pull request on top, from a fixed seed so that a run
-      # draws the same examples every time. `explore`'s thousand examples on
-      # every cell of the matrix is some 33 hours, so no run searches deeper
-      # until the strategies draw better terms for less.
-      HYPOTHESIS_PROFILE: pr
+      # A pull request runs `fast`: one cell per declaration of a law, at the
+      # enrolled category nearest the class declaring it, derandomized. Every
+      # other run checks the whole matrix under `pr`: it replays what the
+      # database remembers and generates the few examples of a pull request
+      # on top, from a fixed seed so that a run draws the same examples every
+      # time. `explore`'s thousand examples on every cell of the matrix is
+      # some 33 hours, so no run searches deeper until the strategies draw
+      # better terms for less.
+      HYPOTHESIS_PROFILE: ${{ github.event_name == 'pull_request' && 'fast' || 'pr' }}
       PYTEST_ADDOPTS: --hypothesis-seed=0
       # The repository whose example database the `shared` profile replays:
       # this one, which uploads it below, rather than the default upstream.
@@ -53,6 +57,9 @@ jobs:
         workflow_conclusion: completed
         if_no_artifact_found: warn
     - name: Download the previous report
+      # Not on a pull request, whose `fast` run checks a sample of the cells
+      # of main's report and would name all the others as no longer checked.
+      if: github.event_name != 'pull_request'
       # The cells the previous run checked, so that this one can name the
       # ones it no longer checks. Missing on the first run and on a branch
       # whose only ancestor runs predate this artifact, which the comparison
