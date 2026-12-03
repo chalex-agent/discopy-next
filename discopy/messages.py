@@ -61,6 +61,8 @@ MATRIX_ORDER_ERROR = "Matrices over {} have no pointwise order."
 BOX_IS_MIXED = "Pure boxes can have only digits or only qudits as dom and cod."
 LAYERS_MUST_HAVE_A_BOX = "Layers must have at least one box."
 NOT_MERGEABLE = "Layers {} and {} cannot be merged."
+LAYERS_DO_NOT_MONOID = (
+    "A layer tensors as a monoid but does not compose: compose diagrams.")
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."

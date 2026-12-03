@@ -1111,6 +1111,8 @@ class Layer(cat.Box, ColouredMonoid):
             tensoring ``n`` layers takes linear rather than quadratic time.
     """
     ob = Ty
+    then_is_tensor = ColouredMonoid.then_is_tensor.inapplicable(
+        messages.LAYERS_DO_NOT_MONOID)
 
     def __setstate__(self, state):
         if 'boxes_or_types' not in state:
