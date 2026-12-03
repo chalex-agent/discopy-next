@@ -70,12 +70,14 @@ from __future__ import annotations
 from typing import Callable, Self, Sequence, cast
 from dataclasses import dataclass
 from functools import wraps
+from itertools import combinations
 from operator import index
 
 from discopy import (
     balanced,
     cat,
     compact,
+    frobenius,
     hypergraph,
     pivotal,
     ribbon,
@@ -85,10 +87,9 @@ from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.feedback import symmetric as feedback_symmetric
-from discopy.testable import Equation, TestableGeneric, quotient
+from discopy.testable import Equation, TestableGeneric, axiom, quotient
 from discopy.cat import assert_iscomposable
 from discopy.python import finset
-from discopy.testable import no_strategy
 from discopy.utils import (
     AxiomError, BinaryBoxConstructor, factory, classproperty, unbiased,
     assert_isinstance,
@@ -1030,7 +1031,140 @@ class Net(compact.Diagram):
     >>> assert pair.to_hypergraph().to_diagram().boxes[:2] == [
     ...     gamma, gamma_r]
     """
-    strategy = no_strategy
+    trace_factory = classmethod(compact.Diagram.dual_trace.__func__)
+
+    joining = compact.Diagram.joining.inapplicable(
+        "A net has no delay: its feedback is its trace, a cap and a cup.")
+    str_transparency = compact.Diagram.str_transparency.failing(
+        "The string of a self-dual wire reads back as a typed one, see "
+        "https://github.com/rel-int/discopy-next/issues/901.")
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace of a compact diagram, with ``Id`` and ``Ty`` those of a
+        net rather than those of :class:`Diagram`, which this module binds.
+
+        >>> x = compact.Ty('x')
+        >>> assert eval(str(Net.id(x)), Net.str_environment(Net.id(x)))\\
+        ...     == Net.id(x)
+        """
+        return {**super().environment(), "Id": cls.id, "Ty": compact.Ty}
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, **params):
+        """
+        Generate nets of the :func:`combinators` on one wire, typed or
+        self-dual, each agent upright or upside down and each duplicator
+        labelled or not, their ports wired at random: any two on a self-dual
+        wire, an output to an input otherwise, with free ports to even them
+        out, and one box on each layer. Given a ``dom`` or a ``cod``, the
+        free ports end on erasers and each wire of the boundary on one of
+        its own.
+
+        Parameters:
+            dom : The domain of the net, drawn if None.
+            cod : The codomain of the net, drawn if None.
+            params : Ignored, the matrix passes those of a diagram.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> net = find(Net.strategy(), lambda net: len(net.boxes) > 2)
+        >>> assert isinstance(net, Net)
+        >>> x, y = compact.Ty('x'), compact.Ty('y')
+        >>> net = find(Net.strategy(dom=x, cod=y.r), lambda net: True)
+        >>> assert (net.dom, net.cod) == (x, y.r)
+        """
+        # pylint: disable=unused-argument  # a net is drawn the same way
+        from hypothesis import strategies as st
+
+        def erasers(typ: compact.Ty, upside_down: bool) -> Net:
+            return cls.id().tensor(*(
+                Agent("ε", compact.Ty(), x)[::-1 if upside_down else 1]
+                for x in typ))
+
+        @st.composite
+        def graphs(draw) -> hypergraph.Hypergraph:
+            typ = draw(st.sampled_from(
+                [compact.Ty('x'), compact.Ty(frobenius.Wire('x'))]))
+            self_dual = typ.r == typ
+            cells = draw(st.lists(st.tuples(
+                st.sampled_from("γδε"), st.sampled_from([None, 0, 1]),
+                st.booleans()), max_size=10))
+            boxes, ends = [], []
+            for j, (name, label, dagger) in enumerate(cells):
+                agent = Agent(name, typ ** (0 if name == "ε" else 2), typ,
+                              data=label if name == "δ" else None)
+                boxes.append(agent[::-1] if dagger else agent)
+                ends.append(((j, int(not dagger), 0), not dagger))
+                ends += [((j, int(dagger), i), dagger)
+                         for i in range(len(agent.dom))]
+            extra = draw(st.integers(0, 2))
+            outputs = [end for end, out in ends if out or self_dual]
+            inputs = [end for end, out in ends if not out and not self_dual]
+            n_dom = 0 if self_dual\
+                else extra + max(0, len(inputs) - len(outputs))
+            n_cod = 2 * extra + len(outputs) % 2 if self_dual\
+                else extra + max(0, len(outputs) - len(inputs))
+            outputs += [("dom", i) for i in range(n_dom)]
+            inputs += [("cod", i) for i in range(n_cod)]
+            if self_dual:
+                ends = draw(st.permutations(outputs + inputs))
+                wires = list(zip(ends[::2], ends[1::2]))
+            else:
+                wires = list(zip(outputs, draw(st.permutations(inputs))))
+            boundary = {"dom": [0] * n_dom, "cod": [0] * n_cod}
+            box_wires = [[[0] * len(b.dom), [0] * len(b.cod)] for b in boxes]
+            for spider, wire in enumerate(wires):
+                for end in wire:
+                    if end[0] in boundary:
+                        boundary[end[0]][end[1]] = spider
+                    else:
+                        box_wires[end[0]][end[1]][end[2]] = spider
+            return hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+                typ ** n_dom, typ ** n_cod, tuple(boxes), (
+                    tuple(boundary["dom"]), tuple(
+                        (tuple(d), tuple(c)) for d, c in box_wires),
+                    tuple(boundary["cod"])),
+                (typ, ) * (len(wires) + draw(st.integers(0, 1))))
+
+        nets = graphs().map(
+            lambda graph: cast(Net, graph.to_diagram().to_staircases()))
+        if dom is None and cod is None:
+            return nets
+        dom, cod = (compact.Ty() if x is None else x for x in (dom, cod))
+        return nets.map(lambda net: erasers(dom, True) @ (
+            erasers(net.dom, False) >> net >> erasers(net.cod, True))
+            @ erasers(cod, False))
+
+    @axiom
+    def strong_confluence(cls, net: Self) -> Equation:
+        """
+        Lafont's strong confluence :cite:p:`Lafont97`: any two active pairs
+        of a net, rewritten one after the other, give the same net in either
+        order, up to its :meth:`to_hypergraph`, so that every reduction to a
+        normal form takes the same number of steps.
+
+        It is checked for the :func:`combinators`, and Lafont's proof holds
+        for any :data:`System` that rewrites ``α >> β.dagger()`` and
+        ``β >> α.dagger()`` alike: two active pairs share no agent, and the
+        rule of each is the same whichever goes first.
+        """
+        graph = net.to_hypergraph()
+        probe = Rewriter(graph)
+        spiders = [spider for spider in range(graph.n_spiders)
+                   if probe.redex(combinators, spider) is not None]
+
+        def rewrite(*spiders: int) -> hypergraph.Hypergraph:
+            rewriter = Rewriter(graph)
+            for spider in map(rewriter.find, spiders):
+                pair, rule = cast(tuple, rewriter.redex(combinators, spider))
+                rewriter.step(spider, pair, rule)
+            return rewriter.to_hypergraph()
+        pairs = list(combinations(spiders, 2))
+        return Equation(tuple(rewrite(s, t) for s, t in pairs),
+                        tuple(rewrite(t, s) for s, t in pairs))
 
     def reduce(self, system: System, max_steps: int | None = None) -> Net:
         """
@@ -1295,6 +1429,49 @@ class Rewriter(hypergraph.Rewriter):
             return None
         return (alpha >> beta[::-1]).to_hypergraph(), right.to_hypergraph()
 
+    def redex(self, system: System, spider: int
+              ) -> tuple[tuple[int, int], hypergraph.Rule] | None:
+        """
+        The active pair on ``spider`` and its rule, or None if there is
+        none or its agents do not interact.
+        """
+        if self.spider_types[spider] is None\
+                or (pair := self.active(spider)) is None\
+                or (rule := self.rule(system, *pair)) is None:
+            return None
+        return pair, rule
+
+    def step(self, spider: int, pair: tuple[int, int],
+             rule: hypergraph.Rule) -> list[int]:
+        """
+        Rewrite the active ``pair`` on ``spider`` with its ``rule``, see
+        :meth:`redex`, returning the spiders where it may have made a new
+        active pair: those of its auxiliary ports and the principal ports
+        of its new agents.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+        >>> rewriter = Rewriter((gamma >> delta[::-1]).to_hypergraph())
+        >>> spider = rewriter.principal(0)
+        >>> _ = rewriter.step(spider, *rewriter.redex(combinators, spider))
+        >>> assert rewriter.redex(combinators, spider) is None
+        >>> assert rewriter.to_hypergraph()\\
+        ...     == combinators(gamma, delta).to_hypergraph()
+        """
+        left, right = rule
+        spiders = [0] * left.n_spiders
+        spiders[left.box_wires[0][1][0]] = spider
+        for i, j in enumerate(pair):
+            for pattern, image in zip(
+                    self.auxiliary(left.boxes[i], left.box_wires[i]),
+                    self.auxiliary(self.boxes[j], self.box_wires[j])):
+                spiders[pattern] = image
+        new = self.substitute(left, right, (tuple(spiders), pair))
+        return [self.find(image) for image in spiders] + [
+            spider for j in new if (spider := self.principal(j)) is not None]
+
     def interact(self, system: System, max_steps: int | None = None) -> int:
         """
         Rewrite the active pairs with a :data:`System` until none is left,
@@ -1310,23 +1487,10 @@ class Rewriter(hypergraph.Rewriter):
         todo, steps = list(range(len(self.spider_types))), 0
         while todo:
             spider = self.find(todo.pop())
-            if self.spider_types[spider] is None\
-                    or (pair := self.active(spider)) is None\
-                    or (rule := self.rule(system, *pair)) is None:
+            if (redex := self.redex(system, spider)) is None:
                 continue
             if steps == max_steps:
                 raise RuntimeError(f"Exceeded {max_steps} reduction steps.")
-            left, right = rule
-            spiders = [0] * left.n_spiders
-            spiders[left.box_wires[0][1][0]] = spider
-            for i, j in enumerate(pair):
-                for pattern, image in zip(
-                        self.auxiliary(left.boxes[i], left.box_wires[i]),
-                        self.auxiliary(self.boxes[j], self.box_wires[j])):
-                    spiders[pattern] = image
-            new = self.substitute(left, right, (tuple(spiders), pair))
-            todo += [self.find(image) for image in spiders] + [
-                spider for j in new
-                if (spider := self.principal(j)) is not None]
+            todo += self.step(spider, *redex)
             steps += 1
         return steps
