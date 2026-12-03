@@ -1679,7 +1679,8 @@ class Rewriter(hypergraph.Rewriter):
     upright, the upright one first if there is one: two upright or two upside
     down meet on a cup or a cap, i.e. on a self-dual wire, and the rules of
     a system are assumed symmetric, as Lafont's are, so that either comes
-    first.
+    first. Two upright agents of dual types, e.g. ``A`` and ``A.r``, are
+    the second one rotated, ``alpha >> beta.r``.
 
     Parameters:
         graph : The hypergraph of a net, see :meth:`Net.to_hypergraph`.
@@ -1728,6 +1729,8 @@ class Rewriter(hypergraph.Rewriter):
         alpha, beta = (
             cast(Agent, box[::-1] if box.is_dagger else box)
             for box in (self.boxes[j], self.boxes[k]))
+        if beta.cod != alpha.cod:
+            beta = cast(Agent, beta.r[::-1])
         right = system(alpha, beta)
         if right is None:
             return None

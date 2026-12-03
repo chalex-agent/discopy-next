@@ -605,3 +605,22 @@ def test_Interaction_at_needs_an_active_pair():
     foliated = (epsilon @ epsilon >> gamma >> delta[::-1]).foliation()
     with raises(AxiomError):  # a layer of two boxes, not a normal form
         foliated.reduction(combinators)
+
+
+def test_reduce_an_active_pair_of_dual_types():
+    """
+    An agent on ``A`` and a rotated one on ``A.r`` make an active pair, which
+    the hypergraph keeps as two upright agents on a cup.
+    """
+    A = compact.Ty('A')
+    gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    gamma_r, delta_r = (Agent(a.name, A.r @ A.r, A.r) for a in (gamma, delta))
+    agents = gamma, delta, gamma_r, delta_r
+    rules = [(to_frobenius((a >> b.r[::-1].dagger()).to_hypergraph()),
+              to_frobenius(combinators(a, b.r[::-1]).to_hypergraph()))
+             for a in agents for b in agents if a.cod == b.cod.r]
+    for net in (gamma_r >> delta.r, gamma >> delta_r.r,
+                gamma_r >> gamma.r):
+        expected = to_frobenius(net.to_hypergraph()).normal_form(*rules)
+        assert to_frobenius(net.reduce(combinators).to_hypergraph())\
+            == expected != to_frobenius(net.to_hypergraph())
