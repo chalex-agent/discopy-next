@@ -46,6 +46,9 @@ Summary
     Declaration
     Axiom
     Rule
+    Factory
+    Generator
+    Deprecated
     AxiomFailure
     Constructor
     Tensor
@@ -64,6 +67,7 @@ Summary
     Serialisable
     Equivalence
     Related
+    Generated
 
 .. admonition:: Functions
 
@@ -74,8 +78,7 @@ Summary
 
         axiom
         rule
-        assert_structural_boxes
-        assert_laws
+        factories
         inhabits
         substitute
         is_open
@@ -84,22 +87,25 @@ Summary
 
 from __future__ import annotations
 
+import ast
 import builtins
 import inspect
+import textwrap
 import pickle
 import sys
-from abc import ABC, abstractmethod
-from collections.abc import Callable
+import types
+from abc import ABC, ABCMeta, abstractmethod
+from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
-from dataclasses import KW_ONLY, dataclass, replace
-from functools import cached_property, reduce, wraps
-from operator import index, matmul
+from dataclasses import KW_ONLY, dataclass, field, replace
+from functools import cached_property, partialmethod, reduce, wraps
+from operator import ge, gt, index, le, lt, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
     TypeVar,
     TypeVarTuple,
-    get_args, get_origin)
+    get_args, get_origin, overload)
 
 from discopy import messages
 from discopy.utils import (
@@ -111,6 +117,7 @@ from discopy.utils import (
     factory_key,
     factory_name,
     from_tree,
+    is_level,
     loads,
 )
 
@@ -305,7 +312,7 @@ class Inequation[T](Equation[T]):
 def quotient(category, term):
     """
     A term up to the equation of its category, i.e. its image under the
-    ``up_to`` of :meth:`~discopy.abc.Category.equation_factory`, the term
+    ``up_to`` of :meth:`~discopy.abc.Category.Equation`, the term
     itself when the category compares on the nose, so that a construction
     over any category, e.g. a parametric map or a lens, compares its parts
     as that category does.
@@ -318,7 +325,7 @@ def quotient(category, term):
     >>> m = Matrix[int].id(2)
     >>> assert quotient(Matrix[int], m) is m
     """
-    up_to = category.equation_factory(term).up_to
+    up_to = category.Equation(term).up_to
     return term if up_to is None else up_to(term)
 
 
@@ -699,11 +706,11 @@ def inhabits(value, kind) -> bool:
 
 
 @dataclass
-class Declaration[**P, T](classmethod):
+class Declaration[**P, T]:
     """
     A declaration of a category, stated once on an abstract base class and
-    inherited by every category below it: an :class:`Axiom` or a
-    :class:`Rule`.
+    inherited by every category below it: an :class:`Axiom`, a :class:`Rule`
+    or a :class:`Factory`.
 
     The category is the class the declaration is bound to, e.g.
     :class:`~discopy.cat.Arrow` for those of :class:`~discopy.abc.Category`.
@@ -749,7 +756,8 @@ class Declaration[**P, T](classmethod):
     applicable: bool = True
 
     def __post_init__(self):
-        classmethod.__init__(self, self.function)
+        if isinstance(self, classmethod):
+            classmethod.__init__(self, self.function)
         self.name = self.name or self.function.__name__
         self.params = dict(self.params or {})
         self.__doc__ = self.function.__doc__
@@ -940,7 +948,7 @@ class Declaration[**P, T](classmethod):
                     strategy = self.category.strategy(
                         dom=dom, cod=cod, **params)
                 elif isinstance(kind, type) and issubclass(kind, Testable)\
-                        and getattr(kind, "factory", None) is Self:
+                        and getattr(kind, "category", None) is Self:
                     strategy = kind.__origin__[self.category].strategy(
                         **params)
                 else:
@@ -966,7 +974,7 @@ class Declaration[**P, T](classmethod):
 
 
 @dataclass(repr=False)
-class Axiom[**P, T](Declaration[P, T]):
+class Axiom[**P, T](Declaration[P, T], classmethod):
     """
     An axiom of a category: a :class:`Declaration` whose function states a
     law, from the category and its arguments to an :class:`Equation`, or to
@@ -1021,7 +1029,7 @@ class Axiom[**P, T](Declaration[P, T]):
     def canonical(self) -> Equation:
         """
         The law as a schema: its equation with an object named after each
-        type parameter, a ``box_factory`` named after each morphism, cast
+        type parameter, a ``Box`` named after each morphism, cast
         into the category when it is a generator rather than a term, e.g.
         the wire of a type, and two for each number, the equation a law
         declared broken raises included, and ``NotImplemented`` for a law
@@ -1052,7 +1060,7 @@ class Axiom[**P, T](Declaration[P, T]):
                              for i in range(get_args(kind)[1]))
             dom, cod = get_args(kind)[1:] if get_origin(kind) is Hom\
                 else (self.category.ob(name), ) * 2
-            box = self.category.box_factory(name, dom=dom, cod=cod)
+            box = self.category.Box(name, dom=dom, cod=cod)
             return box if isinstance(box, self.category)\
                 else self.category.cast(box)
 
@@ -1123,7 +1131,7 @@ class Axiom[**P, T](Declaration[P, T]):
 
 
 @dataclass(repr=False)
-class Rule[**P, T](Declaration[P, T]):
+class Rule[**P, T](Declaration[P, T], classmethod):
     """
     An inference rule of a category: a :class:`Declaration` whose function
     concludes a morphism from its premises, the objects and morphisms it
@@ -1160,6 +1168,44 @@ class Rule[**P, T](Declaration[P, T]):
         return tuple(
             side.__name__ if side in function.__type_params__ else None
             for side in sides)
+
+    @cached_property
+    def level(self) -> type:
+        """
+        The abstract base class declaring the rule, which a category must
+        subclass for a functor to send a generator to the rule in it, e.g.
+        :class:`~discopy.abc.BraidedCategory` for the braiding.
+
+        >>> from discopy.braided import Diagram
+        >>> from discopy.abc import BraidedCategory
+        >>> assert Diagram.braiding.level is BraidedCategory
+        """
+        return next(klass for klass in reversed(self.category.__mro__)
+                    if isinstance(vars(klass).get(self.name), Rule))
+
+    @cached_property
+    def operation(self) -> str | None:
+        """
+        The method of the category the rule calls first, which a codomain
+        needs for a functor to send a generator to the rule there, see
+        :class:`Generator`, or :obj:`None` when the rule calls none.
+
+        >>> from discopy.abc import BraidedCategory, RigidCategory
+        >>> BraidedCategory.braiding.operation
+        'braid'
+        >>> RigidCategory.counit.operation
+        'cups'
+        """
+        function = inspect.unwrap(self.function)
+        tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
+        first = next(iter(tree.body[0].args.args), None)
+        calls = sorted((
+            node for node in ast.walk(tree) if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and first is not None and node.func.value.id == first.arg),
+            key=lambda node: (node.lineno, node.col_offset))
+        return calls[0].func.attr if calls else None
 
     @cached_property
     def is_recursive(self) -> bool:
@@ -1203,6 +1249,351 @@ class Rule[**P, T](Declaration[P, T]):
         return self.arguments(self.given(dom, cod), **params)
 
 
+def legacy_name(name: str) -> str:
+    """
+    The ``*_factory`` attribute that the :class:`Factory` named ``name``
+    replaces, read and written by code written before it.
+
+    >>> assert legacy_name("Swap") == "swap_factory"
+    >>> assert legacy_name("DualRail") == "dual_rail_factory"
+    """
+    return "".join(
+        f"_{c.lower()}" if c.isupper() and i else c.lower()
+        for i, c in enumerate(name)) + "_factory"
+
+
+def modern_name(legacy: str) -> str | None:
+    """
+    The name that replaced a ``*_factory`` attribute, the inverse of
+    :func:`legacy_name`, or :obj:`None` for any other name.
+
+    >>> assert modern_name("dual_rail_factory") == "DualRail"
+    >>> assert modern_name("swap") is None
+    """
+    if not legacy.endswith("_factory") or legacy.startswith("_"):
+        return None
+    return "".join(map(str.capitalize, legacy.split("_")[:-1]))
+
+
+class Deprecated(ABCMeta):
+    """
+    The metaclass of :class:`Testable`, which reads a ``*_factory`` attribute
+    as the name that replaced it, see :func:`modern_name`, and assigns it in
+    or after the body of a class, with a :class:`DeprecationWarning`. One
+    assigned in the body of a class is read by its :class:`Factory`, see
+    :meth:`Factory.resolve`; one assigned after it, e.g. ``box_factory`` or
+    ``equation_factory``, assigns the name that replaced it.
+
+    Example
+    -------
+    >>> import warnings
+    >>> from discopy import monoidal, symmetric
+    >>> with warnings.catch_warnings(record=True) as caught:
+    ...     warnings.simplefilter("always")
+    ...     assert symmetric.Diagram.swap_factory is symmetric.Swap
+    ...     equation = monoidal.Diagram.equation_factory
+    >>> assert equation == monoidal.Diagram.Equation
+    >>> assert {w.category for w in caught} == {DeprecationWarning}
+    """
+    def __getattr__(cls, name: str):
+        modern = modern_name(name)
+        if modern is None or not hasattr(cls, modern):
+            raise AttributeError(
+                f"type object {cls.__name__!r} has no attribute {name!r}")
+        cls.deprecate(name)
+        return getattr(cls, modern)
+
+    def __setattr__(cls, name: str, value):
+        modern = modern_name(name)
+        if modern is not None and hasattr(cls, modern):
+            cls.deprecate(name)
+            name = modern
+        super().__setattr__(name, value)
+
+    def deprecate(cls, name: str):
+        """ Warn that the ``*_factory`` attribute ``name`` is deprecated. """
+        import warnings
+        warnings.warn(
+            f"{factory_name(cls)}.{name} is deprecated, "
+            f"use {factory_name(cls)}.{modern_name(name)} instead.",
+            DeprecationWarning, stacklevel=3)
+
+
+@dataclass(repr=False)
+class Factory[**P, T](Declaration[P, T]):
+    """
+    The class of a generator, declared once by the category introducing it
+    and built on first access by every level below, i.e. every subclass of
+    the category decorated with :func:`~discopy.utils.factory`, see
+    :meth:`Testable.factory`.
+
+    Its function is the class it builds the others from, its root, e.g.
+    :class:`~discopy.symmetric.Swap` for ``symmetric.Diagram.Swap``. At a
+    level below, the factory is the subclass of the factory of each base of the
+    level, of the factories of the level that the root subclasses, and of the
+    level itself when the root subclasses its category, so that
+    ``closed.markov.Swap`` subclasses ``markov.Swap``,
+    ``closed.symmetric.Swap``, ``closed.markov.Permutation``,
+    ``closed.markov.Box`` and ``closed.markov.Diagram``. A class
+    attribute assigned by hand wins, :meth:`Testable.extend` adds a class
+    of its own to the bases of a level and a subscript of a generic level, e.g.
+    ``tensor.Diagram[complex]``, subscripts the factory of its origin.
+
+    Code written before factories read and assigned their ``*_factory``, see
+    :class:`Deprecated`: reading one is deprecated, and a level assigning
+    one gets it as its factory, with a :class:`DeprecationWarning`.
+
+    Example
+    -------
+    >>> from discopy import symmetric, markov, closed
+    >>> assert symmetric.Diagram.Swap is symmetric.Swap
+    >>> from discopy.utils import BinaryBoxConstructor
+    >>> assert closed.markov.Swap.__bases__ == (
+    ...     markov.Swap, closed.symmetric.Swap, closed.markov.Permutation,
+    ...     BinaryBoxConstructor, closed.markov.Box, closed.markov.Diagram)
+    """
+    cache: dict = field(default_factory=dict, init=False, compare=False)
+
+    __hash__ = Declaration.__hash__
+
+    def __set_name__(self, owner: type, name: str):
+        self.category, self.name = owner, name
+
+    def bind(self, category: type) -> Self:
+        return self
+
+    def __get__(self, instance, owner: type) -> type[T]:
+        level = owner if owner in self.cache else getattr(owner, "ar", owner)
+        if level not in self.cache:
+            self.cache[level] = self.resolve(level)
+        return self.cache[level]
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> T:
+        return self.function(*args, **kwargs)
+
+    def resolve(self, level: type) -> type[T]:
+        """
+        The factory at a ``level``, built unless it is the category declaring
+        it, the subscript of a generic level, a level assigning its
+        ``*_factory`` by hand or one that is an instance of the factory, e.g.
+        the natural numbers of a level, which are their own.
+
+        >>> from discopy import braided
+        >>> assert braided.Ty.Nat.Nat is braided.Ty.Nat
+        """
+        if level is self.category:
+            return self.function
+        if issubclass(level, self.function):
+            return level
+        legacy = legacy_name(self.name)
+        for klass in level.__mro__:
+            if legacy in vars(klass):
+                import warnings
+                warnings.warn(
+                    f"{factory_name(klass)}.{legacy} is deprecated, "
+                    f"assign {factory_name(klass)}.{self.name} instead.",
+                    DeprecationWarning, stacklevel=4)
+                return vars(klass)[legacy]
+            if klass is self.category:
+                break
+        if vars(level).get("__is_named_generic__"):
+            origin = getattr(level.__origin__, self.name)
+            try:
+                return origin[level.__values__]
+            except TypeError:
+                return origin
+        return self.build(level)
+
+    @cached_property
+    def parents(self) -> tuple[str, ...]:
+        """
+        The names of the factories of the category that the root subclasses
+        directly or through bases that are not factories, e.g. the box of
+        :class:`~discopy.linear.cat.Structural`, or the ``Atom`` of a type,
+        e.g. the wire of a :class:`~discopy.closed.markov.Product`.
+        """
+        roots = {
+            getattr(self.category, name): name for name in (
+                *(() if "Box" in factories(self.category) else ("Atom", )),
+                *factories(self.category))
+            if name != self.name and hasattr(self.category, name)}
+
+        def walk(klass: type) -> Iterator[str]:
+            for base in klass.__bases__:
+                if base in roots:
+                    yield roots[base]
+                elif issubclass(base, self.category):
+                    yield from walk(base)
+        return tuple(dict.fromkeys(walk(self.function)))
+
+    @cached_property
+    def lower(self) -> tuple[str, ...]:
+        """
+        The names of the factories of a category above that the root
+        subclasses, e.g. the braid of :class:`~discopy.symmetric.Swap`: at a
+        level with a base above the category, e.g. the ribbon diagrams below
+        compact diagrams, the factory subclasses theirs too.
+
+        >>> from discopy import compact, ribbon
+        >>> assert factories(compact.Diagram)["Swap"].lower == ("Braid", )
+        >>> assert issubclass(compact.Swap, ribbon.Braid)
+        """
+        return tuple(dict.fromkeys(
+            name for base in self.function.__bases__
+            if not issubclass(base, self.category)
+            and isinstance(category := getattr(base, "ar", None), type)
+            for name in factories(category)
+            if getattr(category, name, None) is base))
+
+    def mixins(self, level: type) -> tuple[type, ...]:
+        """
+        The bases of a box's root that are no category, nor a class of one,
+        nor a base of ``level`` or of its parents, e.g. the
+        :class:`~discopy.utils.BinaryBoxConstructor` of a swap: the factory
+        at ``level`` lists them before its box, as the root does, so that a
+        swap puts its ``left`` and ``right`` before its box at every level,
+        and the braid of a level above linearises with it.
+
+        >>> from discopy import closed, utils
+        >>> mro = closed.symmetric.Swap.__mro__
+        >>> assert mro.index(utils.BinaryBoxConstructor) < mro.index(
+        ...     closed.symmetric.Box)
+        """
+        def before_box(root: type, base: type) -> bool:
+            mro = root.__mro__
+            box = next(i for i, klass in enumerate(mro) if isinstance(
+                category := getattr(klass, "ar", None), type)
+                and getattr(category, "Box", None) is klass)
+            return mro.index(base) < box
+        roots = [getattr(base, self.name) for base in level.__bases__
+                 if isinstance(getattr(base, self.name, None), type)]
+        return () if "Box" not in self.parents else tuple(
+            base for base in self.function.__bases__
+            if not isinstance(getattr(base, "ar", None), type)
+            and not issubclass(level, base) and not any(
+                issubclass(getattr(level, parent), base)
+                for parent in self.parents)
+            and all(before_box(root, base) for root in roots
+                    if issubclass(root, base)))
+
+    def build(self, level: type, extension: type | None = None) -> type[T]:
+        """
+        The subclass of the factories of the bases of ``level``, its parents at
+        ``level`` and ``level`` itself, with the ``extension`` first, or the
+        root when no base of ``level`` has the factory. A class that depends on
+        no level, i.e. that is no morphism, has no parent and refers to no
+        category, e.g. :class:`~discopy.monoidal.Layer`, is that of the base,
+        but a level is built anew at each level, e.g. the type of a diagram
+        category, which knows the terms of its level.
+
+        >>> from discopy import braided, monoidal
+        >>> assert braided.Ty is not monoidal.Ty
+        >>> assert issubclass(braided.Ty, monoidal.Ty)
+        """
+        roots = list(dict.fromkeys(
+            value for base in level.__bases__
+            if isinstance(value := getattr(base, self.name, None), type)))
+        roots = [root for root in roots if not any(
+            other is not root and issubclass(other, root) for other in roots)]
+        lower = tuple(
+            value for base in level.__bases__
+            if not issubclass(base, self.category) for name in self.lower
+            if isinstance(value := getattr(base, name, None), type))
+        rebound = {
+            key: level for klass in reversed([
+                klass for root in (self.function, *roots)
+                for klass in root.__mro__
+                if vars(klass).get("ar") is not klass])
+            for key, value in vars(klass).items()
+            if isinstance(value, type) and value is not level
+            and is_level(value)
+            and issubclass(level, value)}
+        if extension is None and not roots and not lower:
+            return self.function
+        if extension is None and len(roots) == 1 and not self.parents\
+                and not rebound and not is_level(self.function)\
+                and not issubclass(self.function, self.category):
+            return roots[0]
+        name = (extension or self.function).__name__
+        bases = tuple(dict.fromkeys((
+            *(() if extension is None else (extension, )), *roots,
+            *(getattr(level, parent) for parent in self.parents
+              if parent != "Box"), *lower, *self.mixins(level),
+            *(getattr(level, parent) for parent in self.parents
+              if parent == "Box"),
+            *((level, ) if issubclass(self.function, self.category) else ()))))
+        references = " and ".join(
+            f":class:`~{root.__module__}.{root.__name__}`" for root in roots)
+        namespace = rebound | {
+            "__module__": level.__module__, "__qualname__": name,
+            "__doc__": extension.__doc__ if extension is not None
+            and extension.__doc__ else
+            f"A {references} in a "
+            f":class:`~{level.__module__}.{level.__name__}`."}
+        built = types.new_class(
+            name, bases, exec_body=lambda body: body.update(namespace))
+        if is_level(self.function):
+            built.ar = built
+        return built
+
+
+@dataclass(repr=False)
+class Generator[**P, T](Factory[P, T]):
+    """
+    A :class:`Factory` whose class is the conclusion of an inference rule with
+    no morphism among its premises, e.g. the braid of two atoms is
+    :meth:`~discopy.abc.BraidedCategory.braiding`. Every box it builds reads
+    the rule as its ``rule`` and the objects the rule takes as its
+    ``premises``, so that a functor sends it to the rule of its codomain on
+    the image of its premises, see :meth:`~discopy.cat.Functor.__call__`,
+    rather than each level matching the class of its boxes.
+
+    A class whose boxes conclude different rules, e.g. an evaluation on
+    the left or on the right, or one of them only when undecorated, e.g. a
+    spider with no phase, defines its own ``rule``, :obj:`None` for a box
+    that concludes none, which a functor then maps as any other box.
+
+    Parameters:
+        rule : The rule the generator concludes.
+
+    Example
+    -------
+    >>> from discopy.abc import BraidedCategory
+    >>> from discopy.braided import Braid, Ty
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert Braid.rule.function is BraidedCategory.braiding.function
+    >>> assert Braid(x, y).premises == {"x": x, "y": y}
+    >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
+    """
+    rule: Rule = None  # ty: ignore[invalid-assignment]
+
+    __hash__ = Declaration.__hash__
+
+    def __set_name__(self, owner: type, name: str):
+        super().__set_name__(owner, name)
+        if "rule" not in vars(self.function):
+            self.function.rule = classproperty(
+                lambda cls, rule=self.rule: rule.bind(cls.ar))
+
+
+def factories(category: type) -> dict[str, Factory]:
+    """
+    The factories of a ``category``, by name, those of its subclasses
+    overriding those of its bases. A factory that a level shadows with a
+    behaviour, e.g. the trace of a pivotal diagram made of cups and caps, is
+    still a factory of it: the class it builds there is the generator that
+    level does not use.
+
+    >>> from discopy import symmetric, pivotal
+    >>> names = set(factories(symmetric.Diagram))
+    >>> assert {"Box", "Swap", "Permutation"} <= names
+    >>> assert "Trace" in factories(pivotal.Diagram)
+    """
+    return {
+        name: value for base in reversed(category.__mro__)
+        for name, value in vars(base).items() if isinstance(value, Factory)}
+
+
 def axiom[**P, T](
         equation: Callable[Concatenate[Any, P], Equation[T]]
 ) -> Axiom[P, Equation[T]]:
@@ -1222,7 +1613,8 @@ def rule[**P, T](
     return Rule(function)
 
 
-class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
+# B024: strategy is optional, see the docstring
+class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
     """
     A testable class states axioms, which its subclasses inherit along with
     the structure they axiomatise, and says how to generate the terms those
@@ -1261,6 +1653,35 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         raise NotImplementedError(
             f"No strategy implemented for {factory_name(cls)}.")
 
+    def __init_subclass__(cls, **kwargs):
+        """
+        A class assigned in the body of a subclass to the name of a
+        :class:`Factory` it inherits, and subclassing the root of it, e.g.
+        ``ob = Ty`` in a diagram category, is that factory at the subclass
+        rather than an attribute hiding it, so that the levels below build
+        theirs from it, as :meth:`extend` does.
+
+        >>> from discopy import rigid, pivotal
+        >>> assert "ob" not in vars(rigid.Diagram)
+        >>> assert rigid.Diagram.ob is rigid.Ty
+        >>> assert issubclass(pivotal.Diagram.ob, rigid.Ty)
+
+        A ``*_factory`` defined in the body, e.g. an ``equation_factory``
+        written before :meth:`~discopy.abc.Category.Equation`, defines the
+        name that replaced it, see :class:`Deprecated`.
+        """
+        super().__init_subclass__(**kwargs)
+        for name in [name for name in vars(cls) if modern_name(name)]:
+            value = vars(cls)[name]
+            type.__delattr__(cls, name)
+            setattr(cls, name, value)
+        for name, factory in factories(cls).items():
+            value = vars(cls).get(name)
+            if isinstance(value, type) and factory.category is not cls\
+                    and issubclass(value, factory.function):
+                factory.cache[cls] = value
+                delattr(cls, name)
+
     @classmethod
     def declared[D: Declaration](cls, kind: type[D]) -> dict[str, D]:
         """
@@ -1281,6 +1702,89 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         return {name: replace(value.bind(cls), name=name)
                 for name, value in visible.items()
                 if isinstance(value, kind)}
+
+    @overload
+    @classmethod
+    def factory[S: type](cls, root: S) -> S: ...
+
+    @overload
+    @classmethod
+    def factory[S: type](cls, root: Rule) -> Callable[[S], S]: ...
+
+    @classmethod
+    def factory[S: type](cls, root: S | Rule) -> S | Callable[[S], S]:
+        """
+        Declare a class as a :class:`Factory` of ``cls`` named after it, e.g.
+        ``@Diagram.factory`` above ``class Swap`` binds ``Diagram.Swap``, which
+        every level below builds a subclass of, or, given a rule, as the
+        :class:`Generator` concluding it, e.g.
+        ``@Diagram.factory(BraidedCategory.braiding)`` above ``class Braid``,
+        which defines the ``premises`` of its boxes.
+
+        Example
+        -------
+        >>> from discopy import braided, symmetric
+        >>> assert isinstance(vars(braided.Diagram)["Braid"], Generator)
+        >>> assert issubclass(symmetric.Diagram.Braid, braided.Braid)
+        """
+        if isinstance(root, Rule):
+            return lambda klass: cls.declare(Generator(klass, rule=root))
+        return cls.declare(Factory(root))
+
+    @classmethod
+    def declare[S: type](
+            cls, factory: Factory[..., S], name: str | None = None) -> S:
+        """
+        Bind a :class:`Factory` to ``cls`` under ``name``, by default the
+        name of its class, e.g. the wire
+        :class:`~discopy.linear.monoidal.BangOb` of a linear type is its
+        ``Bang``.
+
+        Example
+        -------
+        >>> from discopy import symmetric
+        >>> factory = vars(symmetric.Diagram)["Swap"]
+        >>> assert factory.category is symmetric.Diagram
+        >>> assert factory.name == "Swap"
+        """
+        name = name or factory.function.__name__
+        factory.__set_name__(cls, name)
+        setattr(cls, name, factory)
+        return factory.function
+
+    @classmethod
+    def extend[S: type](cls, extension: S) -> S:
+        """
+        Extend the :class:`Factory` of ``cls`` named after a class, e.g.
+        ``@Diagram.extend`` above ``class Swap`` in :mod:`~discopy.compact`.
+        A class that subclasses the root of the factory or the level is the
+        factory at that level as it is written, bases included. Any other class
+        is a mixin holding what the level adds: the factory is built with it
+        first among its bases.
+
+        Raises:
+            TypeError : When the factory was already built at that level.
+
+        Example
+        -------
+        >>> from discopy import symmetric, compact
+        >>> assert issubclass(compact.Swap, symmetric.Swap)
+        >>> try:
+        ...     compact.Diagram.extend(compact.Swap)
+        ... except TypeError as error:
+        ...     print(error)
+        compact.Diagram.Swap was built before compact.Swap extends it.
+        """
+        factory = factories(cls)[extension.__name__]
+        level = getattr(cls, "ar", cls)
+        if level in factory.cache:
+            raise TypeError(
+                f"{factory_name(level)}.{factory.name} was built before "
+                f"{factory_name(extension)} extends it.")
+        factory.cache[level] = extension if issubclass(
+            extension, (factory.function, level))\
+            else factory.build(level, extension)
+        return factory.cache[level]
 
     axioms = classproperty(lambda cls: cls.declared(Axiom))
     """ The axioms inherited by ``cls``, see :meth:`declared`. """
@@ -1317,8 +1821,9 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
         the generator of its category but defines a strategy of its own,
         e.g. a lambda term, is checked on the terms that strategy generates,
         and so is a testable that is no category at all, e.g. a proof net,
-        but not a structural box, e.g. a braid, which
-        :func:`assert_structural_boxes` checks instead.
+        but not a structural box, e.g. a braid, which the laws of its
+        category over :class:`Generated` boxes check instead, e.g.
+        :meth:`~discopy.monoidal.Diagram.generation`.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other, while a
         class of its own that subclasses a subscript, e.g. a circuit, a
@@ -1346,7 +1851,7 @@ class Testable[T](ABC):  # noqa: B024  strategy is optional, see below
             ar = getattr(testable, "ar", None)
             return ar is testable or (ar is None or isinstance(ar, type))\
                 and "strategy" in vars(testable)\
-                and getattr(testable, "box_factory", None) is not testable\
+                and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
         def is_subscripted(testable):
@@ -1409,12 +1914,112 @@ matrix until it implements its own.
 """
 
 
+def attribute_key(value) -> tuple:
+    """
+    The key an attribute is compared by in :meth:`Serialisable.order_key`,
+    ranked by kind so that any two keys compare: ``None``, then numbers,
+    strings, terms with :code:`serialised_attrs`, tuples, shortest first then
+    lexicographically, and anything else by its ``repr``.
+
+    >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
+    >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
+    >>> assert attribute_key(("b", )) < attribute_key(("a", "a"))
+    """
+    if value is None:
+        return (0, )
+    if isinstance(value, (int, float)) and value == value:
+        return (1, value)
+    if isinstance(value, str):
+        return (2, value)
+    if isinstance(value, Serialisable) and hasattr(value, "serialised_attrs"):
+        return (3, value.order_key())
+    if isinstance(value, tuple):
+        return (4, len(value), tuple(map(attribute_key, value)))
+    return (5, repr(value))
+
+
 class Serialisable[T](Testable[T]):
     """
     A type whose terms are written down and read back: by their
     representation, their string, their pickle, their deep copy and their
     tree, each with the law that it is a roundtrip.
+
+    A type that declares :code:`serialised_attrs`, the arguments of its
+    constructor as its signature lists them, is ordered by them, see
+    :meth:`compare`.
     """
+    serialised_attrs: ClassVar[tuple[str, ...]]
+
+    def order_key(self) -> tuple:
+        """
+        The factory of a term then the :func:`attribute_key` of each of its
+        :code:`serialised_attrs`, which :meth:`compare` compares
+        lexicographically.
+
+        >>> from discopy.cat import Box, Ob
+        >>> print(*Box('f', Ob('x'), Ob('y'), data=[1]).order_key())
+        cat.Box (2, 'f') (3, ('cat.Ob', (2, 'x'))) (3, ('cat.Ob', (2, 'y'))) \
+(1, False) (5, '[1]') (4, 0, ()) (2, 'bubble')
+        """
+        return (factory_name(type(self)), *(
+            attribute_key(getattr(self, attr.lstrip("*")))
+            for attr in self.serialised_attrs if attr != "*"))
+
+    def compare(self, other, relation: Callable[[Any, Any], bool]) -> bool:
+        """
+        Whether two terms are in a ``relation`` between keys, e.g.
+        :func:`operator.lt`: each is keyed by its :meth:`order_key`, i.e. by
+        factory then by its :code:`serialised_attrs` lexicographically, then
+        by ``repr``, which is how ``<``, ``<=``, ``>`` and ``>=`` are defined.
+        Of two terms with distinct ``repr``, as transparency asks of unequal
+        ones, exactly one is less than the other, and two equal terms of
+        distinct ``repr``, e.g. colours of distinct labels, are ordered too.
+
+        >>> from discopy.cat import Box, Ob
+        >>> x, y, z = map(Ob, "xyz")
+        >>> f, g = Box('f', x, y), Box('f', x, z)
+        >>> assert f < g and not g < f and g > f and f <= f and g >= f
+        >>> assert Box('f', y, y) < Box('g', x, x)
+        >>> h = Box('f', x, y, data=1)
+        >>> assert (f < h) != (h < f) and not f < f
+        >>> assert sorted([g, f]) == sorted([f, g]) == [f, g]
+
+        Wires are ordered by name, then by colours and dagger.
+
+        >>> from discopy.monoidal import Colour, Diagram, Ty, Wire
+        >>> w = Wire('x')
+        >>> assert Wire('w') < w < w.dagger() and not w.dagger() < w
+        >>> assert w.dagger() > w and not w > w.dagger() and not w < w
+
+        Types are ordered by length first, then lexicographically on the
+        objects inside, then by colour.
+
+        >>> x, y, z = map(Ty, "xyz")
+        >>> assert sorted([z, x @ y, x, y]) == [x, y, z, x @ y]
+        >>> assert x < x[::-1] and x[::-1] > x and not x > x[::-1]
+        >>> assert Ty.id(Colour('green')) < Ty.id(Colour('red'))
+
+        Terms of distinct factories are ordered by factory, and a term with
+        no :code:`serialised_attrs`, e.g. a diagram, is not ordered.
+
+        >>> from discopy.tensor import Dim
+        >>> assert Dim(2) < Colour('x') < Ty('x') < Wire('x')
+        >>> Diagram.id(x) < Diagram.id(y)
+        Traceback (most recent call last):
+        ...
+        TypeError: '<' not supported between instances of 'Diagram' and \
+'Diagram'
+        """
+        if not all(hasattr(term, "serialised_attrs") and isinstance(
+                term, Serialisable) for term in (self, other)):
+            return NotImplemented
+        return relation(
+            (self.order_key(), repr(self)), (other.order_key(), repr(other)))
+
+    __lt__ = partialmethod(compare, relation=lt)
+    __le__ = partialmethod(compare, relation=le)
+    __gt__ = partialmethod(compare, relation=gt)
+    __ge__ = partialmethod(compare, relation=ge)
 
     @classmethod
     def environment(cls) -> dict:
@@ -1566,9 +2171,9 @@ class TestableGeneric(NamedGeneric, Testable):
         """
 
 
-class Related[factory](TestableGeneric, tuple):
+class Related[category](TestableGeneric, tuple):
     """
-    Three instances of the ``factory``, an :class:`Equivalence`: two related
+    Three instances of the ``category``, an :class:`Equivalence`: two related
     by construction and a third that may be or not, see
     :meth:`Equivalence.related`.
     """
@@ -1585,10 +2190,38 @@ class Related[factory](TestableGeneric, tuple):
 
     @classmethod
     def strategy(cls, **params) -> st.SearchStrategy[Related]:
-        """ Generate the triples the factory relates. """
+        """ Generate the triples the category relates. """
         from hypothesis import strategies as st
 
-        return st.builds(cls, cls.factory.related(**params))
+        return st.builds(cls, cls.category.related(**params))
+
+
+class Generated[category](TestableGeneric):
+    """
+    A box of the ``category`` drawn by the strategy of its class: one of its
+    structural boxes, see
+    :attr:`~discopy.monoidal.Diagram.structural_boxes`, or one of its plain
+    boxes when it has none. The premise of the laws that each box a factory
+    builds satisfies, e.g. :meth:`~discopy.monoidal.Diagram.generation`.
+
+    >>> from hypothesis import find
+    >>> from discopy import braided
+    >>> box = find(Generated[braided.Diagram].strategy(), lambda _: True)
+    >>> assert isinstance(box, braided.Braid)
+    """
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None, a sort of premises being drawn over a category. """
+        return ()
+
+    @classmethod
+    def strategy(cls, **params) -> st.SearchStrategy:
+        """ Generate the boxes the factories of the category build. """
+        del params
+        from hypothesis import strategies as st
+
+        boxes = cls.category.structural_boxes or (cls.category.Box, )
+        return st.sampled_from(boxes).flatmap(lambda box: box.strategy())
 
 
 class Equivalence(Testable):
@@ -1598,7 +2231,7 @@ class Equivalence(Testable):
     laws of an equivalence relation stated once: reflexivity, symmetry and
     transitivity.
 
-    The relation is the :class:`Equation` subclass ``equivalence_factory``,
+    The relation is the :class:`Equation` subclass ``Equation``,
     which holds when its terms are related. A search over arbitrary
     instances would rarely meet related ones, so the two laws that need
     them quantify over :class:`Related` instances, which the type generates
@@ -1615,7 +2248,7 @@ class Equivalence(Testable):
     >>> assert not TermBase.equivalent(terms[0], g)
     >>> assert TermBase.transitivity(Related[TermBase](terms))
     """
-    equivalence_factory: ClassVar[type[Equation]]
+    Equation: ClassVar[type[Equation]]
 
     @classmethod
     @abstractmethod
@@ -1627,15 +2260,19 @@ class Equivalence(Testable):
 
     @classmethod
     def equivalent(cls, *terms) -> bool:
-        """ Whether the terms are related, by the ``equivalence_factory``. """
-        return bool(cls.equivalence_factory(*terms))
+        """ Whether the terms are related, by the ``Equation``. """
+        return bool(cls.Equation(*terms))
 
     @axiom
+    # the testable.Equation the axiom checks, not the class attribute
+    # pylint: disable-next=undefined-variable
     def reflexivity(cls, term: Self) -> Equation:
         """ A term is related to itself. """
-        return cls.equivalence_factory(term, term)
+        return cls.Equation(term, term)
 
     @axiom
+    # the testable.Equation the axiom checks, not the class attribute
+    # pylint: disable-next=undefined-variable
     def symmetry(cls, terms: Related[Self]) -> Equation:
         """ A term is related to another exactly when the other is to it. """
         first, _, third = terms
@@ -1643,6 +2280,8 @@ class Equivalence(Testable):
             cls.equivalent(first, third), cls.equivalent(third, first))
 
     @axiom
+    # the testable.Equation the axiom checks, not the class attribute
+    # pylint: disable-next=undefined-variable
     def transitivity(cls, terms: Related[Self]) -> Equation:
         """
         Terms related to each other are related to the same terms: a third
@@ -1652,53 +2291,3 @@ class Equivalence(Testable):
         first, second, third = terms
         return Equation(
             cls.equivalent(first, third), cls.equivalent(second, third))
-
-
-def assert_structural_boxes(diagram: type, max_examples: int = 10) -> None:
-    """
-    Check that each of the :attr:`structural_boxes` of a free category, as
-    its own ``strategy`` draws it, satisfies the laws of a
-    :class:`Serialisable` as stated there: a level that declares one broken
-    for its diagrams, e.g. the string of a Markov diagram splitting its
-    layers, says nothing about a single box.
-
-    The examples are drawn afresh each time, from no example database.
-
-    Parameters:
-        diagram : The diagram class whose structural boxes are checked.
-        max_examples : The number of boxes drawn of each class.
-
-    Example
-    -------
-    >>> from discopy import braided
-    >>> assert_structural_boxes(braided.Diagram)
-    """
-    # pylint: disable-next=import-outside-toplevel  # off the package
-    from hypothesis import given, settings, strategies as st
-
-    afresh = settings(
-        max_examples=max_examples, database=None, deadline=None)
-    # pylint: disable-next=no-member  # the axioms are a classproperty
-    serialisation = Serialisable.axioms.values()
-    for box in diagram.structural_boxes:
-        laws = tuple(law.bind(box) for law in serialisation)
-        afresh(given(st.just(laws), box.strategy())(assert_laws))()
-
-
-def assert_laws(laws: tuple[Axiom, ...], term) -> None:
-    """
-    Check that each of the bound ``laws`` holds of a ``term``, or does not
-    apply to it.
-
-    Parameters:
-        laws : The laws to check, each of one term.
-        term : The term to check them of.
-
-    Example
-    -------
-    >>> from discopy.cat import Arrow, Box, Ob
-    >>> assert_laws((Arrow.repr_transparency, ), Box('f', Ob('x'), Ob('y')))
-    """
-    for law in laws:
-        verdict = law(term)
-        assert verdict is NotImplemented or verdict, f"{law}({term!r})"

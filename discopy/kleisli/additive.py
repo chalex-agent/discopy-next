@@ -114,7 +114,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from discopy.abc import ComarkovCategory, TracedCategory
-from discopy.testable import Equation, TestableGeneric
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, TestableGeneric)
 from discopy.kleisli import channel
 from discopy.kleisli.monad import Monad, Powerset, Subdistribution
 from discopy.python import function
@@ -284,11 +285,20 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
     monad: Monad
 
     @classmethod
-    def equation_factory(cls, *terms: Channel) -> Equation:
+    def Equation(cls, *terms: Channel) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
         :meth:`~discopy.python.additive.Function.arguments`.
+
+        Example
+        -------
+        >>> from discopy.kleisli.monad import Subdistribution
+        >>> Machine = Channel[Subdistribution]
+        >>> flip = Machine(
+        ...     lambda b: frozenset({(not b, 1.)}), (bool, ), (bool, ))
+        >>> assert Machine.Equation(flip >> flip, Machine.id((bool, )))
+        >>> assert not Machine.Equation(flip, Machine.id((bool, )))
         """
         return Equation(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(

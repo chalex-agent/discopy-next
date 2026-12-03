@@ -15,7 +15,7 @@ Summary
     Ty
     Diagram
     Box
-    Function
+    Cofunction
     Permutation
     Swap
     Copy
@@ -158,14 +158,15 @@ X.fix(lambda x: plus(x, x))
 >>> G(loop.eval())
 Traceback (most recent call last):
     ...
-discopy.utils.AxiomError: Expected a codomain with a trace for ...
+discopy.utils.AxiomError: ... has no trace, ...
 """
 
 from __future__ import annotations
 
-from discopy.utils import BinaryBoxConstructor
-from discopy import feedback, stream
-from discopy.abc import DaggerDataflowCategory, SymmetricCategory
+from discopy import messages, stream
+from discopy.abc import (
+    DaggerDataflowCategory, DataflowCategory, SymmetricCategory,
+    SymmetricFeedbackCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
@@ -176,126 +177,56 @@ from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
 from discopy.feedback import markov
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Diagram as MarkovDiagram, Equation)
-
-
-@factory
-class Ty(markov.Ty, symmetric.Ty):
-    """
-    A Markov dataflow type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
+from discopy.utils import export
 
 
 @factory
 class Diagram(markov.Diagram, symmetric.Diagram):
     """
     A Markov dataflow diagram is a Markov feedback diagram and a symmetric
-    dataflow diagram, whose stream is one of Markov diagrams. A copy has no
-    dagger, so the head and the tail commute with the dagger on the
-    diagrams of the symmetric rules.
+    dataflow diagram, whose stream is one of Markov diagrams. Its first step
+    can discard the memory it writes, so the laws of
+    :class:`~discopy.abc.DataflowCategory` hold of its streams on delayed
+    feedbacks too, rather than on the diagrams of the symmetric rules only.
+    An undelayed trace has no stream, see :meth:`symmetric.Diagram.to_stream
+    <discopy.dataflow.symmetric.Diagram.to_stream>`. A copy has no dagger, so
+    the head and the tail commute with the dagger on the diagrams of the
+    symmetric rules.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     stream_factory = stream.Stream[MarkovDiagram]
+    (head_monoidality, tail_monoidality, head_idempotence, tail_of_head,
+     head_of_delay, tail_of_delay, followed_by_naturality) = (
+            law.modulo(symmetric.up_to_streams).weaken(
+                within=SymmetricFeedbackCategory)
+            for law in (
+                DataflowCategory.head_monoidality,
+                DataflowCategory.tail_monoidality,
+                DataflowCategory.head_idempotence,
+                DataflowCategory.tail_of_head,
+                DataflowCategory.head_of_delay,
+                DataflowCategory.tail_of_delay,
+                DataflowCategory.followed_by_naturality))
+    followed_by_naturality = followed_by_naturality.failing(
+        messages.FOLLOWED_BY_OF_A_DELAY)
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (
             DaggerDataflowCategory.head_dagger,
             DaggerDataflowCategory.tail_dagger))
 
 
-class Box(markov.Box, symmetric.Box, Diagram):
-    """
-    A Markov dataflow box is a Markov feedback box and a symmetric dataflow
-    box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        is_deterministic : Whether copying commutes with the box.
-        is_affine : Whether discarding commutes with the box.
-        time_step (int) : The number of times the box has been delayed.
-    """
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov dataflow diagram. """
-
-
-class Permutation(markov.Permutation, symmetric.Permutation, Box):
-    """ A permutation in a Markov dataflow diagram. """
-
-
-Function.register(Permutation)
-
-
-class Swap(Permutation, markov.Swap, symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    """ A swap in a Markov dataflow diagram. """
-
-
-class Copy(markov.Copy, Function):
-    """ A copy in a Markov dataflow diagram. """
-
-
-class Discard(markov.Discard, Copy):
-    """ A discard in a Markov dataflow diagram. """
-
-
-class Sum(markov.Sum, symmetric.Sum, Box):
-    """ A sum of Markov dataflow diagrams. """
-
-
-class Head(symmetric.Head, Box):
-    """ The head of a Markov dataflow diagram. """
-
-
-class Tail(symmetric.Tail, Box):
-    """ The tail of a Markov dataflow diagram. """
-
-
-class FollowedBy(symmetric.FollowedBy, Box):
-    """ The followed-by of a type in Markov dataflow diagrams. """
-
-
-class Functor(markov.Functor, symmetric.Functor):
-    """
-    A Markov dataflow functor is a Markov feedback functor and a symmetric
-    dataflow functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.copy_factory = Copy
-Diagram.function_factory = Function
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
-Diagram.head_factory, Diagram.tail_factory = Head, Tail
-Diagram.followed_by_factory = FollowedBy
 Hypergraph = symmetric.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let
+
+export(__name__)

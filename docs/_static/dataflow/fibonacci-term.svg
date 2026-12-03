@@ -147,27 +147,32 @@ Q 126 147.272727 126 147.272727
    </g>
    <g id="dark-stroke-37">
     <path d="M 126 98.181818 
-C 126 117.818182 154.8 117.818182 154.8 125.672727 
+C 126 108 129.6 113.890909 136.8 117.818182 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-38">
-    <path d="M 154.8 125.672727 
-C 154.8 137.454545 198 137.454545 198 125.672727 
+    <path d="M 136.8 117.818182 
+C 144 121.745455 150.0768 129.6 162 129.6 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-39">
-    <path d="M 198 125.672727 
-C 198 121.745455 198 113.890909 198 109.963636 
+    <path d="M 162 129.6 
+C 173.9232 129.6 183.6 124.321745 183.6 117.818182 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-40">
-    <path d="M 198 109.963636 
-C 198 98.181818 154.8 98.181818 154.8 109.963636 
+    <path d="M 183.6 117.818182 
+C 183.6 111.314618 173.9232 106.036364 162 106.036364 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-41">
-    <path d="M 154.8 109.963636 
-C 154.8 117.818182 126 117.818182 126 137.454545 
+    <path d="M 162 106.036364 
+C 150.0768 106.036364 144 113.890909 136.8 117.818182 
+" clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="dark-stroke-42">
+    <path d="M 136.8 117.818182 
+C 129.6 121.745455 126 127.636364 126 137.454545 
 " clip-path="url(#pa2320b392a)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
@@ -210,7 +215,7 @@ L 184.5 343.636364
 z
 " clip-path="url(#pa2320b392a)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-fill-42">
+   <g id="dark-fill-43">
     <defs>
      <path id="C0_0_01ec529ced" d="M 0 4.759202 
 C 1.262155 4.759202 2.472785 4.257742 3.365264 3.365264 

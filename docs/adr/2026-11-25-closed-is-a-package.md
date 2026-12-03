@@ -37,9 +37,9 @@ a subsubpackage feedback.closed.symmetric and feedback.closed.markov".
 - For C3 to order the classes of `compact.Diagram`, `closed.symmetric.Diagram` lists
   `closed.monoidal.Diagram` before `symmetric.Diagram`, and `BalancedCategory` after
   `ClosedCategory`, as `ribbon.Diagram` has them. `compact.Diagram` lists `ribbon.Diagram`
-  first and keeps the `braid_factory`, `twist_factory`, `term_factory` and `dagger_monoidality`
+  first and keeps the `Braid`, `Twist`, `TermBase` and `dagger_monoidality`
   of `symmetric.Diagram` by name, as `frobenius.Diagram` keeps the `map_agreement` and
-  `term_factory` of `markov.Diagram`: every class below them resolves each name as before.
+  `TermBase` of `markov.Diagram`: every class below them resolves each name as before.
 - A `closed.symmetric` type makes no terms yet: the linear lambda calculus with one exponential
   is a later pull request, and `closed.markov` has the terms it had.
 - `rigid` and `pivotal` were under `closed.monoidal` already: `rigid.Diagram` subclasses it.

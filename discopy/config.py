@@ -4,9 +4,10 @@
 DisCoPy configuration, i.e. module-level settings.
 
 Only ``OVERRIDE_DOCTEST_IMAGES`` and ``MAX_EINSUM_INDICES`` are always read
-at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT`` and ``RIBBON_FOLD_DEPTH``,
-some uses of ``NUMPY_THRESHOLD`` and ``DRAWING_DEFAULT``, and the dicts, are
-bound when the modules that use them are imported: mutate the dicts in place
+at call time. ``DEFAULT_BACKEND``, ``TRANSPARENT``, ``RIBBON_FOLD_DEPTH`` and
+``DUAL_RAIL_TWIST_TILT``, some uses of ``NUMPY_THRESHOLD`` and
+``DRAWING_DEFAULT``, and the dicts, are bound when the modules that use them
+are imported: mutate the dicts in place
 rather than rebinding them, and change the backend with
 :func:`~discopy.matrix.set_backend`.
 
@@ -22,9 +23,9 @@ rather than rebinding them, and change the backend with
   ``COLOUR_DRAWING_ATTRIBUTES``: the default drawing attributes of each box,
   wire and coloured region.
 * ``DRAWING_DEFAULT``: the default parameters of ``draw``.
-* ``TRANSPARENT``, ``COLORS``, ``SHAPES`` and ``RIBBON_FOLD_DEPTH``: the
-  colours, shapes and ribbon folds of drawings, with ``darken`` for the
-  back of a twisting ribbon.
+* ``TRANSPARENT``, ``COLORS``, ``SHAPES``, ``RIBBON_FOLD_DEPTH`` and
+  ``DUAL_RAIL_TWIST_TILT``: the colours, shapes, ribbon folds and twists of
+  drawings, with ``darken`` for the back of a twisting ribbon.
 """
 
 from typing import Any, Callable
@@ -193,6 +194,13 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: caps the depth of the fold's half circle, so that a wide cup flattens into
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
+
+#: How far, as a fraction of half the height of the box, the nearest and
+#: furthest ribbons of a twist of several turn edge on above and below the
+#: others, the band being seen from slightly above, so that the ribbons cross
+#: where both have a width, see
+#: :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_twist`.
+DUAL_RAIL_TWIST_TILT = .25
 
 #: Mapping from tikz shapes to matplotlib shapes.
 SHAPES = {

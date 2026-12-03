@@ -82,8 +82,12 @@ def test_Diagram_permutation(monkeypatch):
     monkeypatch.setattr(Diagram, "ob", Nat)
     assert Diagram.swap(x, x ** 2)\
         == Diagram.swap(x, x) @ Id(x) >> Id(x) @ Diagram.swap(x, x)\
+        == Diagram.swaps([1, 2, 0])\
+        == Diagram.swaps([2, 0, 1]).dagger()
+    assert Diagram.permutation([1, 0], [x, x ** 2])\
         == Diagram.permutation([1, 2, 0])\
-        == Diagram.permutation([2, 0, 1]).dagger()
+        == Diagram.permutation([2, 0, 1]).dagger()\
+        == Permutation(x ** 3, [1, 2, 0])
     with raises(ValueError):
         Diagram.permutation([2, 0])
     with raises(ValueError):
@@ -201,7 +205,7 @@ def test_Layer_factory_ownership():
     from discopy import compact, markov, symmetric
 
     for module in (compact, markov):
-        assert module.Diagram.permutation_factory is module.Permutation
+        assert module.Diagram.Permutation is module.Permutation
         x, y = module.Ty('x'), module.Ty('y')
         permutation = module.Permutation(x @ y, [1, 0])
         layer = module.Layer(permutation)
@@ -209,7 +213,7 @@ def test_Layer_factory_ownership():
         assert issubclass(module.Swap, module.Permutation)
         assert type(x @ permutation) is module.Permutation
     assert issubclass(markov.Layer, symmetric.Layer)
-    assert not hasattr(symmetric.Layer, 'permutation_factory')
+    assert not hasattr(symmetric.Layer, 'Permutation')
 
 
 def test_Layer_tensor():
@@ -288,7 +292,7 @@ def test_Permutation_box_setoid():
 
 def test_permutation_factory():
     x, y, z = Ty('x'), Ty('y'), Ty('z')
-    assert Diagram.permutation_factory is Permutation
+    assert Diagram.Permutation is Permutation
     perm = Permutation(x @ y @ z, [2, 0, 1])
     functor = Functor(ob_map={x: y, y: z, z: x}, ar_map={})
     assert functor(perm) == Permutation(y @ z @ x, [2, 0, 1])
@@ -300,11 +304,13 @@ def test_Functor_on_whiskered_Swap():
     from discopy import balanced
     from discopy.matrix import Matrix
     x, y, z = Ty('x'), Ty('y'), Ty('z')
-    braided = Functor({x: x, y: y, z: z}, {}, cod=balanced.Diagram)
-    assert braided(Swap(x, y) @ z) == balanced.Braid(x, y) @ z
+    bx, by, bz = map(balanced.Ty, "xyz")
+    braided = Functor({x: bx, y: by, z: bz}, {}, cod=balanced.Diagram)
+    assert braided(Swap(x, y) @ z) == balanced.Braid(bx, by) @ bz
     assert braided(Permutation(x @ y @ z, [2, 0, 1]))\
-        == x @ balanced.Braid(y, z) >> balanced.Braid(x, z) @ y
-    assert braided(Permutation(x @ y, [0, 1])) == balanced.Diagram.id(x @ y)
+        == bx @ balanced.Braid(by, bz) >> balanced.Braid(bx, bz) @ by
+    assert braided(Permutation(x @ y, [0, 1]))\
+        == balanced.Diagram.id(bx @ by)
     assert [type(box) for box in (Swap(x, y) @ z).to_braided().boxes]\
         == [balanced.DualRailBraid]
     widen = Functor({Nat(1): x @ y}, {})
@@ -459,6 +465,30 @@ def test_default_Permutation_to_hypergraph():
     assert Equation(perm, perm.to_swaps())
 
 
+def test_Functor_asks_the_level_of_its_codomain():
+    from discopy.abc import SymmetricCategory
+    from discopy.drawing import Drawing
+    from discopy.python import Function
+    from discopy.stream import Stream
+
+    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(Stream, SymmetricCategory)
+
+    x, y = Ty('x'), Ty('y')
+    left, right = x.to_drawing(), y.to_drawing()
+    assert Drawing.swap(left, right).cod == (y @ x).to_drawing()
+
+    z = Ty('z')
+    double = Functor(lambda ob: ob @ ob, {})
+    assert double(Permutation(x @ y @ z, [1, 2, 0]))\
+        == Permutation(x @ x @ y @ y @ z @ z, [2, 3, 4, 5, 0, 1])
+
+    functor = Functor({x: int, y: str}, {}, cod=Function)
+    cycle = functor(Permutation(x @ y @ x, [1, 2, 0]))
+    assert cycle(0, "a", 1) == ("a", 1, 0)
+    assert functor(Swap(x, y))(0, "a") == Function.swap(int, str)(0, "a")
+
+
 def test_Permutation_to_drawing():
     from discopy.drawing import Drawing
 
@@ -494,11 +524,6 @@ def test_tensor_coalesces_plumbing():
     assert perm.tensor(f, perm) == reduce(
         lambda g, h: g.tensor(h), [perm, f, perm])
     assert perm.tensor(x, f) == reduce(lambda g, h: g.tensor(h), [perm, x, f])
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_term_reads_swaps_as_the_order_of_variables():
@@ -572,10 +597,11 @@ def test_term_normal_form_with_exchange():
 def test_term_eval_into_a_braided_category():
     from discopy import balanced
     x, y = Ty('x'), Ty('y')
-    f, g = Box('f', y @ x @ x, x), balanced.Box('g', y @ x @ x, x)
+    bx, by = balanced.Ty('x'), balanced.Ty('y')
+    f, g = Box('f', y @ x @ x, x), balanced.Box('g', by @ bx @ bx, bx)
     diagram = Permutation(x @ x @ y, [2, 0, 1]) >> f
-    F = Functor({x: x, y: y}, {f: g}, cod=balanced.Diagram)
-    expected = x @ balanced.Braid(x, y) >> balanced.Braid(x, y) @ x >> g
+    F = Functor({x: bx, y: by}, {f: g}, cod=balanced.Diagram)
+    expected = bx @ balanced.Braid(bx, by) >> balanced.Braid(bx, by) @ bx >> g
     assert F(diagram) == expected == diagram.to_term().eval(F)
     assert diagram.to_term().eval() == diagram
 
@@ -607,9 +633,10 @@ def test_term_refuses_a_box_of_a_lower_level_when_built():
     from discopy import compact, markov
     x, y = Ty('x'), Ty('y')
     a, b = Variable('a', x), Variable('b', y)
-    box = monoidal.Box('f', x @ y, x)
+    mx, my = monoidal.Ty('x'), monoidal.Ty('y')
+    box = monoidal.Box('f', mx @ my, mx)
     low = monoidal.Constant(box)
-    planar = low(monoidal.Variable('a', x), monoidal.Variable('b', y))
+    planar = low(monoidal.Variable('a', mx), monoidal.Variable('b', my))
     assert type(planar) is monoidal.Application
     for build in (
             lambda: Constant(box), lambda: low(a), lambda: low(a, b),
@@ -617,7 +644,8 @@ def test_term_refuses_a_box_of_a_lower_level_when_built():
             lambda: (y @ x)(lambda b, a: low(a, b)),
             lambda: markov.Constant(Box('f', x, x)),
             lambda: Constant(Box('f', x, x))(markov.Variable('a', x))):
-        with raises(TypeError, match="Expected (symmetric|markov).Diagram"):
+        with raises(TypeError, match="Expected (symmetric|markov).Diagram"
+                    "|Expected a type of markov.Ty"):
             build()
     high = Constant(compact.Box('f', compact.Ty('x'), compact.Ty('x')))
     a = Variable('a', compact.Ty('x'))
@@ -656,7 +684,7 @@ def test_term_laws():
 def test_permutation_of_natural_numbers_at_each_level():
     from discopy import comarkov, compact, frobenius, markov
     for module in (symmetric, markov, comarkov, compact, frobenius):
-        nat = module.Diagram.ob.nat_factory
+        nat = module.Diagram.ob.Nat
         assert isinstance(nat(2), module.Diagram.ob)
         diagram = module.Diagram.permutation([1, 0])
         assert diagram.dom == nat(2) == diagram.cod

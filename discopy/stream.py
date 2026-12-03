@@ -111,9 +111,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 
-from discopy import messages, symmetric, testable
+from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
-    DelayCategory, FeedbackCategory, MarkovCategory, NamedGeneric)
+    ComarkovCategory, DelayCategory, FeedbackCategory, MarkovCategory,
+    NamedGeneric, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -196,6 +197,17 @@ class Ty[base](NamedGeneric):
     def is_constant(self) -> bool:
         """ Whether a stream of type is constant. """
         return self._later is None
+
+    @property
+    def is_atomic(self) -> bool:
+        """
+        Whether a stream of types is a generator, i.e. constant and atomic.
+
+        >>> x = symmetric.Ty('x')
+        >>> assert Ty(x).is_atomic and not Ty(x @ x).is_atomic
+        >>> assert not Ty.sequence(x).is_atomic
+        """
+        return self.is_constant and self.now.is_atomic
 
     @classmethod
     def singleton(cls, x: base) -> Ty:
@@ -340,7 +352,7 @@ class Ty[base](NamedGeneric):
             types.map(lambda x: cls(x).delay()))
 
     __matmul__ = symmetric.Ty.__matmul__
-    __pow__ = symmetric.Ty.__pow__
+    __pow__ = monoidal.List.__pow__
 
 
 NO_TREE = messages.NO_TREE_STREAM
@@ -357,7 +369,7 @@ def up_to_steps(term: "Ty | Stream"):
     the underlying category.
 
     This is the relation a law of streams is read with, see
-    :meth:`Stream.equation_factory`. Equality on a stream is intensional,
+    :meth:`Stream.Equation`. Equality on a stream is intensional,
     see :class:`Ty`, so a law stated with `==` would be false of any two
     terms built separately and say nothing about the law. It is what the
     module docstring states by hand with its own ``eq_up_to_n``, with the
@@ -458,9 +470,9 @@ def up_to_memory(term: Stream):
     >>> assert up_to_memory(f @ h) != up_to_memory(h @ f)
     """
     category = type(term).category
-    if getattr(category, "box_factory", None) is None:
+    if getattr(category, "Box", None) is None:
         return up_to_steps(term)
-    box = Memory[category.box_factory]
+    box = Memory[category.Box]
     unrolled = term.unroll(STEPS)
     now, unit = unrolled.now, category.ob()
     n_dom = len(now.dom) - len(unrolled.mem_dom)
@@ -475,7 +487,7 @@ def up_to_memory(term: Stream):
 
 
 @dataclass
-class Stream[category](FeedbackCategory, TestableGeneric):
+class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
     """
     Monoidal streams over an underlying `category`.
 
@@ -528,19 +540,43 @@ class Stream[category](FeedbackCategory, TestableGeneric):
 
     So a law of a feedback category is read on streams up to a finite number
     of steps, which is what :func:`up_to_steps` computes and
-    :meth:`equation_factory` compares.
+    :meth:`Equation` compares.
     """
     @classmethod
     def checked_params(cls) -> tuple:
         """
         The underlying category, so that the property matrix checks streams
         over it: a law is read up to :data:`STEPS` steps, see
-        :meth:`equation_factory`, a boundary too, see :meth:`ob_equation`,
-        and the three laws whose sides feed back the same memory in another
+        :meth:`Equation`, a boundary too, see :meth:`ob_equation`,
+        and the five laws whose sides feed back the same memory in another
         order up to a permutation of it, see :func:`up_to_memory`
         (`#533 <https://github.com/rel-int/discopy-next/issues/533>`_).
         """
         return (cls.category, )
+
+    @classmethod
+    def levels(cls, category=None) -> tuple[type, ...]:
+        """
+        The levels of ``category`` that streams over it are a category of,
+        i.e. those below Markov and comarkov categories that streams
+        implement, swapping and copying step by step: not its trace, since
+        the feedback of a stream delays.
+
+        >>> from discopy import abc, markov, python
+        >>> assert issubclass(Stream[markov.Diagram], abc.MarkovCategory)
+        >>> assert not issubclass(
+        ...     Stream[python.Function], abc.ComarkovCategory)
+        """
+        levels = [level for level in getattr(category, "__mro__", ())
+                  if level.__module__ == "discopy.abc"
+                  and (issubclass(MarkovCategory, level)
+                       or issubclass(ComarkovCategory, level))
+                  and not issubclass(cls, level)
+                  and all(hasattr(cls, method)
+                          for method in level.__abstractmethods__)]
+        return tuple(level for level in levels if not any(
+            other is not level and issubclass(other, level)
+            for other in levels))
 
     category = symmetric.Diagram
     ob = classproperty(lambda cls: Ty[cls.category.ob])
@@ -569,7 +605,7 @@ class Stream[category](FeedbackCategory, TestableGeneric):
         >>> x, m = [S.ob.sequence(markov.Ty(n)) for n in "xm"]
         >>> f = S.sequence("f", x, x, m.delay())
         >>> print(f.head.now)
-        f0 >> Function(x0 @ m0, [0])
+        f0 >> Cofunction(x0 @ m0, [0])
         >>> assert (f.head.dom, f.head.cod) == (x.head, x.head)
         >>> x, m = [Ty.sequence(symmetric.Ty(n)) for n in "xm"]
         >>> Stream.sequence("g", x, x, m.delay()).head
@@ -600,6 +636,9 @@ memory m0 has no head: no step before it writes that memory.
 
     sliding = FeedbackCategory.sliding.failing(messages.STREAM_SLIDING)
     bifunctoriality = FeedbackCategory.bifunctoriality.modulo(up_to_memory)
+    scalar_sliding = SymmetricCategory.scalar_sliding.modulo(up_to_memory)
+    braid_naturality = SymmetricCategory.braid_naturality.modulo(
+        up_to_memory)
     strength = FeedbackCategory.strength.modulo(up_to_memory)
     tightening = FeedbackCategory.tightening.modulo(up_to_memory)
     wait_naturality = DelayCategory.wait_naturality.failing(
@@ -632,7 +671,7 @@ memory m0 has no head: no step before it writes that memory.
         return testable.Equation(*objects, up_to=steps)
 
     @classmethod
-    def equation_factory(cls, *terms: Stream) -> testable.Equation:
+    def Equation(cls, *terms: Stream) -> testable.Equation:
         """
         The equation of a law, compared up to :data:`STEPS` steps of each
         term, see :func:`up_to_steps`: `==` on a stream is intensional, so
@@ -641,8 +680,8 @@ memory m0 has no head: no step before it writes that memory.
 
         >>> x, y = map(Ty.sequence, "xy")
         >>> f = Stream.sequence('f', x, y)
-        >>> assert Stream.equation_factory(f @ Stream.id(), f)
-        >>> assert not Stream.equation_factory(f, Stream.id(x))
+        >>> assert Stream.Equation(f @ Stream.id(), f)
+        >>> assert not Stream.Equation(f, Stream.id(x))
         """
         return testable.Equation(*terms, up_to=up_to_steps)
 
@@ -757,7 +796,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         if mem is None:
             mem = Ty[cls.category.ob]()  # ty: ignore[invalid-type-form]
         if box_factory is None:
-            box_factory = cls.category.box_factory
+            box_factory = cls.category.Box
         now = box_factory(
             f"{name}{n_steps}", dom.now @ mem.now, cod.now @ mem.later.now)
         return cls(now, dom, cod, mem, _later=lambda: cls.sequence(
@@ -897,11 +936,11 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         Construct a stream of diagonal morphisms, a discard when ``n == 0``.
 
         >>> from discopy.markov import Diagram
-        >>> x = Ty.sequence('x')
-        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(Ty())
+        >>> x = Stream[Diagram].ob.sequence('x')
+        >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """
         now = cls.category.copy(dom.now, n)
-        cod = dom ** n if n else type(dom)()
+        cod = dom ** n
         _later = None if dom.is_constant else lambda: cls.copy(dom.later, n)
         return cls(now, dom, cod,
                    _later=_later)

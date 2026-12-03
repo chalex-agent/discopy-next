@@ -74,10 +74,14 @@ def test_Z_conj(legs: int):
 
 
 def test_IndexableAmplitudes():
-    i_a_1 = IndexableAmplitudes(lambda i: 1j)
-    i_a_2 = IndexableAmplitudes(lambda i: 1.0j)
-
-    assert i_a_1 == i_a_2
+    f = lambda i: 1j
+    assert IndexableAmplitudes(f) == IndexableAmplitudes(f)
+    assert IndexableAmplitudes(f) != IndexableAmplitudes(lambda i: 1j)
+    assert IndexableAmplitudes(f) != IndexableAmplitudes(f).conjugate()
+    assert ZBox(1, 1, lambda i: .5 ** i) != ZBox(1, 1, lambda i: .9 ** i)
+    assert ZBox(1, 2) == ZBox(1, 2)
+    with pytest.raises(TypeError):
+        hash(IndexableAmplitudes(f))
 
 
 def test_bSym():
@@ -158,10 +162,9 @@ def test_permutation_path_dagger():
 
 @pytest.mark.parametrize("legs", range(1, 3))
 def test_Z_eq_IndexableAmplitudes(legs: int):
-    Z_l = ZBox(legs, legs, lambda i: 1)
-    Z_r = ZBox(legs, legs, lambda i: 1).dagger()
-
-    assert Z_l == Z_r
+    f = lambda i: 1
+    assert ZBox(legs, legs, f).dagger() == ZBox(legs, legs, f).conjugate()
+    assert ZBox(legs, legs, f).dagger() != ZBox(legs, legs, f)
 
 
 @pytest.mark.parametrize("legs", range(1, 3))
@@ -502,7 +505,7 @@ def test_zbox_truncation():
 
 
 def test_zbox_repr_and_equality():
-    assert repr(ZBox(1, 1, [1, 2])) == "Z(1, 2)"
+    assert repr(ZBox(1, 1, [1, 2])) == "optyx.core.zw.ZBox(1, 1, [1, 2])"
     assert repr(ZBox(1, 1, lambda i: i + 1)) == "Z(1, 2, ...)"
     assert ZBox(1, 1, [1, 2]) != ZBox(1, 2, [1, 2])
 
@@ -521,7 +524,7 @@ def test_select_a_photon_by_its_internal_state(state, overlap):
 
 def test_endo_gradient_of_a_constant():
     from sympy.abc import x
-    assert Endo(2).grad(x) == Diagram.sum_factory((), Mode(1), Mode(1))
+    assert Endo(2).grad(x) == Diagram.Sum((), Mode(1), Mode(1))
 
 
 def test_arithmetic_boxes_are_real():
@@ -673,3 +676,10 @@ def test_zbox_fuses_merged_photons():
     merged = Create(1, 1, 1, 1) >> W(2).dagger() @ W(2).dagger()
     array = (merged >> ZBox(2, 1, lambda _: 1)).to_tensor().eval().array
     assert np.allclose(array, [0, 0, 2])
+
+
+@pytest.mark.parametrize("create", [
+    Create(1, 1, internal_states=([1, 0], [0, 1])), Create(2), Create()])
+def test_create_loads_its_own_tree(create):
+    from discopy.utils import dumps, loads
+    assert loads(dumps(create)) == create

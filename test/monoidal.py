@@ -7,7 +7,7 @@ import numpy as np
 from hypothesis import find
 from pytest import raises
 
-from discopy import closed, symmetric
+from discopy import closed, monoidal, symmetric
 from discopy.cat import *
 from discopy.monoidal import *
 from discopy.drawing import spiral
@@ -637,6 +637,51 @@ def test_Diagram_normal_form():
     assert (f0 @ f1).normal_form(left=True) == Id(x) @ f1 >> f0 @ Id(x)
 
 
+def test_locations():
+    x = Ty('x')
+    io, mem = (Box(n, x, x, locations={n}) for n in ("io", "mem"))
+    both, pure = Box('both', x, x, locations={'io', 'mem'}), Box('a', x, x)
+    assert pure.is_central and not (pure @ io).is_central
+    assert InterchangeEquation(io @ x >> x @ mem, x @ mem >> io @ x)
+    assert not InterchangeEquation(io @ x >> x @ both, x @ both >> io @ x)
+    with raises(AxiomError):
+        (io @ x >> x @ both).interchange(0, 1)
+    assert (x @ both >> io @ x).foliation() == x @ both >> io @ x
+    assert len((io @ x >> x @ both).foliation()) == 1
+    diagram = (x @ x @ io >> both @ x @ x >> x @ pure @ x
+               >> x @ mem @ x >> io @ x @ x)
+    orbit = InterchangeEquation.orbit(diagram)
+    assert len(orbit) > 4
+    for left in (False, True):
+        forms = {other.normal_form(left=left) for other in orbit}
+        assert len(forms) == 1 and forms.pop() in orbit
+    assert from_tree(both.to_tree()) == both != Box('both', x, x)
+    from_generator = Box('f', x, x, locations=iter(['io']))
+    assert from_tree(from_generator.to_tree()) == io.rebuild(name='f')
+    assert both.dagger().locations == both.locations
+    with raises(TypeError):
+        from_tree(io.to_tree() | {'locations': 'io'})
+    assert hash(both) == hash(Box('both', x, x, locations=['mem', 'io']))
+    assert eval(repr(both), vars(monoidal) | {'monoidal': monoidal}) == both
+    assert loads(dumps(diagram)) == diagram
+    assert pickle.loads(pickle.dumps(diagram)) == diagram
+    first, then = io @ x >> x @ both, x @ both >> io @ x
+    assert first.to_hypergraph() != then.to_hypergraph()
+    assert first.to_map() != then.to_map()
+    assert (io @ x >> x @ pure).to_hypergraph()\
+        == (x @ pure >> io @ x).to_hypergraph()
+    assert diagram.to_hypergraph().to_diagram().to_hypergraph()\
+        == diagram.to_hypergraph()
+    assert Diagram.disjoint_interchange(pure, io)
+    assert Diagram.disjoint_interchange(io, mem)
+    assert Diagram.disjoint_interchange(io, both)
+    scalar = Box('s', Ty(), Ty(), locations={'io'})
+    assert Diagram.disjoint_interchange(scalar, scalar)
+    from discopy import symmetric
+    with raises(NotImplementedError):
+        symmetric.Diagram.strategy(locations=True)
+
+
 def test_Diagram_normal_form_foliated():
     x, y = Ty('x'), Ty('y')
     f, g = Box('f', x, y), Box('g', y, x)
@@ -661,8 +706,9 @@ def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
     gs = Id(Ty()).tensor(*(Box(f'g{i}', x, x) for i in range(n)))
     diagram = fs @ x ** n >> x @ gs
     pairs, merge = [], Layer.merge
-    monkeypatch.setattr(Layer, "merge", lambda layer, other: pairs.append(
-        (layer, other)) or merge(layer, other))
+    monkeypatch.setattr(
+        Layer, "merge", lambda layer, other, *args: pairs.append(
+            (layer, other)) or merge(layer, other, *args))
     assert len(diagram.merge_layers()) == n
     assert len(set(pairs)) == len(pairs)
 
@@ -694,6 +740,36 @@ def test_spiral(n_cups=2):
     unit, counit = diagram.boxes[0], diagram.boxes[n_cups + 1]
     spiral_nf = diagram.normal_form()
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
+
+
+def test_interchanges_to_planar_match():
+    """ Every planar match of two caps in a spiral is reached from the spiral
+    by interchangers alone, with no diagram passed twice. """
+    diagram = spiral(3)
+    cap = diagram.boxes[1]
+    for match in diagram.to_map().match((cap @ cap).to_map()):
+        target = match.substitute(cap @ cap)
+        rewrite = diagram.interchanges_to(target)
+        assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        passed = [diagram] + [layer.cod for layer in rewrite.inside]
+        assert len(set(passed)) == len(passed)
+        assert all(isinstance(step, Interchange)
+                   for layer in rewrite.inside for step in layer.steps)
+
+
+def test_rewrite_to_and_normalization_edge_cases():
+    """ Two empty diagrams of different types are not one move apart, and a
+    normaliser without a name still names its steps. """
+    x, y = Ty('x'), Ty('y')
+    with raises(AxiomError):
+        Id(x).rewrite_to(Id(y))
+    f, g = Box('f', x, x), Box('g', x, x)
+
+    class Replace:
+        def __call__(self, diagram, **params):
+            yield g
+
+    assert f.normalization(normalize=Replace()).inside[0].name == "Replace"
 
 
 def test_Id_init():
@@ -1051,7 +1127,7 @@ def test_List():
     from discopy import abc, monoidal
 
     # List[X] is a NamedGeneric on the generator type, cached like Hypergraph.
-    assert List[int].generator_factory is int and List[int] is List[int]
+    assert List[int].Atom is int and List[int] is List[int]
     a, b = List[int](2, 3), List[int](4)
     assert a @ b == List[int](2, 3, 4)
     with raises(TypeError):
@@ -1070,7 +1146,7 @@ def test_List():
         a[2]
 
     assert issubclass(List, abc.Monoid) and a.dom is a.cod is None
-    assert not issubclass(Ty, List) and Ty.generator_factory is Wire
+    assert not issubclass(Ty, List) and Ty.Atom is Wire
     assert all(issubclass(Ty, base)
                for base in (cat.Ob, cat.FreeCategory, abc.ColouredMonoid))
     assert Dim(2, 3)[::-1] == Dim(3, 2) and Dim(2, 3)[0] == Dim(2)
@@ -1222,15 +1298,15 @@ def test_box_factory():
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
-    assert cat.Arrow.box_factory is cat.Box
-    assert circuit.Circuit.box_factory is circuit.Box
-    assert network.Network.box_factory is network.Box
+    assert cat.Arrow.Box is cat.Box
+    assert circuit.Circuit.Box is circuit.Box
+    assert network.Network.Box is network.Box
     for module in (
             monoidal, braided, balanced, symmetric, traced, markov, rigid,
             pivotal, ribbon, closed.monoidal, closed.symmetric,
             closed.markov, compact, frobenius, feedback, tensor, categorial,
             abstract, pregroup, zx):
-        assert module.Diagram.box_factory is module.Box, module
+        assert module.Diagram.Box is module.Box, module
 
 
 def test_decode_without_boxes_and_offsets():
@@ -1557,79 +1633,44 @@ def test_laws():
 
 
 def test_types_of_two_levels():
+    """ Types of two levels never mix: each meeting raises with both levels,
+    and a functor moves a type from one level to the other. """
     from discopy import braided, comarkov, feedback, frobenius, markov
     x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
-    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
-    assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
-    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
-    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
-    f = braided.Box('f', x, y @ x)
-    assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
-    assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
-    assert braided.Box('f', u, u).dom is u
-    assert markov.Copy(u).dom == markov.Ty('u') != u
-    assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
-    assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
-    assert type(Nat(1) @ Nat(2)) is Nat
-    with raises(TypeError, match="one level above the others"):
-        markov.Nat(1) @ comarkov.Nat(1)
-    assert markov.Ty('x') @ u == markov.Ty('x', 'u') == u[:0] @ markov.Ty(
-        'x') @ u
-    with raises(TypeError, match="one level above the others, got markov.Ty"):
-        markov.Ty('x') @ comarkov.Ty('y')
-    incomparable = comarkov.Ty('x')
-    for refuse in (lambda: markov.Ty.cast(incomparable),
-                   lambda: markov.Box('f', incomparable, u),
-                   lambda: markov.Diagram.id(incomparable),
-                   lambda: incomparable @ markov.Box('f', u, u),
-                   lambda: comarkov.Merge(markov.Ty('x'))):
-        with raises(TypeError, match="got (co)?markov.Ty"):
-            refuse()
-    for nat in (markov.Nat, comarkov.Nat):
-        assert isinstance(frobenius.Nat(2), nat)
-        assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
-            1) @ frobenius.Nat(2)
-        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
-    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
-    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
+    assert braided.Ty.cast('x') == braided.Ty('x') and braided.Ty.cast(y) is y
+    assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
+    assert type(Nat(1) @ Nat(2)) is Nat and x @ x == Ty('x', 'x')
+    assert isinstance(frobenius.Nat(2), markov.Nat)
     delayed = feedback.Ty('x')
-    assert type(delayed.inside[0]) is not type(x.inside[0])
-    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
-        'x', 'x')
-    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
-                  lambda: x @ delayed, lambda: u @ delayed,
-                  lambda: feedback.symmetric.Ty('x') @ u,
-                  lambda: feedback.Box('f', x, x)):
+    for mixed in (
+            lambda: x @ y, lambda: braided.Ty.cast(x),
+            lambda: braided.Box('f', u, u), lambda: markov.Copy(u),
+            lambda: Nat(1) @ braided.Nat(2),
+            lambda: markov.Nat(1) @ comarkov.Nat(1),
+            lambda: markov.Nat.cast(frobenius.Nat(2)),
+            lambda: markov.Ty('x') @ comarkov.Ty('y'),
+            lambda: markov.Diagram.id(comarkov.Ty('x')),
+            lambda: comarkov.Merge(markov.Ty('x')),
+            lambda: feedback.balanced.Ty('x') @ delayed,
+            lambda: feedback.Box('f', x, x)):
+        with raises(TypeError, match="Expected a type of .*, got one of"):
+            mixed()
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x):
         with raises(TypeError):
             mixed()
+    F = Functor({x: braided.Ty('x')}, {}, cod=braided.Diagram)
+    assert F(x @ x) == braided.Ty('x', 'x')
 
 
-def test_Layer_level():
-    from discopy import braided
-    x, y = Ty('x'), braided.Ty('y')
-    f = braided.Box('f', y, y)
-    assert Layer.level(braided.Ty, braided.Box) is None
-    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
-    assert Layer.level(braided.Nat, braided.Box) is None
-    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
-        assert Layer.level(*kinds) is braided.Ty
-    layer = Layer(x, f, x)
-    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
-    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
-    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
-
-
-def test_Functor_reads_a_higher_level_type_as_itself():
-    """ A functor of a lower level than the types of a box reads each of them
-    as itself, so that its images compose and a dict keyed on the type finds
-    it (next#703). """
+def test_Functor_reads_no_type_of_another_level():
+    """ A functor of a lower level than the types of a box raises on them,
+    rather than reading each of them as itself (next#703). """
     from discopy import rigid, symmetric
     for x in (rigid.Ty('x'), symmetric.Ty('x')):
-        f, F = Box('f', x, x), Functor.id(Diagram)
-        assert F(x) == x and F(f).dom == F(f.dom) and F(f >> f) == f >> f
-        assert Functor({x: Ty('y')}, {})(x @ x) == Ty('y', 'y')
+        with raises(TypeError, match="Expected a type of monoidal.Ty"):
+            Functor.id(Diagram)(x)
     G = rigid.Functor({rigid.Ty('y'): rigid.Ty('z')}, {})
-    F = Functor(lambda _: G(rigid.Wire('y')), {})  # G reads its own level
+    F = Functor(lambda _: G(rigid.Wire('y')), {}, cod=rigid.Diagram)
     assert F(Ty('x')) == rigid.Ty('z')
 
 
@@ -1646,3 +1687,12 @@ def test_rebuild_keeps_a_name_derived_from_new_data():
     phi = importorskip("sympy.abc").phi
     from discopy.quantum.zx import Scalar
     assert Scalar(phi).lambdify(phi)(2).drawing_name == Scalar(2).drawing_name
+
+
+def test_to_drawing_reads_the_legacy_functor_factory():
+    from pytest import warns
+    x = Ty('x')
+    diagram = Box('f', x, x) >> Box('g', x, x)
+    with warns(DeprecationWarning, match="functor_factory"):
+        drawing = diagram.to_drawing(functor_factory=Functor)
+    assert drawing == diagram.to_drawing()

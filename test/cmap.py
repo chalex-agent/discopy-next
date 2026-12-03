@@ -157,9 +157,10 @@ def test_symmetric_diagram_to_map_encodes_swap_as_wiring():
     assert cm.boxes == ()
     assert cm.edges == (3, 2, 1, 0)
 
-    x = symmetric.Ty("x")
     with raises(AxiomError):
+        x = monoidal.Ty("x")
         monoidal.CMap(x @ x, x @ x, (), (3, 2, 1, 0)).to_diagram()
+    x = symmetric.Ty("x")
     assert symmetric.CMap(x @ x, x @ x, (), (3, 2, 1, 0))\
         == symmetric.CMap.swap(x, x)
 
@@ -411,7 +412,8 @@ def test_explicit_trace_on_a_subclass():
 
     @factory
     class Recipe(sym.Diagram):
-        """ A user subclass of a symmetric category. """
+        """ A user subclass of a symmetric category, on its types. """
+        ob = sym.Ty
 
     class Step(sym.Box, Recipe):
         """ A box in a recipe. """
@@ -419,7 +421,7 @@ def test_explicit_trace_on_a_subclass():
     class Reduce(sym.Trace, Step):
         """ A recipe knows how to feed one of its outputs back. """
 
-    Recipe.trace_factory = Reduce
+    Recipe.Trace = Reduce
     x = sym.Ty("x")
     f = Step("f", x, x)
 
@@ -427,7 +429,7 @@ def test_explicit_trace_on_a_subclass():
     assert traced.to_diagram() == Reduce(f, False)
     assert f.to_hypergraph().trace().to_diagram() == Reduce(f, False)
 
-    Recipe.trace_factory = sym.Trace
+    Recipe.Trace = sym.Trace
     with raises(TypeError, match="Expected .*Recipe, got feedback.symmetric.Trace"):
         cmap.CMap[Recipe].from_box(f).trace().to_diagram()
 
@@ -486,13 +488,13 @@ def test_curry_uncurry_roundtrip(module):
     right = cmap.curry(left=False)
     assert right.dom == y
     assert right.cod == x >> z
-    assert right.boxes == (module.Diagram.curry_factory(f, 1, False), )
+    assert right.boxes == (module.Diagram.Curry(f, 1, False), )
     assert f.curry(left=False).to_map() == right
 
     left = cmap.curry(left=True)
     assert left.dom == x
     assert left.cod == z << y
-    assert left.boxes == (module.Diagram.curry_factory(f, 1, True), )
+    assert left.boxes == (module.Diagram.Curry(f, 1, True), )
     assert f.curry(left=True).to_map() == left
     assert cmap.curry() == left, "curry defaults to the left, see #560"
 
@@ -501,7 +503,7 @@ def test_curry_uncurry_roundtrip(module):
     assert uncurried.dom == x @ y
     assert uncurried.cod == z
     assert uncurried.boxes == (
-        h, module.Diagram.eval_factory(x >> z, left=False))
+        h, module.Diagram.Eval(x >> z, left=False))
     assert h.uncurry(left=False).to_map() == uncurried
 
     w = module.Ty("w")
@@ -510,16 +512,16 @@ def test_curry_uncurry_roundtrip(module):
     assert right_two.dom == x @ y @ z
     assert right_two.cod == w
     assert right_two.boxes == (
-        module.Diagram.curry_factory(k, 2, False),
-        module.Diagram.eval_factory(x @ y >> w, left=False))
+        module.Diagram.Curry(k, 2, False),
+        module.Diagram.Eval(x @ y >> w, left=False))
 
     left_two = k.to_map().curry(n=2, left=True).uncurry(
         n=2, left=True)
     assert left_two.dom == x @ y @ z
     assert left_two.cod == w
     assert left_two.boxes == (
-        module.Diagram.curry_factory(k, 2, True),
-        module.Diagram.eval_factory(w << y @ z, left=True))
+        module.Diagram.Curry(k, 2, True),
+        module.Diagram.Eval(w << y @ z, left=True))
 
     right_nested = k.to_map().curry(left=False).curry(
         left=False).uncurry(n=2, left=False)
@@ -917,7 +919,7 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
         x, y, z = map(module.Ty, "xyz")
         f = module.Box("f", x @ y, z)
         curried = f.to_map().curry(left=False)
-        assert curried.boxes == (module.Diagram.curry_factory(f, 1, False), )
+        assert curried.boxes == (module.Diagram.Curry(f, 1, False), )
         assert curried.uncurry(left=False) != f.to_map()
 
     x, y, z = map(compact.Ty, "xyz")
@@ -932,23 +934,6 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
         assert f.to_map().curry(left=True).boxes == (module.Cap(y, y.l), f)
         assert f.to_map().curry(left=False).boxes == (module.Cap(x.r, x), f)
         assert f.to_map().curry().uncurry() != f.to_map()
-
-
-def test_closed_to_compact():
-    from discopy.feedback.closed.markov import Box, Coeval, Eval, Ty
-    x, y, z = map(Ty, "xyz")
-    f = Box("f", x @ y, z)
-
-    for left in (True, False):
-        source = f.to_map().curry(left=left).uncurry(left=left)
-        result = source.to_compact()
-        exp = z << y if left else x >> z
-        assert result == f.curry(left=left).uncurry(left=left)\
-            .to_compact().to_map()
-        assert result.boxes == (
-            f,
-            Coeval(exp, left=left),
-            Eval(exp, left=left))
 
 
 def test_from_glued_agrees_with_folding():
@@ -1123,8 +1108,8 @@ def test_permutation_is_one_involution():
         assert direct >> inverse == M.id(direct.dom)
     assert M.permutation(range(3), x @ y @ z) == M.id(x @ y @ z)
     dims = [Dim(2), Dim(3), Dim(4)]
-    assert TM.permutation([2, 0, 1], dims).eval()\
-        == T.permutation([2, 0, 1], dims).eval()
+    assert TM.permutation([2, 0, 1], dims).eval(dtype=float)\
+        == T.permutation([2, 0, 1], dims).eval(dtype=float)
     with raises(ValueError):
         M.permutation([0, 0], [x, y])
 
@@ -1355,7 +1340,7 @@ def test_match_needs_a_connected_map():
 def test_CMap_explicit_trace_of_n_wires_is_the_n_nested_ones():
     """
     The ``n``-wire trace is the nest of ``n`` one-wire traces, on both kinds
-    of ``trace_factory``: a class, where the whole nest is one trace box on
+    of ``Trace``: a class, where the whole nest is one trace box on
     the diagram, and a class method, where the cups and caps of a pivotal
     category are atomic and the nest is the onion of ``n`` pairs. So taking
     them in one pass is the same map, not just the same morphism.
@@ -1447,7 +1432,7 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
 def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     """
     The onion in one call *is* the pivotal trace, so it is built only when
-    ``trace_factory`` is pivotal's own ``Trace`` box: a category overriding it
+    ``Trace`` is pivotal's own ``Trace`` box: a category overriding it
     with a class method gets the nest its own factory builds, one wire at a
     time, rather than the cups and caps it never asked for.
     """
@@ -1465,7 +1450,7 @@ def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
 
             onion = cmap.explicit_trace(4, left)
             monkeypatch.setattr(
-                module.Diagram, "trace_factory", classmethod(overridden))
+                module.Diagram, "Trace", classmethod(overridden))
             assert cmap.explicit_trace(4, left) == onion
             monkeypatch.undo()
             assert calls == 4 * [left], (module.__name__, left, calls)

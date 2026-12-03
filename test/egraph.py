@@ -43,7 +43,8 @@ def test_samples_are_independent():
 
 def test_category_has_flags():
     with raises(AxiomError):
-        EGraph[symmetric.Diagram].from_diagram(symmetric.Box('f', x, x))
+        EGraph[symmetric.Diagram].from_diagram(
+            symmetric.Box('f', symmetric.Ty('x'), symmetric.Ty('x')))
 
 
 def test_effects_are_kept():
@@ -150,7 +151,7 @@ def test_effects_stay_outside_joins():
         spider(Markov.from_diagram(sample @ f), f))
     diagram = graph.to_diagram()
     assert sample in diagram.boxes and joins(diagram) == [
-        ['Discard(x) @ f', 'Function(x @ x, [0])']]
+        ['Cofunction(x @ x, [0])', 'Discard(x) @ f']]
     assert len(graph.sections()) == 2
 
 
