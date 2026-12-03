@@ -13,3 +13,4 @@
 - [x] STYLE.md: case, naming of functors, categories and transformations, tensor-built types, British spelling, double quotes, numpydoc
 - [x] CONTRIBUTING.md and README.md follow it, README baselines regenerated
 - [ ] the rest, split by module: one pull request each, listed on this one
+- [WIP] @amp-T-57ece1b4-2026-12-03 17:46 toumix's review of 12-03 on STYLE.md: ten threads, each changed and answered
