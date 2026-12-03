@@ -32,8 +32,8 @@ Summary
 See also
 --------
 
-* :class:`~discopy.tensor.Tensor` is a subclass of :class:`Matrix` with the
-  Kronecker product as tensor.
+* :class:`~discopy.tensor.Tensor` is a sibling of :class:`Matrix` on
+  :class:`Array`, with the Kronecker product as tensor.
 
 """
 from __future__ import annotations
