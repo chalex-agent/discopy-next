@@ -10,7 +10,7 @@ category, of which :mod:`~discopy.compact` is the case where the exponential
 of ``x`` is its dual: :cite:t:`HajgatoHasegawa13` show that a traced
 :math:`*`-autonomous category is compact closed. It is the setting of the
 geometry of interaction, :cite:t:`AbramskyEtAl02`, where
-:class:`~discopy.interaction.Int` takes a traced category to a compact one.
+:func:`~discopy.interaction.Int` takes a traced category to a compact one.
 
 >>> x, y = Ty('x'), Ty('y')
 >>> assert Swap(x, x).trace().dom == x

@@ -161,6 +161,7 @@ PRISM_BRAID_NATURALITY = (
     "natural in it only up to the naturality of merge, which a hypergraph "
     "does not decide.")
 NO_SWAP = "{} is not symmetric, it has no swaps."
+NOT_BALANCED_TRACED = "{} is not a balanced traced category."
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (

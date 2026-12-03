@@ -18,7 +18,8 @@ Summary
     :toctree:
 
     Ty
-    Diagram
+    Ribbon
+    Compact
     Net
     Box
     Agent
@@ -95,15 +96,16 @@ from discopy import (
     messages
 )
 from discopy.abc import (
-    CompactCategory, DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup,
-    RibbonCategory, RigidCategory, SymmetricCategory, TracedCategory)
-from discopy.feedback import symmetric as feedback_symmetric
+    BalancedCategory, CompactCategory, DaggerCategory,
+    DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory, RigidCategory,
+    SymmetricCategory, TracedCategory)
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
     Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
     axiom, quotient)
 from discopy.cat import assert_iscomposable
+from discopy.feedback import symmetric as traced
 from discopy.python import finset
 from discopy.utils import (
     AxiomError, BinaryBoxConstructor, factory, classproperty, unbiased,
@@ -328,14 +330,16 @@ class Ty[natural](Pregroup, TestableGeneric):
                 type(self)(positive[i:], second_negative))
 
 
-@factory
 @dataclass(unsafe_hash=True)
-class Diagram[natural](
+class Ribbon[natural](
         RibbonCategory, DaggerMonoidalCategory, TestableGeneric):
     """
     An integer diagram from ``x`` to ``y`` is a :attr:`natural` diagram
     from ``x.positive @ y.negative`` to ``y.positive @ x.negative``, i.e.
-    the positive halves go forward and the negative halves backward.
+    the positive halves go forward and the negative halves backward. Over a
+    balanced traced :attr:`natural` category, they form its free ribbon
+    category :cite:p:`JoyalEtAl96`, the inverses of its braid and twist being
+    their daggers.
 
     Parameters:
         inside : The natural diagram inside.
@@ -346,45 +350,23 @@ class Diagram[natural](
     -------
     >>> from discopy.ribbon import Ty as T, Box
     >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-    >>> f = Diagram(Box('f', T('x', 'v'), T('y', 'u')), x, y)
+    >>> f = Ribbon(Box('f', T('x', 'v'), T('y', 'u')), x, y)
     >>> assert f.inside.dom == x.positive @ y.negative
     >>> assert f.inside.cod == y.positive @ x.negative
 
     Note
     ----
-    By default we take ``natural = ribbon.Diagram`` but this can be any class
-    with the methods for a balanced traced category, or for a symmetric traced
-    one, see :meth:`is_symmetric`. For example, the category of boolean
-    matrices with the direct sum has a trace given by reflexive transitive
-    closure. We can use it to check the snake equations:
-
-    >>> from discopy.abc import Nat
-    >>> from discopy.matrix import Matrix
-    >>> T, D = Ty[Nat], Diagram[Matrix[bool]]
-    >>> two = T(Nat(2), Nat(2))
-    >>> assert D.id(two).transpose()\\
-    ...     == D.id(two)\\
-    ...     == D.id(two).transpose(left=True)
-
-    Python functions with tuples as tensor have neither dagger nor twist,
-    their integer diagrams are the lenses of :mod:`~discopy.lens`:
-
-    >>> from discopy.python import Function
-    >>> R = Ty[Function.ob]((float, ), (float, ))
-    >>> inside = Function(
-    ...     lambda a, da: (a * a, 2 * a * da), (float, float), (float, float))
-    >>> square = Diagram[Function](inside, R, R)
-    >>> assert (square @ square).inside(2., 3., 1., 1.) == (4., 9., 6., 4.)
-    >>> assert (square >> square).dom == R == (square >> square).cod
+    By default we take ``natural = ribbon.Diagram``, the free balanced traced
+    category. Over a symmetric traced one, take :class:`Compact` instead, or
+    let :func:`Int` choose.
     """
     @classmethod
     def checked_params(cls) -> tuple:
         """
-        The free traced symmetric and compact categories: the planar ones
-        have no normal form to compare the insides of their integer
-        diagrams by yet.
+        None: the planar categories have no normal form to compare the
+        insides of their integer diagrams by yet.
         """
-        return (feedback_symmetric.Diagram, compact.Diagram)
+        return ()
 
     ar = classproperty(lambda cls: cls)
     natural = ribbon.Diagram
@@ -396,7 +378,7 @@ class Diagram[natural](
     cod: Ty
 
     @classmethod
-    def Equation(cls, *terms: Diagram) -> AbstractEquation:
+    def Equation(cls, *terms: Ribbon) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the :attr:`natural` category on their insides.
@@ -405,9 +387,9 @@ class Diagram[natural](
         -------
         >>> from discopy.compact import Ty as T, Box as B, Diagram as D
         >>> x = Ty[T](T('x'), T())
-        >>> f = Diagram[D](B('f', T('x'), T('x')), x, x)
-        >>> assert Diagram[D].Equation(f, f >> Diagram[D].id(x))
-        >>> assert not Diagram[D].Equation(f, f >> f)
+        >>> f = Ribbon[D](B('f', T('x'), T('x')), x, x)
+        >>> assert Ribbon[D].Equation(f, f >> Ribbon[D].id(x))
+        >>> assert not Ribbon[D].Equation(f, f >> f)
         """
         return Equation(*terms, up_to=lambda diagram: (
             diagram.dom, diagram.cod, quotient(cls.natural, diagram.inside)))
@@ -451,7 +433,7 @@ class Diagram[natural](
         >>> from discopy.utils import dumps, loads
         >>> from discopy.ribbon import Ty as T, Box
         >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-        >>> f = Diagram(Box('f', T('x', 'v'), T('y', 'u')), x, y)
+        >>> f = Ribbon(Box('f', T('x', 'v'), T('y', 'u')), x, y)
         >>> assert loads(dumps(f)) == f
         """
         return {
@@ -462,7 +444,7 @@ class Diagram[natural](
             'cod': self.cod.to_tree()}
 
     @classmethod
-    def from_tree(cls, tree: dict) -> Diagram:
+    def from_tree(cls, tree: dict) -> Ribbon:
         """ Decode a serialised integer diagram, see :meth:`to_tree`. """
         factory = cls[resolve_factory(tree['natural'])]
         return factory(*map(from_tree, (
@@ -477,49 +459,10 @@ class Diagram[natural](
         reads a daggered box off its :code:`ar_map`.
 
         >>> from discopy import compact, python
-        >>> assert Diagram[compact.Diagram].has_dagger()
-        >>> assert not Diagram[python.Function].has_dagger()
+        >>> assert Compact[compact.Diagram].has_dagger()
+        >>> assert not Compact[python.Function].has_dagger()
         """
         return issubclass(cls.natural, DaggerCategory)
-
-    @classmethod
-    def levels(cls, natural=None) -> tuple[type, ...]:
-        """
-        Compact rather than ribbon when the :attr:`natural` category is
-        symmetric, so that integer diagrams declare as much structure as
-        they have, see :meth:`is_symmetric`.
-
-        >>> from discopy import compact
-        >>> assert issubclass(Diagram[compact.Diagram], CompactCategory)
-        >>> assert not issubclass(Diagram, CompactCategory)
-        """
-        return (CompactCategory, ) if isinstance(natural, type)\
-            and issubclass(natural, SymmetricCategory) else ()
-
-    @classmethod
-    def swap(cls, left: Ty, right: Ty) -> Diagram:
-        """
-        The swap of integer diagrams, their braid when the :attr:`natural`
-        category is symmetric.
-
-        >>> from discopy.compact import Ty as T, Diagram as D
-        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-        >>> assert Diagram[D].swap(x, y) == Diagram[D].braid(x, y)
-        """
-        if not cls.is_symmetric():
-            raise AxiomError(messages.NO_SWAP.format(
-                factory_name(cls.natural)))
-        return cls.braid(left, right)
-
-    @classmethod
-    def is_symmetric(cls) -> bool:
-        """
-        Whether the integer diagrams are symmetric, i.e. compact rather than
-        ribbon: when the :attr:`natural` category is, in which case its braid
-        is its own inverse and its twist is the identity, so that it need not
-        have a dagger nor a twist.
-        """
-        return issubclass(cls.natural, SymmetricCategory)
 
     @classmethod
     def natural_braid(
@@ -527,41 +470,34 @@ class Diagram[natural](
             ) -> natural:
         """
         The braid of the :attr:`natural` category or its inverse, i.e. the
-        dagger of the braid, or the braid the other way around when
-        :meth:`is_symmetric`.
+        dagger of the braid.
 
         Parameters:
             left : The natural type on the left of the braid.
             right : The natural type on the right of the braid.
             inverse : Whether to take the inverse, from ``right @ left``.
         """
-        if not inverse:
-            return cls.natural.braid(
-                left, right)  # ty: ignore[invalid-return-type]
-        if cls.is_symmetric():
-            return cls.natural.braid(
-                right, left)  # ty: ignore[invalid-return-type]
-        return cls.natural.braid(left, right).dagger()
+        braid = cls.natural.braid(left, right)
+        return braid.dagger() if inverse\
+            else braid  # ty: ignore[invalid-return-type]
 
     @classmethod
     def natural_twist(cls, dom: natural.ob, inverse: bool = False) -> natural:
         """
         The twist of the :attr:`natural` category or its inverse, i.e. the
-        dagger of the twist, or the identity when :meth:`is_symmetric`.
+        dagger of the twist.
 
         Parameters:
             dom : The natural type to twist.
             inverse : Whether to take the inverse twist.
         """
-        if cls.is_symmetric():
-            return cls.natural.id(dom)
         twist = cls.natural.twist(dom)
         if inverse:
             twist = twist.dagger()
         return twist  # ty: ignore[invalid-return-type]
 
     @unbiased
-    def then(self, other: Diagram):
+    def then(self, other: Ribbon):
         """
         The composition of two integer diagrams.
 
@@ -575,8 +511,8 @@ class Diagram[natural](
         >>> x0, y0, z0 = map(T, [obj + "0" for obj in "xyz"])
         >>> x1, y1, z1 = map(T, [obj + "1" for obj in "xyz"])
         >>> X, Y, Z = Ty[T](x0, x1), Ty[T](y0, y1), Ty[T](z0, z1)
-        >>> f = Diagram[D](B('f', x0 @ y1, y0 @ x1), X, Y)
-        >>> g = Diagram[D](B('g', y0 @ z1, z0 @ y1), Y, Z)
+        >>> f = Int(D)(B('f', x0 @ y1, y0 @ x1), X, Y)
+        >>> g = Int(D)(B('g', y0 @ z1, z0 @ y1), Y, Z)
         >>> (f >> g).draw(doctest='docs/_static/int/composition.svg')
 
         .. image:: /_static/int/composition.svg
@@ -617,7 +553,7 @@ class Diagram[natural](
         return type(self)(inside, dom, cod)
 
     @classmethod
-    def id(cls, dom: Ty | None = None) -> Diagram:
+    def id(cls, dom: Ty | None = None) -> Ribbon:
         """
         The identity on an integer type.
 
@@ -629,14 +565,14 @@ class Diagram[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> f = Diagram[D](B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
-        >>> (Diagram[D].id(x @ -u) >> f).draw(
+        >>> f = Int(D)(B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> (Int(D).id(x @ -u) >> f).draw(
         ...     doctest='docs/_static/int/idl.svg')
 
         .. image:: /_static/int/idl.svg
             :align: center
 
-        >>> (f >> Diagram[D].id(y @ -v)).draw(
+        >>> (f >> Int(D).id(y @ -v)).draw(
         ...     doctest='docs/_static/int/idr.svg')
 
         .. image:: /_static/int/idr.svg
@@ -661,8 +597,8 @@ class Diagram[natural](
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
         >>> x_, y_, u_, v_ = map(lambda x: Ty[T](x + '_'), "xyuv")
-        >>> f = Diagram[D](B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
-        >>> f_ = Diagram[D](
+        >>> f = Int(D)(B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> f_ = Int(D)(
         ...     B('f_', T('x_', 'v_'), T('y_', 'u_')), x_ @ -u_, y_ @ -v_)
         >>> (f @ f_).draw(doctest='docs/_static/int/tensor.svg')
 
@@ -679,13 +615,13 @@ class Diagram[natural](
         return type(self)(inside, self.dom @ other.dom, self.cod @ other.cod)
 
     @classmethod
-    def braid(cls, left: Ty, right: Ty) -> Diagram:
+    def braid(cls, left: Ty, right: Ty) -> Ribbon:
         """
         The braid of integer diagrams is given by the following diagram:
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, u, y, v = map(Ty[T], "xuyv")
-        >>> Diagram.braid(x @ -u, y @ -v).draw(
+        >>> Ribbon.braid(x @ -u, y @ -v).draw(
         ...     doctest="docs/_static/int/braid.svg")
 
         .. image:: /_static/int/braid.svg
@@ -704,24 +640,7 @@ class Diagram[natural](
         return cls(braids >> twists, left @ right, right @ left)
 
     @classmethod
-    def permutation(cls, xs: Sequence[int], doms: Sequence[Ty]) -> Diagram:
-        xs = finset.Permutation(xs, len(doms))
-        dom = cls.ob.tensor(*doms) if doms else cls.ob.unit()
-        if xs.is_identity:
-            return cls.id(dom)
-
-        base = cls.natural
-        positive = [ob.positive for ob in doms]
-        negative = [doms[i].negative for i in reversed(xs)]
-        inside = (
-            base.permutation(xs, positive) @
-            base.permutation(xs.rotate(), negative)
-        )
-        cod = cls.ob.tensor(*(doms[i] for i in xs)) if doms else cls.ob.unit()
-        return cls(inside, dom, cod)
-
-    @classmethod
-    def cups(cls, left: Ty, right: Ty) -> Diagram:
+    def cups(cls, left: Ty, right: Ty) -> Ribbon:
         """
         The integer cups are given by natural identities.
 
@@ -737,9 +656,9 @@ class Diagram[natural](
         >>> from discopy.monoidal import Equation
         >>> x = Ty('x')
         >>> Equation(
-        ...     Diagram.caps(x, -x) @ x >> x @ Diagram.cups(-x, x),
-        ...     Diagram.id(x),
-        ...     x @ Diagram.caps(-x, x) >> Diagram.cups(x, -x) @ x).draw(
+        ...     Ribbon.caps(x, -x) @ x >> x @ Ribbon.cups(-x, x),
+        ...     Ribbon.id(x),
+        ...     x @ Ribbon.caps(-x, x) >> Ribbon.cups(x, -x) @ x).draw(
         ...         doctest="docs/_static/int/int-snake-equations.svg")
 
         .. image:: /_static/int/int-snake-equations.svg
@@ -750,7 +669,7 @@ class Diagram[natural](
         return cls(inside, left @ right, type(left)())
 
     @classmethod
-    def caps(cls, left: Ty, right: Ty) -> Diagram:
+    def caps(cls, left: Ty, right: Ty) -> Ribbon:
         """
         The integer caps are given by natural identities.
 
@@ -768,7 +687,7 @@ class Diagram[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> f = Diagram[D](B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> f = Int(D)(B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
         >>> from discopy.monoidal import Equation
         >>> Equation(f, f[::-1], symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/int/dagger.svg")
@@ -795,7 +714,7 @@ class Diagram[natural](
         -------
         >>> from discopy import frobenius
         >>> x = Ty[frobenius.Ty]('x')
-        >>> D = Diagram[frobenius.Diagram]
+        >>> D = Int(frobenius.Diagram)
         >>> left_snake = D.id(-x).transpose(left=True)
         >>> right_snake = D.id(-x).transpose(left=False)
         >>> assert left_snake.simplify() == D.id(x) == right_snake.simplify()
@@ -812,12 +731,12 @@ class Diagram[natural](
         return type(self)(self.inside.simplify(), self.dom, self.cod)
 
     @wraps(balanced.Diagram.naturality)
-    def naturality(self, i: int, left=True, down=True, braid=None) -> Diagram:
+    def naturality(self, i: int, left=True, down=True, braid=None) -> Ribbon:
         return type(self)(
             self.inside.naturality(i, left, down, braid), self.dom, self.cod)
 
     def trace(self, n: int | tuple[int, int] = 1, left: bool = False
-              ) -> Diagram:
+              ) -> Ribbon:
         """
         The trace of an integer diagram over the last ``n`` atoms of each half
         of its domain and codomain, or the first when ``left``, is the natural
@@ -834,7 +753,7 @@ class Diagram[natural](
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
         >>> A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
-        >>> f = Diagram[D](
+        >>> f = Int(D)(
         ...     Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
         >>> assert f.trace().dom == A and f.trace().cod == B
         >>> f.trace().draw(doctest="docs/_static/int/trace.svg")
@@ -848,8 +767,8 @@ class Diagram[natural](
         made of cups and caps, up to the axioms of traced categories, which
         the hypergraph decides when the natural category is symmetric:
 
-        >>> feedback = A @ Diagram[D].caps(U, -U) >> f @ -U\\
-        ...     >> B @ Diagram[D].cups(U, -U)
+        >>> feedback = A @ Int(D).caps(U, -U) >> f @ -U\\
+        ...     >> B @ Int(D).cups(U, -U)
         >>> assert f.trace().inside.to_hypergraph()\\
         ...     == feedback.inside.to_hypergraph()
         """
@@ -885,7 +804,7 @@ class Diagram[natural](
         >>> a, a_, u, u_ = map(T, ["a", "a'", "u", "u'"])
         >>> A, U = Ty[T](a, a_), Ty[T](u, u_)
         >>> box = Box('f', a @ u @ u_ @ a_, a @ u @ u_ @ a_)
-        >>> f = Diagram[D](box, A @ U, A @ U)
+        >>> f = Int(D)(box, A @ U, A @ U)
         >>> assert f.split_memory() == f.split_memory(mem=U) == (A, A, U)
         >>> assert f.trace(mem=U) == f.trace() == f.feedback(cod=A)
         """
@@ -915,30 +834,24 @@ class Diagram[natural](
         return tuple(map(len, mem))  # ty: ignore[invalid-return-type]
 
     @classmethod
-    def twist(cls, dom: Ty) -> Diagram:
+    def twist(cls, dom: Ty) -> Ribbon:
         """
         The twist of an integer type is the trace of its braid, as in
-        :mod:`~discopy.ribbon`, i.e. the identity when :meth:`is_symmetric`.
+        :mod:`~discopy.ribbon`.
 
         Parameters:
             dom : The integer type to twist.
 
         Example
         -------
-        >>> from discopy import compact
         >>> x = Ty('x')
-        >>> assert Diagram.twist(x).dom == x == Diagram.twist(x).cod
-        >>> X = Ty[compact.Ty]('x')
-        >>> assert Diagram[compact.Diagram].twist(X)\\
-        ...     == Diagram[compact.Diagram].id(X)
+        >>> assert Ribbon.twist(x).dom == x == Ribbon.twist(x).cod
         """
-        if cls.is_symmetric():
-            return cls.id(dom)
         return cls.braid(dom, dom).trace(
             tuple(map(len, dom)))  # ty: ignore[invalid-argument-type]
 
     def curry(self, n: int | tuple[int, int] = 1, left: bool = True
-              ) -> Diagram:
+              ) -> Ribbon:
         """
         The currying of an integer diagram is given by caps, as in any rigid
         category, over the last ``n`` atoms of each half of its domain, or the
@@ -954,7 +867,7 @@ class Diagram[natural](
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
         >>> X, Y = Ty[T](x, x_), Ty[T](y, y_)
-        >>> f = Diagram[D](Box('f', x @ y_, y @ x_), X, Y)
+        >>> f = Int(D)(Box('f', x @ y_, y @ x_), X, Y)
         >>> assert f.curry().dom == Ty[T]() and f.curry().cod == Y @ -X
         >>> assert f.curry().uncurry().inside.to_hypergraph()\\
         ...     == f.inside.to_hypergraph()
@@ -985,7 +898,7 @@ class Diagram[natural](
         return base, -exponent
 
     def uncurry(self, n: int | tuple[int, int] = 1, left: bool = True
-                ) -> Diagram:
+                ) -> Ribbon:
         """
         The uncurrying of an integer diagram is its evaluation, as in any
         rigid category, over the exponent at the end of its codomain, or at
@@ -1002,7 +915,7 @@ class Diagram[natural](
         return self @ exponent >> self.ev(base, exponent, True) if left\
             else exponent @ self >> self.ev(base, exponent, False)
 
-    def rotate(self, left: bool = False) -> Diagram:
+    def rotate(self, left: bool = False) -> Ribbon:
         """
         The rotation of an integer diagram is its :meth:`transpose`, since it
         has no box to rotate.
@@ -1019,26 +932,163 @@ class Diagram[natural](
     to_drawing = lambda self: self.inside.to_drawing()
 
 
-def Int(category: type[TracedCategory]) -> type[RibbonCategory]:
+class Compact(Ribbon, CompactCategory):
     """
-    The Int construction, i.e. the free ribbon category on a given balanced
-    traced `category`, or the free compact category on a symmetric traced
-    one, with :class:`interaction.Ty` as objects and
-    :class:`interaction.Diagram` as arrows.
-
-    Parameters:
-        category : A balanced or symmetric traced category, i.e. an arrow
-            type.
+    Integer diagrams over a symmetric traced :attr:`natural` category form its
+    free compact category :cite:p:`JoyalEtAl96`: the braid of the
+    :attr:`natural` category is its own inverse and its twist the identity,
+    so that it needs neither a dagger nor a twist.
 
     Example
     -------
-    >>> from discopy.ribbon import Diagram as D
-    >>> assert Int(D) == Diagram[D]
+    The category of boolean matrices with the direct sum has a trace given
+    by reflexive transitive closure. We can use it to check the snake
+    equations:
+
+    >>> from discopy.abc import Nat
+    >>> from discopy.matrix import Matrix
+    >>> T, D = Ty[Nat], Compact[Matrix[bool]]
+    >>> two = T(Nat(2), Nat(2))
+    >>> assert D.id(two).transpose()\\
+    ...     == D.id(two)\\
+    ...     == D.id(two).transpose(left=True)
+
+    Python functions with tuples as tensor have neither dagger nor twist,
+    their integer diagrams are the lenses of :mod:`~discopy.lens`:
+
+    >>> from discopy.python import Function
+    >>> R = Ty[Function.ob]((float, ), (float, ))
+    >>> inside = Function(
+    ...     lambda a, da: (a * a, 2 * a * da), (float, float), (float, float))
+    >>> square = Int(Function)(inside, R, R)
+    >>> assert (square @ square).inside(2., 3., 1., 1.) == (4., 9., 6., 4.)
+    >>> assert (square >> square).dom == R == (square >> square).cod
     """
-    return Diagram[category]  # ty: ignore[invalid-type-form]
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The free traced symmetric and compact categories, the default
+        :attr:`natural` category and the one of the drawings.
+        """
+        return (cls.natural, compact.Diagram)
+
+    natural = traced.Diagram
+
+    @classmethod
+    def natural_braid(
+            cls, left: Ribbon.natural.ob, right: Ribbon.natural.ob,
+            inverse: bool = False) -> Ribbon.natural:
+        """
+        The swap of the :attr:`natural` category, the other way around for
+        its inverse.
+
+        Parameters:
+            left : The natural type on the left of the swap.
+            right : The natural type on the right of the swap.
+            inverse : Whether to take the inverse, from ``right @ left``.
+        """
+        return cls.natural.braid(*(right, left) if inverse else (
+            left, right))  # ty: ignore[invalid-return-type]
+
+    @classmethod
+    def natural_twist(cls, dom: Ribbon.natural.ob, inverse: bool = False
+                      ) -> Ribbon.natural:
+        """
+        The identity of the :attr:`natural` category, the twist of a
+        symmetric category.
+
+        Parameters:
+            dom : The natural type to twist.
+            inverse : Whether to take the inverse twist, the same.
+        """
+        # pylint: disable-next=unused-argument  # the twist is self-inverse
+        return cls.natural.id(dom)
+
+    @classmethod
+    def twist(cls, dom: Ty) -> Ribbon:
+        """
+        The twist of an integer type, the identity.
+
+        Parameters:
+            dom : The integer type to twist.
+
+        Example
+        -------
+        >>> from discopy import compact
+        >>> X = Ty[compact.Ty]('x')
+        >>> assert Int(compact.Diagram).twist(X)\\
+        ...     == Int(compact.Diagram).id(X)
+        """
+        return cls.id(dom)
+
+    @classmethod
+    def swap(cls, left: Ty, right: Ty) -> Ribbon:
+        """
+        The swap of integer diagrams, their braid.
+
+        Parameters:
+            left : The object on the left of the swap.
+            right : The object on the right of the swap.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty as T, Diagram as D
+        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
+        >>> assert Int(D).swap(x, y) == Int(D).braid(x, y)
+        """
+        return cls.braid(left, right)
+
+    @classmethod
+    def permutation(cls, xs: Sequence[int], doms: Sequence[Ty]) -> Ribbon:
+        xs = finset.Permutation(xs, len(doms))
+        dom = cls.ob.tensor(*doms) if doms else cls.ob.unit()
+        if xs.is_identity:
+            return cls.id(dom)
+
+        base = cls.natural
+        positive = [ob.positive for ob in doms]
+        negative = [doms[i].negative for i in reversed(xs)]
+        inside = (
+            base.permutation(xs, positive) @
+            base.permutation(xs.rotate(), negative)
+        )
+        cod = cls.ob.tensor(*(doms[i] for i in xs)) if doms else cls.ob.unit()
+        return cls(inside, dom, cod)
 
 
-Id = Diagram.id
+def Int(category: type) -> type[Ribbon]:
+    """
+    The Int construction :cite:p:`JoyalEtAl96`: the free compact category
+    :class:`Compact` on a symmetric traced `category`, or else the free
+    ribbon category :class:`Ribbon` on a balanced traced one, with
+    :class:`Ty` as objects in both.
+
+    Parameters:
+        category : A balanced traced category, i.e. an arrow type.
+
+    Raises:
+        TypeError : When `category` is not a balanced traced category.
+
+    Example
+    -------
+    >>> from discopy import compact, ribbon, symmetric
+    >>> assert Int(ribbon.Diagram) is Ribbon[ribbon.Diagram]
+    >>> assert Int(compact.Diagram) is Compact[compact.Diagram]
+    >>> Int(symmetric.Diagram)
+    Traceback (most recent call last):
+    ...
+    TypeError: symmetric.Diagram is not a balanced traced category.
+    """
+    if isinstance(category, type) and issubclass(category, TracedCategory):
+        if issubclass(category, SymmetricCategory):
+            return Compact[category]
+        if issubclass(category, BalancedCategory):
+            return Ribbon[category]
+    raise TypeError(messages.NOT_BALANCED_TRACED.format(
+        factory_name(category) if isinstance(category, type) else category))
+
+
+Id = Ribbon.id
 
 for name in (
         "trace_dinaturality_left", "trace_dinaturality_right",
@@ -1049,14 +1099,14 @@ for name in (
         "joining", "tightening", "sliding",
         "strength", "feedback_right", "trace_left",
         "trace_right", "curry_left", "curry_right", "trace_duals"):
-    setattr(Diagram, name, getattr(RibbonCategory, name).inapplicable(
+    setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))
 
-Diagram[compact.Diagram].dagger_involution_rigid\
+Compact[compact.Diagram].dagger_involution_rigid\
     = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
-Diagram[compact.Diagram].dagger_contravariance_rigid\
+Compact[compact.Diagram].dagger_contravariance_rigid\
     = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
-Diagram[compact.Diagram].dagger_monoidality_symmetric\
+Compact[compact.Diagram].dagger_monoidality_symmetric\
     = DaggerMonoidalCategory.dagger_monoidality.weaken(
         within=SymmetricCategory)
 
@@ -1095,7 +1145,7 @@ class Net(compact.Diagram):
     def environment(cls) -> dict:
         """
         The namespace of a compact diagram, with ``Id`` and ``Ty`` those of a
-        net rather than those of :class:`Diagram`, which this module binds.
+        net rather than those of :class:`Ribbon`, which this module binds.
 
         >>> x = compact.Ty('x')
         >>> assert eval(str(Net.id(x)), Net.str_environment(Net.id(x)))\\
