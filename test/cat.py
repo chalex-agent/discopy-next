@@ -785,6 +785,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    '"f", S.Ty("x"), S.Ty("y")), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
+    '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
+    'N.combinators)',
 }
 
 
@@ -906,7 +911,8 @@ BROKEN = {
     },
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake": "a rewrite has no tree yet, see next#856",
+        "rigid.Unsnake symmetric.Slide interaction.Interaction":
+        "a rewrite has no tree yet, see next#856",
         "quantum.gates.C[RU]*": "its tree is that of a controlled gate",
         "lambek.categorial.TypeRaising": "its tree drops its cod",
         "neural.network.{Box,Feedback,Feedforward,Trace}":

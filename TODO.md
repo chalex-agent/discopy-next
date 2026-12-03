@@ -21,7 +21,7 @@
 - [x] Move the laws compact sets on interaction.Diagram[compact.Diagram] into interaction, so that interaction imports compact and compact no longer imports interaction
 - [x] interaction.Agent(compact.Box): one output, the principal port, its auxiliary ports as domain, typed (a rule meets an output A with an output A.r through a cup)
 - [x] interaction.Net(compact.Diagram): every box an Agent, no spiders
-- [WIP] @T-99982528-a9b8-4795-8472-c077557e5549-2026-12-03 14:16 Interaction rules as compact rewrites: needs compact.Rewrite, i.e. #706 merged and extended to compact (rewrite.Rewrite[compact.Diagram]); a rule is a Step from an active pair to its right-hand side
+- [x] Interaction rules as compact rewrites: needs compact.Rewrite, i.e. #706 merged and extended to compact (rewrite.Rewrite[compact.Diagram]); a rule is a Step from an active pair to its right-hand side; pairs that meet on a cup or a cap filed as #898
 - [x] interaction.System: a function from a pair of agents to their rule, or None; the symmetric interaction combinators as one, with labelled duplicators
 - [x] Fast special methods on Net: active pairs and reduction on flat port lists, with the same results as the generic rewrites
 - [x] Strong confluence (the one-step diamond) as an Axiom of interaction net rewrites, checked by the property matrix

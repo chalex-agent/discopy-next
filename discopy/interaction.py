@@ -22,6 +22,7 @@ Summary
     Net
     Box
     Agent
+    Interaction
     Token
     Execution
     Rewriter
@@ -73,6 +74,7 @@ Example
 """
 
 from __future__ import annotations
+from types import FunctionType
 from typing import Callable, Self, Sequence, cast
 from dataclasses import dataclass
 from functools import wraps
@@ -84,10 +86,13 @@ from discopy import (
     cat,
     compact,
     feedback,
+    monoidal,
     frobenius,
     hypergraph,
     pivotal,
+    rewrite,
     ribbon,
+    symmetric,
     messages
 )
 from discopy.abc import (
@@ -1239,6 +1244,51 @@ class Net(compact.Diagram):
         rewriter.interact(system, max_steps)
         return cast(Net, rewriter.to_hypergraph().to_diagram())
 
+    def reduction(self, system: System) -> rewrite.Rewrite:
+        """
+        The rewrite of the net to its normal form under ``system``, one
+        :class:`Interaction` at a time, each of the first agent in an active
+        pair, see :meth:`Interaction.at`. It runs for ever when the net
+        has no normal form.
+
+        Parameters:
+            system : The interaction system.
+
+        Raises:
+            AxiomError : When a layer has more than one box, e.g. after
+                :meth:`foliation`, rather than miss an active pair.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+        >>> epsilon = Agent('ε', compact.Ty(), A)
+        >>> net = epsilon @ epsilon >> gamma >> delta[::-1]
+        >>> reduction = net.reduction(combinators)
+        >>> print(reduction.cod)
+        ε >> A @ ε >> A @ A @ ε >> A @ A @ A @ ε \
+>> Permutation(A @ A @ A @ A, [0, 2, 1, 3]) >> γ @ A @ A >> A @ γ
+        >>> for step in reduction.inside: print(*step.steps)
+        Interaction(γ, δ)
+        Interchange(ε, ε, left=True)
+        Interaction(ε, δ)
+        Interchange(ε, ε)
+        Interchange(ε, ε)
+        Interaction(ε, δ)
+        """
+        result = self.rewrite_factory.id(self)
+        while True:
+            if any(len(layer.boxes) != 1 for layer in result.cod.inside):
+                raise AxiomError(messages.NOT_ONE_BOX_EACH.format(result.cod))
+            for i in range(len(result.cod)):
+                try:
+                    result >>= Interaction.at(result.cod, i, system)
+                    break
+                except AxiomError:
+                    continue
+            else:
+                return result
+
 
 class Box(compact.Box, Net):
     """
@@ -1282,13 +1332,24 @@ class Agent(Box):
     """
     def __init__(self, name: str, dom: compact.Ty, cod: compact.Ty,
                  **params):
-        upside_down = bool(params.get("is_dagger")) != bool(
-            params.get("z", 0) % 2)
-        port = dom if upside_down else cod
+        super().__init__(name, dom, cod, **params)
+        port = dom if self.is_upside_down else cod
         if len(port) != 1:
             raise ValueError(
                 f"{type(self).__name__} has one principal port, got {port}.")
-        super().__init__(name, dom, cod, **params)
+
+    @property
+    def is_upside_down(self) -> bool:
+        """
+        Whether the principal port is the input, i.e. the agent is a dagger
+        or an odd rotation of one with its principal port as output.
+
+        >>> A = compact.Ty('A')
+        >>> gamma = Agent('γ', A @ A, A)
+        >>> assert gamma[::-1].is_upside_down and gamma.r.is_upside_down
+        >>> assert not gamma.is_upside_down and not gamma.r.r.is_upside_down
+        """
+        return bool(self.is_dagger) != bool(self.z % 2)
 
 
 class Cup(compact.Cup, Box):
@@ -1350,7 +1411,7 @@ class Brauer(compact.Brauer, Box):
     """
 
 
-Net.box_factory = Agent
+Net.box_factory = Box
 Net.brauer_factory = Brauer
 Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Net, Box)
 
@@ -2220,3 +2281,149 @@ class Configuration:
                     break
             else:
                 return config
+
+
+Rewrite = rewrite.Rewrite[Net]
+
+
+class Interaction[category](rewrite.Step):
+    """
+    The interaction of an active pair by an interaction :data:`System`, a
+    step of the rewrites of the ``category``, that of ``alpha`` when not
+    given: from the active pair ``alpha >> beta.dagger()`` to the net the
+    system sends it to.
+
+    Parameters:
+        alpha : The agent above, with its principal port as output.
+        beta : The agent whose dagger is below, with its principal port as
+            output.
+        system : The system that rewrites the pair.
+        is_dagger : Whether the step goes from the net back to the pair.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    >>> step = Interaction(gamma, epsilon, combinators)
+    >>> assert type(step).ar is Rewrite
+    >>> print(step.dom, "|", step.cod)
+    γ >> ε[::-1] | ε[::-1] @ A >> ε[::-1]
+    >>> assert step.dagger().cod == step.dom
+    >>> Interaction(gamma, Agent('f', A, A), combinators)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Agents γ and f do not interact.
+    """
+    serialised_attrs = ("alpha", "beta", "system", "*", "is_dagger")
+
+    @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """ The steps of the category, of which an interaction is one. """
+        return (rewrite.Step[category], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the agent ``alpha``, the first argument. """
+        return (args[0] if args else kwargs["alpha"]).factory
+
+    def __init__(self, alpha: Agent, beta: Agent, system: System,
+                 is_dagger=False):
+        self.alpha, self.beta, self.system = alpha, beta, system
+        dom, cod = alpha >> beta.dagger(), system(alpha, beta)
+        if cod is None:
+            raise AxiomError(messages.NO_INTERACTION.format(alpha, beta))
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Step.__init__(self, f"Interaction({alpha}, {beta})",
+                              dom, cod, is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"interaction.Interaction({self.alpha!r}, {self.beta!r}, "\
+            f"{self.system.__name__ if isinstance(self.system, FunctionType)
+               else repr(self.system)}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def dagger(self) -> Interaction:
+        return type(self)(self.alpha, self.beta, self.system,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float):
+        """
+        The drawing of the active pair until half way, then of the net it
+        rewrites into: they need not have the same boxes.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        return (self.dom if t < .5 else self.cod).to_drawing()
+
+    @classmethod
+    def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
+        """
+        The rewrite of a net with one box in each layer that brings agent
+        ``i`` and the agent at its principal port together, by interchangers
+        and slides through permutations, see
+        :class:`~discopy.monoidal.Interchange` and
+        :class:`~discopy.symmetric.Slide`, then makes them interact.
+
+        Parameters:
+            net : The net to rewrite.
+            i : The index of an agent with its principal port as output.
+            system : The system that rewrites the pair.
+
+        Raises:
+            ValueError : When ``system`` raises on the pair, or sends it to
+                a net of other boundaries.
+            AxiomError : When a layer has more than one box, or the
+                principal port of agent ``i`` meets no
+                principal port through permutations, or ``system`` does not
+                rewrite the pair.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+        >>> epsilon = Agent('ε', compact.Ty(), A)
+        >>> net = epsilon @ gamma >> Net.swap(A, A) >> A @ delta[::-1]
+        >>> for layer in Interaction.at(net, 0, combinators).inside:
+        ...     print(layer)
+        Interchange(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
+        γ >> Slide(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        γ >> A @ Interaction(ε, δ)
+        """
+        if any(len(layer.boxes) != 1 for layer in net.inside):
+            raise AxiomError(messages.NOT_ONE_BOX_EACH.format(net))
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+            raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
+                net.boxes[i], i))
+        result = net.rewrite_factory.id(net)
+        while i + 1 < len(result.cod):
+            diagram = result.cod
+            alpha, below = diagram.boxes[i:i + 2]
+            port, offset = diagram.offsets[i:i + 2]
+            if not offset <= port < offset + len(below.dom):
+                result >>= monoidal.Interchange.at(diagram, i)
+                i += 1
+            elif isinstance(below, symmetric.Permutation):
+                result >>= symmetric.Slide.at(diagram, i)
+                i += len(result.cod) - len(diagram) + 1
+            elif isinstance(below, Agent) and below.is_upside_down\
+                    and port == offset:
+                pair = alpha >> below
+                try:
+                    rule = system(alpha, below.dagger())
+                except AxiomError as error:
+                    raise ValueError(messages.RULE_RAISED.format(
+                        alpha, below.dagger(), error)) from error
+                if rule is None:
+                    break
+                if (rule.dom, rule.cod) != (pair.dom, pair.cod):
+                    raise ValueError(messages.NOT_PARALLEL.format(*(
+                        f"{d}: {d.dom} -> {d.cod}" for d in (pair, rule))))
+                step = cls(alpha, below.dagger(), system)
+                wires = diagram.inside[i].dom
+                return result >> step.whisker(
+                    diagram[:i], diagram[i + 2:], wires[:port],
+                    wires[port + len(alpha.dom):])
+            else:
+                break
+        raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(net.boxes[i], i))

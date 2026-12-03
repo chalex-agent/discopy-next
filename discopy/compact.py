@@ -84,7 +84,7 @@ from typing import ClassVar
 
 from discopy import (
     balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    monoidal, rigid)
+    monoidal, rewrite, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import factory
@@ -515,6 +515,7 @@ Diagram.permutation_factory = Permutation
 Diagram.brauer_factory = Brauer
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Rewrite = rewrite.Rewrite[Diagram]
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.sum_factory = Sum
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
