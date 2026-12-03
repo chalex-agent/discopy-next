@@ -7,4 +7,4 @@ its new `unchecked` keyword, rather than of every spider again; and the
 trace or feedback of `n` wires of a `feedback.Diagram` builds its nest of
 `n` boxes in one pass, with a `monoidal.Ty` built with `_scan=False`
 taking its wires as given, so it is no longer quadratic in `n`
-([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+([next#908](https://github.com/rel-int/discopy-next/pull/908)).
