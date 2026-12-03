@@ -1672,7 +1672,7 @@ class Backend(ABC):
         tilt = DUAL_RAIL_TWIST_TILT * all(c is not None for c in colors)
         halves = [((dom, swap), (dom[0][1] + middle) / 2),
                   ((swap, cod), (middle + cod[0][1]) / 2)]
-        height = (dom[0][1] - middle) / 2
+        height = dom[0][1] - middle
 
         def rails(k, m):
             # A twist is a braid followed by another of the same handedness
