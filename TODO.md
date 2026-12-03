@@ -8,4 +8,4 @@
 
 - [x] Configuration.from_net on rotated agents (thread 1)
 - [x] Rewriter on rotated agents (thread 2)
-- [ ] Execution.agent on rotated agents (thread 3)
+- [WIP] @T-cbc292e0-2026-12-03 18:11 Execution.agent on rotated agents (thread 3)
