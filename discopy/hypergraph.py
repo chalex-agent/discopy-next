@@ -3333,6 +3333,9 @@ class Hypergraph[category](
         ...           H.spiders(1, 2, x @ y)]:
         ...     assert back_n_forth(d) == d
         """
+        if getattr(old, "locations", None):
+            raise NotImplementedError(messages.FORGETS_LOCATIONS.format(
+                cls.__name__, old, sorted(old.locations)))
         assert_transparent(old)
         category = type(old).ar
         factory = cls if cls.category is category else cls[category]

@@ -637,6 +637,30 @@ def test_Diagram_normal_form():
     assert (f0 @ f1).normal_form(left=True) == Id(x) @ f1 >> f0 @ Id(x)
 
 
+def test_locations():
+    x = Ty('x')
+    io, mem = (Box(n, x, x, locations={n}) for n in ("io", "mem"))
+    both, pure = Box('both', x, x, locations={'io', 'mem'}), Box('a', x, x)
+    assert InterchangeEquation(io @ x >> x @ mem, x @ mem >> io @ x)
+    assert not InterchangeEquation(io @ x >> x @ both, x @ both >> io @ x)
+    with raises(AxiomError):
+        (io @ x >> x @ both).interchange(0, 1)
+    assert (x @ both >> io @ x).foliation() == x @ both >> io @ x
+    assert len((io @ x >> x @ both).foliation()) == 1
+    diagram = (x @ x @ io >> both @ x @ x >> x @ pure @ x
+               >> x @ mem @ x >> io @ x @ x)
+    orbit = InterchangeEquation.orbit(diagram)
+    assert len(orbit) > 4
+    for left in (False, True):
+        forms = {other.normal_form(left=left) for other in orbit}
+        assert len(forms) == 1 and forms.pop() in orbit
+    assert from_tree(both.to_tree()) == both != Box('both', x, x)
+    assert loads(dumps(diagram)) == diagram
+    assert pickle.loads(pickle.dumps(diagram)) == diagram
+    with raises(NotImplementedError):
+        diagram.to_hypergraph()
+
+
 def test_Diagram_normal_form_foliated():
     x, y = Ty('x'), Ty('y')
     f, g = Box('f', x, y), Box('g', y, x)

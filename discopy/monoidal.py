@@ -1819,6 +1819,41 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         return [box for layer in self.inside for box in layer.boxes]
 
     @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a diagram, i.e. the union of those of its boxes:
+        the names of the effects it has. A diagram is graded by the powerset
+        of the names, as in the monoidal categories graded by a partial
+        commutative monoid of :cite:t:`EarnshawNesterRoman26`: two boxes
+        interchange when their locations are disjoint, and a box with none
+        is central, see :attr:`is_central`. With one location for every
+        effectful box, this is the free effectful category of
+        :cite:t:`RomanSobocinski25`, each location a runtime wire.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x, locations={'io'}), Box('g', x, x)
+        >>> assert (f @ g).locations == {'io'} and not g.locations
+        """
+        return frozenset().union(*(
+            getattr(box, "locations", ()) for box in self.boxes))
+
+    @property
+    def is_central(self) -> bool:
+        """
+        Whether the diagram has no location, so that it interchanges with
+        every diagram. This is sound but not complete: a diagram with
+        locations may still be central, e.g. an effect followed by its
+        inverse.
+
+        >>> x = Ty('x')
+        >>> assert Box('f', x, x).is_central
+        >>> assert not Box('f', x, x, locations={'io'}).is_central
+        """
+        return not self.locations
+
+    @property
     def offsets(self) -> list[int]:
         """ The offset of a box is the length of the type on its left. """
         return [
@@ -2205,13 +2240,14 @@ let(e(x2), lambda: h(x1), offset=1)))
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
         to bottom and merges layers eagerly, which fuses adjacent plumbing,
-        see :meth:`Layer.fuse`.
+        see :meth:`Layer.fuse`, as it does when some box has
+        :attr:`locations`, whose order a hypergraph forgets.
 
         >>> from discopy.braided import Ty, Braid, Id
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        if self.plumbing_factory is not None:
+        if self.plumbing_factory is not None or self.locations:
             return self.merge_layers()
         if not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
@@ -2261,7 +2297,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         * for a box with no inputs, the boxes whose outputs enclose the gap it
           sits in, with the boxes above them: a box with no outputs joins two
           gaps, enclosed by the boxes that enclose both,
-        * the boxes with no outputs that joined a gap between its inputs.
+        * the boxes with no outputs that joined a gap between its inputs,
+        * the boxes before it that share one of its :attr:`locations`.
 
         Example
         -------
@@ -2281,11 +2318,14 @@ let(e(x2), lambda: h(x1), offset=1)))
             len(self.dom) + 1) * [(frozenset(), frozenset())]
         above: "list[frozenset[int]]" = []
         result: "list[tuple[int, ...]]" = []
-        for box, offset in zip(self.boxes, self.offsets):
+        boxes = self.boxes
+        for box, offset in zip(boxes, self.offsets):
             n, m, j = len(box.dom), len(box.cod), len(result)
             inputs = {i for i in wires[offset:offset + n] if i is not None}\
                 .union(*(gap[1] for gap in gaps[offset + 1:offset + n]))\
                 if n else set(gaps[offset][0])
+            inputs |= {i for i, other in enumerate(boxes[:j])
+                       if other.locations & box.locations}
             above.append(frozenset(inputs).union(*(above[i] for i in inputs)))
             left, right = gaps[offset], gaps[offset + n]
             if not n:
@@ -2501,6 +2541,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         if j < i:
             i, j = j, i
         box0, box1 = self.boxes[i], self.boxes[j]
+        if box0.locations & box1.locations:
+            raise AxiomError(messages.INTERCHANGER_ERROR.format(box0, box1))
         off0, off1 = self.offsets[i], self.offsets[j]
         box0_left_of_box1 = off1 >= off0 + len(box0.cod)
         box0_right_of_box1 = off0 >= off1 + len(box1.dom)
@@ -2588,6 +2630,9 @@ let(e(x2), lambda: h(x1), offset=1)))
         if any(len(layer.boxes) > 1 for layer in self.inside):
             diagram = self.to_staircases()
             yield diagram
+        if diagram.locations:
+            yield from diagram.place(left=left)
+            return
         while True:
             no_more_moves = True
             boxes, offsets = diagram.boxes, diagram.offsets
@@ -2602,6 +2647,51 @@ let(e(x2), lambda: h(x1), offset=1)))
                     no_more_moves = False
             if no_more_moves:
                 break
+
+    def place(self, left=False) -> "Iterator[Diagram]":
+        """
+        The interchanges of a staircase diagram that place its boxes one at a
+        time, each the leftmost that can go next, i.e. whose
+        :meth:`dependencies` are placed, or the rightmost when ``left``.
+
+        Rewriting by interchangers is not confluent once two boxes share a
+        location: with ``b`` and ``d`` on ``io`` and ``a`` central, on three
+        wires, ``b, d, a`` and ``a, b, d`` are equal up to interchange and
+        :meth:`normalize` would move neither. Placing gives both the same
+        normal form, and that of :cite:t:`DelpeuchVicary22` when every box is
+        central and the diagram is boundary-connected: a box left of the one
+        above it, and that does not depend on it, could go first, so it
+        would have been placed first.
+
+        Parameters:
+            left : Passed to :meth:`interchange`, and whether to place the
+                rightmost box rather than the leftmost.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> a = Box('a', x, x)
+        >>> b, d = (Box(name, x, x, locations={'io'}) for name in 'bd')
+        >>> one = x @ x @ b >> d @ x @ x >> x @ a @ x
+        >>> two = x @ a @ x >> x @ x @ b >> d @ x @ x
+        >>> for step in one.place(): print(step)
+        x @ x @ b >> x @ a @ x >> d @ x @ x
+        x @ a @ x >> x @ x @ b >> d @ x @ x
+        >>> assert one.normal_form() == two.normal_form() == two
+        """
+        diagram, dependencies = self, self.dependencies()
+        order = list(range(len(self)))
+        for k in range(len(self)):
+            candidates = []
+            for j in range(k, len(diagram)):
+                if set(dependencies[order[j]]) <= set(order[:k]):
+                    offset = diagram.interchange(j, k, left=left).offsets[k]
+                    candidates.append((-offset if left else offset, j))
+            _, j = min(candidates)
+            for i in range(j, k, -1):
+                diagram = diagram.interchange(i, i - 1, left=left)
+                yield diagram
+            order.insert(k, order.pop(j))
 
     def normal_form(
             self, normalize: Callable | None = None, **params) -> "Diagram":
@@ -2807,6 +2897,8 @@ class Box(cat.Box, Diagram):
         cod : The codomain of the box, i.e. the output.
         data (any) : Extra data in the box, default is :code:`None`.
         is_dagger (bool, optional) : Whether the box is dagger.
+        locations (Iterable[str], optional) : The names of the effects the
+            box has, none by default, see :attr:`Diagram.locations`.
 
     Other parameters
     ----------------
@@ -2943,7 +3035,18 @@ class Box(cat.Box, Diagram):
         :align: center
     """
 
+    serialised_attrs = (*cat.Box.serialised_attrs, "locations")
+
+    locations: frozenset[str] = frozenset()
+
     def __init__(self, name: str, dom: Ty, cod: Ty, **params):
+        locations = params.pop("locations", ())
+        if isinstance(locations, str):
+            raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
+                locations, locations))
+        for location in locations:
+            assert_isinstance(location, str)
+        self.locations = frozenset(locations)
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3023,6 +3126,37 @@ class Box(cat.Box, Diagram):
                 box, self.draw_as_frame, self.draw_as_square,
                 self.draw_vertically)
         return box
+
+    def setoid(self):
+        """
+        That of :class:`cat.Box`, with the :attr:`locations` when there are
+        some: two boxes with different effects are different boxes.
+
+        >>> x = Ty('x')
+        >>> assert Box('f', x, x, locations={'io'}) != Box('f', x, x)
+        """
+        locations = tuple(sorted(self.locations))
+        return super().setoid() + ((locations, ) if locations else ())
+
+    def __repr__(self):
+        result = super().__repr__()
+        if self.is_dagger or not self.locations:
+            return result
+        locations = ", ".join(map(repr, sorted(self.locations)))
+        return result[:-1] + f", locations={{{locations}}})"
+
+    def to_tree(self) -> dict:
+        tree = super().to_tree()
+        if self.locations:
+            tree["locations"] = sorted(self.locations)
+        return tree
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Box:
+        box = super().from_tree(tree)
+        if tree.get("locations"):
+            box.locations = frozenset(tree["locations"])
+        return box  # ty: ignore[invalid-return-type]
 
     is_identity = False
 

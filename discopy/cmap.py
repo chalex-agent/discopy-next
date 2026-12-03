@@ -1133,6 +1133,9 @@ class CMap[category](
         >>> Swap(x, y).to_map().boxes
         ()
         """
+        if getattr(old, "locations", None):
+            raise NotImplementedError(messages.FORGETS_LOCATIONS.format(
+                cls.__name__, old, sorted(old.locations)))
         hypergraph.assert_transparent(old)
         category = type(old).ar
         factory = cls if cls.category is category else cls[category]
