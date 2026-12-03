@@ -83,10 +83,10 @@ from networkx.algorithms.isomorphism import is_isomorphic
 
 from discopy import cat, cmap, messages
 from discopy.abc import (
-    BalancedCategory, BraidedCategory, ColouredMonoid, ComarkovCategory,
-    CompactCategory, DaggerCategory, HypergraphCategory, MarkovCategory,
-    MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
-    TracedCategory)
+    BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
+    ComarkovCategory, CompactCategory, DaggerCategory, HypergraphCategory,
+    MarkovCategory, MonoidalCategory, PivotalCategory, RigidCategory,
+    SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -453,7 +453,8 @@ class Hypergraph[category](
         discopy.utils.AxiomError: This wiring is no morphism of ...
         """
         category = self.category
-        if not isclass(category) or issubclass(category, HypergraphCategory):
+        if not isclass(category) or issubclass(
+                category, (HypergraphCategory, BiproductCategory)):
             return
         symmetric = issubclass(category, SymmetricCategory)
         rigid = issubclass(category, RigidCategory)
@@ -757,6 +758,8 @@ class Hypergraph[category](
         not a hypergraph category has no dagger there, the dagger of a copy,
         a spider, being a merge, and a Markov one keeps its merges as boxes,
         so that its hypergraphs are not comarkov either, see :meth:`merge`.
+        A biproduct category keeps both as spiders, which
+        :mod:`~discopy.biproduct` reads as matrices of paths.
 
         >>> from discopy import braided, markov, closed, symmetric
         >>> from discopy.abc import ClosedMonoidalCategory
@@ -774,7 +777,8 @@ class Hypergraph[category](
                     getattr(owner, name), "__isabstractmethod__", False)
                 for owner in (cls, level))
         one_sided = issubclass(category, (MarkovCategory, ComarkovCategory))\
-            and not issubclass(category, HypergraphCategory)
+            and not issubclass(
+                category, (HypergraphCategory, BiproductCategory))
         shared = one_sided and issubclass(category, MarkovCategory)
         return tuple(
             level for level in category.__mro__
@@ -898,8 +902,8 @@ class Hypergraph[category](
         >>> assert frobenius != H.merge(x) >> H.copy(x)
         """
         category = cls.category
-        if issubclass(category, MarkovCategory)\
-                and not issubclass(category, HypergraphCategory):
+        if issubclass(category, MarkovCategory) and not issubclass(
+                category, (HypergraphCategory, BiproductCategory)):
             merge = category.merge(typ, n)
             return cls.from_box(merge) if len(typ) == 1\
                 and isinstance(merge, cat.Box) else cls.from_diagram(merge)
