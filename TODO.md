@@ -12,4 +12,4 @@
 - [x] Box.locations unions own and args' locations, fields keep own only
 - [x] Functor rebuilds bubbles from own locations
 - [x] Sum.locations unions its terms
-- [ ] Regression test and changelog fragment
+- [x] Regression test and changelog fragment
