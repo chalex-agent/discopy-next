@@ -151,8 +151,11 @@ class Paths(Counter):
     A formal sum of paths, i.e. a multiset of tuples of components
     ``(box, i, j)`` from input ``i`` to output ``j`` of a box: the entries of
     the normal form of a biproduct diagram, see :meth:`Diagram.to_paths`.
-    The sum of formal sums is their union, the product the concatenation of
-    each of their paths.
+    They form a semiring: the sum of formal sums is their union, the product
+    the concatenation of each of their paths, and a natural number ``n`` is
+    ``n`` times the path of length zero, so that a
+    :class:`~discopy.matrix.Matrix` of paths has the identity and the
+    plumbing of a matrix of natural numbers.
 
     Example
     -------
@@ -161,16 +164,51 @@ class Paths(Counter):
     >>> F, G = Paths({((f, 0, 0), ): 1}), Paths({((g, 0, 0), ): 2})
     >>> assert F * G == Paths({((f, 0, 0), (g, 0, 0)): 2})
     >>> assert F + G == Paths({((f, 0, 0), ): 1, ((g, 0, 0), ): 2})
+    >>> assert 2 * F + 0 == F + F and Paths() == 0 and Paths({(): 1}) == 1
     """
+    __hash__ = None
+
+    @classmethod
+    def cast(cls, other) -> Paths:
+        """
+        A formal sum of paths, ``n`` times the empty path for ``n``.
+
+        >>> assert Paths.cast(2) == Paths({(): 2}) and Paths.cast(0) == {}
+        """
+        return other if isinstance(other, Paths)\
+            else cls({(): index(other)} if other else {})
+
+    def __eq__(self, other):
+        return Counter.__eq__(self, Paths.cast(other))
+
     def __add__(self, other):
-        return Paths(Counter.__add__(self, other))
+        return Paths(Counter.__add__(self, Paths.cast(other)))
+
+    __radd__ = __add__
 
     def __mul__(self, other):
         result = Paths()
         for path, m in self.items():
-            for other_path, n in other.items():
+            for other_path, n in Paths.cast(other).items():
                 result[path + other_path] += m * n
         return result
+
+    def __rmul__(self, other):
+        return Paths.cast(other) * self
+
+    def conjugate(self) -> Paths:
+        """
+        The dagger of each path, its components daggered in reverse order,
+        which :meth:`~discopy.matrix.Matrix.dagger` takes entrywise.
+
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x @ x), Box('g', x, x)
+        >>> assert Paths({((f, 0, 1), (g, 0, 0)): 2}).conjugate() == Paths(
+        ...     {((g.dagger(), 0, 0), (f.dagger(), 1, 0)): 2})
+        """
+        return Paths({
+            tuple((box.dagger(), j, i) for box, i, j in path[::-1]): n
+            for path, n in self.items()})
 
 
 @factory
@@ -328,79 +366,24 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
     def to_paths(self) -> tuple:
         """
         The normal form of a biproduct diagram: its domain, its codomain and
-        the matrix of the :class:`Paths` from each input to each output,
-        which two diagrams share if and only if they are equal in every
-        biproduct category, see :cite:t:`Selinger10` Theorem 6.3.
+        its image under the :class:`Functor` into the
+        :class:`~discopy.matrix.Matrix` of :class:`Paths` sending each box to
+        the paths of length one from each of its inputs to each of its
+        outputs, which two diagrams share if and only if they are equal in
+        every biproduct category, see :cite:t:`Selinger10` Theorem 6.3.
 
         >>> x = Ty('x')
         >>> f = Box('f', x, x)
-        >>> _, _, rows = (Copy(x) >> f @ f >> Merge(x)).to_paths()
-        >>> assert rows == ((Paths({((f, 0, 0), ): 2}), ), )
+        >>> _, _, paths = (Copy(x) >> f @ f >> Merge(x)).to_paths()
+        >>> assert paths == matrix.Matrix[Paths](
+        ...     [Paths({((f, 0, 0), ): 2})], 1, 1)
         """
-        rows = [[Paths({(): 1}) if i == j else Paths()
-                 for j in range(len(self.dom))] for i in range(len(self.dom))]
-        for layer in self.inside:
-            other = paths_of_layer(layer)
-            rows = [[sum((row[k] * other[k][j] for k in range(len(other))),
-                         Paths()) for j in range(len(layer.cod))]
-                    for row in rows]
-        return self.dom, self.cod, tuple(map(tuple, rows))
-
-
-def paths_of_layer(layer: Layer) -> list[list[Paths]]:
-    """
-    The matrix of the :class:`Paths` through one layer, the direct sum of
-    those through each of its components: a path of length zero through a
-    type or plumbing, as many as its matrix says, the sum of its terms'
-    through a :class:`Sum`, and one of length one through each component of
-    any other box.
-
-    Parameters:
-        layer : The layer to read.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x @ x)
-    >>> assert paths_of_layer(Layer(f, x)) == [
-    ...     [Paths({((f, 0, 0), ): 1}), Paths({((f, 0, 1), ): 1}), Paths()],
-    ...     [Paths(), Paths(), Paths({(): 1})]]
-    """
-    rows, offset = [], 0
-    for x in layer:
-        dom, cod = (x, x) if isinstance(x, monoidal.Ty) else (x.dom, x.cod)
-        rows += [[Paths()] * offset + row
-                 + [Paths()] * (len(layer.cod) - offset - len(cod))
-                 for row in paths_of_component(x, len(dom), len(cod))]
-        offset += len(cod)
-    return rows
-
-
-def paths_of_component(x, m: int, n: int) -> list[list[Paths]]:
-    """
-    The matrix of the :class:`Paths` through one component of a layer, see
-    :func:`paths_of_layer`.
-
-    Parameters:
-        x : A type or a box.
-        m : The length of its domain.
-        n : The length of its codomain.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> assert paths_of_component(Copy(x), 1, 2) == [[Paths({(): 1})] * 2]
-    """
-    if isinstance(x, monoidal.Ty) or Layer.is_plumbing_box(x):
-        rows = [[int(i == j) for j in range(n)] for i in range(m)]\
-            if isinstance(x, monoidal.Ty) else x.rows
-        return [[Paths({(): k}) if k else Paths() for k in row]
-                for row in rows]
-    if isinstance(x, Sum):
-        terms = [term.to_paths()[2] for term in x.terms]
-        return [[sum((term[i][j] for term in terms), Paths())
-                 for j in range(n)] for i in range(m)]
-    return [[Paths({((x, i, j), ): 1}) for j in range(n)] for i in range(m)]
+        cod = matrix.Matrix[Paths]
+        with matrix.backend("numpy"):
+            return self.dom, self.cod, Functor(len, lambda box: cod(
+                [Paths({((box, i, j), ): 1}) for i in range(len(box.dom))
+                 for j in range(len(box.cod))], len(box.dom), len(box.cod)),
+                cod=cod)(self)
 
 
 class Box(markov.Box, comarkov.Box, Diagram):
