@@ -3550,7 +3550,17 @@ class Hypergraph[category](
 
     @classmethod
     def from_graph(cls, graph: Graph) -> "Hypergraph":
-        """ The inverse of :meth:`to_graph`. """
+        """
+        The inverse of :meth:`to_graph`, which reads the location nodes back
+        from the boxes themselves, and of the graph :meth:`from_callable`
+        builds, whose ports are numbered ``i`` rather than ``j``.
+
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
+        >>> graph = (f @ x >> x @ g >> Box('h', x @ x, x)).to_hypergraph()
+        >>> assert type(graph).from_graph(graph.to_graph()) == graph
+        """
         def predecessor(node):
             result, = graph.predecessors(node)
             return result
@@ -3569,15 +3579,17 @@ class Hypergraph[category](
         dom = cls.category.ob().tensor(*(n.obj for n in inputs))
         cod = cls.category.ob().tensor(*(n.obj for n in outputs))
         boxes = tuple(n.box for n in box_nodes)
-        offsets = tuple(n.offset for n in box_nodes)
+        offsets = tuple(getattr(n, "offset", None) for n in box_nodes)
         spider_types = {n: n.obj for n in spider_nodes}
         phases = {n: graph.nodes[n].get("phase", 0) for n in spider_nodes}
         wires = tuple(map(successor, sorted(inputs, key=lambda node: node.i)))
         for box_node in box_nodes:
-            wires += tuple(map(predecessor, sorted(
-                graph.predecessors(box_node), key=lambda node: node.i)))
-            wires += tuple(map(successor, sorted(
-                graph.successors(box_node), key=lambda node: node.i)))
+            for case, neighbours, follow in [
+                    ("dom", graph.predecessors, predecessor),
+                    ("cod", graph.successors, successor)]:
+                ports = (n for n in neighbours(box_node) if n.kind == case)
+                wires += tuple(map(follow, sorted(
+                    ports, key=lambda node: getattr(node, "j", node.i))))
         wires += tuple(map(
             predecessor, sorted(outputs, key=lambda node: node.i)))
         wires = Hypergraph.rebracket(
