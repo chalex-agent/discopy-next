@@ -8,7 +8,7 @@
 >
 > Each step should be a Step subclass like Unsnake and Unbraid, so that a Rewrite between two compact diagrams equal up to isotopy is made of named moves rather than a plain normalize step.
 
-- [ ] Add Step.diagram_of, balanced.Untwist, and rewrite_to/category_of support in braided, balanced, rigid
+- [WIP] @agy-68307993-2026-12-03 14:53 Add Step.diagram_of, balanced.Untwist, and rewrite_to/category_of support in braided, balanced, rigid
 - [ ] Add ribbon.Uncurl, ribbon.Uncross, and ribbon.BraidedUnsnake with smooth frames for Rewrite.to_gif
 - [ ] Wire Reidemeister I and braided snakes into ribbon/compact rewrite_to and snake_removal/normalization
 - [ ] Add unit tests, test/cat.py entries, doctests with gifs, and changelog fragment
