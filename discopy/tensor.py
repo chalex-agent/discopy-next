@@ -845,6 +845,14 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         return self.cod(array, self(other.dom), self(other.cod))
 
 
+for law in (
+        "copy_naturality", "discard_naturality", "merge_naturality",
+        "noise_naturality", "bialgebra", "copy_noise", "discard_merge",
+        "discard_noise"):
+    setattr(Tensor, law, getattr(Matrix, law).failing(
+        messages.KRONECKER_NO_BIPRODUCT))
+
+
 @factory
 class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     """
