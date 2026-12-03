@@ -15,6 +15,7 @@ Summary
     Nat
     Diagram
     Box
+    BraidWord
     Braid
     Twist
     Ribbon
@@ -241,6 +242,15 @@ class Box(braided.Box, Diagram):
         name (str) : The name of the box.
         dom (monoidal.Ty) : The domain of the box, i.e. its input.
         cod (monoidal.Ty) : The codomain of the box, i.e. its output.
+    """
+
+
+class BraidWord(braided.BraidWord, Box):
+    """
+    A braid word in a balanced diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
     """
 
 
@@ -513,6 +523,7 @@ Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
 Diagram.dual_rail_factory = DualRail

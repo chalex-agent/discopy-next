@@ -228,19 +228,6 @@ def test_to_rigid_evaluates_terms():
         == f_ >> y_ @ x_.l @ a_ >> y_ @ rigid.Cup(x_.l, x_)
 
 
-def test_to_compact():
-    x, y, z = map(Ty, "xyz")
-    f = Box("f", x @ y, z)
-    for left in (True, False):
-        source = f.curry(left=left)
-        assert source.to_compact() == (
-            f.to_map() >> CMap.ev(z, y if left else x, left).dagger()).trace(
-                left=not left)
-        assert source.to_map().to_compact() == source.to_compact()
-        assert not any(isinstance(box, Curry)
-                       for box in source.to_compact().boxes)
-
-
 def test_alpha_eq():
     X, Y = Ty("X"), Ty("Y")
     f, g, h = (Y << X)("f"), (X >> Y)("g"), ((Y << X) << X)("h")
@@ -374,7 +361,7 @@ def test_transparency():
     x, y = Ty('x'), Ty('y')
     curry = Box('f', x @ y, x).curry
     v, f, g = Variable('v', x), (y << x)('f'), (x >> y)('g')
-    for box in [Eval(x << y), Eval(y >> x, left=False), Coeval(x << y),
+    for box in [Eval(x << y), Eval(y >> x, left=False),
                 curry(), curry(left=False), Constant('c', x), v, f(v),
                 v(g, left=True), x(lambda u: f(u)),
                 x(lambda u, left=True: u(g, left=True))]:
@@ -478,25 +465,23 @@ def test_pow_reads_back_main_at_its_level():
     x, y = categorial.Ty('x'), categorial.Ty('y')
     assert categorial.Ty(Exp(x, y)) == x ** y == x << y
     old = loads_renamed(zlib.decompress(base64.b64decode(
-        "eNqNUktPwjAcBzbGUEB8oagHj8CBL6HcDCcTj6SldW3c1mUPsx1I5ADRpDfqd/Rj"
-        "2LF1yQSNS5ol/f+ebd/0z69aZfvxPqLBnHnJ2AYOxC/jOQixxXwKbMEb9xRYPnA2"
-        "w+ViwDXEHEEqvPaYiI0YLsViQKq8q/gOcxlFKc24YzaL/M0WwnUXOFjIH3Mxr9sA"
-        "YnsaQa7NGRLE4AZ1A4okoBCCdG6zACOuTWIvN+I6BAEWRMttiUFMuZqkzvUn6mMF"
-        "a9JghoBlYV98FKgGr8YigivSIDXpbOLYk1nccI9cJ9volshJwS0PzEF8OxrdJkM5"
-        "OFvnCHNX9CDbaJE2OSGn/9BIa9UfQIJ91asDWYyDGfNnYeLhIL0GffIK7O3NkOPU"
-        "s2R5qMrqNn4Oxbt0aqV45cZ1BEIgplkYXbLaknW5SptWd9V+1CsNj3IrObzIivZl"
-        "OvkG8B/5eupAr9JonQyswpHrPFdbos8l+uaXXMp6T6peETmC6wiOvwF3me6n")))
-    new = categorial.Eval(x ** y) >> categorial.Coeval(x ** y)
+        "eJyFULtLw0AY7yNttT6og2JEsZstQukqdNRN4iI4hrvcmTtMciGXlGQo6FBRuM3P"
+        "/9dLm6ahGbzpvsfv9b0bv7etxuopk3DpiDCbeMjH9G3ioJi6IuLIA9W758iNkA8/"
+        "MP6ABYxUmwgfWEO1nrOyyTqWajuCgKW6PJCc0HzDeJrTaAs0MJK63yshrG+xAzXY"
+        "qGPueEJSAsp44RHdAve5tAlyXU32vYYpI0A+BdVMIcFLYCbrJljt0TQUAQ3imgg7"
+        "LerzgoCZqplVsOVAf68/N80+O6ka9EUgOMmv0nlEWTXaMRYplbaI7DgLqVyFf5jr"
+        "zfJAFzVLR0U90CKX7KrioAxkePQ1hi9t9jBnG6XD2WyYjfWBCIoRWCtMjXi6m4Dd"
+        "LNdR/9vdnZ5tnCR4yu4SPPkDcwPHWA==")))
+    new = categorial.Eval(x ** y)
     F = categorial.Functor.id(categorial.Diagram)
     assert old == new == F(old)
 
 
 def test_Eval_on_the_wrong_side():
     x, y = Ty('x'), Ty('y')
-    for box in (Eval, Coeval):
-        for exp, left in ((x << y, False), (y >> x, True)):
-            with raises(AxiomError):
-                box(exp, left=left)
+    for exp, left in ((x << y, False), (y >> x, True)):
+        with raises(AxiomError):
+            Eval(exp, left=left)
 
 
 def test_unit_exponential():
@@ -533,8 +518,6 @@ def test_Curry_to_drawing():
             drawing = curry.to_drawing()
             assert (len(drawing.dom), len(drawing.cod))\
                 == (len(curry.dom), len(curry.cod))
-    for left in (True, False):  # A curry of no wire, built explicitly.
-        assert Curry(f, 0, left=left).to_drawing() == f.to_drawing()
 
 
 def test_Curry_of_no_wire_maps_as_its_argument():

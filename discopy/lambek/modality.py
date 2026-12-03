@@ -26,7 +26,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Bang
     Dereliction
@@ -68,7 +67,6 @@ from discopy.linear import monoidal as bang
 from discopy.abc import ClosedMonoidalCategory
 from discopy.cat import factory
 from discopy.lambek import categorial
-from discopy.utils import get_origin
 
 
 @factory
@@ -107,10 +105,6 @@ class Box(bang.Box, categorial.Box, Diagram):
 
 class Eval(categorial.Eval, Box):
     """ The evaluation of an exponential type, a box of ``!L*``. """
-
-
-class Coeval(categorial.Coeval, Box):
-    """ The coevaluation of an exponential type, a box of ``!L*``. """
 
 
 class Curry(categorial.Curry, Box):
@@ -179,7 +173,7 @@ class Functor(bang.Functor, categorial.Functor):
 
     def __init__(self, ob_map, ar_map, **params):
         cod = params.get("cod") or type(self).cod
-        if not issubclass(get_origin(cod), self.requires):
+        if not issubclass(cod, self.requires):
             raise TypeError("A functor from !L* needs a closed monoidal "
                             f"codomain, got {cod}.")
         super().__init__(ob_map, ar_map, **params)
@@ -221,7 +215,7 @@ class Let(Application, bang.Let):
 
 
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
-Diagram.eval_factory, Diagram.coeval_factory = Eval, Coeval
+Diagram.eval_factory = Eval
 Diagram.curry_factory, Diagram.bang_factory = Curry, Bang
 Diagram.dereliction_factory, Diagram.digging_factory = Dereliction, Digging
 Diagram.contraction_factory, Diagram.weakening_factory = (

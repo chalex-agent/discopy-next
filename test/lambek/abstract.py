@@ -38,7 +38,7 @@ def test_factory_closure():
     assert type(f + f) is Sum
     assert type(f.curry()) is Curry and type(f.curry().uncurry()) is Diagram
     assert all(cls.ob is Ty for cls in (
-        Diagram, Box, Eval, Coeval, Curry, Copy, Discard,
+        Diagram, Box, Eval, Curry, Copy, Discard,
         Permutation, Swap, Sum, Constant, Variable))
     assert type(f.to_map()) is CMap and CMap.category is Diagram
     graph = f.to_hypergraph()
