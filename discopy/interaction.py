@@ -22,6 +22,9 @@ Summary
     Net
     Box
     Agent
+    Name
+    Term
+    Configuration
 
 .. admonition:: Functions
 
@@ -74,6 +77,7 @@ from operator import index
 from discopy import (
     balanced,
     compact,
+    hypergraph,
     pivotal,
     ribbon,
     messages
@@ -1185,3 +1189,487 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
         >> Net.permutation(
             [i * n + j for j in range(n) for i in range(m)], beta.dom ** m)\
         >> Net.id().tensor(*n * [alpha])
+
+
+class Name:
+    """
+    A name of the interaction calculus :cite:p:`FernandezMackie99`: one end of
+    a wire of a net, the other end being the other occurrence of the name.
+
+    The type of an end is that of the wire leaving the term it stands for,
+    so that the two ends of a name have dual types, ``A`` and ``A.r``.
+
+    Parameters:
+        name : The name, shared by both ends of the wire.
+        cod : The type of this end, one wire.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> x = Name('x', A)
+    >>> print(x)
+    x
+    >>> assert x.names == [x] and x.substitute('x', Name('y', A)).name == 'y'
+    """
+    def __init__(self, name: str, cod: compact.Ty):
+        if len(cod) != 1:
+            raise ValueError(messages.NOT_ATOMIC.format(cod, len(cod)))
+        self.name, self.cod = name, cod
+
+    def __eq__(self, other):
+        return isinstance(other, Name)\
+            and (self.name, self.cod) == (other.name, other.cod)
+
+    def __hash__(self):
+        return hash((self.name, self.cod))
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.name!r}, {self.cod!r})"
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def names(self) -> list[Name]:
+        """ The names in a term, from left to right: the name itself. """
+        return [self]
+
+    def substitute(self, name: str, term: Name | Term) -> Name | Term:
+        """ The term in place of a name, ``t[term/name]`` in the calculus. """
+        return term if self.name == name else self
+
+    def rename(self, names: dict[str, str]) -> Name:
+        """ The name renamed by a mapping, itself if the mapping misses it. """
+        return type(self)(names.get(self.name, self.name), self.cod)
+
+
+class Term:
+    """
+    A term of the interaction calculus :cite:p:`FernandezMackie99`: an agent
+    applied to a term or a name on each of its auxiliary ports, i.e. a tree
+    of agents with its principal port as root and names as leaves.
+
+    The agent is either upright, of type its principal port ``A``, or upside
+    down, i.e. the :meth:`~discopy.cat.Box.dagger` of an agent, of type
+    ``A.r``: the type of a term is that of the wire leaving its root, and
+    that of each argument the type of the wire leaving it.
+
+    Parameters:
+        agent : The agent at the root, upright or upside down.
+        args : A name or a term for each of its auxiliary ports.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    >>> term = Term(gamma, Name('x', A), Term(epsilon))
+    >>> print(term)
+    γ(x, ε)
+    >>> assert term.cod == A and term.names == [Name('x', A)]
+    >>> assert Term(gamma.dagger(), Name('x', A.r), Name('y', A.r)).cod == A.r
+    >>> Term(gamma, Name('x', A))
+    Traceback (most recent call last):
+     ...
+    ValueError: γ of auxiliary ports [A, A] does not apply to (x).
+    """
+    def __init__(self, agent: Agent, *args: Name | Term):
+        assert_isinstance(agent, Agent)
+        if agent.z:
+            raise ValueError(messages.TYPE_ERROR.format(
+                "an agent upright or upside down", agent))
+        self.cod, ports = self.ports(agent)
+        if [arg.cod for arg in args] != ports:
+            raise ValueError(
+                f"{agent} of auxiliary ports [{', '.join(map(str, ports))}] "
+                f"does not apply to ({', '.join(map(str, args))}).")
+        self.agent, self.args = agent, args
+
+    @staticmethod
+    def ports(agent) -> tuple[compact.Ty, list[compact.Ty]]:
+        """
+        The type of a term with an agent at its root, and that of each of its
+        arguments: for an agent upside down, the duals of its ports.
+        """
+        if agent.is_dagger:
+            return agent.dom.r, [
+                agent.cod[i:i + 1].r for i in range(len(agent.cod))]
+        return agent.cod, [agent.dom[i:i + 1] for i in range(len(agent.dom))]
+
+    def __eq__(self, other):
+        return isinstance(other, Term)\
+            and (self.agent, self.args) == (other.agent, other.args)
+
+    def __hash__(self):
+        return hash((self.agent, self.args))
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}("\
+            + ", ".join(map(repr, (self.agent, ) + self.args)) + ")"
+
+    def __str__(self):
+        return str(self.agent) + (
+            f"({', '.join(map(str, self.args))})" if self.args else "")
+
+    @property
+    def names(self) -> list[Name]:
+        """ The names in a term, from left to right. """
+        return [name for arg in self.args for name in arg.names]
+
+    def substitute(self, name: str, term: Name | Term) -> Term:
+        """ The term in place of a name, ``t[term/name]`` in the calculus. """
+        return type(self)(self.agent, *(
+            arg.substitute(name, term) for arg in self.args))
+
+    def rename(self, names: dict[str, str]) -> Term:
+        """ The term with its names renamed by a mapping. """
+        return type(self)(
+            self.agent, *(arg.rename(names) for arg in self.args))
+
+
+class Configuration:
+    """
+    A configuration of the interaction calculus :cite:p:`FernandezMackie99`,
+    ``⟨t1, ..., tn | v1 = w1, ..., vk = wk⟩``: an interface of terms and a
+    multiset of equations between terms, each name occurring twice, i.e. a
+    net cut into trees, see :meth:`to_net` and :meth:`from_net`.
+
+    The trees of the interface are the outputs of the net, and those of its
+    inputs, written ``⟨u1, ..., um → t1, ..., tn | ...⟩``, are the inputs, a
+    term ``u`` of type ``X.r`` on an input of type ``X``. An equation joins
+    two terms of dual types, as a cup does, and so do the two occurrences of
+    a name, so that an active pair ``α >> β.dagger()`` is the equation
+    ``α(...) = β[::-1](...)``.
+
+    Parameters:
+        interface : The terms on the outputs of the net.
+        equations : The pairs of terms joined by a wire.
+        inputs : The terms on the inputs of the net.
+
+    Example
+    -------
+    >>> A = compact.Ty('A')
+    >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    >>> x, y = Name('x', A), Name('y', A)
+    >>> config = Configuration((y, ), ((
+    ...     Term(gamma, x, Term(epsilon)),
+    ...     Term(gamma.dagger(), Name('x', A.r), Name('y', A.r))), ))
+    >>> print(config)
+    ⟨y | γ(x, ε) = γ[::-1](x, y)⟩
+    >>> print(Configuration.from_net(config.to_net()))
+    ⟨x0 | γ(x1, ε) = γ[::-1](x1, x0)⟩
+    >>> Configuration((x, x))
+    Traceback (most recent call last):
+     ...
+    ValueError: Expected each name twice with dual types, got x: A, A instead.
+    """
+    def __init__(self, interface: Sequence[Name | Term] = (),
+                 equations: Sequence[tuple[Name | Term, Name | Term]] = (),
+                 inputs: Sequence[Name | Term] = ()):
+        self.interface, self.inputs = tuple(interface), tuple(inputs)
+        self.equations = tuple(map(tuple, equations))
+        for left, right in self.equations:
+            if left.cod != right.cod.r:
+                raise ValueError(messages.TYPE_ERROR.format(
+                    f"{right} of type {left.cod.r}", right.cod))
+        ends = {}
+        for name in self.names:
+            ends.setdefault(name.name, []).append(name.cod)
+        for name, cods in ends.items():
+            if len(cods) != 2 or cods[0] != cods[1].r:
+                raise ValueError(messages.TYPE_ERROR.format(
+                    "each name twice with dual types",
+                    f"{name}: {', '.join(map(str, cods))}"))
+
+    @property
+    def terms(self) -> list[Name | Term]:
+        """ The inputs, the interface then each side of each equation. """
+        return list(self.inputs + self.interface) + [
+            side for equation in self.equations for side in equation]
+
+    @property
+    def names(self) -> list[Name]:
+        """ The names of a configuration, each occurring twice. """
+        return [name for term in self.terms for name in term.names]
+
+    def __eq__(self, other):
+        return isinstance(other, Configuration) and (
+            self.interface, self.equations, self.inputs) == (
+                other.interface, other.equations, other.inputs)
+
+    def __hash__(self):
+        return hash((self.interface, self.equations, self.inputs))
+
+    def __repr__(self):
+        inputs = f", inputs={self.inputs!r}" if self.inputs else ""
+        return f"{factory_name(type(self))}({self.interface!r}, "\
+            f"{self.equations!r}{inputs})"
+
+    def __str__(self):
+        inputs = ", ".join(map(str, self.inputs)) + " → " if self.inputs\
+            else ""
+        interface = ", ".join(map(str, self.interface))
+        equations = ", ".join(
+            f"{left} = {right}" for left, right in self.equations)
+        return f"⟨{inputs}{interface} | {equations}⟩"
+
+    def to_net(self) -> Net:
+        """
+        The net of a configuration: an agent for each node of its trees, and
+        a wire for each name, each equation and each edge of its trees.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma = Agent('γ', A @ A, A)
+        >>> x, y = Name('x', A), Name('y', A)
+        >>> config = Configuration(
+        ...     (Term(gamma, x, y), ), inputs=(Name('x', A.r), Name('y', A.r)))
+        >>> print(config)
+        ⟨x, y → γ(x, y) | ⟩
+        >>> assert config.to_net() == gamma
+        """
+        parent, types, boxes, box_wires = [], [], [], []
+        ends = {}
+
+        def fresh(typ):
+            parent.append(len(parent))
+            types.append(typ)
+            return len(parent) - 1
+
+        def find(spider):
+            while parent[spider] != spider:
+                spider = parent[spider]
+            return spider
+
+        def place(term, spider):
+            if isinstance(term, Name):
+                ends.setdefault(term.name, []).append(spider)
+                return
+            args = [fresh(arg.cod) for arg in term.args]
+            boxes.append(term.agent)
+            box_wires.append(
+                ((spider, ), tuple(args)) if term.agent.is_dagger
+                else (tuple(args), (spider, )))
+            for arg, wire in zip(term.args, args):
+                place(arg, wire)
+
+        dom_wires = tuple(fresh(term.cod) for term in self.inputs)
+        cod_wires = tuple(fresh(term.cod) for term in self.interface)
+        for term, spider in zip(
+                self.inputs + self.interface, dom_wires + cod_wires):
+            place(term, spider)
+        for left, right in self.equations:
+            spider = fresh(left.cod)
+            place(left, spider)
+            place(right, spider)
+        for first, second in ends.values():
+            parent[find(second)] = find(first)
+        relabel = lambda wires: tuple(map(find, wires))
+        wires = (relabel(dom_wires), tuple(
+            (relabel(x), relabel(y)) for x, y in box_wires),
+            relabel(cod_wires))
+        dom = compact.Ty().tensor(*(term.cod.r for term in self.inputs))
+        cod = compact.Ty().tensor(*(term.cod for term in self.interface))
+        return hypergraph.Hypergraph[Net](
+            dom, cod, tuple(boxes), wires,
+            {find(s): types[s] for s in range(len(parent))}
+        ).to_diagram()  # ty: ignore[invalid-return-type]
+
+    @classmethod
+    def from_net(cls, net: Net) -> Configuration:
+        """
+        The configuration of a net: a tree hangs from each agent whose
+        principal port is on the boundary or on that of another agent, and
+        a cycle of agents each on an auxiliary port of the next is cut by an
+        equation ``x = t``. The names are ``x0``, ``x1``, ... in order.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+        >>> print(Configuration.from_net(epsilon @ A >> gamma))
+        ⟨x0 → γ(ε, x0) | ⟩
+        >>> print(Configuration.from_net(gamma >> gamma.dagger()))
+        ⟨x0, x1 → x2, x3 | γ(x0, x1) = γ[::-1](x2, x3)⟩
+        >>> print(Configuration.from_net(
+        ...     Net.caps(A.r, A) >> A.r @ gamma.dagger()
+        ...     >> Net.cups(A.r, A) @ A))
+        ⟨x0 | x1 = γ[::-1](x1, x0)⟩
+        """
+        graph = net.to_hypergraph()
+        n_inputs = len(graph.dom)
+        ends, slots, box_ports, start = {}, {}, [], n_inputs
+        for i, spider in enumerate(graph.flat_wires):
+            ends.setdefault(spider, []).append(i)
+        for i in range(n_inputs):
+            slots[i] = graph.dom[i:i + 1].r
+        for i in range(len(graph.cod)):
+            slots[len(graph.flat_wires) - len(graph.cod) + i]\
+                = graph.cod[i:i + 1]
+        for box in graph.boxes:
+            dom = list(range(start, start + len(box.dom)))
+            start += len(box.dom)
+            cod = list(range(start, start + len(box.cod)))
+            start += len(box.cod)
+            principal, aux = (dom[0], cod) if box.is_dagger else (cod[0], dom)
+            box_ports.append((principal, aux))
+            slots.update(zip(aux, Term.ports(box)[1]))
+        other = {i: j for wire in ends.values() if len(wire) == 2
+                 for i, j in (wire, wire[::-1])}
+        owner = {principal: k for k, (principal, _) in enumerate(box_ports)}
+        holder = {port: k for k, (_, aux) in enumerate(box_ports)
+                  for port in aux}
+        parent = lambda k: holder.get(other[box_ports[k][0]])
+
+        cuts: list[int] = []
+        for k in range(len(graph.boxes)):
+            path: list[int | None] = []
+            while k not in path + cuts + [None]:
+                path, k = path + [k], parent(k)
+            if k is not None and k in path:
+                cuts.append(k)
+        names = {}
+
+        def name(port):
+            spider = graph.flat_wires[port]
+            names.setdefault(spider, f"x{len(names)}")
+            return Name(names[spider], slots[port])
+
+        def tree(k):
+            return Term(graph.boxes[k], *map(arg, box_ports[k][1]))
+
+        def arg(port):
+            k = owner.get(other[port])
+            return name(port) if k is None or k in cuts else tree(k)
+
+        inputs = tuple(map(arg, range(n_inputs)))
+        interface = tuple(map(arg, range(
+            len(graph.flat_wires) - len(graph.cod), len(graph.flat_wires))))
+        equations = [
+            (tree(k), tree(owner[other[principal]]))
+            for k, (principal, _) in enumerate(box_ports)
+            if other[principal] in owner and owner[other[principal]] > k]
+        for k in cuts:
+            end = name(other[box_ports[k][0]])
+            equations.append((Name(end.name, end.cod.r), tree(k)))
+        for spider in graph.scalar_spiders:
+            names.setdefault(spider, f"x{len(names)}")
+            typ = graph.spider_types[spider]
+            equations.append(
+                (Name(names[spider], typ), Name(names[spider], typ.r)))
+        return cls(interface, equations, inputs)
+
+    def indirect(self, i: int) -> Configuration | None:
+        """
+        Substitute the term of the ``i``-th equation for its name, ``x = t``,
+        at the other occurrence of the name, or ``None`` when neither side is
+        a name, or when the name occurs in the term, a deadlock. This is one
+        rule of the lightweight calculus, named after where the name occurs:
+        communication in the side of an equation, ``t = x`` becoming
+        ``t = t``, substitution inside one and collect in the interface.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+        >>> config = Configuration((Name('x', A), ), (
+        ...     (Name('x', A.r), Term(gamma, Name('y', A), Term(epsilon))),
+        ...     (Name('y', A.r), Term(epsilon))))
+        >>> print(config.indirect(0))
+        ⟨γ(y, ε) | y = ε⟩
+        >>> print(config.indirect(1))
+        ⟨x | x = γ(ε, ε)⟩
+        >>> assert config.indirect(0).to_net() == config.to_net()
+        """
+        left, right = self.equations[i]
+        name, term = (left, right) if isinstance(left, Name)\
+            and left.name not in [x.name for x in right.names] else (
+                right, left)
+        if not isinstance(name, Name)\
+                or name.name in [x.name for x in term.names]:
+            return None
+        rest = self.equations[:i] + self.equations[i + 1:]
+        sub = lambda t: t.substitute(name.name, term)
+        return type(self)(
+            tuple(map(sub, self.interface)),
+            tuple((sub(x), sub(y)) for x, y in rest),
+            tuple(map(sub, self.inputs)))
+
+    def interact(self, i: int, system: System) -> Configuration | None:
+        """
+        Rewrite the ``i``-th equation, ``α(t1, ..., tm) = β[::-1](s1, ...)``
+        with ``α`` and ``β`` of the same principal port, by the net that a
+        :data:`System` gives them, or ``None`` when it gives none: the
+        equations of that net, with fresh names, are added with
+        ``ti = ui`` for each of its inputs ``ui`` and ``vj = sj`` for each of
+        its outputs ``vj``, as the interaction rule of the calculus does.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+        >>> x, y = Name('x', A), Name('y', A)
+        >>> config = Configuration((Name('x', A.r), Name('y', A.r)), ((
+        ...     Term(epsilon.dagger()), Term(gamma, x, y)), ))
+        >>> print(config)
+        ⟨x, y | ε[::-1] = γ(x, y)⟩
+        >>> print(config.interact(0, combinators))
+        ⟨x, y | x = ε[::-1], y = ε[::-1]⟩
+        """
+        term, other = self.equations[i]
+        if isinstance(term, Term) and term.agent.is_dagger:
+            term, other = other, term
+        if not isinstance(term, Term) or not isinstance(other, Term)\
+                or term.agent.is_dagger or not other.agent.is_dagger\
+                or term.cod != other.cod.r:
+            return None
+        rule = system(term.agent, other.agent.dagger())
+        if rule is None:
+            return None
+        result = type(self).from_net(rule)
+        used = {x.name for x in self.names}
+        fresh = {}
+        for x in result.names:
+            if x.name not in fresh:
+                new = x.name
+                while new in used:
+                    new += "'"
+                fresh[x.name] = new
+                used.add(new)
+        rename = lambda t: t.rename(fresh)
+        equations = list(zip(term.args, map(rename, result.inputs)))\
+            + list(zip(map(rename, result.interface), other.args))\
+            + [(rename(x), rename(y)) for x, y in result.equations]
+        return type(self)(
+            self.interface,
+            self.equations[:i] + tuple(equations) + self.equations[i + 1:],
+            self.inputs)
+
+    def normal_form(self, system: System) -> Configuration:
+        """
+        Reduce a configuration until no rule applies, every :meth:`indirect`
+        before every :meth:`interact`. It need not terminate.
+
+        Example
+        -------
+        >>> A = compact.Ty('A')
+        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+        >>> epsilon = Agent('ε', compact.Ty(), A)
+        >>> net = epsilon @ epsilon >> gamma >> delta.dagger()
+        >>> config = Configuration.from_net(net)
+        >>> print(config)
+        ⟨x0, x1 | γ(ε, ε) = δ[::-1](x0, x1)⟩
+        >>> print(config.normal_form(combinators))
+        ⟨γ(ε, ε), γ(ε, ε) | ⟩
+        """
+        config = self
+        while True:
+            for step in (config.indirect, lambda i: config.interact(
+                    i, system)):
+                result = next(filter(None, map(
+                    step, range(len(config.equations)))), None)
+                if result is not None:
+                    config = result
+                    break
+            else:
+                return config

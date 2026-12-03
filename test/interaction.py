@@ -2,7 +2,8 @@ from pytest import raises
 
 from discopy import compact
 from discopy.interaction import (
-    Agent, Diagram, Id, Net, System, Ty, combinators)
+    Agent, Configuration, Diagram, Id, Name, Net, System, Term, Ty,
+    combinators)
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -340,3 +341,69 @@ def test_combinators_labelled_duplicators():
     d0, d1 = agents[2:]
     assert system(d0, d0) == Net.id(A @ A) != system(d0, d1)
     assert set(system(d0, d1).boxes) >= {d0, d1[::-1]}
+
+
+A = compact.Ty('A')
+gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+delta_0, delta_1 = (Agent('δ', A @ A, A, data=label) for label in (0, 1))
+AGENTS = gamma, epsilon, delta_0, delta_1
+RULES = [((alpha >> beta.dagger()).to_hypergraph(),
+          combinators(alpha, beta).to_hypergraph())
+         for alpha in AGENTS for beta in AGENTS]
+NETS = [
+    gamma, gamma.r, gamma.dagger().l, Net.swap(A, A.r),
+    Net.caps(A, A.r) >> Net.cups(A, A.r),
+    epsilon @ epsilon >> gamma >> delta_0.dagger(),
+    gamma >> delta_0.dagger() >> gamma >> gamma.dagger(),
+    epsilon >> delta_1.dagger() >> A @ epsilon.dagger(),
+    Net.caps(A.r, A) >> A.r @ delta_0.dagger() >> Net.cups(A.r, A) @ A,
+    Net.caps(A.r, A) >> A.r @ (gamma.dagger() >> A @ delta_1.dagger())
+    >> Net.cups(A.r, A) @ A @ A >> gamma.dagger() @ A]
+
+
+def test_Configuration_from_net_to_net():
+    from discopy import interaction, pivotal  # noqa: F401  # for eval
+    for net in NETS:
+        config = Configuration.from_net(net)
+        assert config.to_net().to_hypergraph() == net.to_hypergraph()
+        assert Configuration.from_net(config.to_net()) == config
+        assert eval(repr(config)) == config
+
+
+def test_Configuration_cycle():
+    x, y = Name('x', A), Name('y', A)
+    cycle = Configuration((Name('y', A.r), ), ((
+        Name('x', A.r), Term(gamma, Term(delta_0, x, y), Term(epsilon))), ))
+    assert str(cycle) == "⟨y | x = γ(δ(x, y), ε)⟩"
+    assert cycle.indirect(0) is None
+    assert Configuration.from_net(cycle.to_net()).to_net().to_hypergraph()\
+        == cycle.to_net().to_hypergraph()
+
+
+def test_Configuration_steps_are_net_rewrites():
+    graphs = [net.to_hypergraph() for net in NETS]
+    graphs = [g for g in graphs if g.is_monogamous and g.is_acyclic]
+    assert len(graphs) == 5
+    for graph in graphs:
+        config = Configuration.from_net(graph.to_diagram())
+        rewrites = list(graph.rewrite(*RULES))
+        steps = [config.interact(i, combinators)
+                 for i in range(len(config.equations))]
+        assert len(rewrites) == len(list(filter(None, steps)))
+        for step in filter(None, steps):
+            assert step.to_net().to_hypergraph() in rewrites
+            for i in range(len(step.equations)):
+                if step.indirect(i) is not None:
+                    assert step.indirect(i).to_net().to_hypergraph()\
+                        == step.to_net().to_hypergraph()
+        assert config.normal_form(combinators).to_net().to_hypergraph()\
+            == graph.normal_form(*RULES)
+
+
+def test_Configuration_ValueError():
+    with raises(ValueError):
+        Name('x', A @ A)
+    with raises(ValueError):
+        Term(gamma.r, Name('x', A))
+    with raises(ValueError):
+        Configuration((), ((Term(epsilon), Term(epsilon)), ))
