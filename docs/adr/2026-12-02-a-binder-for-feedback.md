@@ -47,7 +47,8 @@ and, on the proposal made there:
 - `U.delay().trace(lambda w: e)` is refused where it evaluated to a feedback: it is written
   `U.feedback(lambda w: e)`.
 - A term with several outputs reads back from a diagram with several outputs from `feedback` up,
-  as a tuple, and a `let` whose outputs a tuple takes in a block is inlined there.
+  as a tuple, and a `let` whose body is a tuple taking its variables in a block, in order, is
+  inlined into that tuple.
 - The property matrix does not generate feedback terms yet: the strategies draw the terms of the
   level below, so the reading law on them is checked by the unit tests alone.
 
