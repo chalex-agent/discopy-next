@@ -23,5 +23,5 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [ ] Circuit gets its own Feedback, which evaluates through stream; the wait on a circuit type is a circuit
+- [WIP] @T-5beb02ee-2026-12-03 16:17 Circuit gets its own Feedback, which evaluates through stream; the wait on a circuit type is a circuit
 - [ ] optyx diagrams take the memory of a feedback delayed, as abc.FeedbackCategory states, and their wait builds
