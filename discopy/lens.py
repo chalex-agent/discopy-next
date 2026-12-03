@@ -374,7 +374,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         return cls.lift(cls.category.swap(left.positive, right.positive),
                         cls.category.swap(right.negative, left.negative))
 
-    def to_int(self) -> interaction.Diagram:
+    def to_int(self) -> interaction.Compact:
         """
         The integer diagram `dom.positive @ cod.negative -> cod.positive @
         dom.negative` of a lens over a traced category: the two legs side
@@ -396,8 +396,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         inside = self.forward @ self.cod.negative\
             >> self.cod.positive @ self.backward
         ob = interaction.Ty[self.ob.natural]
-        diagram = interaction.Diagram[
-            self.category]  # ty: ignore[invalid-type-form]
+        diagram = interaction.Compact[self.category]
         return diagram(inside, ob(*self.dom), ob(*self.cod))
 
     def to_markov(self) -> Markov:
@@ -491,8 +490,8 @@ class Traced(Symmetric, TracedCategory):
         return type(self)(x, y, forward.trace(len(u)),
                           self.backward.trace(len(u_)), self.residual)
 
-    split_memory = interaction.Diagram.split_memory
-    memory_size = interaction.Diagram.memory_size
+    split_memory = interaction.Ribbon.split_memory
+    memory_size = interaction.Ribbon.memory_size
 
 
 class Markov(Symmetric):

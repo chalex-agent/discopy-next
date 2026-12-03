@@ -621,7 +621,7 @@ class Net:
                 current = self.link[self.ports[cell_idx][0]]
         return (current, (tuple(g_stack), tuple(d_stack)))
 
-    def to_int(self) -> interaction.Diagram:
+    def to_int(self) -> interaction.Compact:
         """
         Compile an unlabelled combinator net into a morphism of
         ``Int(python.additive.Function)``, composing :func:`int_cell` with
@@ -645,7 +645,7 @@ class Net:
         """
         self.assert_unlabelled_combinators()
         func = additive.Function
-        int_diag: Any = interaction.Diagram[func]
+        int_diag: Any = interaction.Int(func)
         port_ty, sink_ty = int_port_and_sink()
         n_free = len(self.free)
         factors, items = self.int_factors(port_ty, sink_ty)
@@ -675,7 +675,7 @@ class Net:
         self, port_ty: interaction.Ty, sink_ty: interaction.Ty
     ) -> tuple[list[Any], list[tuple[str, int]]]:
         """Generator tensor factors and wire tags for :meth:`to_int`."""
-        int_diag: Any = interaction.Diagram[additive.Function]
+        int_diag: Any = interaction.Int(additive.Function)
         n_free = len(self.free)
         factors: list[Any] = []
         items: list[tuple[str, int]] = []
@@ -861,7 +861,7 @@ def int_port_and_sink() -> tuple[interaction.Ty, interaction.Ty]:
     return int_ty(state_ty, state_ty), int_ty(state_ty, empty_ty)
 
 
-def int_cell(symbol: Symbol | str) -> interaction.Diagram:
+def int_cell(symbol: Symbol | str) -> interaction.Compact:
     """
     Return the ``Int(python.additive.Function)`` morphism of a single
     combinator cell ``γ``, ``δ`` or ``ε``.
@@ -875,7 +875,7 @@ def int_cell(symbol: Symbol | str) -> interaction.Diagram:
     func = additive.Function
     state_ty = func.ob(tuple)
     int_ty = interaction.Ty[func.ob]
-    int_diag: Any = interaction.Diagram[func]
+    int_diag: Any = interaction.Int(func)
     port_ty, sink_ty = int_port_and_sink()
     if sym == Symbol("ε"):
         inside_eps = func(
@@ -904,7 +904,7 @@ def int_cell(symbol: Symbol | str) -> interaction.Diagram:
 
 
 def int_path(
-    diagram: interaction.Diagram, port: int, context: Context = ((), ()),
+    diagram: interaction.Compact, port: int, context: Context = ((), ()),
 ) -> PathResult:
     """
     Evaluate an ``Int(python.additive.Function)`` net morphism produced by

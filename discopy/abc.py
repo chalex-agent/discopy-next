@@ -257,7 +257,7 @@ class DaggerCategory[C0, C1: DaggerCategory](Category[C0, C1]):
         """
         Whether the morphisms of the category have a dagger, true unless
         it depends on a parameter, as for
-        :class:`~discopy.interaction.Diagram` over a category with none.
+        :class:`~discopy.interaction.Compact` over a category with none.
         """
         return True
 

@@ -1,6 +1,6 @@
 from pytest import raises
 
-from discopy.interaction import Diagram, Id, Ty
+from discopy.interaction import Compact, Int, Ribbon, Id, Ty
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -38,7 +38,7 @@ def test_Diagram_permutation():
         Ty[compact.Ty](x0, x1),
         Ty[compact.Ty](y0, y1),
         Ty[compact.Ty](z0, z1))
-    diagram = Diagram[compact.Diagram]
+    diagram = Int(compact.Diagram)
     permutation = diagram.permutation([2, 0, 1], [x, y, z])
     assert permutation.dom == x @ y @ z
     assert permutation.cod == z @ x @ y
@@ -51,7 +51,7 @@ def test_Diagram_permutation():
 def test_snake_equations():
     from discopy.feedback import symmetric
     x = Ty[symmetric.Ty](symmetric.Ty('a'), symmetric.Ty('b'))
-    D = Diagram[symmetric.Diagram]
+    D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
     left_snake = D.caps(x, -x) @ D.id(x) >> D.id(x) @ D.cups(-x, x)
     right_snake = D.id(x) @ D.caps(-x, x) >> D.cups(x, -x) @ D.id(x)
@@ -64,9 +64,9 @@ def test_ValueError():
     x, y, z = map(Ty[T], "xyz")
     f = B('f', T('x'), T('y'))
     with raises(ValueError):
-        Diagram[D](f, x, z)
+        Int(D)(f, x, z)
     with raises(ValueError):
-        Diagram[D](f, z, y)
+        Int(D)(f, z, y)
 
 
 def test_IndexError():
@@ -98,7 +98,7 @@ def test_trace():
     from discopy.feedback.symmetric import Ty as T, Box
     a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
     A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
-    D = Diagram[symmetric.Diagram]
+    D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
     f = D(Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
     feedback = A @ D.caps(U, -U) >> f @ -U >> B @ D.cups(U, -U)
@@ -116,7 +116,7 @@ def test_trace():
     assert hypergraph(D.braid(U, U).trace()) == hypergraph(D.id(U))
     assert hypergraph(f.r.r) == hypergraph(f) == hypergraph(f.l.l)
     assert hypergraph(f.l) == hypergraph(f.r) == hypergraph(f.transpose())
-    assert D.is_symmetric() and not Diagram.is_symmetric()
+    assert issubclass(D, Compact) and not hasattr(Ribbon, 'swap')
     with raises(AxiomError):
         f.trace(left=True)
     with raises(ValueError):
@@ -127,7 +127,7 @@ def test_trace_Matrix():
     import numpy as np
     from discopy.abc import Nat
     from discopy.matrix import Matrix
-    D, T = Diagram[Matrix[bool]], Ty[Nat]
+    D, T = Compact[Matrix[bool]], Ty[Nat]
     rng = np.random.default_rng(0)
 
     def diagram(dom, cod):
@@ -154,9 +154,9 @@ def test_trace_Matrix():
 def test_twist():
     from discopy.ribbon import Ty as T
     x = Ty(T('x'), T('u'))
-    assert Diagram.twist(x) == Diagram.braid(x, x).trace()
-    assert Diagram.twist(x).dom == x == Diagram.twist(x).cod
-    assert Diagram.twist(x).inside.dom == T('x', 'u')
+    assert Ribbon.twist(x) == Ribbon.braid(x, x).trace()
+    assert Ribbon.twist(x).dom == x == Ribbon.twist(x).cod
+    assert Ribbon.twist(x).inside.dom == T('x', 'u')
 
 
 def test_curry():
@@ -164,7 +164,7 @@ def test_curry():
     from discopy.feedback.symmetric import Ty as T, Box
     x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
     X, Y, Z = Ty[T](x, x_), Ty[T](y, y_), Ty[T](z, z_)
-    D = Diagram[symmetric.Diagram]
+    D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
     f = D(Box('f', x @ y @ z_, z @ y_ @ x_), X @ Y, Z)
     assert f.curry().dom == X and f.curry().cod == Z @ -Y
@@ -179,7 +179,7 @@ def test_curry():
 def test_Function():
     from discopy import python
     from discopy.python import Function
-    D, R = Diagram[Function], Ty[python.Ty]((float, ), (float, ))
+    D, R = Int(Function), Ty[python.Ty]((float, ), (float, ))
     assert not hasattr(Function, "dagger") and not hasattr(Function, "twist")
     square = D(Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
@@ -198,7 +198,7 @@ def test_additive_Function():
     """ Composition is the token machine of the geometry of interaction. """
     from discopy.python import additive
     X = additive.Function.ob(int)
-    D, T = Diagram[additive.Function], Ty[additive.Function.ob]
+    D, T = Int(additive.Function), Ty[additive.Function.ob]
     step = lambda forward: D(additive.Function(
         lambda m, n=0: (forward(m), 0) if n == 0 else (m, 1), X @ X, X @ X),
         T(X, X), T(X, X))
@@ -221,7 +221,7 @@ def test_Ty_pregroup():
     with raises(AxiomError):
         x.assert_isadjoint(y)
     with raises(AxiomError):
-        Diagram.cups(x, y)
+        Ribbon.cups(x, y)
     with raises(TypeError):
         1 @ x
 
@@ -231,7 +231,7 @@ def test_trace_takes_the_keyword_form():
     from discopy.feedback.symmetric import Ty as T, Box
     a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
     A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
-    D = Diagram[symmetric.Diagram]
+    D = Int(symmetric.Diagram)
     f = D(Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
     g = D(Box('g', u @ a @ b_ @ u_, u @ b @ a_ @ u_), U @ A, U @ B)
     assert f.trace() == f.trace(mem=U) == f.trace(cod=B)\
@@ -253,14 +253,14 @@ def test_yanking():
     from discopy.matrix import Matrix
     x = Ty[Nat](Nat(1), Nat(2))
     X = Ty[compact.Ty](compact.Ty('x'), compact.Ty("x'", "y'"))
-    assert Diagram[Matrix[bool]].yanking(x)
-    assert Diagram[compact.Diagram].yanking.modulo(
+    assert Compact[Matrix[bool]].yanking(x)
+    assert Int(compact.Diagram).yanking.modulo(
         lambda diagram: diagram.inside.to_hypergraph())(X)
 
 
 def compact_terms():
     from discopy import compact
-    T, D = Ty[compact.Ty], Diagram[compact.Diagram]
+    T, D = Ty[compact.Ty], Int(compact.Diagram)
     x, y = T(compact.Ty('x'), compact.Ty("x'")), T(compact.Ty('y'))
     f, g = (D(compact.Box(name, compact.Ty('x'), compact.Ty('y', "x'")), x, y)
             for name in "fg")
@@ -273,7 +273,7 @@ def test_tree():
     from discopy.utils import dumps, loads
     two = Ty[Nat](Nat(2), Nat(2))
     for term in compact_terms()[-1] + (
-            two, Diagram[Matrix[bool]].id(two), Ty[int](1, 2),
+            two, Compact[Matrix[bool]].id(two), Ty[int](1, 2),
             Ty[tuple]((1, ), ())):
         loaded = loads(dumps(term))
         assert type(loaded) is type(term) and loaded == term
@@ -296,14 +296,14 @@ def test_Functor_into_Int_takes_its_dagger():
     category, so a daggered box maps to the dagger of its image. """
     from discopy import compact, monoidal
     from discopy.abc import DaggerCategory
-    assert issubclass(Diagram, DaggerCategory)
+    assert issubclass(Ribbon, DaggerCategory)
     x, u = compact.Ty('x'), compact.Ty('u')
     X = Ty[compact.Ty](x, u)
-    image = Diagram[compact.Diagram](
+    image = Int(compact.Diagram)(
         compact.Box('f', x @ u @ u, x @ x @ u), X, X @ X)
     f = monoidal.Box('f', monoidal.Ty('x'), monoidal.Ty('x', 'x'))
     F = monoidal.Functor(
-        {monoidal.Ty('x'): X}, {f: image}, cod=Diagram[compact.Diagram])
+        {monoidal.Ty('x'): X}, {f: image}, cod=Int(compact.Diagram))
     assert F(f.dagger()) == image.dagger()
 
 
@@ -311,7 +311,7 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     """ rel-int/discopy-next#631: integer diagrams over python functions
     have no dagger, so a daggered box is read off ar_map. """
     from discopy import monoidal, python
-    D = Diagram[python.Function]
+    D = Int(python.Function)
     assert not D.has_dagger()
     R = Ty[python.Function.ob]((float, ), (float, ))
     square = D(python.Function(
@@ -324,3 +324,15 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     F = monoidal.Functor({x: R}, {f: square, f.dagger(): shift}, cod=D)
     assert F(f).inside(2., 1.) == (4., 4.)
     assert F(f.dagger()).inside(2., 1.) == (3., 1.)
+
+
+def test_Int_dispatches_on_the_level():
+    from discopy import balanced, compact, ribbon, symmetric
+    from discopy.abc import CompactCategory
+    assert Int(ribbon.Diagram) is Ribbon
+    assert Int(compact.Diagram) is Compact[compact.Diagram]
+    assert issubclass(Int(compact.Diagram), CompactCategory)
+    assert not issubclass(Int(ribbon.Diagram), CompactCategory)
+    for category in (symmetric.Diagram, balanced.Diagram, compact.Ty, 42):
+        with raises(TypeError, match="not a balanced traced category"):
+            Int(category)

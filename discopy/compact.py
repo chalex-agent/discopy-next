@@ -519,11 +519,11 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.sum_factory = Sum
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
-interaction.Diagram[Diagram].dagger_involution_rigid\
+interaction.Compact[Diagram].dagger_involution_rigid\
     = DaggerMonoidalCategory.dagger_involution.weaken(within=RigidCategory)
-interaction.Diagram[Diagram].dagger_contravariance_rigid\
+interaction.Compact[Diagram].dagger_contravariance_rigid\
     = DaggerMonoidalCategory.dagger_contravariance.weaken(within=RigidCategory)
-interaction.Diagram[Diagram].dagger_monoidality_symmetric\
+interaction.Compact[Diagram].dagger_monoidality_symmetric\
     = DaggerMonoidalCategory.dagger_monoidality.weaken(
         within=SymmetricCategory)
 
