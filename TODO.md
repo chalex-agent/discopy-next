@@ -22,4 +22,4 @@
 - [x] A spider with a phase (zx): the phase on the binder that makes the spider, `x.exists(lambda a: ..., phase=p)` (toumix, 12-02)
 - [x] After #837: the terms as `cat.TermBase` with alpha-equivalence and its `Application(func, arg)`, no `Kappa` or `Call` of their own (ADR 2026-12-01), filed as #931
 - [x] Explicit kappa abstraction: `A(lambda x: e)` is a `Kappa` printed as such, compiled to exists and pops only by `desugar()` (toumix, 12-01)
-- [ ] `Trace` in frobenius (after #837): `U.trace(lambda w: e)` as sugar, `desugar()` compiles it to a pop of the fed-back outputs into `w`, then a push
+- [x] `Trace` in frobenius (after #837): `U.trace(lambda w: e)` as sugar, `desugar()` compiles it to a pop of the fed-back outputs into `w`, then a push, filed as #931
