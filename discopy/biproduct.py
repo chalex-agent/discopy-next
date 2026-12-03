@@ -90,7 +90,8 @@ from typing import ClassVar
 
 from discopy import comarkov, markov, matrix, messages, monoidal, symmetric
 from discopy.abc import (
-    BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
+    BiproductCategory, ComarkovCategory, DaggerCategory,
+    DaggerMonoidalCategory, MarkovCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.testable import FUEL
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -147,6 +148,37 @@ class Layer(markov.Layer, comarkov.Layer):
     """
 
 
+class _BoxKey:
+    """ Hashable key wrapping a box whose ``data`` is unhashable. """
+    __slots__ = ("box", )
+
+    def __init__(self, box):
+        self.box = box
+
+    def __eq__(self, other):
+        return self.box == (other.box if isinstance(other, _BoxKey) else other)
+
+    def __hash__(self):
+        return hash((
+            factory_key(type(self.box)), self.box.name, self.box.dom,
+            self.box.cod, self.box.is_dagger, self.box.method))
+
+    def dagger(self):
+        """ The key of the daggered box, for :meth:`Paths.conjugate`. """
+        return _box_key(self.box.dagger())
+
+    def __repr__(self):
+        return repr(self.box)
+
+
+def _box_key(box):
+    try:
+        hash(box)
+    except TypeError:
+        return _BoxKey(box)
+    return box
+
+
 class Paths(Counter):
     """
     A formal sum of paths, i.e. a multiset of tuples of components
@@ -174,28 +206,50 @@ class Paths(Counter):
         """
         A formal sum of paths, ``n`` times the empty path for ``n``.
 
-        >>> assert Paths.cast(2) == Paths({(): 2}) and Paths.cast(0) == {}
+        >>> assert Paths.cast(2) == Paths({(): 2}) and Paths.cast(0) == Paths()
         """
-        return other if isinstance(other, Paths)\
-            else cls({(): index(other)} if other else {})
+        if isinstance(other, cls):
+            return other
+        if isinstance(other, bool):
+            raise TypeError(messages.TYPE_ERROR.format("Paths or int", other))
+        n = index(other)
+        if n < 0:
+            raise ValueError(messages.NEGATIVE_PATHS.format(n))
+        return cls({(): n} if n else {})
 
     def __eq__(self, other):
-        return Counter.__eq__(self, Paths.cast(other))
+        try:
+            other = Paths.cast(other)
+        except (TypeError, ValueError):
+            return NotImplemented
+        return Counter.__eq__(self, other)
 
     def __add__(self, other):
-        return Paths(Counter.__add__(self, Paths.cast(other)))
+        try:
+            other = Paths.cast(other)
+        except TypeError:
+            return NotImplemented
+        return Paths(Counter.__add__(self, other))
 
     __radd__ = __add__
 
     def __mul__(self, other):
+        try:
+            other = Paths.cast(other)
+        except TypeError:
+            return NotImplemented
         result = Paths()
         for path, m in self.items():
-            for other_path, n in Paths.cast(other).items():
+            for other_path, n in other.items():
                 result[path + other_path] += m * n
         return result
 
     def __rmul__(self, other):
-        return Paths.cast(other) * self
+        try:
+            other = Paths.cast(other)
+        except TypeError:
+            return NotImplemented
+        return other * self
 
     def conjugate(self) -> Paths:
         """
@@ -381,10 +435,11 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         """
         cod = matrix.Matrix[Paths]
         with matrix.backend("numpy"):
-            return self.dom, self.cod, Functor(len, lambda box: cod(
-                [Paths({((box, i, j), ): 1}) for i in range(len(box.dom))
-                 for j in range(len(box.cod))], len(box.dom), len(box.cod)),
-                cod=cod)(self)
+            result = Functor(len, lambda box: cod(
+                [Paths({((_box_key(box), i, j), ): 1})
+                 for i in range(len(box.dom)) for j in range(len(box.cod))],
+                len(box.dom), len(box.cod)), cod=cod)(self)
+            return self.dom, self.cod, result.map(Paths.cast, dtype=Paths)
 
 
 class Box(markov.Box, comarkov.Box, Diagram):
@@ -496,6 +551,37 @@ class Matrix(Box):
         >>> assert loads(dumps(Matrix(x, x, [[2]]))) == Matrix(x, x, [[2]])
         """
         return self.dom, self.cod, self.rows
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate a matrix of paths between types of at most three wires,
+        other than a permutation, copy or merge, which construct their own
+        box.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Matrix.strategy(), st.SearchStrategy)
+        """
+        from hypothesis import strategies as st
+
+        atoms = st.lists(cls.atomic_strategy(types), max_size=3).map(
+            lambda xs: cls.ob().tensor(*xs))
+
+        @st.composite
+        def matrices(draw):
+            dom, cod = draw(atoms), draw(atoms)
+            rows = [
+                [draw(st.integers(0, 2)) if dom[i:i + 1] == cod[j:j + 1]
+                 else 0 for j in range(len(cod))]
+                for i in range(len(dom))]
+            return cls(dom, cod, rows)
+
+        return matrices().filter(lambda m: type(m) is cls)
 
     @property
     def rows(self) -> list[list[int]]:
@@ -725,6 +811,24 @@ class Copy(Matrix):
         """
         return self.dom, len(self.cod)
 
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate two or three copies of an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Copy.strategy(), st.SearchStrategy)
+        """
+        from hypothesis import strategies as st
+
+        return st.builds(
+            cls, cls.atomic_strategy(types), st.sampled_from((2, 3)))
+
     array = property(lambda self: matrix.Matrix[int](
         [[1] * len(self.cod)], 1, len(self.cod)))
 
@@ -755,6 +859,21 @@ class Discard(Copy):
         super().__init__(x, n, array)
         if self.cod:
             raise ValueError(messages.NEGATIVE_PATHS.format(len(self.cod)))
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the discard of an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Discard.strategy(), st.SearchStrategy)
+        """
+        return cls.atomic_strategy(types).map(cls)
 
 
 class Merge(Matrix):
@@ -799,6 +918,24 @@ class Merge(Matrix):
         """
         return self.cod, len(self.dom)
 
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the merge of two or three copies of an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Merge.strategy(), st.SearchStrategy)
+        """
+        from hypothesis import strategies as st
+
+        return st.builds(
+            cls, cls.atomic_strategy(types), st.sampled_from((2, 3)))
+
     array = property(lambda self: matrix.Matrix[int](
         [[1]] * len(self.dom), len(self.dom), 1))
     to_drawing, __str__ = Copy.to_drawing, Copy.__str__
@@ -824,6 +961,21 @@ class Noise(Merge):
         super().__init__(x, n, array)
         if self.dom:
             raise ValueError(messages.NEGATIVE_PATHS.format(len(self.dom)))
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate the noise on an atomic type.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+
+        >>> from hypothesis import strategies as st
+        >>> assert isinstance(Noise.strategy(), st.SearchStrategy)
+        """
+        return cls.atomic_strategy(types).map(cls)
 
 
 class Sum(markov.Sum, comarkov.Sum, Box):
@@ -875,15 +1027,34 @@ class Functor(markov.Functor, comarkov.Functor):
         if not isinstance(other, Matrix)\
                 or isinstance(other, symmetric.Permutation):
             return super().__call__(other)
-        doms, cods = list(map(self, other.dom)), list(map(self, other.cod))
         if hasattr(self.cod.ar, "matrix_factory"):
+            doms, cods = list(map(self, other.dom)), list(map(self, other.cod))
             ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
             outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
             rows = other.rows
             return self.cod.ar.from_matrix(
                 [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
                 self(other.dom), self(other.cod))
-        return self.cod.matrix(other.rows, doms, cods)
+        if issubclass(self.cod, BiproductCategory):
+            return self.cod.matrix(
+                other.rows, list(map(self, other.dom)),
+                list(map(self, other.cod)))
+        if isinstance(other, Copy) and hasattr(self.cod, "copy"):
+            return self.cod.copy(self(other.dom), len(other.cod))
+        if isinstance(other, Merge) and hasattr(self.cod, "merge"):
+            return self.cod.merge(self(other.cod), len(other.dom))
+        if hasattr(self.cod, "copy") and hasattr(self.cod, "merge"):
+            paths = [(i, j) for i, row in enumerate(other.rows)
+                     for j, n in enumerate(row) for _ in range(n)]
+            cofunction = getattr(self.cod, "cofunction", None)\
+                or MarkovCategory.cofunction.__func__.__get__(self.cod)
+            function = getattr(self.cod, "function", None)\
+                or ComarkovCategory.function.__func__.__get__(self.cod)
+            return cofunction(
+                [i for i, _ in paths], list(map(self, other.dom)))\
+                >> function(
+                    [j for _, j in paths], list(map(self, other.cod)))
+        return super().__call__(other)
 
 
 Diagram.box_factory = Box
