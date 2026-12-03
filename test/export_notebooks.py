@@ -1,6 +1,7 @@
 """Check that docs/export_notebooks.py runs the notebooks it is asked for,
 on the discopy of its own tree."""
 
+import json
 import tarfile
 from pathlib import Path
 
@@ -25,6 +26,44 @@ def test_notebook_imports_the_discopy_of_its_tree(tmp_path, monkeypatch):
     notebook.write_text(PROBE.format(root=str(ROOT / "discopy")))
 
     export_notebooks.export(notebook, check=True)
+
+
+LAYOUT = """\
+---
+title: A Layout
+---
+
+```python {.marimo}
+import marimo as mo
+from discopy.monoidal import Box
+```
+
+## Two boxes
+
+```python {.marimo}
+mo.vstack([Box("f", "x", "y"), Box("g", "y", "z"), [1, 2]])
+```
+"""
+
+
+def test_a_page_is_the_notebook_with_its_outputs(tmp_path, monkeypatch):
+    """The page has the notebook's title, its prose as markdown cells, and
+    its outputs as images and text, even those marimo wraps in a layout."""
+    notebook = tmp_path / "layout.md"
+    notebook.write_text(LAYOUT)
+    monkeypatch.setattr(export_notebooks, "NOTEBOOKS", tmp_path)
+    monkeypatch.setattr(export_notebooks, "RENDERED_DIR", tmp_path / "out")
+
+    export_notebooks.export(notebook, check=False)
+
+    cells = json.loads((tmp_path / "out" / "layout.ipynb").read_text())[
+        "cells"]
+    assert [(cell["cell_type"], "".join(cell["source"])) for cell in cells[
+        :3:2]] == [("markdown", "# A Layout"), ("markdown", "## Two boxes")]
+    html = "".join(cells[3]["outputs"][0]["data"]["text/html"])
+    assert "<marimo-" not in html
+    assert html.count('<img src="data:image/svg+xml;base64,') == 2
+    assert "<pre>[1, 2]</pre>" in html
 
 
 SPAWN = """\
@@ -74,23 +113,25 @@ def test_an_unexecuted_notebook_runs_only_when_named(
     assert ("optyx/readme_example" in rendered) is runs
 
 
-def test_the_docs_build_links_to_an_unexecuted_notebook(monkeypatch):
-    pages = {}
+def test_the_docs_build_does_not_run_an_unexecuted_notebook(monkeypatch):
+    pages, exported = {}, set()
     monkeypatch.delenv(export_notebooks.SKIP, raising=False)
-    monkeypatch.setattr(export_notebooks, "export", lambda *_, **__: None)
+    monkeypatch.setattr(export_notebooks, "export", lambda nb, **_: (
+        exported.add(export_notebooks.name_of(nb))))
     monkeypatch.setattr(export_notebooks, "write_page", lambda nb, **kw: (
         pages.setdefault(export_notebooks.name_of(nb), kw)))
 
     export_notebooks.generate()
 
-    assert pages["optyx/readme_example"] == {
-        "rendered": False, "skipped": True}
+    assert pages["optyx/readme_example"] == {"rendered": False}
     assert pages["optyx/fixpoints"] == {"rendered": True}
+    assert "optyx/readme_example" not in exported
+    assert "optyx/fixpoints" in exported
 
 
 def test_the_docs_extra_installs_what_the_optyx_notebooks_need():
-    """The docs build installs the optyx extra and joblib, so that it renders
-    the notebooks of ``optyx/`` rather than their fallback link pages."""
+    """The docs build installs the optyx extra and joblib, so that it shows
+    the notebooks of ``optyx/`` with their outputs."""
     assert installs(EXTRAS, "optyx") | {"joblib"} <= installs(EXTRAS, "docs")
 
 
@@ -141,15 +182,15 @@ def test_generate_ignores_known_broken(monkeypatch):
 
 
 @pytest.mark.parametrize("published", [True, False])
-def test_a_build_that_runs_none_embeds_those_main_rendered(
+def test_a_build_that_runs_none_shows_what_main_rendered(
         tmp_path, monkeypatch, published):
-    """Read the Docs runs no notebook: it embeds the HTML the workflow pushed
-    to the rendered-notebooks branch, and links to the source of a notebook
-    the branch lacks, of an unexecuted one, or of all when it is not there."""
+    """Read the Docs runs no notebook: it shows the outputs the workflow
+    pushed to the rendered-notebooks branch, and none for a notebook the
+    branch lacks, for an unexecuted one, or for all when it is not there."""
     branch = tmp_path / "discopy-next-rendered-notebooks"
     for name in ["diagrams", "optyx/fixpoints", "optyx/readme_example"]:
-        (branch / f"{name}.html").parent.mkdir(parents=True, exist_ok=True)
-        (branch / f"{name}.html").write_text(f"<p>{name}</p>")
+        (branch / f"{name}.ipynb").parent.mkdir(parents=True, exist_ok=True)
+        (branch / f"{name}.ipynb").write_text(name)
     (branch / "COMMIT").write_text("0123456789abcdef\n")
     tarball = tmp_path / "rendered-notebooks.tar.gz"
     with tarfile.open(tarball, "w:gz") as archive:
@@ -158,17 +199,16 @@ def test_a_build_that_runs_none_embeds_those_main_rendered(
     monkeypatch.setenv(export_notebooks.SKIP, "1")
     monkeypatch.setenv(export_notebooks.RENDERED, (
         tarball if published else tmp_path / "missing.tar.gz").as_uri())
-    monkeypatch.setattr(export_notebooks, "HTML_DIR", tmp_path / "html")
+    monkeypatch.setattr(export_notebooks, "RENDERED_DIR", tmp_path / "out")
     monkeypatch.setattr(export_notebooks, "export", pytest.fail)
     monkeypatch.setattr(export_notebooks, "write_page", lambda nb, **kw: (
         pages.setdefault(export_notebooks.name_of(nb), kw)))
 
     export_notebooks.generate()
 
-    embedded = {"rendered": True, "commit": "0123456789abcdef"}
-    skipped = {"rendered": False, "skipped": True}
     assert pages["diagrams"] == pages["optyx/fixpoints"]\
-        == (embedded if published else skipped)
-    assert pages["qnlp"] == pages["optyx/readme_example"] == skipped
-    assert (tmp_path / "html" / "optyx" / "fixpoints.html").exists()\
+        == {"rendered": published}
+    assert pages["qnlp"] == pages["optyx/readme_example"]\
+        == {"rendered": False}
+    assert (tmp_path / "out" / "optyx" / "fixpoints.ipynb").exists()\
         is published
