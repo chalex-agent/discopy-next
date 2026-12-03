@@ -14,8 +14,9 @@ locations on each box, cheap to implement and link to the PCM-graded monoidal ca
 paper" ([#878](https://github.com/rel-int/discopy-next/pull/878)). That paper is Earnshaw,
 Nester and Román, *Monoidal categories graded by partial commutative monoids*
 (arXiv:2603.16375): a morphism is graded by a set of locations, and two morphisms tensor only
-when their sets are disjoint. One location for every effectful box is the free effectful
-category of Román and Sobociński (arXiv:2305.06075, Thm 3.14), the location its runtime wire.
+when their sets are disjoint. With one location shared by every effectful box, this is the
+free effectful category of Román and Sobociński (arXiv:2305.06075, Thm 3.14), where that
+location is the runtime wire.
 
 ## Decision
 

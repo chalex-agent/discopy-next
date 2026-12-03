@@ -3048,9 +3048,10 @@ class Box(cat.Box, Diagram):
         if isinstance(locations, str):
             raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
                 locations, locations))
+        locations = frozenset(locations)
         for location in locations:
             assert_isinstance(location, str)
-        self.locations = frozenset(locations)
+        self.locations = locations
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3173,7 +3174,7 @@ class Box(cat.Box, Diagram):
         """
         box = super().from_tree(tree)
         if tree.get("locations"):
-            box.locations = frozenset(tree["locations"])
+            box = box.rebuild(locations=tree["locations"])
         return box  # ty: ignore[invalid-return-type]
 
     is_identity = False

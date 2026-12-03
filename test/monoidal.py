@@ -7,7 +7,7 @@ import numpy as np
 from hypothesis import find
 from pytest import raises
 
-from discopy import closed, symmetric
+from discopy import closed, monoidal, symmetric
 from discopy.cat import *
 from discopy.monoidal import *
 from discopy.drawing import spiral
@@ -656,6 +656,13 @@ def test_locations():
         forms = {other.normal_form(left=left) for other in orbit}
         assert len(forms) == 1 and forms.pop() in orbit
     assert from_tree(both.to_tree()) == both != Box('both', x, x)
+    from_generator = Box('f', x, x, locations=iter(['io']))
+    assert from_tree(from_generator.to_tree()) == io.rebuild(name='f')
+    assert both.dagger().locations == both.locations
+    with raises(TypeError):
+        from_tree(io.to_tree() | {'locations': 'io'})
+    assert hash(both) == hash(Box('both', x, x, locations=['mem', 'io']))
+    assert eval(repr(both), vars(monoidal) | {'monoidal': monoidal}) == both
     assert loads(dumps(diagram)) == diagram
     assert pickle.loads(pickle.dumps(diagram)) == diagram
     with raises(NotImplementedError):
