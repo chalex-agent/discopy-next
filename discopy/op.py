@@ -27,25 +27,24 @@ Summary
 
 Example
 -------
-A :class:`discopy.python.finset.Function` is a function between finite sets
-read backwards, from the outputs it reads to the inputs, so that the copy is
-an arrow from ``1`` to ``2``. Its opposite is the category of finite sets and
-functions, where the merge of two elements is the function from ``2`` to
-``1``:
+A :class:`~discopy.python.finset.Function` sends each input to an output,
+so that the merge of two elements is an arrow from ``2`` to ``1``. Its
+opposite is the category of cofunctions, i.e. functions read backwards, where
+the copy is an arrow from ``1`` to ``2``:
 
 >>> from discopy.abc import Nat
 >>> from discopy.python.finset import Function
->>> FinSet = Comarkov[Function]
->>> merge = FinSet.merge(Nat(1))
->>> assert merge == FinSet(Function.copy(Nat(1)))
->>> assert (merge.dom, merge.cod) == (Nat(2), Nat(1))
+>>> FinSetOp = Markov[Function]
+>>> copy = FinSetOp.copy(Nat(1))
+>>> assert copy == FinSetOp(Function.merge(Nat(1)))
+>>> assert (copy.dom, copy.cod) == (Nat(1), Nat(2))
 
 Composition is that of the underlying category in the other order:
 
->>> noise = FinSet.noise(Nat(1))
->>> assert noise @ Nat(1) >> merge == FinSet.id(Nat(1))
->>> assert (noise @ Nat(1) >> merge).inside\\
-...     == merge.inside >> (noise @ Nat(1)).inside
+>>> discard = FinSetOp.discard(Nat(1))
+>>> assert copy >> discard @ Nat(1) == FinSetOp.id(Nat(1))
+>>> assert (copy >> discard @ Nat(1)).inside\\
+...     == (discard @ Nat(1)).inside >> copy.inside
 """
 
 from __future__ import annotations
@@ -214,41 +213,18 @@ class Symmetric(Monoidal, SymmetricCategory):
         return cls(cls.category.swap(right, left))
 
 
-class Comarkov(Symmetric, ComarkovCategory):
+class Markov(Symmetric, MarkovCategory):
     """
-    An arrow of the opposite of a Markov ``category``, whose merges are the
-    copies of the category: the opposite of :class:`finset.Function
-    <discopy.python.finset.Function>` by default, i.e. finite sets and
-    functions.
+    An arrow of the opposite of a comarkov ``category``, whose copies are the
+    merges of the category: the opposite of :class:`finset.Function
+    <discopy.python.finset.Function>` by default, i.e.
+    :class:`finset.Cofunction <discopy.python.finset.Cofunction>`, the free
+    Markov category on one object.
 
     Parameters:
         inside (category) : The arrow of the category, the other way round.
     """
     category = finset.Function
-
-    @classmethod
-    def merge(cls, x, n: int = 2) -> Comarkov:
-        """
-        The merge of ``n`` copies of ``x``, i.e. its copy in the category.
-
-        Parameters:
-            x : The object to merge.
-            n : The number of copies.
-        """
-        return cls(
-            cls.category.copy(x, n))  # ty: ignore[invalid-argument-type]
-
-
-class Markov(Symmetric, MarkovCategory):
-    """
-    An arrow of the opposite of a comarkov ``category``, whose copies are the
-    merges of the category: the opposite of :class:`Comarkov` by default,
-    i.e. :class:`finset.Function <discopy.python.finset.Function>` again.
-
-    Parameters:
-        inside (category) : The arrow of the category, the other way round.
-    """
-    category = Comarkov[finset.Function]
 
     @classmethod
     def copy(cls, x, n: int = 2) -> Markov:
@@ -259,4 +235,28 @@ class Markov(Symmetric, MarkovCategory):
             x : The object to copy.
             n : The number of copies.
         """
-        return cls(cls.category.merge(x, n))
+        return cls(
+            cls.category.merge(x, n))  # ty: ignore[invalid-argument-type]
+
+
+class Comarkov(Symmetric, ComarkovCategory):
+    """
+    An arrow of the opposite of a Markov ``category``, whose merges are the
+    copies of the category: the opposite of :class:`Markov` by default, i.e.
+    :class:`finset.Function <discopy.python.finset.Function>` again.
+
+    Parameters:
+        inside (category) : The arrow of the category, the other way round.
+    """
+    category = Markov[finset.Function]
+
+    @classmethod
+    def merge(cls, x, n: int = 2) -> Comarkov:
+        """
+        The merge of ``n`` copies of ``x``, i.e. its copy in the category.
+
+        Parameters:
+            x : The object to merge.
+            n : The number of copies.
+        """
+        return cls(cls.category.copy(x, n))

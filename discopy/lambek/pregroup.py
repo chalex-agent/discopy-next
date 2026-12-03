@@ -20,7 +20,6 @@ Summary
     Swap
     Spider
     Word
-    Bubble
     Functor
 
 .. admonition:: Functions
@@ -39,7 +38,8 @@ from typing import ClassVar
 from discopy import rigid, frobenius, messages
 from discopy.testable import no_strategy
 from discopy.cat import factory
-from discopy.utils import AxiomError, deprecated_alias, factory_name
+from discopy.utils import (
+    BinaryBoxConstructor, AxiomError, deprecated_alias, factory_name)
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
@@ -216,7 +216,7 @@ class Permutation(frobenius.Permutation, Box):
     "A permutation in a pregroup diagram."
 
 
-class Swap(Permutation, frobenius.Swap, Box):
+class Swap(Permutation, frobenius.Swap, BinaryBoxConstructor, Box):
     """
     A pregroup swap is a frobenius swap in a pregroup diagram.
     """
@@ -257,21 +257,6 @@ class Word(thue.Word, Box):
         extra += "".join(f", {name}=False" for name in self.flags())
         return factory_name(type(self))\
             + f"({self.name!r}, {self.cod!r}{extra})"
-
-
-class Bubble(frobenius.Bubble, Box):
-    """
-    A pregroup bubble is a frobenius bubble and a pregroup box.
-
-    It keeps its full winding number as it rotates, as a pregroup box does.
-
-    >>> n = Ty('n')
-    >>> word = Box('w', n, n)
-    >>> assert (word >> word.bubble()).cod == n and word.bubble().r.l.z == 0
-    >>> assert word.bubble().l.l.z == -2
-    """
-    def rotate(self, left=False):
-        return self.flagged(rigid.Bubble.rotate(self, left))
 
 
 class Functor(frobenius.Functor):
@@ -318,10 +303,12 @@ Diagram.box_factory = Box
 Diagram.swap_factory, Diagram.spider_factory = Swap, Spider
 Diagram.permutation_factory = Permutation
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-Diagram.bubble_factory = Bubble
 
 
 Id = Diagram.id
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
+
+
+Bubble = Box.from_args

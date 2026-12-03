@@ -64,6 +64,7 @@ from discopy.abc import (
     CompactCategory,
     DaggerMonoidalCategory,
     MarkovCategory,
+    PivotalCategory,
     Pregroup,
     RigidCategory,
     SpacialCategory,
@@ -144,8 +145,7 @@ class Port:
 
 
 class CMap[category](
-        CompactCategory, DaggerMonoidalCategory, TestableGeneric,
-        Serialisable):
+        DaggerMonoidalCategory, TestableGeneric, Serialisable):
     r"""
     An open combinatorial map, i.e. a diagram represented as a bijection
     between its ports.
@@ -243,6 +243,22 @@ class CMap[category](
     """
 
     @classmethod
+    def subscript_bases(cls, category) -> tuple[type, ...]:
+        """
+        The levels of the category up to compact, so that its maps declare
+        as much structure as it has: a map has no spiders.
+
+        >>> from discopy import symmetric, compact
+        >>> assert issubclass(CMap[compact.Diagram], CompactCategory)
+        >>> assert issubclass(CMap[symmetric.Diagram], SymmetricCategory)
+        >>> assert not issubclass(CMap[symmetric.Diagram], CompactCategory)
+        """
+        return tuple(
+            level for level in category.__mro__
+            if level.__module__ == "discopy.abc"
+            and issubclass(CompactCategory, level))
+
+    @classmethod
     def checked_params(cls) -> tuple:
         """
         The free symmetric and compact categories, the ones a map is the
@@ -272,6 +288,8 @@ class CMap[category](
             self, dom: "Ty", cod: "Ty", boxes: "tuple[Box, ...]",
             edges: Iterable[int],
             loops: "tuple[Ty, ...]" = (), *, check: bool = True):
+        cast = self.category.ob.cast
+        dom, cod, loops = cast(dom), cast(cod), tuple(map(cast, loops))
         assert_isinstance(dom, self.category.ob)
         assert_isinstance(cod, self.category.ob)
         for box in boxes:
@@ -1658,20 +1676,21 @@ class CMap[category](
 
         Note
         ----
-        When ``category.trace_factory`` is a class, e.g. for a planar traced
-        category, then the result is just one big trace box wrapped up as a
-        map, whatever ``n``, since the trace of ``n`` wires of a diagram is
-        its ``n`` one-wire traces nested: nesting them on the diagram
-        converts the map once instead of once per wire.
+        When ``category.trace_factory`` is a class and the category has no
+        duals, e.g. for a planar traced category, then the result is just one
+        big trace box wrapped up as a map, whatever ``n``, since the trace of
+        ``n`` wires of a diagram is its ``n`` one-wire traces nested: nesting
+        them on the diagram converts the map once instead of once per wire.
 
-        Otherwise it is a class method, e.g. for compact diagrams, in which
-        case we use it to introduce cup and cap boxes, one pair per wire: the
-        cups and caps of a pivotal category are atomic, so the ``n``-wire
-        trace is the nest of ``n`` one-wire traces there as well. When that
-        class method is the pivotal one itself, the whole onion of ``n`` cup
-        and cap pairs goes to one constructor call rather than being composed
-        pair by pair; a category overriding it gets the nest its own factory
-        builds, like :meth:`Hypergraph.explicit_trace`.
+        Over a pivotal category, e.g. for compact diagrams, the trace box is
+        equal to a cap, the diagram and a cup, see
+        :meth:`~discopy.pivotal.Diagram.dual_trace`, so we introduce cup and
+        cap boxes, one pair per wire: the whole onion of ``n`` pairs goes to
+        one constructor call rather than being composed pair by pair. So does a
+        category whose ``trace_factory`` is ``dual_trace`` itself, e.g.
+        :class:`~discopy.tensor.Diagram`; one overriding it with another class
+        method gets the nest its own factory builds, like
+        :meth:`Hypergraph.explicit_trace`.
 
         >>> from discopy import compact, feedback
         >>> x = feedback.Ty('x')
@@ -1695,11 +1714,13 @@ class CMap[category](
         type(self).assert_istraced()
         assert_istraceable(self, n, left)
         factory = self.category.trace_factory
-        if isclass(factory):
+        if isclass(factory) and not issubclass(
+                self.category, PivotalCategory):
             return self.from_box(self.to_diagram().trace(n, left))
         # pylint: disable-next=import-outside-toplevel  # pivotal imports us
         from discopy.pivotal import Diagram as Pivotal
-        if factory.__func__ is not Pivotal.trace_factory.__func__:
+        if not isclass(factory)\
+                and factory.__func__ is not Pivotal.dual_trace.__func__:
             result = self
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
@@ -1882,46 +1903,11 @@ class CMap[category](
             check=False)
         return result.explicit_trace(n_traces)
 
-    def to_compact(self) -> "CMap":
-        """
-        Open every curry bubble into its argument followed by the dagger of
-        :meth:`ev`, traced over the curried wires: the map is decoded and
-        the image of each box is glued back, like :meth:`from_diagram`.
-
-        Example
-        -------
-        >>> from discopy.closed import Ty, Box, CMap
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.to_map().curry().to_compact()\\
-        ...     == (f.to_map() >> CMap.ev(z, y).dagger()).trace()
-        """
-        curry_factory = self.category.curry_factory
-        if not any(isinstance(box, curry_factory) for box in self.boxes):
-            return self
-        functor = self.functor(
-            ob_map=lambda typ: typ, ar_map=type(self).from_box,
-            dom=self.category, cod=type(self))
-
-        def image(box):
-            if not isinstance(box, curry_factory):
-                return functor(box)
-            exponent = box.cod.exponent
-            return (type(self).from_diagram(box.arg).to_compact()
-                    >> self.ev(box.cod.base, exponent, box.left).dagger()
-                    ).trace(len(exponent), left=not box.left)
-
-        diagram = self.to_diagram()
-        return type(self).from_glued(diagram.dom, diagram.cod, [
-            (image(box), offset)
-            for layer in diagram.inside
-            for box, offset in layer.boxes_and_offsets])
-
     def eval(self, *args, **params):
         """
         Evaluate the map directly with the ``eval`` of the host category,
         e.g. contract a tensor map in a single ``einsum`` call, see
-        :meth:`discopy.tensor.Diagram.eval`.
+        :meth:`~discopy.tensor.Diagram.eval`.
         """
         return self.category.eval(self, *args, **params)
 
@@ -1944,7 +1930,7 @@ class CMap[category](
         discopy.utils.AxiomError: monoidal.Diagram has no traces for the \
 cycles of this map.
 
-        What remains is decoded by the :class:`discopy.hypergraph.Decoder` of
+        What remains is decoded by the :class:`~discopy.hypergraph.Decoder` of
         :meth:`Hypergraph.to_diagram`: we scan the open wires from left to
         right, and each box gathers its domain wires at the position of the
         first one with a single permutation.
@@ -2300,7 +2286,7 @@ cycles of this map.
     def encode(self) -> tuple[Ty, list[tuple[Box, int]]]:
         """
         The domain, boxes and offsets of a diagram whose map this is, one box
-        per layer as :meth:`discopy.monoidal.Diagram.decode` reads them, see
+        per layer as :meth:`~discopy.monoidal.Diagram.decode` reads them, see
         :meth:`sweep`.
 
         Example
@@ -2583,7 +2569,7 @@ cycles of this map.
                 category is not a :class:`SpacialCategory`: the map of a
                 diagram does not say in which face a component that touches
                 nothing else lies, which only a spacial category does not
-                mind, see :mod:`discopy.spacial`.
+                mind, see :mod:`~discopy.spacial`.
 
         Example
         -------

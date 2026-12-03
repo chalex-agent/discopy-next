@@ -3,7 +3,7 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`discopy.cat.factory` and :func:`discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.factory` and :func:`~discopy.hypergraph.pushout` live here
 too, documented where they are used.
 
 Summary
@@ -50,7 +50,7 @@ import inspect
 import json
 import sys
 from fractions import Fraction
-from functools import lru_cache, reduce, wraps
+from functools import lru_cache, reduce, wraps, cache
 from math import ceil, prod
 from operator import or_
 from pathlib import Path
@@ -176,8 +176,8 @@ def identity(x: KT) -> KT:
     """
     The identity function, which every identity functor and transformation is
     built from so that it can be recognised, see
-    :meth:`discopy.cat.Functor.then` and
-    :meth:`discopy.cat.Transformation.then`.
+    :meth:`Functor.then <discopy.cat.Functor.then>` and
+    :meth:`Transformation.then <discopy.cat.Transformation.then>`.
 
     Example
     -------
@@ -209,7 +209,7 @@ def get_origin(typ):
         return typ
 
 
-@lru_cache(maxsize=None)
+@cache
 def keywords(function: Callable) -> frozenset[str] | None:
     """
     The names a function takes by keyword, ``None`` when it takes any, i.e.
@@ -319,6 +319,14 @@ class NamedGeneric:
     >>> from discopy import frobenius
     >>> frobenius.Hypergraph.__name__
     'Hypergraph[frobenius.Diagram]'
+
+    A class with a ``subscript_bases`` classmethod also subclasses the
+    bases it returns for the values, e.g. an interchanger of monoidal
+    diagrams is a rewrite of them:
+
+    >>> from discopy import monoidal
+    >>> assert issubclass(
+    ...     monoidal.Interchange[monoidal.Diagram], monoidal.Rewrite)
     """
     if TYPE_CHECKING:
         #: The names of the type parameters in DisCoPy, declared so that
@@ -361,8 +369,10 @@ class NamedGeneric:
             NamedGeneric._cache[cls] = {cls_values: cls}
         if values not in NamedGeneric._cache[cls]:
             origin = get_origin(cls)
+            bases = origin.subscript_bases(*values)\
+                if hasattr(origin, "subscript_bases") else ()
 
-            class C(origin):
+            class C(origin, *bases):
                 __is_named_generic__ = True
 
                 def __reduce__(self):
@@ -483,6 +493,25 @@ def is_discopy_class(value) -> bool:
         or value.__module__.startswith("discopy."))
 
 
+def highest(*levels: type) -> type:
+    """
+    The highest of the classes of some levels of the hierarchy, i.e. the
+    one that subclasses the others: what is built from two levels is of the
+    higher, e.g. the tensor of a monoidal and a braided type is braided and
+    a symmetric term applied to a monoidal one is a symmetric application.
+
+    Example
+    -------
+    >>> from discopy import cat, monoidal
+    >>> assert highest(cat.Kappa, monoidal.Kappa) is monoidal.Kappa
+    """
+    for level in levels:
+        if all(issubclass(level, other) for other in levels):
+            return level
+    raise TypeError(messages.NO_HIGHEST_LEVEL.format(
+        ", ".join(map(factory_name, levels))))
+
+
 def factory_name(cls: type) -> str:
     """
     Returns a string describing a DisCoPy class.
@@ -599,6 +628,7 @@ def resolve_factory(name: str) -> type:
         raise AttributeError(messages.NO_SUCH_TYPE.format(factory))
     module = sys.modules.get(".".join(["discopy", *modules]))
     cls = getattr(module, factory, None)
+    cls = getattr(cls, "__self__", cls)  # an alias, e.g. Box.from_args
     if not is_discopy_class(cls):
         raise AttributeError(messages.NO_SUCH_CLASS.format(name))
     return cls
@@ -1383,7 +1413,7 @@ def factory(cls):
     ----
     The factory method pattern (`FMP`_) is used all over DisCoPy. For
     backward compatibility, the factory is also available as the class
-    property ``cls.ar``, see :class:`discopy.abc.Category`. A subscript of
+    property ``cls.ar``, see :class:`~discopy.abc.Category`. A subscript of
     a factory, e.g. ``Tensor[complex]``, is its own factory, see
     :class:`NamedGeneric`.
 
@@ -1475,7 +1505,7 @@ def assert_istraceable(arg, n=1, left=False):
             messages.NOT_TRACEABLE.format(traced_dom, traced_cod))
 
 
-class classproperty(object):
+class classproperty:
     """ Adapted from https://stackoverflow.com/a/5192374/18783670 """
     def __init__(self, f):
         self.f = f
@@ -1532,8 +1562,8 @@ class RichDisplay:
     https://ipython.readthedocs.io/en/stable/config/integrating.html
 
     Any DisCoPy object with a :meth:`to_drawing` method, e.g. a
-    :class:`discopy.monoidal.Diagram`, a :class:`discopy.drawing.Drawing`
-    or an :class:`discopy.drawing.Equation`, is displayed as an SVG image
+    :class:`~discopy.monoidal.Diagram`, a :class:`~discopy.drawing.Drawing`
+    or an :class:`~discopy.drawing.Equation`, is displayed as an SVG image
     (with a PNG fallback in the mimebundle) when it is the output of a cell
     in Jupyter, marimo and other frontends that support the protocol.
     :meth:`to_widget` shows it as a widget instead, on demand.
@@ -1555,6 +1585,8 @@ class RichDisplay:
         """ Draw as a standalone SVG string. """
         from io import StringIO
         buffer = StringIO()
+        params.setdefault("left_to_right", getattr(
+            type(self), "draw_left_to_right", False))
         self.to_drawing().draw(
             path=buffer, format="svg", show=False, **params)
         return buffer.getvalue()
@@ -1563,6 +1595,8 @@ class RichDisplay:
         """ Draw as PNG bytes. """
         from io import BytesIO
         buffer = BytesIO()
+        params.setdefault("left_to_right", getattr(
+            type(self), "draw_left_to_right", False))
         self.to_drawing().draw(
             path=buffer, format="png", show=False, **params)
         return buffer.getvalue()
@@ -1572,7 +1606,7 @@ class RichDisplay:
 
     def to_widget(self, **params):
         """
-        Draw as a :class:`discopy.drawing.widget.DiagramWidget`, which needs
+        Draw as a :class:`~discopy.drawing.widget.DiagramWidget`, which needs
         `anywidget <https://anywidget.dev>`_.
 
         Parameters:
@@ -1586,3 +1620,16 @@ class RichDisplay:
         return {mimetype: draw() for mimetype, draw in data.items()
                 if (include is None or mimetype in include)
                 and (exclude is None or mimetype not in exclude)}
+
+
+def subclass(name: str, bases: list[type], module: str, doc: str) -> type:
+    """
+    The class ``name`` of ``module`` with the given bases, less those another
+    base subclasses, so that it prints, pickles and reads back from its tree
+    as a class written in that module would.
+    """
+    bases = tuple(dict.fromkeys(  # ty: ignore[invalid-assignment]
+        base for base in bases if not any(
+            other is not base and issubclass(other, base) for other in bases)))
+    return type(name, bases, {  # ty: ignore[invalid-argument-type]
+        "__module__": module, "__qualname__": name, "__doc__": doc})

@@ -1,6 +1,5 @@
 """Provides algorithm for computing the minimum path cover of a graph"""
 
-from typing import Optional
 
 import networkx as nx
 
@@ -59,7 +58,7 @@ PathCover = list[list[int]]
 
 def find_path_cover(
     g: nx.Graph, paths: list[list[int]], max_paths: int
-) -> Optional[PathCover]:
+) -> PathCover | None:
     """Returns whether there exists a path cover of the graph with numPaths
     number of paths. If it True, then the path cover is contained in the
     "paths" input variable"""
@@ -72,7 +71,7 @@ def find_path_cover(
     # path cover.
     def _find_path_cover_aux(
         g: nx.Graph, paths: list[list[int]], num_paths: int
-    ) -> Optional[PathCover]:
+    ) -> PathCover | None:
 
         num_nodes_in_paths = sum(len(path) for path in paths)
         if num_nodes_in_paths == g.number_of_nodes():

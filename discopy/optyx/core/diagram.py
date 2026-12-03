@@ -208,14 +208,16 @@ import numpy as np
 from sympy import lambdify
 from sympy.core import Symbol
 from discopy import (
-    feedback, monoidal, symmetric, frobenius, tensor, hypergraph
+    monoidal, symmetric, frobenius, tensor, hypergraph, messages
 )
+from discopy.abc import DelayCategory, FeedbackCategory
 from discopy import stream as monoidal_stream
 from discopy.cat import factory, rsubs
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.optyx.utils.misc import hashable
-from discopy.utils import AxiomError, factory_name
+from discopy.utils import (
+    AxiomError, assert_istraceable, factory_name, from_tree)
 from discopy.quantum.gates import format_number
 from discopy.optyx.core import path
 from discopy.optyx.utils.misc import (
@@ -249,10 +251,10 @@ class PhotonNumberPreservation(Enum):
 
 
 class Ob(frobenius.Wire):
-    """Basic object in an optyx Diagram: bit or mode"""
-
-
-HeadOb, TailOb = feedback.structural_wires(Ob)
+    """
+    Basic object in an optyx Diagram: bit or mode, delayed as a stream is,
+    with a time step.
+    """
 
 
 @factory
@@ -261,10 +263,26 @@ class Ty(frobenius.Ty):
 
     Equality is structural rather than nominal: a :class:`Mode` or
     :class:`Bit` equals the plain :class:`Ty` with the same objects,
-    mirroring :class:`discopy.monoidal.PRO`.
+    mirroring :class:`~discopy.monoidal.PRO`.
     """
 
     generator_factory = Ob
+
+    @classmethod
+    def generator_strategy(cls, *, dom=None, cod=None):
+        """
+        Generate a bit or a mode.
+
+        >>> from hypothesis import find
+        >>> assert find(Ty.generator_strategy(), lambda x: True) == bit
+        >>> assert find(Mode.generator_strategy(), lambda x: True) == mode
+        """
+        # pylint: disable=unused-argument  # an optyx type has one colour
+        from hypothesis import strategies as st
+
+        if cls is not Ty:
+            return st.just(cls(1))  # ty: ignore[invalid-argument-type]
+        return st.sampled_from(("bit", "mode")).map(cls)
 
     def __eq__(self, other):
         return isinstance(other, Ty) and self.inside == other.inside\
@@ -284,6 +302,17 @@ class Mode(Ty):
     def __repr__(self):
         return f"{factory_name(type(self))}({self.n})"
 
+    def to_tree(self) -> dict:
+        return {'factory': factory_name(type(self)), 'n': self.n}
+
+    @classmethod
+    def from_tree(cls, tree: dict):
+        if 'n' in tree:
+            return cls(tree['n'])
+        # a monoidal tree, or an outdated one listing its objects
+        return cls(len(tree['inside'] if 'inside' in tree
+                       else tree['objects']))
+
 
 class Bit(Ty):
     """Qubit type interpreted as the two dimensional complext vector space"""
@@ -295,6 +324,9 @@ class Bit(Ty):
     def __repr__(self):
         return f"{factory_name(type(self))}({self.n})"
 
+    to_tree = Mode.to_tree
+    from_tree = classmethod(Mode.from_tree.__func__)
+
 
 @factory
 class Diagram(frobenius.Diagram):
@@ -304,6 +336,48 @@ class Diagram(frobenius.Diagram):
 
     grad = tensor.Diagram.grad
     __pow__ = monoidal.Ty.__pow__
+    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
+
+    waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
+    feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.OPTYX_FEEDBACK)
+    delaying = DelayCategory.delaying.failing(messages.OPTYX_DELAY)
+
+    def trace(self, n=1, left=False) -> Diagram:
+        """
+        The trace of the last ``n`` wires, the first when ``left``, bent with
+        the cups and caps of the category, see
+        :meth:`~discopy.pivotal.Diagram.dual_trace`: its
+        :meth:`feedback` is a delayed loop of its own.
+
+        Parameters:
+            n : The number of wires to trace.
+            left : Whether to trace on the left rather than the right.
+        """
+        assert_istraceable(self, n, left)
+        result = self
+        for _ in range(n):
+            result = self.trace_factory(result, left)
+        return result
+
+    @classmethod
+    def cup_factory(cls, left: Ty, right: Ty) -> Spider:
+        """
+        The cup of an optyx type is its spider with two legs in, as in any
+        frobenius category, and its cap the spider with two legs out:
+        :meth:`trace` bends its wires with both.
+
+        >>> assert Diagram.cups(mode, mode) == Spider(2, 0, mode)
+        >>> assert Diagram.caps(bit, bit) == Spider(0, 2, bit)
+        """
+        left.assert_isadjoint(right)
+        return cls.spider_factory(2, 0, left)
+
+    @classmethod
+    def cap_factory(cls, left: Ty, right: Ty) -> Spider:
+        """ The cap of an optyx type, the dagger of its cup. """
+        left.assert_isadjoint(right)
+        return cls.spider_factory(0, 2, left)
 
     def conjugate(self) -> Diagram:
         """Conjugates every box in the diagram"""
@@ -316,7 +390,8 @@ class Diagram(frobenius.Diagram):
 
     def to_path(self, dtype: type = complex):
         """Returns the :class:`Matrix` normal form
-        of a :class:`Diagram`.
+        of a :class:`Diagram`, or a formal
+        :class:`~discopy.optyx.core.path.Sum` of them for a sum of diagrams.
         In other words, it is the underlying matrix
         representation of a :class:`path` and :class:`photonic` diagrams.
 
@@ -348,7 +423,7 @@ class Diagram(frobenius.Diagram):
             effect : The boundary plugged in the output memory after the last
                 time step, a diagram with `dom == mem`. `None` gives
                 :meth:`Feedback.default_effect`, the identity on `mem` here
-                and :class:`discopy.optyx.channel.Discard` for a channel
+                and :class:`~discopy.optyx.channel.Discard` for a channel
                 diagram.
 
         The boundaries are set here and read back by :meth:`boundary`:
@@ -415,11 +490,11 @@ class Diagram(frobenius.Diagram):
             -> Diagram:
         """
         Unroll the feedback loops of a diagram `n_steps` times, by
-        interpreting it as a :class:`discopy.stream.Stream`: every box maps
+        interpreting it as a :class:`~discopy.stream.Stream`: every box maps
         to the constant stream and every :class:`Feedback` loop moves its
         memory from the wires to the memory of the stream.
 
-        As in :meth:`discopy.stream.Stream.unroll`, `n_steps` counts
+        As in :meth:`~discopy.stream.Stream.unroll`, `n_steps` counts
         unrollings rather than time steps, so `unroll(0)` is one time step
         and `unroll(n)` is `n + 1` of them.
 
@@ -636,10 +711,10 @@ class Diagram(frobenius.Diagram):
                 cod=self.cod,
                 inside=self.inside,
             )
-        except TypeError:
+        except TypeError as error:
             raise NotImplementedError(
                 "Conversion to PyZX is not implemented for this diagram."
-            )
+            ) from error
         return zx_diagram.to_pyzx()
 
     def inflate(self, d):
@@ -665,7 +740,7 @@ class Diagram(frobenius.Diagram):
 
 
 def array_backend(array) -> str:
-    """The name of the :func:`discopy.matrix.backend` an array belongs to,
+    """The name of the :func:`~discopy.matrix.backend` an array belongs to,
     read from the module of its type.
 
     >>> assert array_backend(np.zeros(2)) == array_backend([0]) == "numpy"
@@ -692,6 +767,58 @@ class Box(frobenius.Box, Diagram):
             else array
         super().__init__(name, dom, cod, **params)
         self.photon_preservation_behaviour = PhotonNumberPreservation.NON_LO
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # a terminal strategy
+    def strategy(cls, *, types=None, dom=None, cod=None):
+        """
+        Generate the boxes of an optyx diagram: one of the generators of
+        :mod:`~discopy.optyx.core.zx` and :mod:`~discopy.optyx.core.zw`
+        that has the boundary asked for, or a free box named by an
+        identifier.
+
+        Parameters:
+            types : The strategy to draw a boundary from, that of
+                :class:`Ty` if ``None``.
+            dom : The domain, drawn if ``None``.
+            cod : The codomain, drawn if ``None``.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> from discopy.optyx.core.zw import W
+        >>> assert find(Box.strategy(dom=mode, cod=mode @ mode),
+        ...             lambda box: isinstance(box, W)) == W(2)
+
+        Given ``types``, every boundary is drawn from them, free boxes only:
+
+        >>> from hypothesis import strategies as st
+        >>> modes = Box.strategy(types=st.just(mode))
+        >>> find(modes, lambda box: box.cod != mode)  # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+        ...
+        hypothesis.errors.NoSuchExample: No examples found ...
+        """
+        from hypothesis import strategies as st
+
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.optyx.core import zw, zx
+
+        given, types = types, Ty.strategy() if types is None else types
+        sample = (
+            zx.Z(1, 2, .25), zx.X(2, 1), zx.Z(0, 1, .5), zx.And(), zx.Or(),
+            zw.W(2), zw.W(2, is_dagger=True), zw.ZBox(1, 2), zw.Create(1),
+            zw.Create(2, 0), zw.Select(1), zw.Endo(.5j), zw.Add(2),
+            zw.Multiply(), zw.Divide(), zw.Mod2(), Scalar(2), DualRail(),
+            PhotonThresholdDetector())
+        gates = [] if given is not None else [
+            box for box in sample
+            if dom in (None, box.dom) and cod in (None, box.cod)]
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        boxes = st.tuples(st.uuids(), doms, cods).map(
+            lambda args: cls(f"f_{args[0].hex}", args[1], args[2]))
+        return st.one_of(st.sampled_from(gates), boxes) if gates else boxes
 
     def photon_number_transform(
         self, dims_in: list[int], dims_out: list[int]
@@ -755,16 +882,15 @@ class Box(frobenius.Box, Diagram):
 
     def dagger(self) -> Box:
         """Return the dagger of the box.
-        Inheriting boxes should implement this method.
-        Otherwise it is defined by the array.
 
-        As for :meth:`discopy.cat.Box.dagger`, the dagger keeps the name
+        As for :meth:`~discopy.cat.Box.dagger`, the dagger keeps the name
         and flips :code:`is_dagger`, so the dagger of the dagger is the box
         itself. Its array is the :meth:`array_adjoint`, and its
-        :meth:`truncation` the dagger of the truncation of the box.
+        :meth:`truncation` the dagger of the truncation of the box. A box
+        with no array is the dagger of :mod:`~discopy.cat`, e.g. a free box.
 
         A box declares itself self-adjoint with ``is_dagger=None``, as
-        :data:`discopy.quantum.gates.SWAP` does, and is then its own dagger.
+        :data:`~discopy.quantum.gates.SWAP` does, and is then its own dagger.
 
         >>> f = Box("f", bit, bit @ bit, array=np.arange(8).reshape(2, 2, 2))
         >>> print(f[::-1])
@@ -772,6 +898,8 @@ class Box(frobenius.Box, Diagram):
         >>> assert f[::-1][::-1] == f and f[::-1].is_dagger
         >>> assert (f[::-1][::-1].array == f.array).all()
         >>> assert f[::-1].truncation() == f.truncation()[::-1]
+        >>> g = Box("g", bit, mode)
+        >>> assert g[::-1].dom == mode and g[::-1][::-1] == g
         """
         if self.is_dagger is None:
             return self
@@ -779,9 +907,7 @@ class Box(frobenius.Box, Diagram):
             return self.rebuild(
                 dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
                 array=self.array_adjoint())
-        raise NotImplementedError(
-            f"{self.__class__.__name__} does not support dagger"
-        )
+        return super().dagger()
 
     def array_adjoint(self):
         """The conjugate transpose of the array: an array with an axis per
@@ -809,6 +935,24 @@ class Box(frobenius.Box, Diagram):
             else f", array={repr_nonfinite(self.array.tolist())}"
         self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
         return super().__repr__()[:-1] + array + self_adjoint + ")"
+
+    def to_tree(self) -> dict:
+        tree = super().to_tree()
+        if self.array is not None:
+            array = self.array
+            if hasattr(array, "detach"):  # a PyTorch tensor, maybe on a GPU
+                array = array.detach().cpu()
+            tree['array'] = np.asarray(array).tolist()
+        if self.is_dagger is None:
+            tree['is_dagger'] = None
+        return tree
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Box:
+        box = super().from_tree(tree)
+        if 'array' in tree:
+            box.array = np.asarray(tree['array'])
+        return box
 
     @staticmethod
     def array_wire_dims(ty: Ty, dims: list[int] = None) -> list[int]:
@@ -1029,21 +1173,15 @@ class Sum(symmetric.Sum, Box):
             self.dom, self.cod)
 
     def to_path(self, dtype: type = complex):
-        return sum(term.to_path(dtype) for term in self.terms)
+        return Diagram.to_path(self, dtype)
 
     def inflate(self, d):
         return Diagram.inflate(self, d)
 
     def eval(self, n_photons=0, permanent=None, dtype=complex):
-        """Evaluate the sum of diagrams."""
-        # we need to implement the proper sums of qpath diagrams
-        # this is only a temporary solution, so that the grad tests pass
-        if permanent is None:
-            permanent = path.npperm
-        return sum(
-            term.to_path(dtype).eval(n_photons, permanent)
-            for term in self.terms
-        )
+        """Evaluate the sum of diagrams on the ``n_photons`` sector."""
+        permanent = path.npperm if permanent is None else permanent
+        return self.to_path(dtype).eval(n_photons, permanent)
 
     def to_tensor(self, input_dims=None):
         if not self.terms:
@@ -1205,6 +1343,10 @@ class Scalar(Box):
         return f"{factory_name(type(self))}"\
             f"({format_number(self.scalar, exact=True)})"
 
+    @classmethod
+    def from_tree(cls, tree: dict) -> Scalar:
+        return cls(tree['data'])
+
     def to_path(self, dtype: type = complex):
         return path.Matrix[dtype]([], 0, 0, scalar=self.scalar)
 
@@ -1332,6 +1474,17 @@ class DualRail(Box):
             args += f"{', ' if args else ''}internal_state={state}"
         return f"{factory_name(type(self))}({args})"
 
+    def to_tree(self) -> dict:
+        tree = super().to_tree()
+        if self.internal_state is not None:
+            tree['internal_state'] = np.asarray(self.internal_state).tolist()
+        return tree
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> DualRail:
+        return cls(is_dagger=tree.get('is_dagger', False),
+                   internal_state=tree.get('internal_state'))
+
 
 class PhotonThresholdDetector(Box):
     """
@@ -1386,6 +1539,10 @@ class PhotonThresholdDetector(Box):
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 
+    @classmethod
+    def from_tree(cls, tree: dict) -> PhotonThresholdDetector:
+        return cls(is_dagger=tree.get('is_dagger', False))
+
     def inflate(self, d):
         from discopy.optyx.core.zw import Add
         dgrm = Add(d) >> PhotonThresholdDetector()
@@ -1420,8 +1577,28 @@ class EmbeddingTensor(tensor.Box):
         return f"{factory_name(type(self))}"\
             f"({self.input_dim}, {self.output_dim})"
 
+    def to_tree(self) -> dict:
+        return {'factory': factory_name(type(self)),
+                'input_dim': self.input_dim,
+                'output_dim': self.output_dim}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> EmbeddingTensor:
+        return cls(tree['input_dim'], tree['output_dim'])
+
     def conjugate(self):
         return self
+
+    def dagger(self) -> EmbeddingTensor:
+        """
+        The dagger of the embedding of ``i`` into ``o`` dimensions, i.e. the
+        embedding of ``o`` into ``i``, its array the conjugate transpose.
+
+        >>> f = EmbeddingTensor(2, 3)
+        >>> assert f.dagger() == EmbeddingTensor(3, 2)
+        >>> assert (f.dagger().array == f.array.conj().T).all()
+        """
+        return type(self)(self.output_dim, self.input_dim)
 
 
 def dual_rail(n, internal_states=None):
@@ -1466,15 +1643,23 @@ def truncation_tensor(
     return tensor
 
 
-class Feedback(monoidal.Bubble, Box):
+class Feedback(Box):
     """
     A feedback loop connecting the last `mem` outputs of `arg`
     back to its last `mem` inputs, one time step later.
 
-    The delay endofunctor is the identity, so `arg` goes from `dom @ mem`
+    The delay is real but left unwritten: the memory of `arg` is not typed
+    with :meth:`~discopy.feedback.Wire.delay`, so `arg` goes from `dom @ mem`
     to `cod @ mem` and the result from `dom` to `cod`. It is drawn as `arg`
     with a feedback loop and composes with any other diagram; its stream
     semantics is given by :meth:`Diagram.unroll`.
+
+    A loop is therefore a delay line rather than a trace, and yanking
+    fails: the feedback of a swap waits one time step instead of being the
+    identity.
+
+    >>> wait = Diagram.swap(mode, mode).feedback()
+    >>> assert wait.unroll(1) != Diagram.id(mode ** 3)
 
     Parameters:
         arg : The diagram from `dom @ mem` to `cod @ mem` to feed back.
@@ -1534,9 +1719,9 @@ class Feedback(monoidal.Bubble, Box):
         if self.effect.dom != mem:
             raise AxiomError(
                 f"{self.effect} is not an effect on the memory {mem}")
-        monoidal.Bubble.__init__(
-            self, arg, dom=dom, cod=cod, method="feedback_operator")
-        Box.__init__(self, str(self), dom, cod)
+        self.args = (arg, )
+        Box.__init__(self, str(self), dom, cod, args=(arg, ),
+                     method="feedback_operator")
 
     def __str__(self):
         args = "" if self.mem == self.arg.cod[-1:] else f"mem={self.mem}"
@@ -1554,6 +1739,19 @@ class Feedback(monoidal.Bubble, Box):
             if boundary != getattr(self, f"default_{attr}")(self.mem):
                 args += f", {attr}={repr(boundary)}"
         return f"{type(self).__name__}({args})"
+
+    def to_tree(self) -> dict:
+        """ The tree of a feedback: its arg, boundary, memory and ends. """
+        return {'factory': factory_name(type(self)), **{
+            attr: getattr(self, attr).to_tree() for attr in (
+                "arg", "dom", "cod", "mem", "state", "effect")}}
+
+    @classmethod
+    def from_tree(cls, tree: dict):
+        arg, dom, cod, mem, state, effect = (
+            from_tree(tree[attr]) for attr in (
+                "arg", "dom", "cod", "mem", "state", "effect"))
+        return cls(arg, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
 
     def to_path(self, dtype: type = complex):
         """A feedback loop has no path matrix until unrolled."""
@@ -1596,7 +1794,26 @@ class Feedback(monoidal.Bubble, Box):
             "The dagger of a feedback loop is not defined.")
 
     def to_drawing(self):
-        return self.arg.to_drawing().trace(len(self.mem))
+        """
+        The drawing of `arg` with its memory traced, with the `state` drawn
+        as a box at the start of the memory wire and the `effect` as a box at
+        its end, each where it is not the default, so that loops which unroll
+        differently draw differently.
+
+        >>> loop = lambda state: Diagram.swap(mode, mode).feedback(state=state)
+        >>> from discopy.optyx.core.zw import Create
+        >>> assert loop(Create(1)).to_drawing() != loop(None).to_drawing()
+        """
+        factory, mem = type(self.arg), self.mem
+        start, end = (
+            factory.id(mem)
+            if boundary == getattr(self, f"default_{attr}")(mem)
+            else factory.box_factory(str(boundary), mem, mem)
+            for attr, boundary in (("state", self.state),
+                                   ("effect", self.effect)))
+        body = factory.id(self.dom) @ start >> self.arg\
+            >> factory.id(self.cod) @ end
+        return body.to_drawing().trace(len(mem))
 
 
 class Functor(frobenius.Functor):
@@ -1622,17 +1839,27 @@ class Functor(frobenius.Functor):
 class Hypergraph(hypergraph.Hypergraph):
     """
     A hypergraph whose functor keeps spiders as boxes: `bit` carries two
-    frobenius structures — :class:`discopy.optyx.core.zx.Z` and
-    :class:`discopy.optyx.core.zx.X` — so neither can dissolve into the wiring,
+    frobenius structures — :class:`~discopy.optyx.core.zx.Z` and
+    :class:`~discopy.optyx.core.zx.X` — so neither can dissolve into the
+    wiring,
     only the symmetric structure of the swaps does.
     """
     functor = symmetric.Functor
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        Optyx diagrams only, those whose spiders it keeps as boxes.
+
+        >>> assert Diagram.hypergraph_factory.checked_params() == (Diagram, )
+        """
+        return (Diagram, )
 
 
 bit = Bit(1)
 mode = Mode(1)
 
-Diagram.hypergraph_factory = Hypergraph
+Diagram.hypergraph_factory, Diagram.box_factory = Hypergraph, Box
 Diagram.swap_factory, Diagram.spider_factory = Swap, Spider
 Diagram.permutation_factory = Permutation
 Diagram.ob = Ty
@@ -1640,3 +1867,27 @@ Diagram.sum_factory = Sum
 Diagram.feedback_factory = Feedback
 Diagram.functor_factory = Functor
 Id = Diagram.id
+
+for reason, laws in (
+        (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
+        (messages.OPTYX_DELAY, ("delay_unit", "delay_composition")),
+        (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
+        (messages.OPTYX_ROTATE, (
+            "rotate_contravariance_rigid", "adjunction_rigid")),
+        (messages.OPTYX_SPIDER, (
+            "spider_fusion", "spider_specialness", "spider_commutativity",
+            "merge_associativity", "merge_commutativity", "merge_unitality",
+            "copy_counitality", "copy_coassociativity",
+            "copy_cocommutativity", "snake_equations", "pivotality",
+            "transpose_contravariance", "reidemeister_1_cap",
+            "reidemeister_1_cup", "currying_left", "currying_right",
+            "currying_eta_left", "currying_eta_right", "yanking", "spherical",
+            "trace_dinaturality_left", "trace_dinaturality_right"))):
+    for law in laws:
+        setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
+for reason, laws in (
+        (messages.OPTYX_STRING, ("str_transparency", )),
+        (messages.OPTYX_SPIDER, ("hypergraph_roundtrip", ))):
+    for law in laws:
+        setattr(Hypergraph, law, getattr(
+            hypergraph.Hypergraph, law).failing(reason))

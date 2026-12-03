@@ -11,21 +11,23 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Diagram
     Box
+    BraidWord
     Braid
     Twist
     Ribbon
     DualRailBraid
     DualRailTwist
-    Feedback
-    Trace
-    FollowedBy
-    Head
-    Tail
     Sum
-    Bubble
     Functor
+    TermBase
+    Variable
+    Constant
+    Application
+    Kappa
     DualRail
     Equation
 
@@ -59,11 +61,9 @@ from __future__ import annotations
 from copy import copy
 from dataclasses import dataclass
 
-from discopy import (
-    config, monoidal, braided, feedback, cmap, hypergraph, messages)
+from discopy import config, monoidal, braided, cmap, hypergraph, messages
 from discopy.abc import BalancedCategory
-from discopy.cat import factory
-from discopy.feedback import Ty
+from discopy.cat import factory, kappa_calculus
 from discopy.monoidal import Colour
 from discopy.utils import factory_name, assert_isatomic, from_tree
 
@@ -73,7 +73,7 @@ class Ribbon(Colour):
     """
     The coloured region between the two rails of a ribbon in the dual rail
     drawing of a balanced or ribbon diagram, see :func:`double_rail`. Like
-    any :class:`discopy.monoidal.Colour` it fills the region between the two
+    any :class:`~discopy.monoidal.Colour` it fills the region between the two
     wires on either side of it; it also carries the ``width`` of the ribbon,
     i.e. how far apart its two rails are drawn. Taking the adjoint of a
     doubled type swaps the sides of each object, so the two rails stay one
@@ -84,7 +84,7 @@ class Ribbon(Colour):
             default with the back of a twisting ribbon filled dark gray.
         label : An optional label for the drawing legend.
         width : The gap between the two rails, defaults to the
-            ``ribbon_width`` in :data:`discopy.config.DRAWING_DEFAULT`.
+            ``ribbon_width`` in :data:`~discopy.config.DRAWING_DEFAULT`.
 
     Example
     -------
@@ -124,7 +124,7 @@ def double_rail(
     Parameters:
         typ : The type to double.
         width : The gap between the two rails, defaults to the ``ribbon_width``
-            in :data:`discopy.config.DRAWING_DEFAULT`.
+            in :data:`~discopy.config.DRAWING_DEFAULT`.
         colour : The name of the colour filling the inside of each ribbon,
             or a function from object to colour name.
     """
@@ -138,30 +138,48 @@ def double_rail(
 
 
 @factory
-class Diagram(braided.Diagram, feedback.Diagram, BalancedCategory):
+class Ty(braided.Ty):
     """
-    A balanced diagram is a braided diagram with :class:`Twist`, and a
-    feedback diagram whose wires carry a time step.
+    A balanced type: applied to a function, a term of this module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(braided.Nat, Ty):
+    """
+    A natural number ``n`` seen as a balanced type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
+
+
+@factory
+class Diagram(braided.Diagram, BalancedCategory):
+    """
+    A balanced diagram is a braided diagram with :class:`Twist`, see
+    :mod:`~discopy.feedback.balanced` for the traced ones.
 
     Parameters:
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
-
-    Note
-    ----
-    By default, our balanced diagrams are traced. Although not every balanced
-    category embeds faithfully into a traced one (see the `nLab`_), the free
-    balanced category does have the desired cancellation property and it does
-    in fact embed faithfully into the free balanced traced category.
-
-    .. _nLab: https://ncatlab.org/nlab/show/traced+monoidal+category
     """
     twist_naturality = BalancedCategory.twist_naturality.failing(
         messages.FREE_TWIST)
 
     ob = Ty
-    yanking = BalancedCategory.yanking.failing(messages.FREE_YANKING)
 
     @classmethod
     def twist(cls, dom: monoidal.Ty) -> Diagram:
@@ -185,13 +203,13 @@ class Diagram(braided.Diagram, feedback.Diagram, BalancedCategory):
         """
         The dual rail encoding of a diagram, see :class:`DualRail`: it doubles
         every object and sends the twist to its two rails crossing twice. It
-        lands in balanced :class:`Diagram`, so that a trace has somewhere to
-        go, as the dual rail of a ribbon diagram lands in ribbon diagrams.
+        lands in balanced :class:`Diagram`, as the dual rail of a ribbon
+        diagram lands in ribbon diagrams.
 
         Parameters:
             width : The width of a ribbon, i.e. the gap between the two wires
                 encoding each object, defaults to the ``ribbon_width`` in
-                :data:`discopy.config.DRAWING_DEFAULT`. Set to ``0`` to return
+                :data:`~discopy.config.DRAWING_DEFAULT`. Set to ``0`` to return
                 the diagram as is, i.e. without doubling it into dual rails.
             colour : The name of the colour filling the inside of each ribbon
                 (or a function from object to colour name), passed on to
@@ -215,14 +233,23 @@ class Diagram(braided.Diagram, feedback.Diagram, BalancedCategory):
             else self.dual_rail_factory(width, colour)(self)
 
 
-class Box(braided.Box, feedback.Box, Diagram):
+class Box(braided.Box, Diagram):
     """
-    A balanced box is a braided box and a feedback box in a balanced diagram.
+    A balanced box is a braided box in a balanced diagram.
 
     Parameters:
         name (str) : The name of the box.
         dom (monoidal.Ty) : The domain of the box, i.e. its input.
         cod (monoidal.Ty) : The codomain of the box, i.e. its output.
+    """
+
+
+class BraidWord(braided.BraidWord, Box):
+    """
+    A braid word in a balanced diagram.
+
+    >>> x, y = Ty('x'), Ty('y')
+    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
     """
 
 
@@ -255,7 +282,7 @@ class DualRailBraid(Box):
             is_dagger=is_dagger, draw_as_dual_rail_braid=True)
 
     def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
+        """ The arguments of the constructor, which a pickle reads.
         """
         return self.left, self.right, self.is_dagger
 
@@ -308,7 +335,7 @@ class DualRailTwist(Box):
             is_dagger=is_dagger, draw_as_dual_rail_twist=True)
 
     def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
+        """ The arguments of the constructor, which a pickle reads.
         """
         return self.dom, self.is_dagger
 
@@ -378,7 +405,7 @@ class Twist(Box):
         return type(self)(self.dom, not self.is_dagger)
 
     def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
+        """ The arguments of the constructor, which a pickle reads.
         """
         return self.dom, self.is_dagger
 
@@ -400,9 +427,9 @@ class Twist(Box):
         return cls(from_tree(tree['dom']), tree.get('is_dagger', False))
 
 
-class Sum(braided.Sum, feedback.Sum, Box):
+class Sum(braided.Sum, Box):
     """
-    A balanced sum is a braided and feedback sum and a balanced box.
+    A balanced sum is a braided sum and a balanced box.
 
     Parameters:
         terms (tuple[Diagram, ...]) : The terms of the formal sum.
@@ -411,13 +438,7 @@ class Sum(braided.Sum, feedback.Sum, Box):
     """
 
 
-class Bubble(braided.Bubble, feedback.Bubble, Box):
-    """
-    A balanced bubble is a braided and feedback bubble and a balanced box.
-    """
-
-
-class Functor(braided.Functor, feedback.Functor):
+class Functor(braided.Functor):
     """
     A balanced functor is a braided functor that twists.
 
@@ -443,13 +464,12 @@ class DualRail(Functor):
     doubling every object into the two rails of a ribbon, every generator into
     a box on the rails of its ribbons and every :class:`Twist` and
     :class:`Braid` into a single box crossing the two ribbons of a wire as a
-    whole. It lands in balanced :class:`Diagram`, so that a trace has
-    somewhere to go, as :class:`discopy.ribbon.DualRail` lands in ribbon
-    diagrams.
+    whole. It lands in balanced :class:`Diagram`, as
+    :class:`~discopy.ribbon.DualRail` lands in ribbon diagrams.
 
     Parameters:
         width : The gap between the two rails of each ribbon, defaults to the
-            ``ribbon_width`` in :data:`discopy.config.DRAWING_DEFAULT`.
+            ``ribbon_width`` in :data:`~discopy.config.DRAWING_DEFAULT`.
         colour : The name of the colour filling the inside of each ribbon (or
             a function from object to colour name), see :func:`double_rail`.
 
@@ -458,7 +478,7 @@ class DualRail(Functor):
     A dual rail encoding is not determined by its maps: it sends a twist or a
     braid, and at the levels above a swap, a cup or a cap, to a box rather
     than to the same structure on the encoded wires. So it composes with no
-    functor but the identity, see :meth:`discopy.cat.Functor.then`: apply the
+    functor but the identity, see :meth:`~discopy.cat.Functor.then`: apply the
     two in turn instead.
 
     >>> x = Ty('x')
@@ -497,19 +517,25 @@ class DualRail(Functor):
         return super().__call__(other)
 
 
-Feedback, Trace, FollowedBy, Head, Tail = feedback.structural_boxes(
-    Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Diagram.braid_factory = Braid
+Diagram.braid_word_factory = BraidWord
 Diagram.twist_factory = Twist
 Diagram.sum_factory = Sum
-Diagram.bubble_factory = Bubble
 Diagram.dual_rail_factory = DualRail
 Id = Diagram.id
 
 
 class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
+
+
+TermBase, Variable, Constant, Application, Kappa = kappa_calculus(
+    Diagram)
+Term = Variable | Constant | Application | Kappa
+
+
+Bubble = Box.from_args

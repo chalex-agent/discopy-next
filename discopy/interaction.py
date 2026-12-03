@@ -74,8 +74,8 @@ from discopy import (
     messages
 )
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory,
-    SymmetricCategory, TracedCategory)
+    CompactCategory, DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup,
+    RibbonCategory, SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, TestableGeneric, quotient
 from discopy.cat import assert_iscomposable
 from discopy.python import finset
@@ -98,7 +98,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     Integer types are parameterised by natural types, e.g.
 
     >>> from discopy.abc import Nat
-    >>> assert Ty == Ty[pivotal.Ty] and Ty[Nat].natural == Nat
+    >>> assert Ty == Ty[ribbon.Ty] and Ty[Nat].natural == Nat
 
     The prefix operator ``-`` reverses positive and negative, e.g.
 
@@ -121,7 +121,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         """ The default :attr:`natural` types, for the class itself. """
         return (cls.natural, )
 
-    natural = pivotal.Ty
+    natural = ribbon.Ty
     negatives = staticmethod(reversed)
 
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
@@ -130,11 +130,22 @@ class Ty[natural](Pregroup, TestableGeneric):
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
 
     @classmethod
-    def strategy(cls, **params):
-        """ Generate pairs of :attr:`natural` types. """
+    def strategy(cls):
+        """
+        Generate pairs of :attr:`natural` types of at most two generators
+        each: two tell the conventions of cups and caps apart, while the
+        terms of the laws on integer diagrams grow with the square of the
+        width of their types.
+
+        >>> from hypothesis import find
+        >>> from discopy.compact import Ty as T
+        >>> pair = find(Ty[T].strategy(), lambda x: len(x.positive) > 1)
+        >>> assert len(pair.positive) == 2
+        """
         from hypothesis import strategies as st
 
-        types = cls.natural.strategy(**params)
+        types = st.lists(cls.natural.generator_strategy(), max_size=2).map(
+            lambda xs: cls.natural().tensor(*xs))
         return st.tuples(types, types).map(lambda pair: cls(*pair))
 
     @classmethod
@@ -328,7 +339,7 @@ class Diagram[natural](
     ...     == D.id(two).transpose(left=True)
 
     Python functions with tuples as tensor have neither dagger nor twist,
-    their integer diagrams are the lenses of :mod:`discopy.lens`:
+    their integer diagrams are the lenses of :mod:`~discopy.lens`:
 
     >>> from discopy.python import Function
     >>> R = Ty[Function.ob]((float, ), (float, ))
@@ -346,7 +357,9 @@ class Diagram[natural](
         diagrams by yet.
         """
         # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy import compact, symmetric
+        from discopy import compact
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.feedback import symmetric
         return (symmetric.Diagram, compact.Diagram)
 
     ar = classproperty(lambda cls: cls)
@@ -428,7 +441,7 @@ class Diagram[natural](
         """
         Whether the integer diagrams have a dagger: when the :attr:`natural`
         category is a :class:`~discopy.abc.DaggerCategory`, so that a functor
-        into integer diagrams over e.g. :class:`discopy.python.Function`
+        into integer diagrams over e.g. :class:`~discopy.python.Function`
         reads a daggered box off its :code:`ar_map`.
 
         >>> from discopy import compact, python
@@ -436,6 +449,35 @@ class Diagram[natural](
         >>> assert not Diagram[python.Function].has_dagger()
         """
         return issubclass(cls.natural, DaggerCategory)
+
+    @classmethod
+    def subscript_bases(cls, natural) -> tuple[type, ...]:
+        """
+        Compact rather than ribbon when the :attr:`natural` category is
+        symmetric, so that integer diagrams declare as much structure as
+        they have, see :meth:`is_symmetric`.
+
+        >>> from discopy import compact
+        >>> assert issubclass(Diagram[compact.Diagram], CompactCategory)
+        >>> assert not issubclass(Diagram, CompactCategory)
+        """
+        return (CompactCategory, )\
+            if issubclass(natural, SymmetricCategory) else ()
+
+    @classmethod
+    def swap(cls, left: Ty, right: Ty) -> Diagram:
+        """
+        The swap of integer diagrams, their braid when the :attr:`natural`
+        category is symmetric.
+
+        >>> from discopy.compact import Ty as T, Diagram as D
+        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
+        >>> assert Diagram[D].swap(x, y) == Diagram[D].braid(x, y)
+        """
+        if not cls.is_symmetric():
+            raise AxiomError(messages.NO_SWAP.format(
+                factory_name(cls.natural)))
+        return cls.braid(left, right)
 
     @classmethod
     def is_symmetric(cls) -> bool:
@@ -515,6 +557,8 @@ class Diagram[natural](
 
         >>> from discopy.interaction import *
         >>> from discopy.compact import Ty, Box, Swap, Cup, Cap
+        >>> x0, y0, z0 = map(Ty, ["x0", "y0", "z0"])
+        >>> x1, y1, z1 = map(Ty, ["x1", "y1", "z1"])
         >>> f_, g_ = Box('f', x0 @ y1, x1 @ y0), Box('g', y0 @ z1, y1 @ z0)
         >>> caps = (x0 @ Cap(y1, y1.r) @ Cap(y0.r, y0) @ z1).foliation()
         >>> cups = (x1 @ Cup(y0, y0.r) @ Cup(y1.r, y1) @ z0).foliation()
@@ -798,7 +842,7 @@ class Diagram[natural](
             ) -> tuple[Ty, Ty, Ty]:
         """
         The domain, codomain and memory of a trace, read off either form of
-        :meth:`discopy.abc.FeedbackCategory.feedback` with :meth:`Ty.split`,
+        :meth:`~discopy.abc.FeedbackCategory.feedback` with :meth:`Ty.split`,
         since an integer type is not a sequence: ``n`` counts the atoms of
         each half, or one number per half, one by default, and the memory is
         ``mem``, or what ``cod`` leaves of the codomain.
@@ -842,7 +886,7 @@ class Diagram[natural](
     def twist(cls, dom: Ty) -> Diagram:
         """
         The twist of an integer type is the trace of its braid, as in
-        :mod:`discopy.ribbon`, i.e. the identity when :meth:`is_symmetric`.
+        :mod:`~discopy.ribbon`, i.e. the identity when :meth:`is_symmetric`.
 
         Parameters:
             dom : The integer type to twist.
@@ -972,6 +1016,6 @@ for name in (
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "sliding",
         "strength", "feedback_right", "trace_left",
-        "trace_right", "curry_left", "curry_right"):
+        "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Diagram, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))

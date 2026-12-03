@@ -4,8 +4,10 @@ import pickle
 
 import numpy as np
 
+from hypothesis import find
 from pytest import raises
 
+from discopy import closed, symmetric
 from discopy.cat import *
 from discopy.monoidal import *
 from discopy.drawing import spiral
@@ -556,15 +558,16 @@ def test_Bubble_dagger():
 def test_Bubble_every_level():
     from discopy import (
         spacial, feedback, braided, balanced, symmetric, markov, comarkov,
-        biclosed, closed, rigid, pivotal, ribbon, compact, frobenius)
+        closed, rigid, pivotal, ribbon, compact, frobenius)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
             spacial, feedback, braided, balanced, symmetric, markov,
-            comarkov, biclosed, closed, rigid, pivotal, ribbon, compact,
-            frobenius, pregroup, categorial, abstract):
-        assert module.Diagram.bubble_factory is module.Bubble, module
+            comarkov, closed.monoidal, closed.symmetric, closed.markov,
+            rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
+            abstract):
         x, y = module.Ty('x'), module.Ty('y')
         bubble = module.Box('f', x, y).bubble(name="N")
+        assert type(bubble) is module.Box and bubble.args, module
         diagram = bubble >> module.Box('h', y, y)
         assert isinstance(diagram, module.Diagram) and diagram.cod == y
         assert module.Functor.id(module.Diagram)(diagram) == diagram
@@ -580,7 +583,7 @@ def test_Bubble_data():
     named = f.bubble(name="b", method="frame")
     for b in (from_tree(named.to_tree()), loads(dumps(named))):
         assert b == named and (b.name, b.method) == ("b", "frame")
-    assert "method" not in bubble.to_tree() and "name" not in bubble.to_tree()
+    assert "method" not in bubble.to_tree() and not bubble.to_tree()["name"]
     from discopy import monoidal
     assert (eval(repr(bubble)).data, eval(repr(bubble)).is_dagger) == (42, True)
 
@@ -592,8 +595,6 @@ def test_Bubble_identity_Functor():
     image = Functor.id(Diagram)(bubble)
     assert image == bubble and (image.drawing_name, image.draw_as_frame)\
         == ("L", True) and (image.data, image.is_dagger) == (42, True)
-    empty = Bubble(dom=Ty('x'), cod=Ty('y'))
-    assert Functor.id(Diagram)(empty) == empty
 
 
 def test_Box_globularity():
@@ -660,8 +661,9 @@ def test_merge_layers_tries_each_pair_of_layers_once(monkeypatch):
     gs = Id(Ty()).tensor(*(Box(f'g{i}', x, x) for i in range(n)))
     diagram = fs @ x ** n >> x @ gs
     pairs, merge = [], Layer.merge
-    monkeypatch.setattr(Layer, "merge", lambda layer, other: pairs.append(
-        (layer, other)) or merge(layer, other))
+    monkeypatch.setattr(
+        Layer, "merge", lambda layer, other, *args: pairs.append(
+            (layer, other)) or merge(layer, other, *args))
     assert len(diagram.merge_layers()) == n
     assert len(set(pairs)) == len(pairs)
 
@@ -693,6 +695,36 @@ def test_spiral(n_cups=2):
     unit, counit = diagram.boxes[0], diagram.boxes[n_cups + 1]
     spiral_nf = diagram.normal_form()
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
+
+
+def test_interchanges_to_planar_match():
+    """ Every planar match of two caps in a spiral is reached from the spiral
+    by interchangers alone, with no diagram passed twice. """
+    diagram = spiral(3)
+    cap = diagram.boxes[1]
+    for match in diagram.to_map().match((cap @ cap).to_map()):
+        target = match.substitute(cap @ cap)
+        rewrite = diagram.interchanges_to(target)
+        assert (rewrite.dom, rewrite.cod) == (diagram, target)
+        passed = [diagram] + [layer.cod for layer in rewrite.inside]
+        assert len(set(passed)) == len(passed)
+        assert all(isinstance(step, Interchange)
+                   for layer in rewrite.inside for step in layer.steps)
+
+
+def test_rewrite_to_and_normalization_edge_cases():
+    """ Two empty diagrams of different types are not one move apart, and a
+    normaliser without a name still names its steps. """
+    x, y = Ty('x'), Ty('y')
+    with raises(AxiomError):
+        Id(x).rewrite_to(Id(y))
+    f, g = Box('f', x, x), Box('g', x, x)
+
+    class Replace:
+        def __call__(self, diagram, **params):
+            yield g
+
+    assert f.normalization(normalize=Replace()).inside[0].name == "Replace"
 
 
 def test_Id_init():
@@ -1217,8 +1249,7 @@ def test_box_factory():
     circuits and the networks. """
     from discopy import (
         cat, monoidal, braided, balanced, symmetric, traced, markov, rigid,
-        pivotal, ribbon, biclosed, closed, compact, frobenius, feedback,
-        tensor)
+        pivotal, ribbon, closed, compact, frobenius, feedback, tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
@@ -1227,8 +1258,9 @@ def test_box_factory():
     assert network.Network.box_factory is network.Box
     for module in (
             monoidal, braided, balanced, symmetric, traced, markov, rigid,
-            pivotal, ribbon, biclosed, closed, compact, frobenius, feedback,
-            tensor, categorial, abstract, pregroup, zx):
+            pivotal, ribbon, closed.monoidal, closed.symmetric,
+            closed.markov, compact, frobenius, feedback, tensor, categorial,
+            abstract, pregroup, zx):
         assert module.Diagram.box_factory is module.Box, module
 
 
@@ -1305,15 +1337,341 @@ def test_Equation_modulo_keeps_space():
 
 def test_Equation_eq_and_repr_keep_space():
     f = Box('f', Ty('x'), Ty('x'))
-    equation = Equation(f, f, symbol="->", space=2)
-    assert repr(equation).endswith(", symbols=('->',), space=2)")
+    equation = Equation(f, f, symbol="->", space=2, name="e")
+    assert repr(equation).endswith(", symbols=('->',), name='e', space=2)")
     assert eval(repr(equation), Diagram.environment()) == equation
     assert loads(dumps(equation)) == equation
-    assert equation != Equation(f, f, symbol="->")
-    assert hash(Equation(f, f, symbol="->", space=2)) == hash(equation)
+    assert equation != Equation(f, f, symbol="->", name="e")
+    assert equation != Equation(f, f, symbol="->", space=2)
+    assert hash(Equation(f, f, symbol="->", space=2, name="e"))\
+        == hash(equation)
+    assert Equation(f, f, name="e").modulo(len).name == "e"
 
 
 def test_Equation_repr_without_terms():
-    equation = Equation(space=2)
-    assert repr(equation) == "monoidal.Equation(space=2)"
-    assert eval(repr(equation), Diagram.environment()) == equation
+    for equation, expected in [
+            (Equation(space=2), "monoidal.Equation(space=2)"),
+            (Equation(space=2, name="e"),
+             "monoidal.Equation(name='e', space=2)")]:
+        assert repr(equation) == expected
+        assert eval(repr(equation), Diagram.environment()) == equation
+
+
+x, y, z = map(Ty, "xyz")
+f, g, h = Box('f', x, y), Box('g', x, z), Box('h', y @ z, x)
+a, b, c, d = (Variable(name, x) for name in "abcd")
+
+
+def test_one_output():
+    effect, state = Box('e', x, Ty()), Box('s', Ty(), x)
+    for diagram in (f @ g, effect, Diagram.id(Ty()), Diagram.id(x @ y)):
+        with raises(ValueError):
+            diagram.to_term()
+    with raises(ValueError):
+        Variable('a', Ty())
+    assert Diagram.id(x).to_term() == x(lambda x0: x0)
+    assert f.to_term() == x(lambda x0: Constant(f)(x0))
+    assert state.to_term() == Constant(state)
+
+
+def test_pack():
+    X, Y, Z = map(closed.markov.Ty, "XYZ")
+    left, right = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
+    with raises(ValueError):
+        TermBase.from_diagram(left @ right)
+    diagram = left @ right >> closed.markov.Pack(Y * Z)
+    term = TermBase.from_diagram(diagram)
+    assert term.eval() == diagram and term.category is closed.markov.Diagram
+    assert str(term.normal_form())\
+        == "(X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))"
+
+
+def test_eval():
+    k, e = Constant(Box('k', x @ y @ x, z)), Constant(Box('e', y, Ty()))
+    v = Variable('v', y)
+    assert Kappa((b, ), k(a, Constant(f)(b), c)).eval()\
+        == x @ f @ x >> k.box
+    term = let(e(v), lambda: k(a, Constant(f)(b), c), offset=2)
+    assert term.freevars == [a, b, v, c]
+    assert term.eval() == x @ x @ e.box @ x >> x @ f @ x >> k.box
+    assert term.dom == x @ x @ y @ x and term.cod == z
+
+
+def test_eval_partial_application():
+    k = Constant(Box('k', x @ y @ z @ x, x))
+    v, w = Variable('v', y), Variable('w', z)
+    term = Kappa((v, w), k(a, v, w, c))(Constant(f)(b))
+    assert term.freevars == [a, b, c] and term.offset == 2
+    assert term.stack == z and term.dom == x @ x @ z @ x
+    assert term.eval() == x @ f @ z @ x >> k.box
+    assert term.normal_form() == z(lambda w: k(a, Constant(f)(b), w, c))
+
+
+def test_functor():
+    doubling = Functor(
+        {x: x @ x, y: y, z: Ty()},
+        lambda box: Box(
+            box.name.upper(), doubling(box.dom), doubling(box.cod)))
+    k, e = Box('k', x @ y, y), Box('e', x, Ty())
+    diagram = x @ f @ x >> x @ y @ e >> k
+    term = diagram.to_term()
+    assert term.eval(doubling) == doubling(diagram)
+    assert term.normal_form().eval(doubling).dom == x ** 6
+
+
+def test_symmetric():
+    X = symmetric.Ty('x')
+    merge = symmetric.Box('m', X @ X, X)
+    diagram = symmetric.Diagram.swap(X, X) >> merge
+    term = diagram.to_term()
+    assert term.eval() == diagram
+    assert isinstance(term.eval(), symmetric.Diagram)
+
+
+def test_normal_form_interchange():
+    state, k = Box('s', Ty(), x), Box('k', x @ x, y)
+    diagram = f @ g @ state >> h @ x >> k
+    normal_form = diagram.to_term().normal_form()
+    assert str(normal_form)\
+        == "(x @ x)(lambda x0, x1: k(h(f(x0), g(x1)), s))"
+    steps = [step for left in (False, True)
+             for step in diagram.normalize(left=left)]
+    assert len({str(step) for step in steps}) > 2
+    for step in steps:
+        assert step.to_term() != diagram.to_term()
+        assert step.to_term().normal_form() == normal_form
+
+
+def test_normal_form_keeps_several_outputs():
+    copy, k = Box('copy', x, x @ x), Box('k', x @ x @ x @ x, x)
+    first = copy @ x >> x @ x @ copy >> k
+    second = x @ copy >> copy @ x @ x >> k
+    assert first.to_hypergraph() == second.to_hypergraph()
+    for diagram in (first, second):
+        term = diagram.to_term()
+        assert term.normal_form() == term
+    assert first.to_term() != second.to_term()
+
+
+def test_substitute_shifts_offset():
+    k, e, m = (Constant(Box(name, dom, cod)) for name, dom, cod in [
+        ('k', x @ x, x), ('e', y, Ty()), ('m', x @ x, x)])
+    v, s = Variable('v', y), Constant(Box('s', Ty(), x))
+    body = lambda bound: let(e(v), lambda: m(bound, d), offset=1)
+    longer = let(k(a, c), body).normal_form()
+    assert longer == let(e(v), lambda: m(k(a, c), d), offset=2)
+    assert longer.freevars == [a, c, v, d]
+    shorter = let(s, body).normal_form()
+    assert shorter == let(e(v), lambda: m(s, d), offset=0)
+    assert shorter.freevars == [v, d]
+
+
+def test_substitute_keeps_the_side_of_a_scalar():
+    k, m = Constant(Box('k', x @ x, x)), Constant(Box('m', x @ x, x))
+    s = Constant(Box('s', Ty(), Ty()))
+    term = let(k(a, c), lambda bound: let(s, lambda: m(bound, d), offset=1))
+    normal_form = term.normal_form()
+    assert normal_form == let(s, lambda: m(k(a, c), d), offset=2)
+    assert InterchangeEquation(term.eval(), normal_form.eval())
+    crossed = let(s, lambda: m(k(a, c), d), offset=1)
+    assert crossed.eval().to_hypergraph() == term.eval().to_hypergraph()
+    assert not InterchangeEquation(term.eval(), crossed.eval())
+    assert TermBase.normal_form_soundness(term)
+
+
+def test_interchange_equation():
+    s, e = Box('s', Ty(), Ty()), Box('e', x @ x, Ty())
+    cap, k = Box('cap', Ty(), x), Box('k', x @ x, y)
+    assert InterchangeEquation(f @ g, f @ x >> y @ g, x @ g >> f @ z)
+    assert not InterchangeEquation(f >> Box('u', y, y), f)
+    assert not InterchangeEquation(s @ x, x @ s)
+    assert not InterchangeEquation(x @ s @ x >> k, s @ x @ x >> k)
+    assert InterchangeEquation(s @ x @ x >> k, k >> s @ y)
+    assert not InterchangeEquation(s @ x @ x >> k, k >> y @ s)
+    assert not InterchangeEquation(x @ s @ x >> k, k >> s @ y)
+    assert InterchangeEquation(s @ x @ x >> e, e >> s, x @ x @ s >> e)
+    assert not InterchangeEquation(x @ s @ x >> e, e >> s)
+    assert InterchangeEquation(
+        x @ s >> x @ cap >> e, x @ cap >> s @ x @ x >> e,
+        x @ cap >> x @ s @ x >> e, x @ cap >> e >> s)
+    assert InterchangeEquation(s @ cap >> f, cap >> f >> y @ s, cap >> s @ f)
+    assert not InterchangeEquation(s @ f, f @ s)
+    assert InterchangeEquation(s @ s @ x, s @ x >> s @ x)
+    orbit = InterchangeEquation.orbit(f @ g @ f)
+    assert len(orbit) == len(set(orbit)) == 6 and orbit[0] == f @ g @ f
+    assert InterchangeEquation.orbit(f @ g @ f, x @ g @ x >> f @ z @ f)\
+        == orbit[:3]
+    assert len(InterchangeEquation.swaps(e >> cap, 1)) == 2
+    assert not InterchangeEquation.swaps(cap >> f, 1)
+
+
+def test_substitute_avoids_capture():
+    m, n = Constant(Box('m', x @ x, x)), Constant(Box('n', x, x))
+    term = let(n(b), lambda a: x(lambda b: m(a, b)))
+    normal_form = term.normal_form()
+    assert normal_form.freevars == term.freevars == [b]
+    assert str(normal_form) == "x(lambda b_: m(n(b), b_))"
+    assert normal_form.eval() == term.eval() == n.box @ x >> m.box
+    assert x(lambda b: m(a, b)).substitute({c: d})\
+        == x(lambda b: m(a, b))
+
+
+def test_alpha():
+    m = Constant(Box('m', x @ x, x))
+    first = (x @ x)(lambda a, b: m(a, b))
+    second = (x @ x)(lambda b, a: m(b, a))
+    assert first != second and first.alpha_eq(second)
+    assert not m(a, b).alpha_eq(m(b, a)) and not m(a, b).alpha_eq(a)
+    assert not first.alpha_eq(m)
+    assert not let(m(a, b), lambda c: c).alpha_eq(m(a, b))
+    assert not Kappa((), m(a, b), 0).alpha_eq(Kappa((), m(a, b), 2))
+    assert hash(first) != hash(second) and first != "first"
+
+
+def test_application_errors():
+    m = Constant(Box('m', x @ y, x))
+    with raises(ValueError):
+        m(Variable('v', y))
+    with raises(ValueError):
+        m(m)
+    with raises(ValueError):
+        m(a, Variable('v', y))(b)
+    with raises(ValueError):
+        Constant(Box('n', x @ x, x))(a, a)
+
+
+def test_kappa_errors():
+    m = Constant(Box('m', x @ x @ x, x))
+    for variables, body, offset in [
+            ((a, c), m(a, b, c), None), ((b, a), m(a, b), None),
+            ((a, ), m(a, b, c), 1), ((d, ), m(a, b, c), None),
+            ((), m(a, b, c), None), ((), m(a, b, c), 4),
+            ((a, ), m(a, b), None), ((), m(a, b), 1)]:
+        with raises(ValueError):
+            Kappa(variables, body, offset)
+    with raises(ValueError, match="Expected an offset"):
+        Kappa((), m(a, b, c))
+    with raises(ValueError, match="offset from 0 to 3 .* no variable .* 4"):
+        Kappa((), m(a, b, c), 4)
+    with raises(ValueError, match="offset 0 for the abstraction of a .* 1"):
+        Kappa((a, ), m(a, b, c), 1)
+    with raises(ValueError, match="offset 2 .* no variable in m.a, b., got 1"):
+        Kappa((), m(a, b), 1)
+    with raises(ValueError, match="block of variables .*, got d"):
+        Kappa((d, ), m(a, b, c))
+    assert Kappa((b, ), m(a, b)).stack == x @ x
+    assert Kappa((), m(a, b), 2).stack == x
+    assert Kappa((a, ), m(a, b, c), 0) == Kappa((a, ), m(a, b, c))
+    with raises(ValueError):
+        (x @ x)(lambda a: a)
+
+
+def test_laws():
+    laws = (
+        TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
+        TermBase.normal_form_idempotence, TermBase.repr_transparency,
+        TermBase.str_transparency, TermBase.serialisation)
+    shapes = [
+        [1, 0, 0, 2, 2, 1, 2], [1, 2, 1, 2, 2, 0, 2], [2, 2, 2, 0, 2, 1, 1],
+        [0, 1, 1, 2, 1, 2, 0], [1, 1, 2, 0, 1, 1, 0, 2, 0], [2, 1, 1, 1, 0]]
+    for shape in shapes:
+        term = TermBase.generate(y, shape, [x, z], "ab")
+        assert all(law(term) for law in laws)
+        renamed = TermBase.generate(y, shape, [x, z], "c")
+        assert term.alpha_eq(renamed) and term.eval() == renamed.eval()
+        assert loads(dumps(term)) == term
+    term = find(TermBase.strategy(), lambda term: term.stack and "let" in str(
+        term))
+    assert all(law(term) for law in laws)
+
+
+def test_types_of_two_levels():
+    from discopy import braided, comarkov, feedback, frobenius, markov
+    x, y, u = Ty('x'), braided.Ty('y'), symmetric.Ty('u')
+    assert x @ y == braided.Ty('x', 'y') == braided.Ty.cast(x) @ y
+    assert y @ x == braided.Ty('y', 'x') and x @ x == Ty('x', 'x')
+    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
+    assert braided.Ty.cast(u) is u and braided.Ty.cast('x') == braided.Ty('x')
+    f = braided.Box('f', x, y @ x)
+    assert (f.dom, f.cod) == (braided.Ty('x'), braided.Ty('y', 'x'))
+    assert x @ f == braided.Ty('x') @ f and braided.Id(x).dom == f.dom
+    assert braided.Box('f', u, u).dom is u
+    assert markov.Copy(u).dom == markov.Ty('u') != u
+    assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
+    assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
+    assert type(Nat(1) @ Nat(2)) is Nat
+    with raises(TypeError, match="one level above the others"):
+        markov.Nat(1) @ comarkov.Nat(1)
+    assert markov.Ty('x') @ u == markov.Ty('x', 'u') == u[:0] @ markov.Ty(
+        'x') @ u
+    with raises(TypeError, match="one level above the others, got markov.Ty"):
+        markov.Ty('x') @ comarkov.Ty('y')
+    incomparable = comarkov.Ty('x')
+    for refuse in (lambda: markov.Ty.cast(incomparable),
+                   lambda: markov.Box('f', incomparable, u),
+                   lambda: markov.Diagram.id(incomparable),
+                   lambda: incomparable @ markov.Box('f', u, u),
+                   lambda: comarkov.Merge(markov.Ty('x'))):
+        with raises(TypeError, match="got (co)?markov.Ty"):
+            refuse()
+    for nat in (markov.Nat, comarkov.Nat):
+        assert isinstance(frobenius.Nat(2), nat)
+        assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
+            1) @ frobenius.Nat(2)
+        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
+    assert x @ u == symmetric.Ty('x', 'u') and u @ x == symmetric.Ty('u', 'x')
+    assert symmetric.Box('f', x, x).dom == symmetric.Ty('x')
+    delayed = feedback.Ty('x')
+    assert type(delayed.inside[0]) is not type(x.inside[0])
+    assert feedback.balanced.Ty('x') @ delayed == feedback.balanced.Ty(
+        'x', 'x')
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
+                  lambda: x @ delayed, lambda: u @ delayed,
+                  lambda: feedback.symmetric.Ty('x') @ u,
+                  lambda: feedback.Box('f', x, x)):
+        with raises(TypeError):
+            mixed()
+
+
+def test_Layer_level():
+    from discopy import braided
+    x, y = Ty('x'), braided.Ty('y')
+    f = braided.Box('f', y, y)
+    assert Layer.level(braided.Ty, braided.Box) is None
+    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
+    assert Layer.level(braided.Nat, braided.Box) is None
+    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
+        assert Layer.level(*kinds) is braided.Ty
+    layer = Layer(x, f, x)
+    assert layer == Layer(braided.Ty('x'), f, braided.Ty('x'))
+    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
+    assert Layer.normalise((x, f)) == (braided.Ty('x'), f)
+
+
+def test_Functor_reads_a_higher_level_type_as_itself():
+    """ A functor of a lower level than the types of a box reads each of them
+    as itself, so that its images compose and a dict keyed on the type finds
+    it (next#703). """
+    from discopy import rigid, symmetric
+    for x in (rigid.Ty('x'), symmetric.Ty('x')):
+        f, F = Box('f', x, x), Functor.id(Diagram)
+        assert F(x) == x and F(f).dom == F(f.dom) and F(f >> f) == f >> f
+        assert Functor({x: Ty('y')}, {})(x @ x) == Ty('y', 'y')
+    G = rigid.Functor({rigid.Ty('y'): rigid.Ty('z')}, {})
+    F = Functor(lambda _: G(rigid.Wire('y')), {})  # G reads its own level
+    assert F(Ty('x')) == rigid.Ty('z')
+
+
+def test_box_with_args_keeps_its_drawing_name():
+    f = Box('f', Ty('x'), Ty('x'))
+    bubble = f.bubble(drawing_name="g")
+    assert bubble[::-1].drawing_name == "g"
+    assert bubble[::-1][::-1].drawing_name == "g"
+    assert bubble.rebuild(drawing_name="").drawing_name == ""
+
+
+def test_rebuild_keeps_a_name_derived_from_new_data():
+    from pytest import importorskip
+    phi = importorskip("sympy.abc").phi
+    from discopy.quantum.zx import Scalar
+    assert Scalar(phi).lambdify(phi)(2).drawing_name == Scalar(2).drawing_name

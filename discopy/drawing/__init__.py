@@ -1,8 +1,10 @@
 """
-DisCoPy's drawing modules: :mod:`discopy.drawing.drawing` is the category of
-drawings, i.e. labeled graphs embedded in the plane, onto which every diagram
-is sent by a functor; :mod:`discopy.drawing.backend` renders them with
-matplotlib, TikZ or Typst; :mod:`discopy.drawing.widget` shows them as
+DisCoPy's drawing modules: :mod:`~discopy.drawing.planegraph` is the
+category of drawings, i.e. labeled graphs embedded in the plane, onto which
+every diagram is sent by a functor; :mod:`~discopy.drawing.optimiser` lays a
+diagram out by another, into open quadratic programs, and a pivotal one as a
+planar map with rotating boxes; :mod:`~discopy.drawing.backend` renders them
+with matplotlib, TikZ or Typst; :mod:`~discopy.drawing.widget` shows them as
 interactive anywidget widgets in notebooks.
 """
 
@@ -11,8 +13,9 @@ from base64 import b64encode
 from PIL import Image
 from tempfile import TemporaryDirectory
 
+from discopy import messages
 from discopy.utils import Node, Point
-from discopy.drawing import backend, drawing
+from discopy.drawing import backend, planegraph
 from discopy.drawing.backend import (
     Backend,
     TikZ,
@@ -23,7 +26,7 @@ from discopy.drawing.backend import (
     COLORS,
     SHAPES,
 )
-from discopy.drawing.drawing import (
+from discopy.drawing.planegraph import (
     Point,
     PlaneGraph,
     Drawing,
@@ -45,7 +48,7 @@ def __getattr__(name):
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,
-    see :func:`discopy.drawing.backend.draw`.
+    see :func:`~discopy.drawing.backend.draw`.
 
     Parameters
     ----------
@@ -55,6 +58,10 @@ def draw(diagram, **params):
         Whether to draw type labels, default is :code:`False`.
     draw_box_labels : bool, optional
         Whether to draw box labels, default is :code:`True`.
+    smooth_wires : bool, optional
+        Whether to draw a wire between two ports vertical at both ends, as a
+        cubic Bezier, rather than bending into the lower one, default is
+        :code:`False`.
     aspect : string, optional
         Aspect ratio, one of :code:`['auto', 'equal']`.
     margins : tuple, optional
@@ -88,20 +95,25 @@ def draw(diagram, **params):
         transpose and its conjugate are told apart, default is :code:`0.125`
         when some box is a conjugate, a transpose or a dagger not drawn as a
         braid, :code:`0` otherwise.
+    left_to_right : bool, optional
+        Whether to draw left to right, by default the
+        ``draw_left_to_right`` of the class of the diagram.
     """
+    params.setdefault("left_to_right", getattr(
+        type(diagram), "draw_left_to_right", False))
     return diagram.to_drawing().draw(**params)
 
 
 def from_picture(jpeg, config: dict):
     """
     The diagram a picture of it shows, read back by
-    :mod:`discopy.drawing.vision`: a pixel net says what each pixel is, a
+    :mod:`~discopy.drawing.vision`: a pixel net says what each pixel is, a
     small OCR model reads the name of each box and the type of each
     labelled wire, the module is the smallest in which it decodes from the
     one whose structural primitives and types appear, and
-    :func:`discopy.drawing.picture.decode` builds the diagram. It needs
+    :func:`~discopy.drawing.picture.decode` builds the diagram. It needs
     PyTorch and trained weights, see
-    :func:`discopy.drawing.vision.from_picture` for the ``config``.
+    :func:`~discopy.drawing.vision.from_picture` for the ``config``.
     """
     from discopy.drawing import vision
     return vision.from_picture(jpeg, config)
@@ -131,6 +143,8 @@ def to_typst(diagram, **params):
     >>> assert 'import "@preview/cetz' in source
     >>> assert 'bezier' in source or 'line' in source
     """
+    params.setdefault("left_to_right", getattr(
+        type(diagram), "draw_left_to_right", False))
     return diagram.to_drawing().to_typst(**params)
 
 
@@ -145,13 +159,23 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     Parameters
     ----------
     diagrams : :class:`Diagram`, optional
-        Sequence of diagrams to draw.
+        Sequence of diagrams to draw, or of drawings.
     path : str
         Where to save the image, if :code:`None` the gif is only embedded.
     timestep : int, optional
         Time step in milliseconds, default is :code:`500`.
+    tween : int, optional
+        Frames per step, default is :code:`1`: from each diagram to the next
+        the drawing moves by :meth:`Drawing.interpolate`, guessing the move,
+        and raises :code:`ValueError` when two consecutive diagrams are not
+        one move apart. A rewrite says its moves instead, see
+        :meth:`~discopy.rewrite.Rewrite.to_gif`. The wires between two ports
+        are then drawn vertical at both ends, i.e. with
+        :code:`smooth_wires=True`.
     loop : bool, optional
-        Whether to loop, default is :code:`False`
+        Whether to loop, default is :code:`False`, going back to the first
+        diagram by playing the gif backwards unless it ends where it starts,
+        e.g. the loop of an Eckmann-Hilton argument.
     params : any, optional
         Passed to :meth:`Diagram.draw`.
     """
@@ -159,17 +183,32 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params.pop("path", None), params.pop("doctest", None))
     timestep = params.get("timestep", 500)
     loop = params.get("loop", False)
+    tween = params.pop("tween", 1)
+    params.setdefault("smooth_wires", tween > 1)
     steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    steps = tweened(steps, tween)
+    params.setdefault("left_to_right", getattr(
+        type(diagram), "draw_left_to_right", False))
     if 'figsize' not in params:
+        attrs = ("width", "height")
         params['figsize'] = tuple(
             max(getattr(step, attr) for step in steps)
-            for attr in ("width", "height"))
+            for attr in (attrs[::-1] if params["left_to_right"] else attrs))
+    if tween > 1:
+        width, height = (max(getattr(step, attr) for step in steps)
+                         for attr in ("width", "height"))
+        if params["left_to_right"]:
+            width, height = height, width
+        params.setdefault("xlim", (0, width))
+        params.setdefault("ylim", (0, height))
     with TemporaryDirectory() as directory:
         for i, _diagram in enumerate(steps):
             tmp_path = os.path.join(directory, f'{i}.png')
             _diagram.draw(path=tmp_path, **dict(params, show=False))
             frames.append(Image.open(tmp_path))
-        if loop:
+        if loop and diagrams and diagrams[-1] == diagram:
+            frames = frames[:-1]
+        elif loop:
             frames = frames + frames[::-1]
 
         def save(actual_path):
@@ -193,6 +232,33 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         return HTML(image)
     except ImportError:
         return image
+
+
+def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:
+    """
+    The drawings with ``tween - 1`` more between each one and the next, see
+    :meth:`Drawing.interpolate`.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Ty, Box
+    >>> x = Ty('x')
+    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> steps = [d.to_drawing() for d in (f @ x >> x @ g, x @ g >> f @ x)]
+    >>> assert len(tweened(steps, 4)) == 1 + 4
+    >>> assert len(tweened(steps + [f.to_drawing()], 1)) == 3
+    >>> tweened(steps, 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: tween must be a positive integer, not 0.
+    """
+    if tween < 1:
+        raise ValueError(messages.NOT_TWEEN.format(tween))
+    result = steps[:1]
+    for before, after in zip(steps, steps[1:]):
+        result += [before.interpolate(after, k / tween)
+                   for k in range(1, tween)] + [after]
+    return result
 
 
 def spiral(n_cups):

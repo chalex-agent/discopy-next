@@ -26,10 +26,20 @@ FREE_YANKING = (
 FREE_TWIST = (
     "A free twist is a box: the free balanced diagrams are not quotiented "
     "by the naturality of the twist.")
-NOT_FEEDBACK = "Cannot feed {} back into {}, expected {} as its input."
+NOT_FEEDBACK = (
+    "Cannot loop {} around {}, expected {} as its domain and codomain.")
+STREAM_WAIT = (
+    "A morphism slides through the wait of streams only up to extensional "
+    "equivalence: f >> wait runs each step of f a step before wait >> f.d.")
 STREAM_SLIDING = (
     "A morphism slides along the feedback of streams only up to extensional "
     "equivalence, see discopy.feedback.")
+STREAM_HEAD = (
+    "A stream whose first step {} writes the memory {} has no head: "
+    "{} cannot discard it.")
+STREAM_HEAD_MEMORY = (
+    "A stream whose first step {} reads the memory {} has no head: no step "
+    "before it writes that memory.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -39,6 +49,8 @@ NOT_MAPPING_OR_CALLABLE = "Expected a Mapping or a Callable, got {!r}."
 NOT_RIGID_ADJOINT = "{} is not the left adjoint of {}, maybe you meant to use"\
                     " a pivotal type rather than a rigid one?"
 MISSING_TYPES_FOR_EMPTY_SUM = "Empty sum needs a domain and codomain."
+NO_ALGEBRA = "The homs of {} are not algebras of the monad {}."
+NOT_ONE_TYPE = "A channel goes from one type to one type, got {} -> {}."
 MATRIX_REPEAT_ERROR = "The reflexive transitive closure is only defined for "\
                       "square boolean matrices."
 MATRIX_RESOLVENT_ERROR = "The resolvent is only defined for square matrices "\
@@ -52,9 +64,23 @@ NOT_MERGEABLE = "Layers {} and {} cannot be merged."
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
+NOT_ONE_MOVE = "{} and {} are not one move apart."
+NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
+IN_A_HOLE = "Layer {} of {} is in a hole."
+NOT_ONE_STEP = "{} does not have one step."
+NO_TREE = "{} has no tree yet."
+NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_INTERCHANGED = "{} and {} are not equal up to interchange."
 WRONG_PERMUTATION = "Expected a permutation of length {}, got {}."
 NOT_A_PERMUTATION = "Expected a permutation of range({}), got {}."
 NOT_A_SWAP = "Expected the swap [1, 0], got {}."
+NOT_A_MATCHING = "Expected a perfect matching of {} + {} points, got {}."
+NOT_PLUMBING = "Expected crossings, cups, caps and twists, got {}."
+NOT_PLANAR = "Expected a matching with no crossing, got {}."
+NOT_A_CROSSING = "Expected a crossing of {} wires, got {}."
 WRONG_FUNCTION = "Expected a function of length {}, got {}."
 NOT_A_FUNCTION = "Expected a function to range({}), got {}."
 ZERO_DISTANCE_CONTROLLED = "Zero-distance controlled gates are ill-defined."
@@ -70,6 +96,11 @@ DRAWING_DAGGER_LAYOUT = (
     "aligns wires from the top down and a tensor puts its left boxes first, "
     "so the reflection of a composite or a tensor can be laid out with "
     "other positions or box indices.")
+DRAWING_PLUMBING = (
+    "A drawing is compared on the nose: a permutation is drawn as one box, "
+    "so a composite of two is not the one they compose to, nor a swap then "
+    "its inverse the identity, and a box slid through a swap is drawn "
+    "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
@@ -99,15 +130,17 @@ PARA_CURRY_COPAR = (
     "A closed category cannot curry a map with coparameters {}, as its "
     "exponential would swallow them.")
 LENS_NATURALITY = (
-    "A Markov lens is a unit and associative only up to the naturality of "
-    "copy and discard, which a hypergraph does not decide.")
+    "A Markov lens is a unit and associative, and its tensor the composite "
+    "of its whiskerings, only up to the naturality of copy and discard, "
+    "which a hypergraph does not decide.")
 LENS_BRAID_NATURALITY = (
     "A Markov braid copies its input for its put, so a Markov lens is "
     "natural in it only up to the naturality of copy, which a hypergraph "
     "does not decide.")
 PRISM_NATURALITY = (
-    "A prism is a unit and associative only up to the naturality of merge "
-    "and noise, which a hypergraph does not decide.")
+    "A prism is a unit and associative, and its tensor the composite of its "
+    "whiskerings, only up to the naturality of merge and noise, which a "
+    "hypergraph does not decide.")
 PRISM_BRAID_NATURALITY = (
     "A prism braid merges its build with its residual, so a prism is "
     "natural in it only up to the naturality of merge, which a hypergraph "
@@ -136,15 +169,34 @@ FREE_CURRY = (
 FREE_FEEDBACK = (
     "A free feedback is a bubble, which a hypergraph keeps as a box: nothing "
     "slides into it.")
+FREE_WAIT = (
+    "A free wait is a box: the free feedback diagrams are not quotiented by "
+    "its naturality, a box does not slide through it.")
+FREE_WAIT_SWAP = (
+    "A free wait is a box and a free feedback a bubble: the free symmetric "
+    "feedback diagrams are not quotiented by the wait being the feedback of "
+    "the swap.")
 RIGID_TYPE_HAS_NO_DAGGER = "Rigid types have no dagger, use pivotal instead."
 RIGID_HAS_NO_DAGGER = (
     "Rigid cups and caps have no dagger, use pivotal instead.")
-FEEDBACK_HAS_NO_DAGGER = (
-    "Feedback has no dagger and no rotation, "
-    "either would feed its memory back in time.")
-MAP_HAS_NO_ADJOINTS = (
-    "A map is compact whatever category hosts it, but a host that is not "
-    "rigid has no adjoints or curries for the laws to quantify over.")
+TRACE_HAS_NO_ROTATION = (
+    "A trace rotates only in a pivotal category, {} has no rotation.")
+FEEDBACK_HAS_NO_ROTATION = (
+    "Feedback and feedforward have no rotation, only a trace does: the "
+    "half-turn of a delayed feedback would feed its memory forward in time.")
+MARKOV_HAS_NO_DAGGER = (
+    "A copy or a discard has no dagger: a Markov category is not a dagger "
+    "category.")
+COMARKOV_HAS_NO_DAGGER = (
+    "A merge or a noise has no dagger: a comarkov category is not a dagger "
+    "category.")
+NO_SYMMETRIC_CLOSED_TERMS = (
+    "A symmetric closed type has no terms yet, see discopy.closed.markov.")
+
+COMPACT_EXPONENTIALS = (
+    "A compact category has left and right exponentials y @ x.l and x.r @ y, "
+    "isomorphic and not equal, which the law takes to be one.")
+
 MAP_HAS_NO_SPIDERS = (
     "A map has no spiders: it keeps a copy or a merge as a box where a "
     "hypergraph merges its wires.")
@@ -160,6 +212,9 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NAT_HAS_NO_ADJOINTS = (
     "The objects of a cospan of finite sets are numbers, with no adjoints "
     "for the laws and rules of rigid and closed categories to quantify over.")
+FREE_SPHERICAL = (
+    "A free trace is a bubble: the free diagrams keep the left and the right "
+    "trace of an endomorphism apart.")
 FREE_SCALAR = "A free scalar is a box: it slides on the map of a diagram, "\
     "not on the nose."
 NOT_LEFT_MONOGAMOUS = "{} is not left-monogamous."
@@ -181,10 +236,56 @@ MISSING_BOXES_AND_OFFSETS = (
 OVERLAPPING_BOXES = (
     "{} at offset {} overlaps the box on its left, which ends at {}.")
 CURRY_HAS_NO_DAGGER = "A curry has no dagger."
+EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
+COMBINATOR_HAS_NO_DAGGER = (
+    "A crossed composition has no dagger: no combinator goes back from its "
+    "codomain to its domain (next#720).")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
+STRUCTURAL_HAS_NO_DAGGER = (
+    "A structural box but the exchange has no dagger: !L* has no rule from "
+    "its codomain back to its domain.")
 LAXATOR_ARITY = (
     "A laxator takes two types, or none for the unit, got {}.")
+NOT_BANGED = (
+    "{} is not banged: only a type !x is copied by contraction and "
+    "discarded by weakening.")
+NEGATIVE_COPIES = "Expected a number of copies, got {}."
+WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
+NOT_SHARED = "Expected banged variables to share, got {}."
+CIRCUIT_WAIT = (
+    "The wait on a circuit type is a frobenius.Feedback, not a circuit "
+    "(next#801).")
+CIRCUIT_SPIDER = (
+    "The spiders of a circuit are gates, so their laws hold only once it is "
+    "evaluated (next#807), and a phased spider raises (next#802).")
+CIRCUIT_CUP = (
+    "The cups, caps and traces of a circuit are gates, so the laws of duals "
+    "and traces hold only once it is evaluated (next#807).")
+OPTYX_FEEDBACK = (
+    "An optyx feedback takes its memory undelayed and no number, so the wait "
+    "raises (next#803).")
+OPTYX_DELAY = (
+    "The delay of an optyx box with a constructor of its own raises "
+    "(next#804).")
+CHANNEL_TREE = (
+    "A channel writes no Kraus map in its tree, and the strings of its gates "
+    "drop their legs (next#809).")
+CHANNEL_DAGGER = (
+    "The dagger of a channel names a new box, so taking it twice is not the "
+    "channel (next#810).")
+OPTYX_ROTATE = (
+    "Rotating an optyx box rebuilds it with an is_dagger argument its "
+    "constructor does not take (next#410).")
+OPTYX_STRING = (
+    "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
+    "read back (next#812).")
+OPTYX_SPIDER = (
+    "An optyx diagram compares with its spiders as boxes, so the laws of "
+    "spiders, duals and traces fail (next#813).")
+CQ_CHANNEL = (
+    "A quantum channel has no copy or merge on a CQ type (next#814, "
+    "next#831).")
 FREE_BANG = (
     "A free bang is a bubble and its structure boxes, which a hypergraph "
     "keeps as boxes: nothing cancels, merges or slides through them.")
@@ -198,6 +299,8 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
+NO_DATAFLOW = "{} has no head, tail or followed-by, which a dataflow "\
+    "functor sends those of its domain to, e.g. as discopy.stream.Stream has."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\
@@ -237,6 +340,53 @@ NOT_A_RULE = (
 
 LAYOUT_LENGTH = "A layout of {} coordinates was given, {} expected."
 LAYOUT_NOT_FEASIBLE = "This layout does not draw the same diagram."
+LAYOUT_NOT_A_BOX = (
+    "An open program lays out the drawing of one box, not of a bubble or "
+    "a frame.")
+LAYOUT_INFEASIBLE = "The open program of this diagram is {}."
+LAYOUT_WEIGHTS = "The weights of a layout cannot be negative."
+OPTIMISED_DAGGER = (
+    "An optimised drawing has no dagger: lay out the dagger of the diagram.")
+PLANAR_NOT_PIVOTAL = (
+    "A pivotal layout draws boxes, cups and caps, not swaps or spiders.")
+PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
+PLANAR_START = (
+    "The monoidal layout this pivotal layout starts from is not valid.")
+NO_INTERPOLATION = "These drawings are not of diagrams one move apart."
 STRETCH_LENGTHS = (
     "Give a scale for each gap between columns and between rows, and for "
     "the width and the height of each box.")
+NOT_ONE_OUTPUT = "Expected exactly one output, got {}: a term has one."
+NOT_APPLICABLE = "{} of stack {} does not apply to {} of stack {} and type {}."
+NOT_A_BLOCK = "Expected a block of variables next to the stack of {}, got {}."
+STATEMENTS_DO_NOT_COMMUTE = (
+    "A statement binding several outputs or none stays in a normal form, "
+    "and two of them do not commute.")
+NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
+NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
+NOT_FREE = "Expected distinct free variables of {}, got {}."
+NOT_FREE_OR_BANGED = (
+    "Expected distinct variables to bind in {}, each free in it or banged, "
+    "got {}.")
+NOT_THE_VARIABLE = "Expected the free variable of {}, with no stack, got {}."
+NO_OFFSET = (
+    "Expected an offset for the abstraction of no variable in {}, which "
+    "has no stack to say where it stands.")
+WRONG_OFFSET = "Expected offset {} for the abstraction of {} in {}, got {}."
+MIXED_DIRECTIONS = (
+    "The args of {} are drawn in different directions, left to right and "
+    "top to bottom: a bubble draws them all in one.")
+MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
+NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
+ILL_TYPED_PATH = "There is no path from {} to {}."
+SCALAR_SPIDER = (
+    "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
+    "which a biproduct category identifies with the identity of the unit.")
+OPAQUE_TRACE = (
+    "A trace is a box of the paths normal form of a biproduct diagram: "
+    "deciding its laws needs the rational series of the paths around its "
+    "loop.")
+OUT_OF_RANGE = "Expected indices below {}, got {} instead."
+KRONECKER_NO_BIPRODUCT = (
+    "The Kronecker product is no biproduct: copy, discard, merge and noise "
+    "are spiders, natural only on the basis vectors.")

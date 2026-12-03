@@ -1,7 +1,6 @@
 from __future__ import annotations
 import warnings
 from inspect import Parameter, signature
-from random import Random
 
 from pytest import importorskip, raises, warns
 
@@ -37,11 +36,9 @@ def test_Copy_dagger():
 
 
 def test_deprecated_merge():
-    x = Ty('x')
     with warns(DeprecationWarning, match="use discopy.comarkov.Merge"):
         assert markov.Merge is comarkov.Merge
-    with warns(DeprecationWarning, match="use discopy.comarkov.Diagram.merge"):
-        assert Diagram.merge(x) == comarkov.Merge(x)
+    assert not hasattr(Diagram, "merge")
     with raises(AttributeError):
         markov.Codiagonal
     with warnings.catch_warnings():
@@ -122,10 +119,11 @@ def test_copy_serialisation():
     for box in (Copy(x), Copy(x, 3), Discard(x)):
         assert loads(dumps(box)) == box
     assert loads(dumps(Copy(x) >> Discard(x) @ x)) == Copy(x) >> Discard(x) @ x
-    assert repr(Copy(x, 3)) == "markov.Copy(feedback.Ty(feedback.Wire('x')), 3)"
-    tree = dumps(comarkov.Merge(x, 3)).replace("comarkov.Merge", "markov.Merge")
+    assert repr(Copy(x, 3)) == "markov.Copy(markov.Ty(monoidal.Wire('x')), 3)"
+    merge = comarkov.Merge(comarkov.Ty('x'), 3)
+    tree = dumps(merge).replace("comarkov.Merge", "markov.Merge")
     with warns(DeprecationWarning):
-        assert loads(tree) == comarkov.Merge(x, 3)
+        assert loads(tree) == merge
 
 
 def test_copy_factory():
@@ -154,17 +152,17 @@ def test_Copy_takes_index():
     from discopy.abc import Nat
     x = Ty('x')
     assert Copy(x, int64(3)) == Copy(x, Nat(3)) == Copy(x, 3)
-    assert Function(x, int64([0, 0, 0])) == Copy(x, 3)
+    assert Cofunction(x, int64([0, 0, 0])) == Copy(x, 3)
     zero = type("Zero", (), {"__index__": lambda _: 0})()
-    for box in (Copy(x, zero), Function(x, int64([]))):
+    for box in (Copy(x, zero), Cofunction(x, int64([]))):
         assert isinstance(box, Discard) and box == Discard(x)
 
 
-def test_Function_takes_index():
+def test_Cofunction_takes_index():
     from numpy import int64
     x, y, z = Ty('x'), Ty('y'), Ty('z')
-    assert Function(x @ y, int64([1, 0, 0])) == Function(x @ y, [1, 0, 0])
-    assert Function(x, int64([0])) == Function(x, [0])
+    assert Cofunction(x @ y, int64([1, 0, 0])) == Cofunction(x @ y, [1, 0, 0])
+    assert Cofunction(x, int64([0])) == Cofunction(x, [0])
     assert Permutation(x @ y @ z, int64([2, 0, 1]))\
         == Permutation(x @ y @ z, [2, 0, 1])
 
@@ -206,24 +204,12 @@ def test_from_callable():
         return f(a, b)
 
     assert diagram == Diagram((
-        Layer(Function(x @ x, [0, 1, 0, 1])),
+        Layer(Cofunction(x @ x, [0, 1, 0, 1])),
         Layer(x, f, x), Layer(x, Discard(y), x), Layer(f)), x @ x, y)
 
 
-def test_stream_Diagram_repr():
-    x = Ty('x')
-    plus = Box('plus', x @ x, x)
-    zero = Box('zero', Ty(), x.head)
-    zero, one = Box('zero', Ty(), x.head), Box('one', Ty(), x.head)
-    fib =  ((
-            Copy(x) >> one @ Diagram.wait(x) @ x
-            >> FollowedBy(x) @ x >> plus).delay()
-        >> zero @ x.delay() >> FollowedBy(x) >> Copy(x)).feedback()
-    assert eval(str(fib)) == fib
-    assert eval(repr(fib)) == fib
-
-
 def test_functor_python_stream():
+    from discopy.feedback.markov import Box, Diagram, Functor, Ty
     x = Ty('x')
     zero, wait = Box('zero', Ty(), x), Diagram.wait(x)
     F = Functor(
@@ -233,61 +219,8 @@ def test_functor_python_stream():
     assert F(wait @ zero).unroll(2).now(1, 2, 3) == (0, ) + (1, 0) + (2, 0) + (3, )
 
 
-def test_walk():
-    rng = Random(420)
-    X, fby = Ty('X'), FollowedBy(Ty('X'))
-    zero, rand, plus = Box('0', Ty(), X), Box('rand', Ty(), X), Box('+', X @ X, X)
-
-    @Diagram.feedback
-    @Diagram.from_callable(X.d, X @ X)
-    def walk(x):
-        y = fby(zero.head(), plus.d(rand.d(), x))
-        return (y, y)
-
-    F = Functor(
-        ob_map={X: int},
-        ar_map={zero: lambda: 0,
-            rand: lambda: rng.choice([-1, +1]),
-            plus: lambda x, y: x + y},
-        cod=stream.Stream[python.Function])
-
-    assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 2, 1, 0, -1, 0, 1)
-    assert F(walk).unroll(9).now()[:10] == (0, -1, -2, -1, 0, 1, 0, 1, 2, 1)
-    assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 0, 1, 0, -1, 0, -1)
-
-
-def test_fibonacci():
-    X = Ty('X')
-    fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
-    zero, one = Box('0', Ty(), X), Box('1', Ty(), X)
-    copy, plus = Copy(X), Box('+', X @ X, X)
-
-
-    @Diagram.feedback
-    @Diagram.from_callable(X.d, X @ X)
-    def fib(x):
-        y = fby(zero.head(), plus.d(fby.d(one.head.d(), wait.d(x)), x))
-        return (y, y)
-
-    fib_ = (
-        copy.d >> one.head.d @ wait.d @ X.d
-            >> fby.d @ X.d
-            >> plus.d
-            >> zero.head @ X.d
-            >> fby >> copy).feedback()
-    assert Equation(fib.arg, fib_.arg)
-
-    F = Functor(
-        ob_map={X: (int, )},
-        ar_map={zero: lambda: 0,
-            one: lambda: 1,
-            plus: lambda x, y: x + y},
-        cod=stream.Stream[python.Function])
-
-    assert F(fib).unroll(9).now()[:10] == (0, 1, 1, 2, 3, 5, 8, 13, 21, 34)
-
-
 def test_Permutation_delay():
+    from discopy.feedback.markov import Permutation, Swap, Ty
     x, y, z = map(Ty, "xyz")
     perm = Permutation(x @ y @ z, [2, 0, 1])
     assert perm.delay() == Permutation((x @ y @ z).delay(), [2, 0, 1])
@@ -297,6 +230,7 @@ def test_Permutation_delay():
 
 
 def test_Discard_delay():
+    from discopy.feedback.markov import Diagram, Discard, Ty
     x = Ty('x')
     discard = Diagram.copy(x, n=0)
     assert isinstance(discard, Diagram) and isinstance(discard, Discard)
@@ -305,62 +239,64 @@ def test_Discard_delay():
 
 
 def test_delayed_Copy_pickle():
+    from discopy.feedback.markov import Copy, Discard, Ty
     from pickle import dumps, loads
     x = Ty('x')
     for box in (Copy(x), Discard(x), Copy(x).delay(), Discard(x).delay()):
         assert loads(dumps(box)) == box
 
 
-def test_Function():
+def test_Cofunction():
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     assert f.cod == y @ x @ x and f.size == 1 and isinstance(f, Box)
-    assert Function(x, [0, 0, 0]) == Copy(x, 3)
-    assert isinstance(Swap(x, y), Function) and isinstance(Copy(x), Function)
+    assert Cofunction(x, [0, 0, 0]) == Copy(x, 3)
+    assert isinstance(Swap(x, y), Cofunction)
+    assert isinstance(Copy(x), Cofunction)
     assert Diagram.copy(x @ y, 0) == Discard(x) @ Discard(y)
     assert Equation(f, Swap(x, y) >> y @ Copy(x))
     with raises(ValueError):
-        Function(x @ y, [2])
+        Cofunction(x @ y, [2])
     with raises(ValueError):
-        Function(x, [1])
+        Cofunction(x, [1])
     for box in (f, Copy(x), Swap(x, y)):
         assert eval(repr(box)) == box
 
 
-def test_Function_serialisation():
+def test_Cofunction_serialisation():
     from pickle import dumps as pickle_dumps, loads as pickle_loads
     from discopy.utils import dumps, loads
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     assert loads(dumps(f)) == f == pickle_loads(pickle_dumps(f))
     assert loads(dumps(f >> y @ Discard(x) @ x)) == f >> y @ Discard(x) @ x
 
 
-def test_Function_Functor():
+def test_Cofunction_Functor():
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     F = Functor({x: int, y: str}, {}, cod=python.Function)
     assert F(f)(1, "a") == ("a", 1, 1)
     assert (f >> Box('g', y @ x @ x, x)).to_hypergraph().to_diagram()\
         == f >> Box('g', y @ x @ x, x)
 
 
-def test_Functor_sends_a_Function_to_one_Function():
+def test_Functor_sends_a_Cofunction_to_one_Cofunction():
     x, y = Ty('x'), Ty('y')
-    f = Function(x @ y, [1, 0, 0])
+    f = Cofunction(x @ y, [1, 0, 0])
     assert Functor.id(Diagram)(f) == f
     G = Functor({x: x @ y, y: x}, {})
-    assert G(f) == Function(x @ y @ x, [2, 0, 1, 0, 1])
+    assert G(f) == Cofunction(x @ y @ x, [2, 0, 1, 0, 1])
 
 
 def test_Layer():
     x, y = Ty('x'), Ty('y')
     g = Box('g', x, y)
     assert Layer(Copy(x), Copy(y)).boxes_or_types == (
-        Function(x @ y, [0, 0, 1, 1]), )
+        Cofunction(x @ y, [0, 0, 1, 1]), )
     assert Layer(x, g, Copy(x)).is_plumbing
     diagram = Copy(x) @ y >> x @ Swap(x, y) >> Discard(x) @ y @ x
-    assert diagram.foliation() == Function(x @ y, [1, 0])\
+    assert diagram.foliation() == Cofunction(x @ y, [1, 0])\
         == Swap(x, y) == diagram.foliation().inside[0].boxes_or_types[0]
     assert (Copy(x) >> Discard(x) @ x).foliation() == Id(x)
 
@@ -374,7 +310,7 @@ def test_Box_flags():
     assert Box('sample', p, x) != sample
     assert hash(sample) == hash(Box('sample', p, x, is_deterministic=False))
     assert repr(Box('f', p, x)) == "markov.Box('f', "\
-        "feedback.Ty(feedback.Wire('p')), feedback.Ty(feedback.Wire('x')))"
+        "markov.Ty(monoidal.Wire('p')), markov.Ty(monoidal.Wire('x')))"
     for box in (sample, condition, sample.dagger(), sample @ condition):
         assert eval(repr(box)) == box
         assert loads(dumps(box)) == box == pickle.loads(pickle.dumps(box))
@@ -417,7 +353,7 @@ def test_Box_flags_cooperate():
     assert sample.r.l == sample and sample.r.flags() == sample.flags()
     assert eval(repr(sample), {
         'Word': Word, 'lambek': lambek, 'rigid': rigid}) == sample
-    constant = closed.Constant('c', closed.Ty('x'))
+    constant = closed.markov.Constant('c', closed.markov.Ty('x'))
     assert loads(dumps(constant)) == constant
     t = tensor.Box('t', d, d, data=[[1, 2j], [3, 4]])
     assert np.allclose(t.r.dagger().eval().array, t.r.eval().dagger().array)
@@ -473,7 +409,7 @@ def test_Bubble_flags_subs():
 def test_Box_signature():
     sig = signature(Box)
     assert list(sig.parameters) == [
-        "name", "dom", "cod", "data", "is_dagger", "time_step",
+        "name", "dom", "cod", "data", "is_dagger", "args", "method",
         "is_deterministic", "is_affine"]
     x = Ty('x')
     box = Box('f', x, x, **{
@@ -485,3 +421,130 @@ def test_Box_signature():
 def test_structural_boxes():
     from discopy.testable import assert_structural_boxes
     assert_structural_boxes(Diagram)
+
+
+def test_term_copies_a_variable_used_twice():
+    x, y = Ty('x'), Ty('y')
+    f, g = Box('f', x, y), Box('g', y @ y, x)
+    diagram = Diagram.copy(x) >> f @ f >> g
+    term = diagram.to_term()
+    assert str(term) == (
+        "x(lambda x0: let(f(x0), lambda x1: "
+        "let(f(x0), lambda x2: g(x1, x2))))")
+    assert Equation(term.eval(), diagram)
+    assert str(term.normal_form()) == "x(lambda x0: g(f(x0), f(x0)))"
+    assert Equation(term.normal_form().eval(), diagram)
+    a = Variable('a', x)
+    twice = Constant(Box('m', x @ x, y))(a, a)
+    assert twice.freevars == [a] and twice.count(a) == 2
+    assert twice.eval() == Copy(x) >> Box('m', x @ x, y)
+    with raises(ValueError, match="disjoint free variables"):
+        symmetric.Constant(symmetric.Box('m', x @ x, y))(
+            symmetric.Variable('a', x), symmetric.Variable('a', x))
+
+
+def test_term_keeps_a_statement_copied_or_discarded():
+    x, y = Ty('x'), Ty('y')
+    f, g = Box('f', x, y), Box('g', y @ y, x)
+    shared = f >> Diagram.copy(y) >> g
+    term = shared.to_term().normal_form()
+    assert str(term) == "x(lambda x0: let(f(x0), lambda x1: g(x1, x1)))"
+    assert Equation(term.eval(), shared)
+    assert not Equation(shared, Diagram.copy(x) >> f @ f >> g)
+    unused = f @ x >> Diagram.discard(y) @ x
+    term = unused.to_term().normal_form()
+    assert str(term) == (
+        "(x @ x)(lambda x0, x1: let(f(x0), lambda x2: x1, offset=0))")
+    assert Equation(term.eval(), unused)
+    assert not Equation(unused, Diagram.discard(x) @ x)
+    assert eval(str(term), TermBase.str_environment(term)) == term
+    a, b = Variable('a', x), Variable('b', x)
+    redex = let(Constant(f)(a), lambda v: b, offset=1)
+    assert redex.normal_form() == redex and redex.freevars == [b, a]
+    assert redex.eval() == x @ f >> x @ Discard(y)
+
+
+def test_term_kappa_discards_what_its_body_does_not_use():
+    x, y = Ty('x'), Ty('y')
+    f, a, b = Constant(Box('f', x, y)), Variable('a', x), Variable('b', y)
+    term = Kappa((b, a), f(a))
+    assert term == (y @ x)(lambda b, a: f(a)) and type(term) is Kappa
+    assert term.stack == y @ x and term.eval() == Discard(y) @ f.box
+    assert Kappa((b, ), f(a), 1).eval() == x @ Discard(y) >> f.box
+    assert Kappa((b, ), f(a), 0).eval() == Discard(y) @ x >> f.box
+    assert str(Kappa((b, ), f(a), 1)) == "y(lambda b: f(a), offset=1)"
+    with raises(ValueError, match="Expected an offset"):
+        Kappa((b, ), f(a))
+    with raises(ValueError, match="offset from 0 to 1"):
+        Kappa((b, ), f(a), 2)
+    with raises(ValueError, match="distinct variables to bind in f.a."):
+        Kappa((a, a), f(a))
+    low = symmetric.Constant(symmetric.Box('f', x, y))
+    with raises(TypeError, match="Expected markov.Diagram"):
+        (y @ x)(lambda b, a: low(a))
+    assert type((y @ x)(lambda b, a: a)) is Kappa
+    assert type(x(lambda a: a)) is Kappa
+    x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    low = symmetric.Constant(symmetric.Box('f', x, y))
+    with raises(ValueError, match="distinct free variables"):
+        (y @ x)(lambda b, a: low(a))
+
+
+def test_term_substitute_under_a_kappa_of_no_variable():
+    x, y = Ty('x'), Ty('y')
+    e, k = Constant(Box('e', x, Ty())), Constant(Box('k', x @ x, y))
+    a, b = Variable('a', x), Variable('b', x)
+    term = (x @ x)(lambda a, b: let(e(a), lambda: k(b, a), offset=0))
+    assert term.freevars == [] and term.eval() == Cofunction(
+        x @ x, [0, 1, 0]) >> e.box @ x @ x >> k.box
+    assert TermBase.reading(term) and TermBase.normal_form_soundness(term)
+    assert term.eval().to_term().alpha_eq(term)
+    body = let(e(a), lambda: k(b, a), offset=0)
+    assert body.context == ([a, b], Ty(), [])
+    assert body.func.context == ([], Ty(), [b, a])
+
+
+def test_term_functor_into_tensors():
+    import numpy as np
+    from discopy.tensor import Dim, Tensor
+    x, y = Ty('x'), Ty('y')
+    f, g = Box('f', x, y), Box('g', y @ y, x)
+    arrays = {f: np.array([[1, 2], [3, 4]]), g: np.arange(8).reshape(2, 2, 2)}
+    F = Functor({x: Dim(2), y: Dim(2)}, arrays, cod=Tensor[int])
+    shared = (f >> Diagram.copy(y) >> g).to_term()
+    copied = (Diagram.copy(x) >> f @ f >> g).to_term()
+    assert (shared.eval(F).array == np.einsum(
+        "ab,bbc->ac", arrays[f], arrays[g])).all()
+    assert (copied.eval(F).array == np.einsum(
+        "ab,ac,bcd->ad", arrays[f], arrays[f], arrays[g])).all()
+    assert (shared.eval(F).array != copied.eval(F).array).any()
+    unused = (f @ x >> Diagram.discard(y) @ x).to_term().normal_form()
+    assert (unused.eval(F).array == np.einsum(
+        "a,cd->acd", arrays[f].sum(axis=1), np.eye(2, dtype=int))).all()
+    dropped = (Diagram.discard(x) @ x).to_term()
+    assert (unused.eval(F).array != dropped.eval(F).array).any()
+
+
+def test_term_laws():
+    x, y = Ty('x'), Ty('y')
+    laws = (
+        TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
+        TermBase.normal_form_idempotence, TermBase.repr_transparency,
+        TermBase.str_transparency, TermBase.serialisation)
+    shapes = [
+        [1, 2, 1, 1, 0], [2, 1, 1, 2, 0, 1, 1, 0, 1], [0, 1, 2, 2, 1, 2, 1],
+        [1, 0, 1, 1, 2, 2, 0, 1, 2], [2, 0, 2, 1, 1, 3, 1, 2, 0, 1, 0, 1]]
+    wired = 0
+    for shape in shapes:
+        term = TermBase.generate(y, shape, [x, y], "ab")
+        assert all(law(term) for law in laws)
+        wired += any(isinstance(box, Cofunction) for box in term.eval().boxes)
+        renamed = TermBase.generate(y, shape, [x, y], "c")
+        assert term.alpha_eq(renamed)
+        assert Equation(term.eval(), renamed.eval())
+    assert wired
+    v, w = Variable('v', x), Variable('w', x)
+    assert str(Sampler(TermBase, iter([0, 0, 1]), [x], "a").state(
+        y, (v, w))) == "c0(v, w, v)"
+    assert str(Sampler(TermBase, iter([0, 1, 2]), [x], "a").state(
+        y, (v, w))) == "c0(v)"

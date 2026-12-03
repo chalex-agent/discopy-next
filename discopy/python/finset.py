@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 
 """
-Functions between finite sets as Python lists, read backwards: the free
-Markov category on one object, i.e. the opposite of the category of finite
-sets (see :mod:`discopy.op`), with cycles, permutations and cospans.
+Functions between finite sets as Python lists, with permutations and cospans.
+
+A :class:`Function` sends input ``i`` to output ``inside[i]``: it is an arrow
+of the category of finite sets and functions, the free comarkov category on
+one object, where the merges and the noise are the functions onto one
+element. Its opposite :class:`Cofunction`, i.e. :class:`op.Markov[Function]
+<discopy.op.Markov>`, is the free Markov category on one object, whose
+copies and discards are the merges and the noise read backwards.
 
 Summary
 -------
@@ -14,6 +19,7 @@ Summary
     :toctree:
 
     Function
+    Cofunction
     Permutation
     Cospan
 """
@@ -29,25 +35,35 @@ from dataclasses import dataclass
 
 from discopy import messages
 from discopy.abc import (
-    DaggerMonoidalCategory, Groupoid, HypergraphCategory, MarkovCategory,
+    ComarkovCategory, DaggerMonoidalCategory, Groupoid, HypergraphCategory,
     PROP, Nat)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
+__all__ = [  # noqa: F822, Cofunction is built by __getattr__
+    "Cofunction", "Cospan", "Function", "Permutation"]
+
 
 @dataclass
-class Function(MarkovCategory[Nat, "Function"], Sequence):
+class Function(ComarkovCategory[Nat, "Function"], Sequence):
     """
-    A function between finite sets encoded as a Python list, read backwards
-    as an arrow from ``dom`` to ``cod``, i.e. an arrow of the free Markov
-    category on one object: output ``i`` is a copy of input ``inside[i]``.
+    A function between finite sets encoded as a Python list: input ``i``
+    goes to output ``inside[i]``, i.e. an arrow of the free comarkov category
+    on one object, where an output that no input goes to is noise and one
+    that several inputs go to is their merge.
 
     Functions implement the standard Python sequence protocol.
 
     Parameters:
-        inside : The list from ``range(cod)`` to ``range(dom)``.
-        dom : The size of domain of the function.
-        cod : The size of codomain of the function.
+        inside : The list from ``range(dom)`` to ``range(cod)``.
+        dom : The size of the domain of the function.
+        cod : The size of the codomain of the function.
+
+    Example
+    -------
+    >>> f = Function([1, 0, 0], 3, 2)
+    >>> assert f >> Function([0, 0], 2, 1) == Function.merge(1, 3)
+    >>> assert Function.merge(1) @ Function.noise(1) == Function([0, 0], 2, 2)
 
     .. admonition:: Summary
 
@@ -58,7 +74,7 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
             tensor
             swap
             is_swap
-            copy
+            merge
             factorise
     """
     inside: list[int]
@@ -71,20 +87,20 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         self.dom = self.dom if isinstance(self.dom, Nat) else Nat(self.dom)
         self.cod = self.cod if isinstance(self.cod, Nat) else Nat(self.cod)
         if isinstance(self.inside, dict):
-            self.inside = [self.inside[i] for i in range(len(self.cod))]
+            self.inside = [self.inside[i] for i in range(len(self.dom))]
         self.inside = [index(i) for i in self.inside]
-        if len(self.inside) != len(self.cod):
+        if len(self.inside) != len(self.dom):
             raise ValueError(messages.WRONG_FUNCTION.format(
-                len(self.cod), len(self.inside)))
-        if any(not 0 <= i < len(self.dom) for i in self.inside):
+                len(self.dom), len(self.inside)))
+        if any(not 0 <= i < len(self.cod) for i in self.inside):
             raise ValueError(messages.NOT_A_FUNCTION.format(
-                len(self.dom), self.inside))
+                len(self.cod), self.inside))
 
     def __getitem__(self, key):
         return self.inside[key]
 
     def __len__(self) -> int:
-        return len(self.cod)
+        return len(self.dom)
 
     @staticmethod
     def id(x: int | Nat = 0):
@@ -92,11 +108,14 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
 
     def then(self, *others: Function) -> Function:
         """
-        The composite ``self ; others``, read off backwards, i.e. each
-        index of the last codomain walked back through every function.
+        The composite ``self ; others``, i.e. each input pushed through
+        every function in turn.
 
         Raises:
             AxiomError : When two adjacent functions do not compose.
+
+        >>> assert Function([1, 0], 2, 2) >> Function([0, 0], 2, 1)\\
+        ...     == Function([0, 0], 2, 1)
         """
         if not others:
             return self
@@ -105,8 +124,8 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
             if left.cod.n != right.dom.n:
                 raise AxiomError(messages.NOT_COMPOSABLE.format(
                     left, right, left.cod, right.dom))
-        inside = factors[-1].inside
-        for factor in reversed(factors[:-1]):
+        inside = self.inside
+        for factor in others:
             image = factor.inside
             inside = [image[i] for i in inside]
         return Function(inside, self.dom, factors[-1].cod)
@@ -114,7 +133,7 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
     def tensor(self, *others: Function) -> Function:
         """
         The disjoint union of ``n`` functions, i.e. their lists concatenated
-        with each shifted by the domains before it.
+        with each shifted by the codomains before it.
 
         >>> unit = Function([0], 1, 1)
         >>> assert unit.tensor(unit) == Function([0, 1], 2, 2)
@@ -124,7 +143,7 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         inside, shift = [], 0
         for factor in (self, ) + others:
             inside += [shift + i for i in factor.inside]
-            shift += int(factor.dom)
+            shift += int(factor.cod)
         return Function(
             inside,
             self.dom.tensor(*(other.dom for other in others)),
@@ -133,33 +152,34 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
     @staticmethod
     def swap(x: int | Nat, y: int | Nat) -> Function:
         """
-        The symmetry of ``x @ y``, which sends each output of ``y @ x`` to
-        the input it reads: the ``y`` that come after the ``m = x`` inputs,
-        then the ``x``.
+        The symmetry of ``x @ y``, which sends each input of ``x`` after the
+        ``n = y`` outputs and each input of ``y`` before them.
 
-        >>> assert Function.swap(2, 1) == Function([2, 0, 1], 3, 3)
-        >>> assert Function.swap(2, 1) >> Function.swap(1, 2) == Function.id(3)
+        >>> assert Function.swap(2, 1) == Function([1, 2, 0], 3, 3)
+        >>> assert Function.swap(2, 1) >> Function.swap(1, 2)\\
+        ...     == Function.id(3)
         """
         m, n = int(x), int(y)
         return Function(
-            list(range(m, m + n)) + list(range(m)), Nat(m + n), Nat(m + n))
+            list(range(n, n + m)) + list(range(n)), Nat(m + n), Nat(m + n))
 
     def is_swap(self: Function | Sequence[int]) -> bool:
         """
         Whether this is the permutation ``(1, 0)``, callable on a raw
-        sequence as well as on a :class:`Function` with a two-wire domain.
+        sequence as well as on a :class:`Function` with a two-wire codomain.
         """
-        dom = getattr(self, "dom", None)
-        return (dom is None or len(dom) == 2)\
+        cod = getattr(self, "cod", None)
+        return (cod is None or len(cod) == 2)\
             and len(self) == 2 and self[0] == 1 and self[1] == 0
 
     @classmethod
     def permutation(
             cls, xs: Sequence[int], doms: Sequence[int | Nat]) -> Function:
         """
-        The function that permutes blocks of elements, the ``i``-th block of
-        its codomain being the ``xs[i]``-th block of its domain, of size
-        ``doms[xs[i]]``.
+        The function that permutes blocks of elements, the ``xs[i]``-th
+        block of its domain, of size ``doms[xs[i]]``, going to the ``i``-th
+        block of its codomain, as in
+        :meth:`~discopy.abc.SymmetricCategory.permutation`.
 
         Parameters:
             xs : The permutation of the blocks.
@@ -170,34 +190,64 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         sizes = [int(d) for d in doms]
         xs = Permutation(xs, len(sizes))
         offsets = [0, *accumulate(sizes)]
-        inside = [offsets[i] + j for i in xs for j in range(sizes[i])]
-        return Function(inside, Nat(offsets[-1]), Nat(offsets[-1]))
+        backwards = Permutation(
+            [offsets[i] + j for i in xs for j in range(sizes[i])])
+        return Function(
+            list(backwards.dagger()), Nat(offsets[-1]), Nat(offsets[-1]))
 
     @staticmethod
-    def copy(x: int | Nat, n=2) -> Function:
+    def merge(x: int | Nat, n=2) -> Function:
+        """
+        The merge of ``n`` copies of ``x``, i.e. the function that sends
+        each of them onto ``x``.
+
+        >>> assert Function.merge(2) == Function([0, 1, 0, 1], 4, 2)
+        >>> assert Function.merge(1, 0) == Function([], 0, 1)
+        """
         k, n = int(x), index(n)
-        return Function([i % k for i in range(n * k)], Nat(k), Nat(n * k))
+        return Function([i % k for i in range(n * k)], Nat(n * k), Nat(k))
 
     def factorise(self) -> tuple[list[int], Permutation]:
         """
-        The copies then the permutation that the function factors as, i.e.
-        how many outputs read each input and the permutation that puts each
-        of its copies in their place, the inputs copied in order.
+        The permutation then the merges that the function factors as, i.e.
+        how many inputs go to each output and the permutation that puts
+        each input next to the others that go to the same output, the
+        outputs in order.
 
-        >>> f = Function([1, 0, 1], 2, 3)
+        >>> f = Function([1, 0, 1], 3, 2)
         >>> counts, perm = f.factorise()
         >>> counts, perm
         ([1, 2], python.finset.Permutation((1, 0, 2)))
-        >>> copies = [Function.copy(1, n) for n in counts]
-        >>> assert copies[0].tensor(*copies[1:]) >> perm == f
+        >>> merges = [Function.merge(1, n) for n in counts]
+        >>> merge = merges[0].tensor(*merges[1:])
+        >>> assert Function(list(perm), 3, 3) >> merge == f
         """
-        counts = [self.inside.count(j) for j in range(len(self.dom))]
-        offsets = [sum(counts[:j]) for j in range(len(self.dom))]
+        counts = [self.inside.count(j) for j in range(len(self.cod))]
+        offsets = [sum(counts[:j]) for j in range(len(self.cod))]
         perm = []
         for i in self.inside:
             perm.append(offsets[i])
             offsets[i] += 1
         return counts, Permutation(perm, len(self))
+
+
+def __getattr__(name: str):
+    """
+    The class :class:`Cofunction`, i.e. :class:`op.Markov[Function]
+    <discopy.op.Markov>`, built on first use since :mod:`~discopy.op`
+    imports this module.
+
+    >>> from discopy.python.finset import Cofunction
+    >>> copy = Cofunction.copy(1)
+    >>> assert copy == Cofunction(Function.merge(1))
+    >>> assert (copy.dom, copy.cod) == (Nat(1), Nat(2))
+    """
+    if name != "Cofunction":
+        raise AttributeError(
+            f"module {__name__!r} has no attribute {name!r}")
+    # pylint: disable-next=import-outside-toplevel  # it imports this
+    from discopy import op
+    return op.Markov[Function]
 
 
 type Cycle = Iterable[int]
@@ -206,7 +256,7 @@ type Cycles = Iterable[Cycle]
 
 class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     """
-    A permutation of a finite set, seen as a bijective finite-set function,
+    A permutation of a finite set, seen as a bijective function,
     i.e. an arrow of the groupoid of finite sets and bijections.
 
     A permutation is represented by its action on ``range(n)``.
@@ -324,9 +374,10 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         ``result[offset + i] == xs[i]``.
 
         This is the wire routing of
-        :meth:`discopy.hypergraph.Hypergraph.to_diagram` and
-        :meth:`discopy.cmap.CMap.to_diagram`, which gather the domain wires
-        of each box at its offset.
+        :meth:`Hypergraph.to_diagram
+        <discopy.hypergraph.Hypergraph.to_diagram>` and
+        :meth:`CMap.to_diagram <discopy.cmap.CMap.to_diagram>`, which gather
+        the domain wires of each box at its offset.
 
         >>> Permutation.gather([3, 1], 5, offset=1)
         python.finset.Permutation((0, 3, 1, 2, 4))
@@ -701,6 +752,6 @@ for name in (
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "counit", "unit", "curry_left",
-        "curry_right", "ev_left", "ev_right"):
+        "curry_right", "ev_left", "ev_right", "trace_duals"):
     setattr(Cospan, name, getattr(Cospan, name).inapplicable(
         messages.NAT_HAS_NO_ADJOINTS))

@@ -61,6 +61,32 @@ def test_shift_past_the_grid_reads_zero():
                            torch.zeros_like(x))
 
 
+def test_stencil_reads_every_neighbour():
+    torch = importorskip("torch")
+    from itertools import product
+    from discopy.neural.geometric import stencil
+    shape, x = (3, 4), torch.rand(2, 12, 5, dtype=torch.float64)
+    grid = x.view(2, 3, 4, 5)
+    for wrap, radius in product((False, True), (1, 2)):
+        out = stencil(shape, x, radius, wrap).view(2, 3, 4, -1, 5)
+        offsets = list(product(range(-radius, radius + 1), repeat=2))
+        for (i, j), (k, (di, dj)) in product(
+                product(range(3), range(4)), enumerate(offsets)):
+            a, b = i + di, j + dj
+            if wrap:
+                expected = grid[:, a % 3, b % 4]
+            elif 0 <= a < 3 and 0 <= b < 4:
+                expected = grid[:, a, b]
+            else:
+                expected = torch.zeros(2, 5, dtype=x.dtype)
+            assert torch.equal(out[:, i, j, k], expected)
+    rolled = torch.roll(grid, (1, -2), (1, 2)).reshape(2, 12, 5)
+    assert torch.equal(
+        stencil(shape, rolled, wrap=True).view(2, 3, 4, 9, 5),
+        torch.roll(stencil(shape, x, wrap=True).view(2, 3, 4, 9, 5),
+                   (1, -2), (1, 2)))
+
+
 def test_peer_and_factor():
     torch = importorskip("torch")
     from discopy.neural.geometric import Factors, Geometric, Peers
@@ -209,3 +235,69 @@ def test_grid():
     for _ in range(3):
         s, t = ref.cycle(s), geo.cycle(t)
     same(torch, s, t)
+
+
+def test_equivariant_layers_span_the_orbits():
+    torch = importorskip("torch")
+    from discopy.neural.geometric import Equivariant, partitions
+    bell = {1: 1, 2: 2, 3: 5, 4: 15}
+    for k, l in ((1, 0), (2, 0), (1, 1), (2, 1), (1, 2), (2, 2), (3, 1)):
+        assert len(partitions(k + l)) == bell[k + l]
+        for n in range(1, k + l + 1):
+            action = Symmetric[n].action()
+            orbits = action.tensor(*[action] * (k + l - 1)).orbits() \
+                if k + l > 1 else action.orbits()
+            indicators = torch.zeros(len(orbits), n ** (k + l))
+            for i, orbit in enumerate(orbits):
+                indicators[i, list(orbit)] = 1
+            layer = Equivariant(k, l, 1, 1, bias=False).double()
+            operators = []
+            for p in range(len(layer.weight)):
+                with torch.no_grad():
+                    layer.weight.zero_()
+                    layer.weight[p] = 1
+                    basis = torch.eye(n ** k, dtype=torch.float64)
+                    images = layer(basis.view(-1, *(n, ) * k, 1))
+                operators.append(images.reshape(n ** k, -1).T.flatten())
+            operators = torch.stack(operators).float()
+            rank = torch.linalg.matrix_rank
+            assert rank(operators) == rank(indicators) == len(orbits)
+            assert rank(torch.cat([operators, indicators])) == len(orbits)
+            if n == k + l:
+                assert len(orbits) == bell[k + l]
+
+
+def test_equivariant_layers_commute_with_permutations():
+    torch = importorskip("torch")
+    from discopy.neural.geometric import Equivariant
+    for k, l in ((-1, 0), (0, -1), (0, 1)):
+        with raises(ValueError):
+            Equivariant(k, l, 1, 1)
+    torch.manual_seed(0)
+    for k, l in ((2, 2), (2, 0), (1, 2), (3, 1), (2, 3)):
+        for mean in (False, True):
+            layer = Equivariant(k, l, 3, 2, mean=mean).double()
+            torch.nn.init.normal_(layer.bias)
+            x = torch.randn(4, *(5, ) * k, 3, dtype=torch.float64)
+            g = torch.randperm(5)
+
+            def act(t, order):
+                for axis in range(1, order + 1):
+                    t = t.index_select(axis, g)
+                return t
+            assert torch.allclose(layer(act(x, k)), act(layer(x), l))
+            assert torch.autograd.gradcheck(
+                layer, (x[:1, ..., :1].expand(1, *x.shape[1:-1], 3)
+                        .clone().requires_grad_(), ))
+
+
+def test_equivariant_boxes_compose_to_an_invariant_network():
+    torch = importorskip("torch")
+    from discopy.neural.geometric import equivariant
+    from discopy.neural.torch import Module
+    torch.manual_seed(0)
+    net = Module(equivariant("edges", 2, 2, 2, 4)
+                 >> equivariant("readout", 2, 0, 4, 3, mean=True)).double()
+    x, g = torch.randn(3, 6, 6, 2, dtype=torch.float64), torch.randperm(6)
+    assert net(x).shape == (3, 3)
+    assert torch.allclose(net(x[:, g][:, :, g]), net(x))

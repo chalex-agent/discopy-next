@@ -1,6 +1,6 @@
 from pytest import raises
 
-from discopy import cat, lambek, biclosed, monoidal
+from discopy import cat, lambek, closed, monoidal
 from discopy.utils import dumps, from_tree, loads
 from discopy.lambek.categorial import *
 
@@ -365,13 +365,6 @@ def test_eval_passes_the_functor_positionally():
         >> Eval(Y << (X >> Y))
 
 
-def test_Coeval():
-    x, y = Ty('x'), Ty('y')
-    coeval = Eval(x << y).dagger()
-    assert isinstance(coeval, Coeval) and coeval.dagger() == Eval(x << y)
-    assert Diagram.box_factory is Box and Diagram.coeval_factory is Coeval
-
-
 def tokens(string):
     "The words of a string term, read by interpreting positions as lists."
     from discopy.lambek import abstract
@@ -448,3 +441,12 @@ def test_Word_dagger():
     Bob = Word('Bob', n)
     assert (Bob[::-1].dom, Bob[::-1].cod) == (n, Ty())
     assert (Bob >> Bob[::-1]).cod == Ty() and Bob[::-1][::-1] == Bob
+
+
+def test_a_crossed_composition_has_no_dagger():
+    from discopy.utils import AxiomError
+    x, y, z = map(Ty, "xyz")
+    for box in (ForwardCrossedComposition(x << y, z >> y),
+                BackwardCrossedComposition(y << z, y >> x)):
+        with raises(AxiomError, match="crossed composition"):
+            box.dagger()

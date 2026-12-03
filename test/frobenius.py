@@ -180,6 +180,21 @@ def test_Wire_adjoints():
     assert Wire('y').l == Wire('y').r == Wire('y')
 
 
+def test_Wire_modulo_windings():
+    from pickle import dumps as pickle_dumps, loads as pickle_loads
+    x = Wire('x')
+    assert Wire('x', 1) == Wire('x', -1) == x and Wire('x', 1).l.l == x
+    assert Functor({Ty('x'): Ty('y')}, {})(Ty(Wire('x', 1))) == Ty('y')
+    wound = Wire('x')
+    wound.z = 1
+    assert pickle_loads(pickle_dumps(wound)) == x
+    old = Wire.__new__(Wire)
+    old.__setstate__({'name': 'x', '_z': 1, 'dom': None, 'cod': None})
+    assert old == x
+    from discopy.utils import dumps, loads
+    assert loads(dumps(Ty(Wire('x', 1)))) == Ty('x')
+
+
 def test_feedback_is_the_trace():
     x = Ty('x')
     f = Box('f', x @ x, x @ x)
@@ -235,7 +250,7 @@ def test_Layer_with_Cospan():
         Cospan(x @ y, [0, 1], [0, 0, 1]), box)
     assert Diagram.spiders(1, 2, x @ y) == Cospan(x @ y, [0, 1], [0, 1, 0, 1])
     assert Diagram.copy(x @ y) == Diagram.spiders(1, 2, x @ y)
-    assert Diagram.from_function([1, 0, 0], x @ y)\
+    assert Diagram.from_cofunction([1, 0, 0], x @ y)\
         == Cospan(x @ y, [0, 1], [1, 0, 0])
     d = tensor.Dim(2)
     assert not tensor.Diagram.layer_factory.is_plumbing_box(
@@ -305,3 +320,20 @@ def test_tensor_drops_a_whiskered_identity_spider():
         assert diagram.foliation().foliation() == diagram.foliation()
         assert diagram.to_drawing().dagger().dagger() == diagram.to_drawing()
     assert spider @ f == x @ f and f @ spider == f @ x
+
+
+def test_Ty_is_a_closed_markov_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.markov.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)
+
+
+def test_loops_of_a_cospan_in_any_order():
+    x, y = Ty('x'), Ty('y')
+    loop = lambda w: Spider(0, 0, w)
+    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
+    assert (x @ loop(y) @ loop(x)).foliation()\
+        == (x @ loop(x) @ loop(y)).foliation()
+    graph = loop(x).to_hypergraph()
+    assert graph.make_left_monogamous() == graph
+    assert graph.make_right_monogamous() == graph

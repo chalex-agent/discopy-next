@@ -16,6 +16,7 @@ return.
 """
 
 import importlib
+import os
 import pathlib
 import subprocess
 import sys
@@ -35,6 +36,7 @@ UNIMPORTABLE = (
     "discopy/neural/kernels.py",
     "discopy/neural/cell.py", "discopy/neural/recursion.py",
     "discopy/neural/lattice.py", "discopy/neural/act.py", "discopy/neural/train.py",
+    "discopy/neural/sheaf.py",
     "discopy/drawing/widget.py",
     "discopy/drawing/vision.py")
 
@@ -100,6 +102,66 @@ def pytest_collection_modifyitems(config, items):
         if isinstance(item, DoctestItem) and item.dtest is not None and any(
                 "+EXTRA" in e.source for e in item.dtest.examples):
             item.add_marker(pytest.mark.skip(reason="needs an extra"))
+
+
+def pytest_sessionfinish(session):
+    """
+    An xdist worker saves its coverage when its session ends rather than
+    when it exits: the controller kills a worker still alive ten seconds
+    after it asked it to exit, and coverage saves at exit after every other
+    exit handler, so a worker slow to shut down lost its data (#655, #799).
+
+    With ``COVERAGE_WORKERS`` naming a file, each worker appends a line to it,
+    its id, the number of workers and whether it measured anything, so that
+    the Coverage step of CI names a worker whose data is empty (#799).
+    """
+    if not hasattr(session.config, "workerinput"):
+        return
+    try:
+        import coverage
+    except ImportError:
+        return
+    if (current := coverage.Coverage.current()) is not None:
+        current.stop()
+        current.save()
+    if log := os.environ.get("COVERAGE_WORKERS"):
+        worker = session.config.workerinput
+        measured = current is not None and bool(
+            current.get_data().measured_files())
+        with open(log, "a", encoding="utf-8") as file:
+            file.write(f"{worker['workerid']} {worker['workercount']} "
+                       f"{'measured' if measured else 'empty'}\n")
+
+
+def test_xdist_worker_saves_coverage_before_it_is_killed(tmp_path):
+    """ A worker whose exit outlasts the controller's timeout keeps its
+    data. The run gets an environment of its own, out of reach of the
+    coverage measuring this test. """
+    pytest.importorskip("xdist")
+    (tmp_path / "measured.py").write_text("def f():\n    return 1\n")
+    (tmp_path / "test_measured.py").write_text(
+        "import measured\n\n\ndef test_f():\n    assert measured.f()\n")
+    (tmp_path / "conftest.py").write_text(
+        "import atexit, os, time\n"
+        "from xdist.workermanage import NodeManager\n\n"
+        "NodeManager.EXIT_TIMEOUT = 1\n"
+        "if os.environ.get('PYTEST_XDIST_WORKER'):\n"
+        "    atexit.register(time.sleep, 3)\n")
+    (tmp_path / ".coveragerc").write_text(
+        "[run]\npatch = subprocess\nsource = measured\n")
+    workers = tmp_path / "coverage-workers"
+    env = {"PYTHONPATH": str(ROOT / "test"), "COVERAGE_WORKERS": str(workers)}
+    subprocess.run([
+        sys.executable, "-m", "coverage", "run", "-m", "pytest", "-n", "1",
+        "-p", "plugin", "-p", "no:cacheprovider", "-q", "test_measured.py"],
+        cwd=tmp_path, env=env, check=True)
+    assert workers.read_text() == "gw0 1 measured\n"
+    subprocess.run([sys.executable, "-m", "coverage", "combine"],
+                   cwd=tmp_path, check=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "coverage", "report", "--fail-under=100"],
+        cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stdout
 
 
 def test_skip_extra_skips_unimportable_arguments():

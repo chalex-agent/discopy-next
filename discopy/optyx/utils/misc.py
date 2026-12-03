@@ -22,7 +22,7 @@ def hashable(value):
     A value as a hashable one, a list or an array as the tuple of its own
     hashable entries, so that a semantic attribute can go in a
     :meth:`setoid` without making the box unhashable, as an
-    unhashable :code:`data` makes a :class:`discopy.cat.Box`.
+    unhashable :code:`data` makes a :class:`~discopy.cat.Box`.
 
     Example
     -------
@@ -420,8 +420,8 @@ def is_previous_box_connected_to_current_box(
     )
     # lengths should match by construction
     assert len(mask) == len(wires_in_light_cone), (
-        (f"Mask/wires length mismatch: {len(mask)}"
-         + f" != {len(wires_in_light_cone)}")
+        f"Mask/wires length mismatch: {len(mask)}"
+        + f" != {len(wires_in_light_cone)}"
     )
 
     return any(w and m for w, m in zip(wires_in_light_cone, mask))
@@ -444,8 +444,8 @@ def get_previous_box_cod_index_in_light_cone(
     )
     # lengths should match by construction
     assert len(mask) == len(wires_in_light_cone), (
-        (f"Mask/wires length mismatch: {len(mask)}"
-         + f" != {len(wires_in_light_cone)}")
+        f"Mask/wires length mismatch: {len(mask)}"
+        + f" != {len(wires_in_light_cone)}"
     )
 
     return [
@@ -464,10 +464,12 @@ def get_max_dim_for_box(
 ):
     from discopy.optyx.core.diagram import Permutation, mode
     from discopy.optyx.core.zw import Create, Endo, Divide, Multiply
+    from discopy.optyx.core.control import ClassicalFunctionBox
 
     if (
         len(box.dom) == 0 or
-        isinstance(box, (Permutation, Endo, Divide, Multiply))
+        isinstance(box, (
+            Permutation, Endo, Divide, Multiply, ClassicalFunctionBox))
     ):
         return 1e20
 
