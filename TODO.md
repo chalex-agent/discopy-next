@@ -8,5 +8,5 @@
 >
 > When done, reply to this Puck thread with: what you fixed (PR links), what you skipped and why in one line each, and the decisions needed.
 
-- [ ] optyx.core.diagram.Box.dagger flips is_dagger on a box with no array, as cat.Box.dagger does, closing #811, with a regression test
+- [WIP] @T-5beb02ee-2026-12-03 10:05 optyx.core.diagram.Box.dagger flips is_dagger on a box with no array, as cat.Box.dagger does, closing #811, with a regression test
 - [ ] Undeclare the dagger laws of optyx.core and optyx.channel that hold once a free box has a dagger, checked on the property matrix
