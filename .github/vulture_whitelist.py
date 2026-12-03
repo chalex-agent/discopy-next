@@ -141,7 +141,7 @@ pytest_addoption  # unused function (proptest/conftest.py:137, test/plugin.py:44
 pytest_terminal_summary  # unused function (proptest/conftest.py:178)
 l0  # unused variable (test/drawing/nicer.py:24)
 n_classes  # unused variable (test/fixtures/egglog_reference.py:267)
-_.pre_tokenizer  # unused attribute (test/lambek/categorial/bobcat.py:108)
+_.pre_tokenizer  # unused attribute (test/lambek/bobcat.py:108)
 lattices  # unused variable (test/neural/lattice.py:128)
 complicated_xor  # unused function (test/optyx/test_feed_forward.py:58)
 double_precision  # unused function (test/optyx/test_sampling.py:22)

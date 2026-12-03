@@ -49,18 +49,6 @@ Summary
         tree2diagram
         combine
         parse
-
-.. admonition:: Submodules
-
-    .. autosummary::
-        :template: module.rst
-        :nosignatures:
-        :toctree:
-
-        bobcat
-
-:mod:`~discopy.lambek.categorial.bobcat` needs PyTorch, which the ``lambek``
-extra installs, so it is not imported here: import it on its own.
 """
 
 from __future__ import annotations

@@ -7,8 +7,8 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from discopy.lambek.abstract import Ty
-from discopy.lambek.abstract.spindle import *
-from discopy.lambek.categorial.bobcat import structure
+from discopy.lambek.spindle import *
+from discopy.lambek.bobcat import structure
 
 SYMBOLS = ["<pad>", "/", "\\", ",", "N", "NP", "PR", "S[dcl]"]
 CONFIG = dict(hidden_size=8, decoder_dim=4, num_levels=3, self_heads=2,

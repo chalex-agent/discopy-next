@@ -7,7 +7,7 @@ lambda terms with graph attention (2023)
 grammar of CCGrebank: Tommaso Salvatori's reproduction, whose weights are
 `rel-int/spindle-ccg-deberta-v3-large
 <https://huggingface.co/rel-int/spindle-ccg-deberta-v3-large>`_, parses a
-sentence into a :class:`discopy.lambek.abstract.proofnet.ProofNet`.
+sentence into a :class:`~discopy.lambek.abstract.proofnet.ProofNet`.
 
 It needs PyTorch, and :meth:`Parser.from_pretrained` needs ``transformers``,
 both of which the ``lambek`` extra installs.
@@ -50,8 +50,9 @@ probability ``threshold`` or more, then drops the fewest ghosts that leave
 every atom given as often as it is wanted, the first such choice in the
 order of :func:`itertools.product`. Every atom occurring in a type is a port
 with a state, the node of the heap that wrote it, a bilinear form scores
-each pair of ports and :meth:`discopy.lambek.abstract.proofnet.Sequent.decode`
-takes the best linking. The Sinkhorn normalisation SPINDLE trains with only
+each pair of ports and
+:meth:`~discopy.lambek.abstract.proofnet.Sequent.decode` takes the best
+linking. The Sinkhorn normalisation SPINDLE trains with only
 shifts the rows and the columns of each block, so that it is not needed to
 decode.
 
@@ -68,7 +69,7 @@ Example
 .. code-block:: python
 
     from huggingface_hub import snapshot_download
-    from discopy.lambek.abstract.spindle import Parser
+    from discopy.lambek.spindle import Parser
 
     parser = Parser.from_pretrained(
         snapshot_download("rel-int/spindle-ccg-deberta-v3-large"))
@@ -92,7 +93,7 @@ from torch.nn.utils.parametrizations import (  # pylint: disable=import-error
 
 from discopy.lambek.abstract import Ty
 from discopy.lambek.abstract.proofnet import ProofNet, Sequent, count
-from discopy.lambek.categorial.bobcat import Encoder, structure
+from discopy.lambek.bobcat import Encoder, structure
 
 SLASHES = ("/", "\\")
 UNLINKED = frozenset({
@@ -371,7 +372,7 @@ class Parser:
     def heap(self, category: str | tuple) -> list[int]:
         """
         The heap of a category split by
-        :func:`discopy.lambek.categorial.bobcat.structure`, empty if a symbol
+        :func:`~discopy.lambek.bobcat.structure`, empty if a symbol
         is unknown or it is too deep.
         """
         heap, ids = [0] * 2 ** self.tagger.levels, {
@@ -445,7 +446,7 @@ class Parser:
         string, ``None`` if no choice of ghosts balances it or its goal has
         no linked atom. A sentence longer than the encoder reads is cut to
         the words it reads. The net need not be correct, see
-        :attr:`discopy.lambek.abstract.proofnet.ProofNet.is_correct`.
+        :attr:`~discopy.lambek.abstract.proofnet.ProofNet.is_correct`.
         """
         words = sentence.split() if isinstance(sentence, str) else sentence
         if not words:
