@@ -67,6 +67,7 @@ Example
 """
 
 from __future__ import annotations
+from types import FunctionType
 from typing import Callable, Self, Sequence
 from dataclasses import dataclass
 from functools import wraps
@@ -1302,7 +1303,8 @@ class Interaction[category](rewrite.Step):
 
     def __repr__(self):
         return f"interaction.Interaction({self.alpha!r}, {self.beta!r}, "\
-            f"{getattr(self.system, '__name__', type(self.system).__name__)}"\
+            f"{self.system.__name__ if isinstance(self.system, FunctionType)
+               else repr(self.system)}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
     def dagger(self) -> Interaction:
@@ -1334,6 +1336,8 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
+            ValueError : When ``system`` sends the pair to a net of other
+                boundaries.
             AxiomError : When a layer has more than one box, or the
                 principal port of agent ``i`` meets no
                 principal port through permutations, or ``system`` does not
@@ -1369,10 +1373,13 @@ class Interaction[category](rewrite.Step):
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:
-                try:
-                    step = cls(alpha, below.dagger(), system)
-                except AxiomError:
+                pair, rule = alpha >> below, system(alpha, below.dagger())
+                if rule is None:
                     break
+                if (rule.dom, rule.cod) != (pair.dom, pair.cod):
+                    raise ValueError(messages.NOT_PARALLEL.format(*(
+                        f"{d}: {d.dom} -> {d.cod}" for d in (pair, rule))))
+                step = cls(alpha, below.dagger(), system)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
                     diagram[:i], diagram[i + 2:], wires[:port],
