@@ -637,6 +637,17 @@ def test_feedback_is_the_trace():
     assert CX.feedback(mem=qubit) == CX.trace(mem=qubit)
 
 
+def test_wait_and_feedback_are_circuits():
+    wait = Circuit.wait(qubit)
+    assert isinstance(wait, Circuit) and (wait.dom, wait.cod) == (
+        qubit, qubit.delay())
+    assert wait >> Circuit.id(qubit.delay()) == wait
+    loop = Circuit.swap(qubit, qubit.delay()).feedback(
+        dom=qubit, cod=qubit.delay(), mem=qubit)
+    assert isinstance(loop, Feedback) and isinstance(loop, Circuit)
+    assert H >> loop == (H >> loop) >> Circuit.id(qubit.delay())
+
+
 def test_delayed_bubbles_and_sums():
     bubble = X.bubble()
     delayed = bubble.delay()
