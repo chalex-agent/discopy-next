@@ -2380,7 +2380,13 @@ class Interaction[category](rewrite.Step):
 
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an interaction is one. """
+        """
+        The steps of the category, of which an interaction is one.
+
+        >>> from discopy import rewrite
+        >>> assert Interaction.levels(Net) == (rewrite.Step[Net], )
+        >>> assert issubclass(Interaction[Net], rewrite.Step[Net])
+        """
         return (rewrite.Step[category], )
 
     @staticmethod

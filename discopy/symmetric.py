@@ -917,7 +917,13 @@ class Slide[category](rewrite.Step):
 
     @classmethod
     def levels(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which a slide is one. """
+        """
+        The steps of the category, of which a slide is one.
+
+        >>> from discopy import rewrite
+        >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert issubclass(Slide[Diagram], rewrite.Step[Diagram])
+        """
         return (rewrite.Step[category], )
 
     @staticmethod
