@@ -1128,6 +1128,33 @@ class TermBase(Serialisable, AlphaEquivalence):
             cls.ob.lambda_factory(w, f(term)(w), False)
             for term in terms))
 
+    @axiom
+    def eval_functoriality(cls, term: Self) -> AbstractEquation:
+        """
+        Evaluation is the functor out of the free closed category: a term
+        evaluated by a functor is the image of its diagram, here under the
+        functor that doubles every wire, so that the exponential a lambda
+        curries has more wires than its variable.
+        """
+        functor = type(cls.functor)(
+            ob_map=lambda x: x @ x, ar_map=lambda box: box.factory.box_factory(
+                box.name, functor(box.dom), functor(box.cod)),
+            cod=cls.functor.cod)
+        return Equation(term.eval(functor), functor(term.eval()))
+
+    @axiom
+    def kappa_currying(cls, term: Self) -> AbstractEquation:
+        """
+        The :class:`Lambda` and the :class:`Kappa` of a term are equal up to
+        currying: the kappa keeps its variable as an input, the lambda it is
+        inside another term curries it into an exponential.
+        """
+        x = cls.ob(GENERATORS[0])
+        f, w = ((x << x) << term.cod)("f"), cls.ob.variable_factory("w", x)
+        kappa = cls.ob.kappa_factory(w, f(term)(w), False)
+        return Equation(
+            kappa.nested().eval(), kappa.eval().curry(len(w.cod), True))
+
 
 class Constant(TermBase):
     """
