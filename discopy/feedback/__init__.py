@@ -1294,7 +1294,7 @@ class Constant:
         >>> copy = Constant(Copy(x))
         >>> assert copy.atoms() == [copy]
         """
-        if getattr(self.box, "term_name", None):
+        if getattr(self.box, "term_name", None) and not self.box.is_dagger:
             return []
         if not self.box.time_step:
             return [self]
