@@ -1,0 +1,2 @@
+The strings of the optyx boxes built from their arguments, e.g. `zx.And()`, `zw.W(2)`, `diagram.DualRail()`, `zw.ZBox(1, 2, [1, 1j])` and `qubits.Z(1, 2, .25)`, read back in the namespace of their module, and so does the repr of a `zw.ZBox` with a list of amplitudes; amplitudes given by a function compare by identity, so two lambdas are no longer equal for having the same bytecode, nor a box its conjugate, and `zw.ZBox`'s default amplitudes are the function `zw.occupation`, so that `ZBox(1, 2) == ZBox(1, 2)`
+([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).

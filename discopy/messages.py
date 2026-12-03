@@ -265,9 +265,10 @@ OPTYX_FEEDBACK = (
 OPTYX_DELAY = (
     "The delay of an optyx box with a constructor of its own raises "
     "(next#804).")
-CHANNEL_TREE = (
-    "A channel writes no Kraus map in its tree, and the strings of its gates "
-    "drop their legs (next#809).")
+CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
+CHANNEL_STRING = (
+    "No namespace binds the gates of every module of channels, and some "
+    "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
 CHANNEL_DAGGER = (
     "The dagger of a channel names a new box, so taking it twice is not the "
     "channel (next#810).")
@@ -275,8 +276,11 @@ OPTYX_ROTATE = (
     "Rotating an optyx box rebuilds it with an is_dagger argument its "
     "constructor does not take (next#410).")
 OPTYX_STRING = (
-    "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
-    "read back (next#812).")
+    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
+    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+OPTYX_HYPERGRAPH_STRING = (
+    "The string of an optyx hypergraph is that of its diagram, which reads "
+    "back as a diagram, not as the hypergraph (next#812).")
 OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
