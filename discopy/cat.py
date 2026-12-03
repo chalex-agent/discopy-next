@@ -1084,8 +1084,10 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         """
         Boxes are ordered by factory, then by their :code:`serialised_attrs`
         lexicographically, in the order they list them, then by ``repr``: of
-        two unequal boxes, exactly one is less than the other. An attribute
-        that is not an object, e.g. ``data``, is compared by its ``repr``.
+        two unequal boxes with distinct ``repr``, as transparency asks, exactly
+        one is less than the other. The name and the attributes that are
+        objects are compared as they are, the others, e.g. ``data``, by their
+        ``repr``.
 
         >>> x, y, z = map(Ob, "xyz")
         >>> f, g = Box('f', x, y), Box('f', x, z)
@@ -1108,18 +1110,18 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def order_key(self) -> tuple:
         """
         The factory of a box then its :code:`serialised_attrs`, which
-        :meth:`__lt__` compares lexicographically: an object or a string as it
-        is, any other attribute by its ``repr``.
+        :meth:`__lt__` compares lexicographically: the name and an object as
+        they are, any other attribute by its ``repr``.
 
-        >>> print(*Box('f', Ob('x'), Ob('y'), data=1).order_key())
-        cat.Box f x y False 1 () bubble
+        >>> print(*Box('f', Ob('x'), Ob('y'), data='1').order_key())
+        cat.Box f x y False '1' () 'bubble'
         """
-        values = (
-            getattr(self, attr.lstrip("*"))
-            for attr in self.serialised_attrs if attr != "*")
+        attrs = (
+            attr.lstrip("*") for attr in self.serialised_attrs if attr != "*")
+        values = ((attr, getattr(self, attr)) for attr in attrs)
         return (factory_name(type(self)), *(
-            value if isinstance(value, (str, Ob)) else repr(value)
-            for value in values))
+            value if attr == "name" or isinstance(value, Ob) else repr(value)
+            for attr, value in values))
 
     def to_tree(self) -> dict:
         tree = {
