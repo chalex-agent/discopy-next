@@ -327,6 +327,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         """Sequential composition, given by the monoid product."""
         return self.tensor(*others)
 
+    @axiom
+    def then_is_tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[Hom[C1, A, C]]:
+        """ Sequential composition is the monoid product. """
+        return cls.equation_factory(f.then(g), f.tensor(g))
+
     @classmethod
     def cast(cls: type[C1], atoms) -> C1:
         """

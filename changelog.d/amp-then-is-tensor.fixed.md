@@ -1,0 +1,1 @@
+`abc.ColouredMonoid.then_is_tensor`, the law that the composition of a monoid is its product, checked by the property matrix and compiled to Lean, where `Monoid.Laws`, `Group.Laws` and their extensions related `comp` and `tensor` by nothing ([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
