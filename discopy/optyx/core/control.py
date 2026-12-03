@@ -425,6 +425,17 @@ class Weight(ClassicalBox):
         super().__init__("Weight", dom, diagram.Ty())
         self.function = function
 
+    def dagger(self):
+        """
+        A weight has no dagger, see above.
+
+        >>> Weight(lambda n: 1, diagram.Mode(1)).dagger()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: Weight does not support dagger
+        """
+        raise NotImplementedError("Weight does not support dagger")
+
     def truncation_specification(
         self,
         inp: Tuple[int, ...] = None,
