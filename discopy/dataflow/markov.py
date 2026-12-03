@@ -112,7 +112,7 @@ functions gives the random walk:
 from __future__ import annotations
 
 from discopy.utils import BinaryBoxConstructor
-from discopy import feedback, stream
+from discopy import feedback, messages, stream
 from discopy.abc import DaggerDataflowCategory, SymmetricCategory
 from discopy.cat import factory, kappa_calculus
 from discopy.dataflow import symmetric
@@ -245,6 +245,10 @@ Diagram.sum_factory = Sum
 Diagram.head_factory, Diagram.tail_factory = Head, Tail
 Diagram.followed_by_factory = FollowedBy
 Hypergraph = symmetric.Hypergraph[Diagram]
+for law in (
+        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
+    setattr(Hypergraph, law, getattr(Hypergraph, law).inapplicable(
+        messages.MARKOV_HAS_NO_DAGGER))
 Id = Diagram.id
 
 TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)

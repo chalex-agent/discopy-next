@@ -74,7 +74,8 @@ from typing import ClassVar
 
 from discopy import feedback, hypergraph, messages, stream
 from discopy.abc import (
-    DaggerCategory, DaggerDataflowCategory, DataflowCategory,
+    DaggerCategory, DaggerDataflowCategory, DaggerMonoidalCategory,
+    DataflowCategory,
     FeedbackCategory, SymmetricCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
@@ -610,7 +611,8 @@ class Functor(symmetric.Functor):
             and self.cod.has_dagger() else result
 
 
-class Hypergraph(hypergraph.Hypergraph, SymmetricCategory):
+class Hypergraph(
+        hypergraph.Hypergraph, SymmetricCategory, DaggerMonoidalCategory):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and
