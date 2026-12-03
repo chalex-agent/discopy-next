@@ -13,4 +13,4 @@
 - [x] Drop the trace guard and NO_TRACE message #894 duplicates from main's #843 fix (findings 1, 5, CI)
 - [x] Constant.atoms of a box with no time step, e.g. Copy (finding 4)
 - [x] Changelog: AxiomError, linked next#843 or dropped, rewrites qualified as stream-checked (findings 2, 3, 6)
-- [WIP] @T-a455b24e-2026-12-03 17:59 from_diagram documents tuple outputs from feedback up (finding 7)
+- [x] from_diagram documents tuple outputs from feedback up (finding 7)
