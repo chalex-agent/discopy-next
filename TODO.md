@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [WIP] @T-5beb02ee-2026-12-03 15:59 Add a then_is_tensor law to ColouredMonoid, checked by the matrix and compiled to Lean, with ABC.lean regenerated
+- [x] Add a then_is_tensor law to ColouredMonoid, checked by the matrix and compiled to Lean, with ABC.lean regenerated
