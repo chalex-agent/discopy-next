@@ -3810,9 +3810,21 @@ class Variable(TermBase, cat.Variable):
     Traceback (most recent call last):
         ...
     ValueError: Expected exactly one output, got x @ x: a term has one.
+
+    Its type is read at the level of its terms with :meth:`Ty.cast`, so that
+    one of a level neither above nor below raises, and so does a kappa
+    binding it:
+
+    >>> from discopy import balanced, feedback
+    >>> assert balanced.Variable('a', x).cod == balanced.Ty('x')
+    >>> balanced.Variable('a', feedback.Ty('x'))
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected monoidal.Wire, got feedback.Ty instead.
     """
 
     def __init__(self, name: str, cod: Ty):
+        cod = self.functor.cod.ob.cast(cod)
         if len(cod) != 1:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(cod))
         super().__init__(name, cod)
