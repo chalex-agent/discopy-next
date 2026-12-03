@@ -28,4 +28,4 @@
 - [WIP] @T-01a23c3d-2026-12-03 14:10 The term language: the interaction calculus of Fernández and Mackie, terms, configurations and its four reduction rules, translated back and forth to Net
 - [WIP] @T-01a23c3d-2026-12-03 14:11 The token machine as a functor into Int of partial functions, with Lafont's Prop. 5 (the path is invariant under reduction) as an Axiom
 - [ ] Remove discopy.inet (Symbol, Signature, Rewriter): changelog fragments, an ADR in docs/adr/, docs/api
-- [ ] Update the Lafont listing of the paper (wiki claude/discopy-paper-564, section 10.3) to the new interface
+- [x] Update the Lafont listing of the paper (wiki claude/discopy-paper-564, section 10.3) to the new interface: rel-int/wiki#259, stacked on wiki#195, merges after this PR
