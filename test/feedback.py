@@ -757,9 +757,6 @@ def test_TraceTerm():
     assert traced.eval() == f.trace(2) and traced.cod == x
     with raises(ValueError):
         u.trace(lambda w: Constant(Box('g', u @ x, x @ u))(w, a))
-    g = Box('g', x @ u.delay(), x @ u)
-    assert u.delay().trace(lambda w: Constant(g)(a, w)).eval()\
-        == g.feedback(dom=x, cod=x, mem=u)
     F = Functor({x: x @ x, u: u}, lambda box: Box(
         box.name.upper(), F(box.dom), F(box.cod)))
     h = Box('h', x @ u, x @ u)
@@ -771,3 +768,51 @@ def test_TraceTerm():
     assert isinstance(shared, markov.TraceTerm)
     assert shared.eval() == (
         x @ markov.Diagram.copy(u) >> k).trace()
+
+
+def test_FeedbackTerm():
+    from discopy import stream
+    from discopy.feedback import symmetric as S
+
+    def streams(term):
+        ob = S.Functor(lambda x: stream.Ty.sequence(x.generator.reset().name),
+                       cod=stream.Stream)
+        F = S.Functor(ob, lambda f: stream.Stream.sequence(
+            f.name, ob(f.dom), ob(f.cod)), cod=stream.Stream)
+        return stream.up_to_memory(F(term.eval()))
+
+    x, s, u = map(S.Ty, "xsu")
+    f = S.Constant(S.Box('f', x @ s.d, x @ s))
+    g, h = S.Constant(S.Box('g', x, x)), S.Constant(S.Box('h', x @ s.d, x @ s))
+    binder = s.feedback(lambda b, t: f(b, t), dom=x)
+    assert binder.eval() == f.box.feedback()
+    with raises(ValueError):
+        S.FeedbackTerm((), (S.Variable('t', s), ), S.Variable('t', s))
+    tight = (x(lambda a: binder(g(a))), x(lambda a: binder.tighten(g(a))))
+    assert tight[0].eval() != tight[1].eval()
+    assert streams(tight[0]) == streams(tight[1])
+    strong = (x @ x)(lambda a, b: s.feedback(lambda t: (g(a), h(b, t))))
+    floated = S.Kappa(strong.variables, strong.body.strengthen())
+    assert str(floated) == "(x @ x)(lambda a, b: (g(a), s.feedback(lambda t: "\
+        "h(b, t))))"
+    assert streams(strong) == streams(floated)
+    k = S.Constant(S.Box('k', x @ s.d @ u.d, x @ s @ u))
+    both = x(lambda a: (s @ u).feedback(lambda b, c, d: k(b, c, d))(a))
+    slid = x(lambda a: both.body.func.slide([1, 0])(a))
+    assert slid != both and slid.alpha_eq(both)
+    assert streams(slid) == streams(both) != streams(x(lambda a: g(a)))
+    nested = x(lambda a: s.feedback(lambda b, c: u.feedback(
+        lambda e: k(b, c, e)))(a))
+    assert nested.canonical_form().alpha_eq(both.canonical_form())
+    for term in (both, nested, strong, tight[1]):
+        assert term.eval().to_term().alpha_eq(term.closure().canonical_form())
+
+
+def test_trace_into_streams():
+    from discopy import stream
+    x = Ty('x')
+    F = Functor(lambda x: stream.Ty.sequence(x.generator.name),
+                lambda f: stream.Stream.sequence(f.name, F(f.dom), F(f.cod)),
+                cod=stream.Stream)
+    with raises(AxiomError, match="no trace"):
+        F(Box('f', x @ x, x @ x).trace())

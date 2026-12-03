@@ -3301,7 +3301,7 @@ class TermBase(cat.TermBase):
         Parameters:
             diagram : The diagram to read.
         """
-        if len(diagram.cod) != 1:
+        if len(diagram.cod) != 1 and cls.tuple_factory is None:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(diagram.cod))
         fresh = count()
 
@@ -3317,16 +3317,37 @@ class TermBase(cat.TermBase):
                 outputs = cls.rewire(box, arguments)
                 if outputs is None:
                     outputs = name(box.cod)
-                    steps.append((cls.constant_factory(box)(
+                    steps.append((cls.read(box)(
                         *arguments), outputs, offset))
                 wires[offset:offset + len(box.dom)] = outputs
-        result, = wires
         for expression, outputs, offset in reversed(steps):
-            result = expression if outputs == [result]\
-                else cls.let_factory(cls.bind(outputs, result, offset),
-                                     expression)
+            wires = [expression] if outputs == wires else [cls.let_factory(
+                cls.bind(outputs, cls.side_by_side(wires), offset),
+                expression)]
+        result = cls.side_by_side(wires)
         return (cls.bind(inputs, result) if inputs else result)\
             .canonical_form()
+
+    @classmethod
+    def side_by_side(cls, terms: list) -> cat.TermBase:
+        """
+        The one term of a list, or the terms side by side from
+        :mod:`~discopy.feedback` up, see
+        :meth:`~discopy.cat.TermBase.from_python`.
+        """
+        return terms[0] if len(terms) == 1 else cls.from_python(tuple(terms))
+
+    @classmethod
+    def read(cls, box: Box) -> cat.TermBase:
+        """
+        The term a box reads as in :meth:`from_diagram`, its constant, but
+        for a :class:`~discopy.feedback.Feedback`, which reads as the
+        :class:`~discopy.feedback.FeedbackTerm` of its argument.
+
+        >>> f = Box('f', Ty('x'), Ty('y'))
+        >>> assert TermBase.read(f) == Constant(f)
+        """
+        return cls.constant_factory(box)
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:

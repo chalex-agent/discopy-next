@@ -52,7 +52,7 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Layer)
+    Wire, Layer, Tuple, wait)
 
 
 @factory
@@ -187,8 +187,22 @@ class TraceTerm(feedback.TraceTerm, TermBase):
     """
 
 
+class FeedbackTerm(feedback.FeedbackTerm, TermBase):
+    """
+    The binding of a state in a balanced traced category, see
+    :class:`~discopy.feedback.FeedbackTerm`.
+
+    >>> x, s = Ty('x'), Ty('s')
+    >>> f = Box('f', x @ s.d, x @ s)
+    >>> term = s.feedback(lambda a, t: Constant(f)(a, t), dom=x)
+    >>> assert isinstance(term, FeedbackTerm) and term.eval() == f.feedback()
+    """
+
+
 TermBase.trace_factory = TraceTerm
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm
+TermBase.feedback_factory = FeedbackTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm\
+    | FeedbackTerm
 
 
 Bubble = Box.from_args

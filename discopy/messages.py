@@ -16,6 +16,9 @@ NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
+NO_TRACE = (
+    "Expected a codomain with a trace for {}, got {}: a feedback category, "
+    "e.g. of streams, has a feedback of a delayed memory and no trace.")
 NOT_UNCURRIABLE = "Cannot uncurry {} of the {} objects in the exponent of {}."
 NEGATIVE_STEPS = "Expected a non-negative number of steps, got {} instead."
 UNEQUAL_BOUNDARIES = "Expected boundaries of equal length, got {} and {}."
@@ -358,3 +361,12 @@ MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
 NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
+NO_TUPLE = (
+    "Expected a term, got a tuple: terms are side by side only from feedback "
+    "up.")
+NOT_FED_FORWARD = (
+    "Expected the last inputs of the binder of {} to be the state {} delayed,"
+    " and its body to output the state last.")
+FEEDBACK_HAS_NO_STATE = (
+    "Expected {} to use no state, the last {} of its outputs, in the first "
+    "{} of them to float out.")

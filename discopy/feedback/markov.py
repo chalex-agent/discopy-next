@@ -48,7 +48,7 @@ from discopy import cmap, feedback, hypergraph, markov, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, Tuple, wait)
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 
@@ -204,8 +204,26 @@ class TraceTerm(symmetric.TraceTerm, TermBase):
     """
 
 
+class FeedbackTerm(symmetric.FeedbackTerm, TermBase):
+    """
+    The binding of a state in a Markov feedback category, see
+    :class:`~discopy.feedback.FeedbackTerm`.
+
+    A state can be copied and discarded, e.g. that of a Mealy machine which
+    outputs the sum of its inputs so far, and adds the next one to it:
+
+    >>> x = Ty('x')
+    >>> add = Constant(Box('add', x @ x.d, x))
+    >>> term = x(lambda a: x.feedback(lambda b, t: (add(b, t), add(b, t)))(a))
+    >>> assert isinstance(term.body.func, FeedbackTerm)
+    >>> assert term.eval().to_term().alpha_eq(term)
+    """
+
+
 TermBase.trace_factory = TraceTerm
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm
+TermBase.feedback_factory = FeedbackTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm\
+    | FeedbackTerm
 
 
 Bubble = Box.from_args

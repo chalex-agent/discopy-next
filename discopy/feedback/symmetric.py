@@ -55,7 +55,7 @@ from discopy.abc import (
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import balanced
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, Tuple, wait)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 
@@ -191,8 +191,23 @@ class TraceTerm(balanced.TraceTerm, TermBase):
     """
 
 
+class FeedbackTerm(balanced.FeedbackTerm, TermBase):
+    """
+    The binding of a state in a symmetric feedback category, see
+    :class:`~discopy.feedback.FeedbackTerm`.
+
+    >>> x, s, u = map(Ty, "xsu")
+    >>> f = Constant(Box('f', x @ s.d @ u.d, x @ s @ u))
+    >>> term = (s @ u).feedback(lambda a, b, c: f(a, b, c), dom=x)
+    >>> assert isinstance(term, FeedbackTerm)
+    >>> assert term.alpha_eq(term.slide([1, 0])) and term.slide([1, 0]) != term
+    """
+
+
 TermBase.trace_factory = TraceTerm
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm
+TermBase.feedback_factory = FeedbackTerm
+Term = Variable | Constant | Application | Kappa | Let | TraceTerm\
+    | FeedbackTerm
 
 
 Bubble = Box.from_args

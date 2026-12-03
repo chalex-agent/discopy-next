@@ -2068,6 +2068,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     constant_factory: ClassVar[type[Constant]]
     application_factory: ClassVar[type[Application]]
     kappa_factory: ClassVar[type[Kappa]]
+    tuple_factory: ClassVar[Any] = None
 
     strategy = classmethod(AlphaEquivalence.strategy.__func__)
 
@@ -2164,6 +2165,26 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> F = Functor({X: Y, Y: X}, {f: g, g: f})
         >>> assert term.eval(F) == g >> f
         """
+
+    @classmethod
+    def from_python(cls, body: TermBase | tuple) -> TermBase:
+        """
+        The term a Python function returns, which is itself, or the
+        :attr:`tuple_factory` of a tuple of terms side by side, from
+        :mod:`~discopy.feedback` up, see :class:`~discopy.feedback.Tuple`.
+
+        >>> X = Ob("X")
+        >>> X(lambda a: (a, a))
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected a term, got a tuple: terms are side by side \
+only from feedback up.
+        """
+        if not isinstance(body, tuple):
+            return body
+        if cls.tuple_factory is None:
+            raise TypeError(messages.NO_TUPLE)
+        return cls.tuple_factory.of(*body)
 
     def identity(self, functor):
         """ The identity functor of the :attr:`category` by default. """
@@ -2877,7 +2898,8 @@ class Kappa(TermBase):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")
             variables = tuple(map(cls.variable_factory, names, wires))
-            return cls(variables, function(*variables), offset)
+            return cls(variables, cls.from_python(function(*variables)),
+                       offset)
 
         return decorator
 
