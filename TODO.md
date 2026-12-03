@@ -45,7 +45,7 @@
 - [x] cubic 6135602977 changelog: braided categories do not derive permuting
 - [x] cubic 6135602977 monoidal.py: functor_factory keyword as a deprecated alias
 - [x] cubic 6135602977 changelog: a factory builds the subclass a level needs
-- [ ] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go
+- [x] toumix: Exp and Product are factories, so feedback.closed.{monoidal,symmetric,markov}.Ty go, filed as #926
 - [x] toumix: every level its own Wire, ribbon and compact included, old trees cast to it
 - [x] test/cat.py: the BROKEN dagger list of test_every_box is stale
 - [x] toumix: a diagram holds types of its own level, tighten the casting #763 touches, list where levels still mix
