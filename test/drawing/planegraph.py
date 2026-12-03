@@ -1298,13 +1298,15 @@ def test_a_drawing_reads_back_from_its_repr():
 
 def test_a_coloured_drawing_reads_back_from_its_repr():
     red, green = map(monoidal.Colour, ("red", "green"))
-    x = monoidal.Ty(monoidal.Wire("x", red, green))
-    f = monoidal.Box('f', x, x)
-    assert str(x) == str(monoidal.Ty(monoidal.Wire("x")))
-    assert eval(repr(f.to_drawing())) == f.to_drawing()
-    with raises(AssertionError):
-        x = monoidal.Ty(monoidal.Wire("x"))
-        eval(repr(f.to_drawing()))
+    x, y = (monoidal.Ty(monoidal.Wire("x", *colours))
+            for colours in [(red, green), (green, red)])
+    assert str(x) == str(y)
+    f, g = monoidal.Box('f', x, x), monoidal.Box('g', y, y)
+    drawing = (f @ g).to_drawing()
+    assert eval(repr(drawing), {"nx": nx, "PlaneGraph": PlaneGraph,
+                                "Drawing": Drawing, "Node": Node,
+                                "Point": Point, "monoidal": monoidal}
+                ) == drawing
 
 
 def test_interpolate_keeps_boxes_apart():

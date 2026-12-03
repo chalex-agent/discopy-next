@@ -18,7 +18,8 @@ and on the functor into channels, "yeah compact sounds right".
   monoidal category.
 - `Matrix`, `Tensor` and `Channel` are siblings on it, each declaring the category its own
   monoidal product makes: a biproduct category for the direct sum, a hypergraph category for the
-  Kronecker product, a dagger compact category for the doubled CQ product.
+  Kronecker product, a dagger compact and comarkov category for the doubled CQ product, not
+  Markov since discarding a copy of a quantum wire decoheres it.
 - A law a class does not have is not declared failing on it: it is not inherited at all.
 
 ## Consequences

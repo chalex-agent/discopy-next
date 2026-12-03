@@ -115,3 +115,30 @@ def test_tree():
     tree = CQ().to_tree() | {'quantum': {'factory': 'cat.Ob', 'name': 'x'}}
     with raises(TypeError, match="Expected frobenius.Dim"):
         CQ.from_tree(tree)
+
+
+def test_Channel_CQ_structure():
+    x, bit = CQ(Dim(2), Dim(3)), C(Dim(2))
+    assert Channel.twist(x) == Channel.single(Tensor.id(Dim(2)))\
+        @ Channel.double(Tensor.id(Dim(3)))
+    spiders = Channel.spiders(1, 2, x)
+    assert (spiders.dom, spiders.cod) == (x, x @ x)
+    assert spiders == Channel.single(Tensor.spiders(1, 2, Dim(2)))\
+        @ Channel.double(Tensor.spiders(1, 2, Dim(3)))
+    copy, merge = Channel.copy(bit, 2), Channel.merge(bit, 2)
+    assert (copy.dom, copy.cod, merge.dom, merge.cod) == (bit, bit @ bit, bit @ bit, bit)
+    assert copy == Channel.single(Tensor.copy(Dim(2), 2))
+    assert copy >> merge == Channel.single(
+        Tensor.copy(Dim(2), 2) >> Tensor.merge(Dim(2), 2))
+    trace = Channel.id(x @ x).trace(mem=x)
+    assert (trace.dom, trace.cod) == (x, x)
+    assert trace == Channel.id(x) @ Channel(2 * 3 * 3, CQ(), CQ())
+    f = Channel.single(Tensor[complex](range(16), Dim(2, 2), Dim(2, 2)))
+    assert f.trace(mem=bit) == Channel.single(f.to_tensor().trace())
+    assert f.trace(mem=bit, left=True)\
+        == Channel.single(f.to_tensor().trace(left=True))
+    for positional in (lambda f: f.trace(), lambda f: f.trace(1, mem=x)):
+        with raises(TypeError):
+            positional(Channel.id(x @ x))
+    with raises(AxiomError):
+        Channel.id(x).trace(mem=Q(Dim(2)))

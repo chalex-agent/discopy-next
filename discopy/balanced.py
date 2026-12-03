@@ -28,6 +28,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     DualRail
     Equation
 
@@ -90,6 +91,7 @@ class Ribbon(Colour):
     -------
     >>> assert Ribbon() == Ribbon("gray", width=0.25)
     """
+    serialised_attrs = ("name", "label", "width")
     name: str = "gray"
     width: float | None = None
 
@@ -533,9 +535,9 @@ class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
 
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(
-    Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Diagram))
+Term = Variable | Constant | Application | Kappa | Let
 
 
 Bubble = Box.from_args

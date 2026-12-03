@@ -40,6 +40,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -51,9 +52,10 @@ read by dereliction for ``sleeps : N\\S``, the other passed to the anaphor
 >>> John = Box('John', Ty(), N.bang())
 >>> sleeps, snores = Box('sleeps', Ty(), N >> S), Box('snores', Ty(), N >> S)
 >>> He, stop = Box('He', Ty(), N.bang() >> N), Box('.', S @ S, S @ S)
->>> term = N.bang()(lambda john: stop(
+>>> from discopy.monoidal import let
+>>> term = let(John(), lambda john: stop(
 ...     Eval(N >> S)(Dereliction(N)(john), sleeps()),
-...     Eval(N >> S)(Eval(N.bang() >> N)(john, He()), snores())))(John())
+...     Eval(N >> S)(Eval(N.bang() >> N)(john, He()), snores())))
 >>> diagram = term.eval()
 >>> assert diagram.dom == Ty() and diagram.cod == S @ S
 >>> assert Contraction(N) in diagram.boxes
@@ -199,6 +201,19 @@ class Kappa(TermBase, bang.Kappa):
     """ A kappa abstraction of ``!L*``. """
 
 
+class Let(Application, bang.Let):
+    """
+    A statement of ``!L*``, see :class:`~discopy.monoidal.Let`.
+
+    >>> from discopy.monoidal import let
+    >>> N = Ty('N')
+    >>> john = Box('John', Ty(), N.bang())
+    >>> term = let(john(), lambda j: Dereliction(N)(j))
+    >>> assert isinstance(term, Let)
+    >>> assert term.eval() == john >> Dereliction(N)
+    """
+
+
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
 Diagram.eval_factory = Eval
 Diagram.curry_factory, Diagram.bang_factory = Curry, Bang
@@ -210,4 +225,5 @@ Diagram.exchange_factory, Diagram.laxator_factory = Exchange, Laxator
 TermBase.functor = Functor.id(Diagram)
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 Diagram.term_factory = Ty.term_factory = TermBase
