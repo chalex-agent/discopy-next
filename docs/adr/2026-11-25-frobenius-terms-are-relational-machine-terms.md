@@ -42,7 +42,7 @@ the pull request:
 > compile it down when required explicitly
 
 (toumix, 2026-12-01.) So `A(lambda x: e)` is kappa abstraction at every level, here a `Kappa` that
-prints as such and that `desugar()` alone compiles to `∃x. ⟨x⟩ ; e`, which is also its dagger, `let` is the kappa of what an expression pushes applied to it, and a term applied
+prints as such and that `desugar()` alone compiles to `∃x. ⟨x⟩ ; e`, whose dagger is the dagger of the kappa, `let` is the kappa of what an expression pushes applied to it, and a term applied
 to values runs on the stack they push: the strings the levels below print read at this one.
 
 > this option sounds better honestly, can we use `<<` instead so terms do read left to right?
@@ -83,8 +83,8 @@ first and then the others by name.
 ## Consequences
 
 - `frobenius.Ty('x')(lambda a: ...)` is no longer a `closed.monoidal` lambda term, and
-  `frobenius.Diagram.to_term()` gives a term for every diagram, of any number of outputs. A string
-  applied to a type, `x('c')`, is the box of that name with no input applied to no value.
+  `frobenius.Diagram.to_term()` gives a term for every diagram, of any number of outputs. A type
+  applied to a string, `x('c')`, is the box of that name with no input applied to no value.
 - A frobenius box applied to values is an `Application`, unless a class below it calls boxes
   otherwise, as `Diagram.from_callable` does while it runs.
 - The classes that subclass `frobenius.Diagram` inherit the terms: a term keeps the types of its

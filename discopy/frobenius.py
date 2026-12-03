@@ -2582,7 +2582,8 @@ class Machine:
     Attributes:
         parent (list[int]) : The spider each spider was merged into, if any.
         types (list[Ty]) : The type of each spider.
-        phases (list) : The phase of each spider, added up when they fuse.
+        phases (list) : The phase each spider was made with, added up over
+            the spiders that fuse when :meth:`to_hypergraph` reads them.
         boxes (list[Box]) : The boxes applied, in order.
         box_wires (list[tuple[list[int], list[int]]]) : Their spiders.
         stacks (dict[str, list[int]]) : The stack at each location, its
