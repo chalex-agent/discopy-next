@@ -79,6 +79,14 @@ class Array[dtype](TestableGeneric, Serialisable):
         array : The entries, of any shape the backend reshapes.
         dom : The domain, or the integer :attr:`ob` reads it from.
         cod : The codomain, or the integer :attr:`ob` reads it from.
+
+    Example
+    -------
+    >>> from discopy.tensor import Tensor
+    >>> from discopy.abc import Category
+    >>> assert issubclass(Matrix, Array) and issubclass(Tensor, Array)
+    >>> assert not issubclass(Tensor, Matrix)
+    >>> assert not issubclass(Array, Category)
     """
     ob = Nat
     ar: type  # The class of arrays, set on each subclass by @factory.

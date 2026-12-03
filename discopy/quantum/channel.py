@@ -386,7 +386,13 @@ class Channel(Array, CompactCategory, DaggerMonoidalCategory):
 
     @classmethod
     def caps(cls, left, right):
-        """ The caps, the dagger of :meth:`cups`. """
+        """
+        The caps, the dagger of :meth:`cups`.
+
+        >>> x = C(Dim(2)) @ Q(Dim(2))
+        >>> snake = x @ Channel.caps(x.r, x) >> Channel.cups(x, x.r) @ x
+        >>> assert snake == Channel.id(x)
+        """
         return cls.cups(left, right).dagger()
 
     @classmethod
