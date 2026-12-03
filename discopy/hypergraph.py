@@ -3551,9 +3551,8 @@ class Hypergraph[category](
     @classmethod
     def from_graph(cls, graph: Graph) -> "Hypergraph":
         """
-        The inverse of :meth:`to_graph`, which reads the location nodes back
-        from the boxes themselves, and of the graph :meth:`from_callable`
-        builds, whose ports are numbered ``i`` rather than ``j``.
+        The inverse of :meth:`to_graph`. Its location nodes are skipped: the
+        boxes carry their locations.
 
         >>> from discopy.symmetric import Ty, Box
         >>> x = Ty('x')
