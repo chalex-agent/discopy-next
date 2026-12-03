@@ -1,0 +1,2 @@
+`compact.Rewrite`, `symmetric.Slide` (a box through a permutation, by the naturality of the symmetry) and `interaction.Interaction`: the rule of an interaction system as a strict rewrite of nets, with `Interaction.at` bringing an active pair together by interchangers and slides, and `Net.reduction` the rewrite of a net to its normal form
+([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).

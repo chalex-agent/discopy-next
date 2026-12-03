@@ -2,7 +2,9 @@ from pytest import raises
 
 from discopy import compact
 from discopy.interaction import (
-    Agent, Diagram, Id, Net, System, Ty, combinators)
+    Agent, Diagram, Id, Interaction, Net, System, Ty, combinators)
+from discopy.monoidal import Interchange
+from discopy.symmetric import Slide
 from discopy.monoidal import List
 from discopy.utils import AxiomError
 
@@ -340,3 +342,41 @@ def test_combinators_labelled_duplicators():
     d0, d1 = agents[2:]
     assert system(d0, d0) == Net.id(A @ A) != system(d0, d1)
     assert set(system(d0, d1).boxes) >= {d0, d1[::-1]}
+
+
+def test_reduction_is_strict_and_agrees_with_hypergraphs():
+    A = compact.Ty('A')
+    gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    d0, d1 = (Agent('δ', A @ A, A, data=label) for label in (0, 1))
+    agents = gamma, epsilon, d0, d1
+    rules = [((a >> b[::-1]).to_hypergraph(),
+              combinators(a, b).to_hypergraph())
+             for a in agents for b in agents]
+    nets = [
+        epsilon >> epsilon[::-1],
+        gamma >> d0[::-1],
+        epsilon @ epsilon >> gamma >> d0[::-1],
+        gamma @ d0 >> Net.swap(A, A) >> d1[::-1] @ gamma[::-1],
+        d0 @ gamma @ A >> Net.permutation([2, 0, 1], A @ A @ A)
+        >> A @ d1[::-1] @ d0[::-1]]
+    for net in nets:
+        reduction = net.reduction(combinators)
+        steps = [step for layer in reduction.inside for step in layer.steps]
+        assert reduction.dom == net
+        assert all(isinstance(step, (Interchange, Slide, Interaction))
+                   for step in steps)
+        assert any(isinstance(step, Interaction) for step in steps)
+        assert reduction.cod.to_hypergraph()\
+            == net.to_hypergraph().normal_form(*rules)
+        assert not reduction.cod.reduction(combinators).inside
+
+
+def test_Interaction_at_needs_an_active_pair():
+    A = compact.Ty('A')
+    gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    with raises(AxiomError):  # the principal port meets an auxiliary one
+        Interaction.at(gamma @ A >> delta, 0, combinators)
+    with raises(AxiomError):  # the principal port is the codomain
+        Interaction.at(gamma, 0, combinators)
+    with raises(AxiomError):  # upside down
+        Interaction.at(delta[::-1], 0, combinators)

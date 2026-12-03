@@ -79,7 +79,8 @@ from typing import ClassVar
 
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
-from discopy import symmetric, ribbon, pivotal, feedback, cmap, hypergraph
+from discopy import (
+    symmetric, ribbon, pivotal, feedback, cmap, hypergraph, rewrite)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import factory
@@ -283,6 +284,7 @@ Diagram.functor_factory = Functor
 Diagram.dual_rail_factory = DualRail
 Diagram.permutation_factory = Permutation
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Rewrite = rewrite.Rewrite[Diagram]
 Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
 Diagram.sum_factory = Sum
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
