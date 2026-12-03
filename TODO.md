@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [ ] get_max_dim_for_box exempts ClassicalFunctionBox, beside Endo, Divide and Multiply, so Create(1) >> (+1) evaluates, closing #348
+- [WIP] @T-5beb02ee-2026-12-03 14:41 get_max_dim_for_box exempts ClassicalFunctionBox, beside Endo, Divide and Multiply, so Create(1) >> (+1) evaluates, closing #348
