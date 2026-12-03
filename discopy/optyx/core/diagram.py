@@ -882,13 +882,12 @@ class Box(frobenius.Box, Diagram):
 
     def dagger(self) -> Box:
         """Return the dagger of the box.
-        Inheriting boxes should implement this method.
-        Otherwise it is defined by the array.
 
         As for :meth:`~discopy.cat.Box.dagger`, the dagger keeps the name
         and flips :code:`is_dagger`, so the dagger of the dagger is the box
         itself. Its array is the :meth:`array_adjoint`, and its
-        :meth:`truncation` the dagger of the truncation of the box.
+        :meth:`truncation` the dagger of the truncation of the box. A box
+        with no array is the dagger of :mod:`~discopy.cat`, e.g. a free box.
 
         A box declares itself self-adjoint with ``is_dagger=None``, as
         :data:`~discopy.quantum.gates.SWAP` does, and is then its own dagger.
@@ -899,6 +898,8 @@ class Box(frobenius.Box, Diagram):
         >>> assert f[::-1][::-1] == f and f[::-1].is_dagger
         >>> assert (f[::-1][::-1].array == f.array).all()
         >>> assert f[::-1].truncation() == f.truncation()[::-1]
+        >>> g = Box("g", bit, mode)
+        >>> assert g[::-1].dom == mode and g[::-1][::-1] == g
         """
         if self.is_dagger is None:
             return self
@@ -906,9 +907,7 @@ class Box(frobenius.Box, Diagram):
             return self.rebuild(
                 dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
                 array=self.array_adjoint())
-        raise NotImplementedError(
-            f"{self.__class__.__name__} does not support dagger"
-        )
+        return super().dagger()
 
     def array_adjoint(self):
         """The conjugate transpose of the array: an array with an axis per
@@ -1843,11 +1842,7 @@ for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
         (messages.OPTYX_DELAY, ("delay_unit", "delay_composition")),
         (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
-        (messages.OPTYX_DAGGER, (
-            "dagger_involution", "dagger_contravariance",
-            "dagger_monoidality", "dagger_involution_traced",
-            "dagger_contravariance_traced", "dagger_monoidality_symmetric",
-            "dagger_involution_rigid", "dagger_contravariance_rigid",
+        (messages.OPTYX_ROTATE, (
             "rotate_contravariance_rigid", "adjunction_rigid")),
         (messages.OPTYX_SPIDER, (
             "spider_fusion", "spider_specialness", "spider_commutativity",
@@ -1862,10 +1857,7 @@ for reason, laws in (
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 for reason, laws in (
         (messages.OPTYX_STRING, ("str_transparency", )),
-        (messages.OPTYX_SPIDER, ("hypergraph_roundtrip", )),
-        (messages.OPTYX_DAGGER, (
-            "dagger_involution", "dagger_contravariance",
-            "dagger_monoidality"))):
+        (messages.OPTYX_SPIDER, ("hypergraph_roundtrip", ))):
     for law in laws:
         setattr(Hypergraph, law, getattr(
             hypergraph.Hypergraph, law).failing(reason))
