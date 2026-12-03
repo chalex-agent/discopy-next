@@ -91,6 +91,7 @@ from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
 from discopy.utils import (
+    factory_key,
     factory_name,
     from_tree,
     get_origin,
@@ -1765,6 +1766,36 @@ class Hypergraph[category](
             return self.dagger()
         raise NotImplementedError
 
+    def box_setoid(self, box: Any) -> Any:
+        """
+        What :meth:`__eq__` and :meth:`__hash__` compare a box by: the box
+        itself, unless it carries diagrams as ``args``, e.g. a bubble or a
+        curry, in which case its type and the arguments of its constructor,
+        each of its ``args`` read as a hypergraph, so that these compare up
+        to the axioms of the hypergraph too, recursively.
+
+        Parameters:
+            box : The box to compare, or ``None``.
+
+        Example
+        -------
+        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> left, right = Curry(f @ g, 1), Curry(x @ g >> f @ y, 1)
+        >>> assert left != right
+        >>> assert left.to_hypergraph() == right.to_hypergraph()
+        >>> graph = left.to_hypergraph()
+        >>> assert graph.box_setoid(left) == graph.box_setoid(right)
+        """
+        if not getattr(box, "args", ()):
+            return box
+        return factory_key(type(box)), tuple(
+            tuple(map(self.from_diagram, box.args)) if name == "args"
+            else getattr(box, name) for name in (
+                attr.removeprefix("*") for attr in box.serialised_attrs)
+            if name)
+
     def __eq__(self, other: Any):
         if not isinstance(other, Hypergraph):
             return False
@@ -1777,21 +1808,30 @@ class Hypergraph[category](
             self_form = self.boundary_rooted_canonical()
             other_form = other.boundary_rooted_canonical()
             if self_form is not None and other_form is not None:
-                return self_form.boxes == other_form.boxes\
+                return tuple(map(self.box_setoid, self_form.boxes))\
+                    == tuple(map(self.box_setoid, other_form.boxes))\
                     and self_form.wires == other_form.wires\
                     and self_form.phases == other_form.phases
-        return is_isomorphic(
-            self.to_graph(), other.to_graph(), lambda x, y: x == y)
+        graphs = self.to_graph(), other.to_graph()
+        for graph in graphs:
+            for _, data in graph.nodes(data=True):
+                data["box"] = self.box_setoid(data["box"])
+        return is_isomorphic(*graphs, lambda x, y: x == y)
 
     def __hash__(self):
         if self.is_fast_eligible:
             return hash((
                 self.dom, self.cod, len(self.boxes), self.n_spiders,
-                tuple(sorted(map(hash, self.boxes))),
+                tuple(sorted(hash(self.box_setoid(box))
+                             for box in self.boxes)),
                 tuple(sorted(map(repr, self.spider_types))),
                 frozenset(Counter(self.phases).items())))
+        graph = self.to_graph()
+        for _, data in graph.nodes(data=True):
+            if getattr(data["box"], "args", ()):
+                data["box"] = hash(self.box_setoid(data["box"]))
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
-            self.to_graph(), node_attr="box"),
+            graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),
             frozenset(Counter(self.phases).items())))
 
