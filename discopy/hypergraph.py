@@ -1818,10 +1818,11 @@ class Hypergraph[category](
                     == tuple(map(self.box_setoid, other_form.boxes))\
                     and self_form.wires == other_form.wires\
                     and self_form.phases == other_form.phases
-        return is_isomorphic(
-            self.to_graph(), other.to_graph(), lambda x, y:
-                x | {"box": self.box_setoid(x["box"])}
-                == y | {"box": self.box_setoid(y["box"])})
+        graphs = self.to_graph(), other.to_graph()
+        for graph in graphs:
+            for _, data in graph.nodes(data=True):
+                data["box"] = self.box_setoid(data["box"])
+        return is_isomorphic(*graphs, lambda x, y: x == y)
 
     def __hash__(self):
         if self.is_fast_eligible:
