@@ -67,6 +67,9 @@ FORGETS_LOCATIONS = "A {} forgets the order of the boxes of {} on their "\
                     "locations {}."
 LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
                          "not the string {!r}: write {{{!r}}}."
+SYMMETRIC_INTERCHANGE = (
+    "From symmetric categories on, bifunctoriality checks interchange "
+    "through the hypergraph, which draws no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
@@ -100,6 +103,11 @@ DRAWING_DAGGER_LAYOUT = (
     "aligns wires from the top down and a tensor puts its left boxes first, "
     "so the reflection of a composite or a tensor can be laid out with "
     "other positions or box indices.")
+DRAWING_PLUMBING = (
+    "A drawing is compared on the nose: a permutation is drawn as one box, "
+    "so a composite of two is not the one they compose to, nor a swap then "
+    "its inverse the identity, and a box slid through a swap is drawn "
+    "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
@@ -196,9 +204,6 @@ COMPACT_EXPONENTIALS = (
     "A compact category has left and right exponentials y @ x.l and x.r @ y, "
     "isomorphic and not equal, which the law takes to be one.")
 
-MAP_HAS_NO_ADJOINTS = (
-    "A map is compact whatever category hosts it, but a host that is not "
-    "rigid has no adjoints or curries for the laws to quantify over.")
 MAP_HAS_NO_SPIDERS = (
     "A map has no spiders: it keeps a copy or a merge as a box where a "
     "hypergraph merges its wires.")
@@ -214,6 +219,9 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NAT_HAS_NO_ADJOINTS = (
     "The objects of a cospan of finite sets are numbers, with no adjoints "
     "for the laws and rules of rigid and closed categories to quantify over.")
+FREE_SPHERICAL = (
+    "A free trace is a bubble: the free diagrams keep the left and the right "
+    "trace of an endomorphism apart.")
 FREE_SCALAR = "A free scalar is a box: it slides on the map of a diagram, "\
     "not on the nose."
 NOT_LEFT_MONOGAMOUS = "{} is not left-monogamous."
@@ -269,8 +277,10 @@ CHANNEL_TREE = (
     "drop their legs (next#809).")
 CHANNEL_DAGGER = (
     "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810), and a box with no array has none (next#811).")
-OPTYX_DAGGER = "An optyx box with no array has no dagger (next#811)."
+    "channel (next#810).")
+OPTYX_ROTATE = (
+    "Rotating an optyx box rebuilds it with an is_dagger argument its "
+    "constructor does not take (next#410).")
 OPTYX_STRING = (
     "The strings of most ZX and ZW boxes, and the repr of a ZBox, do not "
     "read back (next#812).")
@@ -370,3 +380,13 @@ WRONG_OFFSET = "Expected offset {} for the abstraction of {} in {}, got {}."
 MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
+MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
+NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
+ILL_TYPED_PATH = "There is no path from {} to {}."
+SCALAR_SPIDER = (
+    "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
+    "which a biproduct category identifies with the identity of the unit.")
+OUT_OF_RANGE = "Expected indices below {}, got {} instead."
+KRONECKER_NO_BIPRODUCT = (
+    "The Kronecker product is no biproduct: copy, discard, merge and noise "
+    "are spiders, natural only on the basis vectors.")

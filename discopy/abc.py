@@ -43,6 +43,7 @@ Summary
     DataflowCategory
     DaggerDataflowCategory
     TracedCategory
+    SpacialTracedCategory
     ResiduatedMonoid
     ClosedMonoidalCategory
     ComonadCategory
@@ -56,6 +57,7 @@ Summary
     PROP
     MarkovCategory
     ComarkovCategory
+    BiproductCategory
     ClosedSymmetricCategory
     ClosedMarkovCategory
     BalancedCategory
@@ -1281,6 +1283,32 @@ class TracedCategory[
     ) -> Hom[C1, Γ, Δ]:
         """ The trace of a memory on the right. """
         return f.trace(len(mem))
+
+
+class SpacialTracedCategory[
+        C0: ColouredMonoid, C1: SpacialTracedCategory](
+            SpacialCategory[C0, C1], TracedCategory[C0, C1]):
+    """
+    A spacial traced category is a :class:`SpacialCategory` and a
+    :class:`TracedCategory` whose left and right traces agree on scalars,
+    the spherical axiom, see :cite:t:`Selinger10`: its diagrams are planar
+    traced diagrams up to isomorphism rather than planar isotopy, a loop
+    going round the back of the sphere from one side to the other. Every
+    :class:`BalancedTracedCategory` is one.
+
+    Example
+    -------
+    >>> from discopy.feedback.symmetric import Ty, Box, Diagram
+    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> assert Diagram.spherical(f=f)
+    """
+    @axiom
+    def spherical[A: Obj[C0]](
+            cls, f: Hom[C1, A, A]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The left trace of an endomorphism is its right trace. """
+        return cls.equation_factory(
+            f.trace(mem=f.dom, left=True),  # ty: ignore[unknown-argument]
+            f.trace(mem=f.dom))  # ty: ignore[unknown-argument]
 
 
 class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
@@ -2567,6 +2595,146 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
+class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
+        MarkovCategory[C0, C1], ComarkovCategory[C0, C1]):
+    """
+    A biproduct category is a :class:`MarkovCategory` and a
+    :class:`ComarkovCategory` where copy, discard, merge and noise are
+    natural, i.e. where the tensor is both a product and a coproduct, see
+    :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
+    copying then merging, and composition is bilinear. The bialgebra laws
+    between copy and merge are the naturality of one in the other.
+
+    With no boxes, the free biproduct category on one object is that of
+    matrices over the natural numbers with the direct sum, see
+    :meth:`matrix`.
+
+    Example
+    -------
+    Integer matrices with the direct sum form a biproduct category, where
+    merging then copying is the matrix of ones:
+
+    >>> from discopy.matrix import Matrix
+    >>> M = Matrix[int]
+    >>> assert issubclass(M, BiproductCategory)
+    >>> x = Nat(1)
+    >>> assert M.merge(x) >> M.copy(x) == M([[1, 1], [1, 1]], 2, 2)
+    """
+    @classmethod
+    def matrix(cls, array: Sequence[Sequence[int]], doms: Sequence[C0],
+               cods: Sequence[C0]) -> C1:
+        """
+        The plumbing with ``array[i][j]`` paths from ``doms[i]`` to
+        ``cods[j]``, i.e. the span of finite sets with one point for each
+        path: :meth:`cofunction` copies each input once for each path that
+        leaves it, then :meth:`function` merges the paths into each output.
+
+        Parameters:
+            array : The number of paths from each input to each output.
+            doms : The objects of the inputs.
+            cods : The objects of the outputs.
+
+        Example
+        -------
+        Over integer matrices, it is the matrix of blocks ``array[i][j]``
+        times the identity:
+
+        >>> from discopy.matrix import Matrix
+        >>> f = Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
+        >>> f.array.tolist()
+        [[1, 2]]
+        >>> Matrix[int].matrix([[-1]], [Nat(1)], [Nat(1)])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a natural number of paths, got [[-1]] instead.
+        """
+        rows = [[index(n) for n in row] for row in array]
+        if len(rows) != len(doms)\
+                or any(len(row) != len(cods) for row in rows):
+            raise ValueError(messages.MATRIX_SHAPE.format(
+                len(doms), len(cods), rows))
+        if any(n < 0 for row in rows for n in row):
+            raise ValueError(messages.NEGATIVE_PATHS.format(rows))
+        paths = [(i, j) for i, row in enumerate(rows)
+                 for j, n in enumerate(row) for _ in range(n)]
+        return cls.cofunction([i for i, _ in paths], doms)\
+            >> cls.function([j for _, j in paths], cods)
+
+    @classmethod
+    def from_matrix(cls, array: Sequence[Sequence[int]], dom: C0, cod: C0
+                    ) -> C1:
+        """
+        The plumbing between the atomic objects of ``dom`` and ``cod`` by
+        :meth:`matrix`; a free category overrides it with a native box, see
+        :meth:`~discopy.biproduct.Diagram.from_matrix`.
+
+        >>> from discopy.matrix import Matrix
+        >>> assert Matrix[int].from_matrix([[1, 2]], Nat(1), Nat(2))\\
+        ...     == Matrix[int].matrix([[1, 2]], [Nat(1)], [Nat(1), Nat(1)])
+        """
+        return cls.matrix(array, [dom[i:i + 1] for i in range(len(dom))],
+                          [cod[j:j + 1] for j in range(len(cod))])
+
+    @axiom
+    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
+        """ Copying the output is applying the box to two copies. """
+        return cls.equation_factory(
+            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
+
+    @axiom
+    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
+        """ Discarding the output is discarding the input. """
+        return cls.equation_factory(
+            f >> cls.discard(f.cod), cls.discard(f.dom))
+
+    @axiom
+    def merge_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
+        """ Merging the inputs is applying the box to each and merging. """
+        return cls.equation_factory(
+            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
+
+    @axiom
+    def noise_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
+        """ Applying a box to noise is noise. """
+        return cls.equation_factory(
+            cls.noise(f.dom) >> f, cls.noise(f.cod))
+
+    @axiom
+    def bialgebra[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[
+                C1, Tensor[X, X], Tensor[X, X]]]:
+        """ Merging then copying is copying each, swapping and merging. """
+        copy, merge, identity = cls.copy(x), cls.merge(x), cls.id(x)
+        return cls.equation_factory(
+            merge >> copy, copy @ copy >> identity @ cls.swap(x, x) @ identity
+            >> merge @ merge)
+
+    @axiom
+    def copy_noise[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Tensor[X, X]]]:
+        """ Copying noise is two noises. """
+        return cls.equation_factory(
+            cls.noise(x) >> cls.copy(x), cls.noise(x) @ cls.noise(x))
+
+    @axiom
+    def discard_merge[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Tensor[X, X], Unit[C0]]]:
+        """ Discarding a merge is discarding both of its inputs. """
+        return cls.equation_factory(
+            cls.merge(x) >> cls.discard(x), cls.discard(x) @ cls.discard(x))
+
+    @axiom
+    def discard_noise[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ Discarding noise is the identity of the unit. """
+        return cls.equation_factory(
+            cls.noise(x) >> cls.discard(x), cls.id(x[:0]))
+
+
 class ClosedSymmetricCategory[
         C0: ResiduatedMonoid, C1: ClosedSymmetricCategory](
             ClosedMonoidalCategory[C0, C1], SymmetricCategory[C0, C1]):
@@ -2649,11 +2817,13 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
 
 class BalancedTracedCategory[
         C0: ColouredMonoid, C1: BalancedTracedCategory](
-            BalancedCategory[C0, C1], TracedCategory[C0, C1]):
+            BalancedCategory[C0, C1], SpacialTracedCategory[C0, C1]):
     """
     A balanced traced category is a :class:`BalancedCategory` and a
     :class:`TracedCategory` whose yanking gives the twist, see
-    :cite:t:`JoyalEtAl96`.
+    :cite:t:`JoyalEtAl96`. It is a :class:`SpacialTracedCategory`: a left
+    trace is a right trace braided round the other wires, see
+    :cite:t:`Selinger10`.
     """
     @axiom
     def yanking[X: Atom[C0]](

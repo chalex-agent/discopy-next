@@ -704,8 +704,9 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "markov.Box": 'c("f", x, y, data=v, is_deterministic=False)',
     "feedback.{markov,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "markov.Copy comarkov.Merge": "c(x, 3)",
-    "markov.Discard comarkov.Noise quantum.gates.{Discard,MixedState} "
+    "markov.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
+    "markov.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
     "markov.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
@@ -859,7 +860,7 @@ BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,linear.*,"
         "markov,"
-        "comarkov,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
+        "comarkov,biproduct,rigid,pivotal,compact,frobenius}.Layer": "a layer keeps its *inside as boxes_or_types",
         "*.Cospan": "it keeps left and right as legs",
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
         "{closed.markov,feedback.closed.markov}.{Pack,Unpack}":
@@ -887,7 +888,7 @@ BROKEN = {
         "*.{Feedback,Feedforward} "
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,feedback.closed.*,neural.network}.Wait "
-        "feedback.{balanced,symmetric,markov,comarkov}.Wait "
+        "feedback.{spacial,balanced,symmetric,markov,comarkov}.Wait "
         "dataflow.*.Wait "
         + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",

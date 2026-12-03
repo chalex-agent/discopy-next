@@ -19,9 +19,10 @@ def test_equal_types_hash_equally():
 
 def test_a_box_without_array_has_no_semantics():
     box = Box("f", mode, mode)
-    for method in (box.conjugate, box.dagger, box.to_path):
+    for method in (box.conjugate, box.to_path):
         with pytest.raises(NotImplementedError):
             method()
+    assert box.dagger().is_dagger and box.dagger().dagger() == box
     with pytest.raises(NotImplementedError, match="grad"):
         box.grad(x)
     with pytest.raises(ValueError, match="Input dimensions"):

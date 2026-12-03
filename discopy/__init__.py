@@ -19,6 +19,7 @@ from discopy import (
     compact,
     markov,
     comarkov,
+    biproduct,
     closed,
     frobenius,
     hypergraph,
