@@ -1692,9 +1692,11 @@ class Backend(ABC):
             sign = 1 if (k == 0) != box.is_dagger else -1
             order = sorted(range(len(depths)), key=lambda m: sign * depths[m])
             for m in order:
-                # The second half of a ribbon is filled again over the
-                # first, so that it covers the ribbons it crosses there.
-                if colors[m] is not None and (k == 0 or len(depths) > 1):
+                # The second half of an opaque ribbon is filled again over
+                # the first, so that it covers the ribbons it crosses there:
+                # a translucent one would only stack its alpha.
+                if colors[m] is not None and (
+                        k == 0 or len(depths) > 1 and filled[m]):
                     self.fill_twist(*(
                         [self.braid_strand(*rail) for rail in rails(h, m)]
                         for h in range(k, 2)), color=colors[m])
