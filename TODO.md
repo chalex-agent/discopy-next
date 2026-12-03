@@ -2,5 +2,5 @@
 
 - [x] toumix picks how `Para(C)` reads a category whose levels no single `para` class combines (asked on this PR) (toumix, 12-03: option 1)
 - [x] `para.Para(C)` returns the strongest construction for C, raising on a non-symmetric C
-- [ ] call sites, docs and notebooks (`categorical-deep-learning` writes `Para = para.Markov[Diagram]`)
+- [WIP] @T-34e6ecdf-2026-12-03 19:51 call sites, docs and notebooks (`categorical-deep-learning` writes `Para = para.Markov[Diagram]`)
 - [ ] tests, changelog fragment, checks of CONTRIBUTING.md
