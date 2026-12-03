@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [WIP] @T-5beb02ee-2026-12-03 15:50 A variable reads its type at the level of its terms, so a kappa on a type of an incomparable level raises TypeError, per the 2026-11-21 ADR; a test with the issue's repro
+- [x] A variable reads its type at the level of its terms, so a kappa on a type of an incomparable level raises TypeError, per the 2026-11-21 ADR; a test with the issue's repro
