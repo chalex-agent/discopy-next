@@ -1623,16 +1623,20 @@ state t delayed, and its body to output the state last.
         """
         The expression of a recursive definition ``x = e``, see
         :meth:`~discopy.feedback.markov.Ty.fix`, when the term is one: a
-        binder of no input whose body lets ``y = e`` and outputs ``y``
-        twice, once as the next state.
+        binder of no input and some state whose body lets ``y = e`` and
+        outputs ``y`` twice, once as the next state.
 
         >>> from discopy.feedback import markov
         >>> x = markov.Ty('x')
         >>> f = markov.Constant(markov.Box('f', x.d, x))
         >>> assert x.fix(lambda a: f(a)).fixed == f(markov.Variable('a', x.d))
+        >>> e = markov.Constant(markov.Box('e', markov.Ty(), x))()
+        >>> stateless = markov.FeedbackTerm(
+        ...     (), (), monoidal.let(e, lambda y: Tuple.of(y, y)))
+        >>> assert stateless.fixed is None
         """
         body = self.body
-        if self.inputs or not isinstance(body, Let)\
+        if self.inputs or not self.state or not isinstance(body, Let)\
                 or not isinstance(body.func.body, TermBase.Application):
             return None
         head, arguments = body.func.body.spine
