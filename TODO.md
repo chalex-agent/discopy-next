@@ -2,5 +2,5 @@
 
 - [x] `interaction.Functor`: `Int(F)` for a functor F between balanced traced categories maps both halves of a type and the inside of a diagram by F
 - [x] `para.Functor`: `Para(F)` for a functor F between symmetric categories maps the four types and the inside by F
-- [WIP] @T-34e6ecdf-2026-12-03 20:16 laws: `Int(F >> G) == Int(F) >> Int(G)`, `Int(id) == id`, functoriality on diagrams, and the same for `Para`
+- [x] laws: `Int(F >> G) == Int(F) >> Int(G)`, `Int(id) == id`, functoriality on diagrams, and the same for `Para`
 - [ ] docs, changelog fragment, checks of CONTRIBUTING.md
