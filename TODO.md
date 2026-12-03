@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [WIP] @T-5beb02ee-2026-12-03 14:48 feedback.Functor maps a trace with mem=F(M) rather than counting the wires of images, and to_stream raises a named error on an undelayed trace, closing #843
+- [x] feedback.Functor maps a trace with mem=F(M) rather than counting the wires of images, and to_stream raises a named error on an undelayed trace, closing #843
