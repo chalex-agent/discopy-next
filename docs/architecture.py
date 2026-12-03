@@ -20,7 +20,7 @@ HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
 GRID = [
     [["cat"], ["feedback.cat"], [], []],
     [["monoidal"], ["feedback"], ["closed.monoidal"], ["rigid", "pivotal"]],
-    [["spacial"], [], [], []],
+    [["spacial"], ["feedback.spacial"], [], []],
     [["braided"], [], [], []],
     [["balanced"], ["feedback.balanced"], [], ["ribbon"]],
     [["symmetric"], ["feedback.symmetric"], ["closed.symmetric"],
@@ -72,6 +72,8 @@ def picture(name):
         f = m.Box("f", x @ x.delay(), x @ x)
         return eq(
             (f >> x @ g).feedback(), (x @ g.delay() >> f).feedback())
+    if name == "feedback.spacial":
+        return eq(f.trace(left=True), f.trace())
     if name == "feedback.balanced":
         return eq(*(d.to_braided() for d in (
             m.Braid(x, x).trace(), m.Twist(x))))
