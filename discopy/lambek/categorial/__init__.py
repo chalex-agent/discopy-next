@@ -17,7 +17,7 @@ Summary
     TermBase
     Constant
     Variable
-    Abstraction
+    Lambda
     FA
     BA
     TypeRaising
@@ -49,18 +49,6 @@ Summary
         tree2diagram
         combine
         parse
-
-.. admonition:: Submodules
-
-    .. autosummary::
-        :template: module.rst
-        :nosignatures:
-        :toctree:
-
-        bobcat
-
-:mod:`~discopy.lambek.categorial.bobcat` needs PyTorch, which the ``lambek``
-extra installs, so it is not imported here: import it on its own.
 """
 
 from __future__ import annotations
@@ -87,7 +75,7 @@ class Ty(closed.monoidal.Ty):
     "Base class for categorial grammar types."
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
     over_factory: ClassVar[type["Over"]]
     under_factory: ClassVar[type["Under"]]
 
@@ -274,11 +262,12 @@ class Functor(closed.monoidal.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(Box, closed.monoidal.TermBase):
+class TermBase(closed.monoidal.TermBase):
     """
-    A term in the internal language of a categorial grammar.
+    A term in the internal language of a categorial grammar, which
+    evaluates to a derivation, see :meth:`eval`.
     """
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     freevars = None
 
     def __call__(self, other, left=False):
@@ -296,10 +285,6 @@ class TermBase(Box, closed.monoidal.TermBase):
 class Constant(TermBase, closed.monoidal.Constant):
     serialised_attrs = ("name", "cod")
 
-    def __init__(self, name: str, cod: Ty):
-        closed.monoidal.Constant.__init__(self, name, cod)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
-
     def simplify(self):
         return self
 
@@ -311,18 +296,29 @@ class Variable(TermBase, closed.monoidal.Variable):
         return self
 
 
-class Abstraction(TermBase, closed.monoidal.Abstraction):
-    serialised_attrs = closed.monoidal.Abstraction.serialised_attrs
+class Lambda(TermBase, closed.monoidal.Lambda):
+    """
+    The abstraction of a variable in a categorial term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(Ty()(lambda: X(lambda x: (Y << X)("f")(x))), Lambda)
+    """
+    serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable
     body: Term
     left: bool = False
 
-    def __init__(self, var: Variable, body: Term, left: bool = False):
-        closed.monoidal.Abstraction.__init__(self, var, body, left)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
-
     def simplify(self):
-        return Abstraction(self.var, self.body.simplify(), self.left)
+        return type(self)(self.var, self.body.simplify(), self.left)
+
+
+class Kappa(Lambda, closed.monoidal.Kappa):
+    """
+    The outermost abstraction of a variable in a categorial term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (Y << X)("f")(x)), Kappa)
+    """
 
 
 class FA(TermBase, closed.monoidal.Application):
@@ -332,7 +328,6 @@ class FA(TermBase, closed.monoidal.Application):
     def __init__(self, function, argument):
         closed.monoidal.Application.__init__(
             self, function, argument, left=False)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
 
     @classmethod
     def from_tree(cls, tree):
@@ -349,7 +344,6 @@ class BA(TermBase, closed.monoidal.Application):
     def __init__(self, argument, function):
         closed.monoidal.Application.__init__(
             self, function, argument, left=True)
-        TermBase.__init__(self, self.name, self.dom, self.cod)
 
     @classmethod
     def from_tree(cls, tree):
@@ -415,7 +409,7 @@ class FTR(TypeRaising):
         child = self.child.simplify()
         f = Variable.fresh(
             "f", self.child.cod >> self.base, child)
-        return Abstraction(f, child(f, left=True))
+        return Lambda(f, child(f, left=True))
 
 
 class BTR(TypeRaising):
@@ -429,7 +423,7 @@ class BTR(TypeRaising):
         child = self.child.simplify()
         f = Variable.fresh(
             "f", self.base << self.child.cod, child)
-        return Abstraction(f, f(child), left=True)
+        return Lambda(f, f(child), left=True)
 
 
 class BinaryTerm(TermBase):
@@ -502,7 +496,7 @@ class FC(BinaryTerm):
         f, g = self.left.simplify(), self.right.simplify()
         x = Variable.fresh(
             "x", self.right.cod.exponent, f, g)
-        return Abstraction(x, f(g(x)))
+        return Lambda(x, f(g(x)))
 
 
 class BC(BinaryTerm):
@@ -519,7 +513,7 @@ class BC(BinaryTerm):
         f, g = self.left.simplify(), self.right.simplify()
         x = Variable.fresh(
             "x", self.left.cod.exponent, f, g)
-        return Abstraction(x, x(f, left=True)(g, left=True), left=True)
+        return Lambda(x, x(f, left=True)(g, left=True), left=True)
 
 
 class FX(BinaryTerm):
@@ -543,7 +537,7 @@ class FX(BinaryTerm):
                 for term in (self.left, self.right))
         var = ob.variable_factory.fresh(
             "x", functor(self.right.cod.exponent), f, g)
-        return ob.abstraction_factory(var, f(g(var)))
+        return ob.lambda_factory(var, f(g(var)))
 
 
 class BX(BinaryTerm):
@@ -567,11 +561,11 @@ class BX(BinaryTerm):
                 for term in (self.left, self.right))
         var = ob.variable_factory.fresh(
             "x", functor(self.left.cod.exponent), f, g)
-        return ob.abstraction_factory(var, g(f(var)))
+        return ob.lambda_factory(var, g(f(var)))
 
 
 type Term = (
-    Constant | Variable | Abstraction | FTR | BTR
+    Constant | Variable | Lambda | FTR | BTR
     | FA | BA | FC | BC | FX | BX)
 
 
@@ -741,7 +735,8 @@ Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory =\
     lambda func, args, left=False: BA(args, func) if left else FA(func, args)
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 
 Ty.over_factory, Ty.under_factory = Over, Under
 

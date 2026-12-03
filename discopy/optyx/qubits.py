@@ -810,6 +810,8 @@ class Z(Channel):
         return f"{factory_name(type(self))}({len(self.dom)}, "\
             f"{len(self.cod)}, {self.phase!r})"
 
+    __str__ = diagram.unqualified_repr
+
     @classmethod
     def from_tree(cls, tree: dict):
         return cls(
@@ -922,6 +924,8 @@ class X(Channel):
     def __repr__(self):
         return f"{factory_name(type(self))}({len(self.dom)}, "\
             f"{len(self.cod)}, {self.phase!r})"
+
+    __str__ = diagram.unqualified_repr
 
     from_tree = classmethod(Z.from_tree.__func__)
 

@@ -30,6 +30,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
     InterchangeEquation
     Sampler
 
@@ -83,8 +84,10 @@ as context, each used once and in order.
 A term has exactly one output, and the translation between diagrams and
 terms is faithful for the diagrams that have exactly one too:
 :meth:`Diagram.to_term` reads one variable for each wire
-and a ``let`` for each box but the last, which gives the output and needs
-none, and :meth:`TermBase.eval` gives the diagram back, box for box. A
+and a ``let`` for each box, inlined where the box has one output used once:
+the term is in :meth:`~discopy.cat.TermBase.canonical_form`, and
+:meth:`TermBase.eval` gives the diagram back up to interchange, see
+:class:`InterchangeEquation`. A
 diagram with any other number of outputs is refused rather than read as the
 term of a different diagram.
 
@@ -92,9 +95,8 @@ term of a different diagram.
 >>> f, g, h = Box('f', x, y), Box('g', x, z), Box('h', y @ z, x)
 >>> diagram = f @ x >> y @ g >> h
 >>> print(diagram.to_term())
-(x @ x)(lambda x0, x1: let(f(x0), lambda x2: \
-let(g(x1), lambda x3: h(x2, x3))))
->>> assert diagram.to_term().eval() == diagram
+(x @ x)(lambda x0, x1: h(f(x0), g(x1)))
+>>> assert InterchangeEquation(diagram.to_term().eval(), diagram)
 >>> (f @ g).to_term()
 Traceback (most recent call last):
     ...
@@ -114,7 +116,7 @@ closed diagram reads as a lambda term by default, see
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
 (X @ X)(lambda x0, x1: Pack((Y * Z))(f(x0), g(x1)))
->>> assert TermBase.from_diagram(packed).eval() == packed
+>>> assert InterchangeEquation(TermBase.from_diagram(packed).eval(), packed)
 
 Beta reduction :math:`(\\kappa x. e)(c) = e[c / x]` inlines the ``let`` of a
 box with one output, and :meth:`TermBase.normal_form` inlines them all. It is
@@ -179,11 +181,9 @@ from discopy import (
     abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
-# pylint: disable-next=unused-import  # the redex a term prints as
-from discopy.cat import let  # noqa: F401
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Hom, Obj, TestableGeneric,
-    Var, axiom)
+    GENERATORS, Equation as AbstractEquation, Hom, Obj, Tensor,
+    TestableGeneric, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -224,6 +224,7 @@ class Colour(cat.Ob):
 
     name: str
     label: "str | None" = field(default=None, compare=False)
+    serialised_attrs = ("name", "label")
 
     @classmethod
     def strategy(cls):
@@ -285,6 +286,7 @@ class Wire(cat.Ob):
     >>> assert x.dagger() != Wire('x', green, red) and x.dagger().dagger() == x
     >>> assert str(x.dagger()) == "x[::-1]" and str(x) == "x"
     """
+    serialised_attrs = ("name", "dom", "cod", "is_dagger")
 
     def __init__(self, name: str, dom: Colour | None = None,
                  cod: Colour | None = None, is_dagger: bool = False):
@@ -325,19 +327,6 @@ class Wire(cat.Ob):
         return hash(
             (factory_key(type(self)),
              self.name, self.dom, self.cod, self.is_dagger))
-
-    def __lt__(self, other):
-        """
-        Wires are ordered by name, then by ``repr``, which tells apart two
-        unequal wires of one name, e.g. a wire and its dagger: of two unequal
-        wires, exactly one is less than the other.
-
-        >>> x = Wire('x')
-        >>> assert Wire('w') < x < x.dagger() and not x.dagger() < x
-        >>> assert x.dagger() > x and not x > x.dagger() and not x < x
-        """
-        return self != other\
-            and (self.name, repr(self)) < (other.name, repr(other))
 
     def __repr__(self):
         colours = "" if self.dom is None and self.cod is None\
@@ -571,6 +560,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
 
     >>> assert t.name == "Ty" and str(t) == "x @ y @ z"
     """
+    serialised_attrs = ("*inside", "dom", "cod")
     ob = Colour
     generator_factory = Wire
     box_factory = classproperty(lambda cls: cls.generator_factory)
@@ -807,25 +797,6 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             for ob in self.inside if isinstance(ob, cat.Ob)
             for atom in ob.atoms()]
 
-    def __lt__(self, other):
-        """
-        Types are ordered by length first, then lexicographically on the
-        objects inside, e.g. ``Ty('a') < Ty('b') < Ty('a', 'b')``, then by
-        ``repr``, which tells apart the empty types of two colours: of two
-        unequal types, exactly one is less than the other. The remaining
-        comparisons are filled in by :func:`functools.total_ordering` on the
-        :class:`cat.Ob` base class.
-
-        >>> x, y, z = map(Ty, "xyz")
-        >>> assert sorted([z, x @ y, x, y]) == [x, y, z, x @ y]
-        >>> assert x < x[::-1] and x[::-1] > x and not x > x[::-1]
-        >>> assert Ty.id(Colour('green')) < Ty.id(Colour('red'))
-        """
-        assert_isinstance(other, Ty)
-        return self != other\
-            and (len(self.inside), self.inside, repr(self))\
-            < (len(other.inside), other.inside, repr(other))
-
     def __setstate__(self, state):
         if 'inside' not in state and "_objects" in state:
             state["inside"] = state['_objects']
@@ -937,6 +908,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     >>> assert CX @ 2 >> 2 @ CX == CX @ CX
     """
+    serialised_attrs = ("inside", "dom", "cod")
     ob = Colour
     generator_factory = int
     box_factory = None
@@ -1111,6 +1083,8 @@ class Layer(cat.Box, ColouredMonoid):
             tensoring ``n`` layers takes linear rather than quadratic time.
     """
     ob = Ty
+    then_is_tensor = ColouredMonoid.then_is_tensor.inapplicable(
+        messages.LAYERS_DO_NOT_MONOID)
 
     def __setstate__(self, state):
         if 'boxes_or_types' not in state:
@@ -1818,6 +1792,41 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         return [box for layer in self.inside for box in layer.boxes]
 
     @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a diagram, i.e. the union of those of its boxes:
+        the names of the effects it has. A diagram is graded by the powerset
+        of the names, as in the monoidal categories graded by a partial
+        commutative monoid of :cite:t:`EarnshawNesterRoman26`: two boxes
+        interchange when their locations are disjoint, and a box with none
+        is central, see :attr:`is_central`. With one location for every
+        effectful box, this is the free effectful category of
+        :cite:t:`RomanSobocinski25`, each location a runtime wire.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x, locations={'io'}), Box('g', x, x)
+        >>> assert (f @ g).locations == {'io'} and not g.locations
+        """
+        return frozenset().union(*(
+            getattr(box, "locations", ()) for box in self.boxes))
+
+    @property
+    def is_central(self) -> bool:
+        """
+        Whether the diagram has no location, so that it interchanges with
+        every diagram. This is sound but not complete: a diagram with
+        locations may still be central, e.g. an effect followed by its
+        inverse.
+
+        >>> x = Ty('x')
+        >>> assert Box('f', x, x).is_central
+        >>> assert not Box('f', x, x, locations={'io'}).is_central
+        """
+        return not self.locations
+
+    @property
     def offsets(self) -> list[int]:
         """ The offset of a box is the length of the type on its left. """
         return [
@@ -2010,9 +2019,10 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         Read a diagram with exactly one output as a term of the planar
         linear kappa calculus, see :class:`TermBase`: a variable for each
         wire, ``x0, ..., x{n - 1}`` for the inputs, and a ``let`` for each
-        box in the order of the layers, but the last when it gives the
-        output, so that :meth:`TermBase.eval` gives the
-        diagram back, box for box.
+        box in the order of the layers, in its
+        :meth:`~discopy.cat.TermBase.canonical_form`: a box with one output
+        used once is inlined as the argument of another, so that
+        :meth:`TermBase.eval` gives the diagram back up to interchange.
 
         A term has one output: a diagram with any other number of them is
         refused. Every box is a constant, structural ones included, e.g. a
@@ -2031,6 +2041,9 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         x(lambda x0: let(f(x0), lambda x1, x2: \
 let(e(x2), lambda: h(x1), offset=1)))
         >>> assert (f >> g).to_term().eval() == f >> g
+        >>> k = Box('k', x, y)
+        >>> print((k @ k >> g).to_term())
+        (x @ x)(lambda x0, x1: g(k(x0), k(x1)))
         """
         return self.term_factory.from_diagram(self)
 
@@ -2052,6 +2065,29 @@ let(e(x2), lambda: h(x1), offset=1)))
         dom, layers = self.encode()
         return self.ar.decode(dom, [
             pair for layer in layers for pair in layer])
+
+    @classmethod
+    def generator_strategy(  # pylint: disable=arguments-differ
+            # terminal strategy: declares its own keyword-only bounds
+            cls, *, dom=None, cod=None, locations=None):
+        """
+        Generate the boxes of the category, see :meth:`Box.strategy`: from
+        :class:`~discopy.abc.SymmetricCategory` up, boxes carry no
+        :attr:`locations` yet, so ``locations=False`` is a no-op and
+        ``locations=True`` is refused.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> assert find(Diagram.generator_strategy(locations=False),
+        ...             lambda box: True).is_central
+        """
+        if issubclass(cls, abc.SymmetricCategory):
+            if locations:
+                raise NotImplementedError(messages.SYMMETRIC_INTERCHANGE)
+            return super().generator_strategy(dom=dom, cod=cod)
+        return super().generator_strategy(
+            dom=dom, cod=cod, locations=locations)
 
     @axiom
     def hypergraph_identity[X: Obj[Ty]](
@@ -2090,6 +2126,28 @@ let(e(x2), lambda: h(x1), offset=1)))
     ) -> testable.Equation[hypergraph.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
         return cat.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
+
+    @axiom
+    def disjoint_interchange[
+            A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
+            cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
+    ) -> testable.Equation[tuple[Hom[Self, Tensor[A, C], Tensor[B, D]], ...]]:
+        """
+        Two diagrams interchange iff their :attr:`locations` are disjoint:
+        sliding the boxes of ``g`` past those of ``f`` yields
+        ``f.dom @ g >> f @ g.cod`` when they are disjoint, and raises
+        :class:`~discopy.utils.AxiomError` when they share a location.
+        """
+        moved, n = (f @ g).to_staircases(), len(f.boxes)
+        try:
+            for i in range(n, len(moved)):
+                moved = moved.interchange(i, i - n, left=True)
+            result: tuple = (moved, )
+        except AxiomError:
+            result = ()
+        expected = ((f.dom @ g >> f @ g.cod).to_staircases(), )\
+            if f.locations.isdisjoint(g.locations) else ()
+        return testable.Equation(result, expected)
 
     @axiom
     def drawing_dagger_involution[A: Obj[Ty], B: Obj[Ty]](
@@ -2265,7 +2323,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         * for a box with no inputs, the boxes whose outputs enclose the gap it
           sits in, with the boxes above them: a box with no outputs joins two
           gaps, enclosed by the boxes that enclose both,
-        * the boxes with no outputs that joined a gap between its inputs.
+        * the boxes with no outputs that joined a gap between its inputs,
+        * the boxes before it that share one of its :attr:`locations`.
 
         Example
         -------
@@ -2285,11 +2344,14 @@ let(e(x2), lambda: h(x1), offset=1)))
             len(self.dom) + 1) * [(frozenset(), frozenset())]
         above: "list[frozenset[int]]" = []
         result: "list[tuple[int, ...]]" = []
-        for box, offset in zip(self.boxes, self.offsets):
+        boxes = self.boxes
+        for box, offset in zip(boxes, self.offsets):
             n, m, j = len(box.dom), len(box.cod), len(result)
             inputs = {i for i in wires[offset:offset + n] if i is not None}\
                 .union(*(gap[1] for gap in gaps[offset + 1:offset + n]))\
                 if n else set(gaps[offset][0])
+            inputs |= {i for i, other in enumerate(boxes[:j])
+                       if other.locations & box.locations}
             above.append(frozenset(inputs).union(*(above[i] for i in inputs)))
             left, right = gaps[offset], gaps[offset + n]
             if not n:
@@ -2505,6 +2567,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         if j < i:
             i, j = j, i
         box0, box1 = self.boxes[i], self.boxes[j]
+        if box0.locations & box1.locations:
+            raise AxiomError(messages.INTERCHANGER_ERROR.format(box0, box1))
         off0, off1 = self.offsets[i], self.offsets[j]
         box0_left_of_box1 = off1 >= off0 + len(box0.cod)
         box0_right_of_box1 = off0 >= off1 + len(box1.dom)
@@ -2592,6 +2656,9 @@ let(e(x2), lambda: h(x1), offset=1)))
         if any(len(layer.boxes) > 1 for layer in self.inside):
             diagram = self.to_staircases()
             yield diagram
+        if diagram.locations:
+            yield from diagram.place(left=left)
+            return
         while True:
             no_more_moves = True
             boxes, offsets = diagram.boxes, diagram.offsets
@@ -2606,6 +2673,51 @@ let(e(x2), lambda: h(x1), offset=1)))
                     no_more_moves = False
             if no_more_moves:
                 break
+
+    def place(self, left=False) -> "Iterator[Diagram]":
+        """
+        The interchanges of a staircase diagram that place its boxes one at a
+        time, each the leftmost that can go next, i.e. whose
+        :meth:`dependencies` are placed, or the rightmost when ``left``.
+
+        Rewriting by interchangers is not confluent once two boxes share a
+        location: with ``b`` and ``d`` on ``io`` and ``a`` central, on three
+        wires, ``b, d, a`` and ``a, b, d`` are equal up to interchange and
+        :meth:`normalize` would move neither. Placing gives both the same
+        normal form, and that of :cite:t:`DelpeuchVicary22` when every box is
+        central and the diagram is boundary-connected: a box left of the one
+        above it, and that does not depend on it, could go first, so it
+        would have been placed first.
+
+        Parameters:
+            left : Passed to :meth:`interchange`, and whether to place the
+                rightmost box rather than the leftmost.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> a = Box('a', x, x)
+        >>> b, d = (Box(name, x, x, locations={'io'}) for name in 'bd')
+        >>> one = x @ x @ b >> d @ x @ x >> x @ a @ x
+        >>> two = x @ a @ x >> x @ x @ b >> d @ x @ x
+        >>> for step in one.place(): print(step)
+        x @ x @ b >> x @ a @ x >> d @ x @ x
+        x @ a @ x >> x @ x @ b >> d @ x @ x
+        >>> assert one.normal_form() == two.normal_form() == two
+        """
+        diagram, dependencies = self, self.dependencies()
+        order = list(range(len(self)))
+        for k in range(len(self)):
+            candidates = []
+            for j in range(k, len(diagram)):
+                if set(dependencies[order[j]]) <= set(order[:k]):
+                    offset = diagram.interchange(j, k, left=left).offsets[k]
+                    candidates.append((-offset if left else offset, j))
+            _, j = min(candidates)
+            for i in range(j, k, -1):
+                diagram = diagram.interchange(i, i - 1, left=left)
+                yield diagram
+            order.insert(k, order.pop(j))
 
     def normal_form(
             self, normalize: Callable | None = None, **params) -> "Diagram":
@@ -2811,6 +2923,8 @@ class Box(cat.Box, Diagram):
         cod : The codomain of the box, i.e. the output.
         data (any) : Extra data in the box, default is :code:`None`.
         is_dagger (bool, optional) : Whether the box is dagger.
+        locations (Iterable[str], optional) : The names of the effects the
+            box has, none by default, see :attr:`Diagram.locations`.
 
     Other parameters
     ----------------
@@ -2947,7 +3061,19 @@ class Box(cat.Box, Diagram):
         :align: center
     """
 
+    serialised_attrs = (*cat.Box.serialised_attrs, "locations")
+
+    locations: frozenset[str] = frozenset()
+
     def __init__(self, name: str, dom: Ty, cod: Ty, **params):
+        locations = params.pop("locations", ())
+        if isinstance(locations, str):
+            raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
+                locations, locations))
+        locations = frozenset(locations)
+        for location in locations:
+            assert_isinstance(location, str)
+        self.locations = locations
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3028,7 +3154,83 @@ class Box(cat.Box, Diagram):
                 self.draw_vertically)
         return box
 
+    def setoid(self):
+        """
+        That of :class:`cat.Box`, with the :attr:`locations` when there are
+        some: two boxes with different effects are different boxes.
+
+        >>> x = Ty('x')
+        >>> assert Box('f', x, x, locations={'io'}) != Box('f', x, x)
+        """
+        locations = tuple(sorted(self.locations))
+        return super().setoid() + ((locations, ) if locations else ())
+
+    def __repr__(self):
+        result = super().__repr__()
+        if self.is_dagger or not self.locations:
+            return result
+        locations = ", ".join(map(repr, sorted(self.locations)))
+        return result[:-1] + f", locations={{{locations}}})"
+
+    def to_tree(self) -> dict:
+        """
+        That of :class:`cat.Box`, with the sorted :attr:`locations` when there
+        are some.
+
+        >>> box = Box('f', Ty('x'), Ty('x'), locations={'mem', 'io'})
+        >>> box.to_tree()['locations']
+        ['io', 'mem']
+        """
+        tree = super().to_tree()
+        if self.locations:
+            tree["locations"] = sorted(self.locations)
+        return tree
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Box:
+        """
+        The inverse of :meth:`to_tree`, reading the :attr:`locations` back.
+
+        >>> box = Box('f', Ty('x'), Ty('x'), locations={'io'})
+        >>> assert Box.from_tree(box.to_tree()) == box
+        """
+        box = super().from_tree(tree)
+        if tree.get("locations"):
+            box = box.rebuild(locations=tree["locations"])
+        return box  # ty: ignore[invalid-return-type]
+
     is_identity = False
+
+    @classmethod
+    def strategy(
+            cls, *, types=None, dom=None, cod=None, locations=None):
+        """
+        Generate fresh free boxes, with :attr:`locations` drawn sometimes at
+        the planar levels (never from :class:`~discopy.abc.SymmetricCategory`
+        up unless asked explicitly), so the property matrix exercises
+        located boxes without breaking the laws above them that interchange
+        any two boxes, e.g. bifunctoriality.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> assert find(Box.strategy(), lambda box: box.is_central).is_central
+        >>> assert find(Box.strategy(), lambda box: box.locations).locations
+        """
+        from hypothesis import strategies as st
+
+        if locations is None:
+            locations = not issubclass(cls, abc.SymmetricCategory)
+        if not locations:
+            return super().strategy(types=types, dom=dom, cod=cod)
+        types = cls.ob.strategy() if types is None else types
+        doms = types if dom is None else st.just(dom)
+        cods = types if cod is None else st.just(cod)
+        effect_sets = st.sampled_from(
+            ((), ("a", ), ("b", ), ("c", ), ("a", "b")))
+        return st.tuples(st.uuids(), doms, cods, effect_sets).map(
+            lambda args: cls(
+                f"f_{args[0].hex}", args[1], args[2], locations=args[3]))
 
     @classmethod
     def atomic_strategy(cls, types=None):
@@ -3669,7 +3871,21 @@ class TermBase(cat.TermBase):
     cod: Ty
     sampler_factory: ClassVar[type[Sampler]]
 
+    let_factory: ClassVar[type[Let]]
+
     strategy = classmethod(cat.TermBase.strategy.__func__)
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The :func:`let` a statement prints as, in any module of terms.
+
+        >>> x = Ty('x')
+        >>> term = let(Variable('a', x), lambda b: b)
+        >>> assert eval(str(term), {**TermBase.environment(), 'a': term.arg})\\
+        ...     == term
+        """
+        return {**super().environment(), "let": let}
 
     @staticmethod
     def wires(typ: Ty) -> list[Ty]:
@@ -3718,8 +3934,10 @@ class TermBase(cat.TermBase):
         result, = wires
         for expression, outputs, offset in reversed(steps):
             result = expression if outputs == [result]\
-                else cls.bind(outputs, result, offset)(expression)
-        return cls.bind(inputs, result) if inputs else result
+                else cls.let_factory(cls.bind(outputs, result, offset),
+                                     expression)
+        return (cls.bind(inputs, result) if inputs else result)\
+            .canonical_form()
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:
@@ -3811,9 +4029,21 @@ class Variable(TermBase, cat.Variable):
     Traceback (most recent call last):
         ...
     ValueError: Expected exactly one output, got x @ x: a term has one.
+
+    Its type is read at the level of its terms with :meth:`Ty.cast`, so that
+    one of a level neither above nor below raises, and so does a kappa
+    binding it:
+
+    >>> from discopy import balanced, feedback
+    >>> assert balanced.Variable('a', x).cod == balanced.Ty('x')
+    >>> balanced.Variable('a', feedback.Ty('x'))
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected monoidal.Wire, got feedback.Ty instead.
     """
 
     def __init__(self, name: str, cod: Ty):
+        cod = self.functor.cod.ob.cast(cod)
         if len(cod) != 1:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(cod))
         super().__init__(name, cod)
@@ -3867,6 +4097,7 @@ type y.
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
         self.scan_constants(func, arg)
+        self.outermost(func, arg)
         if arg.stack or func.offset is None\
                 or func.stack[:len(arg.cod)] != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
@@ -3896,13 +4127,46 @@ type y.
             self.stack @ self.types(func.freevars[func.offset:])))
         return left @ self.arg.eval(functor) @ right >> func.eval(functor)
 
+    def canonical_form(self):
+        """
+        The canonical form of an application, see
+        :meth:`~discopy.cat.TermBase.canonical_form`: a statement that is
+        the argument of a term is lifted out of it, so that the term is
+        applied in its body.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> k = Constant(Box('k', x, y @ y))
+        >>> h, g = Constant(Box('h', y @ y, x)), Constant(Box('g', x, y))
+        >>> term = g(let(k(Variable('a', x)), lambda b, c: h(b, c)))
+        >>> print(term.canonical_form())
+        let(k(a), lambda b, c: g(h(b, c)))
+        """
+        result = self.func.canonical_form()(self.arg.canonical_form())
+        if result.stack:
+            return result
+        head, arguments = result.spine
+        for i in reversed(range(len(arguments))):
+            if isinstance(statement := arguments[i], Let):
+                others = arguments[:i] + arguments[i + 1:]
+                variables, body = statement.func.rename(head, *others)
+                before = head(*arguments[:i])
+                return statement.let_factory(statement.bind(
+                    variables, before(body, *arguments[i + 1:]),
+                    before.offset + statement.func.offset),
+                    statement.arg).canonical_form()
+        return result
+
 
 class Kappa(TermBase, cat.Kappa):
     """
     The abstraction of a block of ``variables`` of the ``body``, contiguous
-    in its context and next to its stack if it has one: they join the stack
-    where they stand, at its front if they are left of it and at its back
-    otherwise, so that the kappa of a term is the same diagram.
+    in its context and left of its stack if it has one: they join the stack
+    at its front, so that the kappa of a term is the same diagram. A kappa
+    is the outermost abstraction of a term or the head of a :class:`Let`,
+    see :meth:`~discopy.cat.Application.outermost`, and one of no variable
+    has a body with no stack.
 
     Parameters:
         variables : The variables to bind, in the order of the context.
@@ -3924,7 +4188,18 @@ class Kappa(TermBase, cat.Kappa):
     >>> term = Kappa((b, ), f(a, b))
     >>> assert term.freevars == [a] and term.stack == y
     >>> assert term == y(lambda b: f(a, b)) and term.eval() == f.box
-    >>> assert Kappa((a, ), term).stack == x @ y == Kappa((a, ), f(a)).stack
+    >>> assert Kappa((a, ), f(a)).stack == x @ y
+    >>> Kappa((a, ), term)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a kappa outermost or bound by a let, got \
+y(lambda b: f(a, b)): below closed, there is no exponential to type an \
+abstraction anywhere else.
+    >>> Kappa((), f(a), 1)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected a variable to bind over the stack of f(a): a kappa \
+of no variable has nothing to join it.
     >>> Kappa((b, a), f(a, b))
     Traceback (most recent call last):
         ...
@@ -3969,13 +4244,13 @@ f(c, b), which has no stack to say where it stands.
         start = self.start(variables, body, offset)
         stop = start + len(variables)
         if tuple(body.freevars[start:stop]) != variables\
-                or body.offset not in (None, start, stop):
+                or body.offset not in (None, stop):
             raise ValueError(self.unbound.format(
                 body, ", ".join(x.name for x in variables)))
         self.variables, self.body, self.offset = variables, body, start
         self.freevars = body.freevars[:start] + body.freevars[stop:]
-        self.cod, bound = body.cod, body.types(variables)
-        self.stack = bound @ body.stack if self.front else body.stack @ bound
+        self.cod = body.cod
+        self.stack = body.types(variables) @ body.stack
 
     @staticmethod
     def binds(variables: tuple, body: cat.TermBase) -> bool:
@@ -3995,6 +4270,10 @@ f(c, b), which has no stack to say where it stands.
         ``offset``, which is refused when it says otherwise.
         """
         names = ", ".join(x.name for x in variables) or "no variable"
+        if isinstance(body, cat.Kappa):
+            raise ValueError(messages.NOT_OUTERMOST.format(body))
+        if not variables and body.stack:
+            raise ValueError(messages.NOTHING_TO_BIND.format(body))
         if not cls.binds(variables, body):
             raise ValueError(cls.unbound.format(body, names))
         expected = cls.place(variables, body)
@@ -4009,8 +4288,180 @@ f(c, b), which has no stack to say where it stands.
                 messages.WRONG_OFFSET.format(wanted, names, body, start))
         return start
 
+    def canonical_form(self):
+        """
+        The kappa of the canonical form of its body, see
+        :meth:`~discopy.cat.TermBase.canonical_form`.
 
-type Term = Variable | Constant | Application | Kappa
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> print(x(lambda a: let(f(a), lambda b: g(b))).canonical_form())
+        x(lambda a: g(f(a)))
+        """
+        return type(self)(
+            self.variables, self.body.canonical_form(), self.offset)
+
+    def rename(self, *terms: cat.TermBase) -> tuple[tuple, cat.TermBase]:
+        """
+        The variables and the body of a kappa, its variables renamed when
+        they are free in one of the terms, so that a term it is moved into
+        captures none of them.
+
+        Parameters:
+            terms : The terms in whose scope the body is moved.
+
+        Example
+        -------
+        >>> x = Ty('x')
+        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
+        >>> variables, body = x(lambda a: f(a)).rename(a)
+        >>> print(variables, body)
+        (monoidal.Variable('a_', monoidal.Ty(monoidal.Wire('x'))),) f(a_)
+        """
+        variables, body = list(self.variables), self.body
+        free = {x for term in terms for x in term.freevars}
+        for i, variable in enumerate(variables):
+            if variable in free:
+                variables[i] = self.variable_factory.fresh(
+                    variable.name, variable.cod, body, *terms)
+                body = body.substitute({variable: variables[i]})
+        return tuple(variables), body
+
+
+class Let(Application):
+    """
+    The statement ``let x = c in e``: a :class:`Kappa` of the variables
+    ``x``, over a body ``e`` with no stack, applied to an expression ``c``
+    of their types, with no stack either. It binds as many variables as
+    the expression has outputs, so that it names the outputs of a box with
+    several, and it evaluates as the application it is: the expression,
+    then the body.
+
+    Beta reduction is the inlining of a statement, see :meth:`normal_form`:
+    a term of :mod:`~discopy.cat` has none, since a sequence of boxes needs
+    no name for the output of one.
+
+    Parameters:
+        func : The kappa of the variables over the body.
+        arg : The expression.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+    >>> a = Variable('a', x)
+    >>> term = let(f(a), lambda b: g(b))
+    >>> assert term == Let(y(lambda b: g(b)), f(a))
+    >>> print(term)
+    let(f(a), lambda b: g(b))
+    >>> assert term.eval() == f.box >> g.box
+    >>> assert term.normal_form() == g(f(a))
+    >>> Let(Constant(Box('k', y @ y, x)), f(a))
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected the kappa of a body with no stack, of the type of \
+f(a), got k.
+    """
+    func: Kappa
+    statement = True
+
+    def __init__(self, func: Kappa, arg: cat.TermBase):
+        if not isinstance(func, cat.Kappa) or func.body.stack\
+                or func.stack != arg.cod:
+            raise ValueError(messages.NOT_A_LET.format(arg, func))
+        super().__init__(func, arg)
+
+    def __str__(self):
+        return f"let({self.arg}, {self.func.function})"
+
+    @staticmethod
+    def contractible(func: Kappa, arg: cat.TermBase) -> bool:
+        """
+        Whether a statement is a redex to contract: it binds one variable,
+        which may be free in the expression, which it shadows, e.g. in
+        ``let(f(a), lambda a: g(a))``.
+        """
+        # pylint: disable=unused-argument  # any expression is substituted
+        return len(func.variables) == 1
+
+    def normal_form(self):
+        """
+        Inline the expression of the statement in place of its variable,
+        when it binds one, see :meth:`contractible`: the substitution is
+        kept only when it keeps the context of the term, so that nothing
+        crosses.
+        """
+        func, arg = self.func.normal_form(), self.arg.normal_form()
+        redex = type(self)(func, arg)
+        if not self.contractible(func, arg):
+            return redex
+        result = func.body.substitute({func.head: arg})
+        return result if result.context == redex.context else redex
+
+    def canonical_form(self):
+        """
+        Rewrite the statements of a term, and never a lambda: inline one
+        whose expression has one output used once, see :meth:`normal_form`,
+        and move one nested on the left of another to the right, the
+        commuting conversion ``let(let(e, lambda y: f), lambda u: h) ==
+        let(e, lambda y: let(f, lambda u: h))``.
+
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
+        >>> a = Variable('a', x)
+        >>> term = let(let(k(a), lambda b, c: k(h(b, c))),
+        ...            lambda d, e: h(d, e))
+        >>> print(term.canonical_form())
+        let(k(a), lambda b, c: let(k(h(b, c)), lambda d, e: h(d, e)))
+        >>> print(let(k(a), lambda b, c: h(b, c)).canonical_form())
+        let(k(a), lambda b, c: h(b, c))
+        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> assert let(f(a), lambda b: g(b)).canonical_form() == g(f(a))
+        """
+        func, arg = self.func.canonical_form(), self.arg.canonical_form()
+        if isinstance(arg, Let):
+            variables, expression = arg.func.rename(func)
+            return type(self)(self.bind(
+                variables, type(self)(func, expression),
+                func.offset + arg.func.offset), arg.arg).canonical_form()
+        redex = type(self)(func, arg)
+        if not self.contractible(func, arg):
+            return redex
+        result = func.body.substitute({func.head: arg})
+        return result.canonical_form()\
+            if result.context == redex.context else redex
+
+
+type Term = Variable | Constant | Application | Kappa | Let
+
+
+def let(expression: cat.TermBase, body: Callable,
+        offset: int | None = None) -> Let:
+    """
+    Bind the outputs of an ``expression`` in the ``body`` of a Python
+    function, a variable for each output named after its parameters, see
+    :class:`Let`.
+
+    Parameters:
+        expression : The term that is evaluated, with no stack.
+        body : A function from a variable for each output to a term.
+        offset : Passed to :class:`Kappa`, for an expression of no output.
+
+    Example
+    -------
+    >>> x, y = Ty('x'), Ty('y')
+    >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
+    >>> term = let(k(Variable('a', x)), lambda b, c: h(b, c))
+    >>> print(term)
+    let(k(a), lambda b, c: h(b, c))
+    >>> assert term.eval() == k.box >> h.box
+    """
+    kappa = expression.kappa_factory.from_callable(
+        expression.cod, offset)(body)
+    return highest(
+        kappa.let_factory, expression.let_factory)(kappa, expression)
 
 
 class InterchangeEquation(Equation):
@@ -4204,13 +4655,15 @@ class Sampler:
         expression = self.state(types[0], middle, level) if len(types) == 1\
             else self.spine(types, middle)
         body = self.state(cod, inside, level + len(types))
-        return self.terms.bind(variables, body, len(left))(expression)
+        return self.terms.let_factory(
+            self.terms.bind(variables, body, len(left)), expression)
 
 
 TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
 Diagram.term_factory = Ty.term_factory = TermBase
 TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
 TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+TermBase.let_factory = Let
 
 __getattr__ = deprecated_alias(__name__, {"PRO": "Nat"})
 

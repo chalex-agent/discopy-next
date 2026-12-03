@@ -189,3 +189,18 @@ def test_transparency_of_nan_and_inf(box):
     other = eval(repr(box), environment(module))
     assert np.array_equal(other.array, box.array, equal_nan=True)
     assert repr(other) == repr(box)
+
+
+@pytest.mark.parametrize("module, box", [
+    (zx, zx.And()), (zx, zx.Or(3).dagger()), (zx, zx.Z(1, 2, .25)),
+    (zw, zw.W(2)), (zw, zw.Add(2)), (zw, zw.Create(2, 0)),
+    (zw, zw.ZBox(1, 2, [1, 1j])), (zw, zw.Multiply().dagger()),
+    (diagram, diagram.DualRail()),
+    (diagram, diagram.PhotonThresholdDetector()),
+    (qubits, qubits.Z(1, 2, .25)), (qubits, qubits.X(2, 1, .5))])
+def test_strings_read_back(module, box):
+    namespace = {
+        name: value for name, value in vars(module).items()
+        if not name.startswith("_")}
+    assert eval(str(box), namespace) == box
+    assert eval(repr(box), environment(module)) == box

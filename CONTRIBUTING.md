@@ -190,7 +190,7 @@ reasons, and `-x` to stop at the first genuine failure.
 
 `proptest/conftest.py` registers four Hypothesis profiles over the
 `.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `pr` for the small budget a pull request runs with, which CI
+by default, `pr` for the small budget `main` runs with, which CI
 runs under `--hypothesis-seed=0` so that it draws the same examples every
 time (the profile does not fix the seed itself: pass the flag locally too,
 and the database it replays still differs from CI's), and `explore` for
@@ -255,10 +255,13 @@ A test of the matrix carries `pytest.mark.cell`, which is what the report
 keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
-The `proptest` GitHub workflow runs this suite on every pull request, on
-`main` and on manual dispatch, each at `pr`'s twenty examples under
-`--hypothesis-seed=0`, with one worker per vCPU. It carries the report
-between runs as an artifact, and on narrower terms than the example database:
+The `proptest` GitHub workflow runs this suite on every pull request under
+`fast`, one cell per declaration of a law, and on `main` and on manual
+dispatch the whole matrix at `pr`'s twenty examples under
+`--hypothesis-seed=0`, each with one worker per vCPU: a law a pull request
+breaks only at a level that inherits it fails on `main` after the merge. It
+carries the report between runs of the whole matrix as an artifact, and on
+narrower terms than the example database:
 a baseline is a claim about what `main` checks rather than a pile of examples
 any run may add to, so it is taken from a **successful** run **of `main`**
 only. A pull request never uploads one, a dispatch on a feature branch that
@@ -405,32 +408,6 @@ GitHub workflow runs all four on `main` and on a pull request touching
 `benchmark/test_egraph.py`, which the test replays, or what installs the
 environment.
 
-## Build the paper
-
-`paper/` holds the source of the tool paper, in [Typst](https://typst.app), and it is checked
-as the code is. `test/paper_build.py` runs its Python listings in order in one namespace, as
-`test/readme.py` runs the README's, draws each figure from the value a listing named, once
-with the Typst backend and once with the TikZ one, writes its LaTeX with `paper/transpile.py`,
-and compiles both where their compiler is installed:
-
-```shell
-uv sync --group all
-uv run pytest test/paper_build.py -rs
-uv run python -m paper.build --pdf  # paper/main.pdf from Typst, paper/latex.pdf from LaTeX
-```
-
-Typst downloads the CeTZ package on its first run. The LaTeX build needs `latexmk` and what
-`paper/preamble.tex` loads, on Debian the packages the `paper` workflow installs: its test is
-skipped without `latexmk`, and fails with it when a package is missing. A `python` fence of the paper runs, a `py` fence is shown and not run, and
-`#drawing("name")` is the drawing of the value `name` of the listings. `paper/transpile.py`
-reads the part of Typst its docstring lists and raises `Unsupported` on anything else: write
-the paper within it, or add the LaTeX of what you need to it. The references are those of the
-docs, `docs/discopy.bib`. `paper/figures/`, `paper/main.tex` and the PDFs are built, not
-committed: the `paper` workflow uploads them as the `paper` artifact, on `main` and on a pull
-request that touches the paper or the library its listings run. The tests that build the paper
-are marked `slow`, since its listings import PyTorch and JAX: on a pull request that workflow
-is what runs them.
-
 ## Build the docs
 
 You can build the documentation locally with [sphinx](https://www.sphinx-doc.org/en/master/):
@@ -558,9 +535,9 @@ We use the following convention so that documentation images are generated and c
 ```
 Example
 -------
->>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
->>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
->>> (f0 @ f1).draw(doctest='docs/_static/monoidal/tensor-example.svg')
+>>> X, Y, Z, W = Ty("X"), Ty("Y"), Ty("Z"), Ty("W")
+>>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+>>> (f0 @ f1).draw(doctest="docs/_static/monoidal/tensor-example.svg")
 
 .. image:: /_static/monoidal/tensor-example.svg
     :align: center

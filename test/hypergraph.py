@@ -1399,3 +1399,20 @@ def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
     assert counts[1] <= 8 * counts[0]
     with raises(AxiomError):
         H(x, x, (), ((0, ), (), (0, )), {0: Ty('y')})
+
+
+def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
+    from discopy.closed.markov import (
+        Ty, Box, Cofunction, Copy, Curry, Diagram)
+    from discopy.markov import Layer
+    a = Ty('a')
+    b = a >> a
+    layer = Layer(Cofunction(a @ a, []), Box('f', Ty(), b))
+    term = Curry(Diagram(inside=(layer, ), dom=a @ a, cod=b), n=1, left=True)
+    for diagram in (term, term >> Copy(term.cod)):
+        graph = diagram.to_hypergraph()
+        assert type(graph).str_transparency(graph)
+        environment = Diagram.str_environment(diagram)
+        back = eval(str(graph), environment).to_hypergraph()
+        assert back.boxes != graph.boxes
+        assert back == graph and hash(back) == hash(graph)
