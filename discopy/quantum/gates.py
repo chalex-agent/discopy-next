@@ -422,6 +422,29 @@ class QuantumGate(Box):
         """ Avoid checking for equality of matrices when comparing gates. """
         return (repr(self), )
 
+    def __repr__(self):
+        """
+        The representation of a gate, ``is_dagger=None`` if it is self-adjoint.
+
+        >>> from discopy import quantum
+        >>> assert eval(repr(Y)) == Y and eval(repr(Y)).dagger() == Y
+        """
+        self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
+        return super().__repr__()[:-1] + self_adjoint + ")"
+
+    def to_tree(self) -> dict:
+        """
+        The tree of a gate, with ``is_dagger: None`` if self-adjoint.
+
+        >>> from discopy.utils import from_tree
+        >>> assert Y.to_tree()['is_dagger'] is None
+        >>> assert from_tree(Y.to_tree()) == Y
+        """
+        tree = super().to_tree()
+        if self.is_dagger is None:
+            tree['is_dagger'] = None
+        return tree
+
     @property
     def is_deterministic(self) -> bool:
         """
@@ -494,6 +517,16 @@ class Copy(ClassicalGate):
         time_step = f"time_step={self.time_step}" if self.time_step else ""
         return f"{factory_name(type(self))}({time_step})"
 
+    def __str__(self):
+        """
+        A copy prints as its constructor, which reads back.
+
+        >>> print(Copy(), Match(time_step=1))
+        Copy() Match(time_step=1)
+        """
+        time_step = f"time_step={self.time_step}" if self.time_step else ""
+        return f"{type(self).__name__}({time_step})"
+
     def dagger(self):
         return Match(self.time_step)
 
@@ -514,7 +547,7 @@ class Match(ClassicalGate):
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay, __repr__ = Copy.delay, Copy.__repr__
+    delay, __repr__, __str__ = Copy.delay, Copy.__repr__, Copy.__str__
     from_tree = classmethod(Copy.from_tree.__func__)
 
     def dagger(self):
@@ -1454,6 +1487,17 @@ GATES = {
     'CU1': CU1,
 }
 
+SAMPLE = (
+    H, S, T, X, Y, Z, SWAP, CX, CZ, CCX, Controlled(H, distance=-2),
+    Rx(0.25), Ry(0.5), Rz(0.25), U1(0.5), CRz(0.25), CRx(0.5), CU1(0.25),
+    Ket(0), Ket(1, 0), Bra(1), Bits(0, 1), Measure(),
+    Measure(override_bits=True), Encode(), Discard(), MixedState(), Copy(),
+    Match(), Digits(1, dim=3),
+    sqrt(2), scalar(0.5j), scalar(2, is_mixed=True))
+"""
+The gates :meth:`~discopy.quantum.circuit.Box.strategy` samples, one or a
+few of each kind.
+"""
 
 for attr, gate in GATES.items():
     def closure(attr=attr, gate=gate):

@@ -12,10 +12,12 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
-    Cofunction
+    Function
     Permutation
     Swap
     Merge
@@ -23,9 +25,7 @@ Summary
     Feedback
     Feedforward
     Trace
-    FollowedBy
-    Head
-    Tail
+    Wait
     Sum
     Functor
 
@@ -38,13 +38,44 @@ Example
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import cmap, comarkov, feedback, hypergraph, monoidal
 from discopy.cat import factory, kappa_calculus
 from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire, Ty)
+    Wire)
+
+
+@factory
+class Ty(comarkov.Ty, symmetric.Ty):
+    """
+    A comarkov feedback type: applied to a function, a term of this
+    module.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: Constant(f)(a))
+    >>> assert isinstance(term, Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(comarkov.Nat, symmetric.Nat, Ty):
+    """
+    A natural number ``n`` seen as a comarkov feedback type of length
+    ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory = Nat
 
 
 class Layer(comarkov.Layer, symmetric.Layer):
@@ -78,25 +109,31 @@ class Box(comarkov.Box, symmetric.Box, Diagram):
     """
 
 
-class Cofunction(comarkov.Cofunction, Box):
-    """ A cofunction in a comarkov feedback diagram. """
+class Function(comarkov.Function, Box):
+    """
+    A function in a comarkov feedback diagram.
+
+    >>> x = Ty('x')
+    >>> assert Function(x, [0, 0]) == Diagram.merge(x)
+    """
 
 
-Layer.plumbing = (monoidal.Ty, Cofunction)
+Layer.plumbing = (monoidal.Ty, Function)
 
 
 class Permutation(comarkov.Permutation, symmetric.Permutation, Box):
     """ A permutation in a comarkov feedback diagram. """
 
 
-Cofunction.register(Permutation)
+Function.register(Permutation)
 
 
-class Swap(Permutation, comarkov.Swap, symmetric.Swap, Box):
+class Swap(Permutation, comarkov.Swap, symmetric.Swap,
+           BinaryBoxConstructor, Box):
     """ A swap in a comarkov feedback diagram. """
 
 
-class Merge(comarkov.Merge, Cofunction):
+class Merge(comarkov.Merge, Function):
     """ A merge in a comarkov feedback diagram. """
 
 
@@ -121,12 +158,11 @@ class Functor(comarkov.Functor, symmetric.Functor):
     dom = cod = Diagram
 
 
-Feedback, Feedforward, Trace, FollowedBy, Head, Tail = \
-    feedback.structural_boxes(Diagram, Box)
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
 Diagram.box_factory = Box
 Diagram.functor_factory = Functor
 Diagram.merge_factory = Merge
-Diagram.cofunction_factory = Cofunction
+Diagram.function_factory = Function
 Diagram.swap_factory = Swap
 Diagram.permutation_factory = Permutation
 Diagram.noise_factory = Noise

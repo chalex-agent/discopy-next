@@ -41,15 +41,14 @@ from __future__ import annotations
 import cmath
 import re
 from contextlib import contextmanager
-from math import isfinite, isqrt, prod
+from math import copysign, isfinite, isqrt, prod
 from operator import index
 from types import ModuleType
 from collections.abc import Sequence
 from typing import Literal, Callable, Self, TYPE_CHECKING
 
 from discopy import config, messages
-from discopy.abc import (
-    ComarkovCategory, DaggerMonoidalCategory, MarkovCategory, Nat)
+from discopy.abc import BiproductCategory, DaggerMonoidalCategory, Nat
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
     factory,
@@ -504,7 +503,7 @@ and 'Matrix[int]'
 
 @factory
 class Matrix[dtype](
-        MarkovCategory, ComarkovCategory, DaggerMonoidalCategory, Array):
+        BiproductCategory, DaggerMonoidalCategory, Array):
     """
     A matrix is an ``array`` with natural numbers as ``dom`` and ``cod``.
 
@@ -972,8 +971,9 @@ def repr_nonfinite(value) -> str:
     """
     The ``repr`` of a value or of nested lists and tuples of values, with
     each float or complex number that is not finite spelled as
-    ``float('nan')`` or ``complex('(1+nanj)')``, so that ``eval`` reads it
-    back with no import.
+    ``float('nan')`` or ``complex('(1+nanj)')``, and each complex number
+    with a negative zero as ``complex('(-0-1j)')``, which ``-1j`` is, so
+    that ``eval`` reads it back with no import.
     Any other value is its ``repr``, e.g. a symbol named ``inf`` stays one.
 
     >>> import sympy
@@ -984,6 +984,8 @@ def repr_nonfinite(value) -> str:
     '[inf, 1.0]'
     >>> repr_nonfinite((nan, ))
     "(float('nan'),)"
+    >>> repr_nonfinite([-1j, 1j])
+    "[complex('(-0-1j)'), 1j]"
     """
     if isinstance(value, list):
         return "[" + ", ".join(map(repr_nonfinite, value)) + "]"
@@ -992,7 +994,9 @@ def repr_nonfinite(value) -> str:
         return f"({entries},)" if len(value) == 1 else f"({entries})"
     if isinstance(value, float) and not isfinite(value):
         return f"float('{value}')"
-    if isinstance(value, complex) and not cmath.isfinite(value):
+    if isinstance(value, complex) and (not cmath.isfinite(value) or any(
+            part == 0 and copysign(1, part) < 0
+            for part in (value.real, value.imag))):
         return f"complex('{value}')"
     return repr(value)
 

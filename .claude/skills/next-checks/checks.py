@@ -562,7 +562,8 @@ def main():
     parser.add_argument("--base", default="origin/main",
                         help="compare with merge-base(HEAD, BASE)")
     args = parser.parse_args()
-    gates = args.only.split(",") if args.only else list(GATES)
+    gates = args.only.split(",") if args.only else [
+        g for g in GATES if g != "pylint"]
     unknown = set(gates) - set(GATES)
     if unknown:
         parser.error(f"unknown gate(s): {', '.join(sorted(unknown))}")
@@ -593,6 +594,8 @@ def main():
                 print(f"{status} {gate}: {fact}", flush=True)
     finally:
         ctx.close()
+    if not args.only:
+        print("SKIP pylint: main only (--only pylint to run it)")
     print(f"base {ctx.base[:10]}, {int(time.time() - begin)}s, "
           f"logs {ctx.logs}")
     return 1 if failed else 0

@@ -42,7 +42,7 @@ def _rewire_and_context(*, component, wires, circuit,
         # offset and classical wires before action
         p_input = (
             list(range(n_action, n_action + n_offset + n_classical)) +
-            list(range(0, n_action))
+            list(range(n_action))
         )
         input_perm = Diagram.permutation(p_input, perm_dom_neg)
         output_perm = Diagram.permutation(invert_perm(p_input), input_perm.cod)
@@ -52,7 +52,7 @@ def _rewire_and_context(*, component, wires, circuit,
         # classical wires before offset+action
         p_input = (
             list(range(n_classical, n_classical + n_offset)) +
-            list(range(0, n_classical)) +
+            list(range(n_classical)) +
             list(range(n_classical + n_offset,
                        n_classical + n_offset + n_action))
         )

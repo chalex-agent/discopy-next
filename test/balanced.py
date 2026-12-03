@@ -5,9 +5,9 @@ from discopy.balanced import *
 def test_repr():
     x = Ty('x')
     assert repr(Twist(Ty('x')))\
-        == "balanced.Twist(monoidal.Ty(monoidal.Wire('x')))"
+        == "balanced.Twist(balanced.Ty(monoidal.Wire('x')))"
     assert repr(Twist(Ty('x')).dagger())\
-        == "balanced.Twist(monoidal.Ty(monoidal.Wire('x'))).dagger()"
+        == "balanced.Twist(balanced.Ty(monoidal.Wire('x'))).dagger()"
 
 
 def test_double_rail():

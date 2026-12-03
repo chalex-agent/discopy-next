@@ -250,7 +250,7 @@ def test_Layer_with_Cospan():
         Cospan(x @ y, [0, 1], [0, 0, 1]), box)
     assert Diagram.spiders(1, 2, x @ y) == Cospan(x @ y, [0, 1], [0, 1, 0, 1])
     assert Diagram.copy(x @ y) == Diagram.spiders(1, 2, x @ y)
-    assert Diagram.from_function([1, 0, 0], x @ y)\
+    assert Diagram.from_cofunction([1, 0, 0], x @ y)\
         == Cospan(x @ y, [0, 1], [1, 0, 0])
     d = tensor.Dim(2)
     assert not tensor.Diagram.layer_factory.is_plumbing_box(
@@ -320,3 +320,20 @@ def test_tensor_drops_a_whiskered_identity_spider():
         assert diagram.foliation().foliation() == diagram.foliation()
         assert diagram.to_drawing().dagger().dagger() == diagram.to_drawing()
     assert spider @ f == x @ f and f @ spider == f @ x
+
+
+def test_Ty_is_a_closed_markov_type():
+    from discopy import closed
+    assert isinstance(Ty('x'), closed.markov.Ty)
+    assert isinstance(Diagram.id(Ty('x')), closed.markov.Diagram)
+
+
+def test_loops_of_a_cospan_in_any_order():
+    x, y = Ty('x'), Ty('y')
+    loop = lambda w: Spider(0, 0, w)
+    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
+    assert (x @ loop(y) @ loop(x)).foliation()\
+        == (x @ loop(x) @ loop(y)).foliation()
+    graph = loop(x).to_hypergraph()
+    assert graph.make_left_monogamous() == graph
+    assert graph.make_right_monogamous() == graph

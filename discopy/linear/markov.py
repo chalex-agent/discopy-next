@@ -27,10 +27,12 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
+    Nat
     Layer
     Diagram
     Box
-    Function
+    Cofunction
     Copy
     Discard
     Permutation
@@ -57,11 +59,41 @@ Example
 
 from __future__ import annotations
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import markov
 from discopy.cat import factory
 from discopy.linear import symmetric as swaps
 # pylint: disable-next=unused-import
-from discopy.linear.monoidal import Ty, BangOb  # noqa: F401
+from discopy.linear.monoidal import BangOb  # noqa: F401
+
+
+@factory
+class Ty(markov.Ty, swaps.Ty):
+    """
+    A Markov linear type: applied to a function, a term of
+    :mod:`~discopy.linear.symmetric`.
+
+    Example
+    -------
+    >>> x = Ty('x')
+    >>> f = Box('f', x, x)
+    >>> term = x(lambda a: f(a))
+    >>> assert isinstance(term, swaps.Kappa) and term.eval() == f
+    """
+
+
+@factory
+class Nat(markov.Nat, swaps.Nat, Ty):
+    """
+    A natural number ``n`` seen as a Markov linear type of length ``n``.
+
+    Example
+    -------
+    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
+    """
+
+
+Ty.nat_factory, Ty.term_factory = Nat, swaps.Ty.term_factory
 
 
 class Layer(markov.Layer, swaps.Layer):
@@ -116,12 +148,16 @@ class Box(markov.Box, swaps.Box, Diagram):
     """
 
 
-class Function(markov.Function, Box):
-    """ A function in a Markov linear diagram, see :class:`markov.Function`.
+class Cofunction(markov.Cofunction, Box):
+    """
+    A cofunction in a Markov linear diagram, see :class:`markov.Cofunction`.
+
+    >>> x = Ty('x')
+    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
     """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """ The copy of a type, see :class:`markov.Copy`. """
 
 
@@ -133,10 +169,10 @@ class Permutation(markov.Permutation, swaps.Permutation, Box):
     """ A permutation in a Markov linear diagram. """
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, swaps.Swap, Box):
+class Swap(Permutation, markov.Swap, swaps.Swap, BinaryBoxConstructor, Box):
     """ A swap in a Markov linear diagram. """
 
 
@@ -196,7 +232,7 @@ class Functor(markov.Functor, swaps.Functor):
 Id = Diagram.id
 Diagram.box_factory = Box
 Diagram.sum_factory = Sum
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.copy_factory = Copy
 Diagram.discard_factory = Discard
 Diagram.swap_factory = Swap

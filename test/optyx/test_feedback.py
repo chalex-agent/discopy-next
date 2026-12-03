@@ -34,16 +34,9 @@ def test_double_and_single_keep_delays():
     assert qmode.delay().double() != qmode.double()
 
 
-def test_head_and_delay_of_types():
+def test_delay_of_types():
     for ty in (qubit, qmode, core.mode, core.bit, core.Mode(2)):
         assert ty.delay() != ty and ty.delay().delay(-1) == ty
-        assert len(ty.head) == len(ty) and ty.head.delay() != ty.head
-    init = Diagram.followed_by(qmode)
-    assert (init.dom, init.cod) == (qmode.head @ qmode.delay(), qmode)
-    for ty in (qubit, qmode, bit):
-        assert ty.head.single() == ty.single().head
-        assert ty.head.double() == ty.double().head
-    assert qubit.head.inside[0].is_classical is False
 
 
 def test_feedback_axioms():
@@ -274,6 +267,18 @@ def test_to_drawing():
     assert delay().to_drawing() is not None
     core_wait = core.Diagram.swap(core.mode, core.mode).feedback()
     assert core_wait.to_drawing() is not None
+
+
+def test_a_loop_draws_its_boundaries_where_not_the_default():
+    cnot = qubits.Z(1, 2) @ qubit >> qubit @ qubits.X(2, 1)
+    loop = lambda **params: (cnot >> Diagram.swap(qubit, qubit)).feedback(
+        **params).to_drawing()
+    plus, zero, default = loop(state=qubits.Ket("+")), \
+        loop(state=qubits.Ket("0")), loop()
+    assert plus != zero and plus != default and zero != default
+    assert default == (cnot >> Diagram.swap(qubit, qubit)).to_drawing().trace()
+    assert loop(effect=qubits.Bra(0)) != default
+    assert loop(effect=Discard(qubit)) == default
 
 
 def test_compound_memory_draws(tmp_path):
