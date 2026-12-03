@@ -488,3 +488,73 @@ def test_order_is_total_across_levels():
         assert (a <= b, a > b, a >= b) == (not b < a, b < a, not a < b)
     for a, b, c in product(terms, repeat=3):
         assert not (a < b < c) or a < c
+
+
+def test_attribute_key_sets_and_dicts_are_order_independent():
+    """
+    Sets, frozensets and dicts are keyed in canonical sorted order, so equal
+    located boxes compare equal under ``<`` regardless of hash-table order or
+    ``PYTHONHASHSEED``, and equal dict payloads share an ``order_key``.
+    """
+    import os
+    import subprocess
+    import sys
+    from discopy.testable import attribute_key
+
+    x = monoidal.Ty('x')
+    seen = {}
+    s1 = s2 = None
+    for i in range(64):
+        s = f"loc{i}"
+        bucket = hash(s) & 7
+        if bucket in seen and repr(
+                frozenset((seen[bucket], s))) != repr(
+                frozenset((s, seen[bucket]))):
+            s1, s2 = seen[bucket], s
+            break
+        seen[bucket] = s
+    assert s1 is not None and s2 is not None
+    ba = monoidal.Box('f', x, x, locations=frozenset((s1, s2)))
+    bb = monoidal.Box('f', x, x, locations=frozenset((s2, s1)))
+    assert ba == bb
+    assert ba.order_key() == bb.order_key()
+    assert not (ba < bb) and not (bb < ba) and ba <= bb and bb <= ba
+
+    assert attribute_key({1, 2}) == attribute_key(frozenset({2, 1}))
+    da = Box('f', Ob('x'), Ob('y'), data={'a': 1, 'b': 2})
+    db = Box('f', Ob('x'), Ob('y'), data={'b': 2, 'a': 1})
+    assert da == db and da.order_key() == db.order_key()
+
+    snippet = (
+        "from discopy import monoidal;"
+        "x = monoidal.Ty('x');"
+        "b = monoidal.Box('f', x, x, locations={'a', 'b', 'c', 'd'});"
+        "print(repr(b.order_key()))"
+    )
+    keys = {
+        subprocess.run(
+            [sys.executable, "-c", snippet], check=True, text=True,
+            capture_output=True,
+            env=dict(os.environ, PYTHONHASHSEED=str(seed))).stdout
+        for seed in range(6)}
+    assert len(keys) == 1
+
+
+def test_compare_computes_repr_only_on_order_key_tie():
+    """
+    ``Serialisable.compare`` only falls back to ``repr`` when ``order_key``
+    ties, avoiding unnecessary full-term serialisation on every comparison.
+    """
+    calls = []
+
+    class Counted(Box):
+        def __repr__(self):
+            calls.append(self.name)
+            return super().__repr__()
+
+    x, y = Ob('x'), Ob('y')
+    f, g = Counted('f', x, y), Counted('g', x, y)
+    assert f < g and not calls
+    a = Counted('f', x, y, data={'a': 1, 'b': 2})
+    b = Counted('f', x, y, data={'b': 2, 'a': 1})
+    assert (a < b) != (b < a) and calls

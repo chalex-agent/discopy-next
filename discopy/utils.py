@@ -1533,9 +1533,26 @@ class Node:
 
     def __hash__(self):
         if self.__hash is None:
-            data = sorted(self.data.items())
+            def hashable(value):
+                try:
+                    hash(value)
+                    return value
+                except TypeError:
+                    if isinstance(value, set):
+                        return frozenset(value)
+                    if isinstance(value, tuple):
+                        return tuple(map(hashable, value))
+                    if isinstance(value, list):
+                        return ("list", tuple(map(hashable, value)))
+                    if isinstance(value, dict):
+                        return ("dict", frozenset(
+                            (hashable(k), hashable(v))
+                            for k, v in value.items()))
+                    return str(value)
+
             self.__hash = hash((self.kind, tuple(
-                (key, str(value)) for key, value in data)))
+                (key, hashable(value))
+                for key, value in sorted(self.data.items()))))
         return self.__hash
 
     @property

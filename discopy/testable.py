@@ -1413,12 +1413,16 @@ def attribute_key(value) -> tuple:
     """
     The key an attribute is compared by in :meth:`Serialisable.order_key`,
     ranked by kind so that any two keys compare: ``None``, then numbers,
-    strings, terms with :code:`serialised_attrs`, tuples, shortest first then
+    strings, terms with :code:`serialised_attrs`, tuples, sets and frozensets
+    (sorted by element key), dicts (sorted by item key), shortest first then
     lexicographically, and anything else by its ``repr``.
 
     >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
     >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
     >>> assert attribute_key(("b", )) < attribute_key(("a", "a"))
+    >>> assert attribute_key({1, 2}) == attribute_key(frozenset({2, 1}))
+    >>> assert attribute_key({'a': 1, 'b': 2})\\
+    ...     == attribute_key({'b': 2, 'a': 1})
     """
     if value is None:
         return (0, )
@@ -1430,7 +1434,12 @@ def attribute_key(value) -> tuple:
         return (3, value.order_key())
     if isinstance(value, tuple):
         return (4, len(value), tuple(map(attribute_key, value)))
-    return (5, repr(value))
+    if isinstance(value, (frozenset, set)):
+        return (5, len(value), tuple(sorted(map(attribute_key, value))))
+    if isinstance(value, dict):
+        return (6, len(value), tuple(sorted(
+            (attribute_key(k), attribute_key(v)) for k, v in value.items())))
+    return (7, repr(value))
 
 
 class Serialisable[T](Testable[T]):
@@ -1454,7 +1463,7 @@ class Serialisable[T](Testable[T]):
         >>> from discopy.cat import Box, Ob
         >>> print(*Box('f', Ob('x'), Ob('y'), data=[1]).order_key())
         cat.Box (2, 'f') (3, ('cat.Ob', (2, 'x'))) (3, ('cat.Ob', (2, 'y'))) \
-(1, False) (5, '[1]') (4, 0, ()) (2, 'bubble')
+(1, False) (7, '[1]') (4, 0, ()) (2, 'bubble')
         """
         return (factory_name(type(self)), *(
             attribute_key(getattr(self, attr.lstrip("*")))
@@ -1508,8 +1517,10 @@ class Serialisable[T](Testable[T]):
         if not all(hasattr(term, "serialised_attrs") and isinstance(
                 term, Serialisable) for term in (self, other)):
             return NotImplemented
-        return relation(
-            (self.order_key(), repr(self)), (other.order_key(), repr(other)))
+        left, right = self.order_key(), other.order_key()
+        if left != right:
+            return relation(left, right)
+        return relation(repr(self), repr(other))
 
     __lt__ = partialmethod(compare, relation=lt)
     __le__ = partialmethod(compare, relation=le)
