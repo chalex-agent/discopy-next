@@ -6,6 +6,6 @@
 
 - [x] Rename the "plain" column "progressive"
 - [x] Label left and right curry << and >> in the closed pictures
-- [ ] Move the loop of the delay closer to its wire
+- [x] Move the loop of the delay closer to its wire
 - [ ] feedback.symmetric: feedback of the swap on the left, the delay on the right
 - [ ] Regenerate the pictures, build the docs and check them with a screenshot
