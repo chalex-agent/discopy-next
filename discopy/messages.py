@@ -367,6 +367,3 @@ NO_TUPLE = (
 NOT_FED_FORWARD = (
     "Expected the last inputs of the binder of {} to be the state {} delayed,"
     " and its body to output the state last.")
-FEEDBACK_HAS_NO_STATE = (
-    "Expected {} to use no state, the last {} of its outputs, in the first "
-    "{} of them to float out.")
