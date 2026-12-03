@@ -1100,7 +1100,7 @@ class Functor(cat.Functor):
         ...     == Int(compact.Diagram).id(X)
         """
         natural = (dom or Ribbon).natural
-        return cls(natural.functor_factory.id(natural))
+        return cls(natural.Functor.id(natural))
 
     @unbiased
     def then(self, other: Functor) -> Functor:
@@ -1136,7 +1136,7 @@ class Functor(cat.Functor):
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> from discopy.utils import dumps, loads
         >>> x = T('x')
-        >>> F = Int(D.functor_factory({x: x}, {}, cod=D))
+        >>> F = Int(D.Functor({x: x}, {}, cod=D))
         >>> assert loads(dumps(F)) == F
         """
         return {"factory": factory_name(type(self)),

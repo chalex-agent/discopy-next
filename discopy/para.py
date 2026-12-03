@@ -816,7 +816,7 @@ class Functor(cat.Functor):
         >>> assert Functor.id()(f) == f
         """
         category = (dom or Symmetric).category
-        return cls(category.functor_factory.id(category))
+        return cls(category.Functor.id(category))
 
     @unbiased
     def then(self, other: Functor) -> Functor:
