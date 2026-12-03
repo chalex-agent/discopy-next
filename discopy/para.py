@@ -764,7 +764,7 @@ def Para(category: type) -> type[Symmetric]:
     >>> from discopy.neural.network import Network
     >>> assert Para(markov.Diagram) is Markov
     >>> assert all(issubclass(Para(Network), construction)
-    ...            for construction in (Feedback, Comarkov, Traced))
+    ...            for construction in (Feedback, Markov, Comarkov, Traced))
     >>> Para(monoidal.Diagram)
     Traceback (most recent call last):
     ...
