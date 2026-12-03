@@ -1895,9 +1895,12 @@ class Hypergraph[category](
     def is_fast_eligible(self) -> bool:
         """
         Whether :meth:`__eq__` and :meth:`__hash__` can use the linear-time
-        boundary-rooted canonical form instead of graph isomorphism.
+        boundary-rooted canonical form instead of graph isomorphism, which
+        is not when a box has locations: the canonical form does not see the
+        edges of :meth:`to_graph` that keep their order.
         """
-        return self.is_monogamous and self.is_boundary_connected
+        return self.is_monogamous and self.is_boundary_connected and not any(
+            getattr(box, "locations", None) for box in self.boxes)
 
     def boundary_rooted_canonical(self) -> "Hypergraph | None":
         """
@@ -3605,7 +3608,16 @@ class Hypergraph[category](
 
     @classmethod
     def from_graph(cls, graph: Graph) -> "Hypergraph":
-        """ The inverse of :meth:`to_graph`. """
+        """
+        The inverse of :meth:`to_graph`. Its location nodes are skipped: the
+        boxes carry their locations.
+
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
+        >>> graph = (f @ x >> x @ g >> Box('h', x @ x, x)).to_hypergraph()
+        >>> assert type(graph).from_graph(graph.to_graph()) == graph
+        """
         def predecessor(node):
             result, = graph.predecessors(node)
             return result
@@ -3624,15 +3636,17 @@ class Hypergraph[category](
         dom = cls.category.ob().tensor(*(n.obj for n in inputs))
         cod = cls.category.ob().tensor(*(n.obj for n in outputs))
         boxes = tuple(n.box for n in box_nodes)
-        offsets = tuple(n.offset for n in box_nodes)
+        offsets = tuple(getattr(n, "offset", None) for n in box_nodes)
         spider_types = {n: n.obj for n in spider_nodes}
         phases = {n: graph.nodes[n].get("phase", 0) for n in spider_nodes}
         wires = tuple(map(successor, sorted(inputs, key=lambda node: node.i)))
         for box_node in box_nodes:
-            wires += tuple(map(predecessor, sorted(
-                graph.predecessors(box_node), key=lambda node: node.i)))
-            wires += tuple(map(successor, sorted(
-                graph.successors(box_node), key=lambda node: node.i)))
+            for case, neighbours, follow in [
+                    ("dom", graph.predecessors, predecessor),
+                    ("cod", graph.successors, successor)]:
+                ports = (n for n in neighbours(box_node) if n.kind == case)
+                wires += tuple(map(follow, sorted(
+                    ports, key=lambda node: getattr(node, "j", node.i))))
         wires += tuple(map(
             predecessor, sorted(outputs, key=lambda node: node.i)))
         wires = Hypergraph.rebracket(
@@ -3644,6 +3658,21 @@ class Hypergraph[category](
         """
         Translate a hypergraph into a labeled graph with nodes for inputs,
         outputs, boxes, domain, codomain and spiders, with their phases.
+
+        Each location of a box, see
+        :attr:`~discopy.monoidal.Diagram.locations`, is a node between it and
+        the next box in the list with that location, so that an isomorphism
+        keeps the order of the boxes on each location, the runtime wire of
+        :cite:t:`RomanSobocinski25`.
+
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
+        >>> assert (f @ x >> x @ g).to_hypergraph()\\
+        ...     != (x @ g >> f @ x).to_hypergraph()
+        >>> h = Box('h', x, x)
+        >>> assert (f @ x >> x @ h).to_hypergraph()\\
+        ...     == (x @ h >> f @ x).to_hypergraph()
         """
         graph = Graph()
         graph.add_nodes_from(
@@ -3675,6 +3704,17 @@ class Hypergraph[category](
                     else:
                         graph.add_edge(box_node, port_node)
                         graph.add_edge(port_node, spider_node)
+        last: dict[str, int] = {}
+        for i, box in enumerate(self.boxes):
+            for location in sorted(getattr(box, "locations", ())):
+                if location in last:
+                    node = Node("location", name=location, i=i)
+                    graph.add_node(node, location=location, box=None)
+                    graph.add_edge(Node(
+                        "box", box=self.boxes[last[location]],
+                        i=last[location]), node)
+                    graph.add_edge(node, Node("box", box=box, i=i))
+                last[location] = i
         graph.add_nodes_from(
             (Node("output", i=i, obj=obj), {"i": i, "box": None})
             for i, obj in enumerate(self.cod))

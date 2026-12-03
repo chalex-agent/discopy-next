@@ -63,6 +63,12 @@ LAYERS_MUST_HAVE_A_BOX = "Layers must have at least one box."
 NOT_MERGEABLE = "Layers {} and {} cannot be merged."
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
+LOCATIONS_NOT_A_STRING = "The locations of a box are a set of names, "\
+                         "not the string {!r}: write {{{!r}}}."
+SYMMETRIC_INTERCHANGE = (
+    "From symmetric categories on, bifunctoriality and the naturality of "
+    "the swap hold only for boxes with disjoint locations, so the "
+    "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
