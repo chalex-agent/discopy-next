@@ -46,7 +46,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from matplotlib import cbook
-from matplotlib.colors import is_color_like, to_hex, to_rgb
+from matplotlib.colors import is_color_like, to_hex, to_rgb, to_rgba
 from matplotlib.testing.compare import compare_images
 from matplotlib.testing.exceptions import ImageComparisonFailure
 from matplotlib.patches import PathPatch, Patch
@@ -1663,8 +1663,12 @@ class Backend(ABC):
         swap = [(dom[n - 1 - i][0], middle) for i in range(n)]
         colors = [getattr(box.dom.inside[i].ribbon, "name", None)
                   for i in range(0, n, 2)]
-        filled = [c is not None and not self.is_transparent(c)
-                  for c in colors]
+        # A ribbon hides what is behind it only if its fill is opaque: an
+        # xcolor expression is taken to be, a colour matplotlib reads is if
+        # it has no alpha below one.
+        filled = [c is not None and not self.is_transparent(c) and (
+            not is_color_like(self.resolve(c))
+            or to_rgba(self.resolve(c))[3] == 1) for c in colors]
         centre = (dom[0][0] + dom[-1][0]) / 2
         depths = [(dom[i][0] + dom[i + 1][0]) / 2 - centre
                   for i in range(0, n, 2)]

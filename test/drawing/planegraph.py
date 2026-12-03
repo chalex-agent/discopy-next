@@ -887,8 +887,9 @@ def test_tikz_twist_colors():
 
 
 def test_twist_of_transparent_ribbons_breaks_the_rails_behind(tmp_path):
-    # A transparent ribbon hides nothing, so a twist of several is not seen
-    # from above, each whole: the rails behind are broken, as unfilled.
+    # A ribbon that is transparent, even only in part, does not hide what is
+    # behind it, so a twist of several is not seen from above, each whole:
+    # the rails behind are broken, as unfilled.
     from discopy.balanced import DualRailTwist, Ty, double_rail
 
     def rails(colour):
@@ -900,7 +901,8 @@ def test_twist_of_transparent_ribbons_breaks_the_rails_behind(tmp_path):
     # Four rails go through two crossings: all whole when filled, and all but
     # the one in front broken in two when transparent.
     assert len(rails("gray")) == 4 * 2
-    assert len(rails(config.TRANSPARENT)) == 2 * (1 + 3 * 2)
+    for colour in (config.TRANSPARENT, "#abcdef00", "#abcdef80"):
+        assert len(rails(colour)) == 2 * (1 + 3 * 2)
 
 
 def test_darken():
