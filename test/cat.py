@@ -881,6 +881,9 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "quantum.circuit.Trace":
+        "its dagger is the dual trace of its argument's, a circuit of cups "
+        "and caps, as circuit traces are gates (next#807)",
     },
     "rotation": {
         PIVOTALS + ".{Feedback,Feedforward}":
@@ -889,10 +892,13 @@ BROKEN = {
         "{feedback,feedback.*,dataflow.*,neural.network}.Trace "
         "{feedback,feedback.closed.*,neural.network}.Wait "
         "feedback.{spacial,balanced,symmetric,markov,comarkov,biproduct}.Wait "
-        "dataflow.*.Wait "
+        "dataflow.*.Wait quantum.circuit.Wait "
         + PIVOTALS + ".Wait":
         "it raises for a rotation, only a pivotal trace rotates",
         "quantum.zx.Scalar": "it takes no dom, cod or z",
+        "quantum.circuit.Trace":
+        "its rotation is the dual trace of its argument's, a circuit of cups "
+        "and caps, as circuit traces are gates (next#807)",
     },
     "subs": {
         "*.Spider quantum.zx.[XYZ]": "it keeps no n_legs_in or n_legs_out",
