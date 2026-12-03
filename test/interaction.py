@@ -677,5 +677,6 @@ def test_Int_acts_on_functors():
         == (Int(K)(f_) >> Int(K)(g_)).inside(2, 3)
     with raises(TypeError, match="not a balanced traced category"):
         Int(symmetric.Functor({}, {}, cod=D))
-    with raises(TypeError):
-        Int(G)(f)
+    for other in (f, Ty[ribbon.Ty](R), r):
+        with raises(TypeError):
+            Int(G)(other)

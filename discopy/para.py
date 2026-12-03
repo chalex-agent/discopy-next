@@ -804,7 +804,7 @@ class Functor(cat.Functor):
         return type(self)(self.functor.then(other.functor))
 
     def __call__(self, other):
-        if isinstance(other, Symmetric):
+        if isinstance(other, self.dom):
             return self.cod(*map(self.functor, (
                 other.dom, other.cod, other.inside, other.param,
                 other.copar)))

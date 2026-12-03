@@ -1108,9 +1108,9 @@ class Functor(cat.Functor):
         return type(self)(self.functor.then(other.functor))
 
     def __call__(self, other):
-        if isinstance(other, Ty):
+        if isinstance(other, self.dom.ob):
             return self.cod.ob(*map(self.functor, other))
-        if isinstance(other, Ribbon):
+        if isinstance(other, self.dom):
             return self.cod(self.functor(other.inside),
                             self(other.dom), self(other.cod))
         raise TypeError(messages.TYPE_ERROR.format(
