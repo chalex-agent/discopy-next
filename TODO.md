@@ -25,4 +25,4 @@
 
 - [WIP] @T-5beb02ee-2026-12-03 14:41 Rewriter keeps a topological index so is_convex reads the bound, closing #402
 - [WIP] @T-5beb02ee-2026-12-03 14:41 scan_types is incremental: a composition or tensor scans only the ports it adds, closing #536
-- [ ] The n-wire trace of a diagram builds its nest in one pass, closing #541
+- [WIP] @T-5beb02ee-2026-12-03 14:41 The n-wire trace of a diagram builds its nest in one pass, closing #541
