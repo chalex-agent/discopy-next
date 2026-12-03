@@ -22,6 +22,8 @@ Summary
     Net
     Box
     Agent
+    Token
+    Execution
 
 .. admonition:: Functions
 
@@ -32,6 +34,7 @@ Summary
 
         Int
         combinators
+        invariance
 
 Example
 -------
@@ -82,7 +85,10 @@ from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory,
     RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.feedback import symmetric as feedback_symmetric
-from discopy.testable import Equation, TestableGeneric, quotient
+from discopy.kleisli.additive import Channel, Tagged
+from discopy.kleisli.monad import Maybe
+from discopy.testable import (
+    Axiom, Equation, Testable, TestableGeneric, axiom, quotient)
 from discopy.cat import assert_iscomposable
 from discopy.python import finset
 from discopy.testable import no_strategy
@@ -1185,3 +1191,183 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
         >> Net.permutation(
             [i * n + j for j in range(n) for i in range(m)], beta.dom ** m)\
         >> Net.id().tensor(*n * [alpha])
+
+
+def invariance(left: str, right: str, data=None) -> Axiom:
+    """
+    Prop. 5 (iv) of :cite:t:`Lafont97` on the rule of an active pair of
+    :func:`combinators`, named ``left`` and ``right``, the latter with label
+    ``data``: the :class:`Execution` of the pair and of the net it reduces
+    to send every :class:`Token` the same way.
+
+    >>> law = invariance("γ", "δ").bind(Token)
+    >>> assert law(Token({("δ", None): (0, )}))
+    """
+    A = compact.Ty('A')
+    alpha, beta = (Agent(name, compact.Ty() if name == "ε" else A @ A, A,
+                         data=label)
+                   for name, label in ((left, None), (right, data)))
+
+    @axiom
+    def law(cls, token: Self  # ty: ignore[invalid-type-form]
+            ) -> Equation[tuple]:
+        """ The execution is invariant under a rule of the combinators. """
+        # pylint: disable=unused-argument  # the same law on every class
+        F = Execution()
+        sides = F(alpha >> beta.dagger()), F(combinators(alpha, beta))
+        return Equation(*(tuple(
+            side.inside(token, entry) for entry in range(len(side.inside.dom)))
+            for side in sides))
+    return law
+
+
+@dataclass(eq=True)
+class Token(Testable):
+    """
+    The token of Lafont's execution :cite:p:`Lafont97`, Section 3.1: a
+    stack of auxiliary ports for each kind of agent, i.e. each pair of a
+    name and a label, the pair ``(u, v)`` of the ``γ``-stack and the
+    ``δ``-stack for the combinators. Its top is the last port, and an
+    empty stack is no stack at all.
+
+    Parameters:
+        stacks : The stacks by ``(name, data)``.
+
+    Example
+    -------
+    >>> token = Token({('γ', None): (0, 1)}).push(('δ', None), 1)
+    >>> assert token == eval(repr(token))
+    >>> assert token.pop(('γ', None)) == (1, Token({
+    ...     ('γ', None): (0, ), ('δ', None): (1, )}))
+    >>> assert token.pop(('ε', None)) is None
+
+    Its laws are Prop. 5 (iv) of :cite:t:`Lafont97`: the :class:`Execution`
+    of a net is invariant under reduction. As it is a functor, it suffices
+    to check that it is for each rule of the :func:`combinators`, on each
+    token, e.g. a ``γ`` meeting a ``δ``:
+
+    >>> assert Token.invariance_gamma_delta(Token({('γ', None): (1, )}))
+    """
+    stacks: dict
+
+    def __init__(self, stacks: dict | None = None):
+        self.stacks = {
+            key: tuple(stack) for key, stack in (stacks or {}).items()
+            if stack}
+
+    def push(self, key: tuple, port: int) -> Token:
+        """ The token with ``port`` pushed on the stack of ``key``. """
+        return type(self)(
+            self.stacks | {key: self.stacks.get(key, ()) + (port, )})
+
+    def pop(self, key: tuple) -> tuple[int, Token] | None:
+        """ The top of the stack of ``key`` and the token without it, or
+        ``None`` when the stack is empty. """
+        stack = self.stacks.get(key, ())
+        if not stack:
+            return None
+        return stack[-1], type(self)(self.stacks | {key: stack[:-1]})
+
+    @classmethod
+    def strategy(cls, keys: tuple = (
+            ('γ', None), ('δ', None), ('δ', 1)), width: int = 2):
+        """
+        Generate the tokens of the combinators: a stack for each of the
+        ``keys``, of auxiliary ports below ``width``.
+        """
+        from hypothesis import strategies as st
+        stack = st.lists(st.integers(0, width - 1), max_size=3).map(tuple)
+        return st.fixed_dictionaries(dict.fromkeys(keys, stack)).map(cls)
+
+    invariance_gamma_gamma = invariance("γ", "γ")
+    invariance_delta_delta = invariance("δ", "δ")
+    invariance_epsilon_epsilon = invariance("ε", "ε")
+    invariance_gamma_delta = invariance("γ", "δ")
+    invariance_gamma_epsilon = invariance("γ", "ε")
+    invariance_delta_epsilon = invariance("δ", "ε")
+    invariance_delta_labels = invariance("δ", "δ", data=1)
+
+
+class Execution(compact.Functor):
+    """
+    Lafont's execution :cite:p:`Lafont97`, i.e. the token machine of
+    interaction nets: the compact functor into the :func:`Int` construction
+    of partial functions, i.e. of
+    :class:`Channel[Maybe] <discopy.kleisli.additive.Channel>`, sending
+    each wire to a pair of :class:`Token`, one for each way it goes.
+
+    A token that enters an agent through an auxiliary port pushes the port
+    on its stack and exits through the principal port, one that enters
+    through the principal port pops the port to exit through, and stops if
+    its stack is empty, or if the port is none of the agent's, e.g. at
+    ``ε``. The execution of a net is the partial function from the free
+    port a token enters through, and the token, to those it exits with,
+    traced along the wires inside.
+
+    Example
+    -------
+    Lafont's Fig. 11 reduces to two wires, which its execution computes
+    without reducing it, here with the types of a compact diagram:
+
+    >>> A = compact.Ty('A')
+    >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    >>> delta_r, gamma_t = Agent('δ', A.r @ A.r, A.r), Agent('γ', A @ A.r, A)
+    >>> net = Net.caps(A, A.r) >> delta[::-1] @ delta_r[::-1]\\
+    ...     >> A @ Net.cups(A, A.r) @ A.r\\
+    ...     >> gamma_t >> delta[::-1] >> gamma[::-1] @ gamma[::-1]
+    >>> F = Execution()
+    >>> assert F(net).dom == F(compact.Ty()) and F(net).cod == F(A) ** 4
+
+    The token entering the last port with no stack exits through the third,
+    and the one entering the second exits through the first:
+
+    >>> from discopy.kleisli.additive import Tagged
+    >>> assert F(net).inside(Token(), 0) == Tagged(Token(), 2)
+    >>> assert F(net).inside(Token(), 2) == Tagged(Token(), 0)
+
+    Note
+    ----
+    The execution of a net whose token runs forever, e.g. through an agent
+    with its principal port on one of its auxiliary ports, does not return.
+    """
+    def __init__(self):
+        cod = Int(Channel[Maybe])  # ty: ignore[invalid-type-form]
+        port = cod.ob(*2 * [cod.natural.ob(Token)])
+        super().__init__(ob_map=lambda _: port, ar_map=self.agent, cod=cod)
+
+    def agent(self, box: Agent):
+        """
+        The token machine of an agent: the partial function from the port a
+        token enters through to the one it exits through, see
+        :class:`Execution`.
+
+        >>> A = compact.Ty('A')
+        >>> gamma = Agent('γ', A @ A, A)
+        >>> F = Execution()
+        >>> assert F(gamma).inside(Token(), 0).value == Token({
+        ...     ('γ', None): (0, )})
+        >>> assert F(gamma).inside(Token(), 2) is None
+        """
+        n, m, key = len(box.dom), len(box.cod), (box.name, box.data)
+        ports = [("dom", i) for i in range(n)]\
+            + [("cod", m - 1 - j) for j in range(m)]
+        principal = ("dom", 0) if box.is_dagger else ("cod", 0)
+        auxiliary = "cod" if box.is_dagger else "dom"
+
+        def tag(side: str, i: int) -> int:
+            return i if side == "cod" else m + n - 1 - i
+
+        def inside(token: Token, entry: int = 0):
+            side, i = ports[entry]
+            if (side, i) != principal:
+                token, out = token.push(key, i), tag(*principal)
+            else:
+                popped = token.pop(key)
+                if popped is None or popped[0] >= n + m - 1:
+                    return None
+                i, token = popped
+                out = tag(auxiliary, i)
+            return token if n + m == 1 else Tagged(token, out)
+        X = self.cod.natural.ob(Token)
+        return self.cod(self.cod.natural(inside, X ** (n + m), X ** (n + m)),
+                        self(box.dom), self(box.cod))
