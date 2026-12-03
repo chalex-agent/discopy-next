@@ -427,6 +427,7 @@ class NamedGeneric:
         >>> from discopy.tensor import Tensor
         >>> assert Tensor.levels(int) == ()
         """
+        del values  # read by the classes that override it
         return ()
 
     def __class_getitem__(cls, values):

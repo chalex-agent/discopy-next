@@ -904,6 +904,7 @@ class Application(TermBase):
         closed.monoidal.Application.__init__(self, function, argument)
 
     def __check_dom__(self, func, args, left):
+        del left  # a closed Markov category is symmetric
         self.overlap = [x for x in func.freevars if x in args.freevars]
         self.freevars = list(dict.fromkeys(func.freevars + args.freevars))
         return self.ob().tensor(*[x.cod for x in self.freevars])
