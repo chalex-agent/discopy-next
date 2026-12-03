@@ -210,7 +210,8 @@ from sympy.core import Symbol
 from discopy import (
     monoidal, symmetric, frobenius, tensor, hypergraph, messages
 )
-from discopy.abc import DelayCategory, FeedbackCategory
+from discopy.abc import (
+    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy import stream as monoidal_stream
 from discopy.cat import factory, rsubs
 from discopy.frobenius import Dim
@@ -1836,7 +1837,7 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
-class Hypergraph(hypergraph.Hypergraph):
+class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
     """
     A hypergraph whose functor keeps spiders as boxes: `bit` carries two
     frobenius structures — :class:`~discopy.optyx.core.zx.Z` and

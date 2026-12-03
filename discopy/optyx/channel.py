@@ -233,7 +233,8 @@ from cotengra import (
 import numpy as np
 from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
-from discopy.abc import DelayCategory, FeedbackCategory
+from discopy.abc import (
+    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import factory
 from discopy.python import finset
 from discopy.utils import (
@@ -2401,8 +2402,11 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
-class Hypergraph(hypergraph.Hypergraph):
-    """ A hypergraph of channels, whose functor is that of channels. """
+class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+    """
+    A hypergraph of channels, whose functor is that of channels, a dagger
+    monoidal category as its subscript would be.
+    """
     functor = Functor
 
     @classmethod
@@ -2521,5 +2525,4 @@ for reason, laws in (
         (messages.CHANNEL_TREE, ("serialisation", )),
         (messages.CHANNEL_DAGGER, ("dagger_involution", ))):
     for law in laws:
-        setattr(Hypergraph, law, getattr(
-            hypergraph.Hypergraph, law).failing(reason))
+        setattr(Hypergraph, law, getattr(Hypergraph, law).failing(reason))
