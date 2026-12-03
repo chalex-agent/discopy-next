@@ -369,6 +369,8 @@ def test_reduction_is_strict_and_agrees_with_hypergraphs():
         assert reduction.cod.to_hypergraph()\
             == net.to_hypergraph().normal_form(*rules)
         assert not reduction.cod.reduction(combinators).inside
+        for step in steps:
+            assert step.dagger().rebuild() == step.dagger()
 
 
 def test_Interaction_at_needs_an_active_pair():

@@ -999,9 +999,9 @@ class Slide[category](rewrite.Step):
     >>> Slide(g, Permutation(y @ y @ z, [0, 2, 1]), 0)
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: Box g has no permutation ... to slide through.
+    discopy.utils.AxiomError: Box g has no permutation ... at wire 0.
     """
-    serialised_attrs = ("box", "perm", "i")
+    serialised_attrs = ("box", "perm", "i", "*", "is_dagger")
 
     @classmethod
     def subscript_bases(cls, category) -> tuple[type, ...]:

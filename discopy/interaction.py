@@ -1253,7 +1253,7 @@ class Interaction[category](rewrite.Step):
 
     Parameters:
         alpha : The agent above, with its principal port as output.
-        beta : The agent below, upside down, with its principal port as
+        beta : The agent whose dagger is below, with its principal port as
             output.
         system : The system that rewrites the pair.
         is_dagger : Whether the step goes from the net back to the pair.
@@ -1272,7 +1272,7 @@ class Interaction[category](rewrite.Step):
     ...
     discopy.utils.AxiomError: Agents γ and f do not interact.
     """
-    serialised_attrs = ("alpha", "beta", "system")
+    serialised_attrs = ("alpha", "beta", "system", "*", "is_dagger")
 
     @classmethod
     def subscript_bases(cls, category) -> tuple[type, ...]:
@@ -1296,7 +1296,7 @@ class Interaction[category](rewrite.Step):
 
     def __repr__(self):
         return f"interaction.Interaction({self.alpha!r}, {self.beta!r}, "\
-            f"{self.system.__name__}"\
+            f"{getattr(self.system, '__name__', type(self.system).__name__)}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
 
     def dagger(self) -> Interaction:

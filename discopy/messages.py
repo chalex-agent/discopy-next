@@ -64,7 +64,8 @@ NOT_MERGEABLE = "Layers {} and {} cannot be merged."
 LAYERS_DO_NOT_COMPOSE = "Compose diagrams, not layers: {}."
 INTERCHANGER_ERROR = "Boxes {} and {} do not commute."
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
-NO_PERMUTATION_TO_SLIDE = "Box {} has no permutation {} to slide through."
+NO_PERMUTATION_TO_SLIDE = (
+    "Box {} has no permutation {} to slide through at wire {}.")
 NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
