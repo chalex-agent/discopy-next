@@ -96,6 +96,11 @@ DRAWING_DAGGER_LAYOUT = (
     "aligns wires from the top down and a tensor puts its left boxes first, "
     "so the reflection of a composite or a tensor can be laid out with "
     "other positions or box indices.")
+DRAWING_PLUMBING = (
+    "A drawing is compared on the nose: a permutation is drawn as one box, "
+    "so a composite of two is not the one they compose to, nor a swap then "
+    "its inverse the identity, and a box slid through a swap is drawn "
+    "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
@@ -192,9 +197,6 @@ COMPACT_EXPONENTIALS = (
     "A compact category has left and right exponentials y @ x.l and x.r @ y, "
     "isomorphic and not equal, which the law takes to be one.")
 
-MAP_HAS_NO_ADJOINTS = (
-    "A map is compact whatever category hosts it, but a host that is not "
-    "rigid has no adjoints or curries for the laws to quantify over.")
 MAP_HAS_NO_SPIDERS = (
     "A map has no spiders: it keeps a copy or a merge as a box where a "
     "hypergraph merges its wires.")
