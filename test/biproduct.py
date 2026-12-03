@@ -1,4 +1,4 @@
-from pytest import raises
+from pytest import importorskip, raises
 
 from discopy import matrix
 from discopy.biproduct import *
@@ -15,6 +15,13 @@ def test_Equation_counts_and_orders_paths():
     assert not Equation(f >> g, g >> f)
     assert Equation(f + g + f, Copy(x, 3) >> f @ g @ f >> Merge(x, 3))
     assert Equation(Sum((), x, x), Discard(x) >> Noise(x))
+
+
+def test_Equation_whatever_the_backend():
+    importorskip("torch")
+    with matrix.backend("pytorch"):
+        assert Equation(Copy(x) >> f @ f >> Merge(x), f + f)
+        assert not Equation(Copy(x) >> Merge(x), Id(x))
 
 
 def test_Equation_reads_components():

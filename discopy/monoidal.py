@@ -641,10 +641,11 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         inside = tuple(kwargs.pop('inside', inside))
         if kwargs:
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
-        for obj in inside:
-            assert_isinstance(obj, (str, self.generator_factory) + (
-                (cat.Ob, ) if self.generator_factory is Wire else ()))
-        inside = tuple(map(self.cast_wire, inside))
+        if _scan:
+            for obj in inside:
+                assert_isinstance(obj, (str, self.generator_factory) + (
+                    (cat.Ob, ) if self.generator_factory is Wire else ()))
+            inside = tuple(map(self.cast_wire, inside))
         if dom is None and inside:
             dom = inside[0].dom
         if cod is None and inside:

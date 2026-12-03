@@ -464,10 +464,12 @@ def get_max_dim_for_box(
 ):
     from discopy.optyx.core.diagram import Permutation, mode
     from discopy.optyx.core.zw import Create, Endo, Divide, Multiply
+    from discopy.optyx.core.control import ClassicalFunctionBox
 
     if (
         len(box.dom) == 0 or
-        isinstance(box, (Permutation, Endo, Divide, Multiply))
+        isinstance(box, (
+            Permutation, Endo, Divide, Multiply, ClassicalFunctionBox))
     ):
         return 1e20
 
