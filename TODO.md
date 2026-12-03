@@ -8,4 +8,4 @@
 - [x] Label left and right curry << and >> in the closed pictures
 - [x] Move the loop of the delay closer to its wire
 - [x] feedback.symmetric: feedback of the swap on the left, the delay on the right
-- [ ] Regenerate the pictures, build the docs and check them with a screenshot
+- [x] Regenerate the pictures, build the docs and check them with a screenshot
