@@ -28,5 +28,4 @@ specialised implementation is a representation beside the others, not a level of
 
 ## Status
 
-Accepted, 2026-11-14. Interaction nets are `discopy.inet`, built by
-[#760](https://github.com/rel-int/discopy-next/pull/760).
+Superseded by [`2026-12-03-fast-methods-on-the-slow-class.md`](2026-12-03-fast-methods-on-the-slow-class.md).

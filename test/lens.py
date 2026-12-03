@@ -7,7 +7,7 @@ from pytest import raises
 from discopy import (
     cat, comarkov, feedback, lens, markov, monoidal, para, python, symmetric)
 from discopy.abc import Nat
-from discopy.interaction import Diagram as IntDiagram, Ty as IntTy
+from discopy.interaction import Compact, Ty as IntTy
 from discopy.lens import Comarkov, Markov, Prism, Symmetric, Traced, Ty
 from discopy.python import Function, additive
 from discopy.symmetric import Box, Diagram
@@ -173,7 +173,7 @@ def swap_negatives(X, U):
     """
     from discopy.feedback.symmetric import Diagram, Ty as T
     (x, x_), (u, u_), Int = X, U, IntTy[T]
-    return IntDiagram[Diagram](
+    return Compact[Diagram](
         x @ u @ Diagram.swap(u_, x_), Int(*(X @ U)), Int(*X) @ Int(*U))
 
 

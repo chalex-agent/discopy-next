@@ -135,6 +135,9 @@ html_theme_options  # unused variable (docs/conf.py:90)
 myst_enable_extensions  # unused variable (docs/conf.py:100)
 myst_heading_anchors  # unused variable (docs/conf.py:101)
 myst_url_schemes  # unused variable (docs/conf.py:102)
+nb_execution_mode  # read by myst-nb (docs/conf.py:111)
+nb_render_markdown_format  # read by myst-nb (docs/conf.py:112)
+nb_output_stderr  # read by myst-nb (docs/conf.py:113)
 master_doc  # unused variable (docs/conf.py:109)
 html_baseurl  # unused variable (docs/conf.py:111)
 pytest_configure  # unused function (proptest/conftest.py:65)
@@ -162,3 +165,10 @@ _.draw_measure  # unused method (discopy/drawing/backend.py:1528)
 _.draw_dual_rail_braid  # unused method (discopy/drawing/backend.py:1539)
 _.draw_dual_rail_twist  # unused method (discopy/drawing/backend.py:1565)
 _.draw_brakets  # unused method (discopy/drawing/backend.py:1639)
+invariance_gamma_gamma  # an axiom of interaction.Token, read by the property matrix
+invariance_delta_delta  # an axiom of interaction.Token, read by the property matrix
+invariance_epsilon_epsilon  # an axiom of interaction.Token, read by the property matrix
+invariance_gamma_delta  # an axiom of interaction.Token, read by the property matrix
+invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
+invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
+invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix

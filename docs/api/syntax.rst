@@ -51,7 +51,6 @@ table.
     hypergraph
     cmap
     rewrite
-    inet
 
 Utilities shared by every module: serialisation, factories and configuration.
 

@@ -29,7 +29,7 @@ The boxes and the maps live in :mod:`~discopy.frobenius`: every box a builder
 wires has an empty domain, so every wire joins two codomain ports, which a
 map accepts only between self-dual roles. Interpreting such a map as a
 :class:`~discopy.neural.network.Network` is the business of a later level,
-through the :class:`~discopy.interaction.Int`-construction over networks,
+through the :func:`~discopy.interaction.Int`-construction over networks,
 where a role read and written on one port is a pair of one shape.
 
 Summary
