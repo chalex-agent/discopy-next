@@ -4,6 +4,6 @@
 
 - [x] abc.BiproductCategory: Markov and comarkov, with natural copy, discard, merge and noise (Selinger 0908.3347 §6.3, Table 8 and its dual) and the bialgebra laws (Table 9); matrix.Matrix enrolled as one
 - [x] discopy.biproduct: an ℕ-matrix box as plumbing, copies and merges as its one-wire cases, equality by the matrix of formal sums of paths
-- [ ] tests, docs page, changelog fragment, Lean ABC regenerated
+- [x] tests, docs page, changelog fragment, Lean ABC regenerated
 - [ ] architecture table: a biproduct cell below markov/comarkov, docs built and checked in a screenshot
 - [ ] feedback.biproduct (Selinger §6.4) in a second pull request
