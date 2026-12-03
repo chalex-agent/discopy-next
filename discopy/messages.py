@@ -162,6 +162,7 @@ PRISM_BRAID_NATURALITY = (
     "does not decide.")
 NO_SWAP = "{} is not symmetric, it has no swaps."
 NOT_BALANCED_TRACED = "{} is not a balanced traced category."
+NOT_SYMMETRIC_CATEGORY = "{} is not a symmetric category."
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (

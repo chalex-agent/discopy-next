@@ -25,6 +25,17 @@ Summary
     Compact
     Hypergraph
 
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        Para
+        levels
+        origin
+
 Axioms
 ------
 
@@ -211,6 +222,21 @@ class Symmetric[category](
     def checked_params(cls) -> tuple:
         """ The default underlying category, for the class itself. """
         return (cls.category, )
+
+    @classmethod
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The other constructions whose level `category` has, when the class
+        is the one :func:`Para` subscripts with it, so that ``Para(C)``
+        declares exactly the levels of ``C``, see :func:`levels`.
+
+        >>> from discopy.neural.network import Network
+        >>> assert issubclass(Feedback[Network], Traced)
+        >>> assert not issubclass(Traced[Network], Feedback)
+        """
+        found = levels(category)
+        return tuple(level for level in found if level is not cls)\
+            if found and cls is origin(category) else ()
 
     category = symmetric.Diagram
     ob = classproperty(lambda cls: cls.category.ob)
@@ -579,10 +605,11 @@ class Closed(Markov, ClosedMarkovCategory):
         return type(self)(self.dom[:-n], inside.cod, inside, self.param)
 
 
-class Feedback(Markov, SymmetricFeedbackCategory):
+class Feedback(Symmetric, SymmetricFeedbackCategory):
     """
-    Parametric maps over a feedback underlying `category` form a feedback
-    category, with :meth:`delay` applied to all five components.
+    Parametric maps over a symmetric feedback underlying `category` form a
+    symmetric feedback category, with :meth:`delay` applied to all five
+    components.
     """
     joining = FeedbackCategory.joining.failing(
         messages.FREE_FEEDBACK)
@@ -694,3 +721,85 @@ class Hypergraph(Compact, Markov, Comarkov, HypergraphCategory):
             typ : The type of the spiders.
         """
         return cls.lift(cls.category.spiders(n_legs_in, n_legs_out, typ))
+
+
+CONSTRUCTIONS = (
+    Hypergraph, Compact, Closed, Feedback, Markov, Comarkov, Traced)
+
+
+def levels(category: type) -> tuple[type[Symmetric], ...]:
+    """
+    The most derived constructions of parametric maps whose level the
+    underlying `category` has, i.e. whose abstract base classes it subclasses,
+    in the order of :data:`CONSTRUCTIONS`.
+
+    Parameters:
+        category : A symmetric category, i.e. an arrow type.
+
+    Example
+    -------
+    >>> from discopy import compact, markov
+    >>> assert levels(markov.Diagram) == (Markov, )
+    >>> assert levels(compact.Diagram) == (Compact, Feedback)
+    """
+    found = [construction for construction in CONSTRUCTIONS if all(
+        issubclass(category, base) for base in construction.__mro__
+        if base.__module__ == "discopy.abc")]
+    return tuple(construction for construction in found if not any(
+        other is not construction and issubclass(other, construction)
+        for other in found))
+
+
+def origin(category: type) -> type[Symmetric]:
+    """
+    The construction :func:`Para` subscripts with `category`: the first of
+    its :func:`levels` whose default category it is not, since a class
+    subscripted by its default category is the class itself, which declares
+    no other level, else its only level, or :class:`Symmetric` when it has
+    none.
+
+    Parameters:
+        category : A symmetric category, i.e. an arrow type.
+
+    Example
+    -------
+    >>> from discopy import compact
+    >>> assert origin(compact.Diagram) is Feedback
+    """
+    found = levels(category)
+    return next((
+        construction for construction in found
+        if construction.category is not category),
+        found[0] if found else Symmetric)
+
+
+def Para(category: type) -> type[Symmetric]:
+    """
+    The category of parametric maps over a symmetric `category`, declaring
+    exactly the levels it has, i.e. the subscript of its :func:`origin`
+    subclassing its other :func:`levels`.
+
+    Parameters:
+        category : A symmetric category, i.e. an arrow type.
+
+    Raises:
+        TypeError : When `category` is not a symmetric category.
+
+    Example
+    -------
+    >>> from discopy import markov, monoidal
+    >>> from discopy.neural.network import Network
+    >>> assert Para(markov.Diagram) is Markov
+    >>> assert all(issubclass(Para(Network), construction)
+    ...            for construction in (Feedback, Markov, Comarkov, Traced))
+    >>> Para(monoidal.Diagram)
+    Traceback (most recent call last):
+    ...
+    TypeError: monoidal.Diagram is not a symmetric category.
+    """
+    if not isinstance(category, type)\
+            or not issubclass(category, SymmetricCategory):
+        raise TypeError(messages.NOT_SYMMETRIC_CATEGORY.format(
+            factory_name(category) if isinstance(category, type)
+            else category))
+    return origin(category)[category]

@@ -5,8 +5,8 @@ from pytest import raises
 from discopy import closed, comarkov, compact, frobenius, markov
 from discopy import feedback
 from discopy.para import (
-    Closed, Comarkov, Compact, Feedback, Hypergraph, Markov, Symmetric,
-    Traced)
+    Closed, Comarkov, Compact, Feedback, Hypergraph, Markov, Para, Symmetric,
+    Traced, levels)
 from discopy import python
 from discopy.python import Function
 from discopy.symmetric import Box, Diagram, Ty
@@ -209,3 +209,32 @@ def test_hash():
     for term in terms():
         assert hash(term) == hash(type(term)(*vars(term).values()))
     assert len({f, Symmetric(x, y, Box('f', x @ p, y), p), g}) == 2
+
+
+def test_Para_declares_exactly_the_levels_of_its_category():
+    from discopy import abc, monoidal
+    from discopy.testable import Testable
+    categories = [
+        category for category in Testable.enrolled()
+        if issubclass(category, abc.SymmetricCategory)]
+    assert any(len(levels(category)) > 1 for category in categories)
+    for category in categories:
+        construction = Para(category)
+        assert construction.category is category
+        for level in (Hypergraph, Compact, Closed, Feedback, Markov,
+                      Comarkov, Traced):
+            assert issubclass(construction, level) == all(
+                issubclass(category, base) for base in level.__mro__
+                if base.__module__ == "discopy.abc")
+    assert Para(Diagram) is Symmetric and Para(markov.Diagram) is Markov
+    assert not issubclass(Para(compact.Diagram), Markov)
+    f = Para(compact.Diagram).id(compact.Ty('x'))
+    assert loads_dumps(f) == f and type(loads_dumps(f)) is type(f)
+    for category in (monoidal.Diagram, compact.Ty, 42):
+        with raises(TypeError, match="not a symmetric category"):
+            Para(category)
+
+
+def loads_dumps(term):
+    from discopy.utils import dumps, loads
+    return loads(dumps(term))
