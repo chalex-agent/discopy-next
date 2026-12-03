@@ -19,6 +19,17 @@ html[data-theme="dark"] .bd-content img:not(.only-dark):not(.dark-light) {
     filter: none;
     color-scheme: dark;
 }
+/* Nor the plate behind the HTML a notebook outputs, e.g. the drawings of a
+   marimo layout, which follow the theme as other images do. */
+html[data-theme="dark"] .bd-content div.cell_output .text_html:not(:has(table.dataframe)) {
+    background: transparent;
+    color: inherit;
+}
+/* myst-nb stripes the tables a notebook outputs light grey in either theme:
+   stripe them as the theme does its own. */
+div.cell_output tbody tr:nth-child(odd) {
+    background: var(--pst-color-table-row-zebra-low-bg);
+}
 
 #architecture-diagram { border-collapse: separate; border-spacing: 6px; margin: auto; font-size: 0.85em; }
 #architecture-diagram th, #architecture-diagram td { text-align: center; vertical-align: top; padding: 4px 8px; }
