@@ -545,3 +545,16 @@ def test_order_is_total_across_levels():
         assert (a <= b, a > b, a >= b) == (not b < a, b < a, not a < b)
     for a, b, c in product(terms, repeat=3):
         assert not (a < b < c) or a < c
+
+
+@mark.parametrize("module", (
+    "braided", "balanced", "symmetric", "markov", "comarkov", "feedback",
+    "rigid", "pivotal", "compact", "frobenius", "closed.monoidal",
+    "linear.monoidal"))
+def test_structural_boxes_draw_their_own_class(module):
+    from importlib import import_module
+    diagram = import_module(f"discopy.{module}").Diagram
+    for box in diagram.structural_boxes:
+        drawn = find(box.strategy(), lambda _: True, settings=settings(
+            database=None, phases=[Phase.generate]))
+        assert isinstance(drawn, box) and drawn.ar is diagram

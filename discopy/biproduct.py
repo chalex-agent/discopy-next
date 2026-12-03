@@ -816,7 +816,8 @@ class Functor(markov.Functor, comarkov.Functor):
             return self.cod.ar.from_matrix(
                 [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
                 self(other.dom), self(other.cod))
-        return self.cod.matrix(other.rows, doms, cods)
+        return BiproductCategory.matrix.__func__(
+            self.cod.ar, other.rows, doms, cods)
 
 
 Id = Diagram.id
