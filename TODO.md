@@ -23,4 +23,4 @@
 > 25. #664: (a) draw non-default state/effect boxes on the memory wire.
 > 26. Close #238, #257 and #802; file #257's remainder (a JAX Interferometer) as a feature issue.
 
-- [ ] Measure each break of the cover as a marked Z measurement and drop it in decompile_from_semm, so the star round-trips
+- [WIP] @T-5beb02ee-2026-12-03 16:46 Measure each break of the cover as a marked Z measurement and drop it in decompile_from_semm, so the star round-trips
