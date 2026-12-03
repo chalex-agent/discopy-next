@@ -682,6 +682,24 @@ def test_locations():
         symmetric.Diagram.strategy(locations=True)
 
 
+def test_bubble_locations():
+    x = Ty('x')
+    io, mem, pure = Box('io', x, x, locations={'io'}),\
+        Box('mem', x, x, locations={'mem'}), Box('pure', x, x)
+    with raises(AxiomError):
+        (io.bubble() @ io.bubble()).interchange(0, 1)
+    assert (io.bubble() @ mem.bubble()).interchange(0, 1)
+    bubble = io.bubble(locations={'mem'})
+    assert bubble.locations == {'io', 'mem'} and not io.bubble().is_central
+    assert from_tree(bubble.to_tree()) == bubble != io.bubble()
+    assert bubble.to_tree()['locations'] == ['mem']
+    assert eval(repr(bubble), {'monoidal': monoidal}) == bubble
+    assert bubble.rebuild(args=(pure, )).locations == {'mem'}
+    F = Functor(lambda x: x, {io: pure})
+    assert F(io.bubble()).is_central and F(bubble).locations == {'mem'}
+    assert (io + pure).locations == {'io'} and (pure + pure).is_central
+
+
 def test_Diagram_normal_form_foliated():
     x, y = Ty('x'), Ty('y')
     f, g = Box('f', x, y), Box('g', y, x)
