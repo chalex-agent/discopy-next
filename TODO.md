@@ -14,4 +14,4 @@
 - [x] 11: reply, no change: binder works with free inputs, u.trace(lambda w: f(a, w)) prints and binds
 - [x] 12: t >> u and u << t on closed terms, composition as judgements (toumix)
 - [x] 13, 15: split the removed entry into sentences, qualify the inlining of lets
-- [ ] 14: ADR status as test/adr.py expects
+- [x] 14: ADR status as test/adr.py expects
