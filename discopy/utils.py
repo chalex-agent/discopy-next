@@ -1527,8 +1527,9 @@ class Node:
             and (self.kind, self.data) == (other.kind, other.data)
 
     def __repr__(self):
-        return f"""Node({repr(self.kind)}, {", ".join(
-            f"{key}={value}" for key, value in sorted(self.data.items()))})"""
+        data = ", ".join(
+            f"{key}={value!r}" for key, value in sorted(self.data.items()))
+        return f"Node({self.kind!r}, {data})"
 
     def __hash__(self):
         if self.__hash is None:
