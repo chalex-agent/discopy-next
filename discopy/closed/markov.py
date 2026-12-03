@@ -200,6 +200,7 @@ class Product(Wire):
     :class:`Pack`, so that the three types above are all interpreted as
     ``X @ Y @ Z``.
     """
+    serialised_attrs = ("*factors", )
     ob = Ty
 
     def __init__(self, *factors: Ty, **params):
@@ -259,6 +260,8 @@ class Unitype(Exp):
     >>> U = Ty(Unitype())
     >>> assert U == U >> U and U.base == U == U.exponent
     """
+    serialised_attrs = ()
+
     def __init__(self):
         monoidal.Wire.__init__(self, "U")
         self.base = self.exponent = Ty(self)

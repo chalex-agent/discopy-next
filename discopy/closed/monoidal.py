@@ -279,6 +279,7 @@ class Exp(Wire):
     >>> x, y = Ty('x'), Ty('y')
     >>> assert Exp(x, y) == Over(x, y) and Ty(Exp(x, y)) == x ** y
     """
+    serialised_attrs = ("base", "exponent")
 
     ob = Ty
 

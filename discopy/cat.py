@@ -124,7 +124,7 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
-from functools import cached_property, total_ordering, reduce
+from functools import cached_property, reduce
 from inspect import signature
 from itertools import count
 from typing import (
@@ -163,7 +163,6 @@ if TYPE_CHECKING:
 dumps, loads = utils.dumps, utils.loads
 
 
-@total_ordering
 class Ob(Serialisable["Ob"]):
     """
     An object with a string as :code:`name`.
@@ -177,6 +176,7 @@ class Ob(Serialisable["Ob"]):
     >>> assert X == X_ and X != Y
     """
     equation_factory: ClassVar[type["Equation"]]
+    serialised_attrs = ("name", )
 
     def __setstate__(self, state):
         if "name" not in state and "_name" in state:
@@ -226,9 +226,6 @@ class Ob(Serialisable["Ob"]):
 
     def __hash__(self):
         return hash(repr(self))
-
-    def __lt__(self, other):
-        return self.name < other.name
 
     @classmethod
     def strategy(cls):
@@ -776,7 +773,6 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls(inside, dom, cod, _scan=False)
 
 
-@total_ordering
 class Box(Arrow):
     """
     A box is an arrow with a :code:`name` and the tuple of just itself inside.
@@ -1079,49 +1075,6 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         args = tuple(f.setoid() for f in self.args)
         return (factory_key(type(self)), self.name, self.dom, self.cod,
                 self.is_dagger, self.method, args, self.data)
-
-    def __lt__(self, other):
-        """
-        Boxes are ordered by factory, then by their :code:`serialised_attrs`
-        lexicographically, in the order they list them, then by ``repr``: of
-        two unequal boxes with distinct ``repr``, as transparency asks, exactly
-        one is less than the other. The name and the attributes that are
-        objects are compared as they are, the others, e.g. ``data``, by their
-        ``repr``.
-
-        >>> x, y, z = map(Ob, "xyz")
-        >>> f, g = Box('f', x, y), Box('f', x, z)
-        >>> assert f < g and not g < f
-        >>> assert Box('f', y, y) < Box('g', x, x)
-        >>> h = Box('f', x, y, data=1)
-        >>> assert (f < h) != (h < f) and not f < f
-        >>> assert sorted([g, f]) == sorted([f, g]) == [f, g]
-        """
-        if self == other:
-            return False
-        for mine, theirs in zip(self.order_key(), other.order_key()):
-            if mine == theirs:
-                continue
-            if mine < theirs or theirs < mine:
-                return mine < theirs
-            return repr(mine) < repr(theirs)
-        return repr(self) < repr(other)
-
-    def order_key(self) -> tuple:
-        """
-        The factory of a box then its :code:`serialised_attrs`, which
-        :meth:`__lt__` compares lexicographically: the name and an object as
-        they are, any other attribute by its ``repr``.
-
-        >>> print(*Box('f', Ob('x'), Ob('y'), data='1').order_key())
-        cat.Box f x y False '1' () 'bubble'
-        """
-        attrs = (
-            attr.lstrip("*") for attr in self.serialised_attrs if attr != "*")
-        values = ((attr, getattr(self, attr)) for attr in attrs)
-        return (factory_name(type(self)), *(
-            value if attr == "name" or isinstance(value, Ob) else repr(value)
-            for attr, value in values))
 
     def to_tree(self) -> dict:
         tree = {

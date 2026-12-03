@@ -304,6 +304,7 @@ class Wire(monoidal.Wire):
     >>> assert x.delay().time_step == 1 and x.delay().reset() == x
     >>> assert eval(repr(x.delay(2))) == x.delay(2)
     """
+    serialised_attrs = ("name", "dom", "cod", "is_dagger", "*", "time_step")
     time_step = 0
 
     def __init__(self, name: str, *args, time_step: int = 0, **params):
