@@ -385,6 +385,10 @@ OPAQUE_TRACE = (
     "loop.")
 OUT_OF_RANGE = "Expected indices below {}, got {} instead."
 
+CQ_HAS_NO_WIRES = (
+    "A CQ type is a classical and a quantum block, not a list of wires: a "
+    "channel is traced over a CQ memory alone, and the law or rule splits "
+    "a type into wires.")
 CHANNEL_TRACE = (
     "A channel is traced over a CQ memory, not over {!r} wires: "
     "a CQ type has no last wire.")

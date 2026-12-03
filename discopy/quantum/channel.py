@@ -427,6 +427,9 @@ class Channel(Array, CompactCategory, DaggerMonoidalCategory):
         return cls.single(Tensor[cls.dtype].copy(x.classical, n))\
             @ cls.double(Tensor[cls.dtype].copy(x.quantum, n))
 
+    l = property(lambda self: self.transpose(left=True))
+    r = property(lambda self: self.transpose(left=False))
+
     def trace(self, n: int | None = None, left=False, *,
               dom: CQ | None = None, cod: CQ | None = None,
               mem: CQ | None = None) -> Channel:
@@ -539,6 +542,20 @@ a CQ type has no last wire.
             array = np.tensordot(
                 np.ones(dom.classical.inside), Tensor.id(dom.quantum).array, 0)
         return cls(array, dom, CQ())
+
+
+for law in (
+        "trace_vanishing", "trace_superposing_left", "trace_superposing_right",
+        "trace_naturality_left", "trace_naturality_right",
+        "trace_dinaturality_left", "trace_dinaturality_right",
+        "trace_iteration_left", "trace_iteration_right", "trace_duals",
+        "vanishing", "joining", "strength", "tightening", "sliding",
+        "currying_left", "currying_right", "currying_eta_left",
+        "currying_eta_right", "currying_naturality_left",
+        "currying_naturality_right", "trace_left", "trace_right",
+        "curry_left", "curry_right", "ev_left", "ev_right"):
+    setattr(Channel, law, getattr(Channel, law).inapplicable(
+        messages.CQ_HAS_NO_WIRES))
 
 
 class Functor(tensor.Functor):
