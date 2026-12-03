@@ -1225,7 +1225,7 @@ for law in (
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_SPIDER))
 for law in (
-        "joining", "yanking", "trace_dinaturality_left",
+        "joining", "yanking", "spherical", "trace_dinaturality_left",
         "trace_dinaturality_right", "currying_left", "currying_right",
         "currying_eta_left", "currying_eta_right", "snake_equations",
         "transpose_contravariance", "pivotality", "reidemeister_1_cap",

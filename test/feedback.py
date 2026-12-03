@@ -382,10 +382,12 @@ def test_time_stepped_wires_below_feedback():
 def test_generated_boxes_at_every_level():
     import pickle
     from discopy import compact, dataflow, frobenius, pivotal, ribbon
-    from discopy.feedback import balanced, closed, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, closed, comarkov, markov, symmetric)
     from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
-    for module in (balanced, symmetric, markov, comarkov, pivotal, ribbon,
+    for module in (balanced, symmetric, markov, comarkov, biproduct, pivotal,
+                   ribbon,
                    compact, frobenius, closed.monoidal, closed.balanced,
                    closed.symmetric, closed.markov, network,
                    dataflow.symmetric, dataflow.markov):
@@ -398,7 +400,7 @@ def test_generated_boxes_at_every_level():
             assert factory_name(cls) == module.__name__.removeprefix(
                 "discopy.") + "." + name
         assert diagram.feedback_factory is module.Feedback
-    for module in (balanced, symmetric, markov, comarkov,
+    for module in (balanced, symmetric, markov, comarkov, biproduct,
                    dataflow.symmetric, dataflow.markov):
         x = module.Ty('x')
         f = module.Box('f', x @ x.delay(), x @ x)
@@ -431,8 +433,10 @@ def test_structural_boxes_have_no_time_step():
 def test_structural_boxes_delay_through_their_arguments():
     import pickle
     from discopy import frobenius, pivotal
-    from discopy.feedback import balanced, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, comarkov, markov, symmetric)
     x, y = symmetric.Ty('x'), symmetric.Ty('y')
+    v = biproduct.Ty('v')
     for box, delayed in (
             (symmetric.Swap(x, y), symmetric.Swap(x.d, y.d)),
             (symmetric.Permutation(x @ y @ x, [2, 0, 1]),
@@ -440,6 +444,9 @@ def test_structural_boxes_delay_through_their_arguments():
             (markov.Copy(x, 3), markov.Copy(x.d, 3)),
             (markov.Discard(x), markov.Discard(x.d)),
             (comarkov.Merge(x), comarkov.Merge(x.d)),
+            (biproduct.Matrix(v @ v, v, [[2], [1]]),
+             biproduct.Matrix((v @ v).d, v.d, [[2], [1]])),
+            (biproduct.Noise(v), biproduct.Noise(v.d)),
             (balanced.Braid(x, y, is_dagger=True),
              balanced.Braid(x.d, y.d, is_dagger=True)),
             (balanced.Twist(x).dagger(), balanced.Twist(x.d).dagger())):
@@ -469,9 +476,11 @@ def test_structural_boxes():
 def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
     import pickle
     from discopy import compact, feedback, frobenius, pivotal, ribbon
-    from discopy.feedback import balanced, closed, comarkov, markov, symmetric
+    from discopy.feedback import (
+        balanced, biproduct, closed, comarkov, markov, symmetric)
     from discopy.utils import dumps, loads
-    modules = (feedback, balanced, symmetric, markov, comarkov, pivotal,
+    modules = (feedback, balanced, symmetric, markov, comarkov, biproduct,
+               pivotal,
                ribbon, compact, frobenius, closed.monoidal, closed.balanced,
                closed.symmetric, closed.markov)
     namespace = {module.__name__.split('.')[-1]: module for module in modules}
@@ -701,3 +710,42 @@ def test_closed_markov_is_closed_symmetric():
     swap = markov.Swap(x, y).delay()
     assert isinstance(swap, symmetric.Swap) and isinstance(x, symmetric.Ty)
     assert isinstance(markov.Box('f', x, y).curry(), symmetric.Diagram)
+
+
+def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
+    # next#541: the nest of n one-wire traces recursed once per wire and
+    # each level rebuilt types of length n wire by wire, so it was quadratic.
+    def nested(self, dom, cod, mem, left):
+        """ The recursion the nest was built by, one wire split off. """
+        size = len(mem)
+        fed = self.dom[:size] if left else self.dom[len(self.dom) - size:]
+        if size == 1:
+            return self.feedback(dom=dom, cod=cod, mem=mem, left=left)
+        if left:
+            return nested(nested(
+                self, fed[1:] @ dom, mem[1:] @ cod, mem[:1], True),
+                dom, cod, mem[1:], True)
+        return nested(nested(
+            self, dom @ fed[:-1], cod @ mem[:-1], mem[-1:], False),
+            dom, cod, mem[:-1], False)
+
+    x, y, z = map(Ty, "xyz")
+    for n in range(1, 5):
+        mem = (x @ y @ z) ** n
+        for left in (False, True):
+            for fed in (mem, mem.delay()):
+                f = Box('f', fed @ x if left else x @ fed,
+                        mem @ y if left else y @ mem)
+                assert f.feedback(mem=mem, left=left)\
+                    == nested(f, x, y, mem, left)
+    from discopy import monoidal
+    cast, wires = monoidal.Ty.cast_wire, []
+    monkeypatch.setattr(monoidal.Ty, "cast_wire", lambda self, obj: (
+        wires.append(obj), cast(self, obj))[1])
+    counts = []
+    for n in (64, 512):
+        f = Box('f', x ** (n + 1), x ** (n + 1))
+        wires.clear()
+        assert f.trace(n).dom == x
+        counts.append(len(wires))
+    assert counts[1] <= 8 * counts[0]
