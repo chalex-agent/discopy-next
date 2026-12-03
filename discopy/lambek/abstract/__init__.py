@@ -19,11 +19,10 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Copy
     Discard
-    Function
+    Cofunction
     Permutation
     Swap
     Sum
@@ -33,7 +32,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
 
 .. autodata:: Position
 .. autodata:: String
@@ -343,6 +342,7 @@ from collections import Counter
 from math import log
 from typing import ClassVar
 
+from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
 from discopy.cat import factory
 from discopy.lambek import categorial
@@ -354,7 +354,7 @@ class Ty(closed.markov.Ty):
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[type["Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
 
     @classmethod
     def from_categorial(cls, old: categorial.Ty) -> Ty:
@@ -397,7 +397,6 @@ class Diagram(closed.markov.Diagram):
     swap_factory: ClassVar[type["Swap"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     discard_factory: ClassVar[type["Discard"]]
     sum_factory: ClassVar[type["Sum"]]
     ob = Ty
@@ -460,11 +459,11 @@ class Diagram(closed.markov.Diagram):
         >>> print(Diagram.from_categorial(Alice(loves(Bob), left=True)))
         loves(Bob)(Alice)
         """
+        term = isinstance(diagram, categorial.TermBase)
         functor = categorial.Functor(
             ob_map=lambda x: cls.ob(x.inside[0].name),
             ar_map=lambda box: cls.ob.constant_factory(
-                box.name, functor(box.cod))
-            if isinstance(box, categorial.Constant)
+                box.name, functor(box.cod)) if term
             else Box(box.name, functor(box.dom), functor(box.cod)),
             cod=cls)
         return functor(diagram)
@@ -476,10 +475,6 @@ class Box(closed.markov.Box, Diagram):
 
 class Eval(closed.markov.Eval, Box):
     "The evaluation of an exponential type."
-
-
-class Coeval(closed.markov.Coeval, Box):
-    "The coevaluation of an exponential type, i.e. the dagger of an Eval."
 
 
 class Curry(closed.markov.Curry, Box):
@@ -494,10 +489,10 @@ class Discard(closed.markov.Discard, Copy):
     "The discard of an abstract type, i.e. a copy with zero legs."
 
 
-class Function(closed.markov.Function, Box):
+class Cofunction(closed.markov.Cofunction, Box):
     """
-    A markov function in an abstract diagram, which copies or discards, so
-    that plumbing tensors into a function of this level rather than of
+    A Markov cofunction in an abstract diagram, which copies or discards, so
+    that plumbing tensors into a cofunction of this level rather than of
     :mod:`~discopy.closed`.
 
     >>> x = Ty('x')
@@ -509,10 +504,10 @@ class Permutation(closed.markov.Permutation, Box):
     "A permutation of abstract types."
 
 
-Function.register(Permutation)
+Cofunction.register(Permutation)
 
 
-class Swap(Permutation, closed.markov.Swap, Box):
+class Swap(Permutation, closed.markov.Swap, BinaryBoxConstructor, Box):
     "The symmetric swap of two abstract types."
 
 
@@ -599,8 +594,9 @@ class Lexicon(Functor):
         visit(bank)
         visit(shore)
         """
-        values = {constant: functor(self(constant))()
-                  for constant in self.ar_map.mapping}
+        values = {constant: functor(self(constant))() for constant in (
+            self.dom.ob.constant_factory(box.name, box.cod)
+            for box in self.ar_map.mapping)}
         language: dict[tuple[Ty, int], list] = {}
         wires: dict[Ty, int] = {}
 
@@ -693,9 +689,9 @@ class Lexicon(Functor):
 CMap = cmap.CMap[Diagram]
 
 
-class TermBase(Box, closed.markov.TermBase):
+class TermBase(closed.markov.TermBase):
     "A term in the internal language of an abstract categorial grammar."
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     strategy = classmethod(closed.markov.TermBase.strategy.__func__)
 
 
@@ -714,28 +710,42 @@ class Application(TermBase, closed.markov.Application):
     "The application of an abstract term to another."
 
 
-class Abstraction(TermBase, closed.markov.Abstraction):
-    "The abstraction of a variable in an abstract term."
+class Lambda(TermBase, closed.markov.Lambda):
+    """
+    The abstraction of a variable in an abstract term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(Ty()(lambda: X(lambda x: (X >> Y)("f")(x))), Lambda)
+    """
 
 
-type Term = Constant | Variable | Application | Abstraction
+class Kappa(Lambda, closed.markov.Kappa):
+    """
+    The outermost abstraction of a variable in an abstract term.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> assert isinstance(X(lambda x: (X >> Y)("f")(x)), Kappa)
+    """
+
+
+type Term = Constant | Variable | Application | Lambda
 
 Id = Diagram.id
 Diagram.box_factory, Diagram.functor_factory = Box, Functor
 Diagram.copy_factory = Copy
-Diagram.function_factory = Function
+Diagram.cofunction_factory = Cofunction
 Diagram.permutation_factory = Permutation
 Diagram.swap_factory = Swap
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.discard_factory = Discard
 Diagram.sum_factory = Sum
 Ty.under_factory = Ty.over_factory = staticmethod(Exp)
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):

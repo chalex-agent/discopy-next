@@ -82,8 +82,11 @@ def test_Diagram_permutation(monkeypatch):
     monkeypatch.setattr(Diagram, "ob", Nat)
     assert Diagram.swap(x, x ** 2)\
         == Diagram.swap(x, x) @ Id(x) >> Id(x) @ Diagram.swap(x, x)\
+        == Diagram.permutation([1, 2, 0]).to_swaps()
+    assert Diagram.permutation([1, 0], [x, x ** 2])\
         == Diagram.permutation([1, 2, 0])\
-        == Diagram.permutation([2, 0, 1]).dagger()
+        == Diagram.permutation([2, 0, 1]).dagger()\
+        == Permutation(x ** 3, [1, 2, 0])
     with raises(ValueError):
         Diagram.permutation([2, 0])
     with raises(ValueError):
@@ -459,6 +462,30 @@ def test_default_Permutation_to_hypergraph():
     assert Equation(perm, perm.to_swaps())
 
 
+def test_Functor_asks_the_level_of_its_codomain():
+    from discopy.abc import SymmetricCategory
+    from discopy.drawing import Drawing
+    from discopy.python import Function
+    from discopy.stream import Stream
+
+    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(Stream, SymmetricCategory)
+
+    x, y = Ty('x'), Ty('y')
+    left, right = x.to_drawing(), y.to_drawing()
+    assert Drawing.swap(left, right).cod == (y @ x).to_drawing()
+
+    z = Ty('z')
+    double = Functor(lambda ob: ob @ ob, {})
+    assert double(Permutation(x @ y @ z, [1, 2, 0]))\
+        == Permutation(x @ x @ y @ y @ z @ z, [2, 3, 4, 5, 0, 1])
+
+    functor = Functor({x: int, y: str}, {}, cod=Function)
+    cycle = functor(Permutation(x @ y @ x, [1, 2, 0]))
+    assert cycle(0, "a", 1) == ("a", 1, 0)
+    assert functor(Swap(x, y))(0, "a") == Function.swap(int, str)(0, "a")
+
+
 def test_Permutation_to_drawing():
     from discopy.drawing import Drawing
 
@@ -546,15 +573,8 @@ def test_term_kappa_around_a_stack():
     assert term.freevars == [c] and term.offset == 1 and term.head == a
     assert term.stack == x @ y and term.dom == x @ x @ y
     assert term.eval() == Permutation(x @ x @ y, [1, 0, 2]) >> m.box
-    body = Kappa((v, ), n(a, v, c))
-    assert body.freevars == [a, c] and body.offset == 1 and body.stack == y
-    behind = Kappa((c, ), body)
-    assert not behind.front and behind.head is None
-    assert behind.stack == y @ x and behind.eval() == n.box
-    assert behind == monoidal.Kappa((c, ), body)
-    ahead = Kappa((c, a), body)
-    assert ahead.stack == y @ x @ x and ahead.head is None
-    assert ahead.eval() == Permutation(y @ x @ x, [2, 0, 1]) >> n.box
+    with raises(ValueError, match="outermost or bound by a let"):
+        Kappa((c, ), Kappa((v, ), n(a, v, c)))
 
 
 def test_term_normal_form_with_exchange():
@@ -566,10 +586,8 @@ def test_term_normal_form_with_exchange():
     assert isinstance(term, Kappa) and term.eval().dom == x @ x
     assert term.normal_form() == x(lambda a: f(b, g(a)))
     assert TermBase.normal_form_soundness(term)
-    stuck = Kappa((c, a), k(a, b, c))(f(Variable('u', x), Variable('v', y)))
-    assert stuck.normal_form() == stuck
-    assert stuck.freevars == [b, Variable('u', x), Variable('v', y)]
-    assert TermBase.normal_form_soundness(stuck)
+    with raises(ValueError, match="outermost or bound by a let"):
+        Kappa((c, a), k(a, b, c))(f(Variable('u', x), Variable('v', y)))
     effect = Constant(Box('e', x, Ty()))
     scalar = let(effect(a), lambda: k(b, c, Variable('d', x)), offset=1)
     assert scalar.freevars == [b, a, c, Variable('d', x)]

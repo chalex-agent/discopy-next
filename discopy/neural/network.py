@@ -31,8 +31,8 @@ Summary
     Dims
     Network
     Box
-    Function
     Cofunction
+    Function
     Swap
     Permutation
     Copy
@@ -99,7 +99,8 @@ from discopy.cat import factory
 from discopy.monoidal import Dim
 from discopy.testable import axiom
 from discopy.utils import (
-    AxiomError, assert_isinstance, factory_name, tuplify, untuplify)
+    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_name, tuplify,
+    untuplify)
 
 
 @factory
@@ -563,13 +564,13 @@ class Box(markov.Box, Network):
         return tuplify(self.tape(*inputs))[-1](*gradients)
 
 
-class Function(markov.Function, Box):
+class Cofunction(markov.Cofunction, Box):
     """
     The copies, discards and permutations of the legs of a network.
 
     Parameters:
         dom (Dims) : The legs to copy, discard and permute.
-        func : The leg each output reads.
+        cofunc : The leg each output reads.
     """
 
 
@@ -583,21 +584,21 @@ class Permutation(markov.Permutation, Box):
     """
 
 
-class Cofunction(comarkov.Cofunction, Box):
+class Function(comarkov.Function, Box):
     """
     The permutations, merges and noise of the legs of a network.
 
     Parameters:
         cod (Dims) : The legs to merge into.
-        cofunc : The leg each input goes to.
+        func : The leg each input goes to.
     """
 
 
-Function.register(Permutation)
 Cofunction.register(Permutation)
+Function.register(Permutation)
 
 
-class Swap(Permutation, markov.Swap, Box):
+class Swap(Permutation, markov.Swap, BinaryBoxConstructor, Box):
     """
     The swap of two legs.
 
@@ -607,7 +608,7 @@ class Swap(Permutation, markov.Swap, Box):
     """
 
 
-class Copy(markov.Copy, Function):
+class Copy(markov.Copy, Cofunction):
     """
     The copy of a leg some ``n`` number of times.
 
@@ -617,7 +618,7 @@ class Copy(markov.Copy, Function):
     """
 
 
-class Merge(comarkov.Merge, Cofunction):
+class Merge(comarkov.Merge, Function):
     """
     The merge of ``n`` copies of a leg, the dagger of :class:`Copy`.
 
@@ -1083,8 +1084,8 @@ Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Network, Box)
 Network.box_factory = Box
 Network.functor_factory = Functor
 Network.copy_factory, Network.merge_factory = Copy, Merge
-Network.function_factory = Function
 Network.cofunction_factory = Cofunction
+Network.function_factory = Function
 Network.discard_factory, Network.noise_factory = Discard, Noise
 Network.swap_factory = Swap
 Network.permutation_factory = Permutation

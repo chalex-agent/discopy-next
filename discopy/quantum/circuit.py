@@ -20,6 +20,10 @@ Summary
     Sum
     Elementwise
     Swap
+    Feedback
+    Feedforward
+    Trace
+    Wait
     Functor
 
 .. admonition:: Functions
@@ -72,15 +76,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
-from discopy import messages, tensor, frobenius
+from discopy import feedback, messages, tensor, frobenius
 from discopy.abc import (
-    ComarkovCategory, DelayCategory, FeedbackCategory, HypergraphCategory,
-    MarkovCategory)
+    ComarkovCategory, HypergraphCategory, MarkovCategory)
 from discopy.cat import factory
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
-    assert_isinstance, deprecated_alias, factory_name, product)
+    BinaryBoxConstructor, assert_isinstance, deprecated_alias, factory_name,
+    product)
 
 
 class Wire(frobenius.Wire):
@@ -97,6 +101,7 @@ class Wire(frobenius.Wire):
     :class:`Qudit`, but feel free to open a pull-request if you discover a
     third kind of information unit.
     """
+    serialised_attrs = ("name", "dim", "z", "*", "time_step")
     is_quantum: ClassVar[bool]
 
     def __init__(self, name: str, dim=2, z=0, **params):
@@ -135,6 +140,8 @@ class Digit(Wire):
     --------
     >>> assert bit.inside == (Digit(2),)
     """
+    serialised_attrs = ("dim", "z", "*", "time_step")
+
     def __init__(self, dim: int, z=0, **params):
         name = "bit" if dim == 2 else f"Digit({dim})"
         super().__init__(name, dim, **params)
@@ -159,6 +166,8 @@ class Qudit(Wire):
     --------
     >>> assert qubit.inside == (Qudit(2),)
     """
+    serialised_attrs = ("dim", "z", "*", "time_step")
+
     def __init__(self, dim, z=0, **params):
         name = "qubit" if dim == 2 else f"Qudit({dim})"
         super().__init__(name, dim, **params)
@@ -251,9 +260,6 @@ class Circuit(tensor.Diagram[complex]):
             name: value for name, value in vars(gates).items()
             if not name.startswith("_")}
 
-    waiting = DelayCategory.waiting.failing(messages.CIRCUIT_WAIT)
-    feedback_right = FeedbackCategory.feedback_right.failing(
-        messages.CIRCUIT_WAIT)
     spider = HypergraphCategory.spider.failing(messages.CIRCUIT_SPIDER)
     multiplication = ComarkovCategory.multiplication.failing(
         messages.CIRCUIT_SPIDER)
@@ -935,15 +941,33 @@ class Circuit(tensor.Diagram[complex]):
 
     @staticmethod
     def spider_factory(n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a circuit with no phase: on qubits built from gates,
+        on bits from :class:`Match`, :class:`Copy` and the discard of a bit.
+
+        >>> from discopy.quantum.gates import Copy, Match, Discard
+        >>> assert Circuit.copy(bit) == Copy()
+        >>> assert Circuit.merge(bit) == Match()
+        >>> assert Circuit.copy(bit, 0) == Discard(bit)
+        >>> assert Circuit.copy(bit.delay()) == Copy(time_step=1)
+        """
         if phase is not None:
             raise NotImplementedError
 
         def factory(n_legs_in, n_legs_out, typ):
-            if typ != qubit:
+            time_step = typ.inside[0].time_step
+            if time_step:
+                return factory(
+                    n_legs_in, n_legs_out, typ.delay(-time_step)
+                ).delay(time_step)
+            if typ not in (qubit, bit):
                 raise NotImplementedError
             if (n_legs_in, n_legs_out) not in [(0, 1), (2, 1)]:
-                return factory(n_legs_out, n_legs_in, qubit).dagger()
-            from discopy.quantum.gates import CX, H, Bra, Ket, sqrt
+                return factory(n_legs_out, n_legs_in, typ).dagger()
+            from discopy.quantum.gates import (
+                CX, H, Bra, Ket, sqrt, Discard, Match)
+            if typ == bit:
+                return Discard(bit).dagger() if n_legs_in == 0 else Match()
             if (n_legs_in, n_legs_out) == (0, 1):
                 return sqrt(2) >> Ket(0) >> H
             return CX >> qubit @ Bra(0)
@@ -1158,7 +1182,7 @@ class Permutation(tensor.Permutation[complex], Box):
                    for left, right in zip(self.dom, self.cod))
 
 
-class Swap(Permutation, tensor.Swap, Box):
+class Swap(Permutation, tensor.Swap, BinaryBoxConstructor, Box):
     """
     The logical swap of two circuit wires, i.e. plumbing.
 
@@ -1201,14 +1225,12 @@ def bitstring2index(bitstring):
 
 for law in (
         "merge_associativity", "merge_commutativity", "merge_unitality",
-        "merge_coherence", "copy_counitality", "copy_coassociativity",
-        "copy_cocommutativity", "discard_coherence", "copy_coherence",
-        "spider_fusion", "spider_specialness", "spider_commutativity",
-        "spider_delay"):
+        "copy_counitality", "copy_coassociativity", "copy_cocommutativity",
+        "spider_fusion", "spider_specialness", "spider_commutativity"):
     setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
         messages.CIRCUIT_SPIDER))
 for law in (
-        "joining", "yanking", "trace_dinaturality_left",
+        "yanking", "spherical", "trace_dinaturality_left",
         "trace_dinaturality_right", "currying_left", "currying_right",
         "currying_eta_left", "currying_eta_right", "snake_equations",
         "transpose_contravariance", "pivotality", "reidemeister_1_cap",
@@ -1219,6 +1241,12 @@ Circuit.box_factory = Box
 Circuit.swap_factory, Circuit.sum_factory = Swap, Sum
 Circuit.elementwise_factory = Elementwise
 Circuit.permutation_factory = Permutation
+Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Circuit, Box)
+Feedback.is_mixed = Feedforward.is_mixed = Trace.is_mixed = Wait.is_mixed =\
+    property(lambda self: len(
+        {obj.is_quantum for obj in (self.dom @ self.cod).inside}) == 2
+        or isinstance(self.arg, Circuit) and self.arg.is_mixed,
+        doc="Whether the boundary or the circuit of the box is mixed.")
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
 

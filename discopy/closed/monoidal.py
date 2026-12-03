@@ -19,7 +19,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Sum
     Functor
@@ -28,7 +27,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
     Sampler
     Constraints
     AlphaEquation
@@ -59,24 +58,6 @@ Axioms
 ...         doctest='docs/_static/biclosed/uncurry.svg')
 
 .. image:: /_static/biclosed/uncurry.svg
-    :align: center
-
-Compact currying
-----------------
-
-:meth:`Diagram.to_compact` bends curry bubbles into coevaluation and feedback,
-which lands in :class:`CMap` as a biclosed category has no trace.
-
->>> g.curry(left=True).uncurry(left=True).to_compact().draw(show=False,
-...     doctest="docs/_static/cmap/biclosed-curry-left.dot")
-
-.. graphviz:: /_static/cmap/biclosed-curry-left.dot
-    :align: center
-
->>> g.curry(left=False).uncurry(left=False).to_compact().draw(show=False,
-...     doctest="docs/_static/cmap/biclosed-curry-right.dot")
-
-.. graphviz:: /_static/cmap/biclosed-curry-right.dot
     :align: center
 
 """
@@ -110,6 +91,7 @@ from discopy.utils import (
     factory_name,
     from_tree,
     get_origin,
+    identity,
 )
 
 if TYPE_CHECKING:
@@ -126,13 +108,18 @@ class Ty(monoidal.Ty):
 
     Note
     ----
-    Applying a biclosed type to a callable yields a :class:`Abstraction`,
-    applying it to a string yields a :class:`Constant`.
+    Applying a biclosed type to a callable yields a :class:`Kappa`, the
+    :class:`Lambda` of its variable inside another term, and applying the
+    unit to a callable of no parameter yields the term it returns, as it
+    reads inside another term: ``Ty()(lambda: X(lambda x: x))`` is the
+    lambda that ``X(lambda x: x)`` is inside a term. Applying a type to a
+    string yields a :class:`Constant`.
     """
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[Callable[..., "Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    lambda_factory: ClassVar[type["Lambda"]]
+    kappa_factory: ClassVar[type["Kappa"]]
     over_factory: ClassVar[Callable[..., "Exp"]]
     under_factory: ClassVar[Callable[..., "Exp"]]
 
@@ -177,10 +164,12 @@ class Ty(monoidal.Ty):
                 if not isinstance(left, bool):
                     raise NotImplementedError
             varnames = list(parameters.keys())
+            if not varnames and not self:
+                return arg().nested()
             if len(varnames) != 1:
                 raise NotImplementedError
             var = self.variable_factory(varnames[0], self)
-            return self.abstraction_factory(var, arg(var), left)
+            return self.kappa_factory(var, arg(var), left)
         raise ValueError
 
     @classmethod
@@ -298,6 +287,7 @@ class Exp(Wire):
     >>> x, y = Ty('x'), Ty('y')
     >>> assert Exp(x, y) == Over(x, y) and Ty(Exp(x, y)) == x ** y
     """
+    serialised_attrs = ("base", "exponent")
 
     ob = Ty
 
@@ -406,7 +396,6 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     box_factory: ClassVar[type["Box"]]
     curry_factory: ClassVar[type["Curry"]]
     eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
     sum_factory: ClassVar[type["Sum"]]
     functor_factory: ClassVar[type["Functor"]]
 
@@ -446,21 +435,6 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
             return cls.id(base)
         return cls.eval_factory(
             base << exponent if left else exponent >> base)
-
-    def to_compact(self) -> CMap:
-        """
-        Bend curry bubbles into coevaluation and feedback, which lands in
-        :class:`CMap` as a biclosed category has no trace, see
-        :meth:`~discopy.cmap.CMap.to_compact`.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.curry().to_compact() == (
-        ...     f.to_map() >> CMap.ev(z, y).dagger()).trace()
-        """
-        return self.to_map().to_compact()
 
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
@@ -564,57 +538,22 @@ class Eval(Box):
     def from_tree(cls, tree):
         return cls(from_tree(tree['x']), left=tree['left'])
 
-    def dagger(self) -> Coeval:
-        return self.coeval_factory(self.x, self.left)
+    def dagger(self):
+        """
+        An evaluation has no dagger, which would be a coevaluation: a closed
+        category has none unless its exponentials are dual objects.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> Eval(x << y).dagger()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: An evaluation has no dagger.
+        """
+        raise AxiomError(messages.EVAL_HAS_NO_DAGGER)
 
     @property
     def drawing_name(self):
         return "<<" if self.left else ">>"
-
-
-class Coeval(Box):
-    """
-    The coevaluation of an exponential type, i.e. the dagger of :class:`Eval`.
-
-    Parameters:
-        x : The exponential type to coevaluate.
-        left : Whether to coevaluate on the left or right, as :class:`Eval`.
-
-    Note
-    ----
-    This is not the unit of the adjunction, which sends ``z`` to
-    ``(z @ x) << x``, but the transpose of :class:`Eval`, which needs the
-    exponent to be dualisable: a biclosed category has no such morphism
-    unless its exponential is read at a reflexive object, see `Zeilberger
-    (2016) <https://arxiv.org/abs/1512.06751>`_. It is used by
-    :meth:`Curry.to_drawing` and :meth:`Diagram.to_compact`.
-    """
-    serialised_attrs = ("x", "left")
-    drawing_name = "lambda"
-
-    __repr__ = Eval.__repr__
-    to_tree = Eval.to_tree
-    from_tree = classmethod(Eval.from_tree.__func__)
-    strategy = classmethod(Eval.strategy.__func__)
-
-    def __init__(self, x: Exp, left=None):
-        assert x.is_exp
-        self.x = x
-        exp = x.inside[0]
-        self.left = not isinstance(exp, Under) if left is None else left
-        if isinstance(exp, Under if self.left else Over):
-            raise AxiomError(messages.WRONG_SIDE.format(
-                not self.left, x, self.left))
-        cod, dom = (x @ x.exponent, x.base) if self.left\
-            else (x.exponent @ x, x.base)
-        super().__init__("Coeval" + str(x), dom, cod)
-
-    def __setstate__(self, state):
-        super().__setstate__(state)
-        self.name = "Coeval" + str(self.x)
-
-    def dagger(self) -> Eval:
-        return self.eval_factory(self.x, self.left)
 
 
 class Curry(Box):
@@ -645,7 +584,7 @@ class Curry(Box):
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
         Box.__init__(self, name, dom, cod, args=(arg, ),
-                     drawing_name="$\\Lambda$")
+                     drawing_name="<<" if left else ">>")
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.arg!r}, " \
@@ -661,17 +600,6 @@ class Curry(Box):
 
     def __str__(self):
         return self.name
-
-    def to_drawing(self):
-        """
-        A curry is drawn as its argument followed by a coevaluation, traced
-        over the ``n`` wires it curries; a curry of no wire is drawn as its
-        argument, as :meth:`Diagram.curry` of no wire is the diagram itself.
-        """
-        if not self.n:
-            return self.arg.to_drawing()
-        f, e = self.arg, self.coeval_factory(self.cod, left=self.left)
-        return (f >> e).to_drawing().trace(self.n, left=not self.left)
 
     def dagger(self):
         """
@@ -702,7 +630,6 @@ Id = Diagram.id
 Diagram.box_factory = Box
 Diagram.curry_factory = Curry
 Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
 Diagram.sum_factory = Sum
 
 
@@ -719,8 +646,9 @@ class Functor(monoidal.Functor):
 
     Note
     ----
-    When the codomain has terms, i.e. its constants are its arrows, the functor
-    sends terms to terms rather than evaluating them to morphisms:
+    When the codomain has terms and the functor sends the constants of a term
+    to terms, it sends the term to a term rather than evaluating it to a
+    morphism:
 
     >>> X, Y = Ty("X"), Ty("Y")
     >>> f, x = (Y << X)("f"), X("x")
@@ -728,18 +656,15 @@ class Functor(monoidal.Functor):
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
     >>> assert F(f(x)) == F(f)(F(x))
 
-    A :class:`CMap` has no terms, so a term is evaluated into it. Nor has a
-    :class:`~discopy.hypergraph.Hypergraph`, nor even :meth:`Diagram.ev`, so a
-    term is sent there as the image of its diagram:
+    The identity functor sends a term to itself, whose evaluation is
+    :meth:`TermBase.eval`:
 
-    >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
+    >>> assert Functor.id()(f(x)) == f(x) != f(x).eval()
 
-    A :class:`Drawing` has neither, but a term is drawn as the box it is,
-    labelled with its name, inside a diagram as well as on its own: only
-    :meth:`TermBase.draw` draws its evaluation.
-
-    >>> assert [str(box) for box in (f(x) @ X).to_drawing().boxes] == [
-    ...     str(f(x))]
+    Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
+    diagram, so it is never a box inside one, and a codomain with no
+    :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
+    the image of the diagram of the term.
 
     The image of a term is checked to have the image of its type:
 
@@ -751,12 +676,15 @@ class Functor(monoidal.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, TermBase) and self.cod is not Drawing:
+        if isinstance(other, TermBase):
+            if self.ob_map.mapping is self.ar_map.mapping is identity:
+                return other
             if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
                     and not isinstance(other, Constant):
                 return self(other.eval())
-            if issubclass(get_origin(self.cod.ob), Ty) and issubclass(
-                    self.cod.ob.constant_factory, get_origin(self.cod)):
+            if issubclass(get_origin(self.cod), Diagram) and all(
+                    isinstance(self.ar_map[constant.box], TermBase)
+                    for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
@@ -769,10 +697,9 @@ class Functor(monoidal.Functor):
         if isinstance(other, Curry) and hasattr(self.cod, "curry"):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
-        if isinstance(other, (Eval, Coeval)) and hasattr(self.cod, "ev"):
+        if isinstance(other, Eval) and hasattr(self.cod, "ev"):
             base, exponent, left = other.x.base, other.x.exponent, other.left
-            result = self.cod.ev(self(base), self(exponent), left)
-            return result.dagger() if isinstance(other, Coeval) else result
+            return self.cod.ev(self(base), self(exponent), left)
         if self.cod is Drawing:
             if isinstance(other, Ty) and other.inside == (other, ):
                 # Avoid infinite recursion when drawing.
@@ -782,7 +709,8 @@ class Functor(monoidal.Functor):
     def map_variable(self, variable: Variable, context: dict) -> Variable:
         """
         The image of a variable, of the image of its type, renamed with
-        underscores until it differs from the images already in the context.
+        underscores until it differs from the free variables of the images
+        already in the context, so that a binder captures none of them.
 
         Parameters:
             variable : The variable to map.
@@ -790,7 +718,7 @@ class Functor(monoidal.Functor):
         """
         name, cod = variable.name, self(variable.cod)
         result = self.cod.ob.variable_factory(name, cod)
-        while result in context.values():
+        while any(result in image.freevars for image in context.values()):
             name += "_"
             result = self.cod.ob.variable_factory(name, cod)
         return result
@@ -799,8 +727,9 @@ class Functor(monoidal.Functor):
             self, term: "TermBase", context: dict | None = None) -> "TermBase":
         """
         The image of a term, a term in the internal language of the codomain,
-        checked to have the image of its type and exactly the images of its
-        free variables, in order when the codomain is planar.
+        checked to have the image of its type and exactly the free variables
+        of the images of its free variables, in order when the codomain is
+        planar: an image may be a term, which is substituted for the variable.
 
         Parameters:
             term : The term to map.
@@ -817,7 +746,7 @@ class Functor(monoidal.Functor):
             raise AxiomError(
                 f"Expected a term of type {self(term.cod)} for "
                 f"{term}, got {result} of type {result.cod}.")
-        expected = [context[v] for v in term.freevars]
+        expected = [x for v in term.freevars for x in context[v].freevars]
         ordered = self.cod.ob.over_factory is not self.cod.ob.under_factory
         valid = result.freevars == expected if ordered else (
             set(result.freevars) == set(expected))
@@ -893,11 +822,13 @@ class Normalising(Testable):
             for strategy in cls.reduction_strategies))
 
 
-class TermBase(Box, AlphaEquivalence):
+class TermBase(Serialisable, AlphaEquivalence):
     """
     A term in the internal language of biclosed categories, an
     :class:`~discopy.testable.Equivalence` up to the names of its bound
-    variables, see :meth:`alpha_eq`.
+    variables, see :meth:`alpha_eq`. A term is not a diagram: it evaluates to
+    one, see :meth:`eval`, by a :class:`Functor` that sends each constant to
+    a diagram.
 
     Attributes:
         dom (Ty): The tensor of the types for each free variable.
@@ -920,12 +851,18 @@ class TermBase(Box, AlphaEquivalence):
     >>> xf, gx = x(f, left=True), g(x)
     >>> assert xf.cod == Y == gx.cod
 
-    Applying a biclosed type to a function yields an :class:`Abstraction` e.g.
+    Applying a biclosed type to a function yields a :class:`Kappa`, the
+    outermost abstraction of a term, which evaluates to a diagram with the
+    variable as input, and a :class:`Lambda` inside another term, which
+    evaluates to its currying, e.g.
 
     >>> f_, g_ = X(lambda y, left=True: y(f, left=True)), X(lambda y: g(y))
+    >>> assert f_.cod == Y == g_.cod
+    >>> f_, g_ = Ty()(lambda: f_), Ty()(lambda: g_)
     >>> assert f.cod == f_.cod == X >> Y and g.cod == g_.cod == Y << X
 
-    Terms are required to be linear and planar, they can be drawn as diagrams:
+    Terms are required to be linear and planar, they are drawn as the diagram
+    they evaluate to:
 
     >>> N, S = Ty("N"), Ty("S")
     >>> Alice, loves, Bob = N("Alice"), ((N >> S) << N)("loves"), N("Bob")
@@ -937,6 +874,48 @@ class TermBase(Box, AlphaEquivalence):
     cod: Ty
     freevars: list[Variable]
     functor: ClassVar[Functor] = Functor.id(Diagram)
+    ob: ClassVar[type[Ty]] = Ty
+
+    def __init__(self, name: str, dom: Ty, cod: Ty, data=None,
+                 is_dagger: bool = False):
+        self.name, self.dom, self.cod = name, dom, cod
+        self.data, self.is_dagger = data, is_dagger
+
+    def __str__(self):
+        return str(self.name)
+
+    def setoid(self):
+        """
+        Terms are equal when they are of the same class, with the same name,
+        boundary and data, unless a term former says otherwise, e.g.
+        :meth:`Application.setoid`.
+
+        >>> X = Ty("X")
+        >>> assert X("x") == X("x") != X("y") and X("x") != Variable("x", X)
+        """
+        return (factory_key(type(self)), self.name, self.dom, self.cod,
+                self.is_dagger, self.data)
+
+    def __eq__(self, other):
+        return isinstance(other, TermBase) and self.setoid() == other.setoid()
+
+    def __hash__(self):
+        return hash(self.setoid())
+
+    def to_tree(self) -> dict:
+        """
+        The tree of a term: its factory, name and type.
+
+        >>> X = Ty("X")
+        >>> assert X("x").to_tree()["name"] == "x"
+        """
+        tree = {"factory": factory_name(type(self)), "name": self.name,
+                "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        if self.is_dagger:
+            tree["is_dagger"] = True
+        if self.data is not None:
+            tree["data"] = self.data
+        return tree
 
     @abstractmethod
     def eval(self, functor: Functor | None = None) -> ClosedMonoidalCategory:
@@ -954,19 +933,79 @@ class TermBase(Box, AlphaEquivalence):
         rather than a morphism.
         """
 
+    def nested(self) -> Self:
+        """
+        The term as it is inside another one: itself, but for a
+        :class:`Kappa`, which is the :class:`Lambda` of its variable there.
+
+        >>> X = Ty("X")
+        >>> assert X("x").nested() == X("x")
+        """
+        return self
+
+    def inner(self) -> str:
+        """
+        The term as printed inside another one: as itself, but for a
+        :class:`Lambda`, which prints under the kappa of no variable outside
+        any other term and bare inside one.
+
+        >>> X = Ty("X")
+        >>> f, term = (X << (X << X))("f"), Ty()(lambda: X(lambda x: x))
+        >>> assert str(term) == "Ty()(lambda: X(lambda x: x))"
+        >>> assert term.inner() == "X(lambda x: x)"
+        >>> print(f(term))
+        (X << (X << X))('f')(X(lambda x: x))
+        """
+        return str(self)
+
     def draw(self, **kwargs):
-        """
-        Drawing a term by evaluating it in the free biclosed category, whereas
-        inside a diagram a term is drawn as one box, see :class:`Functor`.
-        """
+        """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**kwargs)
 
-    def to_closed(self):
+    def then(self, other: "Term") -> "Term":
         """
-        Translate the term into the internal language of a closed category.
+        The composition of judgements ``self >> other``, also written
+        ``other << self``: the output of ``self`` substituted for the one
+        input of ``other``, its free variable or the variable of its
+        :class:`Kappa`. It evaluates to ``self.eval() >> other.eval()`` in
+        any closed category, though not always on the nose: a lambda of
+        ``other`` curries the diagram of ``self`` with its own. The variable
+        of a kappa ``self`` stays bound.
+
+        Parameters:
+            other : A term with one input, of the type of ``self``.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f, g = (Y << X)("f"), (Z << Y)("g")
+        >>> t, u = X(lambda x: f(x)), Y(lambda y: g(y))
+        >>> print(t >> u)
+        X(lambda x: (Z << Y)('g')((Y << X)('f')(x)))
+        >>> assert t >> u == u << t
+        >>> assert (t >> u).eval().normal_form()\\
+        ...     == (t.eval() >> u.eval()).normal_form()
         """
-        from discopy.closed.markov import TermBase
-        return TermBase.from_biclosed(self)
+        inputs = other.freevars + (
+            [other.var] if isinstance(other, Kappa) else [])
+        if len(inputs) != 1 or inputs[0].cod != self.cod:
+            raise AxiomError(messages.NOT_COMPOSABLE.format(
+                self, other, self.cod, other.dom))
+        output = self.body if isinstance(self, Kappa) else self
+        body = other.body if isinstance(other, Kappa) else other
+        functor = type(self.functor)(
+            ob_map=lambda x: x, ar_map=lambda box: self.ob.constant_factory(
+                box.name, box.cod, data=box.data, is_dagger=box.is_dagger),
+            cod=self.functor.cod)
+        result = body.map(functor, {inputs[0]: output.nested()})
+        return self.ob.kappa_factory(self.var, result, self.left)\
+            if isinstance(self, Kappa) else result
+
+    def __rshift__(self, other):
+        return self.then(other)
+
+    def __lshift__(self, other):
+        return other.then(self)
 
     def __call__(self, other, left=False):
         args = (other, self, left) if left else (self, other, left)
@@ -993,7 +1032,7 @@ class TermBase(Box, AlphaEquivalence):
         >>> X, Y = Ty("X"), Ty("Y")
         >>> term = TermBase.generate(Y << X, [8, 0, 0], [X], "xy")
         >>> print(term)
-        X(lambda x0: (Y << X)('c0')(x0))
+        Ty()(lambda: X(lambda x0: (Y << X)('c0')(x0)))
         >>> assert term.alpha_eq(
         ...     TermBase.generate(Y << X, [8, 0, 0], [X], "z"))
         """
@@ -1040,8 +1079,35 @@ class TermBase(Box, AlphaEquivalence):
         x = cls.ob(GENERATORS[0])
         f, w = ((x << x) << terms[0].cod)("f"), cls.ob.variable_factory("w", x)
         return AlphaEquation(*(
-            cls.ob.abstraction_factory(w, f(term)(w), False)
+            cls.ob.lambda_factory(w, f(term)(w), False)
             for term in terms))
+
+    @axiom
+    def eval_functoriality(cls, term: Self) -> AbstractEquation:
+        """
+        Evaluation is the functor out of the free closed category: a term
+        evaluated by a functor is the image of its diagram, here under the
+        functor that doubles every wire, so that the exponential a lambda
+        curries has more wires than its variable.
+        """
+        functor = type(cls.functor)(
+            ob_map=lambda x: x @ x, ar_map=lambda box: box.factory.box_factory(
+                box.name, functor(box.dom), functor(box.cod)),
+            cod=cls.functor.cod)
+        return Equation(term.eval(functor), functor(term.eval()))
+
+    @axiom
+    def kappa_currying(cls, term: Self) -> AbstractEquation:
+        """
+        The :class:`Lambda` and the :class:`Kappa` of a term are equal up to
+        currying: the kappa keeps its variable as an input, the lambda it is
+        inside another term curries it into an exponential.
+        """
+        x = cls.ob(GENERATORS[0])
+        f, w = ((x << x) << term.cod)("f"), cls.ob.variable_factory("w", x)
+        kappa = cls.ob.kappa_factory(w, f(term)(w), False)
+        return Equation(
+            kappa.nested().eval(), kappa.eval().curry(len(w.cod), True))
 
 
 class Constant(TermBase):
@@ -1076,11 +1142,32 @@ class Constant(TermBase):
         """ A constant prints as its type called on its name: its atoms. """
         return self.cod.atoms()
 
+    @property
+    def box(self) -> Box:
+        """
+        The box the constant stands for, a state of its type: what a
+        :class:`Functor` maps, keyed in its :code:`ar_map`.
+
+        >>> X = Ty("X")
+        >>> assert X("x").box == Box("x", Ty(), X)
+        """
+        return self.functor.cod.box_factory(
+            self.name, self.cod[:0], self.cod,
+            data=self.data, is_dagger=self.is_dagger)
+
     def eval(self, functor=None):
-        return cat.Functor.__call__(functor or self.functor, self)
+        """
+        The image of the constant under a functor: the image of its
+        :attr:`box`, the box itself under the identity functor.
+
+        >>> X = Ty("X")
+        >>> assert X("x").eval() == X("x").box
+        """
+        return (functor or self.functor)(self.box)
 
     def map(self, functor, context):
-        return functor.ar_map[self]
+        image = functor.ar_map[self.box]
+        return image.nested() if isinstance(image, TermBase) else image
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"
@@ -1148,6 +1235,7 @@ class Application(TermBase):
             self, function: TermBase, argument: TermBase, left: bool = False):
         assert_isinstance(function, TermBase)
         assert_isinstance(argument, TermBase)
+        function, argument = function.nested(), argument.nested()
         if not function.cod.is_exp:
             raise TypeError(
                 messages.NOT_EXPONENTIAL.format(function, function.cod))
@@ -1155,7 +1243,8 @@ class Application(TermBase):
         if function.cod.exponent != argument.cod:
             raise ValueError(
                 f"Expected {function.cod.exponent}, got {argument.cod}")
-        cod, fname, xname = function.cod.base, str(function), str(argument)
+        cod = function.cod.base
+        fname, xname = function.inner(), argument.inner()
         name = f"{xname}({fname}, left=True)" if left else f"{fname}({xname})"
         dom = self.__check_dom__(function, argument, left)
         super().__init__(name, dom, cod)
@@ -1235,19 +1324,59 @@ class Application(TermBase):
                 scopes, [other.argument for other in others], depth)
 
 
-class Abstraction(TermBase):
+class Lambda(TermBase):
+    """
+    The lambda abstraction of the variable of one side of a term: it
+    evaluates to the currying of its body, a diagram whose codomain is an
+    exponential.
+
+    Parameters:
+        var : The variable to bind, the last one of the body or the first
+            one when ``left``.
+        body : The term in which it is bound.
+        left : Whether to bind the first variable, giving ``X >> Y``.
+
+    Note
+    ----
+    Applying a type to a Python function gives the :class:`Kappa` of its
+    variable, which is a lambda inside another term: outside any, a lambda
+    prints under the kappa of no variable, see :meth:`Ty.__call__`.
+
+    Example
+    -------
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> term = Ty()(lambda: X(lambda x: (Y << X)("f")(x)))
+    >>> assert isinstance(term, Lambda) and term.cod == Y << X
+    >>> assert term.eval() == (Box("f", Ty(), Y << X) @ X >> Eval(Y << X))\\
+    ...     .curry()
+    >>> print(term)
+    Ty()(lambda: X(lambda x: (Y << X)('f')(x)))
+    """
     serialised_attrs = ("var", "body", "left")
     var: Variable
     body: TermBase
     left: bool = False
 
     def __init__(self, var: Variable, body: TermBase, left: bool = False):
+        body = body.nested()
         self.var, self.body, self.left = var, body, left
         left_str = ", left=True" if left else ""
-        name = f"{var.cod}(lambda {var.name}{left_str}: {body})"
+        name = f"{var.cod}(lambda {var.name}{left_str}: {body.inner()})"
         cod = var.cod >> body.cod if left else body.cod << var.cod
         dom = self.__check_dom__()
         super().__init__(name, dom, cod)
+
+    def __str__(self):
+        return f"{self.var.cod[:0]}(lambda: {self.name})"
+
+    def inner(self):
+        """
+        A lambda prints bare inside another term.
+
+        >>> X = Ty("X")
+        >>> assert Ty()(lambda: X(lambda x: x)).inner() == "X(lambda x: x)"
+        """
+        return str(self.name)
 
     def __check_dom__(self):
         body_freevars = self.body.freevars
@@ -1274,7 +1403,7 @@ class Abstraction(TermBase):
                    if key != self.var}
         variable = functor.map_variable(self.var, context)
         context[self.var] = variable
-        return functor.cod.ob.abstraction_factory(
+        return functor.cod.ob.lambda_factory(
             variable, functor.map_term(self.body, context), self.left)
 
     def __repr__(self):
@@ -1322,13 +1451,54 @@ class Abstraction(TermBase):
             [[term.var] for term in terms], depth)
 
 
-type Term = Constant | Variable | Application | Abstraction
+class Kappa(Lambda):
+    """
+    The kappa abstraction of the variable of one side of a term, the
+    outermost abstraction of a term: the variable stays an input, so that
+    it evaluates to the diagram of its body, from :attr:`dom`, the types of
+    its free variables and of the bound one on its side, to :attr:`cod`,
+    the codomain of the body.
+    Inside another term, it is the :class:`Lambda` of its variable, see
+    :meth:`nested`, which evaluates to the currying of the same diagram.
+
+    Parameters:
+        var : The variable to bind, the last one of the body or the first
+            one when ``left``.
+        body : The term in which it is bound.
+        left : Whether to bind the first variable.
+
+    Example
+    -------
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f = (Y << X)("f")
+    >>> term = X(lambda x: f(x))
+    >>> assert isinstance(term, Kappa) and term.cod == Y
+    >>> assert term.eval() == Box("f", Ty(), Y << X) @ X >> Eval(Y << X)
+    >>> assert X(lambda x: x).eval() == Diagram.id(X)
+    >>> assert term.nested() == Ty()(lambda: term)\\
+    ...     == Lambda(term.var, f(term.var))
+    >>> assert term.nested().eval() == term.eval().curry()
+    """
+    def __init__(self, var: Variable, body: TermBase, left: bool = False):
+        super().__init__(var, body, left)
+        self.dom, self.cod = self.body.dom, self.body.cod
+
+    def __str__(self):
+        return str(self.name)
+
+    def eval(self, functor=None):
+        return self.body.eval(functor or self.functor)
+
+    def nested(self):
+        return self.var.cod.lambda_factory(self.var, self.body, self.left)
+
+    def map(self, functor, context):
+        nested = self.nested().map(functor, context)
+        return functor.cod.ob.kappa_factory(
+            nested.var, nested.body, nested.left)
 
 
-for law in sorted(
-        set(Box.axioms) - set(Serialisable.axioms) | set(Box.rules)):
-    setattr(TermBase, law, getattr(Box, law).inapplicable(
-        messages.TERM_IS_A_BOX))
+type Term = Constant | Variable | Application | Lambda
 
 
 @dataclass
@@ -1485,7 +1655,7 @@ class Sampler:
         """ The option of an application with its constraints split. """
         return lambda: self.application(cod, first, second, left)
 
-    def abstraction(self, cod: Ty, constraints: Constraints) -> Abstraction:
+    def abstraction(self, cod: Ty, constraints: Constraints) -> Lambda:
         """
         The abstraction of the variable bound at this level, first in the
         free variables of the body when the type is a left exponential and
@@ -1498,7 +1668,7 @@ class Sampler:
         body = self.term(cod.base, replace(
             constraints, prefix=opening, suffix=closing,
             level=constraints.level + 1))
-        return self.category.ob.abstraction_factory(var, body, left)
+        return self.category.ob.lambda_factory(var, body, left)
 
     def term(self, cod: Ty, constraints: "Constraints | None" = None) -> Term:
         """
@@ -1547,7 +1717,8 @@ class Constraints:
 Ty.variable_factory = Variable
 Ty.constant_factory = Constant
 Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
+Ty.lambda_factory = Lambda
+Ty.kappa_factory = Kappa
 Ty.over_factory, Ty.under_factory = Over, Under
 
 

@@ -42,6 +42,7 @@ Summary
     Constant
     Application
     Kappa
+    Let
 
 Example
 -------
@@ -293,5 +294,6 @@ Term.weakening_factory = Weakening
 Term.exchange_factory = Exchange
 Term.laxator_factory = Laxator
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Term)
+TermBase, Variable, Constant, Application, Kappa, Let = (
+    kappa_calculus(Term))
 Ty.term_factory = TermBase

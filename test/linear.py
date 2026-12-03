@@ -3,6 +3,7 @@ from pytest import raises
 from discopy import linear
 from discopy.linear import monoidal as bang
 from discopy.linear.monoidal import *
+from discopy.monoidal import let
 from discopy.utils import AxiomError, dumps, loads
 
 
@@ -122,7 +123,7 @@ def test_symmetric_and_markov_structure_of_the_bang():
     assert F(Contraction(x)) == markov.Copy(X.bang())
     assert F(Weakening(x)) == markov.Discard(X.bang())
     assert F(Dereliction(x)) == markov.Dereliction(X)
-    assert isinstance(markov.Swap(X, Y), markov.Function)
+    assert isinstance(markov.Swap(X, Y), markov.Cofunction)
     g = markov.Box('f', X, X)
     assert X(lambda a: g(a)).eval() == g
 
@@ -174,11 +175,10 @@ def test_kappa_weakens_unused_banged_variables():
     assert right.freevars == [a] and right.offset == 1
     assert right.eval() == x @ y @ Weakening(y) >> h
     b, d = Variable('b', y), Variable('d', y.bang())
-    after = Kappa((d, b), x(lambda a: Constant(h)(a, b)))
-    assert after.stack == x @ y.bang() @ y
-    assert after.eval() == x @ Weakening(y) @ y >> h
+    with raises(ValueError, match="outermost or bound by a let"):
+        Kappa((d, b), x(lambda a: Constant(h)(a, b)))
     f, s = Box('f', x, y), Box('s', Ty(), x.bang())
-    redex = x.bang()(lambda b: Constant(f)(a), offset=1)(Constant(s))
+    redex = let(Constant(s), lambda b: Constant(f)(a), offset=1)
     assert redex.normal_form().eval() == x @ s >> x @ Weakening(x) >> f
     with raises(ValueError):
         (x @ x)(lambda b, c: Constant(f)(c))
