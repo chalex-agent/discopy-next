@@ -9,7 +9,7 @@
 - [x] normal_form: the restricted Delpeuch-Vicary rewriting is not confluent (b, d non-central and a central on three wires: 'b d a' and 'a b d' are both irreducible); replace it by the greedy linear extension of dependencies() that takes the leftmost available box, equal to Delpeuch-Vicary's when every box is central
 - [x] symmetric and up: foliation through the hypergraph and the hypergraph Equation forget the order of non-central boxes: fall back to merge_layers and raise in to_hypergraph until the runtime wire is threaded (follow-up)
 - [x] CMap planar DPO (#829): keep only the matches whose interchanges_to witness exists
-- [ ] Functors: no check that a central box goes to a central arrow (a concrete codomain is monoidal, so every arrow is central), documented
+- [x] Functors: no check that a central box goes to a central arrow (a concrete codomain is monoidal, so every arrow is central), documented
 - [ ] Property matrix: boxes drawn non-central sometimes at the planar levels, and a central_interchange law
 - [ ] Lean: Signature.central and the free effectful category, filed as an issue
 - [ ] changelog.d fragment, ADR, docs and doctests
