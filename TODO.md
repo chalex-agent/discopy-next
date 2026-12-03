@@ -11,5 +11,5 @@
 - [x] Export each notebook to .ipynb with its outputs and render it with myst-nb, no iframe
 - [x] No marimo banner nor build-provenance note on any notebook page
 - [x] Publish the executed .ipynb on rendered-notebooks for Read the Docs
-- [ ] Update test/export_notebooks.py and add a changelog.d fragment
+- [x] Update test/export_notebooks.py and add a changelog.d fragment
 - [ ] Check a few notebooks in a browser, light and dark
