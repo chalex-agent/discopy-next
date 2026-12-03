@@ -647,6 +647,7 @@ def test_wait_and_feedback_are_circuits():
     assert isinstance(loop, Feedback) and isinstance(loop, Circuit)
     assert H >> loop == (H >> loop) >> Circuit.id(qubit.delay())
     assert not wait.is_mixed and Circuit.wait(qubit @ bit).is_mixed
+    assert Circuit.wait(qubit @ Ty(Digit(4))).is_mixed
     assert not loop.is_mixed and (Discard() @ Circuit.swap(
         qubit, qubit.delay())).feedback(
             dom=qubit @ qubit, cod=qubit.delay(), mem=qubit).is_mixed

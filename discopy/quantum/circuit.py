@@ -1238,9 +1238,9 @@ Circuit.elementwise_factory = Elementwise
 Circuit.permutation_factory = Permutation
 Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Circuit, Box)
 Feedback.is_mixed = Feedforward.is_mixed = Trace.is_mixed = Wait.is_mixed =\
-    property(lambda self: bool(
-        (self.dom @ self.cod).count(bit) and (self.dom @ self.cod).count(qubit)
-    ) or isinstance(self.arg, Circuit) and self.arg.is_mixed,
+    property(lambda self: len(
+        {obj.is_quantum for obj in (self.dom @ self.cod).inside}) == 2
+        or isinstance(self.arg, Circuit) and self.arg.is_mixed,
         doc="Whether the boundary or the circuit of the box is mixed.")
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
