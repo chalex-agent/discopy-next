@@ -1,0 +1,2 @@
+`closed.monoidal.TermBase` adds the `eval_typing`, `eval_functor` and `lambda_kappa` laws to the property matrix (and enrolls `lambek.categorial.TermBase`), `closed.monoidal.Functor` evaluates constant-free terms when its codomain declares no lambda terms or its `ar_map` maps boxes to diagrams, and `lambek.categorial`'s `TypeRaising` and `BinaryTerm` nest `Kappa` subterms into `Lambda`
+([next#837](https://github.com/rel-int/discopy-next/pull/837)).

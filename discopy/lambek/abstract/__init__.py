@@ -34,6 +34,7 @@ Summary
     Variable
     Application
     Lambda
+    Kappa
 
 .. autodata:: Position
 .. autodata:: String
@@ -356,6 +357,7 @@ class Ty(closed.markov.Ty):
     constant_factory: ClassVar[type["Constant"]]
     application_factory: ClassVar[type["Application"]]
     lambda_factory: ClassVar[type["Lambda"]]
+    kappa_factory: ClassVar[type["Kappa"]]
 
     @classmethod
     def from_categorial(cls, old: categorial.Ty) -> Ty:
@@ -442,7 +444,9 @@ class Diagram(closed.markov.Diagram):
         return cls.bc(left, middle, right)
 
     @classmethod
-    def from_categorial(cls, diagram: categorial.Diagram) -> Diagram:
+    def from_categorial(
+            cls, diagram: categorial.Diagram | categorial.TermBase
+    ) -> Diagram | TermBase:
         """
         The abstract diagram of a categorial diagram, or the abstract term of
         a categorial term, dropping planarity: left and right exponentials

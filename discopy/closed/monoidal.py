@@ -29,6 +29,7 @@ Summary
     Variable
     Application
     Lambda
+    Kappa
     Sampler
     Constraints
     AlphaEquation
@@ -763,7 +764,14 @@ class Functor(monoidal.Functor):
             if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
                     and not isinstance(other, Constant):
                 return self(other.eval())
-            if issubclass(get_origin(self.cod.ob), Ty) and all(
+            cod_ob = get_origin(self.cod.ob)
+            has_terms = issubclass(cod_ob, Ty)\
+                and cod_ob.variable_factory.ob is cod_ob
+            mapping = self.ar_map.mapping
+            maps_terms = not (
+                isinstance(mapping, Mapping) and mapping and not any(
+                    isinstance(value, TermBase) for value in mapping.values()))
+            if has_terms and maps_terms and all(
                     isinstance(self.ar_map[constant.box], TermBase)
                     for constant in other.constants):
                 return self.map_term(other)
@@ -1127,6 +1135,74 @@ class TermBase(Serialisable, AlphaEquivalence):
         return AlphaEquation(*(
             cls.ob.lambda_factory(w, f(term)(w), False)
             for term in terms))
+
+    @axiom
+    def eval_typing(cls, term: Self) -> AbstractEquation:
+        """
+        Evaluating a term gives a diagram with the domain and codomain of the
+        term.
+        """
+        diagram = term.eval()
+        return AbstractEquation(
+            (diagram.dom, diagram.cod), (term.dom, term.cod))
+
+    @axiom
+    def eval_functor(cls, term: Self) -> AbstractEquation:
+        """
+        Evaluation is a functor on closed terms: evaluating a term under a
+        functor agrees with applying that functor to the evaluated diagram,
+        and a term-to-term functor commutes with evaluation.
+        """
+        cod = cls.functor.cod
+
+        def ob_map(x):
+            return cls.ob(x.inside[0].name, x.inside[0].name)
+
+        on_objects = cod.functor_factory(ob_map=ob_map, ar_map={})
+        boxes = {
+            c: cod.box_factory(c.name + "_", cls.ob(), on_objects(c.cod))
+            for c in term.constants}
+        if not boxes:
+            unit = cod.box_factory("_", cls.ob(), cls.ob())
+            boxes = {unit: unit}
+        as_diagrams = cod.functor_factory(ob_map=ob_map, ar_map=boxes)
+        as_terms = cod.functor_factory(
+            ob_map=ob_map,
+            ar_map={c: on_objects(c.cod)(c.name + "_")
+                    for c in term.constants})
+        return AbstractEquation(
+            as_diagrams(term),
+            term.eval(as_diagrams),
+            as_diagrams(term.eval()),
+            as_terms(term).eval(),
+            as_terms(term.eval()))
+
+    @axiom
+    def lambda_kappa(cls, term: Self) -> AbstractEquation:
+        """
+        The :class:`Lambda` and the :class:`Kappa` of a term evaluate to
+        diagrams that are equal up to currying.
+        """
+        if isinstance(term, Lambda):
+            pairs = [(term.var, term.body, term.left)]
+        elif term.freevars:
+            pairs = [(term.freevars[-1], term, False),
+                     (term.freevars[0], term, True)]
+        else:
+            x = cls.ob(GENERATORS[0])
+            w = cls.ob.variable_factory.fresh("w", x, term)
+            f = ((x << x) << term.cod)("f")
+            g = ((x >> x) << term.cod)("g")
+            pairs = [(w, f(term)(w), False), (w, w(g(term), left=True), True)]
+        lambdas, nested, curried = [], [], []
+        for var, body, left in pairs:
+            lam = cls.ob.lambda_factory(var, body, left)
+            kappa = cls.ob.kappa_factory(var, body, left)
+            lambdas.append(lam.eval())
+            nested.append(kappa.nested().eval())
+            curried.append(
+                kappa.eval().curry(len(var.cod), left=not kappa.left))
+        return AbstractEquation(tuple(lambdas), tuple(nested), tuple(curried))
 
 
 class Constant(TermBase):

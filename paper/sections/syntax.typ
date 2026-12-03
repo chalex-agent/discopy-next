@@ -117,8 +117,8 @@ applied to a string is a constant, a type applied to a Python function
 is an abstraction, whose variable takes the name of the parameter, and a
 term applied to a term is an application.
 
-A term is also a box, and `eval` compiles it to a diagram, with a
-`Curry` bubble for an abstraction and an `Eval` box for an application.
+A term is not a diagram; `eval` compiles it to one, with a
+`Curry` bubble for a `Lambda` and an `Eval` box for an application.
 Conversely, `Diagram.to_term` reads a diagram with copies and discards
 as a term with one `let` for each box (@fig:syntax_term). Equality of
 terms is syntactic, and `alpha_eq` is up to the names of bound

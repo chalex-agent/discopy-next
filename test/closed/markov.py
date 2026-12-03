@@ -522,7 +522,7 @@ def test_Application_freevars_order():
     assert t.cod == A >> (B >> (C >> Z))
 
 
-def test_Abstraction_of_unused_variable():
+def test_Lambda_of_unused_variable():
     """ Abstracting a variable absent from the body discards it, see #541. """
     X, Y = Ty('X'), Ty('Y')
     h = (X >> Y)('h')
@@ -532,7 +532,7 @@ def test_Abstraction_of_unused_variable():
     assert curry.arg == Discard(X) >> h.eval()
 
 
-def test_Abstraction_eval_preserves_dom_and_cod():
+def test_Lambda_eval_preserves_dom_and_cod():
     """ Nested abstractions used to curry the wrong wire, see #544. """
     A, B, C, Z = map(Ty, "ABCZ")
     g, h = (A >> (B >> Z))('g'), (A >> (B >> (C >> Z)))('h')
@@ -545,7 +545,7 @@ def test_Abstraction_eval_preserves_dom_and_cod():
         assert (t.dom, t.cod) == (t.eval().dom, t.eval().cod)
 
 
-def test_Abstraction_eval_curries_the_right_wire():
+def test_Lambda_eval_curries_the_right_wire():
     """
     Binders of the same type have the same `dom` and `cod` whichever wire
     is curried, so only the diagram tells them apart, see #544.

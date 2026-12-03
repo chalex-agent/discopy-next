@@ -157,7 +157,7 @@ class Closure:
         abstraction : The abstraction itself.
         env : The environment, see :func:`lookup`.
     """
-    abstraction: TermBase
+    abstraction: Lambda
     env: tuple[tuple[Variable, Value], ...]
 
 

@@ -18,6 +18,7 @@ Summary
     Constant
     Variable
     Lambda
+    Kappa
     FA
     BA
     TypeRaising
@@ -89,6 +90,7 @@ class Ty(closed.monoidal.Ty):
     variable_factory: ClassVar[type["Variable"]]
     constant_factory: ClassVar[type["Constant"]]
     lambda_factory: ClassVar[type["Lambda"]]
+    kappa_factory: ClassVar[type["Kappa"]]
     over_factory: ClassVar[type["Over"]]
     under_factory: ClassVar[type["Under"]]
 
@@ -268,6 +270,7 @@ class TermBase(closed.monoidal.TermBase):
     """
     functor, ob = Functor.id(Diagram), Ty
     freevars = None
+    strategy = classmethod(closed.monoidal.TermBase.strategy.__func__)
 
     def __call__(self, other, left=False):
         return BA(self, other) if left else FA(self, other)
@@ -363,7 +366,8 @@ class TypeRaising(TermBase):
     child: Term
 
     def __init__(self, base, child, cod):
-        name = f"{type(self).__name__}({base}, {child})"
+        child = child.nested()
+        name = f"{type(self).__name__}({base}, {child.inner()})"
         self.base, self.child, self.freevars = base, child, child.freevars
         super().__init__(name, child.dom, cod)
 
@@ -402,6 +406,7 @@ class FTR(TypeRaising):
     serialised_attrs = ("base", "child")
 
     def __init__(self, base, child):
+        child = child.nested()
         super().__init__(base, child, base << (child.cod >> base))
 
     def simplify(self):
@@ -416,6 +421,7 @@ class BTR(TypeRaising):
     serialised_attrs = ("base", "child")
 
     def __init__(self, base, child):
+        child = child.nested()
         super().__init__(base, child, (base << child.cod) >> base)
 
     def simplify(self):
@@ -432,9 +438,10 @@ class BinaryTerm(TermBase):
     right: Term
 
     def __init__(self, left, right, cod):
+        left, right = left.nested(), right.nested()
         if set(left.freevars).intersection(right.freevars):
             raise ValueError("Expected disjoint free variables.")
-        name = f"{type(self).__name__}({left}, {right})"
+        name = f"{type(self).__name__}({left.inner()}, {right.inner()})"
         self.left, self.right = left, right
         self.freevars = left.freevars + right.freevars
         super().__init__(name, left.dom @ right.dom, cod)
@@ -484,6 +491,7 @@ class BinaryTerm(TermBase):
 class FC(BinaryTerm):
     "Forward composition ``A << C`` with subterms ``A << B`` and ``B << C``. "
     def __init__(self, left, right):
+        left, right = left.nested(), right.nested()
         assert left.cod.is_over
         assert right.cod.is_over
         if right.cod.base != left.cod.exponent:
@@ -501,6 +509,7 @@ class FC(BinaryTerm):
 class BC(BinaryTerm):
     "Backward composition ``A >> C`` with subterms ``A >> B`` and ``B >> C``."
     def __init__(self, left, right):
+        left, right = left.nested(), right.nested()
         assert left.cod.is_under
         assert right.cod.is_under
         if left.cod.base != right.cod.exponent:
@@ -518,6 +527,7 @@ class BC(BinaryTerm):
 class FX(BinaryTerm):
     "Forward crossing ``A >> C`` with subterms ``C << B`` and ``A >> B``."
     def __init__(self, left, right):
+        left, right = left.nested(), right.nested()
         rule = ForwardCrossedComposition(left.cod, right.cod)
         super().__init__(left, right, rule.cod)
 
@@ -542,6 +552,7 @@ class FX(BinaryTerm):
 class BX(BinaryTerm):
     "Backward crossing ``A << C`` with subterms ``B << C`` and ``B >> A``."
     def __init__(self, left, right):
+        left, right = left.nested(), right.nested()
         rule = BackwardCrossedComposition(left.cod, right.cod)
         super().__init__(left, right, rule.cod)
 

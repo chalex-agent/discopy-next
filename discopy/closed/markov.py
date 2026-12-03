@@ -26,6 +26,7 @@ Summary
     Variable
     Application
     Lambda
+    Kappa
     Compound
     Tuple
     Projection

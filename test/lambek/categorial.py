@@ -445,3 +445,18 @@ def test_Word_dagger():
     Bob = Word('Bob', n)
     assert (Bob[::-1].dom, Bob[::-1].cod) == (n, Ty())
     assert (Bob >> Bob[::-1]).cod == Ty() and Bob[::-1][::-1] == Bob
+
+
+def test_nested_kappa_in_type_raising_and_binary_terms():
+    X, Y, Z = map(Ty, "XYZ")
+    f_l = X(lambda x: (Y << X)("f")(x))
+    g_l = Y(lambda y: (Z << Y)("g")(y))
+    f_r = X(lambda x, left=True: x((X >> Y)("f"), left=True))
+    g_r = Y(lambda y, left=True: y((Y >> Z)("g"), left=True))
+    scope = {**globals(), **locals()}
+    for term in (FTR(Z, f_l), BTR(Z, f_l), FC(g_l, f_l), BC(f_r, g_r),
+                 FX(g_l, f_r), BX(f_l, g_r)):
+        assert term.dom == Ty()
+        assert (term.eval().dom, term.eval().cod) == (term.dom, term.cod)
+        assert eval(str(term), scope) == eval(repr(term)) == term
+        assert term.to_abstract().dom == term.to_abstract().ob()

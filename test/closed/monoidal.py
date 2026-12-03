@@ -138,6 +138,7 @@ def test_Term_context_order_and_composite_abstraction():
 
 
 def test_Term_Functor():
+    from discopy import rigid
     x, y = Ty('x'), Ty('y')
     f, a = (y << x)("f"), x("a")
     g, b = (y << x)("g"), x("b")
@@ -152,8 +153,22 @@ def test_Term_Functor():
     G = Functor(ob_map={x: x, y: y}, ar_map={h: k, a: b})
     assert G(a(h, left=True)) == b(k, left=True)
 
+    # Constant-free terms evaluate when the codomain has no lambda terms
+    # or ar_map maps boxes to diagrams rather than terms.
+    R = Functor(ob_map={x: rigid.Ty('x')}, ar_map={}, cod=rigid.Diagram)
+    assert R(var) == rigid.Diagram.id(rigid.Ty('x'))
+    assert R(x(lambda v: v)) == rigid.Diagram.id(rigid.Ty('x'))
 
-def test_Abstraction_eval():
+    D = Functor(ob_map={x: y}, ar_map={a: Box('b', Ty(), y)})
+    assert D(var) == Id(y) and D(x(lambda v: v)) == Id(y)
+    assert D(a) == Box('b', Ty(), y)
+
+    # A Kappa-valued lexicon commutes with eval.
+    L = Functor(ob_map={x: x, y: y}, ar_map={f: x(lambda v: g(v)), a: b})
+    assert L(f(a)).eval() == L(f(a).eval())
+
+
+def test_Lambda_eval():
     x, y = Ty('x'), Ty('y')
     f, g = (y << x)("f"), (x >> y)("g")
     kappa = f.eval() @ Id(x) >> Diagram.ev(y, x, left=True)
@@ -183,7 +198,7 @@ def test_Application_of_a_non_function():
         Application(v, w)
 
 
-def test_Abstraction_well_typed():
+def test_Lambda_well_typed():
     """Lambda agrees with eval on both dom and cod, nesting included."""
     x, y, z = Ty('x'), Ty('y'), Ty('z')
     a, b = Variable('a', y), Variable('b', x)

@@ -767,7 +767,7 @@ def test_token_machine_needs_a_closed_term_of_the_calculus():
     with raises(ValueError):
         machine.apply(42, 0, ())
     with raises(NotImplementedError):
-        machine.step(token.Down(closed.markov.Box("f", X, X)))
+        machine.step(token.Down(closed.markov.Tuple(X("c"))))
 
 
 def test_token_machine_needs_an_iteration_operator():
