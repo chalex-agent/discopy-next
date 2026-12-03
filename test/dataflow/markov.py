@@ -1,8 +1,11 @@
 from random import Random
 
+from pytest import raises
+
 from discopy import feedback, python, stream
 from discopy.dataflow import symmetric
 from discopy.dataflow.markov import *
+from discopy.utils import AxiomError
 
 
 def test_a_dataflow_diagram_is_a_markov_feedback_diagram():
@@ -14,7 +17,7 @@ def test_a_dataflow_diagram_is_a_markov_feedback_diagram():
         assert isinstance(box, symmetric.Diagram)
         assert isinstance(box, Diagram)
     assert type(f.feedback()).__module__ == "discopy.dataflow.markov"
-    assert Diagram.feedback_factory is Feedback
+    assert Diagram.Feedback is Feedback
     assert not hasattr(feedback.markov.Diagram, "followed_by")
     assert not hasattr(feedback.markov.Ty('x'), "head")
 
@@ -94,3 +97,12 @@ def test_to_stream_keeps_the_flags_of_a_box():
         assert (step.is_deterministic, step.is_affine) == (False, False)
     assert symmetric.up_to_streams(f)\
         != symmetric.up_to_streams(Box('f', x, x))
+
+
+def test_an_undelayed_trace_has_no_stream():
+    x = Ty(Wire('x', is_constant=False))
+    with raises(AxiomError, match=r"stream\.Stream\[markov\.Diagram\] has no trace"):
+        Box('f', x @ x, x @ x).trace().to_stream()
+    feedback = Box('g', x @ x.delay(), x @ x).feedback()
+    assert str(feedback.to_stream().unroll(1).now)\
+        == "g0 @ x1 >> Permutation(x0 @ x0 @ x1, [0, 2, 1]) >> x0 @ g1"

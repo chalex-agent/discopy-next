@@ -19,9 +19,10 @@ def test_equal_types_hash_equally():
 
 def test_a_box_without_array_has_no_semantics():
     box = Box("f", mode, mode)
-    for method in (box.conjugate, box.dagger, box.to_path):
+    for method in (box.conjugate, box.to_path):
         with pytest.raises(NotImplementedError):
             method()
+    assert box.dagger().is_dagger and box.dagger().dagger() == box
     with pytest.raises(NotImplementedError, match="grad"):
         box.grad(x)
     with pytest.raises(ValueError, match="Input dimensions"):
@@ -62,7 +63,7 @@ def test_sum_is_linear_on_one_photon_only():
 
 def test_sum_gradient_term_by_term():
     phases = zw.Endo(np.e ** x) + zw.Endo(np.e ** (2 * x))
-    assert phases.grad(y) == Diagram.sum_factory((), mode, mode)
+    assert phases.grad(y) == Diagram.Sum((), mode, mode)
     gradient = phases.grad(x).subs((x, 0))
     assert np.allclose(gradient.eval(1).array, 1 + 2)
 
@@ -122,6 +123,15 @@ def test_embedding_tensors():
     assert np.allclose(
         embedding_tensor(2, 3).eval().array,
         np.einsum("ac,bd->abcd", np.eye(2, 3), np.eye(2, 3)))
+
+
+@pytest.mark.parametrize("i", range(1, 5))
+@pytest.mark.parametrize("o", range(1, 5))
+def test_embedding_tensor_dagger(i, o):
+    box = EmbeddingTensor(i, o)
+    assert box.dagger() == EmbeddingTensor(o, i)
+    assert np.array_equal(box.dagger().array, box.array.conj().T)
+    assert box.dagger().dagger() == box
 
 
 def test_feedback_has_no_tensor_until_unrolled():

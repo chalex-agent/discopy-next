@@ -51,7 +51,7 @@ def test_Dim_unwind():
     f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
     assert Dim(2).unwind() == Dim(2)
     assert f.to_hypergraph().to_diagram() == f
-    assert (f @ f).foliation().inside == (Diagram.layer_factory(f, f), )
+    assert (f @ f).foliation().inside == (Diagram.Layer(f, f), )
     assert (f >> f).simplify() == f >> f
 
 
@@ -124,8 +124,8 @@ def test_Tensor_cups():
 def test_Tensor_cup_factory_nests_compound_dims():
     x = Dim(2, 3)
     nested = np.einsum("ad,bc->abcd", np.identity(2), np.identity(3))
-    assert np.all(Tensor.cup_factory(x, x.r).array == nested)
-    assert Tensor.cup_factory(x, x.r) == Tensor.cups(x, x.r)
+    assert np.all(Tensor.Cup(x, x.r).array == nested)
+    assert Tensor.Cup(x, x.r) == Tensor.cups(x, x.r)
     assert np.all(Tensor.caps(x, x.l).array == nested)
 
 
@@ -364,6 +364,15 @@ def test_Diagram_swap():
         (Swap(x, y) @ Id(z)) >> (Id(y) @ Swap(x, z))
 
 
+def test_Diagram_eval_plumbing_has_the_dtype_of_the_identity():
+    x = Dim(2)
+    swap, identity = Diagram.swap(x, x), Diagram.id(x @ x)
+    assert identity.eval() == (swap >> swap).eval() == Tensor[float].id(x @ x)
+    assert swap.eval() == (swap >> swap >> swap).eval() \
+        == Tensor[float].swap(x, x)
+    assert Diagram.spiders(1, 2, x).eval() == Tensor[float].spiders(1, 2, x)
+
+
 def test_Box():
     f = Box[int]('f', Dim(2), Dim(2), [0, 1, 1, 0])
     assert repr(f) == "tensor.Box[int]('f', Dim(2), Dim(2), data=[0, 1, 1, 0])"
@@ -474,12 +483,14 @@ def test_eval_infers_dtype_from_boxes():
     assert ((f >> f) + (f >> f)).eval() == Tensor([2, 0, 0, 2], Dim(2), Dim(2))
 
 
-def test_Box_pickled_before_dtype_inference():
-    """ A box pickled with its data alone gets the dtype of its class. """
+def test_diagram_pickled_by_0_6_mixes_levels():
+    """ The tensor diagram 0.6 pickled holds dimensions of rigid wires and a
+    rigid cup: types of two levels never mix (#838), so it no longer
+    loads. """
     import pickle
-    with open("test/fixtures/pickles/0.6/tensor.Box.pickle", "rb") as f:
-        box = pickle.load(f).boxes[0]
-    assert type(box) is Box[int] and box.dtype is int
+    with open("test/fixtures/pickles/0.6/tensor.Box.pickle", "rb") as f,\
+            raises(TypeError, match="got rigid.Wire"):
+        pickle.load(f)
 
 
 def test_non_numpy_eval():
@@ -908,7 +919,7 @@ def test_Functor_no_dtype_repr_and_algebraic_conjugate():
     from discopy.quantum.channel import Channel, Q
     F = Functor({frobenius.Ty('x'): 2}, {}, dtype=None)
     assert "dtype=None" in repr(F)
-    conjugate = Channel.id(Q(Dim(2))).conjugate(diagrammatic=False)
+    conjugate = Channel.id(Q(Dim(2))).conjugate()
     assert isinstance(conjugate, Channel)
 
 

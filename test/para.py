@@ -5,8 +5,8 @@ from pytest import raises
 from discopy import closed, comarkov, compact, frobenius, markov
 from discopy import feedback
 from discopy.para import (
-    Closed, Comarkov, Compact, Feedback, Hypergraph, Markov, Symmetric,
-    Traced)
+    Closed, Comarkov, Compact, Feedback, Functor, Hypergraph, Markov, Para,
+    Symmetric, Traced, levels)
 from discopy import python
 from discopy.python import Function
 from discopy.symmetric import Box, Diagram, Ty
@@ -209,3 +209,65 @@ def test_hash():
     for term in terms():
         assert hash(term) == hash(type(term)(*vars(term).values()))
     assert len({f, Symmetric(x, y, Box('f', x @ p, y), p), g}) == 2
+
+
+def test_Para_declares_exactly_the_levels_of_its_category():
+    from discopy import abc, monoidal
+    from discopy.testable import Testable
+    categories = [
+        category for category in Testable.enrolled()
+        if issubclass(category, abc.SymmetricCategory)]
+    assert any(len(levels(category)) > 1 for category in categories)
+    for category in categories:
+        construction = Para(category)
+        assert construction.category is category
+        for level in (Hypergraph, Compact, Closed, Feedback, Markov,
+                      Comarkov, Traced):
+            assert issubclass(construction, level) == all(
+                issubclass(category, base) for base in level.__mro__
+                if base.__module__ == "discopy.abc")
+    assert Para(Diagram) is Symmetric and Para(markov.Diagram) is Markov
+    assert not issubclass(Para(compact.Diagram), Markov)
+    f = Para(compact.Diagram).id(compact.Ty('x'))
+    assert loads_dumps(f) == f and type(loads_dumps(f)) is type(f)
+    for category in (monoidal.Diagram, compact.Ty, 42):
+        with raises(TypeError, match="not a symmetric category"):
+            Para(category)
+
+
+def loads_dumps(term):
+    from discopy.utils import dumps, loads
+    return loads(dumps(term))
+
+
+def test_Para_acts_on_functors():
+    from discopy.markov import Ty as T, Box as B, Diagram as D, Functor as F
+    from discopy.python import Function
+    a, b, r = map(T, "abr")
+    f, g = B('f', a @ r, b), B('g', b @ r, a @ r)
+    G = F({a: b, b: a @ a, r: r @ r}, {
+        f: D.copy(b) @ r @ r >> B('h', b @ b @ r @ r, a @ a),
+        g: D.swap(a @ a, r @ r) >> B('k', r @ r @ a @ a, b @ r @ r)}, cod=D)
+    flip = F({a: b, b: a, r: r}, {}, cod=D)
+    H = F(flip.ob_map, lambda box: B(
+        box.name + "'", flip(box.dom), flip(box.cod)), cod=D)
+    f_, g_ = Markov(a, b, f, r), Markov(b, a, g, r, r)
+    up_to = lambda para: (
+        para.dom, para.cod, para.param, para.copar,
+        para.inside.to_hypergraph())
+    assert up_to(Para(G)(f_ >> g_)) == up_to(Para(G)(f_) >> Para(G)(g_))
+    assert up_to(Para(G)(f_ @ g_)) == up_to(Para(G)(f_) @ Para(G)(g_))
+    assert Para(G)(f_).param == r @ r and Para(G)(g_).copar == r @ r
+    assert Para(G) >> Para(H) == Para(G >> H) == Para(G).then(other=Para(H))
+    assert Para(G).ar_map[f_] == Para(G)(f_)
+    assert (Para(G) >> Para(H))(f_) == Para(H)(Para(G)(f_))
+    assert Functor.id(Markov)(f_) == f_
+    K = F({a: int, b: int, r: int},
+          {f: Function(lambda x, w: w * x, (int, int), int)}, cod=Function)
+    assert Para(K)(f_).inside(2, 3) == 6 and Para(G)(a @ r) == b @ r @ r
+    with raises(TypeError):
+        Para(G)(f)
+    assert isinstance(Para(K)(f_), Para(Function))
+    with raises(TypeError, match="not a symmetric category"):
+        from discopy import monoidal
+        Para(monoidal.Functor({}, {}, cod=monoidal.Diagram))

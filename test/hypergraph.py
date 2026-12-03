@@ -427,7 +427,7 @@ def test_parameterisation():
     from discopy import frobenius
     assert H == Hypergraph[frobenius.Diagram]
     assert H.category == frobenius.Diagram
-    assert H.functor == frobenius.Functor == H.category.functor_factory
+    assert H.functor == frobenius.Functor == H.category.Functor
     assert H.ob == frobenius.Ty
 
 
@@ -469,7 +469,7 @@ def test_Hypergraph_cap_after_states():
         assert decoded in (diagram, diagram.foliation())
     # f @ Cap(x, x) whiskers the cap into a cospan after f, as h @ Swap(x, x)
     # gives a permutation after h, and decodes to them side by side.
-    side_by_side = Diagram((Diagram.layer_factory(Ty(), f, Cap(x, x)), ),
+    side_by_side = Diagram((Diagram.Layer(Ty(), f, Cap(x, x)), ),
                            Ty(), x @ x @ x)
     assert (f @ Cap(x, x)).to_hypergraph().to_diagram() == side_by_side
 
@@ -586,6 +586,7 @@ def test_subclass_to_hypergraph():
     @factory
     class Circuit(frobenius.Diagram):
         """ A frobenius diagram with hypergraphs of its own category. """
+        ob = frobenius.Ty
 
     class Gate(frobenius.Box, Circuit):
         """ A gate is a box in a circuit. """
@@ -671,19 +672,19 @@ def test_planar_comparison():
     x, y = braided.Ty('x'), braided.Ty('y')
     braid, inverse = braided.Braid(x, y), braided.Braid(y, x)[::-1]
     assert braid.to_hypergraph() != inverse.to_hypergraph()
-    assert not braided.Diagram.equation_factory(braid, inverse)
+    assert not braided.Diagram.Equation(braid, inverse)
     x = balanced.Ty('x')
     twist, identity = balanced.Twist(x), balanced.Diagram.id(x)
     assert twist.to_hypergraph() != identity.to_hypergraph()
-    assert not balanced.Diagram.equation_factory(twist, identity)
+    assert not balanced.Diagram.Equation(twist, identity)
     x = rigid.Ty('x')
     left = rigid.Cap(x, x.l) @ x >> x @ rigid.Cup(x.l, x)
     right = x @ rigid.Cap(x.r, x) >> rigid.Cup(x, x.r) @ x
     assert left.to_hypergraph() != right.to_hypergraph()  # cups are boxes
-    assert not rigid.Diagram.equation_factory(left, right)
+    assert not rigid.Diagram.Equation(left, right)
     x, scalar = monoidal.Ty('x'), monoidal.Box('s', monoidal.Ty(), monoidal.Ty())
     assert (scalar @ x).to_hypergraph() == (x @ scalar).to_hypergraph()
-    assert not monoidal.Diagram.equation_factory(scalar @ x, x @ scalar)
+    assert not monoidal.Diagram.Equation(scalar @ x, x @ scalar)
 
 
 def test_cups_and_caps_read_the_host_category():
@@ -732,7 +733,7 @@ def test_sum_has_no_hypergraph():
     x = Ty('x')
     f, g = Box('f', x, x), Box('g', x, x)
     for convert in (Diagram.to_hypergraph, Diagram.to_map):
-        for diagram in (f + g, (f + g) @ x, Diagram.sum_factory((), x, x)):
+        for diagram in (f + g, (f + g) @ x, Diagram.Sum((), x, x)):
             with raises(AxiomError, match="has no sums"):
                 convert(diagram)
 
@@ -915,20 +916,21 @@ def test_is_convex_walks_every_consumer():
                 for match in graph.homomorphisms(f >> k)] == [False]
 
 
+class Counted(list):
+    """A list of the box wires that counts what reads it."""
+    def __init__(self, wires):
+        super().__init__(wires)
+        self.reads = 0
+
+    def __getitem__(self, box):
+        self.reads += 1
+        return super().__getitem__(box)
+
+
 def test_is_convex_stops_at_the_last_writer():
     # next#286: the walk used to visit every box downstream of the match, so
     # it cost the size of the host and matching over it cost its square.
     from discopy import symmetric
-
-    class Counted(list):
-        """A list of the box wires that counts what reads it."""
-        def __init__(self, wires):
-            super().__init__(wires)
-            self.reads = 0
-
-        def __getitem__(self, box):
-            self.reads += 1
-            return super().__getitem__(box)
 
     class Host:
         """A host that borrows the method, as a Rewriter does."""
@@ -937,7 +939,7 @@ def test_is_convex_stops_at_the_last_writer():
         def __init__(self, graph):
             self.boxes, self.incidence = graph.boxes, graph.incidence
             self.box_wires = Counted(graph.box_wires)
-            self.is_topologically_ordered = graph.is_topologically_ordered
+            self.ranks = graph.ranks
 
     x = symmetric.Ty('x')
     f = symmetric.Box('f', x, x).to_hypergraph()
@@ -1063,6 +1065,63 @@ def test_Rewriter_rules_are_rewritable():
             Rewriter(host).normalize((rule, rule))
 
 
+def test_Rewriter_is_convex_stops_at_the_last_writer():
+    # next#402: the ids of a rewriter are no topological order, so its walk
+    # read the whole cone below each match, half the host on a chain.
+    from discopy import symmetric
+    x = symmetric.Ty('x')
+    f, g, h = (symmetric.Box(name, x, x).to_hypergraph() for name in "fgh")
+    reads = []
+    for n in (8, 64):
+        rewriter = Rewriter(symmetric.Hypergraph.id(x).then(*n * [f, g]))
+        rewriter.normalize((f >> g, h))
+        rewriter.box_wires = Counted(rewriter.box_wires)
+        match, = rewriter.homomorphisms(h >> h, boxes={0: 2 * n})
+        assert rewriter.is_convex(match)
+        reads.append(rewriter.box_wires.reads)
+    assert reads[0] == reads[1]
+
+
+def test_Rewriter_ranks_agree_with_the_whole_cone():
+    # The fast is_convex of a Rewriter against its slow walk, and its ranks
+    # against the wiring, along random rewrites of random hosts.
+    from discopy import symmetric
+    x = symmetric.Ty('x')
+    f, g, h = (symmetric.Box(name, x, x) for name in "fgh")
+    m, d = symmetric.Box('m', x @ x, x), symmetric.Box('d', x, x @ x)
+    rules = [(left.to_hypergraph(), right.to_hypergraph()) for left, right in [
+        (f >> g, h), (d >> m, f), (m >> f, symmetric.Swap(x, x) >> m >> g),
+        (d >> g @ x, d >> x @ g), (h, d >> m), (f @ g, h @ h),
+        (g @ f, symmetric.Swap(x, x))]]
+    rng = random.Random(0)
+    for _ in range(40):
+        diagram = symmetric.Diagram.id(x @ x)
+        for _ in range(rng.randrange(12)):
+            box = rng.choice([f, g, h, m, d, symmetric.Swap(x, x)])
+            if len(box.dom) <= len(diagram.cod):
+                i = rng.randrange(len(diagram.cod) - len(box.dom) + 1)
+                diagram >>= diagram.cod[:i] @ box\
+                    @ diagram.cod[i + len(box.dom):]
+        rewriter = Rewriter(diagram.to_hypergraph())
+        for _ in range(20):
+            assert all(rewriter.ranks[j] < rewriter.ranks[k]
+                       for j, wires in enumerate(rewriter.box_wires)
+                       if wires is not None for spider in wires[1]
+                       for k, side, _ in rewriter.incidence[spider]
+                       if side == 0)
+            matches = [(left, right, match) for left, right in rules
+                       for match in rewriter.homomorphisms(
+                           left, injective=True)
+                       if rewriter.glues(left, match)]
+            assert all(rewriter.is_convex(match)
+                       == rewriter.is_convex(match, bounded=False)
+                       for _, _, match in matches)
+            convex = [step for step in matches if rewriter.is_convex(step[2])]
+            if not convex:
+                break
+            rewriter.substitute(*rng.choice(convex))
+
+
 def test_rewriting_edge_cases():
     x = Ty('x')
     f, g, h, k = (Box(name, x, x).to_hypergraph() for name in "fghk")
@@ -1119,7 +1178,7 @@ def test_decoder():
         decoder = Decoder(markov.Diagram, x, (0, ), fuse=fuse)
         decoder.place(markov.Copy(x), (0, ), (1, 2))
         assert len(decoder.close((2, 1)).inside) == (1 if fuse else 2)
-    state, drop = markov.Box('s', markov.Ty(), x), markov.Function(x @ x, [0])
+    state, drop = markov.Box('s', markov.Ty(), x), markov.Cofunction(x @ x, [0])
     decoder = Decoder(markov.Diagram, x, (0, ))
     decoder.place(state, (), (1, ))
     assert decoder.close((0, 1)) == x @ state
@@ -1128,7 +1187,9 @@ def test_decoder():
     assert decoder.beside((1, 2), (0, 1), ()) == 1
     assert decoder.beside((1, 2), (), (2, 0)) == 0
     assert decoder.beside((1, 2), (1, 0), (2, )) is None
-    for box in (f, symmetric.Box('h', x, x) + symmetric.Box('k', x, x)):
+    sx = symmetric.Ty('x')
+    for box in (symmetric.Box('f', sx, sx),
+                symmetric.Box('h', sx, sx) + symmetric.Box('k', sx, sx)):
         decoded = Hypergraph[symmetric.Diagram].from_box(box).to_diagram()
         assert type(decoded) is symmetric.Diagram and decoded.boxes == [box]
     t = Tensor([1, 2, 3, 4, 5, 6], Dim(2), Dim(3))
@@ -1162,7 +1223,7 @@ def test_Hypergraph_make_methods_insert_in_one_pass(monkeypatch):
             graph = graph @ H.spiders(*legs, x)
         scans = []
         monkeypatch.setattr(
-            H, "scan_types", lambda self: scans.append(self))
+            H, "scan_types", lambda self, spiders=None: scans.append(self))
         result = getattr(graph, method)()
         monkeypatch.undo()
         assert len(scans) == 1 and len(result.boxes) == 10
@@ -1194,7 +1255,8 @@ def test_Hypergraph_make_monogamous_inserts_in_one_pass(monkeypatch):
     for _ in range(9):
         graph = graph @ transpose
     scans = []
-    monkeypatch.setattr(H, "scan_types", lambda self: scans.append(self))
+    monkeypatch.setattr(
+        H, "scan_types", lambda self, spiders=None: scans.append(self))
     result = graph.make_monogamous()
     monkeypatch.undo()
     assert len(scans) == 1 and len(result.boxes) == 30
@@ -1221,7 +1283,7 @@ def test_Hypergraph_make_monogamous_carries_leg_order():
 def test_Hypergraph_explicit_trace_of_n_wires_is_the_n_nested_ones():
     """
     The ``n``-wire trace is the nest of ``n`` one-wire traces, on both kinds
-    of ``trace_factory``: a class, where the whole nest is one trace box on
+    of ``Trace``: a class, where the whole nest is one trace box on
     the diagram, and a class method, where the cups and caps of a pivotal
     category are atomic and the nest is the onion of ``n`` pairs. So taking
     them in one pass is the same term, not just the same morphism.
@@ -1275,7 +1337,7 @@ def test_Hypergraph_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
 def test_Hypergraph_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     """
     The onion in one call *is* the pivotal trace, so it is built only when
-    ``trace_factory`` is pivotal's own ``Trace`` box: a category overriding it
+    ``Trace`` is pivotal's own ``Trace`` box: a category overriding it
     with a class method gets the nest its own factory builds, one wire at a
     time, rather than the cups and caps it never asked for.
     """
@@ -1290,7 +1352,7 @@ def test_Hypergraph_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     graph = frobenius.Box('f', x ** 8, x ** 8).to_hypergraph()
     onion = graph.explicit_trace(4)
     monkeypatch.setattr(
-        frobenius.Diagram, "trace_factory", classmethod(overridden))
+        frobenius.Diagram, "Trace", classmethod(overridden))
     assert graph.explicit_trace(4) == onion
     monkeypatch.undo()
     assert calls == 4 * [False]
@@ -1320,3 +1382,40 @@ def test_Hypergraph_trace_backward_wires_loops(monkeypatch):
     monkeypatch.undo()
     assert calls == [(20, 1)]
     assert len(result.boxes) == 40 and result.is_causal
+
+
+def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
+    # next#536: every composition and tensor checked the type of every
+    # spider again, so building a hypergraph step by step was quadratic.
+    from discopy import hypergraph
+    scanned = []
+    assert_isatomic = hypergraph.assert_isatomic
+    monkeypatch.setattr(hypergraph, "assert_isatomic", lambda *args: (
+        scanned.append(args), assert_isatomic(*args))[1])
+    x = Ty('x')
+    f = Box('f', x, x).to_hypergraph()
+    counts = []
+    for n in (8, 64):
+        scanned.clear()
+        H.id(x).then(*n * [f]).tensor(*n * [f])
+        counts.append(len(scanned))
+    assert counts[1] <= 8 * counts[0]
+    with raises(AxiomError):
+        H(x, x, (), ((0, ), (), (0, )), {0: Ty('y')})
+
+
+def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
+    from discopy.closed.markov import (
+        Ty, Box, Cofunction, Copy, Curry, Diagram)
+    from discopy.markov import Layer
+    a = Ty('a')
+    b = a >> a
+    layer = Layer(Cofunction(a @ a, []), Box('f', Ty(), b))
+    term = Curry(Diagram(inside=(layer, ), dom=a @ a, cod=b), n=1, left=True)
+    for diagram in (term, term >> Copy(term.cod)):
+        graph = diagram.to_hypergraph()
+        assert type(graph).str_transparency(graph)
+        environment = Diagram.str_environment(diagram)
+        back = eval(str(graph), environment).to_hypergraph()
+        assert back.boxes != graph.boxes
+        assert back == graph and hash(back) == hash(graph)

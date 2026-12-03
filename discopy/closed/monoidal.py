@@ -19,7 +19,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Sum
     Functor
@@ -61,24 +60,6 @@ Axioms
 .. image:: /_static/biclosed/uncurry.svg
     :align: center
 
-Compact currying
-----------------
-
-:meth:`Diagram.to_compact` bends curry bubbles into coevaluation and feedback,
-which lands in :class:`CMap` as a biclosed category has no trace.
-
->>> g.curry(left=True).uncurry(left=True).to_compact().draw(show=False,
-...     doctest="docs/_static/cmap/biclosed-curry-left.dot")
-
-.. graphviz:: /_static/cmap/biclosed-curry-left.dot
-    :align: center
-
->>> g.curry(left=False).uncurry(left=False).to_compact().draw(show=False,
-...     doctest="docs/_static/cmap/biclosed-curry-right.dot")
-
-.. graphviz:: /_static/cmap/biclosed-curry-right.dot
-    :align: center
-
 """
 
 from __future__ import annotations
@@ -91,18 +72,19 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, hypergraph, messages
+from discopy import cat, monoidal, cmap, messages
 from discopy.abc import (
     ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
     MonoidalCategory)
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Serialisable,
+    GENERATORS, Equation as AbstractEquation, Rule, Serialisable,
     Testable, TestableGeneric, axiom)
 from discopy.drawing import Drawing
 from discopy.cat import AlphaEquivalence, Renamed, factory
 # pylint: disable-next=unused-import  # still imported from this module
 from discopy.cat import Canonical  # noqa: F401
 from discopy.utils import (
+    export,
     AxiomError,
     assert_isinstance,
     deprecated_alias,
@@ -115,6 +97,16 @@ from discopy.utils import (
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
+
+
+class Wire(monoidal.Wire):
+    """
+    A biclosed object is a self-dagger :class:`monoidal.Wire`, i.e. its left
+    and right colours always match. Exponentials do not interact meaningfully
+    with colours, so for now we assume nothing is coloured.
+    """
+    def dagger(self) -> Wire:
+        return self
 
 
 @factory
@@ -134,13 +126,14 @@ class Ty(monoidal.Ty):
     lambda that ``X(lambda x: x)`` is inside a term. Applying a type to a
     string yields a :class:`Constant`.
     """
-    variable_factory: ClassVar[type["Variable"]]
-    constant_factory: ClassVar[type["Constant"]]
-    application_factory: ClassVar[Callable[..., "Application"]]
-    lambda_factory: ClassVar[type["Lambda"]]
-    kappa_factory: ClassVar[type["Kappa"]]
-    over_factory: ClassVar[Callable[..., "Exp"]]
-    under_factory: ClassVar[Callable[..., "Exp"]]
+    Atom = Wire
+    Variable: ClassVar[type["Variable"]]
+    Constant: ClassVar[type["Constant"]]
+    Application: ClassVar[Callable[..., "Application"]]
+    Lambda: ClassVar[type["Lambda"]]
+    Kappa: ClassVar[type["Kappa"]]
+    Over: ClassVar[Callable[..., "Exp"]]
+    Under: ClassVar[Callable[..., "Exp"]]
 
     def __pow__(self, other: "Ty | int") -> Self:
         return self.exp(other) if isinstance(other, Ty)\
@@ -159,10 +152,10 @@ class Ty(monoidal.Ty):
         return self.over(other)
 
     def over(self, other: Ty) -> Ty:
-        return self.ar(self.over_factory(self, other)) if other else self
+        return self.ar(self.Over(self, other)) if other else self
 
     def under(self, other: Ty) -> Ty:
-        return self.ar(self.under_factory(self, other)) if other else self
+        return self.ar(self.Under(self, other)) if other else self
 
     def __lshift__(self, other):
         return self.over(other)
@@ -173,7 +166,7 @@ class Ty(monoidal.Ty):
     def __call__(self, arg):
         # pylint: disable=signature-differs  # a lambda, with no offset
         if isinstance(arg, str):
-            return self.constant_factory(arg, self)
+            return self.Constant(arg, self)
         elif isinstance(arg, Callable):
             parameters = dict(signature(arg).parameters)
             left = False
@@ -187,8 +180,8 @@ class Ty(monoidal.Ty):
                 return arg().nested()
             if len(varnames) != 1:
                 raise NotImplementedError
-            var = self.variable_factory(varnames[0], self)
-            return self.kappa_factory(var, arg(var), left)
+            var = self.Variable(varnames[0], self)
+            return self.Kappa(var, arg(var), left)
         raise ValueError
 
     @classmethod
@@ -212,27 +205,23 @@ class Ty(monoidal.Ty):
 
     def cast_wire(self, x: str | cat.Ob) -> cat.Ob:
         """
-        Turn a constructor argument into an atom of the type: any monoidal
-        wire, as a rigid type is a biclosed type.
+        Turn a constructor argument into an atom of the type: a wire of this
+        level or an exponential, as a rigid type is a biclosed type.
 
-        A name gives a :class:`Wire`, and so do a plain ``cat.Ob`` and a
-        :class:`monoidal.Wire` with one colour on both sides, colour kept, as
-        dumps, pickles and printed text from before hold them. A pickled
-        :class:`Exp` of no side becomes the ``over`` of its base.
+        A name gives a :class:`Wire`, and so does a plain ``cat.Ob``, as
+        dumps from before hold it, but a :class:`monoidal.Wire` is a wire of
+        another level, which raises. A pickled :class:`Exp` of no side
+        becomes the ``over`` of its base.
 
-        >>> assert Ty(cat.Ob('x')) == Ty(monoidal.Wire('x')) == Ty(Wire('x'))
+        >>> assert Ty(cat.Ob('x')) == Ty('x') == Ty(Wire('x'))
+        >>> Ty(monoidal.Wire('x'))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected closed.monoidal.Wire, got monoidal.Wire instead.
         """
         x = super().cast_wire(x)
-        # pylint: disable-next=unidiomatic-typecheck  # not their subclasses
-        if type(x) is monoidal.Wire and x.dom == x.cod:
-            return Wire(x.name, x.dom, x.cod)
         # pylint: disable-next=unidiomatic-typecheck  # not its subclasses
         return Exp(x.base, x.exponent) if type(x) is Exp else x
-
-    def __setstate__(self, state):
-        super().__setstate__(state)
-        if self.generator_factory is monoidal.Wire:
-            self.inside = tuple(map(self.cast_wire, self.inside))
 
     @property
     def is_exp(self):
@@ -283,16 +272,6 @@ class Ty(monoidal.Ty):
         return self.inside[0].exponent
 
 
-class Wire(monoidal.Wire):
-    """
-    A biclosed object is a self-dagger :class:`monoidal.Wire`, i.e. its left
-    and right colours always match. Exponentials do not interact meaningfully
-    with colours, so for now we assume nothing is coloured.
-    """
-    def dagger(self) -> Wire:
-        return self
-
-
 class Exp(Wire):
     """
     A :code:`base` type to an :code:`exponent` type, either :class:`Over` or
@@ -306,6 +285,7 @@ class Exp(Wire):
     >>> x, y = Ty('x'), Ty('y')
     >>> assert Exp(x, y) == Over(x, y) and Ty(Exp(x, y)) == x ** y
     """
+    serialised_attrs = ("base", "exponent")
 
     ob = Ty
 
@@ -313,7 +293,7 @@ class Exp(Wire):
     def __new__(cls, *args, **kwargs):
         base = args[0] if args else kwargs.get("base")
         return super().__new__(
-            getattr(base, "over_factory", cls) if cls is Exp else cls)
+            getattr(base, "Over", cls) if cls is Exp else cls)
 
     def __init__(self, base: Ty, exponent: Ty):
         assert_isinstance(base, self.ob)
@@ -376,6 +356,7 @@ class Exp(Wire):
         return self.base if isinstance(self, Under) else self.exponent
 
 
+@Ty.factory
 class Over(Exp):
     """
     An :code:`exponent` type over a :code:`base` type, called with :code:`<<`.
@@ -388,6 +369,7 @@ class Over(Exp):
         return f"({base} << {exponent})"
 
 
+@Ty.factory
 class Under(Exp):
     """
     A :code:`base` type under an :code:`exponent` type, called with :code:`>>`.
@@ -411,12 +393,11 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    box_factory: ClassVar[type["Box"]]
-    curry_factory: ClassVar[type["Curry"]]
-    eval_factory: ClassVar[type["Eval"]]
-    coeval_factory: ClassVar[type["Coeval"]]
-    sum_factory: ClassVar[type["Sum"]]
-    functor_factory: ClassVar[type["Functor"]]
+    Box: ClassVar[type["monoidal.Box"]]
+    Curry: ClassVar[type["Curry"]]
+    Eval: ClassVar[type["Eval"]]
+    Sum: ClassVar[type["monoidal.Sum"]]
+    Functor: ClassVar[type["Functor"]]
 
     ob = Ty
 
@@ -435,10 +416,10 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         >>> f = Box('f', Ty('x'), Ty('y'))
         >>> assert f.curry(0) == f
         """
-        return self.curry_factory(self, n, left) if n else self
+        return self.Curry(self, n, left) if n else self
 
     @classmethod
-    def ev(cls, base: Ty, exponent: Ty, left=True) -> Eval:
+    def ev(cls, base: Ty, exponent: Ty, left=True) -> "Eval":
         """
         Wrapper around :class:`Eval` called by :class:`Functor`.
 
@@ -452,26 +433,11 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         """
         if not exponent:
             return cls.id(base)
-        return cls.eval_factory(
+        return cls.Eval(
             base << exponent if left else exponent >> base)
 
-    def to_compact(self) -> CMap:
-        """
-        Bend curry bubbles into coevaluation and feedback, which lands in
-        :class:`CMap` as a biclosed category has no trace, see
-        :meth:`~discopy.cmap.CMap.to_compact`.
-
-        Example
-        -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box("f", x @ y, z)
-        >>> assert f.curry().to_compact() == (
-        ...     f.to_map() >> CMap.ev(z, y).dagger()).trace()
-        """
-        return self.to_map().to_compact()
-
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=Functor)
 
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.CURRY_HAS_NO_DAGGER)
@@ -500,18 +466,8 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         .currying_naturality_right.failing(messages.FREE_CURRY)
 
 
-class Box(monoidal.Box, Diagram):
-    """
-    A biclosed box is a monoidal box in a biclosed diagram.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class Eval(Box):
+@Diagram.factory(ClosedMonoidalCategory.ev_left)
+class Eval(Diagram.Box):
     """
     The evaluation of an exponential type.
 
@@ -561,71 +517,51 @@ class Eval(Box):
                 args[0] << args[1] if args[2] else args[1] >> args[0],
                 left=args[2]))
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.x!r}, left={self.left!r})"
+    def dagger(self):
+        """
+        An evaluation has no dagger, which would be a coevaluation: a closed
+        category has none unless its exponentials are dual objects.
 
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)),
-                    x=self.x.to_tree(), left=self.left)
+        >>> x, y = Ty('x'), Ty('y')
+        >>> Eval(x << y).dagger()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: An evaluation has no dagger.
+        """
+        raise AxiomError(messages.EVAL_HAS_NO_DAGGER)
 
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['x']), left=tree['left'])
+    @property
+    def rule(self) -> Rule:
+        """
+        The evaluation on the left or on the right, as :attr:`left`.
 
-    def dagger(self) -> Coeval:
-        return self.coeval_factory(self.x, self.left)
+        Example
+        -------
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Eval(x << y).rule == Diagram.ev_left
+        >>> assert Eval(y >> x, left=False).rule == Diagram.ev_right
+        """
+        return getattr(self.ar, "ev_left" if self.left else "ev_right")
+
+    @property
+    def premises(self) -> dict[str, Ty]:
+        """
+        The base and the exponent of the evaluated type.
+
+        Example
+        -------
+        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> assert ev.rule(**ev.premises) == ev
+        """
+        return {"base": self.x.base, "exponent": self.x.exponent}
 
     @property
     def drawing_name(self):
         return "<<" if self.left else ">>"
 
 
-class Coeval(Box):
-    """
-    The coevaluation of an exponential type, i.e. the dagger of :class:`Eval`.
-
-    Parameters:
-        x : The exponential type to coevaluate.
-        left : Whether to coevaluate on the left or right, as :class:`Eval`.
-
-    Note
-    ----
-    This is not the unit of the adjunction, which sends ``z`` to
-    ``(z @ x) << x``, but the transpose of :class:`Eval`, which needs the
-    exponent to be dualisable: a biclosed category has no such morphism
-    unless its exponential is read at a reflexive object, see `Zeilberger
-    (2016) <https://arxiv.org/abs/1512.06751>`_. It is used by
-    :meth:`Curry.to_drawing` and :meth:`Diagram.to_compact`.
-    """
-    serialised_attrs = ("x", "left")
-    drawing_name = "lambda"
-
-    __repr__ = Eval.__repr__
-    to_tree = Eval.to_tree
-    from_tree = classmethod(Eval.from_tree.__func__)
-    strategy = classmethod(Eval.strategy.__func__)
-
-    def __init__(self, x: Exp, left=None):
-        assert x.is_exp
-        self.x = x
-        exp = x.inside[0]
-        self.left = not isinstance(exp, Under) if left is None else left
-        if isinstance(exp, Under if self.left else Over):
-            raise AxiomError(messages.WRONG_SIDE.format(
-                not self.left, x, self.left))
-        cod, dom = (x @ x.exponent, x.base) if self.left\
-            else (x.exponent @ x, x.base)
-        super().__init__("Coeval" + str(x), dom, cod)
-
-    def __setstate__(self, state):
-        super().__setstate__(state)
-        self.name = "Coeval" + str(self.x)
-
-    def dagger(self) -> Eval:
-        return self.eval_factory(self.x, self.left)
-
-
-class Curry(Box):
+@Diagram.factory
+class Curry(Diagram.Box):
     """
     The currying of a biclosed diagram.
 
@@ -652,34 +588,11 @@ class Curry(Box):
             cod = arg.cod << arg.dom[len(arg.dom) - n:]
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
-        Box.__init__(self, name, dom, cod, args=(arg, ),
-                     drawing_name="$\\Lambda$")
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.arg!r}, " \
-            f"n={self.n}, left={self.left!r})"
-
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)), arg=self.arg.to_tree(),
-                    n=self.n, left=self.left)
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']), n=tree['n'], left=tree['left'])
+        Diagram.Box.__init__(self, name, dom, cod, args=(arg, ),
+                             drawing_name="<<" if left else ">>")
 
     def __str__(self):
         return self.name
-
-    def to_drawing(self):
-        """
-        A curry is drawn as its argument followed by a coevaluation, traced
-        over the ``n`` wires it curries; a curry of no wire is drawn as its
-        argument, as :meth:`Diagram.curry` of no wire is the diagram itself.
-        """
-        if not self.n:
-            return self.arg.to_drawing()
-        f, e = self.arg, self.coeval_factory(self.cod, left=self.left)
-        return (f >> e).to_drawing().trace(self.n, left=not self.left)
 
     def dagger(self):
         """
@@ -695,25 +608,10 @@ class Curry(Box):
         raise AxiomError(messages.CURRY_HAS_NO_DAGGER)
 
 
-class Sum(monoidal.Sum, Box):
-    """
-    A biclosed sum is a monoidal sum and a biclosed box.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
 Id = Diagram.id
-Diagram.box_factory = Box
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
-Diagram.sum_factory = Sum
 
 
+@Diagram.extend
 class Functor(monoidal.Functor):
     """
     A biclosed functor is a monoidal functor
@@ -760,18 +658,11 @@ class Functor(monoidal.Functor):
         if isinstance(other, TermBase):
             if self.ob_map.mapping is self.ar_map.mapping is identity:
                 return other
-            if issubclass(get_origin(self.cod), hypergraph.Hypergraph)\
-                    and not isinstance(other, Constant):
-                return self(other.eval())
-            if issubclass(get_origin(self.cod.ob), Ty) and all(
-                    isinstance(self.ar_map[constant.box], TermBase)
+            if issubclass(get_origin(self.cod), Diagram) and all(
+                    isinstance(constant.map(self, {}), TermBase)
                     for constant in other.constants):
                 return self.map_term(other)
             return other.eval(self)
-        if isinstance(other, Box) and isinstance(
-                self.ar_map.mapping, Mapping) and isinstance(
-                    image := self.ar_map.mapping.get(other), TermBase):
-            return (image if other.dom else image.nested()).eval()
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
             if isinstance(other, cls):
                 base, exponent = self(other.base), self(other.exponent)
@@ -782,10 +673,6 @@ class Functor(monoidal.Functor):
         if isinstance(other, Curry) and hasattr(self.cod, "curry"):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
-        if isinstance(other, (Eval, Coeval)) and hasattr(self.cod, "ev"):
-            base, exponent, left = other.x.base, other.x.exponent, other.left
-            result = self.cod.ev(self(base), self(exponent), left)
-            return result.dagger() if isinstance(other, Coeval) else result
         if self.cod is Drawing:
             if isinstance(other, Ty) and other.inside == (other, ):
                 # Avoid infinite recursion when drawing.
@@ -795,25 +682,27 @@ class Functor(monoidal.Functor):
     def map_variable(self, variable: Variable, context: dict) -> Variable:
         """
         The image of a variable, of the image of its type, renamed with
-        underscores until it differs from the images already in the context.
+        underscores until it differs from the free variables of the images
+        already in the context, so that a binder captures none of them.
 
         Parameters:
             variable : The variable to map.
             context : The images of the variables bound so far.
         """
         name, cod = variable.name, self(variable.cod)
-        result = self.cod.ob.variable_factory(name, cod)
-        while result in context.values():
+        result = self.cod.ob.Variable(name, cod)
+        while any(result in image.freevars for image in context.values()):
             name += "_"
-            result = self.cod.ob.variable_factory(name, cod)
+            result = self.cod.ob.Variable(name, cod)
         return result
 
     def map_term(
             self, term: "TermBase", context: dict | None = None) -> "TermBase":
         """
         The image of a term, a term in the internal language of the codomain,
-        checked to have the image of its type and exactly the images of its
-        free variables, in order when the codomain is planar.
+        checked to have the image of its type and exactly the free variables
+        of the images of its free variables, in order when the codomain is
+        planar: an image may be a term, which is substituted for the variable.
 
         Parameters:
             term : The term to map.
@@ -830,8 +719,8 @@ class Functor(monoidal.Functor):
             raise AxiomError(
                 f"Expected a term of type {self(term.cod)} for "
                 f"{term}, got {result} of type {result.cod}.")
-        expected = [context[v] for v in term.freevars]
-        ordered = self.cod.ob.over_factory is not self.cod.ob.under_factory
+        expected = [x for v in term.freevars for x in context[v].freevars]
+        ordered = self.cod.ob.Over is not self.cod.ob.Under
         valid = result.freevars == expected if ordered else (
             set(result.freevars) == set(expected))
         if not valid:
@@ -843,12 +732,9 @@ class Functor(monoidal.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-Diagram.functor_factory = Functor
-
-
-class Reducible[factory](TestableGeneric, tuple):
+class Reducible[category](TestableGeneric, tuple):
     """
-    A term of the ``factory`` with free variables in place of constants, so
+    A term of the ``category`` with free variables in place of constants, so
     that beta reduction reads a variable at every head, see
     :class:`Normalising`.
     """
@@ -867,7 +753,7 @@ class Reducible[factory](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.factory
+        category = cls.category
         return st.builds(
             lambda shape, letters: cls((
                 category.generate(*shape, letters, constants=False), )),
@@ -1046,16 +932,64 @@ class TermBase(Serialisable, AlphaEquivalence):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**kwargs)
 
-    def to_closed(self):
+    def to_hypergraph(self):
         """
-        Translate the term into the internal language of a closed category.
+        The hypergraph of a term is that of its evaluation.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, x = (Y << X)("f"), X("x")
+        >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
         """
-        from discopy.closed.markov import TermBase
-        return TermBase.from_biclosed(self)
+        return self.eval().to_hypergraph()
+
+    def then(self, other: "Term") -> "Term":
+        """
+        The composition of judgements ``self >> other``, also written
+        ``other << self``: the output of ``self`` substituted for the one
+        input of ``other``, its free variable or the variable of its
+        :class:`Kappa`. It evaluates to ``self.eval() >> other.eval()`` in
+        any closed category, though not always on the nose: a lambda of
+        ``other`` curries the diagram of ``self`` with its own. The variable
+        of a kappa ``self`` stays bound.
+
+        Parameters:
+            other : A term with one input, of the type of ``self``.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f, g = (Y << X)("f"), (Z << Y)("g")
+        >>> t, u = X(lambda x: f(x)), Y(lambda y: g(y))
+        >>> print(t >> u)
+        X(lambda x: (Z << Y)('g')((Y << X)('f')(x)))
+        >>> assert t >> u == u << t
+        >>> assert (t >> u).eval().normal_form()\\
+        ...     == (t.eval() >> u.eval()).normal_form()
+        """
+        inputs = other.freevars + (
+            [other.var] if isinstance(other, Kappa) else [])
+        if len(inputs) != 1 or inputs[0].cod != self.cod:
+            raise AxiomError(messages.NOT_COMPOSABLE.format(
+                self, other, self.cod, other.dom))
+        output = self.body if isinstance(self, Kappa) else self
+        body = other.body if isinstance(other, Kappa) else other
+        functor = type(self.functor)(
+            ob_map=lambda x: x, ar_map=lambda box: self.ob.Constant(
+                box.name, box.cod, data=box.data, is_dagger=box.is_dagger),
+            cod=self.functor.cod)
+        result = body.map(functor, {inputs[0]: output.nested()})
+        return self.ob.Kappa(self.var, result, self.left)\
+            if isinstance(self, Kappa) else result
+
+    def __rshift__(self, other):
+        return self.then(other)
+
+    def __lshift__(self, other):
+        return other.then(self)
 
     def __call__(self, other, left=False):
         args = (other, self, left) if left else (self, other, left)
-        return self.cod.application_factory(*args)
+        return self.cod.Application(*args)
 
     @classmethod
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
@@ -1123,12 +1057,40 @@ class TermBase(Serialisable, AlphaEquivalence):
         terms.
         """
         x = cls.ob(GENERATORS[0])
-        f, w = ((x << x) << terms[0].cod)("f"), cls.ob.variable_factory("w", x)
+        f, w = ((x << x) << terms[0].cod)("f"), cls.ob.Variable("w", x)
         return AlphaEquation(*(
-            cls.ob.lambda_factory(w, f(term)(w), False)
+            cls.ob.Lambda(w, f(term)(w), False)
             for term in terms))
 
+    @axiom
+    def eval_functoriality(cls, term: Self) -> AbstractEquation:
+        """
+        Evaluation is the functor out of the free closed category: a term
+        evaluated by a functor is the image of its diagram, here under the
+        functor that doubles every wire, so that the exponential a lambda
+        curries has more wires than its variable.
+        """
+        functor = type(cls.functor)(
+            ob_map=lambda x: x @ x, ar_map=lambda box: box.ar.Box(
+                box.name, functor(box.dom), functor(box.cod)),
+            cod=cls.functor.cod)
+        return Equation(term.eval(functor), functor(term.eval()))
 
+    @axiom
+    def kappa_currying(cls, term: Self) -> AbstractEquation:
+        """
+        The :class:`Lambda` and the :class:`Kappa` of a term are equal up to
+        currying: the kappa keeps its variable as an input, the lambda it is
+        inside another term curries it into an exponential.
+        """
+        x = cls.ob(GENERATORS[0])
+        f, w = ((x << x) << term.cod)("f"), cls.ob.Variable("w", x)
+        kappa = cls.ob.Kappa(w, f(term)(w), False)
+        return Equation(
+            kappa.nested().eval(), kappa.eval().curry(len(w.cod), True))
+
+
+@Ty.factory
 class Constant(TermBase):
     """
     A constant term with a string as name and a :class:`Ty`, i.e. a term with
@@ -1162,7 +1124,7 @@ class Constant(TermBase):
         return self.cod.atoms()
 
     @property
-    def box(self) -> Box:
+    def box(self) -> monoidal.Box:
         """
         The box the constant stands for, a state of its type: what a
         :class:`Functor` maps, keyed in its :code:`ar_map`.
@@ -1170,7 +1132,7 @@ class Constant(TermBase):
         >>> X = Ty("X")
         >>> assert X("x").box == Box("x", Ty(), X)
         """
-        return self.functor.cod.box_factory(
+        return self.functor.cod.Box(
             self.name, self.cod[:0], self.cod,
             data=self.data, is_dagger=self.is_dagger)
 
@@ -1185,6 +1147,18 @@ class Constant(TermBase):
         return (functor or self.functor)(self.box)
 
     def map(self, functor, context):
+        """
+        The image of the constant: its image in the dictionary of the
+        functor, or the constant of the same name and the image of its type,
+        as a functor sends a box missing from it to its namesake, see
+        :meth:`cat.Functor.default`.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> assert Functor({x: y}, {})(x('c')) == y('c')
+        """
+        if isinstance(functor.ar_map.mapping, Mapping)\
+                and self.box not in functor.ar_map.mapping:
+            return functor(self.cod)(self.name)
         image = functor.ar_map[self.box]
         return image.nested() if isinstance(image, TermBase) else image
 
@@ -1197,6 +1171,7 @@ class Constant(TermBase):
         return f"{self.cod!s}({self.name!r})"
 
 
+@Ty.factory
 class Variable(TermBase):
     """
     A variable with a string as name and a :class:`Ty`.
@@ -1232,10 +1207,10 @@ class Variable(TermBase):
 
     alpha_eq_under = cat.Variable.alpha_eq_under
     fresh = classmethod(cat.Variable.fresh.__func__)
-
     __repr__ = Constant.__repr__
 
 
+@Ty.factory
 class Application(TermBase):
     """
     The application either ``function(argument)`` of a term ``function`` of
@@ -1286,19 +1261,9 @@ class Application(TermBase):
         return args @ func >> ev if self.left else func @ args >> ev
 
     def map(self, functor, context):
-        return functor.cod.ob.application_factory(
+        return functor.cod.ob.Application(
             functor.map_term(self.function, context),
             functor.map_term(self.argument, context), self.left)
-
-    def __repr__(self):
-        func, arg = repr(self.function), repr(self.argument)
-        left = ", left=True" if self.left else ""
-        return factory_name(type(self)) + f"({func}, {arg}{left})"
-
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)),
-                    function=self.function.to_tree(),
-                    argument=self.argument.to_tree(), left=self.left)
 
     @staticmethod
     def subtrees(tree):
@@ -1342,7 +1307,18 @@ class Application(TermBase):
             and self.argument.alpha_eq_under(
                 scopes, [other.argument for other in others], depth)
 
+    def __repr__(self):
+        func, arg = repr(self.function), repr(self.argument)
+        left = ", left=True" if self.left else ""
+        return factory_name(type(self)) + f"({func}, {arg}{left})"
 
+    def to_tree(self):
+        return dict(factory=factory_name(type(self)),
+                    function=self.function.to_tree(),
+                    argument=self.argument.to_tree(), left=self.left)
+
+
+@Ty.factory
 class Lambda(TermBase):
     """
     The lambda abstraction of the variable of one side of a term: it
@@ -1422,22 +1398,8 @@ class Lambda(TermBase):
                    if key != self.var}
         variable = functor.map_variable(self.var, context)
         context[self.var] = variable
-        return functor.cod.ob.lambda_factory(
+        return functor.cod.ob.Lambda(
             variable, functor.map_term(self.body, context), self.left)
-
-    def __repr__(self):
-        var, body = repr(self.var), repr(self.body)
-        left = ", left=True" if self.left else ""
-        return factory_name(type(self)) + f"({var}, {body}{left})"
-
-    def to_tree(self):
-        return dict(factory=factory_name(type(self)), var=self.var.to_tree(),
-                    body=self.body.to_tree(), left=self.left)
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['var'], tree['body'])),
-                   left=tree['left'])
 
     def setoid(self):
         """
@@ -1469,7 +1431,22 @@ class Lambda(TermBase):
             scopes, [term.body for term in terms],
             [[term.var] for term in terms], depth)
 
+    def __repr__(self):
+        var, body = repr(self.var), repr(self.body)
+        left = ", left=True" if self.left else ""
+        return factory_name(type(self)) + f"({var}, {body}{left})"
 
+    def to_tree(self):
+        return dict(factory=factory_name(type(self)), var=self.var.to_tree(),
+                    body=self.body.to_tree(), left=self.left)
+
+    @classmethod
+    def from_tree(cls, tree):
+        return cls(*map(from_tree, (tree['var'], tree['body'])),
+                   left=tree['left'])
+
+
+@Ty.factory
 class Kappa(Lambda):
     """
     The kappa abstraction of the variable of one side of a term, the
@@ -1509,11 +1486,11 @@ class Kappa(Lambda):
         return self.body.eval(functor or self.functor)
 
     def nested(self):
-        return self.var.cod.lambda_factory(self.var, self.body, self.left)
+        return self.var.cod.Lambda(self.var, self.body, self.left)
 
     def map(self, functor, context):
         nested = self.nested().map(functor, context)
-        return functor.cod.ob.kappa_factory(
+        return functor.cod.ob.Kappa(
             nested.var, nested.body, nested.left)
 
 
@@ -1576,18 +1553,18 @@ class Sampler:
         """ A fresh constant of a given type, if the sampler takes any. """
         if not self.constants:
             return self.variable(cod)
-        return self.category.ob.constant_factory(
+        return self.category.ob.Constant(
             f"c{next(self.counter)}", cod)
 
     def variable(self, cod: Ty) -> Variable:
         """ A fresh free variable of a given type. """
-        return self.category.ob.variable_factory(
+        return self.category.ob.Variable(
             f"v{next(self.counter)}", cod)
 
     def bound(self, level: int, cod: Ty) -> Variable:
         """ The variable bound at a given level, named by its letter. """
         letter = self.letters[level % len(self.letters)]
-        return self.category.ob.variable_factory(f"{letter}{level}", cod)
+        return self.category.ob.Variable(f"{letter}{level}", cod)
 
     def spine(self, cod: Ty, bound: tuple[Variable, ...]) -> Term:
         """ A fresh constant applied to the bound variables in order. """
@@ -1596,7 +1573,7 @@ class Sampler:
             function_type = function_type << variable.cod
         result = self.constant(function_type)
         for variable in bound:
-            result = self.category.ob.application_factory(
+            result = self.category.ob.Application(
                 result, variable, False)
         return result
 
@@ -1657,10 +1634,10 @@ class Sampler:
         if left:
             args = self.term(exponent, first)
             func = self.term(exponent >> cod, second)
-            return self.category.ob.application_factory(func, args, True)
+            return self.category.ob.Application(func, args, True)
         func = self.term(cod << exponent, first)
         args = self.term(exponent, second)
-        return self.category.ob.application_factory(func, args, False)
+        return self.category.ob.Application(func, args, False)
 
     def applications(self, cod: Ty, constraints: Constraints
                      ) -> list[Callable[[], Term]]:
@@ -1687,7 +1664,7 @@ class Sampler:
         body = self.term(cod.base, replace(
             constraints, prefix=opening, suffix=closing,
             level=constraints.level + 1))
-        return self.category.ob.lambda_factory(var, body, left)
+        return self.category.ob.Lambda(var, body, left)
 
     def term(self, cod: Ty, constraints: "Constraints | None" = None) -> Term:
         """
@@ -1733,14 +1710,6 @@ class Constraints:
         return self.prefix + self.suffix
 
 
-Ty.variable_factory = Variable
-Ty.constant_factory = Constant
-Ty.application_factory = Application
-Ty.lambda_factory = Lambda
-Ty.kappa_factory = Kappa
-Ty.over_factory, Ty.under_factory = Over, Under
-
-
 class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of biclosed diagrams. """
 
@@ -1759,9 +1728,12 @@ class AlphaEquation(cat.AlphaEquation, Equation):
     """
 
 
-TermBase.equivalence_factory = AlphaEquation
+TermBase.Equation = AlphaEquation
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+
+export(__name__)

@@ -10,13 +10,10 @@ category, of which :mod:`~discopy.compact` is the case where the exponential
 of ``x`` is its dual: :cite:t:`HajgatoHasegawa13` show that a traced
 :math:`*`-autonomous category is compact closed. It is the setting of the
 geometry of interaction, :cite:t:`AbramskyEtAl02`, where
-:class:`~discopy.interaction.Int` takes a traced category to a compact one.
+:func:`~discopy.interaction.Int` takes a traced category to a compact one.
 
 >>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x @ y, x)
 >>> assert Swap(x, x).trace().dom == x
->>> assert (Swap(y, x) >> f).curry().to_compact() == (
-...     Swap(y, x) >> f >> Coeval(x << x, left=True)).trace()
 
 Summary
 -------
@@ -32,7 +29,6 @@ Summary
     Diagram
     Box
     Eval
-    Coeval
     Curry
     Swap
     Permutation
@@ -56,7 +52,7 @@ from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
 from discopy.symmetric import Equation  # noqa: F401
-from discopy.utils import BinaryBoxConstructor, factory_name
+from discopy.utils import export, factory_name
 
 
 class Wire(planar.Wire, closed.symmetric.Wire):
@@ -69,7 +65,7 @@ class Ty(closed.symmetric.Ty, balanced.Ty, feedback.symmetric.Ty):
     A symmetric closed feedback type is a symmetric closed type and a
     feedback type.
     """
-    generator_factory = Wire
+    Atom = Wire
 
 
 class Exp(Wire, closed.symmetric.Exp):
@@ -80,6 +76,7 @@ class Exp(Wire, closed.symmetric.Exp):
     >>> assert eval(repr((x ** y).delay())) == (x ** y).delay()
     >>> assert str((x ** y).delay()) == "(y >> x).d"
     """
+    serialised_attrs = ("base", "exponent", "*", "time_step")
     ob = Ty
 
     @cached_property
@@ -116,7 +113,7 @@ class Diagram(
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
     ob = Ty
-    layer_factory = feedback.symmetric.Layer
+    Layer = feedback.symmetric.Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)
     trace_naturality_left = TracedCategory.trace_naturality_left
@@ -125,51 +122,31 @@ class Diagram(
     trace_dinaturality_right = TracedCategory.trace_dinaturality_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
+    spherical = BalancedTracedCategory.spherical
     currying_symmetry = closed.symmetric.Diagram.currying_symmetry
-    twist_factory = vars(symmetric.Diagram)["twist_factory"]
-    braid_factory = vars(symmetric.Diagram)["braid_factory"]
+    Twist = vars(symmetric.Diagram)["Twist"]
+    Braid = vars(symmetric.Diagram)["Braid"]
 
-    to_compact = planar.Diagram.to_compact
     to_drawing = planar.Diagram.to_drawing
 
 
+@Diagram.extend
 class Box(balanced.Box, closed.symmetric.Box, feedback.symmetric.Box,
           Diagram):
     """ A symmetric closed feedback box. """
     serialised_attrs = feedback.Box.serialised_attrs
 
 
-class Eval(balanced.Eval, closed.symmetric.Eval, Box):
+@Diagram.extend
+class Eval(  # ty: ignore[inconsistent-mro]
+        balanced.Eval, closed.symmetric.Eval, Box):
     """ The evaluation of an exponential type, with a time step. """
     serialised_attrs = closed.symmetric.Eval.serialised_attrs\
         + ("time_step", )
     __str__ = balanced.Eval.__str__
 
 
-class Coeval(balanced.Coeval, closed.symmetric.Coeval, Box):
-    """ The coevaluation of an exponential type, with a time step. """
-    serialised_attrs = closed.symmetric.Coeval.serialised_attrs\
-        + ("time_step", )
-
-
-class Curry(balanced.Curry, closed.symmetric.Curry, Box):
-    """ The currying of a symmetric closed feedback diagram. """
-
-
-class Permutation(closed.symmetric.Permutation,
-                  feedback.symmetric.Permutation, Box):
-    """ A permutation in a symmetric closed feedback diagram. """
-
-
-class Swap(Permutation, closed.symmetric.Swap, feedback.symmetric.Swap,
-           balanced.Braid, BinaryBoxConstructor, Box):
-    """ A swap in a symmetric closed feedback diagram. """
-
-
-class Sum(closed.symmetric.Sum, balanced.Sum, feedback.symmetric.Sum, Box):
-    """ A symmetric closed feedback sum. """
-
-
+@Diagram.extend
 class Functor(closed.symmetric.Functor, balanced.Functor,
               feedback.symmetric.Functor):
     """
@@ -185,24 +162,17 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
     __call__ = planar.Functor.__call__
 
 
-Diagram.functor_factory = Functor
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(
         DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.coeval_factory = Coeval
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
-Ty.under_factory = Ty.over_factory = staticmethod(Exp)
+Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id
 
 
 Bubble = Box.from_args
+
+export(__name__)

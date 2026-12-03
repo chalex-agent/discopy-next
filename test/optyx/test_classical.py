@@ -307,6 +307,15 @@ def test_a_classical_box_loads_its_own_tree(term):
     assert loads(dumps(term @ term)) == term @ term
 
 
+def test_a_binary_matrix_copies_its_matrix():
+    from discopy.optyx import classical
+    matrix = np.array([[1, 0], [1, 1]])
+    box = classical.BinaryMatrix(matrix)
+    matrix[0, 0] = 0
+    assert box == classical.BinaryMatrix([[1, 0], [1, 1]])
+    assert eval(repr(box), type(box).environment()) == box
+
+
 def test_callable_classical_boxes_have_no_tree():
     from discopy.optyx import classical
     from discopy.utils import dumps

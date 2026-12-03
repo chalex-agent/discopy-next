@@ -24,6 +24,18 @@ Summary
     Feedback
     Compact
     Hypergraph
+    Functor
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        Para
+        levels
+        origin
 
 Axioms
 ------
@@ -161,13 +173,14 @@ Parametric maps compose like layers of a neural network, e.g. over
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Self
+from typing import Self, overload
 
 from discopy import (
-    symmetric, markov, comarkov, closed, compact, frobenius, messages)
+    cat, symmetric, markov, comarkov, closed, compact, frobenius, messages)
 from discopy.feedback import markov as feedback_markov
 from discopy.feedback import symmetric as traced
-from discopy.testable import Equation, TestableGeneric, quotient
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
 from discopy.abc import (
     ClosedSymmetricCategory, ClosedMarkovCategory, ComarkovCategory,
     CompactCategory,
@@ -211,6 +224,21 @@ class Symmetric[category](
         """ The default underlying category, for the class itself. """
         return (cls.category, )
 
+    @classmethod
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The other constructions whose level `category` has, when the class
+        is the one :func:`Para` subscripts with it, so that ``Para(C)``
+        declares exactly the levels of ``C``, see :func:`levels`.
+
+        >>> from discopy.neural.network import Network
+        >>> assert issubclass(Feedback[Network], Traced)
+        >>> assert not issubclass(Traced[Network], Feedback)
+        """
+        found = levels(category)
+        return tuple(level for level in found if level is not cls)\
+            if found and cls is origin(category) else ()
+
     category = symmetric.Diagram
     ob = classproperty(lambda cls: cls.category.ob)
 
@@ -228,12 +256,19 @@ class Symmetric[category](
         messages.PARA_REPARAM)
 
     @classmethod
-    def equation_factory(cls, *terms: Symmetric) -> Equation:
+    def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary and the hidden spaces
         of its terms and their inside up to the equation of the underlying
         category, e.g. its hypergraph, the parameters and coparameters being
         plain wires of it.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Box
+        >>> x, p = Ty('x'), Ty('p')
+        >>> f = Symmetric(x, x, Box('f', x @ p, x), p)
+        >>> assert Symmetric.Equation(f, f >> Symmetric.id(x))
         """
         return Equation(*terms, up_to=lambda para: (
             para.dom, para.cod, para.param, para.copar,
@@ -369,6 +404,25 @@ class Symmetric[category](
             right : The object on the right of the swap.
         """
         return cls.lift(cls.category.swap(left, right))
+
+    @classmethod
+    def permutation(cls, xs, doms) -> Symmetric:
+        """
+        The permutation of the underlying category, with empty parameter
+        space, e.g. a native permutation box of a free symmetric category.
+
+        Parameters:
+            xs : The image of each position.
+            doms : The objects to permute.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Diagram, Permutation
+        >>> x, y = Ty('x'), Ty('y')
+        >>> perm = Symmetric[Diagram].permutation([1, 0], (x, y))
+        >>> assert isinstance(perm.inside, Permutation)
+        """
+        return cls.lift(cls.category.permutation(xs, doms))
 
     def reparam(self, other: category) -> Symmetric:
         """
@@ -552,10 +606,11 @@ class Closed(Markov, ClosedMarkovCategory):
         return type(self)(self.dom[:-n], inside.cod, inside, self.param)
 
 
-class Feedback(Markov, SymmetricFeedbackCategory):
+class Feedback(Symmetric, SymmetricFeedbackCategory):
     """
-    Parametric maps over a feedback underlying `category` form a feedback
-    category, with :meth:`delay` applied to all five components.
+    Parametric maps over a symmetric feedback underlying `category` form a
+    symmetric feedback category, with :meth:`delay` applied to all five
+    components.
     """
     joining = FeedbackCategory.joining.failing(
         messages.FREE_FEEDBACK)
@@ -667,3 +722,189 @@ class Hypergraph(Compact, Markov, Comarkov, HypergraphCategory):
             typ : The type of the spiders.
         """
         return cls.lift(cls.category.spiders(n_legs_in, n_legs_out, typ))
+
+
+CONSTRUCTIONS = (
+    Hypergraph, Compact, Closed, Feedback, Markov, Comarkov, Traced)
+
+
+def levels(category: type) -> tuple[type[Symmetric], ...]:
+    """
+    The most derived constructions of parametric maps whose level the
+    underlying `category` has, i.e. whose abstract base classes it subclasses,
+    in the order of :data:`CONSTRUCTIONS`.
+
+    Parameters:
+        category : A symmetric category, i.e. an arrow type.
+
+    Example
+    -------
+    >>> from discopy import compact, markov
+    >>> assert levels(markov.Diagram) == (Markov, )
+    >>> assert levels(compact.Diagram) == (Compact, Feedback)
+    """
+    found = [construction for construction in CONSTRUCTIONS if all(
+        issubclass(category, base) for base in construction.__mro__
+        if base.__module__ == "discopy.abc")]
+    return tuple(construction for construction in found if not any(
+        other is not construction and issubclass(other, construction)
+        for other in found))
+
+
+def origin(category: type) -> type[Symmetric]:
+    """
+    The construction :func:`Para` subscripts with `category`: the first of
+    its :func:`levels` whose default category it is not, since a class
+    subscripted by its default category is the class itself, which declares
+    no other level, else its only level, or :class:`Symmetric` when it has
+    none.
+
+    Parameters:
+        category : A symmetric category, i.e. an arrow type.
+
+    Example
+    -------
+    >>> from discopy import compact
+    >>> assert origin(compact.Diagram) is Feedback
+    """
+    found = levels(category)
+    return next((
+        construction for construction in found
+        if construction.category is not category),
+        found[0] if found else Symmetric)
+
+
+class Functor(cat.Functor):
+    """
+    The action of :func:`Para` on a functor ``F : C -> D`` between symmetric
+    categories, i.e. the functor ``Para(F) : Para(C) -> Para(D)`` applying
+    ``F`` to the boundary, the hidden spaces and the inside of a map.
+
+    Parameters:
+        functor : The functor ``F`` between symmetric categories.
+
+    Example
+    -------
+    >>> from discopy.markov import Ty, Box, Diagram, Functor as F
+    >>> x, p = Ty('x'), Ty('p')
+    >>> G = F({x: p, p: x}, {Box('f', x @ p, x): Box('g', p @ x, p)},
+    ...       cod=Diagram)
+    >>> f = Markov(x, x, Box('f', x @ p, x), p)
+    >>> assert Para(G)(f) == Markov(p, p, Box('g', p @ x, p), x)
+    """
+    def __init__(self, functor: cat.Functor):
+        assert_isinstance(functor, cat.Functor)
+        self.functor = functor
+        super().__init__(self, self,
+                         dom=Para(functor.dom), cod=Para(functor.cod))
+
+    @classmethod
+    def id(cls, dom: type[Symmetric] | None = None) -> Functor:
+        """
+        The identity on parametric maps over a free category, the action of
+        the identity functor on it.
+
+        Parameters:
+            dom : The category of parametric maps, :class:`Symmetric` by
+                default.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Box
+        >>> x, p = Ty('x'), Ty('p')
+        >>> f = Symmetric(x, x, Box('f', x @ p, x), p)
+        >>> assert Functor.id()(f) == f
+        """
+        category = (dom or Symmetric).category
+        return cls(category.Functor.id(category))
+
+    @unbiased
+    def then(self, other: Functor) -> Functor:
+        """
+        The composition of the actions of two functors, the action of their
+        composite: ``Para(F) >> Para(G) == Para(F >> G)``.
+
+        Parameters:
+            other : The other functor with which to compose.
+        """
+        assert_isinstance(other, Functor)
+        return type(self)(self.functor.then(other.functor))
+
+    def __call__(self, other):
+        if isinstance(other, self.dom):
+            return self.cod(*map(self.functor, (
+                other.dom, other.cod, other.inside, other.param,
+                other.copar)))
+        if isinstance(other, self.dom.ob):
+            return self.functor(other)
+        raise TypeError(messages.TYPE_ERROR.format(
+            Symmetric, factory_name(type(other))))
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.functor == other.functor
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.functor!r})"
+
+    def to_tree(self) -> dict:
+        """
+        Serialise the action of a functor as the tree of the functor.
+
+        >>> from discopy.markov import Ty, Diagram, Functor as F
+        >>> from discopy.utils import dumps, loads
+        >>> x = Ty('x')
+        >>> G = Para(F({x: x}, {}, cod=Diagram))
+        >>> assert loads(dumps(G)) == G
+        """
+        return {"factory": factory_name(type(self)),
+                "functor": self.functor.to_tree()}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Functor:
+        """ Decode a serialised action of a functor, see :meth:`to_tree`. """
+        return cls(from_tree(tree["functor"]))
+
+
+@overload
+def Para(category: cat.Functor) -> Functor: ...
+
+
+@overload
+def Para(category: type) -> type[Symmetric]: ...
+
+
+def Para(category: type | cat.Functor) -> type[Symmetric] | Functor:
+    """
+    The category of parametric maps over a symmetric `category`, declaring
+    exactly the levels it has, i.e. the subscript of its :func:`origin`
+    subclassing its other :func:`levels`, and its action on a functor
+    between two of them, a :class:`Functor`.
+
+    Parameters:
+        category : A symmetric category, i.e. an arrow type, or a functor
+            between two of them.
+
+    Raises:
+        TypeError : When `category` is not a symmetric category, or a functor
+            whose domain or codomain is not.
+
+    Example
+    -------
+    >>> from discopy import markov, monoidal
+    >>> from discopy.neural.network import Network
+    >>> assert Para(markov.Diagram) is Markov
+    >>> assert all(issubclass(Para(Network), construction)
+    ...            for construction in (Feedback, Markov, Comarkov, Traced))
+    >>> Para(monoidal.Diagram)
+    Traceback (most recent call last):
+    ...
+    TypeError: monoidal.Diagram is not a symmetric category.
+    """
+    if isinstance(category, cat.Functor):
+        return Functor(category)
+    if not isinstance(category, type)\
+            or not issubclass(category, SymmetricCategory):
+        raise TypeError(messages.NOT_SYMMETRIC_CATEGORY.format(
+            factory_name(category) if isinstance(category, type)
+            else category))
+    return origin(category)[category]

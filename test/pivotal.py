@@ -41,6 +41,63 @@ def test_Bubble_rotate():
     assert bubble.r.z == bubble.l.z == 1 and bubble.r.r == bubble
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
+
+def test_TemperleyLieb_against_compact_hypergraphs():
+    import random
+    from discopy import compact
+
+    def build(steps):
+        x, y = Ty('x'), Ty('y')
+        result = Id(x @ y)
+        for kind, i, atom in steps:
+            cod = result.cod
+            if kind == "cup" and i + 1 < len(cod) and cod[i].r == cod[i + 1]:
+                cup = Cup(cod[i:i + 1], cod[i + 1:i + 2])
+                result >>= cod[:i] @ cup @ cod[i + 2:]
+            elif kind == "cap" and i <= len(cod):
+                wire = (x, y)[atom]
+                result >>= cod[:i] @ Cap(wire, wire.r) @ cod[i:]
+        return result
+
+    def to_compact(diagram):
+        unfolded = Id(diagram.dom)
+        for layer in diagram.inside:
+            unfolded >>= layer[0].to_generators()\
+                if isinstance(layer[0], TemperleyLieb)\
+                else Diagram((layer, ), layer.dom, layer.cod)
+        return eval(repr(unfolded).replace("pivotal.", "compact."),
+                    {"compact": compact})
+
+    rng, fused = random.Random(0), 0
+    for _ in range(300):
+        diagram = build([(rng.choice(["cup", "cap"]), rng.randint(0, 4),
+                          rng.randint(0, 1)) for _ in range(rng.randint(2, 7))])
+        result = diagram.foliation()
+        fused += any(isinstance(layer[0], TemperleyLieb)
+                     for layer in result.inside)
+        assert compact.Equation(to_compact(diagram), to_compact(result))
+    assert fused > 50
+    x = Ty('x')
+    assert not compact.Equation(
+        to_compact(Cap(x, x.r) >> Cup(x, x.r)), to_compact(Id(Ty())))
+
+
+def test_TemperleyLieb_loops():
+    x, y = Ty('x'), Ty('y')
+    loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
+    nested = Cap(x, x.r) >> x @ loop(y) @ x.r >> Cup(x, x.r)
+    assert nested.foliation() == TemperleyLieb(
+        Ty(), Ty(), [], [(0, [(x, [(y, [])])])])
+    assert nested.foliation() != (loop(x) @ loop(y)).foliation()
+    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
+    assert (x @ loop(y)).foliation() != (loop(y) @ x).foliation()
+    assert loop(x).foliation() != loop(x.r).foliation()
+    above = Cup(x, x.r) @ loop(y) >> Cap(x, x.r)
+    below = loop(y) @ Cup(x, x.r) >> Cap(x, x.r)
+    assert above.foliation() == below.foliation()
+    for diagram in (nested, above, x @ loop(y) @ x.r >> Cup(x, x.r)):
+        value, = diagram.foliation().boxes
+        assert value.to_generators().foliation() == value
+        assert value[::-1] == value.to_generators()[::-1].foliation()
+        assert value.r == value.to_generators().r.foliation()
+
