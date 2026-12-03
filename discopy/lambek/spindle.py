@@ -403,7 +403,8 @@ class Parser:
         encoder = Encoder(
             AutoModel.from_config(config), AutoTokenizer.from_pretrained(path),
             config.max_position_embeddings)
-        state = torch.load(path / "pytorch_model.bin", map_location="cpu")
+        state = torch.load(
+            path / "pytorch_model.bin", map_location="cpu", weights_only=True)
         encoder.model.load_state_dict({
             key[len("encoder."):]: value for key, value in state.items()
             if key.startswith("encoder.")})
@@ -462,8 +463,10 @@ class Parser:
     def kept(self, given: Counter, ghosts: list[Counter]) -> list[int] | None:
         """
         The indices of the ghosts kept, dropping as few as balances the count
-        ``given`` of the goal and the words, ``None`` if none does among the
-        first ``combinations`` choices.
+        ``given`` of the goal and the words among the first ``combinations``
+        choices of ghosts to drop, in the order of :func:`itertools.product`
+        as the reproduction searches them, ``None`` if none of these does.
+        Past ``combinations``, a choice dropping fewer may be missed.
         """
         total, best = Counter(given), None
         for net in ghosts:
