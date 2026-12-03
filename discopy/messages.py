@@ -401,5 +401,5 @@ CQ_HAS_NO_WIRES = (
     "channel is traced over a CQ memory alone, and the law or rule splits "
     "a type into wires.")
 CHANNEL_TRACE = (
-    "A channel is traced over a CQ memory, not over {!r} wires: "
-    "a CQ type has no last wire.")
+    "A channel is traced over a CQ memory given as mem= alone, not over a "
+    "number of wires, a dom or a cod: a CQ type has no last wire.")

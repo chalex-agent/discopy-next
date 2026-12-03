@@ -28,11 +28,11 @@ and on the functor into channels, "yeah compact sounds right".
 - `Channel.trace` takes a CQ memory `mem=` alone, a CQ type being a classical and a quantum
   block with no last wire, and the laws and rules that split a type into wires are declared
   inapplicable on it.
-- `quantum.channel.Functor` requires `abc.CompactCategory`, built with `requires` on every
-  functor class.
+- `quantum.channel.Functor` is to require `abc.CompactCategory` once every functor class
+  declares `requires`.
 
 ## Status
 
 Accepted 2026-12-03, carried out by
-[next#771](https://github.com/rel-int/discopy-next/pull/771) and, for `requires`,
+[next#771](https://github.com/rel-int/discopy-next/pull/771); `requires` is planned in
 [next#932](https://github.com/rel-int/discopy-next/pull/932).

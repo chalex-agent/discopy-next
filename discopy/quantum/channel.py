@@ -456,11 +456,11 @@ class Channel(Array, CompactCategory, DaggerMonoidalCategory):
         >>> Channel.swap(x, x).trace(1)
         Traceback (most recent call last):
         ...
-        TypeError: A channel is traced over a CQ memory, not over 1 wires: \
-a CQ type has no last wire.
+        TypeError: A channel is traced over a CQ memory given as mem= alone, \
+not over a number of wires, a dom or a cod: a CQ type has no last wire.
         """
         if mem is None or (n, dom, cod) != (None, None, None):
-            raise TypeError(messages.CHANNEL_TRACE.format(n))
+            raise TypeError(messages.CHANNEL_TRACE)
         dom, cod = (CQ(*(
             dim[len(part):] if left else dim[:len(dim) - len(part)]
             for dim, part in zip(
