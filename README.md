@@ -127,7 +127,7 @@ We can get more general diagrams by specifying the list of layers `inside` manua
 from discopy.monoidal import Equation
 from discopy.symmetric import Layer
 
-A, B, C, D = map(Ty, "ABCD")
+A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
 
 left, right = f @ g.dom >> f.cod @ g, f.dom @ g >> f @ g.cod
@@ -205,7 +205,7 @@ See Lambek, [From Word To Sentence (2008)](http://www.math.mcgill.ca/barr/lambek
 ```python
 from discopy.lambek.pregroup import Ty, Word, Cup
 
-S, N = map(Ty, "SN")  # sentence and noun
+S, N = Ty("S"), Ty("N")  # sentence and noun
 Alice, Bob = Word("Alice", N), Word("Bob", N)
 loves = Word("loves", N.r @ S @ N.l)
 
@@ -284,7 +284,7 @@ from discopy.interaction import Ty, Int
 from discopy.compact import Ty as T, Diagram as D, Box, Equation
 
 ob_map = {S: Ty[T](T("S"), T("S")), N: Ty[T](T("N"), T("N"))}
-N, S = map(T, "NS")
+N, S = T("N"), T("S")
 A, B = Box("A", N, N), Box("B", N, N)
 L = Box("L", N @ S @ N, N @ S @ N)
 swaps = D.permutation((2, 1, 0), N @ S @ N)
@@ -317,7 +317,7 @@ Given a symmetric category, we can construct a feedback category of **monoidal s
 ```python
 from discopy.stream import Ty, Stream
 
-N, S = map(Ty, "NS")
+N, S = Ty("N"), Ty("S")
 A, B = [Stream.sequence(f, N, N) for f in "AB"]
 L = Stream.sequence("L", S.head @ N.delay() @ N.delay(), N @ N)
 ALB = (L >> A @ B).feedback(dom=S.head, cod=Ty(), mem=N @ N)

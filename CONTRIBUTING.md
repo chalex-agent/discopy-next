@@ -535,7 +535,7 @@ We use the following convention so that documentation images are generated and c
 ```
 Example
 -------
->>> X, Y, Z, W = map(Ty, "XYZW")
+>>> X, Y, Z, W = Ty("X"), Ty("Y"), Ty("Z"), Ty("W")
 >>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
 >>> (f0 @ f1).draw(doctest="docs/_static/monoidal/tensor-example.svg")
 
