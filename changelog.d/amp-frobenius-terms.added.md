@@ -13,7 +13,7 @@ read here too. A term evaluates by running the machine on spiders into a
 `Hypergraph` in the category of its boxes, `Diagram.to_term` reads any
 frobenius diagram back in normal form, with any number of outputs, and the
 dagger of a term evaluates to the new `Diagram.converse`. Its laws include
-beta, scope extrusion and the exchange of binders, with `∃x. M = M` declared
+beta for a variable used once, scope extrusion and the exchange of binders, with `∃x. M = M` declared
 failing, since an unused binder is a spider with no leg. A frobenius
 `Equation` compares a formal `Sum` as the multiset of the hypergraphs of its
 terms, and a sum reads back as a choice

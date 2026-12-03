@@ -58,7 +58,9 @@ first wire, and a sequence is written from right to left** as functions compose:
   first.
 - what a term does not touch lies to the right: the `k ⊗ M` of the paper is `M @ k`.
 
-It is the mirror image of the paper's convention, so every law of the paper holds as it is stated.
+It is the mirror image of the paper's convention, so each law of the paper holds once it is read
+through the three translations above: its `M ; N` is `N << M`, its stack `k ⊗ M` is `M @ k`, and
+what it pops first is the first wire.
 
 > nested kappas don't exist anymore: they are lambdas and refused anywhere below closed. frobenius
 > is closed so the nested lambdas exist but it's compact closed so their canonical form is a flat
@@ -89,9 +91,11 @@ first and then the others by name.
   otherwise, as `Diagram.from_callable` does while it runs.
 - The classes that subclass `frobenius.Diagram` inherit the terms: a term keeps the types of its
   variables and evaluates in the category of its boxes, e.g. `tensor.Diagram`. A term with no box
-  evaluates in `frobenius.Diagram`. A hypergraph with a phase on a spider, as those of
-  `quantum.zx`, has no term yet, nor has one whose spider joins a wire to its adjoint, as a cup of
-  `lambek.pregroup` does: a variable has one type.
+  evaluates in `frobenius.Diagram`, a failure included. A spider with a phase, as those of
+  `quantum.zx`, is bound with it, `x.exists(lambda a: ..., phase=p)` (toumix, 2026-12-02). A
+  hypergraph whose spider joins a wire to its adjoint, as a cup of `lambek.pregroup` does, has no
+  term, since a variable has one type: pregroup diagrams get their terms from abstract categorial
+  grammars, sent down by a lexicon (toumix, 2026-12-02).
 - A variable bound and never used is a spider with no leg, which `frobenius.Equation` does not
   remove: DisCoPy's spiders are special but not extra, so the ν law `∃x. ⋆ = ⋆` fails.
 - Nothing is assumed of a box, which need not commute with copies and discards. So β,
@@ -109,5 +113,5 @@ first and then the others by name.
 
 ## Status
 
-Accepted on 2026-11-25 and carried out by the pull request that adds this record, which the rulings
-of 2026-12-01 and 2026-12-03 amended before it landed.
+Accepted, 2026-12-03, with the rulings of 2026-12-01, 2026-12-02 and 2026-12-03 quoted above, and
+carried out by [next#734](https://github.com/rel-int/discopy-next/pull/734).
