@@ -17,7 +17,7 @@ With the delay the identity, it is a traced closed monoidal category, and a
 :mod:`~discopy.pivotal` category is one where the exponential of ``x`` is
 its adjoint. Its planar diagrams have no swap, so there is no Int here:
 :cite:t:`Hasegawa09` shows that a balanced traced category is closed if and
-only if its embedding into :class:`~discopy.interaction.Int` has a right
+only if its embedding into :func:`~discopy.interaction.Int` has a right
 adjoint, a theorem that starts at :mod:`~discopy.feedback.closed.balanced`.
 
 Summary
