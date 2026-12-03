@@ -6,4 +6,4 @@
 - [x] discopy.biproduct: an ℕ-matrix box as plumbing, copies and merges as its one-wire cases, equality by the matrix of formal sums of paths
 - [x] tests, docs page, changelog fragment, Lean ABC regenerated
 - [x] architecture table: a biproduct cell below markov/comarkov, docs built and checked in a screenshot
-- [ ] feedback.biproduct (Selinger §6.4) in a second pull request
+- [x] feedback.biproduct (Selinger §6.4) in a second pull request, filed as #890
