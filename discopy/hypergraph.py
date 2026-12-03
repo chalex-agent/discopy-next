@@ -1342,17 +1342,22 @@ class Hypergraph[category](
                 *self.spider_wires[image]))
         return not merged and not dangling and not dephased
 
-    def is_convex(self, match: Match) -> bool:
+    def is_convex(self, match: Match, bounded: bool = True) -> bool:
         """
         Whether a match is convex, i.e. injective and such that no directed
         path leaves its image and comes back to it, see
         :cite:t:`BonchiEtAl22b`, Definition 25.
 
         Coming back to the image means writing into one of its spiders, so
-        when the boxes of the host are topologically ordered the walk stops
-        at the last box that does: no box after it can reach one. Where they
-        are not, as in a :class:`Rewriter`, every box downstream of the image
-        is walked.
+        when the host has :attr:`ranks` the walk stops at the last box that
+        does: no box of a larger rank can reach one. Without them, or when
+        not ``bounded``, every box downstream of the image is walked, which
+        is the slow check of the fast one.
+
+        Parameters:
+            match : The spiders and the boxes of the image.
+            bounded : Whether to stop the walk at the last box writing into
+                the image.
 
         Example
         -------
@@ -1362,18 +1367,24 @@ class Hypergraph[category](
         >>> graph = (f >> g >> f).to_hypergraph()
         >>> assert graph.is_convex(((0, 1), (0, )))
         >>> assert not graph.is_convex(((0, 1, 2, 3), (0, 2)))
+        >>> assert not graph.is_convex(((0, 1, 2, 3), (0, 2)), bounded=False)
         """
         spiders, boxes = match
         if len(set(spiders)) < len(spiders) or len(set(boxes)) < len(boxes):
             return False
         image, inside = set(spiders), set(boxes)
-        last = max((box for spider in image
-                    for box, side, _ in self.incidence[spider] if side == 1),
-                   default=-1) if self.is_topologically_ordered\
-            else len(self.boxes)
+        ranks = self.ranks if bounded else None
+        if ranks is None:
+            ranks, last = range(len(self.boxes)), len(self.boxes)
+        else:
+            last = max((ranks[box] for spider in image
+                        for box, side, _ in self.incidence[spider]
+                        if side == 1), default=None)
+            if last is None:
+                return True
         outside = [box for spider in image
                    for box, side, _ in self.incidence[spider]
-                   if side == 0 and box not in inside and box <= last]
+                   if side == 0 and box not in inside and ranks[box] <= last]
         seen = set()
         while outside:
             box = outside.pop()
@@ -1385,7 +1396,7 @@ class Hypergraph[category](
             outside += [next_box for spider in self.box_wires[box][1]
                         for next_box, side, _ in self.incidence[spider]
                         if side == 0 and next_box not in inside
-                        and next_box <= last]
+                        and ranks[next_box] <= last]
         return True
 
     def assert_isrewritable(self) -> None:
@@ -2298,11 +2309,29 @@ class Hypergraph[category](
         """
         Checks that causal wires point forward in the current port order,
         hence that a box of a larger index is never in the past of a smaller
-        one: :meth:`is_convex` reads it on every match.
+        one: :meth:`is_convex` reads it on every match, through
+        :attr:`ranks`.
         """
         return all(all(
             u < v for u in input_wires for v in output_wires)
             for input_wires, output_wires in self.spider_wires)
+
+    @cached_property
+    def ranks(self) -> Sequence | None:
+        """
+        The rank of each box in a topological order, read by
+        :meth:`is_convex`: its index when the hypergraph
+        :attr:`is_topologically_ordered`, ``None`` otherwise.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> assert list((f >> g).to_hypergraph().ranks) == [0, 1]
+        """
+        return range(len(self.boxes)) if self.is_topologically_ordered\
+            else None
 
     def causal_graph(self) -> Graph:
         """
@@ -3912,6 +3941,10 @@ class Rewriter:
     Each step costs the size of the rule rather than of the host, as the
     boxes and spiders are kept with their ids and deleted ones are ``None``.
     The match search is the one of :class:`Hypergraph`, sharing its methods.
+    A rewrite can give a box a spider written by a later one, so the ids are
+    no topological order: over a symmetric category, the rewriter keeps
+    :attr:`ranks` that are one, so that :meth:`is_convex` stops at the last
+    box writing into a match rather than walking the whole cone below it.
 
     Parameters:
         graph : The hypergraph to rewrite.
@@ -3932,10 +3965,6 @@ class Rewriter:
     extend_spiders = Hypergraph.extend_spiders
     is_convex = Hypergraph.is_convex
 
-    #: A rewrite can give a box a spider written by a later one, so the ids
-    #: are no topological order and :meth:`is_convex` walks the whole cone.
-    is_topologically_ordered = False
-
     def __init__(self, graph: Hypergraph):
         self.factory, self.dom, self.cod = type(graph), graph.dom, graph.cod
         self.boxes, self.box_wires = list(graph.boxes), list(graph.box_wires)
@@ -3950,8 +3979,17 @@ class Rewriter:
             self.ports[spider] += 1
         self.parent = list(range(graph.n_spiders))
         self.convex = not issubclass(graph.category, HypergraphCategory)
+        self.ranks: list[tuple[int, ...]] | None = None
         if self.convex:
             graph.assert_isrewritable()
+            *_, dependents, _ = graph.box_dependencies()
+            order = Graph()
+            order.add_nodes_from(range(len(self.boxes)))
+            order.add_edges_from(
+                (j, k) for j, ks in enumerate(dependents) for k in ks)
+            self.ranks = len(self.boxes) * [()]
+            for rank, j in enumerate(topological_sort(order)):
+                self.ranks[j] = (rank, )
 
     def find(self, spider: int) -> int:
         """ The spider that ``spider`` was merged into, itself if none. """
@@ -3987,6 +4025,8 @@ class Rewriter:
         for side, wires in enumerate((dom, cod)):
             for position, spider in enumerate(wires):
                 self.incidence[spider][j, side, position] = None
+        if self.ranks is not None:
+            self.ranks.append((j, ))
         return j
 
     def add_phase(self, spider: int, phase) -> None:
@@ -4063,6 +4103,10 @@ class Rewriter:
         the boundary loses the phase of ``left`` there and gains that of
         ``right``. The match is assumed to satisfy :meth:`glues`.
 
+        The new boxes take the place of the lowest box deleted in the
+        :attr:`ranks`, in the order of ``right``, and :meth:`reorder` mends
+        each edge through a spider of the image that this leaves backward.
+
         Parameters:
             left : The left side of the rule, left-linear.
             right : Its right side, parallel to it.
@@ -4094,11 +4138,63 @@ class Rewriter:
                 image[spider] = self.add_spider(typ, phase)
             elif phase:
                 self.add_phase(self.find(image[spider]), phase)
-        return [self.add_box(box, *(  # ty: ignore[invalid-argument-type]
+        new = [self.add_box(box, *(  # ty: ignore[invalid-argument-type]
             [self.find(image[spider]) for spider in wires]
             for wires in right.box_wires[i]),
             right.offsets[i])  # ty: ignore[too-many-positional-arguments]
             for i, box in enumerate(right.boxes)]
+        ranks = self.ranks
+        if ranks is None:
+            return new
+        if boxes:
+            lowest = min(ranks[j] for j in boxes)
+            for i, j in enumerate(new):
+                ranks[j] = lowest + (i, )
+        for spider in dict.fromkeys(self.find(s) for s in image.values()):
+            ports = self.incidence[spider]
+            for source, target in product(
+                    [j for j, side, _ in ports if side == 1],
+                    [j for j, side, _ in ports if side == 0]):
+                self.reorder(source, target)
+        return new
+
+    def reorder(self, source: int, target: int) -> None:
+        """
+        Keep :attr:`ranks` a topological order once the box ``source`` writes
+        into the box ``target``, by :cite:t:`PearceKelly06`: when ``target``
+        ranks below ``source``, the boxes ranked between them that reach
+        ``source`` and those that ``target`` reaches swap their ranks around,
+        the first below the second, each in its own order.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> rewriter = Rewriter((f >> g).to_hypergraph())
+        >>> rewriter.ranks = [(1, ), (0, )]
+        >>> rewriter.reorder(0, 1)
+        >>> rewriter.ranks
+        [(0,), (1,)]
+        """
+        ranks = self.ranks
+        if ranks is None or ranks[source] < ranks[target]:
+            return
+        lower, upper = ranks[target], ranks[source]
+        moved = []
+        for start, side in ((source, 0), (target, 1)):
+            seen, todo = {start: None}, [start]
+            while todo:
+                found = dict.fromkeys(
+                    k for spider in self.box_wires[todo.pop()][side]
+                    for k, other, _ in self.incidence[spider]
+                    if other != side and k not in seen
+                    and lower < ranks[k] < upper)
+                seen.update(found)
+                todo += found
+            moved += sorted(seen, key=ranks.__getitem__)
+        for j, rank in zip(moved, sorted(ranks[j] for j in moved)):
+            ranks[j] = rank
 
     def matches(self, left: Hypergraph, j: int) -> Iterator[Match]:
         """
