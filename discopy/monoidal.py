@@ -3150,6 +3150,14 @@ class Box(cat.Box, Diagram):
         return result[:-1] + f", locations={{{locations}}})"
 
     def to_tree(self) -> dict:
+        """
+        That of :class:`cat.Box`, with the sorted :attr:`locations` when there
+        are some.
+
+        >>> box = Box('f', Ty('x'), Ty('x'), locations={'mem', 'io'})
+        >>> box.to_tree()['locations']
+        ['io', 'mem']
+        """
         tree = super().to_tree()
         if self.locations:
             tree["locations"] = sorted(self.locations)
@@ -3157,6 +3165,12 @@ class Box(cat.Box, Diagram):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
+        """
+        The inverse of :meth:`to_tree`, reading the :attr:`locations` back.
+
+        >>> box = Box('f', Ty('x'), Ty('x'), locations={'io'})
+        >>> assert Box.from_tree(box.to_tree()) == box
+        """
         box = super().from_tree(tree)
         if tree.get("locations"):
             box.locations = frozenset(tree["locations"])
