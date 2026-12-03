@@ -181,6 +181,13 @@ COLORS.update({f"dark_{name}": darken(hexcode)
 #: an ellipse rather than a deep semicircle and the drawing stays compact.
 RIBBON_FOLD_DEPTH = 1.0
 
+#: How far, as a fraction of half the height of the box, the nearest and
+#: furthest ribbons of a twist of several turn edge on above and below the
+#: others, the band being seen from slightly above, so that the ribbons cross
+#: where both have a width, see
+#: :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_twist`.
+DUAL_RAIL_TWIST_TILT = .5
+
 #: Mapping from tikz shapes to matplotlib shapes.
 SHAPES = {
     "rectangle": 's',
