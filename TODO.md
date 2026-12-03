@@ -6,5 +6,5 @@
 - [x] peirce.alpha tests for Array rather than Matrix
 - [ ] requires on every functor class, checked at construction, call-time fallbacks deleted
 - [x] Hypergraph and CMap, after the design thread T-d55d90a2 reports, filed as #783
-- [ ] merge amp/dataflow once it is pushed
+- [x] merge amp/dataflow once it is pushed
 - [ ] changelog, ADR, checks
