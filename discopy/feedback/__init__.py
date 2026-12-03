@@ -1768,6 +1768,11 @@ state t delayed, and its body to output the state last.
         :meth:`~discopy.feedback.markov.Ty.fix`, when the term is one: a
         binder of no input whose body lets ``y = e`` and outputs ``y``
         twice, once as the next state.
+
+        >>> from discopy.feedback import markov
+        >>> x = markov.Ty('x')
+        >>> f = markov.Constant(markov.Box('f', x.d, x))
+        >>> assert x.fix(lambda a: f(a)).fixed == f(markov.Variable('a', x.d))
         """
         body = self.body
         if self.inputs or not isinstance(body, Let)\
