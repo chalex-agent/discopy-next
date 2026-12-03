@@ -379,10 +379,11 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         ...     [Paths({((f, 0, 0), ): 2})], 1, 1)
         """
         cod = matrix.Matrix[Paths]
-        return self.dom, self.cod, Functor(len, lambda box: cod(
-            [Paths({((box, i, j), ): 1}) for i in range(len(box.dom))
-             for j in range(len(box.cod))], len(box.dom), len(box.cod)),
-            cod=cod)(self)
+        with matrix.backend("numpy"):
+            return self.dom, self.cod, Functor(len, lambda box: cod(
+                [Paths({((box, i, j), ): 1}) for i in range(len(box.dom))
+                 for j in range(len(box.cod))], len(box.dom), len(box.cod)),
+                cod=cod)(self)
 
 
 class Box(markov.Box, comarkov.Box, Diagram):
