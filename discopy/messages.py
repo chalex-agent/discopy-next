@@ -370,3 +370,9 @@ WRONG_OFFSET = "Expected offset {} for the abstraction of {} in {}, got {}."
 MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
+MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
+NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
+ILL_TYPED_PATH = "There is no path from {} to {}."
+SCALAR_SPIDER = (
+    "A hypergraph keeps a spider with no legs, i.e. noise then discard, "
+    "which a biproduct category identifies with the identity of the unit.")

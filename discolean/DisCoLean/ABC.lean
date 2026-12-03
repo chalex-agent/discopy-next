@@ -16,6 +16,7 @@ does not compile yet:
 - `PROP`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
 - `ComarkovCategory`: it extends SymmetricCategory
+- `BiproductCategory`: it extends MarkovCategory, ComarkovCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
 - `BalancedCategory`: ob is not declared
