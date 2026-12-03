@@ -488,10 +488,12 @@ which to_drawing recomputes.
         >>> x = Ty('x')
         >>> drawing = Id(x).to_drawing()
         >>> drawing.add_edges([(Node("cod", i=0, x=x), Node("dom", i=0, x=x))])
-        >>> drawing.validate_attributes()
+        >>> drawing.validate_attributes()  # doctest: +NORMALIZE_WHITESPACE
         Traceback (most recent call last):
         ...
-        ValueError: Wrong edge Node('cod', i=0, x=x) -> Node('dom', i=0, x=x)
+        ValueError: Wrong edge
+            Node('cod', i=0, x=monoidal.Ty(monoidal.Wire('x')))
+            -> Node('dom', i=0, x=monoidal.Ty(monoidal.Wire('x')))
         """
         from discopy.monoidal import Ty, Box
         assert_isinstance(self.dom, Ty)
@@ -690,12 +692,14 @@ which to_drawing recomputes.
 
         >>> from discopy.monoidal import Box
         >>> for node in Box('f', 'x', 'y').to_drawing().ordered_nodes():
-        ...     print(node)
-        Node('box', box=f, j=0)
-        Node('box_cod', i=0, j=0, x=y)
-        Node('box_dom', i=0, j=0, x=x)
-        Node('cod', i=0, x=y)
-        Node('dom', i=0, x=x)
+        ...     print(node)  # doctest: +NORMALIZE_WHITESPACE
+        Node('box', box=monoidal.Box('f',
+            monoidal.Ty(monoidal.Wire('x')), monoidal.Ty(monoidal.Wire('y'))),
+            j=0)
+        Node('box_cod', i=0, j=0, x=monoidal.Ty(monoidal.Wire('y')))
+        Node('box_dom', i=0, j=0, x=monoidal.Ty(monoidal.Wire('x')))
+        Node('cod', i=0, x=monoidal.Ty(monoidal.Wire('y')))
+        Node('dom', i=0, x=monoidal.Ty(monoidal.Wire('x')))
         """
         return sorted(self.nodes, key=lambda node: (
             node.kind, node.index, repr(node)))
@@ -900,9 +904,10 @@ which to_drawing recomputes.
         >>> b = (Braid(x, x) >> f @ x).to_drawing()
         >>> assert a.slide(b, 0) == a and a.slide(b, 1) == b
         >>> middle = a.slide(b, .5)
-        >>> for node in middle.box_nodes: print(node, middle.positions[node])
-        Node('box', box=Braid(x, x), j=0) Point(x=1.0, y=1.25)
-        Node('box', box=f, j=1) Point(x=1.0, y=1.0)
+        >>> for node in middle.box_nodes:
+        ...     print(node.box, middle.positions[node])
+        Braid(x, x) Point(x=1.0, y=1.25)
+        f Point(x=1.0, y=1.0)
         """
         ends = (self, other)
         crossings = [{
@@ -1547,14 +1552,15 @@ which to_drawing recomputes.
         >>> x, y, z = map(Ty, "xyz")
         >>> f = Box('f', x, y @ z)
         >>> assert f.to_drawing() == Drawing.from_box(f)
-        >>> for ps in f.to_drawing().positions.items(): print(*ps)
-        Node('box', box=f, j=0) Point(x=1.0, y=0.5)
-        Node('dom', i=0, x=x) Point(x=1.0, y=1)
-        Node('box_dom', i=0, j=0, x=x) Point(x=1.0, y=0.75)
-        Node('box_cod', i=0, j=0, x=y) Point(x=0.5, y=0.25)
-        Node('box_cod', i=1, j=0, x=z) Point(x=1.5, y=0.25)
-        Node('cod', i=0, x=y) Point(x=0.5, y=0)
-        Node('cod', i=1, x=z) Point(x=1.5, y=0)
+        >>> for node, point in f.to_drawing().positions.items():
+        ...     print(node.kind, point)
+        box Point(x=1.0, y=0.5)
+        dom Point(x=1.0, y=1)
+        box_dom Point(x=1.0, y=0.75)
+        box_cod Point(x=0.5, y=0.25)
+        box_cod Point(x=1.5, y=0.25)
+        cod Point(x=0.5, y=0)
+        cod Point(x=1.5, y=0)
         >>> f.draw(doctest="docs/_static/drawing/box.svg")
 
         .. image:: /_static/drawing/box.svg

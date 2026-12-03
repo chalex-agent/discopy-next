@@ -91,6 +91,7 @@ from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
 from discopy.utils import (
+    factory_key,
     factory_name,
     from_tree,
     get_origin,
@@ -560,14 +561,14 @@ class Hypergraph[category](
         >>> f = Box('f', x, y @ y).to_hypergraph()
         >>> g = Box('g', y @ y, z).to_hypergraph()
         >>> for port in (f >> g).ports: print(port)
-        Node('input', i=0, obj=x)
-        Node('dom', depth=0, i=0, obj=x)
-        Node('cod', depth=0, i=0, obj=y)
-        Node('cod', depth=0, i=1, obj=y)
-        Node('dom', depth=1, i=0, obj=y)
-        Node('dom', depth=1, i=1, obj=y)
-        Node('cod', depth=1, i=0, obj=z)
-        Node('output', i=0, obj=z)
+        Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('x')))
+        Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('x')))
+        Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('y')))
+        Node('cod', depth=0, i=1, obj=frobenius.Ty(frobenius.Wire('y')))
+        Node('dom', depth=1, i=0, obj=frobenius.Ty(frobenius.Wire('y')))
+        Node('dom', depth=1, i=1, obj=frobenius.Ty(frobenius.Wire('y')))
+        Node('cod', depth=1, i=0, obj=frobenius.Ty(frobenius.Wire('z')))
+        Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('z')))
         """
         inputs = [Node("input", i=i, obj=obj)
                   for i, obj in enumerate(self.dom)]
@@ -993,22 +994,16 @@ class Hypergraph[category](
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
             return result
-        dom, cod, traced = (self.dom[n:], self.cod[n:], self.dom[:n]) if left\
-            else (self.dom[:-n], self.cod[:-n], self.dom[-n:])
+        dom, cod, legs, order, boxes = self.category.trace_boundary(
+            self.dom, self.cod, self.boxes, n, left)
         (dom_wires, into), (cod_wires, out_of) = (
             (wires[n:], wires[:n]) if left else (wires[:-n], wires[-n:])
             for wires in (self.dom_wires, self.cod_wires))
         loop = tuple(range(self.n_spiders, self.n_spiders + n))
-        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
-                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
         cap_wires = [(loop[i], into[i]) if left else (into[i], loop[i])
                      for i in range(n)]
         cup_wires = [(loop[i], out_of[i]) if left else (out_of[i], loop[i])
                      for i in range(n)]
-        order = tuple(reversed(range(n))) if left else tuple(range(n))
-        boxes = tuple(self.category.Cap(*legs[i]) for i in order)\
-            + self.boxes + tuple(
-                self.category.Cup(*legs[i]) for i in order[::-1])
         box_wires = tuple(((), cap_wires[i]) for i in order) + self.box_wires\
             + tuple((cup_wires[i], ()) for i in order[::-1])
         spider_types = dict(enumerate(self.spider_types)) | {
@@ -1774,6 +1769,36 @@ class Hypergraph[category](
             return self.dagger()
         raise NotImplementedError
 
+    def box_setoid(self, box: Any) -> Any:
+        """
+        What :meth:`__eq__` and :meth:`__hash__` compare a box by: the box
+        itself, unless it carries diagrams as ``args``, e.g. a bubble or a
+        curry, in which case its type and the arguments of its constructor,
+        each of its ``args`` read as a hypergraph, so that these compare up
+        to the axioms of the hypergraph too, recursively.
+
+        Parameters:
+            box : The box to compare, or ``None``.
+
+        Example
+        -------
+        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> left, right = Curry(f @ g, 1), Curry(x @ g >> f @ y, 1)
+        >>> assert left != right
+        >>> assert left.to_hypergraph() == right.to_hypergraph()
+        >>> graph = left.to_hypergraph()
+        >>> assert graph.box_setoid(left) == graph.box_setoid(right)
+        """
+        if not getattr(box, "args", ()):
+            return box
+        return factory_key(type(box)), tuple(
+            tuple(map(self.from_diagram, box.args)) if name == "args"
+            else getattr(box, name) for name in (
+                attr.removeprefix("*") for attr in box.serialised_attrs)
+            if name)
+
     def __eq__(self, other: Any):
         if not isinstance(other, Hypergraph):
             return False
@@ -1789,21 +1814,30 @@ class Hypergraph[category](
             self_form = self.boundary_rooted_canonical()
             other_form = other.boundary_rooted_canonical()
             if self_form is not None and other_form is not None:
-                return self_form.boxes == other_form.boxes\
+                return tuple(map(self.box_setoid, self_form.boxes))\
+                    == tuple(map(self.box_setoid, other_form.boxes))\
                     and self_form.wires == other_form.wires\
                     and self_form.phases == other_form.phases
-        return is_isomorphic(
-            self.to_graph(), other.to_graph(), lambda x, y: x == y)
+        graphs = self.to_graph(), other.to_graph()
+        for graph in graphs:
+            for _, data in graph.nodes(data=True):
+                data["box"] = self.box_setoid(data["box"])
+        return is_isomorphic(*graphs, lambda x, y: x == y)
 
     def __hash__(self):
         if self.is_fast_eligible:
             return hash((
                 self.dom, self.cod, len(self.boxes), self.n_spiders,
-                tuple(sorted(map(hash, self.boxes))),
+                tuple(sorted(hash(self.box_setoid(box))
+                             for box in self.boxes)),
                 tuple(sorted(map(repr, self.spider_types))),
                 frozenset(Counter(self.phases).items())))
+        graph = self.to_graph()
+        for _, data in graph.nodes(data=True):
+            if getattr(data["box"], "args", ()):
+                data["box"] = hash(self.box_setoid(data["box"]))
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
-            self.to_graph(), node_attr="box"),
+            graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),
             frozenset(Counter(self.phases).items())))
 
@@ -1901,9 +1935,12 @@ class Hypergraph[category](
     def is_fast_eligible(self) -> bool:
         """
         Whether :meth:`__eq__` and :meth:`__hash__` can use the linear-time
-        boundary-rooted canonical form instead of graph isomorphism.
+        boundary-rooted canonical form instead of graph isomorphism, which
+        is not when a box has locations: the canonical form does not see the
+        edges of :meth:`to_graph` that keep their order.
         """
-        return self.is_monogamous and self.is_boundary_connected
+        return self.is_monogamous and self.is_boundary_connected and not any(
+            getattr(box, "locations", None) for box in self.boxes)
 
     def boundary_rooted_canonical(self) -> "Hypergraph | None":
         """
@@ -2056,10 +2093,10 @@ class Hypergraph[category](
         >>> x, y = map(Ty, "xy")
         >>> f = Box('f', x, y).to_hypergraph()
         >>> for i, port in enumerate(f.ports): print(i, port)
-        0 Node('input', i=0, obj=x)
-        1 Node('dom', depth=0, i=0, obj=x)
-        2 Node('cod', depth=0, i=0, obj=y)
-        3 Node('output', i=0, obj=y)
+        0 Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('x')))
+        1 Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('x')))
+        2 Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('y')))
+        3 Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('y')))
         >>> for i, j in enumerate(f.bijection): print(f"{i} -> {j}")
         0 -> 1
         1 -> 0
@@ -3294,12 +3331,12 @@ class Hypergraph[category](
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
         >>> for p in Box('f', x, y @ z).to_hypergraph().ports: print(p)
-        Node('input', i=0, obj=x)
-        Node('dom', depth=0, i=0, obj=x)
-        Node('cod', depth=0, i=0, obj=y)
-        Node('cod', depth=0, i=1, obj=z)
-        Node('output', i=0, obj=y)
-        Node('output', i=1, obj=z)
+        Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('x')))
+        Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('x')))
+        Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('y')))
+        Node('cod', depth=0, i=1, obj=frobenius.Ty(frobenius.Wire('z')))
+        Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('y')))
+        Node('output', i=1, obj=frobenius.Ty(frobenius.Wire('z')))
 
         >>> f = Box('f', x, y)
         >>> assert H.from_box(f.r) == H.from_box(f).transpose()
@@ -3619,7 +3656,16 @@ class Hypergraph[category](
 
     @classmethod
     def from_graph(cls, graph: Graph) -> "Hypergraph":
-        """ The inverse of :meth:`to_graph`. """
+        """
+        The inverse of :meth:`to_graph`. Its location nodes are skipped: the
+        boxes carry their locations.
+
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
+        >>> graph = (f @ x >> x @ g >> Box('h', x @ x, x)).to_hypergraph()
+        >>> assert type(graph).from_graph(graph.to_graph()) == graph
+        """
         def predecessor(node):
             result, = graph.predecessors(node)
             return result
@@ -3638,15 +3684,17 @@ class Hypergraph[category](
         dom = cls.category.ob().tensor(*(n.obj for n in inputs))
         cod = cls.category.ob().tensor(*(n.obj for n in outputs))
         boxes = tuple(n.box for n in box_nodes)
-        offsets = tuple(n.offset for n in box_nodes)
+        offsets = tuple(getattr(n, "offset", None) for n in box_nodes)
         spider_types = {n: n.obj for n in spider_nodes}
         phases = {n: graph.nodes[n].get("phase", 0) for n in spider_nodes}
         wires = tuple(map(successor, sorted(inputs, key=lambda node: node.i)))
         for box_node in box_nodes:
-            wires += tuple(map(predecessor, sorted(
-                graph.predecessors(box_node), key=lambda node: node.i)))
-            wires += tuple(map(successor, sorted(
-                graph.successors(box_node), key=lambda node: node.i)))
+            for case, neighbours, follow in [
+                    ("dom", graph.predecessors, predecessor),
+                    ("cod", graph.successors, successor)]:
+                ports = (n for n in neighbours(box_node) if n.kind == case)
+                wires += tuple(map(follow, sorted(
+                    ports, key=lambda node: getattr(node, "j", node.i))))
         wires += tuple(map(
             predecessor, sorted(outputs, key=lambda node: node.i)))
         wires = Hypergraph.rebracket(
@@ -3658,6 +3706,21 @@ class Hypergraph[category](
         """
         Translate a hypergraph into a labeled graph with nodes for inputs,
         outputs, boxes, domain, codomain and spiders, with their phases.
+
+        Each location of a box, see
+        :attr:`~discopy.monoidal.Diagram.locations`, is a node between it and
+        the next box in the list with that location, so that an isomorphism
+        keeps the order of the boxes on each location, the runtime wire of
+        :cite:t:`RomanSobocinski25`.
+
+        >>> from discopy.symmetric import Ty, Box
+        >>> x = Ty('x')
+        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
+        >>> assert (f @ x >> x @ g).to_hypergraph()\\
+        ...     != (x @ g >> f @ x).to_hypergraph()
+        >>> h = Box('h', x, x)
+        >>> assert (f @ x >> x @ h).to_hypergraph()\\
+        ...     == (x @ h >> f @ x).to_hypergraph()
         """
         graph = Graph()
         graph.add_nodes_from(
@@ -3689,6 +3752,17 @@ class Hypergraph[category](
                     else:
                         graph.add_edge(box_node, port_node)
                         graph.add_edge(port_node, spider_node)
+        last: dict[str, int] = {}
+        for i, box in enumerate(self.boxes):
+            for location in sorted(getattr(box, "locations", ())):
+                if location in last:
+                    node = Node("location", name=location, i=i)
+                    graph.add_node(node, location=location, box=None)
+                    graph.add_edge(Node(
+                        "box", box=self.boxes[last[location]],
+                        i=last[location]), node)
+                    graph.add_edge(node, Node("box", box=box, i=i))
+                last[location] = i
         graph.add_nodes_from(
             (Node("output", i=i, obj=obj), {"i": i, "box": None})
             for i, obj in enumerate(self.cod))

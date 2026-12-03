@@ -609,3 +609,15 @@ def test_get_origin_of_a_union_it_cannot_combine():
     from typing import Literal, Union
     union = Union[int, Literal[1]]
     assert get_origin(union) == union and isinstance(1, get_origin(union))
+
+
+def test_Node_reads_back_from_its_repr():
+    from discopy import monoidal
+    red, green = map(monoidal.Colour, ("red", "green"))
+    x, y = monoidal.Ty("x"), monoidal.Ty(monoidal.Wire("x", red, green))
+    for value in (x, y, monoidal.Box("f", y, y), "x", 1.5):
+        node = Node("box", box=value, j=0)
+        assert eval(repr(node)) == node
+    assert repr(Node("dom", x=x)) != repr(Node("dom", x=y))
+    from fractions import Fraction
+    assert hash(Node("box", j=Fraction(1, 1))) == hash(Node("box", j=1))

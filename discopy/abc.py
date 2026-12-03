@@ -335,6 +335,13 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         """Sequential composition, given by the monoid product."""
         return self.tensor(*others)
 
+    @axiom
+    def then_is_tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[Hom[C1, A, C]]:
+        """ Sequential composition is the monoid product. """
+        return cls.Equation(f.then(g), f.tensor(g))
+
     @classmethod
     def cast(cls: type[C1], atoms) -> C1:
         """
@@ -1166,6 +1173,53 @@ class TracedCategory[
             dom=dom,  # ty: ignore[unknown-argument]
             cod=cod,  # ty: ignore[unknown-argument]
             mem=mem)  # ty: ignore[unknown-argument]
+
+    @classmethod
+    def trace_boundary(
+            cls, dom: C0, cod: C0, boxes: tuple, n: int = 1,
+            left: bool = False) -> tuple[C0, C0, list, tuple, tuple]:
+        """
+        The boundary of the trace of ``n`` wires over a category with duals,
+        i.e. of ``f: Γ @ M -> Δ @ M`` over ``M = M_1 @ ... @ M_n`` on the
+        right, the cap of each ``M_i`` sitting outside that of ``M_i+1``,
+        ``f`` inside them all, then the cups, the cup of ``M_i`` outside that
+        of ``M_i+1``: on the left, ``f: M @ Γ -> M @ Δ`` with the adjoints
+        on the left.
+
+        Parameters:
+            dom : The domain of the morphism to trace.
+            cod : The codomain of the morphism to trace.
+            boxes : The boxes of the morphism to trace.
+            n : The number of wires to trace.
+            left : Whether to trace the wires on the left or right.
+
+        Returns:
+            The untraced domain and codomain ``Γ`` and ``Δ``, the pair of
+            adjoint legs of the cup and cap of each wire, the order of the
+            wires from the outside in, and the boxes: the ``n`` caps
+            outside in, the boxes of ``f``, then the ``n`` cups inside out.
+
+        >>> from discopy.compact import Ty, Box, Cup, Cap, Diagram
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f = Box('f', x @ y, x @ y)
+        >>> dom, cod, legs, order, boxes = Diagram.trace_boundary(
+        ...     f.dom, f.cod, (f, ))
+        >>> assert dom == cod == x and legs == [(y, y.r)] and order == (0, )
+        >>> assert boxes == (Cap(y, y.r), f, Cup(y, y.r))
+        >>> *_, boxes = Diagram.trace_boundary(f.dom, f.cod, (f, ), 2, True)
+        >>> assert boxes == (
+        ...     Cap(y.r, y), Cap(x.r, x), f, Cup(x.r, x), Cup(y.r, y))
+        >>> assert Diagram.trace_boundary(f.dom, f.cod, (f, ), 0) == (
+        ...     f.dom, f.cod, [], (), (f, ))
+        """
+        dom, cod, traced = (dom[n:], cod[n:], dom[:n]) if left\
+            else (dom[:len(dom) - n], cod[:len(cod) - n], dom[len(dom) - n:])
+        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
+                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
+        order = tuple(reversed(range(n))) if left else tuple(range(n))
+        boxes = tuple(cls.Cap(*legs[i]) for i in order) + boxes\
+            + tuple(cls.Cup(*legs[i]) for i in order[::-1])
+        return dom, cod, legs, order, boxes
 
     @axiom
     def yanking[X: Atom[C0]](

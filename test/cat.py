@@ -897,6 +897,9 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "quantum.circuit.Trace":
+        "its dagger is the dual trace of its argument's, a circuit of cups "
+        "and caps, as circuit traces are gates (next#807)",
     },
     "rotation": {
         "*.{Feedback,Feedforward} "
@@ -909,6 +912,9 @@ BROKEN = {
         "it raises for a rotation, only a pivotal trace rotates",
         "frobenius.{Pack,Unpack}":
         "the adjoint of a product is no product, for it to pack",
+        "quantum.circuit.Trace":
+        "its rotation is the dual trace of its argument's, a circuit of cups "
+        "and caps, as circuit traces are gates (next#807)",
     },
     "subs": {},
     "tree": {

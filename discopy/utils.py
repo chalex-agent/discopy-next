@@ -247,19 +247,38 @@ def field_tree(value):
     """
     A field of a box as a tree, see :meth:`~discopy.cat.Box.to_tree`: its
     :code:`to_tree` when it has one, a list of those when it is a sequence
-    holding any, else the value itself.
+    holding any, a sorted list when it is a set, else the value itself.
 
     >>> from discopy.cat import Ob
     >>> field_tree((Ob('x'), ))
     [{'factory': 'cat.Ob', 'name': 'x'}]
     >>> assert field_tree([42]) == [42]
+    >>> field_tree(frozenset({'mem', 'io'}))
+    ['io', 'mem']
     """
     if hasattr(value, "to_tree") and not isinstance(value, type):
         return value.to_tree()
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
     if isinstance(value, (tuple, list)) and any(
             hasattr(x, "to_tree") and not isinstance(x, type) for x in value):
         return [field_tree(x) for x in value]
     return value
+
+
+def field_repr(value) -> str:
+    """
+    A field of a box as it reads in the :code:`repr` of the box: a set is
+    written sorted, so that the :code:`repr` does not depend on hashing.
+
+    >>> field_repr(frozenset({'mem', 'io'}))
+    "{'io', 'mem'}"
+    >>> field_repr(42)
+    '42'
+    """
+    if isinstance(value, (set, frozenset)) and value:
+        return "{" + ", ".join(map(repr, sorted(value))) + "}"
+    return repr(value)
 
 
 def field_value(tree):
@@ -1681,12 +1700,15 @@ class Node:
             and (self.kind, self.data) == (other.kind, other.data)
 
     def __repr__(self):
-        return f"""Node({repr(self.kind)}, {", ".join(
-            f"{key}={value}" for key, value in sorted(self.data.items()))})"""
+        data = ", ".join(
+            f"{key}={value!r}" for key, value in sorted(self.data.items()))
+        return f"Node({self.kind!r}, {data})"
 
     def __hash__(self):
         if self.__hash is None:
-            self.__hash = hash(repr(self))
+            data = sorted(self.data.items())
+            self.__hash = hash((self.kind, tuple(
+                (key, str(value)) for key, value in data)))
         return self.__hash
 
     @property

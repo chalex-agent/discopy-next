@@ -5,7 +5,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from discopy.lambek.categorial import Ty
-from discopy.lambek.categorial.bobcat import *
+from discopy.lambek.bobcat import *
 
 
 def test_structure_render():
