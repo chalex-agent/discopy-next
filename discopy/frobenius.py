@@ -110,7 +110,7 @@ from collections.abc import Callable
 from copy import copy
 from functools import reduce
 from inspect import signature
-from itertools import count, islice, product
+from itertools import count, islice, product, repeat
 from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -222,7 +222,7 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
         variables, body = self.bind(function)
         return Kappa(variables, body, location) if variables else body
 
-    def exists(self, function: Callable) -> TermBase:
+    def exists(self, function: Callable, phase=None) -> TermBase:
         """
         The binding of a fresh variable for each wire of the type in the
         term a Python function returns, the :math:`\\exists x. M` of the
@@ -230,15 +230,22 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
 
         Parameters:
             function : The body, as a function of the variables.
+            phase : The phase of the spider of its variable, or a tuple of
+                one for each, none if ``None``.
 
         Example
         -------
         >>> x = Ty('x')
         >>> cap = x.exists(lambda a: a << a)
         >>> assert Equation(cap.eval(), Spider(0, 2, x))
+        >>> assert Equation(
+        ...     x.exists(lambda a: a << a.dagger(), phase=.25).eval(),
+        ...     Spider(1, 1, x, .25))
         """
         variables, body = self.bind(function)
-        return Exists(variables, body) if variables else body
+        if phase is not None and not isinstance(phase, tuple):
+            phase = (phase, )
+        return Exists(variables, body, phase) if variables else body
 
     def bind(self, function: Callable
              ) -> tuple[tuple[Variable, ...], TermBase]:
@@ -1340,7 +1347,8 @@ class TermBase(Serialisable):
     def to_tree(self) -> dict:
         """ The tree of a term: its factory and the trees of its parts. """
         return {"factory": factory_name(type(self)), **{
-            attr: [x.to_tree() for x in part] if isinstance(part, tuple)
+            attr: [x.to_tree() if hasattr(x, "to_tree") else x for x in part]
+            if isinstance(part, tuple)
             else part.to_tree() if hasattr(part, "to_tree") else part
             for attr, part in zip(self.serialised_attrs, self.parts)}}
 
@@ -1348,7 +1356,8 @@ class TermBase(Serialisable):
     def from_tree(cls, tree: dict) -> Self:
         """ The term of a tree, see :meth:`to_tree`. """
         return cls(*(
-            tuple(map(from_tree, part)) if isinstance(part, list)
+            tuple(from_tree(x) if isinstance(x, dict) else x for x in part)
+            if isinstance(part, list)
             else from_tree(part) if isinstance(part, dict) else part
             for part in (tree[attr] for attr in cls.serialised_attrs)))
 
@@ -1553,7 +1562,9 @@ class TermBase(Serialisable):
         """
         return type(self)(*(
             part.substitute(substitution) if isinstance(part, TermBase)
-            else tuple(term.substitute(substitution) for term in part)
+            else tuple(term.substitute(substitution)
+                       if isinstance(term, TermBase) else term
+                       for term in part)
             if type(part) is tuple else part for part in self.parts))
 
     def desugar(self) -> TermBase:
@@ -1570,7 +1581,8 @@ class TermBase(Serialisable):
         """
         return type(self)(*(
             part.desugar() if isinstance(part, TermBase)
-            else tuple(term.desugar() for term in part)
+            else tuple(term.desugar() if isinstance(term, TermBase)
+                       else term for term in part)
             if type(part) is tuple else part for part in self.parts))
 
     def branches(self) -> list[TermBase]:
@@ -1647,8 +1659,8 @@ class TermBase(Serialisable):
         no two of its wires share a spider.
 
         Parameters:
-            graph : The hypergraph, with no phase on its spiders and each
-                wire of the type of its spider, so not a pregroup cup.
+            graph : The hypergraph, each wire of the type of its spider,
+                so not a pregroup cup.
             typing : What each location pops and pushes, the default stack
                 the whole boundary if none.
 
@@ -1667,8 +1679,6 @@ class TermBase(Serialisable):
         (x @ y).exists(lambda x0, x1: \
 x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
-        if any(graph.phases):
-            raise ValueError(f"Expected spiders with no phase, got {graph}.")
         ports = ((graph.dom, graph.dom_wires), (graph.cod, graph.cod_wires),
                  *((typ, wires) for box, box_wires in zip(
                      graph.boxes, graph.box_wires)
@@ -1694,7 +1704,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         pushed = {location: tuple(variables[i] for i in islice(outs, len(cod)))
                   for location, (_, cod) in typing.items()}
         bound = popped.pop(DEFAULT, ())
-        if len(set(bound)) < len(bound):
+        phase = dict(zip(variables, graph.phases))
+        if len(set(bound)) < len(bound) or any(map(phase.get, bound)):
             popped, bound = {DEFAULT: bound, **popped}, ()
         steps = [variable.at(location).dagger()
                  for location, block in popped.items() for variable in block]
@@ -1707,7 +1718,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         rest = tuple(
             variable for variable in variables if variable not in bound)
         inner = cls.id().then(*steps)
-        inner = Exists(rest, inner) if rest else inner
+        inner = Exists(rest, inner, tuple(map(phase.get, rest)))\
+            if rest else inner
         return Kappa(bound, inner) if bound else inner
 
     @classmethod
@@ -2352,6 +2364,10 @@ class Exists(TermBase):
     Parameters:
         variables : The variables bound, at least one, each of its own name.
         body : The term in which they are bound.
+        phases : The phase of the spider of each variable, ``None`` when
+            none has one. Their spiders fuse when the machine unifies them,
+            which adds their phases, and the :meth:`dagger` keeps them, as
+            :meth:`Diagram.converse` does.
 
     Example
     -------
@@ -2365,14 +2381,23 @@ class Exists(TermBase):
     Traceback (most recent call last):
         ...
     ValueError: Expected variables of different names, got a, a.
+    >>> phased = (x @ x).exists(lambda a, b: b << a.dagger(), (.5, 0))
+    >>> print(phased)
+    (x @ x).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
+    >>> assert eval(str(phased)) == phased
+    >>> assert Equation(phased.eval(), Spider(1, 0, x, .5) >> Spider(0, 1, x))
     """
-    serialised_attrs = ("variables", "body")
+    serialised_attrs = ("variables", "body", "phases")
 
-    def __init__(self, variables: tuple[Variable, ...], body: TermBase):
+    def __init__(self, variables: tuple[Variable, ...], body: TermBase,
+                 phases: tuple | None = None):
         names = [variable.name for variable in variables]
         if not names or len(set(names)) < len(names):
             raise ValueError("Expected variables of different names, got "
                              f"{', '.join(names) or 'none'}.")
+        if phases is not None and len(phases) != len(names):
+            raise ValueError(f"Expected {len(names)} phases, got {phases}.")
+        self.phases = tuple(phases) if phases and any(phases) else None
         self.variables, self.body = tuple(variables), self.cast(body)
         self.typing = body.typing
         self.dom, self.cod = self.boundary(self.typing)
@@ -2386,7 +2411,11 @@ class Exists(TermBase):
 
     def __str__(self):
         dom, names = self.names
-        return f"{dom}.exists(lambda {names}: {self.body})"
+        phases = self.phases or ()
+        phase = "" if not phases else (
+            f", phase={phases[0]!r}" if len(phases) == 1
+            else f", phase={phases!r}")
+        return f"{dom}.exists(lambda {names}: {self.body}{phase})"
 
     @property
     def is_zero(self):
@@ -2398,7 +2427,7 @@ class Exists(TermBase):
                if atom not in self.variables]
 
     def dagger(self):
-        return Exists(self.variables, self.body.dagger())
+        return Exists(self.variables, self.body.dagger(), self.phases)
 
     def substitute(self, substitution):
         inner = {variable: value for variable, value in substitution.items()
@@ -2418,8 +2447,9 @@ class Exists(TermBase):
 
     def run(self, machine, scope):
         self.body.run(machine, scope | {
-            variable: machine.spider(variable.cod)
-            for variable in self.variables})
+            variable: machine.spider(variable.cod, phase)
+            for variable, phase in zip(
+                self.variables, self.phases or repeat(0))})
 
 
 class Kappa(Exists):
@@ -2541,6 +2571,7 @@ class Machine:
     Attributes:
         parent (list[int]) : The spider each spider was merged into, if any.
         types (list[Ty]) : The type of each spider.
+        phases (list) : The phase of each spider, added up when they fuse.
         boxes (list[Box]) : The boxes applied, in order.
         box_wires (list[tuple[list[int], list[int]]]) : Their spiders.
         stacks (dict[str, list[int]]) : The stack at each location, its
@@ -2549,7 +2580,8 @@ class Machine:
         free (dict[Variable, int]) : The spider of each free variable.
     """
     def __init__(self, dom: dict[str, Ty]):
-        self.parent, self.types, self.boxes, self.box_wires = [], [], [], []
+        self.parent, self.types, self.phases = [], [], []
+        self.boxes, self.box_wires = [], []
         self.free = {}
         self.dom_wires = [self.spider(wire) for _, typ in sorted(dom.items())
                           for wire in typ]
@@ -2557,10 +2589,11 @@ class Machine:
         self.stacks = {location: list(islice(spiders, len(typ)))[::-1]
                        for location, typ in sorted(dom.items())}
 
-    def spider(self, typ: Ty) -> int:
-        """ A fresh spider of a type of one wire. """
+    def spider(self, typ: Ty, phase=0) -> int:
+        """ A fresh spider of a type of one wire, with a phase. """
         self.parent.append(len(self.parent))
         self.types.append(typ)
+        self.phases.append(phase)
         return len(self.parent) - 1
 
     def find(self, spider: int) -> int:
@@ -2625,7 +2658,9 @@ class Machine:
                     (tuple(map(find, ins)), tuple(map(find, outs)))
                     for ins, outs in self.box_wires),
                 tuple(map(find, cod_wires))),
-            {find(s): typ for s, typ in enumerate(self.types)})
+            {find(s): typ for s, typ in enumerate(self.types)},
+            phases=hypergraph.add_phases(
+                (find(s), phase) for s, phase in enumerate(self.phases)))
 
 
 Diagram.term_factory = Ty.term_factory = TermBase

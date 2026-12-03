@@ -411,6 +411,22 @@ def test_term_normal_form_keeps_locations():
     assert shared.normal_form().typing == shared.typing
 
 
+def test_term_phase():
+    from discopy.quantum import zx
+    x = Ty('x')
+    fused = x.exists(lambda a: x.exists(
+        lambda b: b << b.dagger() << a << a.dagger(), phase=.5), phase=.25)
+    assert Equation(fused.eval(), Spider(1, 1, x, .75))
+    for diagram in (zx.Z(1, 1, .25) >> zx.H, zx.X(2, 1, .5)):
+        term = diagram.to_term()
+        assert isinstance(term.eval(), zx.Diagram)
+        assert Equation(term.eval(), diagram)
+        assert Equation(term.dagger().eval(), diagram.converse())
+        assert from_tree(term.to_tree()) == term
+    with raises(ValueError, match="Expected 2 phases"):
+        (x @ x).exists(lambda a, b: a << b, phase=.25)
+
+
 def test_term_of_a_subclass():
     from discopy.lambek import pregroup
     from discopy.tensor import Box as TensorBox, Diagram as Tensor, Dim
