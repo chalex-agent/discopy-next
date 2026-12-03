@@ -24,7 +24,6 @@ from discopy import (
     hypergraph,
     egraph,
     cmap,
-    inet,
     rewrite,
     interaction,
     feedback,
