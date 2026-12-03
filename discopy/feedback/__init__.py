@@ -13,9 +13,10 @@ wires of a feedback diagram carry a time step, and a :class:`Trace` is a
 This package is the monoidal level, :mod:`~discopy.feedback.cat` the free
 category with a delay and no tensor, and its other submodules the levels of
 the hierarchy with feedback, each subclassing the ordinary module of the same
-name: :mod:`~discopy.feedback.balanced`, :mod:`~discopy.feedback.symmetric`
-for the usual notion of trace, :mod:`~discopy.feedback.markov` for the syntax
-of streams, :mod:`~discopy.feedback.comarkov` and the package
+name: :mod:`~discopy.feedback.spacial`, :mod:`~discopy.feedback.balanced`,
+:mod:`~discopy.feedback.symmetric` for the usual notion of trace,
+:mod:`~discopy.feedback.markov` for the syntax of streams,
+:mod:`~discopy.feedback.comarkov` and the package
 :mod:`~discopy.feedback.closed`. The ordinary modules are not feedback
 categories, except :mod:`~discopy.pivotal` and the levels below it, whose
 wires still carry a time step. Note that these diagrams are planar, so that
@@ -27,6 +28,7 @@ the interpretation of streams, the main example of a feedback category.
     :toctree: ../_api
 
     cat
+    spacial
     balanced
     symmetric
     markov
@@ -1355,4 +1357,4 @@ Bubble = Box.from_args
 # The levels with feedback subclass this one, so they are imported last.
 # pylint: disable-next=wrong-import-position
 from discopy.feedback import (  # noqa: E402,F401
-    cat, balanced, symmetric, markov, comarkov, closed)
+    cat, spacial, balanced, symmetric, markov, comarkov, closed)

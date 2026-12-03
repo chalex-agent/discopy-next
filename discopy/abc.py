@@ -43,6 +43,7 @@ Summary
     DataflowCategory
     DaggerDataflowCategory
     TracedCategory
+    SpacialTracedCategory
     ResiduatedMonoid
     ClosedMonoidalCategory
     ComonadCategory
@@ -1281,6 +1282,26 @@ class TracedCategory[
     ) -> Hom[C1, Γ, Δ]:
         """ The trace of a memory on the right. """
         return f.trace(len(mem))
+
+
+class SpacialTracedCategory[
+        C0: ColouredMonoid, C1: SpacialTracedCategory](
+            SpacialCategory[C0, C1], TracedCategory[C0, C1]):
+    """
+    A spacial traced category is a :class:`SpacialCategory` and a
+    :class:`TracedCategory` whose left and right traces agree on scalars,
+    the spherical axiom, see :cite:t:`Selinger10`: its diagrams are planar
+    traced diagrams up to isomorphism rather than planar isotopy, a loop
+    going round the back of the sphere from one side to the other. Every
+    :class:`BalancedTracedCategory` is one.
+    """
+    @axiom
+    def spherical[A: Obj[C0]](
+            cls, f: Hom[C1, A, A]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The left trace of an endomorphism is its right trace. """
+        return cls.equation_factory(
+            f.trace(mem=f.dom, left=True),  # ty: ignore[unknown-argument]
+            f.trace(mem=f.dom))  # ty: ignore[unknown-argument]
 
 
 class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
@@ -2649,11 +2670,13 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
 
 class BalancedTracedCategory[
         C0: ColouredMonoid, C1: BalancedTracedCategory](
-            BalancedCategory[C0, C1], TracedCategory[C0, C1]):
+            BalancedCategory[C0, C1], SpacialTracedCategory[C0, C1]):
     """
     A balanced traced category is a :class:`BalancedCategory` and a
     :class:`TracedCategory` whose yanking gives the twist, see
-    :cite:t:`JoyalEtAl96`.
+    :cite:t:`JoyalEtAl96`. It is a :class:`SpacialTracedCategory`: a left
+    trace is a right trace braided round the other wires, see
+    :cite:t:`Selinger10`.
     """
     @axiom
     def yanking[X: Atom[C0]](
