@@ -22,4 +22,4 @@
 - [x] Doctest diagrams of Formula -> Diagram -> Formula: alpha (p <= q), beta (first order), formula (higher order), each SVG inspected
 - [x] changelog.d fragment, CONTRIBUTING checks, api_names, Sphinx build
 - [x] Merge origin/main with #966 (Syntax -> Diagram) once it lands
-- [WIP] @T-cc87cb0d-2026-12-04 16:08 PR, CI, cubic review, merge
+- [x] PR, CI, cubic review, merge
