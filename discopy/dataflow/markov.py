@@ -34,12 +34,12 @@ Random walk
 -----------
 A random walk is a feedback loop: start at ``0`` and then add a random step.
 
->>> x = Ty('x')
->>> zero = Box('0', Ty(), x.head)
->>> rand = Box('rand', Ty(), x)
->>> plus = Box('+', x @ x, x)
->>> walk = (rand.delay() @ x.delay() >> zero @ plus.delay()
-...         >> FollowedBy(x) >> Copy(x)).feedback()
+>>> X = Ty("X")
+>>> zero = Box("0", Ty(), X.head)
+>>> rand = Box("rand", Ty(), X)
+>>> plus = Box("+", X @ X, X)
+>>> walk = (rand.delay() @ X.delay() >> zero @ plus.delay()
+...         >> FollowedBy(X) >> Copy(X)).feedback()
 >>> walk.draw(doctest="docs/_static/dataflow/feedback-random-walk.svg")
 
 .. image:: /_static/dataflow/feedback-random-walk.svg
@@ -53,10 +53,10 @@ the category of streams of python types and functions.
 >>> from discopy import python, stream
 >>> from discopy.markov import Equation
 
->>> X = Ty('X')
+>>> X = Ty("X")
 >>> fby, wait = FollowedBy(X), Swap(X, X.d).feedback()
->>> zero, one = Box('zero', Ty(), X.head), Box('one', Ty(), X.head)
->>> copy, plus = Copy(X), Box('plus', X @ X, X)
+>>> zero, one = Box("zero", Ty(), X.head), Box("one", Ty(), X.head)
+>>> copy, plus = Copy(X), Box("plus", X @ X, X)
 
 >>> @Diagram.feedback
 ... @Diagram.from_callable(X.d, X @ X)
@@ -88,7 +88,7 @@ The same in the category of streams of python types and probabilistic
 functions gives the random walk:
 
 >>> from random import choice, seed; seed(420)
->>> rand = Box('rand', Ty(), X)
+>>> rand = Box("rand", Ty(), X)
 >>> F.ar_map[rand] = lambda: choice([-1, +1])
 
 >>> @Diagram.feedback
@@ -107,40 +107,64 @@ functions gives the random walk:
 >>> assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 2, 1, 0, -1, 0, 1)
 >>> assert F(walk).unroll(9).now()[:10] == (0, -1, -2, -1, 0, 1, 0, 1, 2, 1)
 >>> assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 0, 1, 0, -1, 0, -1)
+
+Fibonacci as a term
+-------------------
+The terms of dataflow diagrams write the Lucid program
+``fib = 0 fby (fib + (1 fby fib))`` as it reads: ``X.fix(lambda x: e)``
+defines a stream by its next value ``e``, from ``x : X.d``, its values so
+far, :func:`~discopy.dataflow.symmetric.fby` is followed-by and
+:func:`~discopy.feedback.wait` delays a term, see
+:class:`~discopy.feedback.FeedbackTerm`.
+
+>>> from discopy.dataflow.markov import fby, wait
+>>> zero, one = (Constant(Box(n, Ty(), X.head)) for n in ("zero", "one"))
+>>> plus = Constant(Box("plus", X @ X, X))
+>>> fib = X.fix(lambda x: fby(zero, plus.d(fby(one.d, wait(x)), x)))
+>>> print(fib)
+X.fix(lambda x: fby(zero, plus.d(fby(one.d, wait(x)), x)))
+
+It evaluates to the feedback of a diagram, which reads back as the term:
+
+>>> fib.eval().draw(figsize=(5, 6),
+...     doctest="docs/_static/dataflow/fibonacci-term.svg")
+
+.. image:: /_static/dataflow/fibonacci-term.svg
+    :align: center
+
+>>> assert fib.eval().to_term().alpha_eq(fib)
+
+and its stream of Python functions gives the Fibonacci numbers:
+
+>>> G = Functor(
+...     ob_map={X: int},
+...     ar_map={zero.box: cod.singleton(python.Function(lambda: 0, (), int)),
+...         one.box: cod.singleton(python.Function(lambda: 1, (), int)),
+...         plus.box: lambda x, y: x + y}, cod=cod)
+>>> G(fib.eval()).unroll(9).now()[:10]
+(0, 1, 1, 2, 3, 5, 8, 13, 21, 34)
 """
 
 from __future__ import annotations
 
-from discopy.utils import BinaryBoxConstructor
-from discopy import feedback, messages, stream
+from discopy import messages, stream
 from discopy.abc import (
     DaggerDataflowCategory, DataflowCategory, SymmetricCategory,
     SymmetricFeedbackCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
 from discopy.dataflow.symmetric import (  # noqa: F401
-    Wire, HeadOb, TailOb)
+    Wire, HeadOb, TailOb, fby)
+from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+    Tuple, let, wait)
 from discopy.feedback import markov
 from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
     Diagram as MarkovDiagram, Equation)
+from discopy.utils import export
 
 
-@factory
-class Ty(markov.Ty, symmetric.Ty):
-    """
-    A Markov dataflow type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
+@category
 class Diagram(markov.Diagram, symmetric.Diagram):
     """
     A Markov dataflow diagram is a Markov feedback diagram and a symmetric
@@ -158,7 +182,6 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
     stream_factory = stream.Stream[MarkovDiagram]
     (head_monoidality, tail_monoidality, head_idempotence, tail_of_head,
      head_of_delay, tail_of_delay, followed_by_naturality) = (
@@ -180,94 +203,14 @@ class Diagram(markov.Diagram, symmetric.Diagram):
             DaggerDataflowCategory.tail_dagger))
 
 
-class Box(markov.Box, symmetric.Box, Diagram):
-    """
-    A Markov dataflow box is a Markov feedback box and a symmetric dataflow
-    box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        is_deterministic : Whether copying commutes with the box.
-        is_affine : Whether discarding commutes with the box.
-        time_step (int) : The number of times the box has been delayed.
-    """
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
-class Cofunction(markov.Cofunction, Box):
-    """
-    A cofunction in a Markov dataflow diagram.
-
-    >>> x = Ty('x')
-    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
-    """
-
-
-class Permutation(markov.Permutation, symmetric.Permutation, Box):
-    """ A permutation in a Markov dataflow diagram. """
-
-
-Cofunction.register(Permutation)
-
-
-class Swap(Permutation, markov.Swap, symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    """ A swap in a Markov dataflow diagram. """
-
-
-class Copy(markov.Copy, Cofunction):
-    """ A copy in a Markov dataflow diagram. """
-
-
-class Discard(markov.Discard, Copy):
-    """ A discard in a Markov dataflow diagram. """
-
-
-class Sum(markov.Sum, symmetric.Sum, Box):
-    """ A sum of Markov dataflow diagrams. """
-
-
-class Head(symmetric.Head, Box):
-    """ The head of a Markov dataflow diagram. """
-
-
-class Tail(symmetric.Tail, Box):
-    """ The tail of a Markov dataflow diagram. """
-
-
-class FollowedBy(symmetric.FollowedBy, Box):
-    """ The followed-by of a type in Markov dataflow diagrams. """
-
-
-class Functor(markov.Functor, symmetric.Functor):
-    """
-    A Markov dataflow functor is a Markov feedback functor and a symmetric
-    dataflow functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.copy_factory = Copy
-Diagram.cofunction_factory = Cofunction
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
-Diagram.head_factory, Diagram.tail_factory = Head, Tail
-Diagram.followed_by_factory = FollowedBy
 Hypergraph = symmetric.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let
+
+export(__name__)

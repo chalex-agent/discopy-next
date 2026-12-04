@@ -20,6 +20,7 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
     Diagram
     Box
     Cut
@@ -28,8 +29,8 @@ Summary
 
 Example
 -------
->>> p, q = Box('p'), Box('q')
->>> M = Model(ar={'p': True, 'q': False})
+>>> p, q = Box("p"), Box("q")
+>>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
 >>> assert M(p | q).array.all() and not M(~p).array.any()
 
@@ -37,7 +38,7 @@ The double cut is the identity in every model:
 
 >>> from itertools import product
 >>> for P, Q in product((False, True), repeat=2):
-...     M = Model(ar={'p': P, 'q': Q})
+...     M = Model(ar={"p": P, "q": Q})
 ...     assert M(~~(p & ~q)) == M(p & ~q)
 """
 
@@ -52,8 +53,8 @@ from discopy import monoidal
 from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
-from discopy.testable import no_strategy
-from discopy.utils import AxiomError, factory, factory_name, from_tree
+from discopy.utils import (
+    export, AxiomError, category, classproperty, factory_name)
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -66,7 +67,7 @@ def negative_wire(wire: monoidal.Wire) -> monoidal.Wire:
     """
     The wire with the colour on each side swapped, all else kept.
 
-    >>> wire = monoidal.Wire('x', dom=white, cod=white)
+    >>> wire = monoidal.Wire("x", dom=white, cod=white)
     >>> assert negative_wire(wire).dom == black == negative_wire(wire).cod
     """
     result = copy(wire)
@@ -75,31 +76,112 @@ def negative_wire(wire: monoidal.Wire) -> monoidal.Wire:
     return result
 
 
-@factory
+class Region:
+    """
+    The colours of the regions as the sort a law quantifies over, drawn as
+    the :data:`white` page, the :data:`black` region being reached through
+    cuts: an independent draw of each object of a law would mix colours.
+
+    >>> from hypothesis import find
+    >>> assert find(Region.strategy(), lambda _: True) == white
+    """
+    @staticmethod
+    def strategy():
+        """ Generate the colour of the page. """
+        from hypothesis import strategies as st
+
+        return st.just(white)
+
+
+@category
+class Ty(monoidal.Ty):
+    """
+    An alpha type is the empty type of a region, :data:`white` by default: a
+    proposition has no wires.
+
+    >>> assert Ty() == Ty.id(white) and Ty.id(black).dom == black
+    >>> Ty("x")
+    Traceback (most recent call last):
+    ...
+    TypeError: An alpha type is the empty type of a region, got ('x',).
+    """
+    def __init__(self, *inside, dom=None, cod=None, **params):
+        inside = tuple(params.pop("inside", inside))
+        if inside:
+            raise TypeError(
+                f"An alpha type is the empty type of a region, got {inside}.")
+        dom = white if dom is None else dom
+        super().__init__(dom=dom, cod=dom if cod is None else cod, **params)
+
+    Box = None
+    """ No wire is named, so there is no canonical instance of a law, see
+    :meth:`~discopy.testable.Axiom.canonical`. """
+
+    @classmethod
+    def typeparams(cls) -> tuple[type, type]:
+        """
+        The objects of alpha types as a category are the colours of their
+        regions, see :class:`Region`, but for its natural numbers, which
+        have none.
+
+        >>> assert Ty.typeparams() == (Region, Ty)
+        """
+        if issubclass(cls, monoidal.Nat):
+            return monoidal.Ty.typeparams.__func__(cls)
+        return Region, cls
+
+    @classmethod
+    def strategy(cls, dom=None, cod=None):
+        """
+        Generate the empty type of the page, or of the region ``dom`` or
+        ``cod`` when given: one draw of a law shares its objects, so a law
+        quantifies over the white region, the black one inside its cuts.
+
+        >>> from hypothesis import find
+        >>> assert find(Ty.strategy(dom=black), lambda _: True) == Ty.id(black)
+        """
+        from hypothesis import strategies as st
+
+        return st.just(cls.id(dom or cod or white))
+
+
+@category
 class Diagram(monoidal.Diagram):
     """
     An alpha diagram is a monoidal diagram on regions coloured :data:`white`
-    or :data:`black`, the dunders its connectives.
+    or :data:`black`, the dunders its connectives: ``&`` and ``|`` are ∧ and
+    ∨ in either region, the tensor ∧ in the white one and ∨ in the black.
 
-    >>> p, q = Box('p'), Box('q')
-    >>> assert p & q == p @ q
-    >>> assert p | q == ~(~p & ~q)
+    >>> p, q = Box("p"), Box("q")
+    >>> assert p & q == p @ q and p | q == ~(~p & ~q)
     >>> assert (~p).colour == p.colour == white and (~p).arg.colour == black
+    >>> P, Q = p.negative(), q.negative()
+    >>> assert P | Q == P @ Q and P & Q == ~(~P | ~Q)
     """
-    strategy = no_strategy
+    ob = Ty
 
     @classmethod
-    def id(cls, dom=None) -> Diagram:
+    def generator_strategy(cls, *, dom=None, cod=None, **params):
         """
-        The identity, on the empty type of the white region by default.
+        Generate the boxes of a region and their cuts, nested at most twice.
 
-        >>> assert Diagram.id().dom == Diagram.ob.id(white)
+        >>> from hypothesis import find
+        >>> cut = find(Diagram.generator_strategy(), lambda f: f.boxes[0].args)
+        >>> assert cut.colour == white and cut.boxes[0].arg.colour == black
         """
-        return super().id(cls.ob.id(white) if dom is None else dom)
+        from hypothesis import strategies as st
+
+        return st.recursive(
+            super().generator_strategy(dom=dom, cod=cod, **params),
+            lambda inner: inner.map(operator.invert), max_leaves=3)
 
     @property
     def colour(self) -> Colour:
-        """ The colour of the region around the diagram. """
+        """
+        The colour of the region around the diagram.
+
+        >>> assert Box("p").colour == white and (~Box("p")).arg.colour == black
+        """
         return self.dom.dom
 
     @classmethod
@@ -107,92 +189,129 @@ class Diagram(monoidal.Diagram):
         """
         The functor that swaps the colours of every region, from ``cls`` to
         itself, the category of diagrams ``cls`` is a box of.
+
+        >>> F = Diagram.negative_functor()
+        >>> assert F(Ty()) == Ty.id(black) and F(F(Box("p"))) == Box("p")
         """
-        diagram = cls.factory
+        diagram = cls.ar
 
         def ob_map(typ):
-            return typ.factory(*map(negative_wire, typ.inside))
+            return typ.ar(*map(negative_wire, typ.inside))
 
         def ar_map(box):
-            negative = diagram.negative_functor()
-            return box.rebuild(dom=negative(box.dom), cod=negative(box.cod))
-        return diagram.functor_factory(
+            return box.rebuild(dom=functor(box.dom), cod=functor(box.cod))
+        functor = diagram.Functor(
             ob_map, ar_map, dom=diagram, cod=diagram, colour_map=NEGATIVE)
+        return functor
 
     def negative(self) -> Diagram:
         """
         The photographic negative: the same diagram with the colour of every
         region swapped, which denotes its complement.
 
-        >>> p = Box('p')
+        >>> p = Box("p")
         >>> assert p.negative().colour == black
         >>> assert p.negative().negative() == p
         """
         return self.negative_functor()(self)
 
     def bubble(self, *args, **params) -> Cut:
-        """ The :class:`Cut` of a diagram, the bubble of this category. """
-        return Cut(self, *args, **params)
+        """
+        The :class:`Cut` of a diagram, the bubble of this category.
+
+        >>> p = Box("p").negative()
+        >>> assert p.bubble() == Cut(p) == ~Box("p")
+        """
+        return self.Cut(self, *args, **params)
 
     def __invert__(self):
         """
         The complement ``~d``, the cut of the :meth:`negative` of ``d`` with
         the boundary of ``d``.
 
-        >>> p = Box('p')
+        >>> p = Box("p")
         >>> assert ~p == Cut(p.negative()) and (~p).colour == white
         """
         return self.negative().bubble(dom=self.dom, cod=self.cod)
 
     def conjunction(self, other: Diagram) -> Diagram:
-        """ The conjunction of two white propositions, their tensor. """
+        """
+        The juxtaposition of two diagrams in their region, their tensor: ∧ in
+        the white region and ∨ in the black one.
+
+        >>> p, q = Box("p"), Box("q")
+        >>> assert p.conjunction(q) == p @ q
+        """
         return self @ other
 
     def __and__(self, other: Diagram) -> Diagram:
         """
-        The conjunction, :meth:`conjunction` in the white region and the
-        negative of the disjunction of the negatives in the black one, so
-        that a model reads it as ∧ in either.
+        The conjunction, :meth:`conjunction` in the white region and
+        ``~(~d | ~e)`` in the black one, so that a model reads it as ∧ in
+        either.
 
-        >>> p, q = Box('p').negative(), Box('q').negative()
-        >>> M = Model(ar={'p': True, 'q': False})
-        >>> assert M(p & q) == M(p) @ M(q) and M(q).array.all()
+        >>> p, q = Box("p").negative(), Box("q").negative()
+        >>> M = Model(ar={"p": False, "q": True})
+        >>> assert M(p & q) == M(p) @ M(q) and M(p).array.all()
         """
         if self.colour == black:
-            return (self.negative() | other.negative()).negative()
+            return ~(~self | ~other)
         return self.conjunction(other)
 
     def __or__(self, other: Diagram) -> Diagram:
-        """ The disjunction, by de Morgan, ``~(~d & ~e)``. """
+        """
+        The disjunction, :meth:`conjunction` in the black region and
+        ``~(~d & ~e)`` in the white one, so that a model reads it as ∨ in
+        either.
+
+        >>> p, q = Box("p"), Box("q")
+        >>> M = Model(ar={"p": True, "q": True})
+        >>> assert M(p | q).array.all()
+        >>> assert not M(p.negative() | q.negative()).array.any()
+        """
+        if self.colour == black:
+            return self.conjunction(other)
         return ~(~self & ~other)
 
     def relative_sum(self, other: Diagram) -> Diagram:
         """
         The relative sum, ∀ over the middle wire: ``~(~d >> ~e)`` in the
-        white region, and the composition of the black one, i.e. the
-        negative of the composition of the negatives.
+        white region, and the composition of the black one.
+
+        >>> P, Q = Box("p").negative(), Box("q").negative()
+        >>> assert P.relative_sum(Q) == P >> Q
         """
         if self.colour == black:
-            return (self.negative() >> other.negative()).negative()
+            return self >> other
         return ~(~self >> ~other)
 
     def par(self, other: Diagram) -> Diagram:
         """
         The product ∨ of two relations: ``~(~d @ ~e)`` in the white region,
-        and the tensor of the black one, i.e. the negative of the tensor of
-        the negatives.
+        and the tensor of the black one.
+
+        >>> P, Q = Box("p").negative(), Box("q").negative()
+        >>> assert P.par(Q) == P @ Q
         """
         if self.colour == black:
-            return (self.negative() @ other.negative()).negative()
+            return self @ other
         return ~(~self @ ~other)
 
 
+for law in ("hypergraph_identity", "hypergraph_composition",
+            "hypergraph_tensor", "hypergraph_section", "map_agreement"):
+    setattr(Diagram, law, getattr(Diagram, law).inapplicable(
+        "a hypergraph or a map is symmetric, it would lose the colour of "
+        "a region"))
+
+
+@Diagram.extend
 class Box(monoidal.Box, Diagram):
     """
     An alpha box is a proposition, a box on the unit type of its region,
     :data:`white` by default.
 
-    >>> assert Box('p').dom == Box('p').cod == Diagram.ob.id(white)
+    >>> assert Box("p").dom == Box("p").cod == Diagram.ob.id(white)
     """
     def __init__(self, name: str, dom=None, cod=None, **params):
         dom = self.ob.id(white) if dom is None else dom
@@ -200,22 +319,28 @@ class Box(monoidal.Box, Diagram):
         super().__init__(name, dom, cod, **params)
 
 
+@Diagram.factory
 class Cut(Box):
     """
     A cut is a bubble around a diagram of the other colour, its boundary the
-    :meth:`Diagram.negative` of that of the diagram by default.
+    :meth:`Diagram.negative` of that of the diagram by default. The cut of a
+    diagram denotes its complement, which commutes with the converse, so the
+    dagger of a cut is the cut of the dagger.
 
-    >>> p = Box('p').negative()
+    >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
-    >>> Cut(Box('p'), dom=Box('p').dom)
+    >>> assert Cut(p).dagger() == Cut(p.dagger())
+    >>> print(Cut(p), Cut(Cut(p).negative()))
+    ~p ~~p
+    >>> Cut(Box("p"), dom=Box("p").dom)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: A cut changes the colour of its region, \
 got white inside white.
     """
-    serialised_attrs = ("*args", ) + tuple(
-        attr for attr in Box.serialised_attrs
-        if attr not in ("*", "args", "method"))
+    serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
+        attr for attr in cls.ar.Box.serialised_attrs
+        if attr not in ("*", "args", "method", "is_dagger")))
 
     def __init__(self, arg: Diagram, dom=None, cod=None, name="", **params):
         negative = arg.negative_functor()
@@ -227,53 +352,75 @@ got white inside white.
                 f"got {arg.colour.name} inside {dom.dom.name}.")
         if params.pop("method", "bubble") != "bubble":
             raise ValueError("A cut is a bubble, its method is 'bubble'.")
+        if params.pop("is_dagger", False):
+            raise ValueError(
+                "A cut commutes with the dagger: take the cut of the dagger.")
         super().__init__(name, dom, cod, args=(arg, ), **params)
 
-    def __repr__(self):
-        kwargs = "" if self.is_id_on_objects else (
-            f", dom={self.dom!r}, cod={self.cod!r}")
-        kwargs += f", name={self.name!r}" if self.name else ""
-        kwargs += "" if self.data is None else f", data={self.data!r}"
-        kwargs += ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.arg!r}{kwargs})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cut:
+    @property
+    def is_complement(self) -> bool:
         """
-        Decode a serialised cut from its arg and boundary.
+        Whether the cut is the complement ``~d`` of a diagram ``d``, i.e. it
+        has the boundary of ``d``, no name and no data.
 
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(~Box('p'))) == ~Box('p')
+        >>> assert (~Box("p")).is_complement
+        >>> assert not Cut(Box("p").negative(), name="c").is_complement
         """
-        kwargs = {
-            k: tree[k] for k in ("name", "data", "is_dagger") if k in tree}
-        arg, dom, cod = map(
-            from_tree, (tree.get('args', [tree.get('arg')])[0], tree['dom'],
-                        tree['cod']))
-        return cls(arg, dom=dom, cod=cod, **kwargs)
+        negative = self.negative_functor()
+        return (self.dom, self.cod) == tuple(map(negative, (
+            self.arg.dom, self.arg.cod))) and not self.name\
+            and self.data is None and not getattr(self, "z", 0)
+
+    def rebuild(self, **changes) -> Cut:
+        """
+        The cut with some fields changed, its one arg given as ``arg`` or as
+        the ``args`` of a bubble.
+
+        >>> p, q = Box("p").negative(), Box("q").negative()
+        >>> assert Cut(p).rebuild(args=(q, )) == Cut(q)
+        """
+        if "args" in changes:
+            changes["arg"], = changes.pop("args")
+        return super().rebuild(**changes)
+
+    def dagger(self) -> Cut:
+        """
+        The cut of the dagger of the arg, as complement and converse commute.
+
+        >>> p = Box("p").negative()
+        >>> assert Cut(p).dagger() == Cut(p.dagger()) and not Cut(p).is_dagger
+        """
+        return self.rebuild(
+            arg=self.arg.dagger(), dom=self.cod, cod=self.dom)
+
+    def __str__(self):
+        if not self.is_complement:
+            return super().__str__()
+        inside = str(self.arg.negative())
+        return "~" + (inside if " " not in inside else f"({inside})")
+
+    def atoms(self) -> list:
+        """
+        The atoms of the diagram the cut prints the complement of, those of
+        its arg in the other colour, when it is a complement.
+
+        >>> p = Box("p")
+        >>> assert (~p).atoms() == p.atoms()
+        """
+        if not self.is_complement:
+            return super().atoms()
+        return self.arg.negative().atoms()
 
 
-class Sum(monoidal.Sum, Box):
-    """
-    A formal sum of alpha diagrams with the same boundary, which a model
-    reads as the union of their relations in the white region. Like every
-    structure of the black region, a black sum is the white one conjugated
-    by ¬, i.e. the intersection, so that the negative of a sum is still
-    its complement.
-
-    >>> p, q = Box('p'), Box('q')
-    >>> M = Model(ar={'p': True, 'q': False})
-    >>> assert isinstance(p + q, Sum) and M(p + q) == M(p) + M(q)
-    >>> assert M((p + q).negative()) == M(~(p + q))
-    >>> assert not M((p + q).negative()).array.any()
-    """
-
-
+@Diagram.extend
 class Functor(monoidal.Functor):
     """
     An alpha functor is a monoidal functor that sends a :class:`Cut` to the
     cut of its image, or to its elementwise negation in a category of
     arrays, e.g. :class:`~discopy.tensor.Tensor` of ``bool``.
+
+    >>> F = Model(ar={"p": True}).functor()
+    >>> assert not F(~Box("p")).array.any()
     """
     dom = cod = Diagram
 
@@ -300,8 +447,8 @@ class Model:
         ob : The size of the set of each wire, by name.
         ar : The truth values of each box, by name.
 
-    >>> p = Box('p')
-    >>> M = Model(ar={'p': True})
+    >>> p = Box("p")
+    >>> M = Model(ar={"p": True})
     >>> assert M(p).array.all() and not M(p.negative()).array.any()
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
@@ -314,8 +461,8 @@ class Model:
         Two models are equal when they send each name to the same size and
         the same truth values, in whatever order they were given.
 
-        >>> assert Model(ar={'p': 1, 'q': 0}) == Model(ar={'q': 0, 'p': 1})
-        >>> assert Model(ar={'p': [1]}) == Model(ar={'p': 1})
+        >>> assert Model(ar={"p": 1, "q": 0}) == Model(ar={"q": 0, "p": 1})
+        >>> assert Model(ar={"p": [1]}) == Model(ar={"p": 1})
         """
         def values(mapping):
             return sorted(
@@ -336,7 +483,11 @@ class Model:
     def functor(self, dom: type[Diagram] | None = None) -> monoidal.Functor:
         """
         The functor from a category of diagrams ``dom`` into
-        :class:`~discopy.tensor.Tensor` of ``bool`` this model gives.
+        :class:`~discopy.tensor.Tensor` of ``bool`` this model gives, which
+        forgets the colour of the region around a diagram.
+
+        >>> M = Model(ar={"p": True})
+        >>> assert M.functor()(Box("p").negative()).array.all()
         """
         dom = self.diagram if dom is None else dom
 
@@ -347,20 +498,21 @@ class Model:
             return Tensor[bool](self.ar[box.name], *map(
                 functor, (box.dom, box.cod)))
 
-        functor = dom.functor_factory(
+        functor = dom.Functor(
             ob_map, ar_map, dom=dom, cod=Tensor[bool],
             colour_map=lambda _: None)
         return functor
 
     def __call__(self, diagram: Diagram) -> Tensor:
-        result = self.functor(
-            diagram.factory)(diagram)  # ty: ignore[invalid-argument-type]
+        if diagram.colour not in NEGATIVE:
+            raise ValueError(
+                f"A region is white or black, got {diagram.colour}.")
+        result = self.functor(diagram.ar)(diagram)
         return result if diagram.colour == white\
             else result.map(operator.not_, dtype=bool)
 
 
-Diagram.box_factory = Box
-Diagram.sum_factory = Sum
-Diagram.functor_factory = Functor
 Model.diagram = Diagram
 Id = Diagram.id
+
+export(__name__)

@@ -32,9 +32,9 @@ f >> g @ h
 
 ```python {.marimo}
 from discopy import monoidal, python
-from discopy.cat import factory
+from discopy.cat import category
 
-@factory  # Ensure that composition of circuits remains a circuit.
+@category  # Ensure that composition of circuits remains a circuit.
 class Circuit(monoidal.Diagram):
     ob = monoidal.Nat
 
@@ -104,25 +104,13 @@ x_3 = ribbon.Ty('x')
 cup, cap, braid = (ribbon.Cup(x_3.r, x_3), ribbon.Cap(x_3.r, x_3), ribbon.Braid(x_3, x_3))
 link = cap >> x_3.r @ cap @ x_3 >> braid.r @ braid >> x_3.r @ cup @ x_3 >> cup
 
-@factory
+@category
 class Kauffman(ribbon.Diagram):
     ob = ribbon.Nat
 
-class Cup(ribbon.Cup, Kauffman):
-    pass
-
-class Cap(ribbon.Cap, Kauffman):
-    pass
-
-class Sum(ribbon.Sum, Kauffman):
-    pass
-Kauffman.cup_factory = Cup
-Kauffman.cap_factory = Cap
-Kauffman.sum_factory = Sum
-
 class Variable(ribbon.Box, Kauffman):
     pass
-Kauffman.braid = lambda x, y: Variable('A', 0, 0) @ x @ y + (Cup(x, y) >> Variable('A', 0, 0).dagger() >> Cap(x, y))
+Kauffman.braid = lambda x, y: Variable('A', 0, 0) @ x @ y + (Kauffman.Cup(x, y) >> Variable('A', 0, 0).dagger() >> Kauffman.Cap(x, y))
 K = ribbon.Functor(ob_map=lambda _: 1, ar_map={}, cod=Kauffman)
 ribbon.Equation(link, K(link), symbol='$\\mapsto$')
 ```
@@ -197,7 +185,7 @@ from discopy.tensor import Dim, Tensor
 
 Tensor[bool].bubble = lambda self, **_: self.map(lambda x: not x)
 
-@factory
+@category
 class Formula(frobenius.Diagram):
     ob = frobenius.Nat
 

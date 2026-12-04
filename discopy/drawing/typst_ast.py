@@ -89,7 +89,7 @@ class Float(TypstNode):
 
     def render(self, indent=0):
         s = f"{round(self.value, self.prec):.{self.prec}f}"
-        return s.rstrip('0').rstrip('.') if '.' in s else s
+        return s.rstrip("0").rstrip(".") if "." in s else s
 
 
 @dataclass
@@ -180,8 +180,8 @@ class Import(TypstNode):
         if self.members:
             return f'#import {path}: {", ".join(self.members)}'
         if self.alias:
-            return f'#import {path} as {self.alias}'
-        return f'#import {path}'
+            return f"#import {path} as {self.alias}"
+        return f"#import {path}"
 
 
 @dataclass

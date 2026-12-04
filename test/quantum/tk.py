@@ -22,15 +22,15 @@ def test_Circuit_to_tk():
     snake = (bell_state @ qubit >> qubit @ bell_effect)[::-1]
     tk_circ = snake.to_tk()
     assert repr(tk_circ) ==\
-        'tk.Circuit(3, 2)'\
-        '.H(1)'\
-        '.CX(1, 2)'\
-        '.CX(0, 1)'\
-        '.Measure(1, 1)'\
-        '.H(0)'\
-        '.Measure(0, 0)'\
-        '.post_select({0: 0, 1: 0})'\
-        '.scale(4)'
+        "tk.Circuit(3, 2)"\
+        ".H(1)"\
+        ".CX(1, 2)"\
+        ".CX(0, 1)"\
+        ".Measure(1, 1)"\
+        ".H(0)"\
+        ".Measure(0, 0)"\
+        ".post_select({0: 0, 1: 0})"\
+        ".scale(4)"
     assert repr((CX >> Measure(2) >> Swap(bit, bit)).to_tk())\
         == "tk.Circuit(2, 2).CX(0, 1).Measure(1, 0).Measure(0, 1)"
     assert repr((Bits(0) >> Id(bit) @ Bits(0)).to_tk())\
@@ -126,7 +126,7 @@ def test_mixed_permutation_to_tk():
     assert repr((Ket(1, 0, 0) >> qubit @ Measure() @ qubit >> swap_qubits
                  >> X @ bit @ qubit).to_tk())\
         == "tk.Circuit(3, 1).Measure(1, 0).X(0).X(2)"
-    post = ClassicalGate('post', bit ** 2, bit ** 2, np.eye(4).flatten())
+    post = ClassicalGate("post", bit ** 2, bit ** 2, np.eye(4).flatten())
     circuit = Ket(0, 0, 0) >> H @ qubit ** 2 >> Measure(2) @ qubit\
         >> post @ qubit >> Swap(bit, bit) @ qubit
     backend = tk.mockBackend({(0, 0): 512, (1, 0): 512})
@@ -147,7 +147,7 @@ def test_Discard_bit_to_tk():
 
 
 def test_override_bits_after_post_processing_to_tk():
-    NOT = ClassicalGate('NOT', bit, bit, [0, 1, 1, 0])
+    NOT = ClassicalGate("NOT", bit, bit, [0, 1, 1, 0])
     circuits = [
         Ket(0, 1) >> qubit @ Measure() >> qubit @ NOT
         >> Measure(override_bits=True),
@@ -162,7 +162,7 @@ def test_override_bits_after_post_processing_to_tk():
 
 
 def test_ClassicalGate_to_tk():
-    post = ClassicalGate('post', bit ** 2, bit ** 0, data=[0, 0, 0, 1])
+    post = ClassicalGate("post", bit ** 2, bit ** 0, data=[0, 0, 0, 1])
     assert (post[::-1] >> Swap(bit, bit)).to_tk().post_processing\
         == post[::-1] >> Swap(bit, bit)
     circuit = sqrt(2) @ Ket(0, 0) >> H @ Rx(0) >> CX >> Measure(2) >> post
@@ -239,7 +239,7 @@ def test_Bra_and_Measure_to_tk():
 def test_ClassicalGate_eval():
     backend = tk.mockBackend({
         (0, 0): 256, (0, 1): 256, (1, 0): 256, (1, 1): 256})
-    post = ClassicalGate('post', bit ** 2, bit ** 0, [1, 0, 0, 0])
+    post = ClassicalGate("post", bit ** 2, bit ** 0, [1, 0, 0, 0])
     assert post.eval(backend=backend) == Tensor[float]([0.25], Dim(1), Dim(1))
 
 
