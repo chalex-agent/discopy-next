@@ -52,7 +52,7 @@
 >
 > Do the work yourself and do not create another thread. When finished, use `send_thread_message` to report the PR URL, merge status, and any rendered SVG paths or exact output examples to `T-2dac708e-9f80-4af8-8397-d5611c475d2e`.
 
-- [WIP] @T-f7550135-2026-12-04 14:41 Types E, Predicate, Quantifier and the lexical combinators, closed-class English defaults
+- [x] Types E, Predicate, Quantifier and the lexical combinators, closed-class English defaults
 - [WIP] @T-f7550135-2026-12-04 14:41 Lexicon: default ob_map, every input of Bobcat and SPINDLE, type-driven open class, readings
 - [WIP] @T-f7550135-2026-12-04 14:41 Tree: a derivation annotated with its formulas, drawn, Thetis loves a mortal with its beta diagram and model
 - [WIP] @T-f7550135-2026-12-04 14:41 Classic examples in docstrings and test/montague/: scope, de re / de dicto, arXiv:2311.17813, open vocabulary
