@@ -808,8 +808,11 @@ class Backend(ABC):
 
         >>> assert Backend.stroke_params("black") == {}
         >>> assert Backend.stroke_params("white") == {"color": "white"}
+        >>> import numpy as np
+        >>> assert "color" in Backend.stroke_params(np.zeros(3))
         """
-        return {} if color == "black" else {"color": color}
+        return {} if isinstance(color, str) and color == "black"\
+            else {"color": color}
 
     @staticmethod
     def spider_color(box):
@@ -2371,7 +2374,7 @@ class TikZ(Backend):
         if looseness != 1:
             style = ", ".join(  # ty: ignore[no-matching-overload]
                 [style] * bool(style) + [f"looseness={looseness}"])
-        if color != "black":
+        if not (isinstance(color, str) and color == "black"):
             style = ", ".join(  # ty: ignore[no-matching-overload]
                 [style] * bool(style) + [f"color={self.format_color(color)}"])
 
@@ -2392,7 +2395,7 @@ class TikZ(Backend):
         for point in points:
             if tuple(point) not in self.nodes:
                 self.add_node(*point)
-        option = "" if color == "black"\
+        option = "" if isinstance(color, str) and color == "black"\
             else f"[color={self.format_color(color)}] "
         self.edgelayer.append(
             "\\draw {}({}.center) .. controls ({}.center) and ({}.center) .. "
@@ -2669,7 +2672,7 @@ class Typst(Backend):
             "stroke": self.stroke(color, linewidth)}
         cps = wire_bezier_points(source, target, bend_out)
         if style == "->":
-            fill = "black" if color == "black"\
+            fill = "black" if isinstance(color, str) and color == "black"\
                 else self.color_expr(self.format_color(color))
             cps, options["mark"] = None, Ident(f'(end: ">", fill: {fill})')
         if cps is not None:
@@ -2926,7 +2929,8 @@ class Matplotlib(Backend):
         >>> assert Matplotlib.stroke_color("black") is None
         >>> assert Matplotlib.stroke_color("white") == "white"
         """
-        return None if color == "black" else color
+        return None if isinstance(color, str) and color == "black"\
+            else color
 
     def dark_gid(self, kind):
         """
