@@ -189,8 +189,8 @@ The statement leaves choices open, and these are the ones made:
   `X ⟶ Y` with the memory on the right, under the five laws of
   [`abc.FeedbackCategory`](../discopy/abc.py): `StrictFeedback`.
 - An object of the compact semicategory is a pair `(X⁺, X⁻)` of objects of
-  `C`, read `X⁺ ⊗ X⁻`: the positive wires and the negative ones are two
-  lists, so that a positive object commutes with a negative one and nothing
+  `C`, read `X⁺ ⊗ X⁻`: its positive part and its negative part are kept
+  apart, so that a positive object commutes with a negative one and nothing
   else commutes. A positive morphism `pos f` goes from `(dom f, I)` to
   `(cod f, I)`, a negative one `neg f` from `(I, cod f)` to `(I, dom f)`, so
   the positive category is `C` and the negative one its opposite. The tensor

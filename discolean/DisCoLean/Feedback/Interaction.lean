@@ -3,8 +3,8 @@ import DisCoLean.Feedback.Term
 /-!
 # The geometry of delayed interaction
 
-A term `t : X ⟶ Y` of the free compact semicategory on a feedback category
-`C` runs on the morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to
+A term `t : X ⟶ Y` of the compact semicategory a feedback category `C`
+generates runs on the morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to
 `t.run B P N ψ : P ⊗ X⁺ ⟶ B ⊗ N ⊗ X⁻`, for any objects `B`, `P` and `N` of
 `C`. A positive morphism is composed before `ψ` and a negative one after it,
 a cup adds a wire that `ψ` leaves alone, a cap feeds back the wire it made,

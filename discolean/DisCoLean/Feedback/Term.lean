@@ -1,13 +1,14 @@
 import DisCoLean.Feedback.Category
 
 /-!
-# The free compact semicategory on a feedback category
+# The compact semicategory a feedback category generates
 
-A compact semicategory, see `DisCoLean.Feedback.Compact`, has for objects the
-pairs `(X⁺, X⁻)` of a positive and a negative object, read `X⁺ ⊗ X⁻`. The one
-a feedback category `C` generates has the objects of `C` on both sides, the
-half-delay from positive to negative the identity and the one back the delay
-of `C`. Its morphisms are the terms below up to the equations `Eqv`:
+A feedback category `C` generates a compact semicategory, given here by
+generators and equations: there is no structure of compact semicategories
+yet. An object is a pair `(X⁺, X⁻)` of objects of `C`, a positive and a
+negative one, read `X⁺ ⊗ X⁻`. The half-delay from positive to negative is the
+identity of `C` and the one back is its delay. A morphism is a term below up
+to the equations `Eqv`:
 
 - `pos f : (dom f, I) ⟶ (cod f, I)`, a morphism of `C` as a positive one,
 - `neg f : (I, cod f) ⟶ (I, dom f)`, the same as a negative one, reversed,
@@ -23,7 +24,7 @@ namespace DisCoLean.Feedback
 
 universe u v
 
-/-- The terms of the free compact semicategory on a feedback category. -/
+/-- The terms of the compact semicategory a feedback category generates. -/
 inductive Term (C : StrictFeedback.{u, v}) : Type (max u v) where
   | pos : C.Hom → Term C
   | neg : C.Hom → Term C
@@ -63,7 +64,7 @@ def WellTyped : Term C → Prop
 end Term
 
 open Term in
-/-- The equations of the free compact semicategory on a feedback category. -/
+/-- The equations of the compact semicategory a feedback category generates. -/
 inductive Eqv (C : StrictFeedback.{u, v}) : Term C → Term C → Prop where
   | refl (t) : Eqv C t t
   | symm {t u} : Eqv C t u → Eqv C u t

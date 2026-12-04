@@ -4,7 +4,7 @@ import DisCoLean.Feedback.Interaction
 # The inclusion of a feedback category is fully faithful
 
 A morphism `f` of a feedback category `C` is the positive morphism `pos f` of
-the free compact semicategory on `C`: this is a functor, `Eqv.pos_comp`, and
+the compact semicategory `C` generates: this is a functor, `Eqv.pos_comp`, and
 the semifunctor of the theorem.
 
 - It is faithful, `Eqv.faithful`: a positive morphism runs on the identity of
@@ -248,8 +248,8 @@ theorem toHom_into (t : Term C) (wellTyped : t.WellTyped) {X Y : C.Ob}
   simp only [toHom, cod_t]
   exact ⟨by rw [dom_run]; typing, by rw [cod_run]; typing⟩
 
-/-- The inclusion of a feedback category in the free compact semicategory on
-it is full: a term between positive objects is a positive morphism. -/
+/-- The inclusion of a feedback category in the compact semicategory it
+generates is full: a term between positive objects is a positive morphism. -/
 theorem full (t : Term C) (wellTyped : t.WellTyped) {X Y : C.Ob}
     (dom_t : t.dom = (X, C.unit)) (cod_t : t.cod = (Y, C.unit)) :
     Eqv C t (pos t.toHom) := by
@@ -265,8 +265,8 @@ theorem full (t : Term C) (wellTyped : t.WellTyped) {X Y : C.Ob}
 
 end Term
 
-/-- The inclusion of a feedback category in the free compact semicategory on
-it is faithful: equivalent positive morphisms are equal. -/
+/-- The inclusion of a feedback category in the compact semicategory it
+generates is faithful: equivalent positive morphisms are equal. -/
 theorem Eqv.faithful {f g : C.Hom} (eqv : Eqv C (Term.pos f) (Term.pos g)) :
     f = g := by
   have cod_g : C.cod g = C.cod f := (congrArg Prod.fst eqv.cod_eq).symm
