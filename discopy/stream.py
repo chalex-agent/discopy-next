@@ -145,11 +145,11 @@ class Ty[base](NamedGeneric):
     its arguments gives a stream equal to itself and to nothing built
     beside it:
 
-    >>> x = symmetric.Ty("x")
-    >>> assert Ty(x) == Ty(x)
-    >>> assert Ty.singleton(x) == Ty.singleton(x)
-    >>> assert Ty.sequence(x) != Ty.sequence(x)
-    >>> assert Ty(x).delay() != Ty(x).delay()
+    >>> X = symmetric.Ty("X")
+    >>> assert Ty(X) == Ty(X)
+    >>> assert Ty.singleton(X) == Ty.singleton(X)
+    >>> assert Ty.sequence(X) != Ty.sequence(X)
+    >>> assert Ty(X).delay() != Ty(X).delay()
 
     The two that are equal are so for a reason each: a constant stream has
     no thunk at all, and :meth:`singleton` passes the class itself rather
@@ -162,7 +162,7 @@ class Ty[base](NamedGeneric):
     you mean to look and compare the `now` of the result, which is what the
     `eq_up_to_n` of the module docstring does:
 
-    >>> assert Ty.sequence(x).unroll(3).now == Ty.sequence(x).unroll(3).now
+    >>> assert Ty.sequence(X).unroll(3).now == Ty.sequence(X).unroll(3).now
     """
     base = symmetric.Ty  # The underlying class of types.
 
@@ -203,9 +203,9 @@ class Ty[base](NamedGeneric):
         """
         Whether a stream of types is a generator, i.e. constant and atomic.
 
-        >>> x = symmetric.Ty("x")
-        >>> assert Ty(x).is_atomic and not Ty(x @ x).is_atomic
-        >>> assert not Ty.sequence(x).is_atomic
+        >>> X = symmetric.Ty("X")
+        >>> assert Ty(X).is_atomic and not Ty(X @ X).is_atomic
+        >>> assert not Ty.sequence(X).is_atomic
         """
         return self.is_constant and self.now.is_atomic
 
@@ -214,9 +214,9 @@ class Ty[base](NamedGeneric):
         """
         Constructs the stream with `x` now and the empty stream later.
 
-        >>> XY = Ty.singleton(symmetric.Ty("x", "y"))
+        >>> XY = Ty.singleton(symmetric.Ty("X", "Y"))
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
-        x @ y
+        X @ Y
         Ty()
         Ty()
         """
@@ -227,11 +227,11 @@ class Ty[base](NamedGeneric):
         """
         Delays a stream of types by pre-pending with the unit.
 
-        >>> XY = Ty(symmetric.Ty("x", "y")).delay()
+        >>> XY = Ty(symmetric.Ty("X", "Y")).delay()
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
         Ty()
-        x @ y
-        x @ y
+        X @ Y
+        X @ Y
         """
         return type(self)(self.base(), lambda: self)
 
@@ -242,11 +242,11 @@ class Ty[base](NamedGeneric):
         """
         Constructs the stream `x0`, `x1`, etc.
 
-        >>> XY = Ty.sequence(symmetric.Ty("x", "y"))
+        >>> XY = Ty.sequence(symmetric.Ty("X", "Y"))
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
-        x0 @ y0
-        x1 @ y1
-        x2 @ y2
+        X0 @ Y0
+        X1 @ Y1
+        X2 @ Y2
         """
         x = cls.base.cast(x)
         now = cls.base().tensor(*(cls.base(f"{obj}{n_steps}") for obj in x))
@@ -287,10 +287,10 @@ class Ty[base](NamedGeneric):
         """
         The last ``n`` objects of a stream of types, at every time step.
 
-        >>> XY = Ty.sequence(symmetric.Ty("x", "y")).last(1)
+        >>> XY = Ty.sequence(symmetric.Ty("X", "Y")).last(1)
         >>> for x in [XY.now, XY.later.now]: print(x)
-        y0
-        y1
+        Y0
+        Y1
         """
         if not 0 <= n <= len(self.now):
             raise ValueError(messages.NOT_SPLITTABLE.format(n, self.now))
@@ -395,10 +395,10 @@ def steps(typ: Ty) -> tuple:
     :meth:`Stream.ob_equation` compares objects, the same steps
     :func:`up_to_steps` compares arrows over, one type a step.
 
-    >>> x = symmetric.Ty("x")
-    >>> assert Ty.sequence(x) != Ty.sequence(x)
-    >>> assert steps(Ty.sequence(x)) == steps(Ty.sequence(x))
-    >>> assert steps(Ty(x).delay()) != steps(Ty(x))
+    >>> X = symmetric.Ty("X")
+    >>> assert Ty.sequence(X) != Ty.sequence(X)
+    >>> assert steps(Ty.sequence(X)) == steps(Ty.sequence(X))
+    >>> assert steps(Ty(X).delay()) != steps(Ty(X))
     """
     result = [typ.now]
     for _ in range(STEPS):
@@ -420,8 +420,8 @@ class Memory:  # pylint: disable=too-few-public-methods  # a subscript only
 
     >>> import pickle
     >>> from discopy import monoidal, stream
-    >>> box = Memory[symmetric.Box](MEMORY, *2 * [symmetric.Ty("x")])
-    >>> assert box != symmetric.Box(MEMORY, *2 * [symmetric.Ty("x")])
+    >>> box = Memory[symmetric.Box](MEMORY, *2 * [symmetric.Ty("X")])
+    >>> assert box != symmetric.Box(MEMORY, *2 * [symmetric.Ty("X")])
     >>> assert eval(repr(box)) == box == pickle.loads(pickle.dumps(box))
     """
     def __class_getitem__(cls, box_factory: type | tuple) -> type:
@@ -531,8 +531,8 @@ class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
     :meth:`id` — a bound method, so a fresh object each time but an equal
     one — where :meth:`Ty.singleton` passes the class:
 
-    >>> f = symmetric.Box("f", symmetric.Ty("x"), symmetric.Ty("x"))
-    >>> X, Y = Ty.sequence(symmetric.Ty("x")), Ty.sequence(symmetric.Ty("y"))
+    >>> f = symmetric.Box("f", symmetric.Ty("X"), symmetric.Ty("X"))
+    >>> X, Y = Ty.sequence(symmetric.Ty("X")), Ty.sequence(symmetric.Ty("Y"))
     >>> assert Stream(f) == Stream(f)
     >>> assert Stream.singleton(f) == Stream.singleton(f)
     >>> assert Stream.id(X) != Stream.id(X)
@@ -664,9 +664,9 @@ memory m0 has no head: no step before it writes that memory.
         intensional, so the boundary of a term would be equal to no object
         built beside it.
 
-        >>> x = symmetric.Ty("x")
-        >>> assert Stream.ob_equation(Ty.sequence(x), Ty.sequence(x))
-        >>> assert not Stream.ob_equation(Ty.sequence(x), Ty(x))
+        >>> X = symmetric.Ty("X")
+        >>> assert Stream.ob_equation(Ty.sequence(X), Ty.sequence(X))
+        >>> assert not Stream.ob_equation(Ty.sequence(X), Ty(X))
         """
         return testable.Equation(*objects, up_to=steps)
 
@@ -748,7 +748,7 @@ memory m0 has no head: no step before it writes that memory.
         A stream has no tree, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps
-        >>> dumps(Stream.sequence("f", Ty("x"), Ty("x")))
+        >>> dumps(Stream.sequence("f", Ty("X"), Ty("X")))
         Traceback (most recent call last):
         ...
         TypeError: A stream has no tree: its later is what a Python \

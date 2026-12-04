@@ -31,15 +31,15 @@ Summary
 
 Example
 -------
->>> x = Ty("x")
->>> assert Equation(Swap(x, x).trace(), Id(x))
+>>> X = Ty("X")
+>>> assert Equation(Swap(X, X).trace(), Id(X))
 
 The wait, the small loop, is a primitive which a symmetric feedback category
 equates to the big loop of the feedback of the swap: the free diagrams keep
 the two apart, see
 :meth:`~discopy.abc.SymmetricFeedbackCategory.wait_swap`.
 
->>> wait_swap = Equation(Wait(x), Swap(x, x.delay()).feedback())
+>>> wait_swap = Equation(Wait(X), Swap(X, X.delay()).feedback())
 >>> wait_swap.draw(doctest="docs/_static/feedback/wait.svg")
 
 .. image:: /_static/feedback/wait.svg

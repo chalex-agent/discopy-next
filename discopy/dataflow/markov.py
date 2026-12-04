@@ -34,12 +34,12 @@ Random walk
 -----------
 A random walk is a feedback loop: start at ``0`` and then add a random step.
 
->>> x = Ty("x")
->>> zero = Box("0", Ty(), x.head)
->>> rand = Box("rand", Ty(), x)
->>> plus = Box("+", x @ x, x)
->>> walk = (rand.delay() @ x.delay() >> zero @ plus.delay()
-...         >> FollowedBy(x) >> Copy(x)).feedback()
+>>> X = Ty("X")
+>>> zero = Box("0", Ty(), X.head)
+>>> rand = Box("rand", Ty(), X)
+>>> plus = Box("+", X @ X, X)
+>>> walk = (rand.delay() @ X.delay() >> zero @ plus.delay()
+...         >> FollowedBy(X) >> Copy(X)).feedback()
 >>> walk.draw(doctest="docs/_static/dataflow/feedback-random-walk.svg")
 
 .. image:: /_static/dataflow/feedback-random-walk.svg

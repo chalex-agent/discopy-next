@@ -1518,14 +1518,14 @@ class Backend(ABC):
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty("x")
-        >>> merge = Box("t", x ** 2, x, shape="triangle").to_drawing()
+        >>> X = Ty("X")
+        >>> merge = Box("t", X ** 2, X, shape="triangle").to_drawing()
         >>> merge.add_box_corners()
         >>> node, = (n for n in merge.positions if n.kind == "box")
         >>> Backend.triangle_corners(merge.positions, node)
         [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=1.0, y=0.25)]
 
-        >>> t = Box("t", x ** 3, x, shape="triangle")
+        >>> t = Box("t", X ** 3, X, shape="triangle")
         >>> (t >> t[::-1]).draw(doctest="docs/_static/drawing/triangle.svg")
 
         .. image:: /_static/drawing/triangle.svg
@@ -1723,7 +1723,7 @@ class Backend(ABC):
         drawn in their order.
 
         >>> from discopy.balanced import DualRailTwist, Ty, double_rail
-        >>> DualRailTwist(double_rail(Ty("x", "y"))).draw(
+        >>> DualRailTwist(double_rail(Ty("X", "Y"))).draw(
         ...     wire_labels=False, figsize=(2, 2),
         ...     doctest="docs/_static/balanced/twist-of-two-ribbons.svg")
 
@@ -1895,8 +1895,8 @@ class Transposed(Backend):
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty("x")
-    >>> (Box("f", Ty(), x) >> Box("g", x, x @ x)).draw(
+    >>> X = Ty("X")
+    >>> (Box("f", Ty(), X) >> Box("g", X, X @ X)).draw(
     ...     left_to_right=True,
     ...     doctest="docs/_static/drawing/left-to-right.svg")
 
@@ -2006,7 +2006,7 @@ class Transposed(Backend):
         >>> from discopy.monoidal import Box, Ty
         >>> parent = Matplotlib()
         >>> backend = Transposed(
-        ...     parent, Point(0, 0), Box("f", Ty("x"), Ty("x")).to_drawing())
+        ...     parent, Point(0, 0), Box("f", Ty("X"), Ty("X")).to_drawing())
         >>> backend.draw_halo([(0, 0), (0, .5), (1, .5), (1, 1)])
         >>> assert len(parent.axis.patches) == 1
         >>> plt.close(parent.axis.figure)
@@ -2338,9 +2338,9 @@ class TikZ(Backend):
         the node, e.g. the symbol of an equation in a large drawing.
 
         >>> from discopy.monoidal import Ty, Box, Equation
-        >>> x = Ty("x")
+        >>> X = Ty("X")
         >>> tikz = TikZ(use_tikzstyles=False)
-        >>> drawing = Equation(Box("f", x, x), Box("g", x, x)).to_drawing()
+        >>> drawing = Equation(Box("f", X, X), Box("g", X, X)).to_drawing()
         >>> tikz.draw_spiders(drawing, nodesize=0.5)
         >>> print(tikz.nodelayer[0].split("]")[0] + "]")
         \\node [circle, fill=none, inner sep=0.1667em, label={center:{=}}]
@@ -2657,7 +2657,7 @@ class Typst(Backend):
         :class:`~discopy.monoidal.Equation`.
 
         >>> from discopy.frobenius import Ty, Spider
-        >>> spider = Spider(1, 1, Ty("x"))
+        >>> spider = Spider(1, 1, Ty("X"))
         >>> for shape in SHAPES:
         ...     spider.shape = shape
         ...     call, *_ = Typst().spider_shape(spider, 0, 0)
