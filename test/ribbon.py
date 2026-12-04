@@ -4,7 +4,7 @@ from discopy.ribbon import *
 
 
 def test_to_ribbons_width():
-    x = Ty('x')
+    x = Ty("x")
 
     # By default the two wires of each ribbon are four times closer.
     drawing = Diagram.twist(x).to_ribbons().to_drawing()
@@ -20,7 +20,7 @@ def test_to_ribbons_width():
 def test_to_ribbons_default_and_zero_width():
     from discopy import config
 
-    x = Ty('x')
+    x = Ty("x")
     twist = Diagram.twist(x)
 
     # width=None pulls the default width from discopy.config.
@@ -32,7 +32,7 @@ def test_to_ribbons_default_and_zero_width():
 
 
 def test_to_ribbons_trace_width():
-    x = Ty('x')
+    x = Ty("x")
 
     # The looped ribbon of a trace stays compressed all the way around, even
     # though its wires are rotated (the adjoint keeps the region between).
@@ -48,7 +48,7 @@ def test_to_ribbons_trace_width():
 
 
 def test_to_ribbons_gadgets():
-    x = Ty('x')
+    x = Ty("x")
     trace = Braid(x, x).trace(left=True)
 
     # Cups, caps, braids and twists each become a single dual rail box.
@@ -63,7 +63,7 @@ def test_to_ribbons_gadgets():
 
 
 def test_to_ribbons_gadgets_eval_repr():
-    x = Ty('x')
+    x = Ty("x")
     boxes = Braid(x, x).trace(left=True).to_ribbons().boxes
     for box in boxes + [box.dagger() for box in boxes]:
         assert eval(repr(box), Diagram.environment()) == box
@@ -71,9 +71,9 @@ def test_to_ribbons_gadgets_eval_repr():
 
 def test_to_ribbons_box():
     from discopy.balanced import double_rail
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     # A generator is doubled into a box on the rails of its ribbons.
-    f, g = Box('f', x, x @ y), Box('g', x @ y, x)
+    f, g = Box("f", x, x @ y), Box("g", x @ y, x)
     doubled, = f.to_ribbons(width=None).boxes
     assert doubled.dom == double_rail(x)
     assert doubled.cod == double_rail(x @ y)
@@ -84,7 +84,7 @@ def test_to_ribbons_box():
 def test_Kauffman(monkeypatch):
     monkeypatch.setattr(Ty, "l", property(lambda self: self))
     monkeypatch.setattr(Ty, "r", property(lambda self: self))
-    x, A = Ty('x'), Box('A', Ty(), Ty())
+    x, A = Ty("x"), Box("A", Ty(), Ty())
 
     class Polynomial(Diagram):
         def braid(x, y):
@@ -97,16 +97,16 @@ def test_Kauffman(monkeypatch):
 
 
 def test_rotate():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert Twist(x).r == Twist(x.r)
     assert Braid(x, y).dagger().r == Braid(x.r, y.r).dagger()
-    rotated = (Box('f', Ty(), y @ x) >> Braid(x, y).dagger()).r
+    rotated = (Box("f", Ty(), y @ x) >> Braid(x, y).dagger()).r
     assert Diagram(rotated.inside, rotated.dom, rotated.cod) == rotated
 
 
 def test_rotation_is_well_typed():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x @ y, x @ y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x @ y, x @ y)
     snake = Cap(x, x.r) @ x >> x @ Cup(x.r, x)
     for diagram in (f >> Braid(x, y), snake, f >> Twist(x) @ y,
                     f >> Twist(x)[::-1] @ y):
@@ -120,7 +120,7 @@ def test_rotation_is_well_typed():
 
 def test_cup_joins_two_distinct_wires():
     from pytest import raises
-    n = Ty('n')
+    n = Ty("n")
     for i in range(2):
         with raises(ValueError, match="distinct"):
             Id(n @ n.r).cup(i, i)
@@ -128,20 +128,20 @@ def test_cup_joins_two_distinct_wires():
 
 def test_to_hypergraph():
     # A twist is not the identity: it stays a box of the hypergraph.
-    x = Ty('x')
+    x = Ty("x")
     assert Diagram.twist(x).to_hypergraph().boxes == (Diagram.twist(x), )
 
 
 def test_functor_factory():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert Diagram.Functor is Functor
     assert Diagram.Functor({x: y}, {})(Twist(x)) == Twist(y)
     assert Diagram.Functor({x: y}, {})(Braid(x, x)) == Braid(y, y)
 
 
 def test_sum_factory():
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
     assert Diagram.Sum is Sum and type(f + f) is Sum
 
 
@@ -149,7 +149,7 @@ def test_dual_rail_to_tree():
     """#168: DualRailCup and DualRailCap wrote no left or right, so a dual
     rail cup or cap could not be read back."""
     from discopy.utils import dumps, loads
-    x = Ty('x')
+    x = Ty("x")
     diagram = DualRail()(Cap(x, x.r) >> Cup(x, x.r))
     assert loads(dumps(diagram)) == diagram
     for box in (DualRailCup(x @ x, x.r @ x.r), DualRailCap(x @ x, x.r @ x.r)):
@@ -159,20 +159,20 @@ def test_dual_rail_to_tree():
 
 
 def test_dual_rail_delay():
-    x = Ty('x')
+    x = Ty("x")
     for diagram in [Cup(x, x.r), Cap(x, x.l), Twist(x), Braid(x, x)]:
         assert diagram.delay().to_ribbons() == diagram.to_ribbons().delay()
 
 
 def test_Bubble_to_ribbons():
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
     assert f.bubble(name="N").to_ribbons() == f.to_ribbons().bubble(name="N")
 
 
 def test_feedback_to_ribbons_is_built_from_its_argument():
-    x = Ty('x')
-    g = Box('g', x @ x, x @ x)
+    x = Ty("x")
+    g = Box("g", x @ x, x @ x)
     rails = g.to_ribbons()
     assert Trace(g).to_ribbons(width=0) == Trace(g)
     assert (Trace(g) + Trace(g)).to_ribbons()\
@@ -192,7 +192,7 @@ def test_Tangle_against_the_toric_code():
     D = Double(GroupAlgebra(Cyclic[2]))
     V = Representation[D].direct_sum([
         Representation[D].anyon(0, -1), Representation[D].anyon(1, -1)])
-    x = Ty('x')
+    x = Ty("x")
     F = Rep(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
 
     def ev(diagram):
@@ -230,7 +230,7 @@ def test_Tangle_against_the_toric_code():
 
 
 def test_ribbon_layer_reads_braid_words_as_plumbing():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     word = BraidWord(x @ y, [1])
     assert Layer.is_plumbing_box(word)
     assert (word >> Twist(y) @ x).foliation()\
@@ -238,7 +238,7 @@ def test_ribbon_layer_reads_braid_words_as_plumbing():
 
 
 def test_ribbon_cups_and_caps_are_not_matchings():
-    x = Ty('x')
+    x = Ty("x")
     diagram = Cup(x, x.r) >> Cap(x, x.r)
     tangle, = diagram.foliation().boxes
     assert isinstance(tangle, Tangle)
@@ -250,7 +250,7 @@ def test_ribbon_cups_and_caps_are_not_matchings():
 
 def test_Tangle_of_stacked_loops_is_a_fixed_point():
     from discopy.utils import dumps, loads
-    x = Ty('x')
+    x = Ty("x")
     loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
     tangle = Tangle(loop(x.r) >> loop(x))
     assert Tangle(tangle.generators).generators == tangle.generators
@@ -258,7 +258,7 @@ def test_Tangle_of_stacked_loops_is_a_fixed_point():
 
 
 def test_Tangle_absorbs_a_braid_word_beside_it():
-    x = Ty('x')
+    x = Ty("x")
     tangle, word = Tangle(Twist(x)), BraidWord(x @ x, [1])
     for diagram in (tangle @ word, word @ tangle, tangle @ x @ word):
         assert len(diagram.inside) == 1

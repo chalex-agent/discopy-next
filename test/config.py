@@ -17,7 +17,7 @@ def test_COLORS_have_a_dark_shade():
 
 
 def test_BOX_DRAWING_ATTRIBUTES_are_the_defaults_of_a_drawn_box():
-    box = Box('f', Ty('x'), Ty('y'), color="red")
+    box = Box("f", Ty("x"), Ty("y"), color="red")
     drawn, = box.to_drawing().boxes
     for attribute, default in BOX_DRAWING_ATTRIBUTES.items():
         expected = "red" if attribute == "color" else default(drawn)
@@ -33,14 +33,14 @@ def label_sizes(diagram, **params):
 
 
 def test_DRAWING_DEFAULT_fontsize_is_the_size_of_box_and_wire_labels():
-    f = Box('f', Ty('x'), Ty('y'))
+    f = Box("f", Ty("x"), Ty("y"))
     equation = Equation(f, f)
     default = DRAWING_DEFAULT["fontsize"]
     spiders = DRAWING_DEFAULT["fontsize_spiders"]
     assert (default, spiders) == (10, 12)
     assert label_sizes(equation) == {
-        ('x', default), ('y', default), ('f', default), ('=', spiders)}
+        ("x", default), ("y", default), ("f", default), ("=", spiders)}
     assert label_sizes(equation, fontsize=20, fontsize_types=8) == {
-        ('x', 8), ('y', 8), ('f', 20), ('=', spiders)}
+        ("x", 8), ("y", 8), ("f", 20), ("=", spiders)}
     assert equation.to_svg() == equation.to_svg(
         fontsize=default, fontsize_types=default)

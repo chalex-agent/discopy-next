@@ -33,7 +33,7 @@ Summary
 Axioms
 ------
 
->>> x = Ty('x')
+>>> x = Ty("x")
 
 >>> merge, noise = Merge(x), Merge(x, n=0)
 
@@ -44,7 +44,7 @@ Commutative monoid
 >>> associativity = Equation(merge @ x >> merge, x @ merge >> merge)
 >>> commutativity = Equation(Swap(x, x) >> merge, merge)
 >>> assert unitality and associativity and commutativity
->>> Equation(unitality, associativity, commutativity, symbol='').draw(
+>>> Equation(unitality, associativity, commutativity, symbol="").draw(
 ...     doctest="docs/_static/frobenius/monoid.svg")
 
 .. image:: /_static/frobenius/monoid.svg
@@ -96,8 +96,8 @@ class Layer(symmetric.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert Layer(Merge(x), y, f, Noise(y)).boxes_or_types == (
     ...     Function(x @ y, [0, 0, 1]), f, Noise(y))
     """
@@ -134,7 +134,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
         Example
         -------
-        >>> assert Diagram.Spider(3, 1, Ty('x')) == Merge(Ty('x'), 3)
+        >>> assert Diagram.Spider(3, 1, Ty("x")) == Merge(Ty("x"), 3)
         """
         if phase is not None or n_legs_out != 1:
             raise ValueError(messages.NO_SUCH_SPIDER.format(
@@ -155,7 +155,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         A category with native functions merges a type as one
         :class:`Function`.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.merge(x @ y) == Function(x @ y, [0, 1, 0, 1])
         """
         if cls.Function.ar is cls:
@@ -179,7 +179,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
         ...     == Function(x @ y, [1, 0, 0])
         >>> assert Diagram.from_function([1, 0], x @ y) == Swap(y, x)
@@ -219,7 +219,7 @@ class Function(Diagram.Box):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> f = Function(x @ y, [1, 0, 0])
     >>> assert f.dom == y @ x @ x
     >>> assert Equation(f, y @ Merge(x) >> Swap(y, x))
@@ -230,7 +230,7 @@ class Function(Diagram.Box):
     Tensoring functions gives one function:
 
     >>> assert Merge(x) @ Noise(y) == Function(x @ y, [0, 0])
-    >>> f.draw(doctest='docs/_static/comarkov/function.svg')
+    >>> f.draw(doctest="docs/_static/comarkov/function.svg")
 
     .. image:: /_static/comarkov/function.svg
         :align: center
@@ -276,7 +276,7 @@ class Function(Diagram.Box):
         The number of merges and noises the function fuses, i.e. of its
         outputs not reached exactly once, so that a permutation counts zero.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Merge(x).size == Noise(x).size == 1
         >>> assert Function(x @ y, [0, 0]).size == 2
         """
@@ -304,7 +304,7 @@ class Function(Diagram.Box):
         """
         The cofunction of the same list, when the category is also Markov.
 
-        >>> Merge(Ty('x')).dagger()
+        >>> Merge(Ty("x")).dagger()
         Traceback (most recent call last):
             ...
         discopy.utils.AxiomError: Merge(x) has no dagger: comarkov.Diagram \
@@ -323,7 +323,7 @@ is not a dagger category.
         Parameters:
             other : The function to compose with.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert (Noise(x) @ x).fuse(Merge(x)) == Id(x)
         """
         assert_iscomposable(self, other)
@@ -335,7 +335,7 @@ is not a dagger category.
         Tensoring plumbing with plumbing gives one wider function, the
         dual of :meth:`~discopy.markov.Cofunction.tensor`.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Merge(x).tensor(y, Noise(x))\\
         ...     == Function(x @ y @ x, [0, 0, 1])
         """
@@ -384,7 +384,7 @@ class Permutation(symmetric.Permutation, Diagram.Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert isinstance(Swap(x, y), Function)
     >>> assert Swap(x, y) @ Merge(x) == Function(y @ x @ x, [1, 0, 2, 2])
     """
@@ -425,8 +425,8 @@ class Merge(Function):
 
         Example
         -------
-        >>> merge = Merge(Ty('x'), 3)
-        >>> assert merge.premises == {"x": Ty('x'), "n": 3}
+        >>> merge = Merge(Ty("x"), 3)
+        >>> assert merge.premises == {"x": Ty("x"), "n": 3}
         >>> assert merge.rule(**merge.premises) == merge
         """
         return {"x": self.cod, "n": len(self.dom)}
@@ -441,7 +441,7 @@ class Merge(Function):
         The arguments of :meth:`__new__`, which a pickle needs.
 
         >>> from pickle import dumps, loads
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert loads(dumps(Merge(x))) == Merge(x)
         >>> assert loads(dumps(Noise(x))) == Noise(x)
         """
@@ -525,8 +525,8 @@ class Functor(symmetric.Functor):
     input comes from, it comes out the same.
 
     >>> from discopy.python import additive
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> F = Functor({x: int}, {f: lambda n: n + 1, g: lambda n: 2 * n},
     ...             cod=additive.Function)
     >>> assert F(f @ g >> Merge(x))(41, 0) == 42

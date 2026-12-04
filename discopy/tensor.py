@@ -34,12 +34,12 @@ A :class:`CMap` is a tensor network stored as a combinatorial map, whose
 boxes are tensors, edges are summed indices and boundary ports are free
 indices. Swaps, cups and caps become wiring while spiders stay as boxes.
 
->>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+>>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
 >>> assert (vector >> vector[::-1]).to_map().eval().array == 1
 
->>> with backend('jax'):  # doctest: +EXTRA
+>>> with backend("jax"):  # doctest: +EXTRA
 ...     import jax, jax.numpy as jnp
-...     b = lambda x: Box[float]('v', Dim(1), Dim(2), x * jnp.ones(2))
+...     b = lambda x: Box[float]("v", Dim(1), Dim(2), x * jnp.ones(2))
 ...     f = lambda x: (b(x) >> b(x)[::-1]).to_map().eval().array
 ...     assert jax.grad(f)(1.) == 4.
 """
@@ -134,7 +134,7 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
 
     We can also use jax.numpy using :func:`backend`.
 
-    >>> with backend('jax'):
+    >>> with backend("jax"):
     ...     f = lambda *xs: d.lambdify(phi, psi, dtype=float)(*xs).array
     ...     import jax
     ...     assert jax.grad(f)(1., 2.) == 2.
@@ -367,7 +367,7 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
         assert_isatomic(typ, Dim)
         n, = typ.inside
         dom, cod = typ ** n_legs_in, typ ** n_legs_out
-        with backend('numpy') as np:
+        with backend("numpy") as np:
             array = np.zeros((dom @ cod).inside, dtype=cls.dtype or int)
         for i in range(n):
             index = len(dom @ cod) * (i, )
@@ -400,7 +400,7 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
         Example
         -------
         >>> from discopy import markov
-        >>> n = markov.Ty('n')
+        >>> n = markov.Ty("n")
         >>> F = Functor(
         ...     ob_map={n: Dim(2)}, ar_map={}, dom=markov.Diagram, dtype=int)
         >>> assert F(markov.Copy(n, 2)) == Tensor[int].copy(Dim(2), 2)\\
@@ -439,7 +439,7 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
         >>> assert Tensor.basis(Dim(2, 2), 1)\\
         ...     == Tensor.basis(Dim(2), 0) @ Tensor.basis(Dim(2), 1)
         """
-        with backend('numpy') as np:
+        with backend("numpy") as np:
             array = np.zeros(product(x.inside), dtype=cls.dtype or int)
             array[i] = 1
         return cls(array, Dim(1), x)
@@ -540,9 +540,9 @@ class Functor(frobenius.Functor):
     Example
     -------
     >>> n, s = map(rigid.Ty, "ns")
-    >>> Alice = rigid.Box('Alice', rigid.Ty(), n)
-    >>> loves = rigid.Box('loves', rigid.Ty(), n.r @ s @ n.l)
-    >>> Bob = rigid.Box('Bob', rigid.Ty(), n)
+    >>> Alice = rigid.Box("Alice", rigid.Ty(), n)
+    >>> loves = rigid.Box("loves", rigid.Ty(), n.r @ s @ n.l)
+    >>> Bob = rigid.Box("Bob", rigid.Ty(), n)
     >>> diagram = Alice @ loves @ Bob\\
     ...     >> rigid.Cup(n, n.r) @ s @ rigid.Cup(n.l, n)
 
@@ -556,7 +556,7 @@ class Functor(frobenius.Functor):
     >>> rewrite = diagram\\
     ...     .transpose_box(2).transpose_box(0, left=True).normal_form()
     >>> Equation(diagram, rewrite).draw(
-    ...     figsize=(8, 3), doctest='docs/_static/tensor/rewrite.svg')
+    ...     figsize=(8, 3), doctest="docs/_static/tensor/rewrite.svg")
 
     .. image:: /_static/tensor/rewrite.svg
         :align: center
@@ -596,11 +596,11 @@ class Functor(frobenius.Functor):
         or a ``contractor``.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = frobenius.Ty('x')
-        >>> f = frobenius.Box('f', x, x)
+        >>> x = frobenius.Ty("x")
+        >>> f = frobenius.Box("f", x, x)
         >>> F = Functor({x: 2}, {f: [[0, 1], [1, 0]]}, dtype=int)
         >>> assert loads(dumps(F)) == F and loads(dumps(F)).dtype is int
-        >>> dumps(Functor({x: 2}, {}, order='C'))
+        >>> dumps(Functor({x: 2}, {}, order="C"))
         Traceback (most recent call last):
         ...
         TypeError: A tensor functor with params or a contractor has no tree: \
@@ -609,7 +609,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         if self.params or self.contractor is not None:
             raise TypeError(messages.NO_TREE_PARAMS)
         return super().to_tree() | (
-            {} if self.optimize == "greedy" else {'optimize': self.optimize})
+            {} if self.optimize == "greedy" else {"optimize": self.optimize})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Functor:
@@ -619,7 +619,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         an explicit path.
         """
         functor = cat.Functor.from_tree(tree)
-        optimize = tree.get('optimize', "greedy")
+        optimize = tree.get("optimize", "greedy")
         assert_isinstance(optimize, (str, bool, list))
         return cls(functor.ob_map, functor.ar_map, dom=functor.dom,
                    dtype=functor.cod.dtype, optimize=optimize)
@@ -639,8 +639,8 @@ they go to the einsum of a backend verbatim, which a file should not reach.
 
         Example
         -------
-        >>> n = frobenius.Ty('n')
-        >>> g = frobenius.Box('g', n, n)
+        >>> n = frobenius.Ty("n")
+        >>> g = frobenius.Box("g", n, n)
         >>> F = Functor({n: Dim(2, 3)}, {g: list(range(36))}, dtype=int)
         >>> cup = frobenius.Cup(n, n)
         >>> assert F(cup) == F(frobenius.Spider(2, 0, n))\\
@@ -693,7 +693,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
 
         Example
         -------
-        >>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+        >>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
         >>> F = Functor(ob_map=lambda dim: dim,
         ...             ar_map=lambda box: box.array, dtype=int)
         >>> arrays, indices, inputs, outputs = F.operands(
@@ -772,8 +772,8 @@ they go to the einsum of a backend verbatim, which a file should not reach.
 
         Example
         -------
-        >>> x = frobenius.Ty('x')
-        >>> f = frobenius.Box('f', frobenius.Ty(), x @ x)
+        >>> x = frobenius.Ty("x")
+        >>> f = frobenius.Box("f", frobenius.Ty(), x @ x)
         >>> F = Functor({x: 3}, {f: [[1, 1, 0], [0, 1, 1], [1, 0, 1]]},
         ...             dtype=int)
         >>> graph = frobenius.Hypergraph(
@@ -861,7 +861,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         Example
         -------
         >>> from discopy import compact
-        >>> n = compact.Ty('n')
+        >>> n = compact.Ty("n")
         >>> F = Functor({n: Dim(2, 3)}, {}, dom=compact.Diagram, dtype=int)
         >>> cup = compact.Cup(n, n.r)
         >>> assert F(cup) == F(compact.Id(n @ n.r) >> cup)\\
@@ -879,7 +879,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
             if isinstance(contractor, (NumPy, JAX, Contractor))\
             else self.params
         if isinstance(contractor, NumPy) and self.optimize in ("greedy", True):
-            params['optimize'] = ("greedy", sys.maxsize)
+            params["optimize"] = ("greedy", sys.maxsize)
         array = contractor.einsum(*operands, inputs + outputs, **params)
         return self.cod(array, self(other.dom), self(other.cod))
 
@@ -891,7 +891,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
 
     Example
     -------
-    >>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+    >>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
     >>> diagram = vector[::-1] >> vector @ vector
     >>> print(diagram)
     vector[::-1] >> vector >> Dim(2) @ vector
@@ -902,7 +902,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
 
     >>> import numpy as np
     >>> assert Box[np.float64] is Box[float]
-    >>> Box('f', Dim(1), Dim(1), [0.5])
+    >>> Box("f", Dim(1), Dim(1), [0.5])
     tensor.Box[float]('f', Dim(1), Dim(1), data=[0.5])
     """
     @classmethod
@@ -970,7 +970,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
 
         Examples
         --------
-        >>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+        >>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
         >>> assert (vector >> vector[::-1]).eval().array == 1
         >>> assert (vector >> vector[::-1]).eval(
         ...     optimize="optimal").array == 1
@@ -978,7 +978,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         ...     contractor=Quimb()).array == 1
         >>> (vector >> vector[::-1]).eval()
         Tensor[int]([1], dom=Dim(1), cod=Dim(1))
-        >>> (vector @ Box('half', Dim(1), Dim(1), [0.5])).eval()
+        >>> (vector @ Box("half", Dim(1), Dim(1), [0.5])).eval()
         Tensor[float]([0. , 0.5], dom=Dim(1), cod=Dim(2))
         """
         category = self.category if isinstance(self, cmap.CMap) else self.ar
@@ -1013,7 +1013,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
 
         Examples
         --------
-        >>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+        >>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
         >>> t_net = (vector >> vector[::-1]).to_quimb()  # doctest: +EXTRA
         >>> assert t_net.contract(preserve_tensor=True).data == 1
         >>> t_net = vector[::-1].to_quimb(dtype=complex)  # doctest: +EXTRA
@@ -1039,7 +1039,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         --------
         >>> import numpy as np
         >>> from tensornetwork import Node, Edge  # doctest: +EXTRA
-        >>> vector = Box('vector', Dim(1), Dim(2), [0, 1])
+        >>> vector = Box("vector", Dim(1), Dim(2), [0, 1])
         >>> nodes, output_edge_order = vector.to_tn()
         >>> node, = nodes
         >>> assert node.name == "vector" and np.all(node.tensor == [0, 1])
@@ -1050,7 +1050,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
             dtype = self.dtype
         nodes = [
             tn.CopyNode(
-                2, dim, f'input_{i}',
+                2, dim, f"input_{i}",
                 dtype=dtype)  # ty: ignore[invalid-argument-type]
             for i, dim in enumerate(self.dim(self.dom).inside)]
         inputs, outputs = [n[0] for n in nodes], [n[1] for n in nodes]
@@ -1151,14 +1151,14 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
 
     Example
     -------
-    >>> b1 = Box('sauce_0', Dim(1), Dim(2), data=[0.84193562, 0.91343221])
+    >>> b1 = Box("sauce_0", Dim(1), Dim(2), data=[0.84193562, 0.91343221])
     >>> b1.eval()
     Tensor[float]([0.84193562, 0.91343221], dom=Dim(1), cod=Dim(2))
     """
 
     def __setstate__(self, state):
         if "data" not in state and state.get("_array", None) is not None:
-            state['data'] = state['_array']
+            state["data"] = state["_array"]
             del state["_array"]
         super().__setstate__(state)
         # set by the __setstate__ of the parent
@@ -1215,12 +1215,12 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
         e.g. ``torch.float64``, being no class at all.
 
         >>> import numpy as np
-        >>> f = Box('f', Dim(2), Dim(2), np.array([[0, 1], [1, 0]]))
-        >>> assert f == Box('f', Dim(2), Dim(2), [[0, 1], [1, 0]])\\
-        ...     == Box('f', Dim(2), Dim(2), [0, 1, 1, 0])
-        >>> assert f != Box('f', Dim(2), Dim(2), [0, 1, 1, 1])
+        >>> f = Box("f", Dim(2), Dim(2), np.array([[0, 1], [1, 0]]))
+        >>> assert f == Box("f", Dim(2), Dim(2), [[0, 1], [1, 0]])\\
+        ...     == Box("f", Dim(2), Dim(2), [0, 1, 1, 0])
+        >>> assert f != Box("f", Dim(2), Dim(2), [0, 1, 1, 1])
         >>> assert len({f, f.dagger().dagger()}) == 1
-        >>> g = Box('g', Dim(2), Dim(2), np.array([[np.nan, 1], [0, 1]]))
+        >>> g = Box("g", Dim(2), Dim(2), np.array([[np.nan, 1], [0, 1]]))
         >>> assert g == g and len({g, g.dagger().dagger()}) == 1
         """
         def canonical(x):
@@ -1235,7 +1235,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
 
         data = getattr(self.data, "tolist", lambda: self.data)()
         if isinstance(data, list) and any(isinstance(x, list) for x in data):
-            with backend('numpy') as np:
+            with backend("numpy") as np:
                 data = np.array(data).reshape(-1).tolist()
         entries = () if data is None\
             else tuple(data) if isinstance(data, list) else (data, )
@@ -1251,11 +1251,11 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
         equals by :meth:`setoid` whatever array it holds.
 
         >>> import numpy as np
-        >>> f = Box('f', Dim(1), Dim(2), np.array([np.nan, -np.inf]))
-        >>> print(repr(f).split('data=')[1])
+        >>> f = Box("f", Dim(1), Dim(2), np.array([np.nan, -np.inf]))
+        >>> print(repr(f).split("data=")[1])
         [float('nan'), float('-inf')])
         >>> from discopy import tensor
-        >>> assert eval(repr(f), {'tensor': tensor, 'Dim': Dim}) == f
+        >>> assert eval(repr(f), {"tensor": tensor, "Dim": Dim}) == f
         """
         if self.data is None:
             return super().__repr__()
@@ -1287,11 +1287,11 @@ class Spider[dtype](frobenius.Spider, Box[dtype]):
 
     Examples
     --------
-    >>> vector = Box('vec', Dim(1), Dim(2), [0, 1])
+    >>> vector = Box("vec", Dim(1), Dim(2), [0, 1])
     >>> spider = Spider(1, 2, Dim(2))
     >>> assert (vector >> spider).eval() == (vector @ vector).eval()
     >>> Equation(vector >> spider, vector @ vector).draw(figsize=(3, 2),
-    ...     doctest='docs/_static/tensor/frobenius-example.svg')
+    ...     doctest="docs/_static/tensor/frobenius-example.svg")
 
     .. image:: /_static/tensor/frobenius-example.svg
         :align: center
@@ -1356,15 +1356,15 @@ class Elementwise(Box):
     >>> men_are_mortal = (men >> mortal.bubble()).bubble()
     >>> assert men_are_mortal.eval(dtype=bool)
     >>> men_are_mortal.draw(wire_labels=False,
-    ...                     doctest='docs/_static/tensor/men-are-mortal.svg')
+    ...                     doctest="docs/_static/tensor/men-are-mortal.svg")
 
     .. image:: /_static/tensor/men-are-mortal.svg
         :align: center
 
     >>> from sympy import Expr  # doctest: +EXTRA
     >>> from sympy.abc import x
-    >>> f = Box('f', Dim(2), Dim(2), [1, 0, 0, x])
-    >>> g = Box('g', Dim(2), Dim(2), [-x, 0, 0, 1])
+    >>> f = Box("f", Dim(2), Dim(2), [1, 0, 0, x])
+    >>> g = Box("g", Dim(2), Dim(2), [-x, 0, 0, 1])
     >>> def grad(diagram, var):
     ...     return diagram.bubble(
     ...         func=lambda x: getattr(x, "diff", lambda _: 0)(var),
@@ -1374,7 +1374,7 @@ class Elementwise(Box):
     >>> assert lhs.eval(dtype=Expr) == rhs.eval(dtype=Expr)
 
     >>> Equation(lhs, rhs).draw(figsize=(5, 2), wire_labels=False,
-    ...                         doctest='docs/_static/tensor/product-rule.svg')
+    ...                         doctest="docs/_static/tensor/product-rule.svg")
 
     .. image:: /_static/tensor/product-rule.svg
         :align: center
@@ -1413,7 +1413,7 @@ class Elementwise(Box):
         its entries, so that a bubble holding a list hashes as a box does.
 
         >>> import numpy as np
-        >>> f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
+        >>> f = Box("f", Dim(2), Dim(2), [1, 0, 0, 1])
         >>> assert f.bubble(data=np.array([1, 2])) == f.bubble(data=[1, 2])
         >>> assert len({f.bubble(data=[1, 2]), f.bubble(data=[1, 3])}) == 2
 
@@ -1446,12 +1446,12 @@ class Elementwise(Box):
         The gradient of an elementwise box is given by the chain rule.
 
         >>> from sympy.abc import x  # doctest: +EXTRA
-        >>> g = Box('g', Dim(2), Dim(2), [2 * x, 0, 0, x + 1])
+        >>> g = Box("g", Dim(2), Dim(2), [2 * x, 0, 0, x + 1])
         >>> f = lambda d: d.bubble(func=lambda x: x ** 2, drawing_name="f")
         >>> lhs, rhs = Box.grad(f(g), x), f(g).grad(x)
 
         >>> Equation(lhs, rhs).draw(wire_labels=False,
-        ...     doctest='docs/_static/tensor/chain-rule.svg')
+        ...     doctest="docs/_static/tensor/chain-rule.svg")
 
         .. image:: /_static/tensor/chain-rule.svg
             :align: center
@@ -1506,7 +1506,7 @@ class Diff:
     >>> from discopy import tensor
     >>> assert Diff(x) == eval(repr(Diff(x))) != Diff(y)
     >>> assert eval(repr(Diff(x, abs))) == Diff(x, abs)
-    >>> f = Box('f', Dim(2), Dim(2), [x, 0, 0, y])
+    >>> f = Box("f", Dim(2), Dim(2), [x, 0, 0, y])
     >>> assert f.grad(x) == f.grad(x) != f.grad(y)
     """
     def __init__(self, var, func=None):

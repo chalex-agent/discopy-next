@@ -5,74 +5,74 @@ from discopy.utils import dumps, from_tree, loads
 from discopy.lambek.categorial import *
 
 tree = {
-  'type': 'ba',
-  'cat': 'S[dcl]',
-  'children': [{'word': 'that',
-    'lemma': 'XX',
-    'pos': 'XX',
-    'entity': 'XX',
-    'chunk': 'XX',
-    'cat': 'NP'},
-   {'type': 'fa',
-    'cat': 'S[dcl]\\NP',
-    'children': [{'type': 'bx',
-      'cat': '(S[dcl]\\NP)/NP',
-      'children': [{'word': "'s",
-        'lemma': 'XX',
-        'pos': 'XX',
-        'entity': 'XX',
-        'chunk': 'XX',
-        'cat': '(S[dcl]\\NP)/NP'},
-       {'word': 'exactly',
-        'lemma': 'XX',
-        'pos': 'XX',
-        'entity': 'XX',
-        'chunk': 'XX',
-        'cat': '(S\\NP)\\(S\\NP)'}]},
-     {'type': 'fa',
-      'cat': 'NP',
-      'children': [{'word': 'what',
-        'lemma': 'XX',
-        'pos': 'XX',
-        'entity': 'XX',
-        'chunk': 'XX',
-        'cat': 'NP/(S[dcl]/NP)'},
-       {'type': 'fc',
-        'cat': 'S[dcl]/NP',
-        'children': [{'type': 'tr',
-          'cat': 'S[X]/(S[X]\\NP)',
-          'children': [{'word': 'i',
-            'lemma': 'XX',
-            'pos': 'XX',
-            'entity': 'XX',
-            'chunk': 'XX',
-            'cat': 'NP'}]},
-         {'type': 'bx',
-          'cat': '(S[dcl]\\NP)/NP',
-          'children': [{'word': 'showed',
-            'lemma': 'XX',
-            'pos': 'XX',
-            'entity': 'XX',
-            'chunk': 'XX',
-            'cat': '(S[dcl]\\NP)/NP'},
-           {'type': 'fa',
-            'cat': '(S\\NP)\\(S\\NP)',
-            'children': [{'word': 'to',
-              'lemma': 'XX',
-              'pos': 'XX',
-              'entity': 'XX',
-              'chunk': 'XX',
-              'cat': '((S\\NP)\\(S\\NP))/NP'},
-             {'word': 'her',
-              'lemma': 'XX',
-              'pos': 'XX',
-              'entity': 'XX',
-              'chunk': 'XX',
-              'cat': 'NP'}]}]}]}]}]}]}
+  "type": "ba",
+  "cat": "S[dcl]",
+  "children": [{"word": "that",
+    "lemma": "XX",
+    "pos": "XX",
+    "entity": "XX",
+    "chunk": "XX",
+    "cat": "NP"},
+   {"type": "fa",
+    "cat": "S[dcl]\\NP",
+    "children": [{"type": "bx",
+      "cat": "(S[dcl]\\NP)/NP",
+      "children": [{"word": "'s",
+        "lemma": "XX",
+        "pos": "XX",
+        "entity": "XX",
+        "chunk": "XX",
+        "cat": "(S[dcl]\\NP)/NP"},
+       {"word": "exactly",
+        "lemma": "XX",
+        "pos": "XX",
+        "entity": "XX",
+        "chunk": "XX",
+        "cat": "(S\\NP)\\(S\\NP)"}]},
+     {"type": "fa",
+      "cat": "NP",
+      "children": [{"word": "what",
+        "lemma": "XX",
+        "pos": "XX",
+        "entity": "XX",
+        "chunk": "XX",
+        "cat": "NP/(S[dcl]/NP)"},
+       {"type": "fc",
+        "cat": "S[dcl]/NP",
+        "children": [{"type": "tr",
+          "cat": "S[X]/(S[X]\\NP)",
+          "children": [{"word": "i",
+            "lemma": "XX",
+            "pos": "XX",
+            "entity": "XX",
+            "chunk": "XX",
+            "cat": "NP"}]},
+         {"type": "bx",
+          "cat": "(S[dcl]\\NP)/NP",
+          "children": [{"word": "showed",
+            "lemma": "XX",
+            "pos": "XX",
+            "entity": "XX",
+            "chunk": "XX",
+            "cat": "(S[dcl]\\NP)/NP"},
+           {"type": "fa",
+            "cat": "(S\\NP)\\(S\\NP)",
+            "children": [{"word": "to",
+              "lemma": "XX",
+              "pos": "XX",
+              "entity": "XX",
+              "chunk": "XX",
+              "cat": "((S\\NP)\\(S\\NP))/NP"},
+             {"word": "her",
+              "lemma": "XX",
+              "pos": "XX",
+              "entity": "XX",
+              "chunk": "XX",
+              "cat": "NP"}]}]}]}]}]}]}
 
 
 def test_Diagram():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Diagram.id(x) == Id(x)
     assert Diagram.ba(x, y) == Eval(x >> y)
     assert Diagram.fa(x, y) == Eval(x << y)
@@ -93,7 +93,7 @@ def test_Diagram():
 
 
 def test_BA_FA():
-    X, Y = Ty('X'), Ty('Y')
+    X, Y = Ty("X"), Ty("Y")
     x = Constant("x", X)
     f, g = Constant("f", Y << X), Constant("g", X >> Y)
 
@@ -108,7 +108,7 @@ def test_BA_FA():
 
 
 def test_terms_simplify_and_eval():
-    X, Y, Z = Ty('X'), Ty('Y'), Ty('Z')
+    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
     x = Constant("x", X)
     f_left = Constant("f", Y << X)
     g_left = Constant("g", Z << Y)
@@ -146,7 +146,7 @@ def test_terms_simplify_and_eval():
 
 
 def test_term_to_tree():
-    X, Y, Z = Ty('X'), Ty('Y'), Ty('Z')
+    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
     x, var = Constant("x", X), Variable("v", X)
     f_left, g_left = Constant("f", Y << X), Constant("g", Z << Y)
     f_right, g_right = Constant("f", X >> Y), Constant("g", Y >> Z)
@@ -158,7 +158,7 @@ def test_term_to_tree():
 
 
 def test_complex_sentence():
-    n, p, s = Ty('n'), Ty('p'), Ty('s')
+    n, p, s = Ty("n"), Ty("p"), Ty("s")
 
     That = n("That")
     is_ = ((n >> s) << n)("is")
@@ -177,7 +177,7 @@ def test_complex_sentence():
 
 
 def test_FC_BC_FX_BX():
-    X, Y, Z = Ty('X'), Ty('Y'), Ty('Z')
+    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
     f_left, g_left = Constant("f", Y << X), Constant("g", Z << Y)
     f_right, g_right = Constant("f", X >> Y), Constant("g", Y >> Z)
 
@@ -230,8 +230,8 @@ def test_binary_term_repr():
 
 
 def test_Functor():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f = Box('f', x, y)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f = Box("f", x, y)
     F = Functor(lambda x: x, lambda f: f)
     assert F(x >> y << x) == x >> y << x
     assert F(Curry(f)) == Curry(f)
@@ -242,7 +242,7 @@ def test_Functor():
 
 
 def test_to_tree():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     for diagram in [
             ForwardCrossedComposition(x << y, z >> y),
             BackwardCrossedComposition(y << x, y >> z)]:
@@ -254,24 +254,24 @@ def pregroup_diagram():
     from discopy.rigid import Wire
 
     boxes = [
-        Box('that', Ty(), Ty('NP')),
-        Box("'s", Ty(), Ty(Wire('NP', z=1), 'S', Wire('NP', z=-1))),
-        Box('exactly', Ty(), Ty(Wire('S', z=1), Wire('NP', z=2), Wire('NP', z=1), 'S')),
-        Box('bx', Ty(Wire('NP', z=1), 'S', Wire('NP', z=-1), Wire('S', z=1), Wire('NP', z=2), Wire('NP', z=1), 'S'), Ty(Wire('NP', z=1), 'S', Wire('NP', z=-1))),
-        Box('what', Ty(), Ty('NP', Wire('NP', z=-2), Wire('S', z=-1))),
-        Box('i', Ty(), Ty('NP')),
-        Box('tr', Ty('NP'), Ty('S', Wire('S', z=-1), 'NP')),
-        Box('showed', Ty(), Ty(Wire('NP', z=1), 'S', Wire('NP', z=-1))),
-        Box('to', Ty(), Ty(Wire('S', z=1), Wire('NP', z=2), Wire('NP', z=1), 'S', Wire('NP', z=-1))),
-        Box('her', Ty(), Ty('NP')),
-        Cup(Ty(Wire('NP', z=-1)), Ty('NP')),
-        Box('bx', Ty(Wire('NP', z=1), 'S', Wire('NP', z=-1), Wire('S', z=1), Wire('NP', z=2), Wire('NP', z=1), 'S'), Ty(Wire('NP', z=1), 'S', Wire('NP', z=-1))),
-        Cup(Ty('NP'), Ty(Wire('NP', z=1))),
-        Cup(Ty(Wire('S', z=-1)), Ty('S')),
-        Cup(Ty(Wire('S', z=-1)), Ty('S')),
-        Cup(Ty(Wire('NP', z=-2)), Ty(Wire('NP', z=-1))),
-        Cup(Ty(Wire('NP', z=-1)), Ty('NP')),
-        Cup(Ty('NP'), Ty(Wire('NP', z=1))),
+        Box("that", Ty(), Ty("NP")),
+        Box("'s", Ty(), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
+        Box("exactly", Ty(), Ty(Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S")),
+        Box("bx", Ty(Wire("NP", z=1), "S", Wire("NP", z=-1), Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S"), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
+        Box("what", Ty(), Ty("NP", Wire("NP", z=-2), Wire("S", z=-1))),
+        Box("i", Ty(), Ty("NP")),
+        Box("tr", Ty("NP"), Ty("S", Wire("S", z=-1), "NP")),
+        Box("showed", Ty(), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
+        Box("to", Ty(), Ty(Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S", Wire("NP", z=-1))),
+        Box("her", Ty(), Ty("NP")),
+        Cup(Ty(Wire("NP", z=-1)), Ty("NP")),
+        Box("bx", Ty(Wire("NP", z=1), "S", Wire("NP", z=-1), Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S"), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
+        Cup(Ty("NP"), Ty(Wire("NP", z=1))),
+        Cup(Ty(Wire("S", z=-1)), Ty("S")),
+        Cup(Ty(Wire("S", z=-1)), Ty("S")),
+        Cup(Ty(Wire("NP", z=-2)), Ty(Wire("NP", z=-1))),
+        Cup(Ty(Wire("NP", z=-1)), Ty("NP")),
+        Cup(Ty("NP"), Ty(Wire("NP", z=1))),
     ]
     offsets = [0, 1, 4, 1, 4, 7, 7, 10, 13, 18, 17, 10, 9, 8, 6, 5, 3, 0]
     return Diagram.decode(Ty(), zip(boxes, offsets))
@@ -280,8 +280,8 @@ def pregroup_diagram():
 def test_to_pregroup():
     from discopy.lambek import pregroup
     from discopy.lambek.pregroup import Cup, Cap, Id, Swap
-    x, y = Ty('x'), Ty('y')
-    x_, y_ = pregroup.Ty('x'), pregroup.Ty('y')
+    x, y = Ty("x"), Ty("y")
+    x_, y_ = pregroup.Ty("x"), pregroup.Ty("y")
     assert Diagram.ba(x, y).curry(left=True).to_pregroup().normal_form()\
         == Cap(y_, y_.l) @ Id(x_)
     assert Diagram.fa(x, y).curry(left=False).to_pregroup().normal_form()\
@@ -299,19 +299,19 @@ def test_to_pregroup():
 
 
 def test_cat2ty():
-    s, n = Ty('S'), Ty('NP')
-    assert cat2ty('S') == s
-    assert cat2ty(r'S[dcl]\NP') == n >> s
-    assert cat2ty(r'(S[dcl]\NP)/NP') == (n >> s) << n
+    s, n = Ty("S"), Ty("NP")
+    assert cat2ty("S") == s
+    assert cat2ty(r"S[dcl]\NP") == n >> s
+    assert cat2ty(r"(S[dcl]\NP)/NP") == (n >> s) << n
 
-    assert cat2ty(r'(S\NP)') == n >> s
-    assert cat2ty('((NP))') == n
+    assert cat2ty(r"(S\NP)") == n >> s
+    assert cat2ty("((NP))") == n
 
-    assert cat2ty(r'(S\NP)\(S\NP)[conj]') == (n >> s) >> (n >> s)
-    assert cat2ty('NP[conj]') == n
+    assert cat2ty(r"(S\NP)\(S\NP)[conj]") == (n >> s) >> (n >> s)
+    assert cat2ty("NP[conj]") == n
 
-    assert cat2ty(r'S\NP/NP') == cat2ty(r'(S\NP)/NP')
-    assert cat2ty(r'S/NP\NP') == cat2ty(r'(S/NP)\NP')
+    assert cat2ty(r"S\NP/NP") == cat2ty(r"(S\NP)/NP")
+    assert cat2ty(r"S/NP\NP") == cat2ty(r"(S/NP)\NP")
 
 
 def test_tree2diagram():
@@ -353,11 +353,11 @@ def test_eval_passes_the_functor_positionally():
     """ A binary term or a type raising evaluates inside a term that passes
     the functor positionally, where it took it as a keyword. """
     X, Y, Z, W = map(Ty, "XYZW")
-    a, b = Constant('a', Z << W), Constant('b', W << Y)
-    r = Constant('r', X >> Y)
+    a, b = Constant("a", Z << W), Constant("b", W << Y)
+    r = Constant("r", X >> Y)
     assert FX(FC(a, b), r).eval() == FC(a, b).eval() @ r.eval()\
         >> ForwardCrossedComposition(Z << Y, X >> Y)
-    c, d = Constant('c', X), Constant('d', X >> Y)
+    c, d = Constant("c", X), Constant("d", X >> Y)
     assert FA(FTR(Y, c), d).eval() == FTR(Y, c).eval() @ d.eval()\
         >> Eval(Y << (X >> Y))
 
@@ -434,8 +434,8 @@ def test_parse_k_best():
 
 
 def test_Word_dagger():
-    n = Ty('n')
-    Bob = Word('Bob', n)
+    n = Ty("n")
+    Bob = Word("Bob", n)
     assert (Bob[::-1].dom, Bob[::-1].cod) == (n, Ty())
     assert (Bob >> Bob[::-1]).cod == Ty() and Bob[::-1][::-1] == Bob
 

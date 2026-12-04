@@ -15,7 +15,7 @@ def test_abc_permutation():
             result = abc_permutation(Diagram, list(xs), doms)
             assert Equation(result, Diagram.permutation(list(xs), doms))
     with raises(ValueError):
-        abc_permutation(Diagram, [0, 0], [Ty('a'), Ty('b')])
+        abc_permutation(Diagram, [0, 0], [Ty("a"), Ty("b")])
 
 
 def test_Monoid_refuses_non_elements_on_either_side():
@@ -24,7 +24,7 @@ def test_Monoid_refuses_non_elements_on_either_side():
     for element in (abc.Nat(2), monoidal.Nat(2), monoidal.List[int](2),
                     group.Cyclic[3](1)):
         assert type(element)() @ element == element
-        for other in ("x", 1, None, monoidal.Ty('y')):
+        for other in ("x", 1, None, monoidal.Ty("y")):
             with raises(TypeError):
                 other @ element
             with raises(TypeError):
@@ -45,7 +45,7 @@ def test_LinearCategory_states_the_laws_of_a_linear_category():
     assert issubclass(bang.Diagram, LinearCategory)
     laws = set(LinearCategory.axioms) - set(MonoidalCategory.axioms)
     assert len(laws) == 28
-    x = bang.Ty('x')
+    x = bang.Ty("x")
     assert Bang[bang.Diagram, x] == x.bang()
     for law in laws:
         assert getattr(bang.Diagram, law).broken
@@ -57,7 +57,7 @@ def test_BraidedCategory_braid_inverse():
     from discopy import braided
     from discopy.abc import BraidedCategory
 
-    x, y = braided.Ty('x'), braided.Ty('y')
+    x, y = braided.Ty("x"), braided.Ty("y")
     braid = braided.Diagram.braid(x, y)
     assert braided.Diagram.braid_inverse(x, y) == braid.dagger()
 

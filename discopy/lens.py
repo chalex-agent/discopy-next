@@ -273,7 +273,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         Example
         -------
         >>> from discopy.symmetric import Ty as T, Diagram
-        >>> x, x_ = T('x'), T("x'")
+        >>> x, x_ = T("x"), T("x'")
         >>> X = Ty(x, x_)
         >>> assert Symmetric.id(X)\\
         ...     == Symmetric.lift(Diagram.id(x), Diagram.id(x_))
@@ -300,8 +300,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
         >>> m, n = map(T, "mn")
         >>> X, Y, Z = Ty(x, x_), Ty(y, y_), Ty(z, z_)
-        >>> f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> g = Symmetric(Y, Z, Box('g', y, z @ n), Box("g'", n @ z_, y_), n)
+        >>> f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> g = Symmetric(Y, Z, Box("g", y, z @ n), Box("g'", n @ z_, y_), n)
         >>> assert (f >> g).residual == m @ n
         >>> assert (f >> g).forward\\
         ...     == f.forward >> g.forward @ m >> z @ Diagram.swap(n, m)
@@ -338,8 +338,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         ...     T, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"])
         >>> m, k = map(T, "mk")
         >>> X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
-        >>> f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> h = Symmetric(Z, W, Box('h', z, w @ k), Box("h'", k @ w_, z_), k)
+        >>> f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> h = Symmetric(Z, W, Box("h", z, w @ k), Box("h'", k @ w_, z_), k)
         >>> assert (f @ h).residual == m @ k
         >>> assert (f @ h).dom == X @ Z and (f @ h).cod == Y @ W
         >>> assert (f @ h).forward\\
@@ -398,7 +398,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> from discopy.symmetric import Ty as T, Box
         >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
         >>> f = Symmetric(Ty(x, x_), Ty(y, y_),
-        ...           Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
+        ...           Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
         >>> f.to_int().draw(doctest="docs/_static/lens/to-int.svg")
 
         .. image:: /_static/lens/to-int.svg
@@ -441,7 +441,7 @@ class Traced(Symmetric, TracedCategory):
     >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram
     >>> x, x_, u, u_, m = map(T, ["x", "x'", "u", "u'", "m"])
     >>> X, U = Ty[T](x, x_), Ty[T](u, u_)
-    >>> f = Traced(X @ U, X @ U, Box('f', x @ u, x @ u @ m),
+    >>> f = Traced(X @ U, X @ U, Box("f", x @ u, x @ u @ m),
     ...            Box("f'", m @ x_ @ u_, x_ @ u_), m)
     >>> assert f.trace().dom == X == f.trace().cod
     >>> assert f.trace().forward\\
@@ -525,7 +525,7 @@ class Markov(Symmetric):
     >>> from discopy.markov import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Markov(Ty(x, x_), Ty(y, y_),
-    ...            Box('get', x, y), Box('put', x @ y_, x_))
+    ...            Box("get", x, y), Box("put", x @ y_, x_))
     >>> assert f.residual == x and f.backward == f.put
     >>> assert f.forward == Diagram.copy(x) >> f.get @ x
     >>> f.to_int().draw(doctest="docs/_static/lens/markov.svg")
@@ -706,7 +706,7 @@ class Comarkov(Markov, MarkovCategory):
     Example
     -------
     >>> from discopy.frobenius import Ty as T, Diagram
-    >>> x, x_ = T('x'), T("x'")
+    >>> x, x_ = T("x"), T("x'")
     >>> X = Ty[T](x, x_)
     >>> copy = Comarkov.copy(X)
     >>> assert copy.dom == X and copy.cod == X @ X
@@ -815,7 +815,7 @@ class Prism(Symmetric):
     >>> from discopy.comarkov import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Prism(Ty(x, x_), Ty(y, y_),
-    ...           Box('match', x, x_ @ y), Box('build', y_, x_))
+    ...           Box("match", x, x_ @ y), Box("build", y_, x_))
     >>> assert f.residual == x_
     >>> assert f.backward == x_ @ f.build >> Diagram.merge(x_)
     >>> f.to_int().draw(doctest="docs/_static/lens/prism.svg")
@@ -886,7 +886,7 @@ class Prism(Symmetric):
         >>> from discopy.comarkov import Ty as T, Box
         >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
         >>> f = Prism(Ty(x, x_), Ty(y, y_),
-        ...           Box('match', x, x_ @ y), Box('build', y_, x_))
+        ...           Box("match", x, x_ @ y), Box("build", y_, x_))
         >>> assert f.to_lens().dom == Ty(x_, x)
         >>> assert f.to_lens().get.inside == f.build
         >>> assert f.to_lens().put.inside == f.match
@@ -963,9 +963,9 @@ class Prism(Symmetric):
         >>> from discopy.comarkov import Ty as T, Box, Diagram
         >>> x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
         >>> f = Prism(Ty(x, x_), Ty(y, y_),
-        ...           Box('f', x, x_ @ y), Box("f'", y_, x_))
+        ...           Box("f", x, x_ @ y), Box("f'", y_, x_))
         >>> g = Prism(Ty(y, y_), Ty(z, z_),
-        ...           Box('g', y, y_ @ z), Box("g'", z_, y_))
+        ...           Box("g", y, y_ @ z), Box("g'", z_, y_))
         >>> assert (f >> g).build == g.build >> f.build
         >>> assert (f >> g).match == f.match >> x_ @ g.match\\
         ...     >> x_ @ f.build @ z >> Diagram.merge(x_) @ z

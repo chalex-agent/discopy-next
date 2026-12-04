@@ -50,8 +50,8 @@ Summary
 Example
 -------
 >>> from discopy.frobenius import Ty, Box, Spider
->>> x = Ty('x')
->>> f = Box('f', x, x)
+>>> x = Ty("x")
+>>> f = Box("f", x, x)
 >>> assert (Spider(1, 2, x) >> Spider(2, 1, x)).to_hypergraph()\
 ...     == Spider(1, 1, x).to_hypergraph()
 >>> assert (f >> f).to_hypergraph() == f.to_hypergraph() >> f.to_hypergraph()
@@ -205,9 +205,9 @@ def assert_transparent(diagram: "Diagram") -> None:
     colours.
 
     >>> from discopy.monoidal import Box, Colour, Ty, Wire
-    >>> red = Colour('red')
-    >>> x = Ty(Wire('x', dom=red, cod=red))
-    >>> Box('f', x, x).to_hypergraph()
+    >>> red = Colour("red")
+    >>> x = Ty(Wire("x", dom=red, cod=red))
+    >>> Box("f", x, x).to_hypergraph()
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: x is coloured: a hypergraph or a map is ...
@@ -312,7 +312,7 @@ class Hypergraph[category](
     >>> assert H.spiders(0, 0, x @ y @ z).wires == ((), (), ())
 
     >>> from discopy.frobenius import Box
-    >>> f, g = Box('f', x, y).to_hypergraph(), Box('g', y, z).to_hypergraph()
+    >>> f, g = Box("f", x, y).to_hypergraph(), Box("g", y, z).to_hypergraph()
 
     >>> assert f.n_spiders == g.n_spiders == 2
     >>> assert f.wires == g.wires == ((0, ), (((0, ), (1, )), ), (1, ))
@@ -493,7 +493,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> graph = H(x, x, (), ((0, ), (), (0, )), {0: y}, unchecked=())
         >>> graph.scan_types([])
         >>> graph.scan_types([0])
@@ -529,7 +529,7 @@ class Hypergraph[category](
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
 
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
         >>> for wires in (f >> H.spiders(1, 2, y)).spider_wires: print(wires)
         ({0}, {1})
         ({2}, {3, 4})
@@ -558,8 +558,8 @@ class Hypergraph[category](
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
 
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y @ y).to_hypergraph()
-        >>> g = Box('g', y @ y, z).to_hypergraph()
+        >>> f = Box("f", x, y @ y).to_hypergraph()
+        >>> g = Box("g", y @ y, z).to_hypergraph()
         >>> for port in (f >> g).ports: print(port)
         Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('x')))
         Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('x')))
@@ -623,7 +623,7 @@ class Hypergraph[category](
         which adds the phases of the spiders it fuses.
 
         >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> quarter = H.spiders(1, 1, x, [.25])
         >>> assert quarter >> quarter == H.spiders(1, 1, x, [.5])
         """
@@ -659,7 +659,7 @@ class Hypergraph[category](
         shifted past the codomains of the factors before it.
 
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g, h = (Box(name, x, x).to_hypergraph() for name in "fgh")
         >>> assert f.tensor(g, h) == f @ g @ h
         """
@@ -697,8 +697,8 @@ class Hypergraph[category](
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y).to_hypergraph()
-        >>> g = Box('g', y, z).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
+        >>> g = Box("g", y, z).to_hypergraph()
         >>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
         >>> assert H.spiders(1, 2, x @ y)[::-1] == H.spiders(2, 1, x @ y)
         >>> assert H.spiders(1, 1, x, [.25])[::-1]\\
@@ -718,7 +718,7 @@ class Hypergraph[category](
         The swap of a symmetric category, absorbed into the wiring.
 
         >>> from discopy import braided
-        >>> x, y = braided.Ty('x'), braided.Ty('y')
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
         >>> Hypergraph[braided.Diagram].swap(x, y)
         Traceback (most recent call last):
         ...
@@ -739,7 +739,7 @@ class Hypergraph[category](
         and boxes otherwise, a braid being no swap.
 
         >>> from discopy import braided
-        >>> x, y = braided.Ty('x'), braided.Ty('y')
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
         >>> braid = Hypergraph[braided.Diagram].braid(x, y)
         >>> assert braid.boxes == (braided.Braid(x, y), )
         """
@@ -759,7 +759,7 @@ class Hypergraph[category](
         and boxes otherwise, a twist being no identity.
 
         >>> from discopy import balanced
-        >>> x = balanced.Ty('x')
+        >>> x = balanced.Ty("x")
         >>> twist = Hypergraph[balanced.Diagram].twist(x)
         >>> assert twist.boxes == (balanced.Twist(x), )
         """
@@ -854,10 +854,10 @@ class Hypergraph[category](
         two ports of the same kind.
 
         >>> from discopy import rigid, compact
-        >>> x = rigid.Ty('x')
+        >>> x = rigid.Ty("x")
         >>> assert rigid.Cup(x, x.r).to_hypergraph().boxes == (
         ...     rigid.Cup(x, x.r), )
-        >>> x = compact.Ty('x')
+        >>> x = compact.Ty("x")
         >>> assert compact.Cup(x, x.r).to_hypergraph().boxes == ()
         """
         if not issubclass(cls.category, RigidCategory):
@@ -881,7 +881,7 @@ class Hypergraph[category](
         categories on.
 
         >>> from discopy.rigid import Ty, Cap
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Cap(x, x.l).to_hypergraph().boxes == (Cap(x, x.l), )
         >>> assert Cap(x.r, x).to_hypergraph().boxes == (Cap(x.r, x), )
         """
@@ -909,12 +909,12 @@ class Hypergraph[category](
         and boxes below.
 
         >>> from discopy import rigid, compact
-        >>> x, y = compact.Ty('x'), compact.Ty('y')
-        >>> g = compact.Box('g', x, y @ x)
+        >>> x, y = compact.Ty("x"), compact.Ty("y")
+        >>> g = compact.Box("g", x, y @ x)
         >>> assert g.to_hypergraph().r == g.transpose().to_hypergraph()
         >>> assert g.to_hypergraph().r.boxes == (g, )
-        >>> x, y = rigid.Ty('x'), rigid.Ty('y')
-        >>> g = rigid.Box('g', x, y)
+        >>> x, y = rigid.Ty("x"), rigid.Ty("y")
+        >>> g = rigid.Box("g", x, y)
         >>> assert g.to_hypergraph().l.boxes == (
         ...     rigid.Cap(x, x.l), g, rigid.Cup(y.l, y))
         """
@@ -954,11 +954,11 @@ class Hypergraph[category](
 
         >>> from discopy import frobenius
         >>> from discopy.feedback import markov
-        >>> x = markov.Ty('x')
-        >>> f = markov.Box('f', x @ x @ x, x @ x @ x).to_hypergraph()
+        >>> x = markov.Ty("x")
+        >>> f = markov.Box("f", x @ x @ x, x @ x @ x).to_hypergraph()
         >>> assert f.explicit_trace(2) == f.explicit_trace().explicit_trace()
-        >>> y = frobenius.Ty('y')
-        >>> g = frobenius.Box('g', y @ y @ y, y @ y @ y).to_hypergraph()
+        >>> y = frobenius.Ty("y")
+        >>> g = frobenius.Box("g", y @ y @ y, y @ y @ y).to_hypergraph()
         >>> assert g.explicit_trace(2) == g.explicit_trace().explicit_trace()
 
         Tracing no wire is the identity, whatever the category, so a graph
@@ -967,8 +967,8 @@ class Hypergraph[category](
         wires there are, as :meth:`trace` checks it.
 
         >>> from discopy import rigid
-        >>> z = rigid.Ty('z')
-        >>> h = rigid.Box('h', z, z).to_hypergraph()
+        >>> z = rigid.Ty("z")
+        >>> h = rigid.Box("h", z, z).to_hypergraph()
         >>> assert h.explicit_trace(0) == h
         >>> f.explicit_trace(-1)
         Traceback (most recent call last):
@@ -1029,11 +1029,11 @@ class Hypergraph[category](
 
         >>> from discopy import feedback
         >>> from discopy.feedback import symmetric
-        >>> x = symmetric.Ty('x')
-        >>> f = symmetric.Box('f', x @ x, x @ x).to_hypergraph()
+        >>> x = symmetric.Ty("x")
+        >>> f = symmetric.Box("f", x @ x, x @ x).to_hypergraph()
         >>> assert f.trace().cod == f.trace(left=True).cod == x
-        >>> y = feedback.Ty('x')
-        >>> g = feedback.Box('g', y @ y, y @ y)
+        >>> y = feedback.Ty("x")
+        >>> g = feedback.Box("g", y @ y, y @ y)
         >>> assert g.to_hypergraph().trace().boxes == (g.trace(), )
         """
         if n == 0:
@@ -1058,8 +1058,8 @@ class Hypergraph[category](
             left : Whether to glue on the left or right.
 
         >>> from discopy.symmetric import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x @ x, x @ x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", x @ x, x @ x).to_hypergraph()
         >>> assert f.glue().cod == x and not f.glue().is_acyclic
         >>> assert f.glue(0) == f == f.glue(0, left=True)
         >>> f.glue(3)
@@ -1105,9 +1105,9 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
-        >>> f = Box('f', Ty(), x).to_hypergraph()
-        >>> g = Box('g', x, Ty()).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", Ty(), x).to_hypergraph()
+        >>> g = Box("g", x, Ty()).to_hypergraph()
         >>> print((f >> g).interchange(0, 1))
         Cap(x, x) >> g @ x >> f @ x >> Cup(x, x)
         """
@@ -1132,9 +1132,9 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
-        >>> f = Box('f', Ty(), x).to_hypergraph()
-        >>> g = Box('g', x, Ty()).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", Ty(), x).to_hypergraph()
+        >>> g = Box("g", x, Ty()).to_hypergraph()
         >>> assert (f >> g).interchange(0, 1).simplify() == f >> g
         """
 
@@ -1155,8 +1155,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x @ x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x @ x).to_hypergraph()
         >>> assert (f >> f[::-1]).incidence == [
         ...     [(0, 0, 0)], [(0, 1, 0), (1, 0, 0)], [(0, 1, 1), (1, 0, 1)],
         ...     [(1, 1, 0)]]
@@ -1191,8 +1191,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x).to_hypergraph()
         >>> assert list((f >> f).homomorphisms(f)) == [
         ...     ((0, 1), (0, )), ((1, 2), (1, ))]
         """
@@ -1227,7 +1227,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
         >>> assert (f >> g).extend_box(f, 0, 0, {}) == {0: 0, 1: 1}
         >>> assert (f >> g).extend_box(f, 0, 1, {}) is None
@@ -1314,7 +1314,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert list(H.id(x @ x).extend_spiders(H.id(x), {}, {})) == [
         ...     ((0, ), ()), ((1, ), ())]
         """
@@ -1345,7 +1345,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
         >>> graph = f >> H.copy(x) >> g @ x
         >>> match, = graph.homomorphisms(f >> g)
@@ -1389,8 +1389,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.symmetric import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> graph = (f >> g >> f).to_hypergraph()
         >>> assert graph.is_convex(((0, 1), (0, )))
         >>> assert not graph.is_convex(((0, 1, 2, 3), (0, 2)))
@@ -1446,12 +1446,12 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.markov import Ty, Hypergraph as H
-        >>> H.copy(Ty('x')).assert_isrewritable()
+        >>> H.copy(Ty("x")).assert_isrewritable()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: ... is not rewritable: ...
         >>> from discopy.compact import Ty, Hypergraph as H
-        >>> H.caps(Ty('x'), Ty('x').r).assert_isrewritable()
+        >>> H.caps(Ty("x"), Ty("x").r).assert_isrewritable()
         """
         if issubclass(self.category, HypergraphCategory) or issubclass(
                 self.category, CompactCategory) and self.is_bijective:
@@ -1477,8 +1477,8 @@ class Hypergraph[category](
 
         >>> from discopy import frobenius, symmetric
         >>> for module in (frobenius, symmetric):
-        ...     x = module.Ty('x')
-        ...     f, g = module.Box('f', x, x), module.Box('g', x, x)
+        ...     x = module.Ty("x")
+        ...     f, g = module.Box("f", x, x), module.Box("g", x, x)
         ...     graph = (f >> g >> f).to_hypergraph()
         ...     print(list(graph.match((f @ f).to_hypergraph())))
         [((0, 2, 1, 3), (0, 2)), ((2, 0, 3, 1), (2, 0))]
@@ -1522,7 +1522,7 @@ class Hypergraph[category](
         for each way to split the spider between ``f`` and ``g`` below.
 
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
         >>> graph = H.copy(x) >> (f >> g) @ (f >> g)
         >>> match = ((3, ), ())
@@ -1673,8 +1673,8 @@ class Hypergraph[category](
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y).to_hypergraph()
-        >>> context = Box('g', y @ z, x @ z).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
+        >>> context = Box("g", y @ z, x @ z).to_hypergraph()
         >>> assert context.plug(f)\\
         ...     == (f @ z >> context).glue(left=True)
         """
@@ -1701,7 +1701,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
         >>> rewrites = list((f >> g >> f).rewrite((f >> g, g >> f)))
         >>> assert rewrites == [g >> f >> f]
@@ -1731,7 +1731,7 @@ class Hypergraph[category](
         steps, Lafont's Fig. 11.
 
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> gamma, delta = (
         ...     Box(name, x, x @ x).to_hypergraph() for name in "γδ")
         >>> rules = [
@@ -1762,7 +1762,7 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
         >>> assert (f >> g >> f >> g).normal_form((g >> f, f >> g))\\
         ...     == f >> f >> g >> g
@@ -1791,8 +1791,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.closed.markov import Ty, Box, Curry
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, x), Box("g", y, y)
         >>> left, right = Curry(f @ g, 1), Curry(x @ g >> f @ y, 1)
         >>> assert left != right
         >>> assert left.to_hypergraph() == right.to_hypergraph()
@@ -1898,18 +1898,18 @@ class Hypergraph[category](
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, x).to_hypergraph()
+        >>> f = Box("f", x, x).to_hypergraph()
         >>> assert f.is_boundary_connected
 
         >>> # The trace of an endomorphism with a non-empty boundary is
         >>> # boundary-connected even though it is cyclic.
-        >>> g = Box('g', x @ z, y @ z).to_hypergraph()
+        >>> g = Box("g", x @ z, y @ z).to_hypergraph()
         >>> assert g.trace().is_boundary_connected
 
         >>> # Tracing away the whole domain leaves an empty, closed loop.
         >>> assert not f.trace().is_boundary_connected
 
-        >>> scalar = Box('s', Ty(), Ty()).to_hypergraph()
+        >>> scalar = Box("s", Ty(), Ty()).to_hypergraph()
         >>> assert not (scalar @ scalar).is_boundary_connected
         >>> assert not H.spiders(0, 0, x).is_boundary_connected
 
@@ -2025,7 +2025,7 @@ class Hypergraph[category](
         parameterised by, so that it evaluates back to it.
 
         >>> from discopy.markov import Ty, Box, Diagram
-        >>> graph = Box('f', Ty('x'), Ty('y')).to_hypergraph()
+        >>> graph = Box("f", Ty("x"), Ty("y")).to_hypergraph()
         >>> from discopy import hypergraph, markov, monoidal, feedback, cat
         >>> assert eval(repr(graph)) == graph
         >>> assert type(eval(repr(graph))) is Hypergraph[Diagram]
@@ -2046,38 +2046,38 @@ class Hypergraph[category](
 
         >>> from discopy.utils import dumps, loads
         >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> graph = H.spiders(1, 2, Ty('x')) >> H.cups(Ty('x'), Ty('x'))
+        >>> graph = H.spiders(1, 2, Ty("x")) >> H.cups(Ty("x"), Ty("x"))
         >>> assert loads(dumps(graph)) == graph
         """
         dom_wires, box_wires, cod_wires = self.wires
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'category': factory_name(self.category),
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree(),
-            'boxes': [box.to_tree() for box in self.boxes],
-            'wires': [list(dom_wires), [
+            "factory": factory_name(get_origin(type(self))),
+            "category": factory_name(self.category),
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree(),
+            "boxes": [box.to_tree() for box in self.boxes],
+            "wires": [list(dom_wires), [
                 [list(inputs), list(outputs)]
                 for inputs, outputs in box_wires], list(cod_wires)],
-            'spider_types': [typ.to_tree() for typ in self.spider_types]
-        } | ({'offsets': list(self.offsets)}
+            "spider_types": [typ.to_tree() for typ in self.spider_types]
+        } | ({"offsets": list(self.offsets)}
              if any(offset is not None for offset in self.offsets) else {}
-             ) | ({'phases': list(self.phases)} if any(self.phases) else {})
+             ) | ({"phases": list(self.phases)} if any(self.phases) else {})
 
     @classmethod
     def from_tree(cls, tree: dict) -> "Hypergraph":
         """ Decode a serialised hypergraph, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['category'])]
-        dom_wires, box_wires, cod_wires = tree['wires']
+        factory = cls[resolve_factory(tree["category"])]
+        dom_wires, box_wires, cod_wires = tree["wires"]
         wires = (tuple(dom_wires), tuple(
             (tuple(inputs), tuple(outputs)) for inputs, outputs in box_wires
         ), tuple(cod_wires))
         return factory(
-            from_tree(tree['dom']), from_tree(tree['cod']),
-            tuple(map(from_tree, tree['boxes'])), wires,
-            tuple(map(from_tree, tree['spider_types'])),
-            tuple(tree['offsets']) if 'offsets' in tree else None,
-            tree.get('phases'))
+            from_tree(tree["dom"]), from_tree(tree["cod"]),
+            tuple(map(from_tree, tree["boxes"])), wires,
+            tuple(map(from_tree, tree["spider_types"])),
+            tuple(tree["offsets"]) if "offsets" in tree else None,
+            tree.get("phases"))
 
     def __str__(self):
         return str(self.to_diagram())
@@ -2099,7 +2099,7 @@ class Hypergraph[category](
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
         >>> for i, port in enumerate(f.ports): print(i, port)
         0 Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('x')))
         1 Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('x')))
@@ -2201,7 +2201,7 @@ class Hypergraph[category](
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
         >>> assert f.is_bijective and f.transpose().is_bijective
         >>> assert H.cups(x, x).is_bijective and H.caps(x, x).is_bijective
         >>> assert H.spiders(0, 0, x).is_bijective
@@ -2230,12 +2230,12 @@ class Hypergraph[category](
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
 
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
 
         >>> assert f.is_monogamous
         >>> assert (f >> f[::-1]).is_monogamous
 
-        >>> g = Box('g', x, x @ y).to_hypergraph()
+        >>> g = Box("g", x, x @ y).to_hypergraph()
         >>> inputs = len(g.dom) + sum(len(box.cod) for box in g.boxes)
         >>> outputs = sum(len(box.dom) for box in g.boxes) + len(g.cod)
         >>> assert g.is_monogamous and inputs == g.n_spiders == outputs
@@ -2293,12 +2293,12 @@ class Hypergraph[category](
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
         >>> assert f.is_causal
         >>> assert (f >> H.spiders(1, 0, y)).is_causal
         >>> assert (H.spiders(1, 2, x) >> f @ f).is_causal
 
-        >>> g = Box('g', y, z).to_hypergraph()
+        >>> g = Box("g", y, z).to_hypergraph()
         >>> assert (f >> g).interchange(0, 1).is_acyclic
         >>> assert not (f >> g).interchange(0, 1).is_causal
 
@@ -2327,7 +2327,7 @@ class Hypergraph[category](
         --------
         >>> from discopy.comarkov import Ty, Box, Hypergraph as H
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y).to_hypergraph()
+        >>> f = Box("f", x, y).to_hypergraph()
         >>> assert f.is_cocausal
         >>> assert (f @ f >> H.spiders(2, 1, y)).is_cocausal
         >>> assert (H.spiders(0, 1, x) >> f).is_cocausal
@@ -2351,9 +2351,9 @@ class Hypergraph[category](
         Examples
         --------
         >>> from discopy.frobenius import Ty, Box, Cap, Cup, Hypergraph as H
-        >>> x, y, z = map(Ty, 'xyz')
-        >>> f = Box('f', x, x)
-        >>> g = Box('f', x @ z, y @ z)
+        >>> x, y, z = map(Ty, "xyz")
+        >>> f = Box("f", x, x)
+        >>> g = Box("f", x @ z, y @ z)
 
         >>> # Simple case: cup and caps and trace form cycles
         >>> assert not (
@@ -2406,8 +2406,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.symmetric import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> assert list((f >> g).to_hypergraph().ranks) == [0, 1]
         """
         return range(len(self.boxes)) if self.is_topologically_ordered\
@@ -2565,8 +2565,8 @@ class Hypergraph[category](
 
         >>> from discopy.feedback.comarkov import Ty, Box
         >>> from discopy.python.additive import Function
-        >>> x = Ty('x')
-        >>> f = Box('f', x @ x, x @ x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x @ x, x @ x)
         >>> collatz_step = lambda n, tag: (n, 0) if n == 1 else (
         ...     3 * n + 1 if n % 2 else n // 2, 1)
         >>> step = Function(collatz_step, (int, int), (int, int))
@@ -2576,7 +2576,7 @@ class Hypergraph[category](
 
         The disjoint union of two boxes takes the branch the token enters:
 
-        >>> g, h = Box('g', x, x), Box('h', x, x)
+        >>> g, h = Box("g", x, x), Box("h", x, x)
         >>> G = Functor({x: int}, {g: Function(lambda n: n + 1, int, int),
         ...                        h: Function(lambda n: 10 * n, int, int)},
         ...             cod=Function)
@@ -2622,8 +2622,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Spider, Hypergraph as H
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x).to_hypergraph()
         >>> g = f.insert_boxes([(1, Spider(1, 1, x), (1, 2))], {3: 2},
         ...                    f.spider_types + f.spider_types[:1])
         >>> assert g.boxes == (f.boxes[0], Spider(1, 1, x))
@@ -2676,24 +2676,24 @@ class Hypergraph[category](
         -------
         >>> from discopy.frobenius import Ty, Spider, Hypergraph as H
 
-        >>> spider = H.spiders(3, 2, Ty('x')).make_bijective()
-        >>> assert spider.boxes == (Spider(3, 2, Ty('x')), )
+        >>> spider = H.spiders(3, 2, Ty("x")).make_bijective()
+        >>> assert spider.boxes == (Spider(3, 2, Ty("x")), )
         >>> assert spider.wires == ((0, 1, 2), (((0, 1, 2), (3, 4)),), (3, 4))
 
-        >>> copy = H.spiders(1, 2, Ty('x', 'y')).make_bijective()
-        >>> assert copy.boxes == (Spider(1, 2, Ty('x')), Spider(1, 2, Ty('y')))
+        >>> copy = H.spiders(1, 2, Ty("x", "y")).make_bijective()
+        >>> assert copy.boxes == (Spider(1, 2, Ty("x")), Spider(1, 2, Ty("y")))
 
         A phased spider gets a box of its own, whatever its number of legs:
 
-        >>> phased = H.spiders(1, 1, Ty('x'), [.5]).make_bijective()
-        >>> assert phased.boxes == (Spider(1, 1, Ty('x'), .5), )
+        >>> phased = H.spiders(1, 1, Ty("x"), [.5]).make_bijective()
+        >>> assert phased.boxes == (Spider(1, 1, Ty("x"), .5), )
 
-        >>> unit = H.spiders(0, 1, Ty('x', 'y')).make_bijective()
-        >>> assert unit.boxes == (Spider(0, 1, Ty('y')), Spider(0, 1, Ty('x')))
+        >>> unit = H.spiders(0, 1, Ty("x", "y")).make_bijective()
+        >>> assert unit.boxes == (Spider(0, 1, Ty("y")), Spider(0, 1, Ty("x")))
 
         >>> from discopy.markov import Ty, Box, Copy
-        >>> x = Ty('x')
-        >>> f, g, h = Box('f', Ty(), x), Box('g', Ty(), x), Box('h', x, x)
+        >>> x = Ty("x")
+        >>> f, g, h = Box("f", Ty(), x), Box("g", Ty(), x), Box("h", x, x)
         >>> graph = (f @ g >> Copy(x) @ x >> h @ x @ x).to_hypergraph()
         >>> assert graph.make_bijective().boxes == (f, g, Copy(x), h)
         """
@@ -2763,8 +2763,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.compact import Ty, Box, Cap
-        >>> x = Ty('x')
-        >>> graph = (Cap(x.r, x) >> x.r @ Box('g', x, x)).to_hypergraph()
+        >>> x = Ty("x")
+        >>> graph = (Cap(x.r, x) >> x.r @ Box("g", x, x)).to_hypergraph()
         >>> [graph.ports[i].kind for i in graph.leg_order(0, 2)]
         ['output', 'dom']
         >>> print(graph.to_diagram())
@@ -2802,11 +2802,11 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Cup, Cap, Spider
-        >>> x = Ty('x')
-        >>> h = Box('f', x, x).transpose().to_hypergraph().make_monogamous()
+        >>> x = Ty("x")
+        >>> h = Box("f", x, x).transpose().to_hypergraph().make_monogamous()
         >>> assert list(zip(h.boxes, h.box_wires)) == [
         ...     (Cap(x, x),      ((),     (1, 2))),
-        ...     (Box('f', x, x), ((1,),   (3,)  )),
+        ...     (Box("f", x, x), ((1,),   (3,)  )),
         ...     (Cup(x, x),      ((0, 3), ()    ))]
         """
         if not self.is_bijective:
@@ -2851,8 +2851,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H, Spider
-        >>> h = H.spiders(2, 3, Ty('x')).make_left_monogamous()
-        >>> assert h.boxes == (Spider(2, 1, Ty('x')), )
+        >>> h = H.spiders(2, 3, Ty("x")).make_left_monogamous()
+        >>> assert h.boxes == (Spider(2, 1, Ty("x")), )
         >>> assert h.wires == ((0, 1), (((0, 1), (2,)),), (2, 2, 2))
         """
         spider_types = dict(enumerate(self.spider_types))
@@ -2886,8 +2886,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H, Spider
-        >>> h = H.spiders(3, 2, Ty('x')).make_right_monogamous()
-        >>> assert h.boxes == (Spider(1, 2, Ty('x')), )
+        >>> h = H.spiders(3, 2, Ty("x")).make_right_monogamous()
+        >>> assert h.boxes == (Spider(1, 2, Ty("x")), )
         >>> assert h.wires == ((0, 0, 0), (((0,), (1, 2)),), (1, 2))
         """
         spider_types = dict(enumerate(self.spider_types))
@@ -2924,8 +2924,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Cup, Cap
-        >>> x = Ty('x')
-        >>> f = Box('f', x @ x, x @ x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", x @ x, x @ x).to_hypergraph()
         >>> assert f.trace().make_causal().boxes\\
         ...     == (Cap(x, x), f.boxes[0], Cup(x, x))
 
@@ -2934,7 +2934,7 @@ class Hypergraph[category](
         ...     == (Spider(2, 1, x),)
 
         >>> from discopy import compact
-        >>> y = compact.Ty('y')
+        >>> y = compact.Ty("y")
         >>> assert compact.Cup(y, y.r).to_hypergraph().make_causal().boxes\\
         ...     == (compact.Cup(y, y.r), )
         """
@@ -2953,8 +2953,8 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.feedback.comarkov import Ty, Box, Merge
-        >>> x = Ty('x')
-        >>> f = Box('f', x @ x, x @ x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x @ x, x @ x)
         >>> graph = (Merge(x) @ x >> f).trace().to_hypergraph()
         >>> assert not graph.is_cocausal and graph.make_cocausal().is_cocausal
         """
@@ -3075,7 +3075,7 @@ class Hypergraph[category](
         -------
         >>> from hypothesis import find
         >>> from discopy.markov import Ty, Diagram
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> H = Hypergraph[Diagram]
         >>> graph = find(H.strategy(dom=x @ x, cod=x), lambda g: g.boxes)
         >>> assert (graph.dom, graph.cod) == (x @ x, x)
@@ -3338,7 +3338,7 @@ class Hypergraph[category](
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
-        >>> for p in Box('f', x, y @ z).to_hypergraph().ports: print(p)
+        >>> for p in Box("f", x, y @ z).to_hypergraph().ports: print(p)
         Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('x')))
         Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('x')))
         Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('y')))
@@ -3346,7 +3346,7 @@ class Hypergraph[category](
         Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('y')))
         Node('output', i=1, obj=frobenius.Ty(frobenius.Wire('z')))
 
-        >>> f = Box('f', x, y)
+        >>> f = Box("f", x, y)
         >>> assert H.from_box(f.r) == H.from_box(f).transpose()
         """
         if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
@@ -3378,9 +3378,9 @@ class Hypergraph[category](
         Example
         -------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x).to_hypergraph()
-        >>> g = Box('g', x, x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x).to_hypergraph()
+        >>> g = Box("g", x, x).to_hypergraph()
         >>> H.from_glued(x, x, [(f, 0), (g, 0)]) == f >> g
         True
 
@@ -3552,8 +3552,8 @@ class Hypergraph[category](
         Examples
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
-        >>> v = Box('v', Ty(), x @ x).to_hypergraph()
+        >>> x = Ty("x")
+        >>> v = Box("v", Ty(), x @ x).to_hypergraph()
         >>> print(v >> H.swap(x, x) >> v[::-1])
         v >> Swap(x, x) >> v[::-1]
         >>> print(x @ H.swap(x, x) >> v[::-1] @ x)
@@ -3669,9 +3669,9 @@ class Hypergraph[category](
         boxes carry their locations.
 
         >>> from discopy.symmetric import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
-        >>> graph = (f @ x >> x @ g >> Box('h', x @ x, x)).to_hypergraph()
+        >>> x = Ty("x")
+        >>> f, g = (Box(name, x, x, locations={"io"}) for name in "fg")
+        >>> graph = (f @ x >> x @ g >> Box("h", x @ x, x)).to_hypergraph()
         >>> assert type(graph).from_graph(graph.to_graph()) == graph
         """
         def predecessor(node):
@@ -3722,11 +3722,11 @@ class Hypergraph[category](
         :cite:t:`RomanSobocinski25`.
 
         >>> from discopy.symmetric import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = (Box(name, x, x, locations={'io'}) for name in "fg")
+        >>> x = Ty("x")
+        >>> f, g = (Box(name, x, x, locations={"io"}) for name in "fg")
         >>> assert (f @ x >> x @ g).to_hypergraph()\\
         ...     != (x @ g >> f @ x).to_hypergraph()
-        >>> h = Box('h', x, x)
+        >>> h = Box("h", x, x)
         >>> assert (f @ x >> x @ h).to_hypergraph()\\
         ...     == (x @ h >> f @ x).to_hypergraph()
         """
@@ -3787,8 +3787,8 @@ class Hypergraph[category](
         number of layers of its shortest foliation, swaps being wiring.
 
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> x = Ty('x')
-        >>> state, effect = Box('f', Ty(), x), Box('g', x, Ty())
+        >>> x = Ty("x")
+        >>> state, effect = Box("f", Ty(), x), Box("g", x, Ty())
         >>> assert H.id(x).depth() == 0
         >>> assert state.to_hypergraph().depth() == 1
         >>> assert (state >> effect).to_hypergraph().depth() == 2
@@ -3836,15 +3836,15 @@ class Hypergraph[category](
         --------
         >>> from discopy.frobenius import Ty, Box, Hypergraph as H
         >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x, y @ z).to_hypergraph()
+        >>> f = Box("f", x, y @ z).to_hypergraph()
         >>> f.draw(
-        ...     doctest='docs/_static/hypergraph/box.svg', seed=42)
+        ...     doctest="docs/_static/hypergraph/box.svg", seed=42)
 
         .. image:: /_static/hypergraph/box.svg
             :align: center
 
         >>> (H.spiders(2, 2, x) >> f @ x).draw(
-        ...     doctest='docs/_static/hypergraph/diagram.svg', seed=42)
+        ...     doctest="docs/_static/hypergraph/diagram.svg", seed=42)
 
         .. image:: /_static/hypergraph/diagram.svg
             :align: center
@@ -3908,8 +3908,8 @@ class Decoder:
     Example
     -------
     >>> from discopy.symmetric import Ty, Box, Diagram
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', y @ x, x), Box('g', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Box("f", y @ x, x), Box("g", x, y)
     >>> decoder = Decoder(Diagram, x @ y, (0, 1))
     >>> decoder.place(f, (1, 0), (2, ))
     >>> decoder.place(g, (2, ), (3, ))
@@ -4077,7 +4077,7 @@ class Rewriter:
     Example
     -------
     >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> f, g, h = (Box(name, x, x).to_hypergraph() for name in "fgh")
     >>> rewriter = Rewriter(f >> g >> f >> g)
     >>> assert rewriter.normalize((f >> g, h)) == 2
@@ -4297,8 +4297,8 @@ class Rewriter:
         Example
         -------
         >>> from discopy.symmetric import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> rewriter = Rewriter((f >> g).to_hypergraph())
         >>> rewriter.ranks = [(1, ), (0, )]
         >>> rewriter.reorder(0, 1)
@@ -4422,8 +4422,8 @@ class Functor(cat.Functor):
 
     >>> from discopy.symmetric import Ty, Box, Diagram
     >>> from discopy.python import Function
-    >>> x = Ty('x')
-    >>> f = Box('f', x @ x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x @ x, x)
     >>> add = Function(lambda a, b: a + b, (int, int), int)
     >>> F = Functor({x: int}, {f: add}, cod=Function)
     >>> assert F(f.to_hypergraph())(1, 2) == 3

@@ -48,8 +48,8 @@ Summary
 
 Example
 -------
->>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x, y)
+>>> x, y = Ty("x"), Ty("y")
+>>> f = Box("f", x, y)
 >>> assert Diagram.contraction(y) == Copy(y.bang())
 >>> assert Diagram.weakening(y) == Discard(y.bang())
 >>> twice = f.bang() >> Diagram.contraction(y)\\

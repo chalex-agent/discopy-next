@@ -10,7 +10,7 @@ from discopy.utils import AxiomError, dumps, loads
 
 
 def test_Swap():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert repr(Swap(x, y)) == "symmetric.Swap("\
         "symmetric.Ty(monoidal.Wire('x')), symmetric.Ty(monoidal.Wire('y')))"
     assert Swap(x, y).dagger() == Swap(y, x)
@@ -19,7 +19,7 @@ def test_Swap():
 
 
 def test_Swap_says_what_is_wrong():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     with raises(ValueError, match="of length 1, got length 2"):
         Swap(x @ y, z)
     with raises(ValueError, match=r"the swap \[1, 0\], got \[0, 1\]"):
@@ -27,8 +27,8 @@ def test_Swap_says_what_is_wrong():
 
 
 def test_Box_hash():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     assert f == f @ Id()
     assert hash(f) == hash(f @ Id())
     assert hash(f) == hash(Id() @ f)
@@ -42,7 +42,7 @@ def test_symmetric_Equation():
     (e.g. swaps cancel) while ``==`` stays syntactic,
     see https://github.com/discopy/discopy/issues/382
     """
-    x = Ty('x')
+    x = Ty("x")
     a, b = Swap(x, x) >> Swap(x, x), Id(x @ x)
     assert a != b
     assert Equation(a, b)
@@ -55,11 +55,11 @@ def test_Box_hash_is_syntactic_and_stable():
     diagram made of it are equal and hash equally, and a box can always be
     found in a dict, see https://github.com/discopy/discopy/issues/382
     """
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     assert f == f @ Id() and hash(f) == hash(f @ Id())
     assert f @ Id() in {f}
-    assert {f: 42}[Box('f', x, y)] == 42
+    assert {f: 42}[Box("f", x, y)] == 42
 
 
 def test_Functor_keys_boxes_by_syntax():
@@ -70,8 +70,8 @@ def test_Functor_keys_boxes_by_syntax():
     its domain.  Now that equality and hashing are always syntactic, box
     lookups are stable and functor application never loses a box.
     """
-    x, y = Ty('x'), Ty('y')
-    f, g = Box('f', x, y), Box('g', y, x)
+    x, y = Ty("x"), Ty("y")
+    f, g = Box("f", x, y), Box("g", y, x)
     F = Functor(ob_map={x: y, y: x}, ar_map={f: g, g: f})
     assert F(f) == g and F(g) == f
     assert F(f >> g) == g >> f
@@ -96,13 +96,13 @@ def test_Diagram_permutation(monkeypatch):
 
 def test_bad_permute():
     with raises(ValueError):
-        Id(Ty('n')).permute(1)
+        Id(Ty("n")).permute(1)
     with raises(ValueError):
-        Id(Ty('n')).permute(0, 0)
+        Id(Ty("n")).permute(0, 0)
 
 
 def test_Permutation():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     perm = Permutation(x @ y @ z, [1, 2, 0])
     assert perm.dom == x @ y @ z and perm.cod == y @ z @ x
     assert list(perm.perm) == [1, 2, 0]
@@ -138,8 +138,8 @@ def test_Permutation():
 
 
 def test_Layer():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f = Box('f', x, y)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f = Box("f", x, y)
     swap, permutation = Swap(x, y), Permutation(x @ y, [1, 0])
     layer = Layer(x, f, y)
     assert layer.boxes_or_types == (x, f, y)
@@ -166,8 +166,8 @@ def test_Layer():
 
 
 def test_Layer_serialisation():
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
     permutation = Permutation(x @ y, [1, 0])
     for layer in (Layer(x, f, y), Layer(permutation), Layer(x, f, permutation)):
         for result in (
@@ -179,8 +179,8 @@ def test_Layer_serialisation():
 
 
 def test_Layer_identity_plumbing():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f = Box('f', x, y)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f = Box("f", x, y)
     assert Layer(x, f, Permutation(y @ z, [0, 1])).boxes_or_types\
         == (x, f, y @ z)
     assert Layer(x, Permutation(y, [0]), f, z).boxes_or_types == (x @ y, f, z)
@@ -190,8 +190,8 @@ def test_Layer_identity_plumbing():
 
 
 def test_Layer_coalesces_plumbing():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f = Box('f', z, z)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f = Box("f", z, z)
     permutation = Permutation(x @ y, [1, 0])
     assert Layer(x, permutation, y) == Layer(
         Permutation(x @ x @ y @ y, [0, 2, 1, 3]))
@@ -206,19 +206,19 @@ def test_Layer_factory_ownership():
 
     for module in (compact, markov):
         assert module.Diagram.Permutation is module.Permutation
-        x, y = module.Ty('x'), module.Ty('y')
+        x, y = module.Ty("x"), module.Ty("y")
         permutation = module.Permutation(x @ y, [1, 0])
         layer = module.Layer(permutation)
         assert type(layer.boxes[0]) is module.Swap
         assert issubclass(module.Swap, module.Permutation)
         assert type(x @ permutation) is module.Permutation
     assert issubclass(markov.Layer, symmetric.Layer)
-    assert not hasattr(symmetric.Layer, 'Permutation')
+    assert not hasattr(symmetric.Layer, "Permutation")
 
 
 def test_Layer_tensor():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f, g = Box('f', x, y), Box('g', y, z)
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f, g = Box("f", x, y), Box("g", y, z)
     left, right = Layer(x, f, y), Layer(z, g, x)
     result = left @ right
     assert result.boxes == [f, g]
@@ -252,7 +252,7 @@ class Indexable:
 
 
 def test_Permutation_from_iterable():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     for dom, perm in [(x @ y, [1, 0]), (x @ y @ z, [1, 2, 0])]:
         listed = Permutation(dom, perm)
         for once in (iter(perm), (i for i in perm), dict.fromkeys(perm).keys(),
@@ -266,7 +266,7 @@ def test_Permutation_from_iterable():
 
 
 def test_noncommuting_Permutation_composition():
-    x = Ty('x')
+    x = Ty("x")
     first = Permutation(x ** 3, [1, 0, 2])
     second = Permutation(first.cod, [0, 2, 1])
     composite = first >> second
@@ -291,7 +291,7 @@ def test_Permutation_box_setoid():
 
 
 def test_permutation_factory():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Diagram.Permutation is Permutation
     perm = Permutation(x @ y @ z, [2, 0, 1])
     functor = Functor(ob_map={x: y, y: z, z: x}, ar_map={})
@@ -303,7 +303,7 @@ def test_permutation_factory():
 def test_Functor_on_whiskered_Swap():
     from discopy import balanced
     from discopy.matrix import Matrix
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     bx, by, bz = map(balanced.Ty, "xyz")
     braided = Functor({x: bx, y: by, z: bz}, {}, cod=balanced.Diagram)
     assert braided(Swap(x, y) @ z) == balanced.Braid(bx, by) @ bz
@@ -368,7 +368,7 @@ def test_inherited_permutation_factory():
 
 
 def test_Permutation_whiskering():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     perm = Permutation(x @ y, [1, 0])
     assert perm @ z == Permutation(x @ y @ z, [1, 0, 2])
     assert z @ perm == Permutation(z @ x @ y, [0, 2, 1])
@@ -383,9 +383,9 @@ def test_Permutation_whiskering():
 
 
 def test_mixed_Layer_plumbing():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     permutation = Permutation(x @ y, [1, 0])
-    f = Box('f', z, z)
+    f = Box("f", z, z)
     layer = Layer(permutation, f, Ty())
     diagram = Diagram((layer,), layer.dom, layer.cod)
     assert diagram.dagger().dagger() == diagram
@@ -400,7 +400,7 @@ def test_mixed_Layer_plumbing():
     # A permutation is a box, so this layer holds two and cannot interchange.
     with raises(NotImplementedError):
         diagram.interchange(0, 0)
-    g = Box('g', z, z)
+    g = Box("g", z, z)
     staircase = permutation @ z >> y @ x @ f
     assert staircase.substitute(1, g) == permutation @ z >> y @ x @ g
     assert staircase.substitute(
@@ -409,8 +409,8 @@ def test_mixed_Layer_plumbing():
 
 
 def test_unequal_arity_offsets():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f, g = Box('f', x, y @ y), Box('g', z, Ty())
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
+    f, g = Box("f", x, y @ y), Box("g", z, Ty())
     permutation = Permutation(z @ x, [1, 0])
     layer = Layer(Ty(), f, permutation, g, x)
     assert layer.dom == x @ z @ x @ z @ x
@@ -474,11 +474,11 @@ def test_Functor_asks_the_level_of_its_codomain():
     assert issubclass(Drawing, SymmetricCategory)
     assert issubclass(Stream, SymmetricCategory)
 
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     left, right = x.to_drawing(), y.to_drawing()
     assert Drawing.swap(left, right).cod == (y @ x).to_drawing()
 
-    z = Ty('z')
+    z = Ty("z")
     double = Functor(lambda ob: ob @ ob, {})
     assert double(Permutation(x @ y @ z, [1, 2, 0]))\
         == Permutation(x @ x @ y @ y @ z @ z, [2, 3, 4, 5, 0, 1])
@@ -492,7 +492,7 @@ def test_Functor_asks_the_level_of_its_codomain():
 def test_Permutation_to_drawing():
     from discopy.drawing import Drawing
 
-    x, y, z = map(Ty, 'xyz')
+    x, y, z = map(Ty, "xyz")
     perm = Permutation(x @ y @ z, [1, 0, 2])
     functor = Functor(ob_map={
         x: z.to_drawing(), y: x.to_drawing(), z: y.to_drawing()},
@@ -506,9 +506,9 @@ def test_coloured_Layer_merge():
     from discopy import monoidal
 
     red, green = map(monoidal.Colour, ("red", "green"))
-    x = Ty(Wire('x', dom=red, cod=green))
-    y = Ty(Wire('y', dom=green, cod=red))
-    f, g = Box('f', x, x), Box('g', y, y)
+    x = Ty(Wire("x", dom=red, cod=green))
+    y = Ty(Wire("y", dom=green, cod=red))
+    f, g = Box("f", x, x), Box("g", y, y)
     empty_red, empty_green = x[:0], x[len(x):]
     assert Layer(empty_red, f, empty_green) == Layer(f)
     assert Layer(f, y).merge(Layer(x, g)).boxes_or_types == (f, g)
@@ -516,11 +516,11 @@ def test_coloured_Layer_merge():
 
 def test_tensor_coalesces_plumbing():
     from functools import reduce
-    x = Ty('x')
+    x = Ty("x")
     perm = Permutation(x @ x, [1, 0])
     assert perm.tensor(x, perm) == Permutation(x ** 5, [1, 0, 2, 4, 3])
     assert perm.tensor() == perm
-    f = Box('f', x, x)
+    f = Box("f", x, x)
     assert perm.tensor(f, perm) == reduce(
         lambda g, h: g.tensor(h), [perm, f, perm])
     assert perm.tensor(x, f) == reduce(lambda g, h: g.tensor(h), [perm, x, f])
@@ -528,7 +528,7 @@ def test_tensor_coalesces_plumbing():
 
 def test_term_reads_swaps_as_the_order_of_variables():
     x, y, z = map(Ty, "xyz")
-    f, g = Box('f', x @ y, z), Box('g', x, y)
+    f, g = Box("f", x @ y, z), Box("g", x, y)
     term = (Swap(y, x) >> f).to_term()
     assert str(term) == "(y @ x)(lambda x0, x1: f(x1, x0))"
     assert term.eval() == Swap(y, x) >> f
@@ -542,12 +542,12 @@ def test_term_reads_swaps_as_the_order_of_variables():
 
 def test_term_kappa_permutes():
     x, y, z = map(Ty, "xyz")
-    k = Constant(Box('k', x @ y @ z, x))
-    a, b, c = Variable('a', x), Variable('b', y), Variable('c', z)
+    k = Constant(Box("k", x @ y @ z, x))
+    a, b, c = Variable("a", x), Variable("b", y), Variable("c", z)
     term = Kappa((c, a, b), k(a, b, c))
     assert term.stack == z @ x @ y and term.freevars == []
     assert term.eval() == Permutation(z @ x @ y, [1, 2, 0]) >> k.box
-    same = Constant(Box('k', x @ x @ x, x))
+    same = Constant(Box("k", x @ x @ x, x))
     u, v, w = (Variable(name, x) for name in "uvw")
     cycle = Kappa((w, u, v), same(u, v, w)).eval()
     assert Equation(
@@ -557,14 +557,14 @@ def test_term_kappa_permutes():
     planar = Kappa((a, b, c), k(a, b, c))
     assert planar.eval() == k.box
     assert planar == monoidal.Kappa((a, b, c), k(a, b, c))
-    functor = Functor({x: y, y: z, z: x}, {k.box: Box('k', y @ z @ x, y)})
+    functor = Functor({x: y, y: z, z: x}, {k.box: Box("k", y @ z @ x, y)})
     assert term.eval(functor) == functor(term.eval())
 
 
 def test_term_kappa_around_a_stack():
-    x, y = Ty('x'), Ty('y')
-    m, n = Constant(Box('m', x @ x @ y, x)), Constant(Box('n', x @ y @ x, x))
-    a, c, v = Variable('a', x), Variable('c', x), Variable('v', y)
+    x, y = Ty("x"), Ty("y")
+    m, n = Constant(Box("m", x @ x @ y, x)), Constant(Box("n", x @ y @ x, x))
+    a, c, v = Variable("a", x), Variable("c", x), Variable("v", y)
     with raises(ValueError):
         monoidal.Kappa((a, ), m(a, c))
     term = Kappa((a, ), m(a, c))
@@ -576,19 +576,19 @@ def test_term_kappa_around_a_stack():
 
 
 def test_term_normal_form_with_exchange():
-    x, y = Ty('x'), Ty('y')
-    f, g = Constant(Box('f', x @ y, x)), Constant(Box('g', x, y))
-    k = Constant(Box('k', x @ x @ x, x))
+    x, y = Ty("x"), Ty("y")
+    f, g = Constant(Box("f", x @ y, x)), Constant(Box("g", x, y))
+    k = Constant(Box("k", x @ x @ x, x))
     a, b, c = (Variable(name, x) for name in "abc")
     term = x(lambda a: let(g(a), lambda v: f(b, v)))
     assert isinstance(term, Kappa) and term.eval().dom == x @ x
     assert term.normal_form() == x(lambda a: f(b, g(a)))
     assert TermBase.normal_form_soundness(term)
     with raises(ValueError, match="outermost or bound by a let"):
-        Kappa((c, a), k(a, b, c))(f(Variable('u', x), Variable('v', y)))
-    effect = Constant(Box('e', x, Ty()))
-    scalar = let(effect(a), lambda: k(b, c, Variable('d', x)), offset=1)
-    assert scalar.freevars == [b, a, c, Variable('d', x)]
+        Kappa((c, a), k(a, b, c))(f(Variable("u", x), Variable("v", y)))
+    effect = Constant(Box("e", x, Ty()))
+    scalar = let(effect(a), lambda: k(b, c, Variable("d", x)), offset=1)
+    assert scalar.freevars == [b, a, c, Variable("d", x)]
     assert scalar.eval() == x @ effect.box @ x @ x >> k.box
     assert str(Kappa((c, b), scalar)) == (
         "(x @ x)(lambda c, b: let(e(a), lambda: k(b, c, d), offset=1))")
@@ -596,9 +596,9 @@ def test_term_normal_form_with_exchange():
 
 def test_term_eval_into_a_braided_category():
     from discopy import balanced
-    x, y = Ty('x'), Ty('y')
-    bx, by = balanced.Ty('x'), balanced.Ty('y')
-    f, g = Box('f', y @ x @ x, x), balanced.Box('g', by @ bx @ bx, bx)
+    x, y = Ty("x"), Ty("y")
+    bx, by = balanced.Ty("x"), balanced.Ty("y")
+    f, g = Box("f", y @ x @ x, x), balanced.Box("g", by @ bx @ bx, bx)
     diagram = Permutation(x @ x @ y, [2, 0, 1]) >> f
     F = Functor({x: bx, y: by}, {f: g}, cod=balanced.Diagram)
     expected = bx @ balanced.Braid(bx, by) >> balanced.Braid(bx, by) @ bx >> g
@@ -607,13 +607,13 @@ def test_term_eval_into_a_braided_category():
 
 
 def test_term_errors_and_levels():
-    x, y = Ty('x'), Ty('y')
-    f = Constant(Box('f', x @ y, x))
-    a, b = Variable('a', x), Variable('b', y)
+    x, y = Ty("x"), Ty("y")
+    f = Constant(Box("f", x @ y, x))
+    a, b = Variable("a", x), Variable("b", y)
     with raises(ValueError, match="distinct free variables of f.a, b., got"):
         Kappa((a, a), f(a, b))
     with raises(ValueError, match="distinct free variables"):
-        Kappa((Variable('c', x), ), f(a, b))
+        Kappa((Variable("c", x), ), f(a, b))
     with raises(ValueError, match="offset 0 for the abstraction of b, a"):
         Kappa((b, a), f(a, b), 1)
     with raises(ValueError, match="Expected an offset"):
@@ -626,39 +626,39 @@ def test_term_errors_and_levels():
     assert type(x(lambda a: a)) is Kappa
     assert x(lambda a: a) == Kappa((a, ), a)
     assert type(f(a)) is Application
-    assert type(f(monoidal.Variable('a', x))) is Application
+    assert type(f(monoidal.Variable("a", x))) is Application
 
 
 def test_term_refuses_a_box_of_a_lower_level_when_built():
     from discopy import compact, markov
-    x, y = Ty('x'), Ty('y')
-    a, b = Variable('a', x), Variable('b', y)
-    mx, my = monoidal.Ty('x'), monoidal.Ty('y')
-    box = monoidal.Box('f', mx @ my, mx)
+    x, y = Ty("x"), Ty("y")
+    a, b = Variable("a", x), Variable("b", y)
+    mx, my = monoidal.Ty("x"), monoidal.Ty("y")
+    box = monoidal.Box("f", mx @ my, mx)
     low = monoidal.Constant(box)
-    planar = low(monoidal.Variable('a', mx), monoidal.Variable('b', my))
+    planar = low(monoidal.Variable("a", mx), monoidal.Variable("b", my))
     assert type(planar) is monoidal.Application
     for build in (
             lambda: Constant(box), lambda: low(a), lambda: low(a, b),
             lambda: Application(low, a), lambda: Kappa((), planar, 0),
             lambda: (y @ x)(lambda b, a: low(a, b)),
-            lambda: markov.Constant(Box('f', x, x)),
-            lambda: Constant(Box('f', x, x))(markov.Variable('a', x))):
+            lambda: markov.Constant(Box("f", x, x)),
+            lambda: Constant(Box("f", x, x))(markov.Variable("a", x))):
         with raises(TypeError, match="Expected (symmetric|markov).Diagram"
                     "|Expected a type of markov.Ty"):
             build()
-    high = Constant(compact.Box('f', compact.Ty('x'), compact.Ty('x')))
-    a = Variable('a', compact.Ty('x'))
+    high = Constant(compact.Box("f", compact.Ty("x"), compact.Ty("x")))
+    a = Variable("a", compact.Ty("x"))
     term = Kappa((a, ), high(a))
     assert term.category is compact.Diagram and term.eval() == high.box
-    lowest = monoidal.Kappa((monoidal.Variable('a', x), ), Constant(
-        Box('f', x, x))(monoidal.Variable('a', x)))
+    lowest = monoidal.Kappa((monoidal.Variable("a", x), ), Constant(
+        Box("f", x, x))(monoidal.Variable("a", x)))
     assert type(lowest.body) is Application and lowest.eval() == Box(
-        'f', x, x)
+        "f", x, x)
 
 
 def test_term_laws():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     laws = (
         TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
         TermBase.normal_form_idempotence, TermBase.repr_transparency,
@@ -677,7 +677,7 @@ def test_term_laws():
         assert Equation(term.eval(), renamed.eval())
     assert swapped
     sampler = Sampler(TermBase, iter([0, 1]), [x], "a")
-    v, w = Variable('v', x), Variable('w', x)
+    v, w = Variable("v", x), Variable("w", x)
     assert str(sampler.state(y, (v, w))) == "c0(w, v)"
 
 

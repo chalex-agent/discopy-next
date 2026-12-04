@@ -101,7 +101,7 @@ Let's use the beam-splitter to experiment with the Hong-Ou-Mandel effect.
 Beam-splitter is just a box in the diagram, which we can draw:
 
 >>> BS = BBS(0)
->>> BS.draw(doctest='docs/_static/optyx/BS.png')
+>>> BS.draw(doctest="docs/_static/optyx/BS.png")
 
 .. image:: /_static/optyx/BS.png
     :align: center
@@ -130,7 +130,7 @@ photons on two output modes using postselection.
 >>> from discopy.optyx.photonic import Select
 >>> diagram_qpath = Create(1, 1) >> BS >> Select(1, 1)
 >>> diagram_qpath.draw(
-...     doctest='docs/_static/optyx/BS_hom_2.png', figsize=(3, 3))
+...     doctest="docs/_static/optyx/BS_hom_2.png", figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_hom_2.png
     :align: center
@@ -170,7 +170,7 @@ probability.
 ...     Select(1, 0)
 ... )
 >>> diagram_qpath.draw(
-...     doctest='docs/_static/optyx/BS_loss.png', figsize=(3, 3))
+...     doctest="docs/_static/optyx/BS_loss.png", figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_loss.png
     :align: center
@@ -214,7 +214,7 @@ The two internal states are random:
 ...     BS >> NumberResolvingMeasurement(2)
 ... )
 
->>> channel_HOM.draw(doctest='docs/_static/optyx/BS_hom_distinguishable.png',
+>>> channel_HOM.draw(doctest="docs/_static/optyx/BS_hom_distinguishable.png",
 ... figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_hom_distinguishable.png
@@ -564,16 +564,16 @@ class Gate(AbstractGate):
             f"{len(self.dom)}, {len(self.cod)}, {self.name!r}{data})"
 
     def to_tree(self) -> dict:
-        return {**super().to_tree(), 'array': self.array.tolist()}
+        return {**super().to_tree(), "array": self.array.tolist()}
 
     @classmethod
     def from_tree(cls, tree: dict):
         return cls(
-            tree['array'],
-            len(from_tree(tree['dom'])),
-            len(from_tree(tree['cod'])),
-            tree['name'],
-            data=tree.get('data'),
+            tree["array"],
+            len(from_tree(tree["dom"])),
+            len(from_tree(tree["cod"])),
+            tree["name"],
+            data=tree.get("data"),
         )
 
     def lambdify(self, *symbols, **kwargs):
@@ -1004,8 +1004,8 @@ def ansatz(width, depth):
 
     Example
     -------
-    >>> ansatz(6, 4).draw(doctest='docs/_static/optyx/ansatz6_4.png')
-    >>> ansatz(5, 4).draw(doctest='docs/_static/optyx/ansatz5_4.png')
+    >>> ansatz(6, 4).draw(doctest="docs/_static/optyx/ansatz6_4.png")
+    >>> ansatz(5, 4).draw(doctest="docs/_static/optyx/ansatz5_4.png")
 
     .. image:: /_static/optyx/ansatz6_4.png
         :align: center
@@ -1232,12 +1232,12 @@ class Swap(channel.Permutation):
         return len(self.left), len(self.right)
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'left': len(self.left), 'right': len(self.right)}
+        return {"factory": factory_name(type(self)),
+                "left": len(self.left), "right": len(self.right)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['left'], tree['right'])
+        return cls(tree["left"], tree["right"])
 
     def dagger(self):
         return type(self)(len(self.right), len(self.left))

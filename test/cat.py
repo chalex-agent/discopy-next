@@ -711,7 +711,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.BraidWord": "c(x @ y @ x, [1, -2])",
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
-    "ribbon.Tangle": 'c(c.ar.Braid(x, y))',
+    "ribbon.Tangle": "c(c.ar.Braid(x, y))",
     "feedback.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
     "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
@@ -784,7 +784,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step": 'c("s", M.Box("f", x, y), M.Box("g", x, y), data=v)',
     "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
-    "rigid.Unsnake": "c(R.Ty(\"x\"), left=True)",
+    "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('

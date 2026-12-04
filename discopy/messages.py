@@ -414,6 +414,15 @@ MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
 NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
+NO_TUPLE = (
+    "Expected a term, got a tuple: terms are side by side only from feedback "
+    "up.")
+NOT_FED_FORWARD = (
+    "Expected the last inputs of the binder of {} to be the state {} delayed,"
+    " and its body to output the state last.")
+NOT_FIXED = (
+    "Expected the expression of the fixpoint of {} to be of that type, "
+    "got {}.")
 MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
 NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
 ILL_TYPED_PATH = "There is no path from {} to {}."

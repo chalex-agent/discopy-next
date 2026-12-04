@@ -25,7 +25,7 @@ def test_Channel():
 
 
 def test_Functor():
-    f = circuit.Box('f', circuit.Ty(), circuit.Ty(), data=[1])
+    f = circuit.Box("f", circuit.Ty(), circuit.Ty(), data=[1])
     functor = Functor({}, {}, dtype=complex)
     assert functor(f) == Channel[complex](dom=CQ(), cod=CQ(), array=[1])
     assert functor(sqrt(4)) == Channel[complex](dom=CQ(), cod=CQ(), array=[4])
@@ -103,7 +103,7 @@ def test_Channel_then_checks_classical_and_quantum():
 def test_CQ_repr():
     import discopy
     for cq in [CQ(), C(Dim(2)), C(Dim(2)) @ Q(Dim(3, 4))]:
-        assert eval(repr(cq), {'quantum': discopy.quantum, 'Dim': Dim}) == cq
+        assert eval(repr(cq), {"quantum": discopy.quantum, "Dim": Dim}) == cq
 
 
 def test_tree():
@@ -112,7 +112,7 @@ def test_tree():
                  (Ket(0) >> H >> Measure()).eval(mixed=True),
                  Channel.id(Q(Dim(2)))):
         assert loads(dumps(term)) == term
-    tree = CQ().to_tree() | {'quantum': {'factory': 'cat.Ob', 'name': 'x'}}
+    tree = CQ().to_tree() | {"quantum": {"factory": "cat.Ob", "name": "x"}}
     with raises(TypeError, match="Expected frobenius.Dim"):
         CQ.from_tree(tree)
 

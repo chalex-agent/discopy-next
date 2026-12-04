@@ -49,7 +49,7 @@ Axioms
 ------
 The axiom for the twist holds on the nose.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert Diagram.twist(x @ y) == (Braid(x, y)
 ...     >> Twist(y) @ Twist(x) >> Braid(y, x))
 >>> Diagram.twist(x @ y).draw(doctest="docs/_static/balanced/twist.svg")
@@ -112,8 +112,8 @@ class Ribbon(Colour):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree['name'], label=tree.get('label'),
-                   width=tree['width'])
+        return cls(tree["name"], label=tree.get("label"),
+                   width=tree["width"])
 
 
 def double_rail(
@@ -191,10 +191,10 @@ class Diagram(braided.Diagram, BalancedCategory):
         Example
         -------
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> braided_twist = Diagram.twist(x).to_braided()
 
-        >>> Equation(Twist(x), braided_twist, symbol='$\\\\mapsto$').draw(
+        >>> Equation(Twist(x), braided_twist, symbol="$\\\\mapsto$").draw(
         ...     wire_labels=False,
         ...     doctest="docs/_static/balanced/twist_dual_rail.svg")
 
@@ -285,7 +285,7 @@ class Twist(Structural, Diagram.Box):
 
         Example
         -------
-        >>> twist = Twist(Ty('x'))
+        >>> twist = Twist(Ty("x"))
         >>> assert twist.rule(**twist.premises) == twist
         """
         return {"x": self.dom}
@@ -353,7 +353,7 @@ class DualRail(Functor):
     functor but the identity, see :meth:`~discopy.cat.Functor.then`: apply the
     two in turn instead.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> D, E = DualRail(), DualRail(colour="red")
     >>> D >> E
     Traceback (most recent call last):

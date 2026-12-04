@@ -48,14 +48,14 @@ Axioms
 ------
 We can check the axioms for :class:`Ty` being a monoid.
 
->>> x, y, z, unit = Ty('x'), Ty('y'), Ty('z'), Ty()
+>>> x, y, z, unit = Ty("x"), Ty("y"), Ty("z"), Ty()
 >>> assert x @ unit == x == unit @ x
 >>> assert (x @ y) @ z == x @ y @ z == x @ (y @ z)
 
 We can check the axioms for dagger monoidal categories, up to interchanger.
 
->>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
->>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
+>>> x, y, z, w = Ty("x"), Ty("y"), Ty("z"), Ty("w")
+>>> f0, f1 = Box("f0", x, y), Box("f1", z, w)
 >>> d = Id(x) @ f1 >> f0 @ Id(w)
 >>> assert d == (f0 @ f1).interchange(0, 1)
 >>> assert f0 @ f1 == d.interchange(0, 1)
@@ -64,7 +64,7 @@ We can check the axioms for dagger monoidal categories, up to interchanger.
 
 We can check the Eckmann-Hilton argument, up to interchanger.
 
->>> s0, s1 = Box('s0', Ty(), Ty()), Box('s1', Ty(), Ty())
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
 >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
 >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
 
@@ -92,7 +92,7 @@ diagram with any other number of outputs is refused rather than read as the
 term of a different diagram.
 
 >>> x, y, z = map(Ty, "xyz")
->>> f, g, h = Box('f', x, y), Box('g', x, z), Box('h', y @ z, x)
+>>> f, g, h = Box("f", x, y), Box("g", x, z), Box("h", y @ z, x)
 >>> diagram = f @ x >> y @ g >> h
 >>> print(diagram.to_term())
 (x @ x)(lambda x0, x1: h(f(x0), g(x1)))
@@ -111,7 +111,7 @@ closed diagram reads as a lambda term by default, see
 
 >>> from discopy import closed
 >>> X, Y, Z = map(closed.markov.Ty, "XYZ")
->>> F, G = closed.markov.Box('f', X, Y), closed.markov.Box('g', X, Z)
+>>> F, G = closed.markov.Box("f", X, Y), closed.markov.Box("g", X, Z)
 >>> packed = F @ G >> closed.markov.Pack(Y * Z)
 >>> assert len(packed.cod) == 1
 >>> print(TermBase.from_diagram(packed).normal_form())
@@ -134,10 +134,10 @@ are. A box with several outputs keeps its ``let``, which binds them all at
 once, and two such statements do not commute: there the normal form is
 sound, not complete.
 
->>> copy = Box('copy', x, x @ x)
+>>> copy = Box("copy", x, x @ x)
 >>> print((copy >> f @ g >> h).to_term().normal_form())
 x(lambda x0: let(copy(x0), lambda x1, x2: h(f(x1), g(x2))))
->>> k = Box('k', x @ x @ x @ x, x)
+>>> k = Box("k", x @ x @ x @ x, x)
 >>> first = copy @ x >> x @ x @ copy >> k
 >>> second = x @ copy >> copy @ x @ x >> k
 >>> assert first.to_hypergraph() == second.to_hypergraph()
@@ -150,7 +150,7 @@ Eta expansion :math:`\\kappa x. e(x) = e` holds on the nose.
 
 A term is drawn as its diagram:
 
->>> diagram.to_term().draw(doctest='docs/_static/monoidal/let.svg')
+>>> diagram.to_term().draw(doctest="docs/_static/monoidal/let.svg")
 
 .. image:: /_static/monoidal/let.svg
     :align: center
@@ -254,12 +254,12 @@ class Colour(cat.Ob):
     def to_tree(self):
         tree = super().to_tree()
         if self.label is not None:
-            tree['label'] = self.label
+            tree["label"] = self.label
         return tree
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree['name'], label=tree.get('label'))
+        return cls(tree["name"], label=tree.get("label"))
 
 
 def uncolour_state(state: dict) -> dict:
@@ -268,7 +268,7 @@ def uncolour_state(state: dict) -> dict:
     a pickle from before ``None`` stood for no colour holds a
     :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
     """
-    for key in ('dom', 'cod'):
+    for key in ("dom", "cod"):
         colour = state.get(key)
         if isinstance(colour, Colour) and colour.name == TRANSPARENT:
             state[key] = None
@@ -285,9 +285,9 @@ class Wire(cat.Ob):
     ``is_dagger``, so that a functor, which sends the dagger of a wire to the
     dagger of its image, sends equal wires to equal images.
 
-    >>> red, green = Colour('red'), Colour('green')
-    >>> x = Wire('x', red, green)
-    >>> assert x.dagger() != Wire('x', green, red) and x.dagger().dagger() == x
+    >>> red, green = Colour("red"), Colour("green")
+    >>> x = Wire("x", red, green)
+    >>> assert x.dagger() != Wire("x", green, red) and x.dagger().dagger() == x
     >>> assert str(x.dagger()) == "x[::-1]" and str(x) == "x"
     """
     serialised_attrs = ("name", "dom", "cod", "is_dagger")
@@ -302,7 +302,7 @@ class Wire(cat.Ob):
 
     def __setstate__(self, state):
         uncolour_state(state)
-        state.setdefault('is_dagger', False)
+        state.setdefault("is_dagger", False)
         super().__setstate__(state)
 
     def dagger(self):
@@ -314,13 +314,22 @@ class Wire(cat.Ob):
         The dagger of a wire, written ``x[::-1]`` as for a box, so that the
         string of a daggered wire reads back.
 
-        >>> x = Wire('x')
+        >>> x = Wire("x")
         >>> assert eval(str(x.dagger())) == x.dagger() == x[::-1]
         """
         if key != slice(None, None, -1):
             raise TypeError(messages.ONLY_REVERSED.format(
                 factory_name(type(self))))
         return self.dagger()
+
+    def atoms(self) -> list[Wire]:
+        """
+        The wire, undaggered if its string reverses it with ``[::-1]``.
+
+        >>> x = Wire('x', Colour('red'), Colour('green'))
+        >>> assert x.dagger().atoms() == x.atoms() == [x]
+        """
+        return [self.dagger() if self.is_dagger else self]
 
     def __eq__(self, other):
         return type(self) is type(other) and (
@@ -339,25 +348,25 @@ class Wire(cat.Ob):
         return f"{factory_name(type(self))}({self.name!r}{colours}{dagger})"
 
     def __str__(self):
-        return str(self.name) + ("[::-1]" if self.is_dagger else '')
+        return str(self.name) + ("[::-1]" if self.is_dagger else "")
 
     def to_tree(self):
         tree = super().to_tree()
-        tree['factory'] = factory_name(type(self))
+        tree["factory"] = factory_name(type(self))
         if self.dom is not None:
-            tree['dom'] = self.dom.to_tree()
+            tree["dom"] = self.dom.to_tree()
         if self.cod is not None:
-            tree['cod'] = self.cod.to_tree()
+            tree["cod"] = self.cod.to_tree()
         if self.is_dagger:
-            tree['is_dagger'] = True
+            tree["is_dagger"] = True
         return tree
 
     @classmethod
     def from_tree(cls, tree):
-        dom = from_tree(tree['dom']) if 'dom' in tree else None
-        cod = from_tree(tree['cod']) if 'cod' in tree else None
-        return cls(tree['name'], dom, cod,
-                   is_dagger=tree.get('is_dagger', False))
+        dom = from_tree(tree["dom"]) if "dom" in tree else None
+        cod = from_tree(tree["cod"]) if "cod" in tree else None
+        return cls(tree["name"], dom, cod,
+                   is_dagger=tree.get("is_dagger", False))
 
 
 class List[Atom](Monoid["List"], TestableGeneric):
@@ -529,13 +538,13 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     ---
     Types can be instantiated with a name rather than object.
 
-    >>> assert Ty('x') == Ty(cat.Ob('x'))
+    >>> assert Ty("x") == Ty(cat.Ob("x"))
 
     Tip
     ---
     A type can be exponentiated by a natural number.
 
-    >>> assert Ty('x') ** 3 == Ty('x', 'x', 'x')
+    >>> assert Ty("x") ** 3 == Ty("x", "x", "x")
 
     Tip
     ---
@@ -544,7 +553,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     uses internally, while the variadic form above is the user-friendly
     ``Ty('x', 'y')`` API.
 
-    >>> assert Ty(inside=(Wire('x'), Wire('y'))) == Ty('x', 'y')
+    >>> assert Ty(inside=(Wire("x"), Wire("y"))) == Ty("x", "y")
 
     Note
     ----
@@ -553,9 +562,9 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     The objects inside the type are still accessible using ``.inside``.
 
     >>> t = Ty(*"xyz")
-    >>> assert t[0] == t[:1] == Ty('x')
-    >>> assert t[0] != t.inside[0] == Wire('x')
-    >>> assert t[1:] == t[-2:] == Ty('y', 'z')
+    >>> assert t[0] == t[:1] == Ty("x")
+    >>> assert t[0] != t.inside[0] == Wire("x")
+    >>> assert t[1:] == t[-2:] == Ty("y", "z")
 
     Note
     ----
@@ -632,7 +641,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     def __init__(self, *inside: str | cat.Ob,
                  dom: Colour | None = None, cod: Colour | None = None,
                  _scan: bool = True, **kwargs):
-        inside = tuple(kwargs.pop('inside', inside))
+        inside = tuple(kwargs.pop("inside", inside))
         if kwargs:
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
         if _scan:
@@ -682,19 +691,19 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         Example
         -------
         >>> from discopy import braided, symmetric
-        >>> assert braided.Ty.cast('x') == braided.Ty('x')
+        >>> assert braided.Ty.cast("x") == braided.Ty("x")
         >>> assert braided.Ty.cast(braided.Ty.Nat(2)) == braided.Ty.Nat(2)
-        >>> braided.Ty.cast(Ty('x'))
+        >>> braided.Ty.cast(Ty("x"))
         Traceback (most recent call last):
         ...
         TypeError: Expected a type of braided.Ty, got one of monoidal.Ty \
 instead.
-        >>> braided.Ty.cast(symmetric.Ty('x'))
+        >>> braided.Ty.cast(symmetric.Ty("x"))
         Traceback (most recent call last):
         ...
         TypeError: Expected a type of braided.Ty, got one of symmetric.Ty \
 instead.
-        >>> Nat.cast(Ty('x'))
+        >>> Nat.cast(Ty("x"))
         Traceback (most recent call last):
         ...
         TypeError: Expected monoidal.Nat, got monoidal.Ty instead.
@@ -717,9 +726,9 @@ instead.
         Example
         -------
         >>> from discopy import braided
-        >>> x = braided.Ty('x')
-        >>> assert x @ braided.Ty('y') == braided.Ty('x', 'y')
-        >>> Ty('x') @ x
+        >>> x = braided.Ty("x")
+        >>> assert x @ braided.Ty("y") == braided.Ty("x", "y")
+        >>> Ty("x") @ x
         Traceback (most recent call last):
         ...
         TypeError: Expected a type of monoidal.Ty, got one of braided.Ty \
@@ -777,7 +786,7 @@ instead.
         Example
         -------
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> xs = x ** 5
         >>> assert xs.count(x) == xs.inside.count(x.inside[0])
         """
@@ -803,26 +812,26 @@ instead.
         parts = []
         for ob in self.inside:
             s = str(ob)
-            parts.append(f'{name}("")' if s == '' else s)
-        return ' @ '.join(parts)
+            parts.append(f'{name}("")' if s == "" else s)
+        return " @ ".join(parts)
 
     def atoms(self) -> list[Ty]:
         """
         The atoms of a type: those of its objects, each one with no adjoint
         nor delay as a type of its own, i.e. the generators its string names.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert (x @ y @ x).atoms() == [x, y, x]
         """
         return [
-            atom if isinstance(atom, Ty) else self.ar(atom.name)
+            atom if isinstance(atom, Ty) else self.ar(atom)
             for ob in self.inside if isinstance(ob, cat.Ob)
             for atom in ob.atoms()]
 
     def __setstate__(self, state):
-        if 'inside' not in state and "_objects" in state:
-            state["inside"] = state['_objects']
-            del state['_objects']
+        if "inside" not in state and "_objects" in state:
+            state["inside"] = state["_objects"]
+            del state["_objects"]
         state = uncolour_state(state)
         if "inside" in state:  # a wire of another level raises
             state["inside"] = tuple(map(self.cast_wire, state["inside"]))
@@ -830,27 +839,27 @@ instead.
 
     def to_tree(self):
         tree = {
-            'factory': factory_name(type(self)),
-            'inside': [x.to_tree() for x in self.inside]}
+            "factory": factory_name(type(self)),
+            "inside": [x.to_tree() for x in self.inside]}
         if not self.inside and self.dom is not None:
-            tree['dom'] = self.dom.to_tree()
-            tree['cod'] = self.cod.to_tree()
+            tree["dom"] = self.dom.to_tree()
+            tree["cod"] = self.cod.to_tree()
         return tree
 
     @classmethod
     def from_tree(cls, tree):
         if "inside" not in tree:
             warn("Outdated dumps", DeprecationWarning)
-            return cls(*map(from_tree, tree['objects']))
-        inside = tuple(map(from_tree, tree['inside']))
+            return cls(*map(from_tree, tree["objects"]))
+        inside = tuple(map(from_tree, tree["inside"]))
         # Old dumps used cat.Ob as the generators of monoidal.Ty.
         inside = tuple(
             cls.Atom(x.name) if type(x) is cat.Ob else x
             for x in inside)
         if inside:
             return cls(*inside)
-        if 'dom' in tree:
-            return cls(dom=from_tree(tree['dom']), cod=from_tree(tree['cod']))
+        if "dom" in tree:
+            return cls(dom=from_tree(tree["dom"]), cod=from_tree(tree["cod"]))
         return cls()
 
     def to_drawing(self) -> "Ty":
@@ -862,8 +871,8 @@ instead.
         if not self.inside:
             return Ty.id(self.dom)
         result = Ty(*(
-            Wire(getattr(x, 'drawing_name', None) or str(x),
-                 getattr(x, 'dom', None), getattr(x, 'cod', None))
+            Wire(getattr(x, "drawing_name", None) or str(x),
+                 getattr(x, "dom", None), getattr(x, "cod", None))
             for x in self.inside))
         for new, old in zip(result.inside, self.inside):
             for flag in ("frame_boundary", "always_draw_label"):
@@ -884,7 +893,7 @@ instead.
         a :class:`~discopy.balanced.Ribbon`) is only that width away from the
         next wire, i.e. the region carries the width.
 
-        >>> assert Ty('x', 'y').to_drawing().wire_offsets() == [0, 1]
+        >>> assert Ty("x", "y").to_drawing().wire_offsets() == [0, 1]
         """
         offsets, total = [], 0
         for ob in self.inside:
@@ -930,7 +939,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     ... class Circuit(abc.PRO, Diagram):
     ...     ob = Nat
     >>> class Gate(Box, Circuit): ...
-    >>> CX = Gate('CX', 2, 2)
+    >>> CX = Gate("CX", 2, 2)
 
     >>> assert CX @ 2 >> 2 @ CX == CX @ CX
     """
@@ -1018,11 +1027,11 @@ instead.
         return self
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)), 'n': self.n}
+        return {"factory": factory_name(type(self)), "n": self.n}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree['n'])
+        return cls(tree["n"])
 
 
 @factory
@@ -1052,7 +1061,7 @@ class Dim(Ty):
         return st.integers(2, 3).map(cls)
 
     def __init__(self, *inside: int, dom=None, cod=None, _scan=True, **kwargs):
-        inside = tuple(kwargs.pop('inside', inside))
+        inside = tuple(kwargs.pop("inside", inside))
         if kwargs:
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
         for dim in inside:
@@ -1087,12 +1096,12 @@ class Dim(Ty):
     delay = Nat.delay
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'inside': list(self.inside)}
+        return {"factory": factory_name(type(self)),
+                "inside": list(self.inside)}
 
     @classmethod
     def from_tree(cls, tree: dict) -> "Dim":
-        return cls(*tree['inside'])
+        return cls(*tree["inside"])
 
 
 class Layer(cat.Box, ColouredMonoid):
@@ -1112,12 +1121,12 @@ class Layer(cat.Box, ColouredMonoid):
         messages.LAYERS_DO_NOT_MONOID)
 
     def __setstate__(self, state):
-        if 'boxes_or_types' not in state:
-            state['boxes_or_types'] = tuple(
-                state[key] for key in ['_left', '_box', '_right'])
-            del state['_left'], state['_box'], state['_right']
-        state['boxes_or_types'] = type(self).normalise(
-            state['boxes_or_types'])
+        if "boxes_or_types" not in state:
+            state["boxes_or_types"] = tuple(
+                state[key] for key in ["_left", "_box", "_right"])
+            del state["_left"], state["_box"], state["_right"]
+        state["boxes_or_types"] = type(self).normalise(
+            state["boxes_or_types"])
         super().__setstate__(state)
         for key in [key for key in vars(self) if isinstance(
                 getattr(type(self), key, None), cached_property)]:
@@ -1160,8 +1169,8 @@ class Layer(cat.Box, ColouredMonoid):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
         >>> Layer(f) >> Layer(f)
         Traceback (most recent call last):
         ...
@@ -1181,8 +1190,8 @@ class Layer(cat.Box, ColouredMonoid):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
         >>> cat.Arrow.id(x) >> Layer(f) >> Layer(f)
         Traceback (most recent call last):
         ...
@@ -1215,8 +1224,8 @@ class Layer(cat.Box, ColouredMonoid):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
         >>> unit, layer = Layer.unit(), Layer(f)
         >>> assert unit @ layer == layer == layer @ unit
         """
@@ -1300,7 +1309,7 @@ class Layer(cat.Box, ColouredMonoid):
         """
         result, inside = [], tuple(
             value.dom if cls.is_plumbing_box(value)
-            and getattr(value, 'is_identity', False) else value
+            and getattr(value, "is_identity", False) else value
             for value in inside)
         ob = next((x.ob for x in inside if isinstance(x, Box)), None)
         for x in inside:
@@ -1364,7 +1373,7 @@ class Layer(cat.Box, ColouredMonoid):
 
         Example
         -------
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g, h = (Box(name, x, x) for name in "fgh")
         >>> assert Layer(f).tensor(Layer(g), Layer(h)) == Layer(f, g, h)
         >>> assert Layer(f).tensor(x, Layer(g)) == Layer(f, x, g)
@@ -1412,9 +1421,9 @@ class Layer(cat.Box, ColouredMonoid):
         :meth:`is_plumbing_box`.
 
         >>> from discopy.symmetric import Ty, Box, Layer, Permutation
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Layer(Permutation(x @ y, [1, 0])).is_plumbing
-        >>> assert not Layer(x, Box('f', x, y), y).is_plumbing
+        >>> assert not Layer(x, Box("f", x, y), y).is_plumbing
         """
         return any(map(self.is_plumbing_box, self))
 
@@ -1435,7 +1444,7 @@ class Layer(cat.Box, ColouredMonoid):
         Example
         -------
         >>> a, b, c, d, e = map(Ty, "abcde")
-        >>> f, g = Box('f', a, b), Box('g', c, d)
+        >>> f, g = Box("f", a, b), Box("g", c, d)
         >>> assert Layer(e, f, e, g, e).boxes_and_offsets == [(f, 1), (g, 3)]
         """
         result, offset = [], 0
@@ -1502,7 +1511,7 @@ class Layer(cat.Box, ColouredMonoid):
         Example
         -------
         >>> a, b, c, d, e = map(Ty, "abcde")
-        >>> f, g = Box('f', a, b), Box('g', c, d)
+        >>> f, g = Box("f", a, b), Box("g", c, d)
         >>> layer0 = Layer(e,  f,  e @ c @ e)
         >>> layer1 = Layer(e @ b @ e,  g,  e)
         >>> assert layer0.merge(layer1) == Layer(e, f, e, g, e)
@@ -1512,7 +1521,7 @@ class Layer(cat.Box, ColouredMonoid):
         identity, which is no layer.
 
         >>> from discopy.symmetric import Layer, Permutation, Ty
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
         >>> layer0 = Layer(Permutation(x @ y @ z, [1, 0, 2]))
         >>> layer1 = Layer(Permutation(y @ x @ z, [0, 2, 1]))
         >>> assert layer0.merge(layer1) == Layer(
@@ -1554,7 +1563,7 @@ class Layer(cat.Box, ColouredMonoid):
 
     @classmethod
     def from_tree(cls, tree: dict) -> "Layer":
-        return cls(*(map(from_tree, tree['inside'])))
+        return cls(*(map(from_tree, tree["inside"])))
 
 
 @factory
@@ -1599,15 +1608,15 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     Layer = Factory(Layer)
 
     def __setstate__(self, state):
-        if 'inside' not in state:  # Backward compatibility
+        if "inside" not in state:  # Backward compatibility
             state |= {
-                'dom': state['_dom'], 'cod': state['_cod'],
-                'inside': tuple(state['_layers'])}
+                "dom": state["_dom"], "cod": state["_cod"],
+                "inside": tuple(state["_layers"])}
         for key in ("dom", "cod"):
             if key in state:
                 self.ob.cast(state[key])  # raises on another level
         factory = type(self).Layer
-        for layer in state.get('inside', ()):
+        for layer in state.get("inside", ()):
             if type(layer) is not factory and issubclass(factory, type(layer)):
                 # pickled before its level had a layer, which it may still be
                 # unpickling, i.e. a box is in its own layer: only its class
@@ -1634,9 +1643,9 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         Example
         -------
         >>> from discopy import braided
-        >>> x = braided.Ty('x')
+        >>> x = braided.Ty("x")
         >>> assert braided.Braid(x, x).dom == x @ x
-        >>> braided.Braid(Ty('x'), Ty('x'))
+        >>> braided.Braid(Ty("x"), Ty("x"))
         Traceback (most recent call last):
         ...
         TypeError: Expected a type of braided.Ty, got one of monoidal.Ty \
@@ -1726,9 +1735,9 @@ instead.
         :meth:`Layer.is_plumbing`.
 
         >>> from discopy.symmetric import Ty, Box, Swap
-        >>> x = Ty('x')
-        >>> assert (Box('f', x, x) @ x >> Swap(x, x)).is_plumbing
-        >>> assert not (Box('f', x, x) @ x).is_plumbing
+        >>> x = Ty("x")
+        >>> assert (Box("f", x, x) @ x >> Swap(x, x)).is_plumbing
+        >>> assert not (Box("f", x, x) @ x).is_plumbing
         """
         return any(layer.is_plumbing for layer in self.inside)
 
@@ -1752,14 +1761,14 @@ instead.
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> cup, cap = Box('cup', x @ x, Ty()), Box('cap', Ty(), x @ x)
+        >>> x = Ty("x")
+        >>> cup, cap = Box("cup", x @ x, Ty()), Box("cap", Ty(), x @ x)
         >>> @Diagram.from_callable(x, x)
         ... def snake(left):
         ...     middle, right = cap(offset=1)
         ...     cup(left, middle)
         ...     return right
-        >>> snake.draw(doctest='docs/_static/monoidal/diagramize.svg')
+        >>> snake.draw(doctest="docs/_static/monoidal/diagramize.svg")
 
         .. image:: /_static/monoidal/diagramize.svg
             :align: center
@@ -1792,13 +1801,13 @@ instead.
 
         Example
         -------
-        >>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
-        >>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
+        >>> x, y, z, w = Ty("x"), Ty("y"), Ty("z"), Ty("w")
+        >>> f0, f1 = Box("f0", x, y), Box("f1", z, w)
         >>> assert f0 @ f1 == f0.tensor(f1) == f0 @ Id(z) >> Id(y) @ f1
         >>> assert f0 @ f1 @ f0 == f0.tensor(f1, f0)
 
         >>> (f0 @ f1).draw(
-        ...     doctest='docs/_static/monoidal/tensor-example.svg')
+        ...     doctest="docs/_static/monoidal/tensor-example.svg")
 
         .. image:: /_static/monoidal/tensor-example.svg
             :align: center
@@ -1848,9 +1857,9 @@ instead.
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x, locations={'io'}), Box('g', x, x)
-        >>> assert (f @ g).locations == {'io'} and not g.locations
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x, locations={"io"}), Box("g", x, x)
+        >>> assert (f @ g).locations == {"io"} and not g.locations
         """
         return frozenset().union(*(
             getattr(box, "locations", ()) for box in self.boxes))
@@ -1863,9 +1872,9 @@ instead.
         locations may still be central, e.g. an effect followed by its
         inverse.
 
-        >>> x = Ty('x')
-        >>> assert Box('f', x, x).is_central
-        >>> assert not Box('f', x, x, locations={'io'}).is_central
+        >>> x = Ty("x")
+        >>> assert Box("f", x, x).is_central
+        >>> assert not Box("f", x, x, locations={"io"}).is_central
         """
         return not self.locations
 
@@ -1884,8 +1893,8 @@ instead.
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x ** 4)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x ** 4)
         >>> diagram = f @ x ** 2 >> x ** 2 @ f.dagger()
         >>> assert diagram.width == 6 and Diagram.id(x ** 2).width == 2
         """
@@ -1904,14 +1913,14 @@ instead.
 
         Example
         -------
-        >>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
-        >>> f0, f1, g = Box('f0', x, y), Box('f1', z, w), Box('g', y @ w, y)
+        >>> x, y, z, w = Ty("x"), Ty("y"), Ty("z"), Ty("w")
+        >>> f0, f1, g = Box("f0", x, y), Box("f1", z, w), Box("g", y @ w, y)
         >>> diagram = f0 @ f1 >> g
         >>> dom, layers = diagram.encode()
         >>> assert dom == x @ z
         >>> assert layers == [[(f0, 0)], [(f1, 1)], [(g, 0)]]
         >>> assert diagram == Diagram.decode(*diagram.encode())
-        >>> diagram.draw(doctest='docs/_static/monoidal/arrow-example.svg')
+        >>> diagram.draw(doctest="docs/_static/monoidal/arrow-example.svg")
 
         .. image:: /_static/monoidal/arrow-example.svg
             :align: center
@@ -1949,7 +1958,7 @@ instead.
         Example
         -------
         >>> x, y, z, w = map(Ty, "xyzw")
-        >>> f, g = Box('f', x, y), Box('g', z, w)
+        >>> f, g = Box("f", x, y), Box("g", z, w)
         >>> assert f @ z >> y @ g == Diagram.decode(
         ...     dom=x @ z, cod=y @ w, boxes=[f, g], offsets=[0, 1])
         >>> assert f @ z >> y @ g == Diagram.decode(x @ z, [(f, 0), (g, 1)])
@@ -1990,7 +1999,7 @@ instead.
         Example
         -------
         >>> x, y = map(Ty, "xy")
-        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> f, g = Box("f", x, y), Box("g", x, y)
         >>> layer = Diagram.decode_layer(x @ x @ x, [(f, 0), (g, 2)])
         >>> assert layer.inside == (Layer(f, x, g), )
         >>> assert Diagram.decode_layer(x @ x, [(g, 1)]) == x @ g
@@ -2040,10 +2049,10 @@ instead.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> f = Box('f', Ty('x'), Ty('y'))
+        >>> f = Box("f", Ty("x"), Ty("y"))
         >>> doc = f.to_typst()
         >>> source = doc.render()
-        >>> 'cetz' in source and 'canvas' in source
+        >>> "cetz" in source and "canvas" in source
         True
         """
         from discopy.drawing import to_typst
@@ -2060,7 +2069,7 @@ instead.
         map presents the free spacial category, see :mod:`~discopy.spacial`
         and :meth:`~discopy.cmap.CMap.match`, rather than the free category.
 
-        >>> x, c = Ty('x'), Box('c', Ty(), Ty())
+        >>> x, c = Ty("x"), Box("c", Ty(), Ty())
         >>> assert c @ x != x @ c and (c @ x).to_map() == (x @ c).to_map()
         """
         return cmap.CMap[self.ar].from_diagram(self)
@@ -2083,16 +2092,16 @@ instead.
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y @ y), Box('g', y @ y, x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y @ y), Box("g", y @ y, x)
         >>> print((f >> g).to_term())
         x(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
-        >>> e = Box('e', y, Ty())
-        >>> print((f >> y @ e >> Box('h', y, x)).to_term())
+        >>> e = Box("e", y, Ty())
+        >>> print((f >> y @ e >> Box("h", y, x)).to_term())
         x(lambda x0: let(f(x0), lambda x1, x2: \
 let(e(x2), lambda: h(x1), offset=1)))
         >>> assert (f >> g).to_term().eval() == f >> g
-        >>> k = Box('k', x, y)
+        >>> k = Box("k", x, y)
         >>> print((k @ k >> g).to_term())
         (x @ x)(lambda x0, x1: g(k(x0), k(x1)))
         """
@@ -2105,8 +2114,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f0, f1 = Box('f0', x, y), Box('f1', y, x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f0, f1 = Box("f0", x, y), Box("f1", y, x)
         >>> diagram = f0 @ y >> y @ f1
         >>> print(diagram.foliation())
         f0 @ f1
@@ -2225,8 +2234,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         the adjoints of a type, so a planar law is compared syntactically
         until each doctrine has a normal form of its own.
 
-        >>> x = Ty('x')
-        >>> f, g = Box('f', Ty(), x), Box('g', x, Ty())
+        >>> x = Ty("x")
+        >>> f, g = Box("f", Ty(), x), Box("g", x, Ty())
         >>> assert not Diagram.Equation(f @ g, g >> f)
         >>> assert Diagram.Equation(f @ g, f @ g)
         """
@@ -2260,12 +2269,12 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f0, f1 = Box('f0', x, y), Box('f1', y, x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f0, f1 = Box("f0", x, y), Box("f1", y, x)
         >>> diagram = f0 @ f1.dagger() >> f0.dagger() @ f1
         >>> assert diagram.to_hypergraph().to_diagram() == diagram.foliation()
 
-        >>> c = Box('c', Ty(), Ty())
+        >>> c = Box("c", Ty(), Ty())
         >>> assert c @ x != x @ c
         >>> assert (c @ x).to_hypergraph() == (x @ c).to_hypergraph()
         """
@@ -2290,13 +2299,13 @@ let(e(x2), lambda: h(x1), offset=1)))
         Example
         -------
         >>> from discopy.monoidal import *
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f0, f1 = Box('f0', x, y), Box('f1', y, x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f0, f1 = Box("f0", x, y), Box("f1", y, x)
         >>> diagram = f0 @ f1.dagger() >> f0.dagger() @ f1
         >>> print(diagram)
         f0 @ x >> y @ f1[::-1] >> f0[::-1] @ y >> x @ f1
         >>> diagram.foliation().draw(
-        ...     doctest='docs/_static/monoidal/foliation-example.svg')
+        ...     doctest="docs/_static/monoidal/foliation-example.svg")
 
         .. image:: /_static/monoidal/foliation-example.svg
             :align: center
@@ -2341,7 +2350,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         empty diagram rather than a layer.
 
         >>> from discopy.symmetric import Ty, Permutation
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
         >>> perm = Permutation(x @ y @ z, [1, 2, 0])
         >>> assert (perm >> perm[::-1] >> perm).merge_layers() == perm
 
@@ -2379,10 +2388,10 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g, h = Box('f', x, x), Box('g', x, x), Box('h', x @ x, x)
-        >>> cup, s = Box('cup', Ty(), x @ x), Box('s', Ty(), x)
-        >>> e = Box('e', x, Ty())
+        >>> x = Ty("x")
+        >>> f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x @ x, x)
+        >>> cup, s = Box("cup", Ty(), x @ x), Box("s", Ty(), x)
+        >>> e = Box("e", x, Ty())
         >>> (f @ g >> h).to_staircases().dependencies()
         ((), (), (0, 1))
         >>> (cup >> f @ x >> x @ s @ x).dependencies()
@@ -2477,8 +2486,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g, h = Box('f', x, x), Box('g', x, x), Box('h', x @ x, x)
+        >>> x = Ty("x")
+        >>> f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x @ x, x)
         >>> print((f @ g >> h).to_staircases().foliate(((1, ), (0, ), (2, ))))
         x @ g >> f @ x >> h
         """
@@ -2511,8 +2520,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g, h = Box('f', x, x), Box('g', x, x), Box('h', x @ x, x)
+        >>> x = Ty("x")
+        >>> f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x @ x, x)
         >>> for foliation in (f @ g @ f >> h @ x).foliations():
         ...     print(foliation)
         f @ g @ f >> h @ x
@@ -2522,7 +2531,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         A box with no inputs can go either side of a box with no outputs:
 
-        >>> s, e = Box('s', Ty(), x), Box('e', x @ x, Ty())
+        >>> s, e = Box("s", Ty(), x), Box("e", x @ x, Ty())
         >>> for foliation in (e >> s >> f).foliations(): print(foliation)
         s @ e >> f
         s @ x @ x >> f @ e
@@ -2559,8 +2568,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', y, x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
         >>> assert Id(x @ y).depth() == 0
         >>> assert f.depth() == 1
         >>> assert (f @ g).depth() == 1
@@ -2649,8 +2658,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> assert (f @ f).foliation().substitute(1, g >> g)\\
         ...     == f @ x >> x @ g >> x @ g
         """
@@ -2673,7 +2682,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         Example
         -------
         >>> from discopy.monoidal import *
-        >>> s0, s1 = Box('s0', Ty(), Ty()), Box('s1', Ty(), Ty())
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
         >>> gen = (s0 @ s1).normalize()
         >>> for _ in range(3): print(next(gen))
         s1 >> s0
@@ -2683,8 +2692,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         A diagram with more than one box in a layer is split into staircases
         first, see :meth:`to_staircases`, and that is the first step.
 
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> for step in (f @ g).foliation().normalize(left=True): print(step)
         f @ x >> x @ g
         x @ g >> f @ x
@@ -2746,9 +2755,9 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> a = Box('a', x, x)
-        >>> b, d = (Box(name, x, x, locations={'io'}) for name in 'bd')
+        >>> x = Ty("x")
+        >>> a = Box("a", x, x)
+        >>> b, d = (Box(name, x, x, locations={"io"}) for name in "bd")
         >>> one = x @ x @ b >> d @ x @ x >> x @ a @ x
         >>> two = x @ a @ x >> x @ x @ b >> d @ x @ x
         >>> for step in one.place(): print(step)
@@ -2813,8 +2822,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> rewrite = (f @ x >> x @ g >> f @ x).normalization()
         >>> print(rewrite)
         f @ x >> Interchange(g, f)
@@ -2874,8 +2883,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert (rewrite.dom, rewrite.cod) == (diagram, target)
         >>> len(rewrite.inside)
         28
-        >>> x = Ty('x')
-        >>> Box('f', x, x).interchanges_to(Box('g', x, x))
+        >>> x = Ty("x")
+        >>> Box("f", x, x).interchanges_to(Box("g", x, x))
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: f and g are not equal up to interchange.
@@ -2884,8 +2893,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         is not equal to a wire up to interchange.
 
         >>> from discopy import rigid
-        >>> snake = rigid.Diagram.id(rigid.Ty('x')).transpose()
-        >>> snake.interchanges_to(rigid.Diagram.id(rigid.Ty('x')))
+        >>> snake = rigid.Diagram.id(rigid.Ty("x")).transpose()
+        >>> snake.interchanges_to(rigid.Diagram.id(rigid.Ty("x")))
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: ... are not equal up to interchange.
@@ -2924,14 +2933,14 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> print((f @ x >> x @ g).rewrite_to(x @ g >> f @ x))
         Interchange(f, g, left=True)
 
         When the two boxes are equal, only the lower layer changes:
 
-        >>> s = Box('s', Ty(), x)
+        >>> s = Box("s", Ty(), x)
         >>> print((s >> s @ x).rewrite_to(s >> x @ s))
         Interchange(s, s)
         """
@@ -2953,8 +2962,8 @@ let(e(x2), lambda: h(x1), offset=1)))
     def from_tree(cls, tree):
         if "inside" not in tree:
             warn("Outdated dumps", DeprecationWarning)
-            boxes, offsets = map(from_tree, tree['boxes']), tree['offsets']
-            return cls.decode(from_tree(tree['dom']), zip(boxes, offsets))
+            boxes, offsets = map(from_tree, tree["boxes"]), tree["offsets"]
+            return cls.decode(from_tree(tree["dom"]), zip(boxes, offsets))
         result, factory = super().from_tree(tree), cls.Layer
         if all(type(layer) is factory for layer in result.inside):
             return result
@@ -3005,8 +3014,8 @@ class Box(cat.Box, Diagram):
 
     Examples
     --------
-    >>> f = Box('f', Ty('x', 'y'), Ty('z'))
-    >>> assert Id(Ty('x', 'y')) >> f == f == f >> Id(Ty('z'))
+    >>> f = Box("f", Ty("x", "y"), Ty("z"))
+    >>> assert Id(Ty("x", "y")) >> f == f == f >> Id(Ty("z"))
     >>> assert Id(Ty()) @ f == f == f @ Id(Ty())
     >>> assert f == f[::-1][::-1]
 
@@ -3017,7 +3026,7 @@ class Box(cat.Box, Diagram):
     >>> y = Ty(Wire("y", green, blue))
     >>> z = Ty(Wire("z", red, blue))
     >>> coloured = Box("coloured", x @ y, z)
-    >>> coloured.draw(doctest='docs/_static/monoidal/coloured-box.svg')
+    >>> coloured.draw(doctest="docs/_static/monoidal/coloured-box.svg")
 
     .. image:: /_static/monoidal/coloured-box.svg
         :align: center
@@ -3026,22 +3035,22 @@ class Box(cat.Box, Diagram):
     when their boundaries differ in length, or as a frame with a slot for
     each of its args, side by side or vertically.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g, h = Box('f', x, y ** 3), Box('g', y, y @ y), Box('h', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g, h = Box("f", x, y ** 3), Box("g", y, y @ y), Box("h", x, y)
     >>> d = (f.bubble(dom=x ** 3, cod=y, draw_as_square=True) >> g).bubble()
-    >>> d.draw(doctest='docs/_static/monoidal/bubble-example.svg')
+    >>> d.draw(doctest="docs/_static/monoidal/bubble-example.svg")
 
     .. image:: /_static/monoidal/bubble-example.svg
         :align: center
 
     >>> b = f.bubble(g, h >> h[::-1], dom=x, cod=y @ y)
-    >>> b.draw(doctest='docs/_static/monoidal/bubble-multiple-args.svg')
+    >>> b.draw(doctest="docs/_static/monoidal/bubble-multiple-args.svg")
 
     .. image:: /_static/monoidal/bubble-multiple-args.svg
         :align: center
 
     >>> b = f.bubble(g, h, dom=x, cod=y @ y, draw_vertically=True)
-    >>> b.draw(doctest='docs/_static/monoidal/frame-vertical-args.svg')
+    >>> b.draw(doctest="docs/_static/monoidal/frame-vertical-args.svg")
 
     .. image:: /_static/monoidal/frame-vertical-args.svg
         :align: center
@@ -3055,7 +3064,7 @@ class Box(cat.Box, Diagram):
     ...     dom=Ty(Wire("boundary", blue, red)),
     ...     cod=Ty(Wire("boundary", blue, red)),
     ...     draw_as_frame=True)
-    >>> frame.draw(doctest='docs/_static/monoidal/coloured-frame.svg')
+    >>> frame.draw(doctest="docs/_static/monoidal/coloured-frame.svg")
 
     .. image:: /_static/monoidal/coloured-frame.svg
         :align: center
@@ -3072,11 +3081,11 @@ class Box(cat.Box, Diagram):
     ...     ob, draw_left_to_right = Ty, True
     >>> class Primitive(Box, Body):
     ...     pass
-    >>> n, n_n = Ty('n'), Ty('n ← n')
-    >>> x, B = Primitive('x', Ty(), n), Primitive('B', n, n)
-    >>> C = Primitive('C', Ty(), n)
+    >>> n, n_n = Ty("n"), Ty("n ← n")
+    >>> x, B = Primitive("x", Ty(), n), Primitive("B", n, n)
+    >>> C = Primitive("C", Ty(), n)
     >>> style = dict(color="green", frame_colour="red")
-    >>> very = Box('λfx · ffx', Ty(), Ty('(n ← n) ← (n ← n)'),
+    >>> very = Box("λfx · ffx", Ty(), Ty("(n ← n) ← (n ← n)"),
     ...            color="green", height=2)
     >>> big = Box.from_args(
     ...     x >> B, dom=Ty(), cod=n_n, drawing_name="λx ·", **style)
@@ -3087,7 +3096,7 @@ class Box(cat.Box, Diagram):
     >>> very_big_car = Box.from_args(C >> B >> B, dom=n_n @ n, cod=n, **style)
     >>> diagram = (very @ big @ car).foliation()\\
     ...     >> very_big @ n >> very_big_car
-    >>> diagram.draw(doctest='docs/_static/monoidal/very-big-car.svg')
+    >>> diagram.draw(doctest="docs/_static/monoidal/very-big-car.svg")
 
     .. image:: /_static/monoidal/very-big-car.svg
         :align: center
@@ -3095,15 +3104,15 @@ class Box(cat.Box, Diagram):
     A box with args drawn in its own direction is a box with holes, e.g.
     "with" as a frame with a hole on either side, named in its top left:
 
-    >>> A, y = Primitive('A', Ty(), n), Primitive('y', Ty(), n)
+    >>> A, y = Primitive("A", Ty(), n), Primitive("y", Ty(), n)
     >>> W = lambda *args: Primitive(
-    ...     'W', Ty(), n, args=args, drawing_name="W",
+    ...     "W", Ty(), n, args=args, drawing_name="W",
     ...     draw_as_frame=True, draw_vertically=True)
     >>> with_ = Box.from_args(
-    ...     W(y, x), dom=Ty(), cod=Ty('(n → n) ← n'), drawing_name="λxy ·",
+    ...     W(y, x), dom=Ty(), cod=Ty("(n → n) ← n"), drawing_name="λxy ·",
     ...     **style)
     >>> with_attitude = Box.from_args(
-    ...     W(y, A), dom=with_.cod @ n, cod=Ty('n → n'), drawing_name="λy ·",
+    ...     W(y, A), dom=with_.cod @ n, cod=Ty("n → n"), drawing_name="λy ·",
     ...     **style)
     >>> diagram = (Box.from_args(C, dom=Ty(), cod=n, **style) @ with_
     ...            @ Box.from_args(A, dom=Ty(), cod=n, **style)).foliation()\\
@@ -3111,22 +3120,20 @@ class Box(cat.Box, Diagram):
     ...     >> Box.from_args(
     ...         W(C, A), dom=n @ with_attitude.cod, cod=n, **style)
     >>> diagram.draw(
-    ...     doctest='docs/_static/monoidal/concepts-with-attitude.svg')
+    ...     doctest="docs/_static/monoidal/concepts-with-attitude.svg")
 
     .. image:: /_static/monoidal/concepts-with-attitude.svg
         :align: center
 
     A tree writes the locations of a box sorted, and reads them back:
 
-    >>> f = Box('f', Ty('x'), Ty('x'), locations={'mem', 'io'})
-    >>> f.to_tree()['locations']
+    >>> f = Box("f", Ty("x"), Ty("x"), locations={"mem", "io"})
+    >>> f.to_tree()["locations"]
     ['io', 'mem']
     >>> assert Box.from_tree(f.to_tree()) == f
     """
 
     serialised_attrs = (*cat.Box.serialised_attrs, "locations")
-
-    locations: frozenset[str] = frozenset()
 
     def __init__(self, name: str, dom: Ty, cod: Ty, *,
                  locations: Iterable[str] = frozenset(), **params):
@@ -3136,7 +3143,7 @@ class Box(cat.Box, Diagram):
         locations = frozenset(locations)
         for location in locations:
             assert_isinstance(location, str)
-        self.locations = locations
+        vars(self)["locations"] = locations
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3187,19 +3194,53 @@ class Box(cat.Box, Diagram):
         """ The colour of the frame, the default of
         :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES` unless given. """
         return vars(self).get(
-            "frame_colour", BOX_DRAWING_ATTRIBUTES['frame_colour'](self))
+            "frame_colour", BOX_DRAWING_ATTRIBUTES["frame_colour"](self))
 
     @frame_colour.setter
     def frame_colour(self, colour):
         vars(self)["frame_colour"] = colour
+
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a box, i.e. those it was given and those of its
+        args: a bubble has the effects of the diagrams inside it. The
+        :meth:`fields` of a box hold only those it was given, so that a box
+        rebuilt on other args, e.g. by a functor, has theirs.
+
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x, locations={"io"}), Box("g", x, x)
+        >>> assert f.bubble().locations == {"io"} and not f.bubble().is_central
+        >>> F = Functor(lambda x: x, {f: g})
+        >>> assert F(f.bubble()).is_central
+        """
+        return vars(self).get("locations", frozenset()).union(*(
+            getattr(arg, "locations", ()) for arg in self.args))
+
+    @locations.setter
+    def locations(self, locations: frozenset[str]):
+        vars(self)["locations"] = locations
+
+    def fields(self, **changes) -> dict:
+        """
+        Those of :class:`cat.Box`, with the :attr:`locations` the box was
+        given rather than those of its args.
+
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x, locations={"io"})
+        >>> assert f.bubble().fields()["locations"] == frozenset()
+        """
+        own = {"locations": vars(self).get("locations", frozenset())}\
+            if "locations" in self.serialised_attrs else {}
+        return super().fields(**own | changes)
 
     def rebuild(self, **changes):
         """
         Rebuild a box, keeping the drawing attributes it was given that its
         constructor does not set, e.g. so that a dagger keeps its shape.
 
-        >>> x = Ty('x')
-        >>> merge = Box('t', x @ x, x, shape="triangle", color="red")
+        >>> x = Ty("x")
+        >>> merge = Box("t", x @ x, x, shape="triangle", color="red")
         >>> assert merge.dagger().shape == "triangle"
         >>> assert merge.dagger().dagger().color == "red"
         """
@@ -3222,10 +3263,10 @@ class Box(cat.Box, Diagram):
         That of :class:`cat.Box`, with the :attr:`locations` when there are
         some: two boxes with different effects are different boxes.
 
-        >>> x = Ty('x')
-        >>> assert Box('f', x, x, locations={'io'}) != Box('f', x, x)
+        >>> x = Ty("x")
+        >>> assert Box("f", x, x, locations={"io"}) != Box("f", x, x)
         """
-        locations = tuple(sorted(self.locations))
+        locations = tuple(sorted(vars(self).get("locations", ())))
         return super().setoid() + ((locations, ) if locations else ())
 
     is_identity = False
@@ -3275,7 +3316,7 @@ class Box(cat.Box, Diagram):
         Example
         -------
         >>> from hypothesis import find
-        >>> assert find(Box.atomic_strategy(), lambda _: True) == Ty('a')
+        >>> assert find(Box.atomic_strategy(), lambda _: True) == Ty("a")
         """
         # pylint: disable-next=no-member  # the ob of a Box is a Ty
         return cls.ob.generator_strategy() if types is None\
@@ -3335,7 +3376,7 @@ class Box(cat.Box, Diagram):
             cod=self.cod.to_drawing(),
             name="" if self.draw_as_frame else self.drawing_name)
         if not self.draw_as_frame:
-            kwargs['draw_as_square'] = self.draw_as_square
+            kwargs["draw_as_square"] = self.draw_as_square
             return Drawing.bubble(*args, **kwargs)
         result = Drawing.frame(
             *args, draw_vertically=self.draw_vertically,
@@ -3365,16 +3406,27 @@ class Sum(cat.Sum, Box):
 
     Example
     -------
-    >>> f = Box('f', 'x', 'x')
+    >>> f = Box("f", "x", "x")
     >>> print(f @ (f + f))
     (f @ x >> x @ f) + (f @ x >> x @ f)
     """
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a sum, i.e. the union of those of its terms.
+
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x, locations={"io"}), Box("g", x, x)
+        >>> assert (f + g).locations == {"io"} and (g + g).is_central
+        """
+        return frozenset().union(*(term.locations for term in self.terms))
+
     def tensor(self, *others):
         """
         The tensor of sums distributes over the sum, i.e. its terms are the
         ``n``-ary tensors of one term from each factor.
 
-        >>> f = Box('f', 'x', 'x')
+        >>> f = Box("f", "x", "x")
         >>> assert (f + f) @ (f + f) == sum(4 * [f @ f])
         """
         if not others:
@@ -3437,8 +3489,8 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
-    >>> f0, f1 = Box('f0', x, y, data=0.1), Box('f1', z, w, data=1.1)
+    >>> x, y, z, w = Ty("x"), Ty("y"), Ty("z"), Ty("w")
+    >>> f0, f1 = Box("f0", x, y, data=0.1), Box("f1", z, w, data=1.1)
     >>> F = Functor({x: z, y: w, z: x, w: y}, {f0: f1, f1: f0})
     >>> assert F(f0) == f1 and F(f1) == f0
     >>> assert F(F(f0)) == f0
@@ -3446,8 +3498,8 @@ class Functor(cat.Functor):
     >>> assert F(f0 >> f0[::-1]) == f1 >> f1[::-1]
     >>> source, target = f0 >> f0[::-1], F(f0 >> f0[::-1])
 
-    >>> Equation(source, target, symbol='$\\\\mapsto$').draw(
-    ...     doctest='docs/_static/monoidal/functor-example.svg')
+    >>> Equation(source, target, symbol="$\\\\mapsto$").draw(
+    ...     doctest="docs/_static/monoidal/functor-example.svg")
 
     .. image:: /_static/monoidal/functor-example.svg
         :align: center
@@ -3479,7 +3531,7 @@ class Functor(cat.Functor):
         result = super().__repr__()
         if not self.colour_map:
             return result
-        suffix = ')' if result.endswith(')') else ''
+        suffix = ")" if result.endswith(")") else ""
         return result[:-len(suffix) if suffix else None] + (
             f", colour_map={self.colour_map!r}{suffix}")
 
@@ -3489,7 +3541,7 @@ class Functor(cat.Functor):
         included, see :meth:`~discopy.cat.Functor.to_tree`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x, y, red, blue = Ty('x'), Ty('y'), Colour('red'), Colour('blue')
+        >>> x, y, red, blue = Ty("x"), Ty("y"), Colour("red"), Colour("blue")
         >>> F = Functor({x: y @ y}, {}, colour_map={red: blue})
         >>> assert loads(dumps(F)) == F
         """
@@ -3497,7 +3549,7 @@ class Functor(cat.Functor):
         if not isinstance(colour_map, Mapping):
             raise TypeError(messages.NO_TREE_CALLABLE.format(
                 "A functor", "colour_map"))
-        return tree | ({'colour_map': [
+        return tree | ({"colour_map": [
             [key.to_tree(), value.to_tree()]
             for key, value in colour_map.items()]} if colour_map else {})
 
@@ -3506,7 +3558,7 @@ class Functor(cat.Functor):
         functor = super().from_tree(tree)
         functor.colour_map = MappingOrCallable({
             from_tree(key): from_tree(value)
-            for key, value in tree.get('colour_map', [])})
+            for key, value in tree.get("colour_map", [])})
         return functor
 
     def default(self, generator: Ty | Box):
@@ -3519,11 +3571,11 @@ class Functor(cat.Functor):
 
         Example
         -------
-        >>> red, blue = Colour('red'), Colour('blue')
-        >>> x, y = Ty(Wire('x', red, red)), Ty(Wire('y', blue, blue))
+        >>> red, blue = Colour("red"), Colour("blue")
+        >>> x, y = Ty(Wire("x", red, red)), Ty(Wire("y", blue, blue))
         >>> F = Functor({x: y}, {}, colour_map={red: blue})
-        >>> z = Ty(Wire('z', red, red))
-        >>> assert F(Box('f', x, z)) == Box('f', y, Ty(Wire('z', blue, blue)))
+        >>> z = Ty(Wire("z", red, red))
+        >>> assert F(Box("f", x, z)) == Box("f", y, Ty(Wire("z", blue, blue)))
 
         A natural number names no wire, so it is missing:
 
@@ -3599,8 +3651,9 @@ class Functor(cat.Functor):
             return other.to_drawing()
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
+            fields = other.fields()
             kept = {
-                attr: getattr(other, attr) for attr in other.serialised_attrs
+                attr: fields[attr] for attr in other.serialised_attrs
                 if attr in getattr(
                     self.cod, "Elementwise", self.cod.Box
                 ).serialised_attrs
@@ -3659,8 +3712,8 @@ class Equation(cat.Equation, RichDisplay):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> print(Equation(f, g))
     Equation(f, g)
     >>> print(Equation(f, g, name="e"))
@@ -3677,8 +3730,8 @@ class Equation(cat.Equation, RichDisplay):
         Two equations of diagrams are equal when they are equal as
         :class:`.cat.Equation` and have the same space between their terms.
 
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
         >>> assert Equation(f, f) == Equation(f, f) != Equation(f, f, space=2)
         """
         return super().__eq__(other) and self.space == other.space
@@ -3707,11 +3760,11 @@ class Equation(cat.Equation, RichDisplay):
         see :meth:`~discopy.cat.Equation.to_tree`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> equation = Equation(Box('f', x, x), Id(x), symbol="->", space=2)
+        >>> x = Ty("x")
+        >>> equation = Equation(Box("f", x, x), Id(x), symbol="->", space=2)
         >>> loaded = loads(dumps(equation))
         >>> assert (loaded.terms, loaded.symbols, loaded.space)\\
-        ...     == ((Box('f', x, x), Id(x)), ("->", ), 2)
+        ...     == ((Box("f", x, x), Id(x)), ("->", ), 2)
         >>> dumps(Equation(Id(x), Id(x), space="2"))
         Traceback (most recent call last):
         ...
@@ -3719,12 +3772,12 @@ class Equation(cat.Equation, RichDisplay):
         """
         assert_isinstance(self.space, (int, float))
         return super().to_tree() | ({} if self.space == 1 else {
-            'space': self.space})
+            "space": self.space})
 
     @classmethod
     def from_tree(cls, tree: dict) -> Equation:
         equation = super().from_tree(tree)
-        equation.space = tree.get('space', 1)
+        equation.space = tree.get("space", 1)
         assert_isinstance(equation.space, (int, float))
         return equation
 
@@ -3772,8 +3825,8 @@ class Interchange[category](rewrite.Step):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> step = Interchange(f, g, left=True)
     >>> assert type(step) is Interchange[Diagram]
     >>> print(step.dom, "|", step.cod)
@@ -3846,8 +3899,8 @@ class Interchange[category](rewrite.Step):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> diagram = f @ x @ x >> x @ x @ g >> f @ x @ x
         >>> step = Interchange.at(diagram, 0)
         >>> print(step)
@@ -3921,14 +3974,14 @@ class TermBase(cat.TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, a, b = Constant(Box('f', x @ y, x)), Variable('a', x), \\
-    ...     Variable('b', y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, a, b = Constant(Box("f", x @ y, x)), Variable("a", x), \\
+    ...     Variable("b", y)
     >>> term = f(a)
     >>> assert term.freevars == [a] and term.offset == 1
     >>> assert term.stack == y and term.dom == x @ y and term.cod == x
     >>> assert term(b).dom == x @ y and term(b).offset is None
-    >>> g, h = Box('g', x, y), Box('h', x @ y @ x, y)
+    >>> g, h = Box("g", x, y), Box("h", x @ y @ x, y)
     >>> term = (x @ x @ x)(
     ...     lambda a, b, c: Constant(h)(a, Constant(g)(b), c))
     >>> assert term.eval() == x @ g @ x >> h
@@ -3946,9 +3999,9 @@ class TermBase(cat.TermBase):
         """
         The :func:`let` a statement prints as, in any module of terms.
 
-        >>> x = Ty('x')
-        >>> term = let(Variable('a', x), lambda b: b)
-        >>> assert eval(str(term), {**TermBase.environment(), 'a': term.arg})\\
+        >>> x = Ty("x")
+        >>> term = let(Variable("a", x), lambda b: b)
+        >>> assert eval(str(term), {**TermBase.environment(), "a": term.arg})\\
         ...     == term
         """
         return {**super().environment(), "let": let}
@@ -3973,12 +4026,14 @@ class TermBase(cat.TermBase):
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
         The term of a diagram with one output, see
-        :meth:`Diagram.to_term`.
+        :meth:`Diagram.to_term`, or of several from
+        :mod:`~discopy.feedback` up, where terms side by side are a
+        :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.
         """
-        if len(diagram.cod) != 1:
+        if len(diagram.cod) != 1 and cls.Tuple is None:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(diagram.cod))
         fresh = count()
 
@@ -3994,15 +4049,40 @@ class TermBase(cat.TermBase):
                 outputs = cls.rewire(box, arguments)
                 if outputs is None:
                     outputs = name(box.cod)
-                    steps.append((cls.Constant(box)(
+                    steps.append((cls.read(box)(
                         *arguments), outputs, offset))
                 wires[offset:offset + len(box.dom)] = outputs
-        result, = wires
         for expression, outputs, offset in reversed(steps):
-            result = expression if outputs == [result]\
-                else cls.Let(cls.bind(outputs, result, offset), expression)
+            wires = [expression] if outputs == wires else [cls.Let(
+                cls.bind(outputs, cls.side_by_side(wires), offset),
+                expression)]
+        result = cls.side_by_side(wires)
         return (cls.bind(inputs, result) if inputs else result)\
             .canonical_form()
+
+    @classmethod
+    def side_by_side(cls, terms: list) -> cat.TermBase:
+        """
+        The one term of a list, or the terms side by side from
+        :mod:`~discopy.feedback` up, see
+        :meth:`~discopy.cat.TermBase.from_python`.
+
+        >>> a = Variable("a", Ty("x"))
+        >>> assert TermBase.side_by_side([a]) == a
+        """
+        return terms[0] if len(terms) == 1 else cls.from_python(tuple(terms))
+
+    @classmethod
+    def read(cls, box: Box) -> cat.TermBase:
+        """
+        The term a box reads as in :meth:`from_diagram`, its constant, but
+        for a :class:`~discopy.feedback.Feedback`, which reads as the
+        :class:`~discopy.feedback.FeedbackTerm` of its argument.
+
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert TermBase.read(f) == Constant(f)
+        """
+        return cls.Constant(box)
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:
@@ -4028,7 +4108,7 @@ class TermBase(cat.TermBase):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> print(TermBase.generate(y, [1, 0, 0, 2, 2, 1, 2], [x], "ab"))
         x(lambda a0: let(c0(a0), lambda b1, a2: c1(b1, a2)))
         >>> print(TermBase.generate(y, [1, 2, 1, 2, 2, 0, 2], [x], "ab"))
@@ -4089,9 +4169,9 @@ class Variable(TermBase, cat.Variable):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Variable('a', x).eval() == Diagram.id(x)
-    >>> Variable('a', x @ x)
+    >>> x = Ty("x")
+    >>> assert Variable("a", x).eval() == Diagram.id(x)
+    >>> Variable("a", x @ x)
     Traceback (most recent call last):
         ...
     ValueError: Expected exactly one output, got x @ x: a term has one.
@@ -4100,7 +4180,7 @@ class Variable(TermBase, cat.Variable):
     level neither above nor below raises, and so does a kappa binding it:
 
     >>> from discopy import balanced, feedback
-    >>> balanced.Variable('a', feedback.Ty('x'))
+    >>> balanced.Variable("a", feedback.Ty("x"))
     Traceback (most recent call last):
         ...
     TypeError: Expected a type of balanced.Ty, got one of feedback.Ty instead.
@@ -4128,10 +4208,10 @@ class Constant(TermBase, cat.Constant):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert Constant(f).stack == x and Constant(f).eval() == f
-    >>> print(Constant(f)(Variable('a', x)))
+    >>> print(Constant(f)(Variable("a", x)))
     f(a)
     """
 
@@ -4149,9 +4229,9 @@ class Application(TermBase, cat.Application):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> g, a, b = Constant(Box('g', x @ y, x)), Variable('a', x), \\
-    ...     Variable('b', y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> g, a, b = Constant(Box("g", x @ y, x)), Variable("a", x), \\
+    ...     Variable("b", y)
     >>> assert g(a, b) == Application(Application(g, a), b)
     >>> assert g(a, b).freevars == [a, b]
     >>> g(b)
@@ -4205,10 +4285,10 @@ type y.
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> k = Constant(Box('k', x, y @ y))
-        >>> h, g = Constant(Box('h', y @ y, x)), Constant(Box('g', x, y))
-        >>> term = g(let(k(Variable('a', x)), lambda b, c: h(b, c)))
+        >>> x, y = Ty("x"), Ty("y")
+        >>> k = Constant(Box("k", x, y @ y))
+        >>> h, g = Constant(Box("h", y @ y, x)), Constant(Box("g", x, y))
+        >>> term = g(let(k(Variable("a", x)), lambda b, c: h(b, c)))
         >>> print(term.canonical_form())
         let(k(a), lambda b, c: g(h(b, c)))
         """
@@ -4252,9 +4332,9 @@ class Kappa(TermBase, cat.Kappa):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, a, b = Constant(Box('f', x @ y, x)), Variable('a', x), \\
-    ...     Variable('b', y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, a, b = Constant(Box("f", x @ y, x)), Variable("a", x), \\
+    ...     Variable("b", y)
     >>> term = Kappa((b, ), f(a, b))
     >>> assert term.freevars == [a] and term.stack == y
     >>> assert term == y(lambda b: f(a, b)) and term.eval() == f.box
@@ -4278,7 +4358,7 @@ got b, a.
 
     A box with no output is put between two wires by an ``offset``:
 
-    >>> e, c = Constant(Box('e', x, Ty())), Variable('c', x)
+    >>> e, c = Constant(Box("e", x, Ty())), Variable("c", x)
     >>> term = let(e(a), lambda: f(c, b), offset=1)
     >>> assert term.freevars == [c, a, b]
     >>> assert term.eval() == x @ e.box @ y >> f.box
@@ -4363,8 +4443,8 @@ f(c, b), which has no stack to say where it stands.
         The kappa of the canonical form of its body, see
         :meth:`~discopy.cat.TermBase.canonical_form`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Constant(Box("f", x, y)), Constant(Box("g", y, x))
         >>> print(x(lambda a: let(f(a), lambda b: g(b))).canonical_form())
         x(lambda a: g(f(a)))
         """
@@ -4382,8 +4462,8 @@ f(c, b), which has no stack to say where it stands.
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, a = Constant(Box('f', x, x)), Variable('a', x)
+        >>> x = Ty("x")
+        >>> f, a = Constant(Box("f", x, x)), Variable("a", x)
         >>> variables, body = x(lambda a: f(a)).rename(a)
         >>> print(variables, body)
         (monoidal.Variable('a_', monoidal.Ty(monoidal.Wire('x'))),) f(a_)
@@ -4418,16 +4498,16 @@ class Let(Application):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
-    >>> a = Variable('a', x)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Constant(Box("f", x, y)), Constant(Box("g", y, x))
+    >>> a = Variable("a", x)
     >>> term = let(f(a), lambda b: g(b))
     >>> assert term == Let(y(lambda b: g(b)), f(a))
     >>> print(term)
     let(f(a), lambda b: g(b))
     >>> assert term.eval() == f.box >> g.box
     >>> assert term.normal_form() == g(f(a))
-    >>> Let(Constant(Box('k', y @ y, x)), f(a))
+    >>> Let(Constant(Box("k", y @ y, x)), f(a))
     Traceback (most recent call last):
         ...
     ValueError: Expected the kappa of a body with no stack, of the type of \
@@ -4479,16 +4559,16 @@ f(a), got k.
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
-        >>> a = Variable('a', x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> k, h = Constant(Box("k", x, y @ y)), Constant(Box("h", y @ y, x))
+        >>> a = Variable("a", x)
         >>> term = let(let(k(a), lambda b, c: k(h(b, c))),
         ...            lambda d, e: h(d, e))
         >>> print(term.canonical_form())
         let(k(a), lambda b, c: let(k(h(b, c)), lambda d, e: h(d, e)))
         >>> print(let(k(a), lambda b, c: h(b, c)).canonical_form())
         let(k(a), lambda b, c: h(b, c))
-        >>> f, g = Constant(Box('f', x, y)), Constant(Box('g', y, x))
+        >>> f, g = Constant(Box("f", x, y)), Constant(Box("g", y, x))
         >>> assert let(f(a), lambda b: g(b)).canonical_form() == g(f(a))
         """
         func, arg = self.func.canonical_form(), self.arg.canonical_form()
@@ -4522,9 +4602,9 @@ def let(expression: cat.TermBase, body: Callable,
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
-    >>> term = let(k(Variable('a', x)), lambda b, c: h(b, c))
+    >>> x, y = Ty("x"), Ty("y")
+    >>> k, h = Constant(Box("k", x, y @ y)), Constant(Box("h", y @ y, x))
+    >>> term = let(k(Variable("a", x)), lambda b, c: h(b, c))
     >>> print(term)
     let(k(a), lambda b, c: h(b, c))
     >>> assert term.eval() == k.box >> h.box
@@ -4549,12 +4629,12 @@ class InterchangeEquation(Equation):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, s = Box('f', x, y), Box('s', Ty(), Ty())
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, s = Box("f", x, y), Box("s", Ty(), Ty())
     >>> assert InterchangeEquation(s @ x >> f, f >> s @ y, s @ f)
     >>> assert not InterchangeEquation(s @ x, x @ s)
     >>> assert (s @ x).to_hypergraph() == (x @ s).to_hypergraph()
-    >>> cap, cup = Box('cap', Ty(), x), Box('cup', x @ x, Ty())
+    >>> cap, cup = Box("cap", Ty(), x), Box("cup", x @ x, Ty())
     >>> assert InterchangeEquation(
     ...     x @ s >> x @ cap >> cup, s @ x >> x @ cap >> cup)
 
@@ -4579,8 +4659,8 @@ class InterchangeEquation(Equation):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> e, s = Box('e', x, Ty()), Box('s', Ty(), x)
+        >>> x = Ty("x")
+        >>> e, s = Box("e", x, Ty()), Box("s", Ty(), x)
         >>> for diagram in InterchangeEquation.swaps(e >> s, 1):
         ...     print(diagram)
         s @ x >> x @ e
@@ -4605,8 +4685,8 @@ class InterchangeEquation(Equation):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> for diagram in InterchangeEquation.orbit(f @ x >> x @ g):
         ...     print(diagram)
         f @ x >> x @ g
@@ -4648,9 +4728,9 @@ class Sampler:
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> sampler = Sampler(TermBase, iter([2, 0, 1, 1, 0, 0, 0]), [x], "a")
-    >>> print(sampler.state(y, (Variable('v', x), Variable('w', x))))
+    >>> print(sampler.state(y, (Variable("v", x), Variable("w", x))))
     let(c0(v), lambda: c1(w), offset=0)
     """
     terms: type[TermBase]

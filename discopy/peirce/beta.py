@@ -33,9 +33,9 @@ Example
 A relation ``R`` on a set of two elements, its complement, union and
 intersection with its converse, its relative sum with itself:
 
->>> x = Ty('x')
->>> R = Box('R', x, x)
->>> M = Model(ob={'x': 2}, ar={'R': [[True, False], [True, True]]})
+>>> x = Ty("x")
+>>> R = Box("R", x, x)
+>>> M = Model(ob={"x": 2}, ar={"R": [[True, False], [True, True]]})
 >>> M(R).array.astype(int).tolist()
 [[1, 0], [1, 1]]
 >>> M(~R).array.astype(int).tolist()
@@ -53,11 +53,11 @@ three:
 
 >>> from itertools import product
 >>> import numpy as np
->>> S = Box('S', x, x)
+>>> S = Box("S", x, x)
 >>> for n in (1, 2, 3):
 ...     relations = list(product((0, 1), repeat=n * n))[::1 if n < 3 else 17]
 ...     for r, s in zip(relations, reversed(relations)):
-...         M = Model(ob={'x': n}, ar={'R': r, 'S': s})
+...         M = Model(ob={"x": n}, ar={"R": r, "S": s})
 ...         rel = lambda d: M(d).array.reshape(n, n)
 ...         r, s = rel(R), rel(S)
 ...         assert (rel(~R) == ~r).all()
@@ -72,7 +72,7 @@ relation of each:
 
 >>> for n in (1, 2, 3):
 ...     for r in product((0, 1), repeat=n * n):
-...         M = Model(ob={'x': n}, ar={'R': r})
+...         M = Model(ob={"x": n}, ar={"R": r})
 ...         assert M(~~R) == M(R)
 
 Axioms
@@ -103,7 +103,7 @@ class Wire(frobenius.Wire):
     """
     A beta wire is a frobenius wire on one region, :data:`white` by default.
 
-    >>> assert Wire('x').dom == Wire('x').cod == white
+    >>> assert Wire("x").dom == Wire("x").cod == white
     """
     def __init__(self, name: str, z: int = 0, dom=white, cod=None,
                  **params):
@@ -117,7 +117,7 @@ class Ty(frobenius.Ty):
     A beta type is a frobenius type of :class:`Wire`. It has no closed
     constants: a constant of a coloured type is not globular yet, #635.
 
-    >>> assert Ty('x', 'y') == Ty(Wire('x'), Wire('y'))
+    >>> assert Ty("x", "y") == Ty(Wire("x"), Wire("y"))
     """
     Atom = Wire
     strategy = no_strategy
@@ -130,8 +130,8 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     A beta diagram is a frobenius diagram with coloured wires, the dunders
     of :class:`alpha.Diagram` lifted from propositions to relations.
 
-    >>> x = Ty('x')
-    >>> R, S = Box('R', x, x), Box('S', x, x)
+    >>> x = Ty("x")
+    >>> R, S = Box("R", x, x), Box("S", x, x)
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
     """
@@ -159,9 +159,9 @@ class Box(frobenius.Box, Diagram):
     relation need be neither total nor a function, so a box is neither
     deterministic nor affine unless it says so.
 
-    >>> x = Ty('x')
-    >>> assert not Box('R', x, x).is_deterministic
-    >>> assert not Box('R', x, x).is_affine
+    >>> x = Ty("x")
+    >>> assert not Box("R", x, x).is_deterministic
+    >>> assert not Box("R", x, x).is_affine
     """
     # pylint: disable-next=too-many-arguments  # declares two flags
     def __init__(self, name: str, dom, cod, *, is_deterministic=False,
@@ -175,9 +175,9 @@ class Box(frobenius.Box, Diagram):
         :meth:`__repr__` and :meth:`to_tree` write them down.
 
         >>> from discopy import peirce
-        >>> f = Box('f', Ty('x'), Ty('x'), is_deterministic=True)
+        >>> f = Box("f", Ty("x"), Ty("x"), is_deterministic=True)
         >>> assert eval(repr(f)) == f
-        >>> assert f.flags() == {'is_deterministic': True}
+        >>> assert f.flags() == {"is_deterministic": True}
         """
         return {name: True for name, value in [
             ("is_deterministic", self.deterministic),
@@ -193,9 +193,9 @@ class Cut(alpha.Cut, Box):
     """
     A beta cut is an :class:`alpha.Cut` around a frobenius diagram.
 
-    >>> x = Ty('x')
-    >>> assert (~Box('R', x, x)).arg == Box('R', x, x).negative()
-    >>> assert not (~Box('R', x, x)).is_deterministic
+    >>> x = Ty("x")
+    >>> assert (~Box("R", x, x)).arg == Box("R", x, x).negative()
+    >>> assert not (~Box("R", x, x)).is_deterministic
     """
     # pylint: disable-next=too-many-arguments  # declares two flags
     def __init__(self, arg, dom=None, cod=None, *, is_deterministic=False,
@@ -211,7 +211,7 @@ class Cut(alpha.Cut, Box):
 
 Id = Diagram.id
 
-x = Ty('x')
+x = Ty("x")
 """ The sort the axioms are stated on. """
 
 unit = Ty.id(white)
@@ -267,7 +267,7 @@ class Model(alpha.Model, Testable):
     A beta model is a model of the sort ``x`` of 1 to 3 elements, each box a
     relation, the axioms of NPR its laws.
 
-    >>> M = Model(ob={'x': 2}, ar=dict.fromkeys('abcd', [1, 0, 1, 1]))
+    >>> M = Model(ob={"x": 2}, ar=dict.fromkeys("abcd", [1, 0, 1, 1]))
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
     >>> assert Model.copy_naturality(M) and Model.linear_distributivity_left(M)
@@ -286,7 +286,7 @@ class Model(alpha.Model, Testable):
             relation = st.lists(st.booleans(), min_size=n * n, max_size=n * n)
             return st.fixed_dictionaries(
                 dict.fromkeys("abcd", relation)).map(
-                    lambda ar: cls(ob={'x': n}, ar=ar))
+                    lambda ar: cls(ob={"x": n}, ar=ar))
         return st.sampled_from(sizes).flatmap(relations)
 
     # Cartesian bicategory, white (Fig. 2).

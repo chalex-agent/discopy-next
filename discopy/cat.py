@@ -1053,7 +1053,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("x"), Ob("y"), data=42)
         >>> assert f.fields(data=43)["data"] == 43
         """
         result = {name: getattr(self, name) for name in (
@@ -1090,7 +1090,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("x"), Ob("y"))
         >>> args, kwargs, rest = Box.arguments(f.fields() | {"z": 1})
         >>> assert Box(*args, **kwargs) == f and rest == {"z": 1}
         """
@@ -1140,7 +1140,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("x"), Ob("y"))
         >>> fields = f.fields(dom=f.cod, cod=f.dom, is_dagger=True)
         >>> assert Box.construct(fields) == f.dagger()
         """
@@ -1199,7 +1199,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         when they differ from it, or the dagger of the box that is not when
         it is a dagger.
 
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("x"), Ob("y"), data=42)
         >>> print(repr(f.dagger()))
         cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()
         """
@@ -1291,7 +1291,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         has one, but those equal to their default in the constructor of the
         box or of a base, the nearest first.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("x"), Ob("y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
          'dom': {'factory': 'cat.Ob', 'name': 'x'},
@@ -1341,9 +1341,9 @@ class Structural:
     Example
     -------
     >>> from discopy.symmetric import Ty, Swap
-    >>> swap = Swap(Ty('x'), Ty('y'))
+    >>> swap = Swap(Ty("x"), Ty("y"))
     >>> assert isinstance(swap, Structural)
-    >>> assert swap.__getnewargs__() == (Ty('x'), Ty('y'))
+    >>> assert swap.__getnewargs__() == (Ty("x"), Ty("y"))
     """
     def __getnewargs__(self) -> tuple:
         """ The arguments of the constructor, which a pickle reads. """
@@ -1796,8 +1796,8 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, x), Box("g", y, y)
         >>> F = Functor({x: y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
         """
@@ -1825,11 +1825,11 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, x, data=42)
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f = Box("f", x, x, data=42)
         >>> F = Functor({x: y}, {})
-        >>> assert F(f) == F.default(f) == Box('f', y, y, data=42)
-        >>> assert F(Ob('z')) == Ob('z')
+        >>> assert F(f) == F.default(f) == Box("f", y, y, data=42)
+        >>> assert F(Ob("z")) == Ob("z")
         >>> from discopy.matrix import Matrix
         >>> Functor({x: 1}, {}, cod=Matrix)(f)
         Traceback (most recent call last):
@@ -2402,6 +2402,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     functor = classproperty(lambda cls: cls.arrow.Functor.id(cls.arrow))
     ar = classproperty(lambda cls: next(
         level for level in cls.__mro__ if "arrow" in vars(level)))
+    Tuple: ClassVar[Any] = None
 
     strategy = classmethod(AlphaEquivalence.strategy.__func__)
 
@@ -2498,6 +2499,26 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> F = Functor({X: Y, Y: X}, {f: g, g: f})
         >>> assert term.eval(F) == g >> f
         """
+
+    @classmethod
+    def from_python(cls, body: TermBase | tuple) -> TermBase:
+        """
+        The term a Python function returns, which is itself, or the
+        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        side, from :mod:`~discopy.feedback` up.
+
+        >>> X = Ob("X")
+        >>> X(lambda a: (a, a))
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected a term, got a tuple: terms are side by side \
+only from feedback up.
+        """
+        if not isinstance(body, tuple):
+            return body
+        if cls.Tuple is None:
+            raise TypeError(messages.NO_TUPLE)
+        return cls.Tuple.of(*body)
 
     def identity(self, functor):
         """ The identity functor of the :attr:`category` by default. """
@@ -3231,7 +3252,8 @@ class Kappa(TermBase):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")
             variables = tuple(map(cls.Variable, names, wires))
-            return cls(variables, function(*variables), offset)
+            return cls(variables, cls.from_python(function(*variables)),
+                       offset)
 
         return decorator
 

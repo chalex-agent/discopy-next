@@ -109,41 +109,41 @@ def draw(graph: Drawing, **params):
         compare = params.pop("compare", False) or compare
         return Typst(**params).draw(graph, **params).output(
             path=path, show=show, compare=compare, **params)
-    aspect = params.get('aspect', 'auto' if 'figsize' in params else 'equal')
-    left_to_right = params.get('left_to_right', False)
+    aspect = params.get("aspect", "auto" if "figsize" in params else "equal")
+    left_to_right = params.get("left_to_right", False)
     width, height = (graph.height, graph.width) if left_to_right\
         else (graph.width, graph.height)
-    if params.get('legend', False) and not params.get('to_tikz', False):
+    if params.get("legend", False) and not params.get("to_tikz", False):
         colours = Backend.region_colours(graph)
         if colours:
             # Widen the figure by the legend width rather than squeeze diagram.
             longest = max(len(c.legend_label) for c in colours.values())
-            legend_inches = DEFAULT['legend_base_width']\
-                + DEFAULT['legend_char_width'] * longest
-            margin_inches = DEFAULT['legend_margin']
+            legend_inches = DEFAULT["legend_base_width"]\
+                + DEFAULT["legend_char_width"] * longest
+            margin_inches = DEFAULT["legend_margin"]
             extra = legend_inches + margin_inches
-            fig_width = params['figsize'][0] if 'figsize' in params\
+            fig_width = params["figsize"][0] if "figsize" in params\
                 else (width or 1)
-            if 'figsize' in params:
-                params['figsize'] = (fig_width + extra, params['figsize'][1])
-            space = params.get('legend_space', extra * width / fig_width)
+            if "figsize" in params:
+                params["figsize"] = (fig_width + extra, params["figsize"][1])
+            space = params.get("legend_space", extra * width / fig_width)
             if left_to_right:  # The physical right of a transposed drawing.
                 width += space
             else:
                 graph = graph.make_space(
                     space, graph.width, exclusive=True, copy=True)
                 width = graph.width
-    figsize = params.get('figsize', None if aspect == 'auto' else (
+    figsize = params.get("figsize", None if aspect == "auto" else (
         width or 1, height or 1))
-    backend = params.get('backend') or (
-        TikZ(use_tikzstyles=params.get('use_tikzstyles'))
-        if params.get('to_tikz', False)
+    backend = params.get("backend") or (
+        TikZ(use_tikzstyles=params.get("use_tikzstyles"))
+        if params.get("to_tikz", False)
         else Matplotlib(figsize=figsize,
-                        linewidth=params.get('linewidth', 1),
-                        format=params.get('format')))
+                        linewidth=params.get("linewidth", 1),
+                        format=params.get("format")))
 
     max_v = max(graph.height, graph.width, 0.01)
-    params['nodesize'] = round(params.get('nodesize', 1.) / sqrt(max_v), 3)
+    params["nodesize"] = round(params.get("nodesize", 1.) / sqrt(max_v), 3)
 
     if left_to_right:
         backend.draw_boundary(
@@ -153,20 +153,20 @@ def draw(graph: Drawing, **params):
         canvas = backend
         canvas.draw_boundary(graph, **params)
     canvas.draw_drawing(graph, **params)
-    if params.get('legend', False):
+    if params.get("legend", False):
         backend.draw_legend(graph, **params)
 
     path, compare = doctest_or_path(
-        params.get('path'), params.get('doctest'))
+        params.get("path"), params.get("doctest"))
     return backend.output(
         path=path,
         baseline=height / 2 or .5,
-        tikz_options=params.get('tikz_options'),
-        show=params.get('show', True), aspect=aspect,
-        margins=params.get('margins', DEFAULT['margins']),
-        xlim=params.get('xlim'), ylim=params.get('ylim'),
+        tikz_options=params.get("tikz_options"),
+        show=params.get("show", True), aspect=aspect,
+        margins=params.get("margins", DEFAULT["margins"]),
+        xlim=params.get("xlim"), ylim=params.get("ylim"),
         compare=compare,
-        tol=params.get('tol', DEFAULT['plt_tol']))
+        tol=params.get("tol", DEFAULT["plt_tol"]))
 
 
 def doctest_or_path(path=None, doctest=None):
@@ -230,7 +230,7 @@ def normalize_svg(path):
     return root
 
 
-def svg_equal(path, actual_path, tol=DEFAULT['svg_tol']) -> bool:
+def svg_equal(path, actual_path, tol=DEFAULT["svg_tol"]) -> bool:
     """ Compare exact SVG structure with geometry tolerance. """
     def equal(expected, actual):
         return expected.tag == actual.tag\
@@ -253,7 +253,7 @@ def temporary_path(path):
     return os.path.join(folder, "_" + name)
 
 
-def compare_drawing(path, actual_path, tol=DEFAULT['plt_tol']):
+def compare_drawing(path, actual_path, tol=DEFAULT["plt_tol"]):
     """ Compare a drawing against its baseline and remove it when equal. """
     extension = os.path.splitext(os.fspath(path))[1].lower()
     if extension == ".svg":
@@ -305,7 +305,7 @@ def compare_drawing(path, actual_path, tol=DEFAULT['plt_tol']):
     os.remove(actual_path)
 
 
-def save_and_compare(path, save, tol=DEFAULT['plt_tol']):
+def save_and_compare(path, save, tol=DEFAULT["plt_tol"]):
     """ Save a drawing baseline when missing, compare against it otherwise. """
     if config.OVERRIDE_DOCTEST_IMAGES or not os.path.exists(path):
         save(path)
@@ -335,7 +335,7 @@ def add_dark_mode_style(text):
     return text[:opening] + DARK_MODE_STYLE + text[opening:]
 
 
-def savefig(path, format=None, compare=False, tol=DEFAULT['plt_tol']):
+def savefig(path, format=None, compare=False, tol=DEFAULT["plt_tol"]):
     """
     Save the current Matplotlib figure, as a baseline when ``compare``.
 
@@ -772,7 +772,7 @@ class Backend(ABC):
         # pylint: disable=unused-argument  # the base only measures the width
         spider_widths = [
             p.x for n, p in graph.positions.items()
-            if n.kind == 'box' and n.box.draw_as_spider]
+            if n.kind == "box" and n.box.draw_as_spider]
         if spider_widths:
             self.max_width = max(self.max_width, max(spider_widths))
 
@@ -861,7 +861,7 @@ class Backend(ABC):
                 else Point(top.x, bottom.y)
             if top.y < bottom.y:
                 top, bottom = bottom, top
-            typ = getattr(source, 'x', None) or getattr(target, 'x', None)
+            typ = getattr(source, "x", None) or getattr(target, "x", None)
             separators.append(
                 ((top, control, bottom), getattr(typ.cod, "name", None)))
         for node in graph.box_nodes:
@@ -1056,25 +1056,25 @@ class Backend(ABC):
         region with no colour is the page, taken to be white and adapted to
         when it is dark, see :meth:`Matplotlib.dark_gid`.
         """
-        draw_label_anyway = params.get('draw_box_labels', True) and getattr(
+        draw_label_anyway = params.get("draw_box_labels", True) and getattr(
             x.inside[0], "always_draw_label", False) and str(x.inside[0])
-        if not params.get('wire_labels', True) and not draw_label_anyway:
+        if not params.get("wire_labels", True) and not draw_label_anyway:
             return
         if getattr(x.inside[0], "skip_label", False):
             return  # A wire at a fixed point of a permutation.
         if hasattr(x.inside[0], "reposition_label"):
             j += 0.25  # The label of e.g. cups, caps and swaps.
         label = str(x.inside[0])
-        pad_i, pad_j = params.get('textpad', DEFAULT['textpad'])
+        pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
         i += pad_i
         j -= pad_j
-        fontsize = params.get('fontsize_types', params.get('fontsize'))
+        fontsize = params.get("fontsize_types", params.get("fontsize"))
         background = self.label_background(x)
         adaptive = background is None
         color = self.readable_foreground(
             "white" if adaptive else background.name)
         self.draw_text(
-            label, i, j, verticalalignment='top', fontsize=fontsize,
+            label, i, j, verticalalignment="top", fontsize=fontsize,
             color=color, adaptive=adaptive)
 
     @staticmethod
@@ -1137,7 +1137,7 @@ class Backend(ABC):
         for source, target in self.visible_edges(graph):
             source_position = graph.positions[source]
             target_position = graph.positions[target]
-            typ = getattr(source, 'x', None) or getattr(target, 'x', None)
+            typ = getattr(source, "x", None) or getattr(target, "x", None)
             # The sides of a frame are drawn with zero width only between two
             # regions of the same colour, e.g. the slot of an equation's term.
             is_frame_boundary = (self.is_frame_boundary(source)
@@ -1353,7 +1353,7 @@ class Backend(ABC):
     def draw_box(self, positions, node, **params):
         """ Draws a box node on a given backend. """
         box, j = node.box, node.j
-        asymmetry = params.get('asymmetry', 0)
+        asymmetry = params.get("asymmetry", 0)
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
         i = (0 if box.is_conjugate else
@@ -1373,13 +1373,13 @@ class Backend(ABC):
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
-        if params.get('draw_box_labels', True):
+        if params.get("draw_box_labels", True):
             adaptive = self.is_transparent(box.color)
             self.draw_text(box.drawing_name, *label,
-                           ha='center', va='center',
+                           ha="center", va="center",
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
-                           fontsize=params.get('fontsize'),
+                           fontsize=params.get("fontsize"),
                            adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
@@ -1405,7 +1405,7 @@ class Backend(ABC):
         on_edge = (1, 2) if top else (0, 3)
         inward = -1 if top else 1
         cut, label = box.frame_corner, (box.frame_corner + 2) % 4
-        canvas = params.get('boundary_color')
+        canvas = params.get("boundary_color")
         outside = getattr(sides.inside[0].dom if cut < 2
                           else sides.inside[-1].cod, "name", None) or (
             "white" if canvas is None or self.is_transparent(canvas)
@@ -1413,7 +1413,7 @@ class Backend(ABC):
         if cut in on_edge:
             cx, cy = corners[cut]
             dx = 1 if cut < 2 else -1
-            size = min([2 * params.get('asymmetry', 0), (right - left) / 2]
+            size = min([2 * params.get("asymmetry", 0), (right - left) / 2]
                        + [.75 * abs(x - cx) for x in wires])
             if size:
                 eps, a, b = .05, Point(cx + dx * size, cy), Point(
@@ -1425,15 +1425,15 @@ class Backend(ABC):
                     facecolor=outside, edgecolor=TRANSPARENT)
                 self.draw_polygon(a, b, facecolor=TRANSPARENT)
         if label in on_edge and box.frame_name\
-                and params.get('draw_box_labels', True):
+                and params.get("draw_box_labels", True):
             lx, ly = corners[label]
             dx = text_width(box.frame_name) / 2 + .125
             inside = getattr(sides.inside[0].cod, "name", None)
             self.draw_text(
                 box.frame_name, lx + (dx if label < 2 else -dx),
-                ly + inward * .25, ha='center', va='center',
+                ly + inward * .25, ha="center", va="center",
                 color=self.readable_foreground(inside or "white"),
-                fontsize=params.get('fontsize'),
+                fontsize=params.get("fontsize"),
                 adaptive=inside is None)
 
     @staticmethod
@@ -1518,15 +1518,15 @@ class Backend(ABC):
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> merge = Box('t', x ** 2, x, shape="triangle").to_drawing()
+        >>> x = Ty("x")
+        >>> merge = Box("t", x ** 2, x, shape="triangle").to_drawing()
         >>> merge.add_box_corners()
         >>> node, = (n for n in merge.positions if n.kind == "box")
         >>> Backend.triangle_corners(merge.positions, node)
         [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=1.0, y=0.25)]
 
-        >>> t = Box('t', x ** 3, x, shape="triangle")
-        >>> (t >> t[::-1]).draw(doctest='docs/_static/drawing/triangle.svg')
+        >>> t = Box("t", x ** 3, x, shape="triangle")
+        >>> (t >> t[::-1]).draw(doctest="docs/_static/drawing/triangle.svg")
 
         .. image:: /_static/drawing/triangle.svg
             :align: center
@@ -1614,7 +1614,7 @@ class Backend(ABC):
         self.draw_wire(
             (i, j + .1), (i + .15, j - .1), bend_out=True, adaptive=False)
         self.draw_wire(
-            (i, j - .1), (i + .05, j + .15), style='->', adaptive=False)
+            (i, j - .1), (i + .05, j + .15), style="->", adaptive=False)
 
     def draw_dual_rail_braid(self, positions, node, **params):
         """
@@ -1723,7 +1723,7 @@ class Backend(ABC):
         drawn in their order.
 
         >>> from discopy.balanced import DualRailTwist, Ty, double_rail
-        >>> DualRailTwist(double_rail(Ty('x', 'y'))).draw(
+        >>> DualRailTwist(double_rail(Ty("x", "y"))).draw(
         ...     wire_labels=False, figsize=(2, 2),
         ...     doctest="docs/_static/balanced/twist-of-two-ribbons.svg")
 
@@ -1774,10 +1774,10 @@ class Backend(ABC):
                 left, right, bottom if is_bra else top, facecolor=box.color)
             self.draw_text(
                 bit, middle[0], middle[1] + (-.25 if is_bra else .2),
-                ha='center', va='center',
+                ha="center", va="center",
                 color=self.readable_foreground(
                     "white" if adaptive else box.color),
-                fontsize=params.get('fontsize'), adaptive=adaptive)
+                fontsize=params.get("fontsize"), adaptive=adaptive)
 
     def draw_controlled_gate(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.gates.Controlled` gate. """
@@ -1895,8 +1895,8 @@ class Transposed(Backend):
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> (Box('f', Ty(), x) >> Box('g', x, x @ x)).draw(
+    >>> x = Ty("x")
+    >>> (Box("f", Ty(), x) >> Box("g", x, x @ x)).draw(
     ...     left_to_right=True,
     ...     doctest="docs/_static/drawing/left-to-right.svg")
 
@@ -2006,7 +2006,7 @@ class Transposed(Backend):
         >>> from discopy.monoidal import Box, Ty
         >>> parent = Matplotlib()
         >>> backend = Transposed(
-        ...     parent, Point(0, 0), Box('f', Ty('x'), Ty('x')).to_drawing())
+        ...     parent, Point(0, 0), Box("f", Ty("x"), Ty("x")).to_drawing())
         >>> backend.draw_halo([(0, 0), (0, .5), (1, .5), (1, 1)])
         >>> assert len(parent.axis.patches) == 1
         >>> plt.close(parent.axis.figure)
@@ -2155,10 +2155,10 @@ class TikZ(Backend):
 
     def draw_node(self, i, j, text=None, **params):
         options = []
-        if 'shape' in params:
-            options.append(params['shape'])
-        if 'color' in params:
-            options.append(params['color'])
+        if "shape" in params:
+            options.append(params["shape"])
+        if "color" in params:
+            options.append(params["color"])
         self.add_node(i, j, text, options=", ".join(options))
         super().draw_node(i, j, **params)
 
@@ -2184,7 +2184,7 @@ class TikZ(Backend):
         is_wire_label = alignment in ("top", "bottom")
         options = "style=none" + (
             ", fill=white" if params.get("adaptive", True) else "")
-        if params.get('horizontalalignment', 'center') == 'left':
+        if params.get("horizontalalignment", "center") == "left":
             options += ", anchor=west"
         if is_wire_label:
             vertical = "north" if alignment == "top" else "south"
@@ -2197,7 +2197,7 @@ class TikZ(Backend):
         if color is not None and not (
                 isinstance(color, str) and color == "black"):
             options += f", text={self.color_option(color)}"
-        if 'fontsize' in params and params['fontsize'] is not None:
+        if "fontsize" in params and params["fontsize"] is not None:
             options += f", scale={params['fontsize']}"
         self.add_node(i, j, text, options)
         super().draw_text(text, i, j, **params)
@@ -2273,8 +2273,8 @@ class TikZ(Backend):
             distance = min(dx, dy)
             looseness = round(distance / length * 2.1, 4)
         if looseness != 1:
-            style = ', '.join(  # ty: ignore[no-matching-overload]
-                [style] * bool(style) + [f'looseness={looseness}'])
+            style = ", ".join(  # ty: ignore[no-matching-overload]
+                [style] * bool(style) + [f"looseness={looseness}"])
 
         cmd = (
             "\\draw [in={}, out={}{}] "
@@ -2338,9 +2338,9 @@ class TikZ(Backend):
         the node, e.g. the symbol of an equation in a large drawing.
 
         >>> from discopy.monoidal import Ty, Box, Equation
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> tikz = TikZ(use_tikzstyles=False)
-        >>> drawing = Equation(Box('f', x, x), Box('g', x, x)).to_drawing()
+        >>> drawing = Equation(Box("f", x, x), Box("g", x, x)).to_drawing()
         >>> tikz.draw_spiders(drawing, nodesize=0.5)
         >>> print(tikz.nodelayer[0].split("]")[0] + "]")
         \\node [circle, fill=none, inner sep=0.1667em, label={center:{=}}]
@@ -2386,7 +2386,7 @@ class TikZ(Backend):
         end = ["\\end{tikzpicture}\n"]
 
         def write(lines, actual_path):
-            with open(actual_path, 'w+') as file:
+            with open(actual_path, "w+") as file:
                 file.writelines(lines)
 
         def save(file_path, lines):
@@ -2398,14 +2398,14 @@ class TikZ(Backend):
         if path is not None:
             if output_tikzstyle:
                 style_path = os.path.splitext(os.fspath(path))[0]\
-                    + '.tikzstyles'
+                    + ".tikzstyles"
                 save(style_path, ["% Node styles\n"] + self.node_styles
                      + ["% Edge styles\n"] + self.edge_styles)
             save(path, begin + nodes + edges + end)
         elif show:  # pragma: no cover
             if output_tikzstyle:
-                print(''.join(self.node_styles + self.edge_styles))
-            print(''.join(begin + nodes + edges + end))
+                print("".join(self.node_styles + self.edge_styles))
+            print("".join(begin + nodes + edges + end))
 
 
 def wire_bezier_points(source, target, bend_out):
@@ -2657,7 +2657,7 @@ class Typst(Backend):
         :class:`~discopy.monoidal.Equation`.
 
         >>> from discopy.frobenius import Ty, Spider
-        >>> spider = Spider(1, 1, Ty('x'))
+        >>> spider = Spider(1, 1, Ty("x"))
         >>> for shape in SHAPES:
         ...     spider.shape = shape
         ...     call, *_ = Typst().spider_shape(spider, 0, 0)
@@ -2806,7 +2806,7 @@ class Typst(Backend):
 class Matplotlib(Backend):
     """ Matplotlib drawing backend. """
     def __init__(self, axis=None, figsize=None, linewidth=1, format=None):
-        self.axis = axis or plt.subplots(figsize=figsize, facecolor='white')[1]
+        self.axis = axis or plt.subplots(figsize=figsize, facecolor="white")[1]
         self.linewidth = linewidth
         self.format = format
         self.dark_count = 0
@@ -2825,10 +2825,10 @@ class Matplotlib(Backend):
         super().draw_boundary(graph, boundary_color=boundary_color, **params)
 
     def draw_text(self, text, i, j, **params):
-        if params.get('fontsize') is None:
-            params['fontsize'] = DEFAULT['fontsize']
-        if params.pop('adaptive', False):
-            params['gid'] = self.dark_gid("fill")
+        if params.get("fontsize") is None:
+            params["fontsize"] = DEFAULT["fontsize"]
+        if params.pop("adaptive", False):
+            params["gid"] = self.dark_gid("fill")
         self.axis.text(i, j, text, **params)
         super().draw_text(text, i, j, **params)
 
@@ -2875,7 +2875,7 @@ class Matplotlib(Backend):
             Path(vertices, [Path.MOVETO] + codes(left) + [Path.LINETO]
                  + codes(right) + [Path.CLOSEPOLY]),
             linewidth=0, antialiased=False,
-            facecolor=self.resolve(facecolor), edgecolor='none'))
+            facecolor=self.resolve(facecolor), edgecolor="none"))
         super().draw_region_cell(left, right, facecolor)
 
     def draw_legend(self, graph, **params):
@@ -2894,7 +2894,7 @@ class Matplotlib(Backend):
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
                   style=None, linewidth=None, adaptive=True):
         linewidth = self.linewidth if linewidth is None else linewidth
-        if style == '->':  # pragma: no cover
+        if style == "->":  # pragma: no cover
             self.axis.arrow(
                 *(source + (target[0] - source[0], target[1] - source[1])),
                 head_width=.02, color="black")
@@ -2904,7 +2904,7 @@ class Matplotlib(Backend):
             path = Path([source, mid, target],
                         [Path.MOVETO, Path.CURVE3, Path.CURVE3])
             self.axis.add_patch(PathPatch(
-                path, facecolor='none', linewidth=linewidth,
+                path, facecolor="none", linewidth=linewidth,
                 gid=self.dark_gid("stroke")
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
@@ -2920,7 +2920,7 @@ class Matplotlib(Backend):
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
-            facecolor='none', edgecolor='white', capstyle='butt',
+            facecolor="none", edgecolor="white", capstyle="butt",
             linewidth=7 * self.linewidth))
 
     def draw_bezier(self, points, adaptive=True):
@@ -2928,7 +2928,7 @@ class Matplotlib(Backend):
             list(points),
             [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4])
         self.axis.add_patch(PathPatch(
-            path, facecolor='none', linewidth=self.linewidth,
+            path, facecolor="none", linewidth=self.linewidth,
             gid=self.dark_gid("stroke")
             if adaptive and self.linewidth else None))
         super().draw_bezier(points)
@@ -2946,7 +2946,7 @@ class Matplotlib(Backend):
         codes.append(Path.CLOSEPOLY)
         self.axis.add_patch(PathPatch(
             Path(vertices, codes), facecolor=self.resolve(color),
-            edgecolor='none', linewidth=0))
+            edgecolor="none", linewidth=0))
         super().draw_filled_shape(start, steps, color)
 
     def draw_spiders(self, graph, draw_box_labels=True, **params):
@@ -2977,19 +2977,19 @@ class Matplotlib(Backend):
                 for node in group:
                     self.draw_text(
                         node.box.drawing_name, *graph.positions[node],
-                        ha='center', va='center',
-                        fontsize=DEFAULT['fontsize_spiders'],
+                        ha="center", va="center",
+                        fontsize=DEFAULT["fontsize_spiders"],
                         adaptive=self.is_transparent(node.box.color))
         super().draw_spiders(graph, draw_box_labels)
 
     def output(self, path=None, show=True, **params):
         xlim, ylim = params.get("xlim"), params.get("ylim")
-        margins = params.get("margins", DEFAULT['margins'])
+        margins = params.get("margins", DEFAULT["margins"])
         plt.margins(*margins)
         plt.subplots_adjust(
             top=1, bottom=0, right=1, left=0, hspace=0, wspace=0)
         self.axis.set_aspect(params.get("aspect", "auto"))
-        plt.axis('off')
+        plt.axis("off")
         if xlim is not None:
             self.axis.set_xlim(*xlim)
         if ylim is not None:
@@ -2999,7 +2999,7 @@ class Matplotlib(Backend):
                 savefig(
                     path, format=self.format,
                     compare=params.get("compare", False),
-                    tol=params.get("tol", DEFAULT['plt_tol']))
+                    tol=params.get("tol", DEFAULT["plt_tol"]))
             finally:
                 plt.close()
         elif not show:

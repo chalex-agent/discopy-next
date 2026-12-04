@@ -51,7 +51,7 @@ is an argument of the step, since both interchangers of two scalars have the
 same domain and codomain.
 
 >>> from discopy.monoidal import Box, Interchange, Ty
->>> s0, s1 = Box('s0', Ty(), Ty()), Box('s1', Ty(), Ty())
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
 >>> loop = Interchange(s0, s1, left=True) >> Interchange(s1, s0, left=True)
 >>> print(loop)
 Interchange(s0, s1, left=True) >> Interchange(s1, s0, left=True)
@@ -66,8 +66,8 @@ Interchange(s0, s1, left=True) >> Interchange(s1, s0, left=True)
 The steps that normalise a diagram are a rewrite, and so is the way from one
 diagram to another through their normal form:
 
->>> x = Ty('x')
->>> f, g, h = Box('f', x, x), Box('g', x @ x, x), Box('h', x, x @ x)
+>>> x = Ty("x")
+>>> f, g, h = Box("f", x, x), Box("g", x @ x, x), Box("h", x, x @ x)
 >>> source = f @ x @ x >> x @ g >> x @ h
 >>> target = x @ g >> x @ h >> f @ x @ x
 >>> rewrite = source.normalization() >> target.normalization().dagger()
@@ -109,8 +109,8 @@ class Layer[category](cat.Box, TestableGeneric):
     Example
     -------
     >>> from discopy.monoidal import Box, Diagram, Interchange, Ty
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> step = Interchange(f, g)
     >>> layer = Layer(f @ x >> step.hole)
     >>> assert type(layer) is Layer[Diagram]
@@ -181,8 +181,8 @@ class Layer[category](cat.Box, TestableGeneric):
         that none is written that does not decode.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> Interchange(Box('f', x, x), Box('g', x, x)).to_tree()
+        >>> x = Ty("x")
+        >>> Interchange(Box("f", x, x), Box("g", x, x)).to_tree()
         Traceback (most recent call last):
         ...
         NotImplementedError: Interchange[monoidal.Diagram] has no tree yet.
@@ -210,8 +210,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> step = Interchange(f, g).whisker(above=f @ x, below=f @ x)
         >>> layer, = step.inside
         >>> print(layer)
@@ -253,8 +253,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
         >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
         >>> k, q, step = first.inside[0].position(then.inside[0])
@@ -284,8 +284,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
         >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
         >>> before, after = first.inside[0].commute(then.inside[0])
@@ -318,8 +318,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
         >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
         >>> both = first.inside[0].merge(then.inside[0])
@@ -360,8 +360,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     Example
     -------
     >>> from discopy import braided, monoidal
-    >>> x = monoidal.Ty('x')
-    >>> f = monoidal.Box('f', x, x)
+    >>> x = monoidal.Ty("x")
+    >>> f = monoidal.Box("f", x, x)
     >>> assert monoidal.Rewrite is Rewrite[monoidal.Diagram]
     >>> assert type(monoidal.Interchange(f, f)).ar is monoidal.Rewrite
     >>> braided.Rewrite.id(f)
@@ -406,8 +406,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> step = Interchange(f, g).whisker(above=f @ x @ x, right=x)
         >>> print(step)
         f @ x @ x >> Interchange(f, g) @ x
@@ -437,8 +437,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> both = Interchange(f, g, left=True) @ Interchange(g, f, left=True)
         >>> layer, = both.inside
         >>> assert len(layer.steps) == 2
@@ -471,8 +471,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> source = (f @ x @ x @ x >> x @ g @ x @ x
         ...     >> x @ x @ f @ x >> x @ x @ x @ g)
         >>> target = (x @ g @ x @ x >> f @ x @ x @ x
@@ -517,9 +517,9 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
-        >>> x = Ty('x')
-        >>> e, s = Box('e', x, Ty()), Box('s', Ty(), x @ x @ x)
-        >>> m = Box('m', x @ x, x)
+        >>> x = Ty("x")
+        >>> e, s = Box("e", x, Ty()), Box("s", Ty(), x @ x @ x)
+        >>> m = Box("m", x @ x, x)
         >>> rewrite = Interchange(e, s, left=True).whisker(above=m)
         >>> layer, = rewrite.inside
         >>> assert layer.frame(0) != rewrite.dom.to_drawing()
@@ -588,13 +588,13 @@ class Step[category](cat.Box, Rewrite):
     Example
     -------
     >>> from discopy.monoidal import Box, Diagram, Rewrite, Ty
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
-    >>> step = Step('commute', f >> g, g >> f)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
+    >>> step = Step("commute", f >> g, g >> f)
     >>> assert isinstance(step, Rewrite) and type(step) is Step[Diagram]
     >>> print(step.dagger(), "|", step.dagger().dom)
     commute[::-1] | g >> f
-    >>> Step('wrong', f, Box('h', x, x @ x))
+    >>> Step("wrong", f, Box("h", x, x @ x))
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Expected parallel arrows, got f: x -> x and \
