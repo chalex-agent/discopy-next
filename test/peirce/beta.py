@@ -11,7 +11,7 @@ R, S = Box("R", x, x), Box("S", x, x)
 
 
 def test_coloured_wires():
-    y = x.factory(Wire("x", dom=black))
+    y = x.ar(Wire("x", dom=black))
     for colour, typ in ((white, x), (black, y)):
         for diagram in (Spider(1, 2, typ), Spider(2, 0, typ), Swap(typ, typ)):
             assert diagram.colour == colour

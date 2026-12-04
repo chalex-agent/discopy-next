@@ -166,10 +166,11 @@ from __future__ import annotations
 
 import itertools
 from contextvars import ContextVar
-from copy import copy
+import pickle
+from copy import copy, deepcopy
 from itertools import count
 from dataclasses import dataclass, field
-from functools import cache, cached_property
+from functools import cached_property, partial
 from operator import index
 from types import NoneType
 from typing import (
@@ -182,8 +183,8 @@ from discopy import (
 from discopy.abc import (
     ColouredMonoid, DaggerMonoidalCategory, Monoid, MonoidalCategory)
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Hom, Obj, Tensor,
-    TestableGeneric, Var, axiom)
+    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
+    TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -193,12 +194,15 @@ from discopy.utils import (
     factory_key,
     factory_name,
     highest,
+    is_level,
     from_tree,
     assert_isinstance,
     assert_iscomposable,
     AxiomError,
     classproperty,
     deprecated_alias,
+    dumps,
+    loads,
     MappingOrCallable,
     RichDisplay,
     text_width,
@@ -356,9 +360,9 @@ class Wire(cat.Ob):
                    is_dagger=tree.get("is_dagger", False))
 
 
-class List[generator_factory](Monoid["List"], TestableGeneric):
+class List[Atom](Monoid["List"], TestableGeneric):
     """
-    The free monoid on a ``generator_factory``, i.e. lists of its instances
+    The free monoid on a ``Atom``, i.e. lists of its instances
     with concatenation as :meth:`tensor` and the empty list as unit.
 
     ``List[X]`` is the free monoid on ``X`` the way ``Hypergraph[C]`` is the
@@ -495,7 +499,7 @@ class List[generator_factory](Monoid["List"], TestableGeneric):
         >>> assert generator in map(Ty, testable.VALUES)
         """
         from hypothesis import strategies as st
-        if cls.generator_factory is not type:
+        if cls.Atom is not type:
             raise NotImplementedError
         return st.sampled_from(tuple(testable.VALUES)).map(cls)
 
@@ -562,13 +566,13 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     """
     serialised_attrs = ("*inside", "dom", "cod")
     ob = Colour
-    generator_factory = Wire
-    box_factory = classproperty(lambda cls: cls.generator_factory)
+    Atom = Factory(Wire)
+    Box = classproperty(lambda cls: cls.Atom)
     """
     The generators of a type as a free category, i.e. its wires, a
     :class:`cat.Ob` that :meth:`cast` embeds as a type of length one.
     """
-    nat_factory: ClassVar[type["Nat"]]
+    Nat: ClassVar[type["Nat"]]
     """ The natural numbers of the level, i.e. the :class:`Nat` of its
     module, that of another level being read as one, see :meth:`cast`. """
 
@@ -606,24 +610,24 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         the boundary is not read.
         """
         # pylint: disable=unused-argument  # no type generated is coloured
-        return cls.generator_factory.strategy().map(cls)
+        return cls.Atom.strategy().map(cls)
 
     def cast_wire(self, x: str | cat.Ob) -> cat.Ob:
         """
-        Turn a constructor argument into a ``self.generator_factory``.
+        Turn a constructor argument into a ``self.Atom``.
 
         Old dumps and pickles used a plain ``cat.Ob``, with no colour, as
         the generators: upgrade it to ``Wire(x.name)`` for subclasses whose
         generators are plain ``Wire``.
         """
-        if isinstance(x, self.generator_factory):
+        if isinstance(x, self.Atom):
             return x
         if isinstance(x, str):
-            return self.generator_factory(x)
-        if self.generator_factory is Wire and type(x) is cat.Ob:
-            return self.generator_factory(x.name)
+            return self.Atom(x)
+        if issubclass(self.Atom, Wire) and type(x) is cat.Ob:
+            return self.Atom(x.name)
         raise TypeError(messages.TYPE_ERROR.format(
-            factory_name(self.generator_factory), factory_name(type(x))))
+            factory_name(self.Atom), factory_name(type(x))))
 
     def __init__(self, *inside: str | cat.Ob,
                  dom: Colour | None = None, cod: Colour | None = None,
@@ -633,8 +637,8 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
             raise TypeError(f"Unexpected keyword arguments: {list(kwargs)}.")
         if _scan:
             for obj in inside:
-                assert_isinstance(obj, (str, self.generator_factory) + (
-                    (cat.Ob, ) if self.generator_factory is Wire else ()))
+                assert_isinstance(obj, (str, self.Atom) + (
+                    (cat.Ob, ) if issubclass(self.Atom, Wire) else ()))
             inside = tuple(map(self.cast_wire, inside))
         if dom is None and inside:
             dom = inside[0].dom
@@ -653,63 +657,81 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         """ The empty type on a colour, with no colour by default. """
         return cls.ar(inside=(), dom=dom, cod=dom, _scan=False)
 
+    @classproperty
+    # pylint: disable-next=no-self-argument  # a property of the class
+    def level(cls) -> type[Ty]:
+        """
+        The level of the hierarchy a type is of: the first level among the
+        classes of its type that is no natural number, so that the natural
+        numbers of a level are of it, e.g. those of :class:`Ty` itself.
+
+        >>> from discopy import braided, symmetric
+        >>> assert Nat.level is Ty and braided.Ty.Nat.level is braided.Ty
+        >>> assert symmetric.Ty.level is not braided.Ty
+        """
+        return next(klass for klass in cls.__mro__ if is_level(klass)
+                    and issubclass(klass, Ty) and not issubclass(klass, Nat))
+
     @classmethod
     def cast(cls, atoms) -> Self:
         """
-        The type of a tuple of wires or of a single one, and a type of a
-        level below this one read as one of this level: the types of two
-        levels with the same :attr:`generator_factory` are lists of the same
-        wires, so that it is the type with the same wires, a natural number
-        being read as one of this level, see :attr:`nat_factory`. A type of
-        a level below over other wires is refused, one of a level above is
-        of this level already, and one of a level that is neither above nor
-        below is refused as a wire, as the tensor of the two types is.
+        The type of a tuple of wires or of a single one. A type is of its own
+        level already, and one of another level raises: types of two levels
+        never mix, a functor moves them from one level to the other.
 
         Example
         -------
         >>> from discopy import braided, symmetric
         >>> assert braided.Ty.cast("x") == braided.Ty("x")
-        >>> assert braided.Ty.cast(Ty("x")) == braided.Ty("x")
-        >>> assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
-        >>> x = symmetric.Ty("x")
-        >>> assert braided.Ty.cast(x) is x
-        >>> assert symmetric.Ty.cast(Ty("x")) == x
+        >>> assert braided.Ty.cast(braided.Ty.Nat(2)) == braided.Ty.Nat(2)
+        >>> braided.Ty.cast(Ty("x"))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected a type of braided.Ty, got one of monoidal.Ty \
+instead.
+        >>> braided.Ty.cast(symmetric.Ty("x"))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected a type of braided.Ty, got one of symmetric.Ty \
+instead.
         >>> Nat.cast(Ty("x"))
         Traceback (most recent call last):
         ...
         TypeError: Expected monoidal.Nat, got monoidal.Ty instead.
-        >>> from discopy import markov, comarkov
-        >>> markov.Ty.cast(comarkov.Ty("y"))
-        Traceback (most recent call last):
-        ...
-        TypeError: Expected monoidal.Wire, got comarkov.Ty instead.
         """
-        level = cls.nat_factory if isinstance(atoms, Nat) else cls
-        if not isinstance(atoms, Ty) or type(atoms) is level\
-                or not issubclass(level, type(atoms)):
+        if not isinstance(atoms, Ty):
             return super().cast(atoms)
-        if not issubclass(atoms.generator_factory, level.generator_factory):
+        if atoms.level is not cls.level:
+            raise TypeError(messages.MIXED_LEVELS.format(
+                factory_name(cls.level), factory_name(atoms.level)))
+        if not isinstance(atoms, cls):
             raise TypeError(messages.TYPE_ERROR.format(
-                factory_name(level), factory_name(type(atoms))))
-        return level(inside=atoms.inside, dom=atoms.dom, cod=atoms.cod)
+                factory_name(cls), factory_name(type(atoms))))
+        return atoms
 
     def tensor(self, *others: "Ty") -> Self:
         """
-        The tensor of types, of the highest of their levels, see
-        :meth:`cast`.
+        The tensor of types of one level, of the natural numbers of the level
+        too. Types of two levels raise, see :meth:`cast`.
 
         Example
         -------
         >>> from discopy import braided
-        >>> x, y = Ty("x"), braided.Ty("y")
-        >>> assert x @ y == braided.Ty("x", "y") == y.cast(x) @ y
+        >>> x = braided.Ty("x")
+        >>> assert x @ braided.Ty("y") == braided.Ty("x", "y")
+        >>> Ty("x") @ x
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected a type of monoidal.Ty, got one of braided.Ty \
+instead.
         """
         if all(type(other) is type(self) for other in others):
             return cat.FreeCategory.then(self, *others)
         if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
-        level = highest(*dict.fromkeys(x.factory for x in (self, *others)))
-        return cat.FreeCategory.then(*map(level.cast, (self, *others)))
+        for other in others:
+            self.level.cast(other)
+        return cat.FreeCategory.then(self, *others)
 
     then = tensor
 
@@ -717,7 +739,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         n_times = index(n_times)
         if n_times <= 0:
             assert self.dom == self.cod
-            return self.factory.id(self.dom)
+            return self.ar.id(self.dom)
         return self.tensor(*(n_times - 1) * [self])
 
     __iter__ = List.__iter__
@@ -793,7 +815,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         >>> assert (x @ y @ x).atoms() == [x, y, x]
         """
         return [
-            atom if isinstance(atom, Ty) else self.factory(atom.name)
+            atom if isinstance(atom, Ty) else self.ar(atom.name)
             for ob in self.inside if isinstance(ob, cat.Ob)
             for atom in ob.atoms()]
 
@@ -801,7 +823,10 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         if "inside" not in state and "_objects" in state:
             state["inside"] = state["_objects"]
             del state["_objects"]
-        cat.Ob.__setstate__(self, uncolour_state(state))
+        state = uncolour_state(state)
+        if "inside" in state:  # a wire of another level raises
+            state["inside"] = tuple(map(self.cast_wire, state["inside"]))
+        cat.Ob.__setstate__(self, state)
 
     def to_tree(self):
         tree = {
@@ -820,7 +845,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         inside = tuple(map(from_tree, tree["inside"]))
         # Old dumps used cat.Ob as the generators of monoidal.Ty.
         inside = tuple(
-            cls.generator_factory(x.name) if type(x) is cat.Ob else x
+            cls.Atom(x.name) if type(x) is cat.Ob else x
             for x in inside)
         if inside:
             return cls(*inside)
@@ -873,6 +898,7 @@ class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
         return offsets
 
 
+@Ty.factory
 @factory
 class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     """
@@ -910,8 +936,8 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     """
     serialised_attrs = ("inside", "dom", "cod")
     ob = Colour
-    generator_factory = int
-    box_factory = None
+    Atom = int
+    Box = None
     """ No generator of one colour is named, so there is no canonical
     instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
@@ -944,21 +970,23 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
 
     def tensor(self, *others: "Nat") -> "Nat":
         """
-        The sum of natural numbers, of the highest of their levels as the
-        tensor of types is, see :meth:`Ty.tensor`.
+        The sum of natural numbers of one level, as the tensor of types is,
+        see :meth:`Ty.tensor`.
 
         Example
         -------
         >>> from discopy import braided
-        >>> assert Nat(1) @ braided.Nat(2) == braided.Nat(3)
+        >>> assert braided.Nat(1) @ braided.Nat(2) == braided.Nat(3)
+        >>> Nat(1) @ braided.Nat(2)
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected a type of monoidal.Ty, got one of braided.Ty \
+instead.
         """
         if any(not isinstance(other, Ty) for other in others):
             return NotImplemented  # This allows whiskering on the left.
-        numbers = (self, *others)
-        level = highest(*dict.fromkeys(x.factory for x in numbers))
-        for number in numbers:
-            assert_isinstance(number, Nat)
-        return level(sum(number.n for number in numbers))
+        numbers = (self, *map(self.ar.cast, others))
+        return self.ar(sum(number.n for number in numbers))
 
     then = tensor
 
@@ -966,13 +994,13 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         return factory_name(type(self)) + f"({self.n})"
 
     def __eq__(self, other):
-        return isinstance(other, self.factory) and self.n == other.n
+        return isinstance(other, self.ar) and self.n == other.n
 
     def __hash__(self):
         return hash(repr(self))
 
     def __pow__(self, n_times):
-        return self.factory(index(n_times) * self.n)
+        return self.ar(index(n_times) * self.n)
 
     def delay(self, n_steps: int = 1) -> Self:
         """
@@ -997,9 +1025,6 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
         return cls(tree["n"])
 
 
-Ty.nat_factory = Nat
-
-
 @factory
 class Dim(Ty):
     """
@@ -1013,8 +1038,8 @@ class Dim(Ty):
     >>> from discopy.utils import dumps, loads
     >>> assert loads(dumps(Dim(2, 3))) == Dim(2, 3)
     """
-    generator_factory = int
-    box_factory = None
+    Atom, Nat = int, Nat
+    Box = None
     """ No generator of one colour is named, so there is no canonical
     instance of a law, see :meth:`~discopy.testable.Axiom.canonical`. """
 
@@ -1040,8 +1065,8 @@ class Dim(Ty):
 
     def __getitem__(self, key: int | slice) -> Self:
         if isinstance(key, slice):
-            return self.factory(*self.inside[key])
-        return self.factory(self.inside[key])
+            return self.ar(*self.inside[key])
+        return self.ar(self.inside[key])
 
     def __repr__(self):
         return f"Dim({', '.join(map(repr, self.inside)) or '1'})"
@@ -1262,30 +1287,6 @@ class Layer(cat.Box, ColouredMonoid):
         return isinstance(value, Ty) or cls.is_plumbing_box(value)
 
     @classmethod
-    @cache
-    def level(cls, *kinds: type) -> type[Ty] | None:
-        """
-        The level that a layer with components of the given classes reads
-        its types at, see :meth:`Ty.cast`: that of its boxes, and
-        ``None`` when its types are of that level already.
-
-        Parameters:
-            kinds : The classes of the components of a layer.
-
-        Example
-        -------
-        >>> from discopy import symmetric
-        >>> assert Layer.level(Ty, symmetric.Box) is symmetric.Ty
-        >>> assert Layer.level(symmetric.Ty, symmetric.Box) is None
-        """
-        ob = next((x.ob for x in kinds if issubclass(x, Box)), cls.ob)
-        levels = (
-            ob.nat_factory if issubclass(x, Nat) else ob
-            for x in kinds if issubclass(x, Ty))
-        types = (x for x in kinds if issubclass(x, Ty))
-        return ob if not all(map(issubclass, types, levels)) else None
-
-    @classmethod
     def normalise(cls, inside):
         """
         The canonical word of boxes and non-empty plumbing: either we append or
@@ -1295,17 +1296,16 @@ class Layer(cat.Box, ColouredMonoid):
         unpickled has no data yet, hence is not an identity. Plumbing that
         tensors into an identity, e.g. a spider with one leg on each side,
         leaves its type behind, and any other diagram leaves the two apart. A
-        type of another level is read as one of the level of the boxes, see
-        :meth:`Ty.cast`, e.g. when it was written while the two levels shared
-        their types.
+        type of another level than the boxes raises, see :meth:`Ty.cast`.
         """
         result, inside = [], tuple(
             value.dom if cls.is_plumbing_box(value)
             and getattr(value, "is_identity", False) else value
             for value in inside)
-        ob = cls.level(*dict.fromkeys(map(type, inside)))
-        if ob:
-            inside = (ob.cast(x) if isinstance(x, Ty) else x for x in inside)
+        ob = next((x.ob for x in inside if isinstance(x, Box)), None)
+        for x in inside:
+            if ob is not None and isinstance(x, Ty):
+                ob.cast(x)
         for value in (x for x in inside if not isinstance(x, Ty) or x):
             if not result or not cls.is_plumbing_component(value)\
                     or not cls.is_plumbing_component(result[-1]):
@@ -1452,7 +1452,7 @@ class Layer(cat.Box, ColouredMonoid):
         The composite of two layers of plumbing alone as a diagram of at most
         one layer, ``None`` when either has a generator.
 
-        The :attr:`~Diagram.plumbing_factory` of their diagrams, when it is
+        The :attr:`~Diagram.Plumbing` of their diagrams, when it is
         not ``None``, reads each layer with ``from_layer``, which gives
         ``None`` on a layer with a generator, composes them with
         ``compose``, and the composite stays one generator when it unfolds
@@ -1473,7 +1473,7 @@ class Layer(cat.Box, ColouredMonoid):
         """
         assert_iscomposable(self, other)
         ar = (self.boxes + other.boxes)[0].ar
-        factory = ar.plumbing_factory
+        factory = ar.Plumbing
         if factory is None:
             if len(self.boxes_or_types) == 1 == len(other.boxes_or_types)\
                     and self.is_plumbing and other.is_plumbing:
@@ -1511,7 +1511,7 @@ class Layer(cat.Box, ColouredMonoid):
         e.g. two permutations into one, and raise when they fuse to the
         identity, which is no layer.
 
-        >>> from discopy.symmetric import Layer, Permutation
+        >>> from discopy.symmetric import Layer, Permutation, Ty
         >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
         >>> layer0 = Layer(Permutation(x @ y @ z, [1, 0, 2]))
         >>> layer1 = Layer(Permutation(y @ x @ z, [0, 2, 1]))
@@ -1591,21 +1591,22 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
-    box_factory: ClassVar[type["Box"]]
-    sum_factory: ClassVar[type["Sum"]]
-    functor_factory: ClassVar[type["Functor"]]
+    Box: ClassVar[type["Box"]]
+    Sum: ClassVar[type["Sum"]]
+    Functor: ClassVar[type["Functor"]]
     draw_left_to_right: ClassVar[bool] = False
-    ob = Ty
-    layer_factory = Layer
+    ob = Factory(Ty)
+    Layer = Factory(Layer)
 
     def __setstate__(self, state):
         if "inside" not in state:  # Backward compatibility
             state |= {
                 "dom": state["_dom"], "cod": state["_cod"],
                 "inside": tuple(state["_layers"])}
-        state |= {key: self.ob.cast(state[key]) for key in (
-            "dom", "cod") if key in state}  # types shared between levels
-        factory = type(self).layer_factory
+        for key in ("dom", "cod"):
+            if key in state:
+                self.ob.cast(state[key])  # raises on another level
+        factory = type(self).Layer
         for layer in state.get("inside", ()):
             if type(layer) is not factory and issubclass(factory, type(layer)):
                 # pickled before its level had a layer, which it may still be
@@ -1614,7 +1615,8 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         super().__setstate__(state)
 
     def __init__(
-            self, inside: tuple[Layer, ...], dom: Ty, cod: Ty, _scan=True):
+            self, inside: tuple[Layer, ...],  # ty: ignore[invalid-type-form]
+            dom: Ty, cod: Ty, _scan=True):
         inside = tuple(inside)
         if _scan:
             for layer in inside:
@@ -1626,32 +1628,38 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     @classmethod
     def cast_ob(cls, x):
         """
-        Turn a boundary argument into a type of ``cls.ob``, a type of
-        another level being read as one of this level, see :meth:`Ty.cast`.
+        Turn a boundary argument into a type of ``cls.ob``: a type of
+        another level raises, see :meth:`Ty.cast`.
 
         Example
         -------
         >>> from discopy import braided
-        >>> x = Ty("x")
-        >>> assert braided.Braid(x, x).dom == braided.Ty("x", "x")
+        >>> x = braided.Ty("x")
+        >>> assert braided.Braid(x, x).dom == x @ x
+        >>> braided.Braid(Ty("x"), Ty("x"))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected a type of braided.Ty, got one of monoidal.Ty \
+instead.
         """
-        if isinstance(x, cls.ob) or not isinstance(x, Ty):
+        if not isinstance(x, Ty):
             return super().cast_ob(x)
         return cls.ob.cast(x)
 
     @classproperty
     # pylint: disable-next=no-self-argument  # a property of the class
-    def structural_boxes(cls) -> tuple[type[Box], ...]:
+    def structural_boxes(cls) -> tuple[type["Box"], ...]:
         """
         The structural boxes of the free category, i.e. the box classes
         among its factories that draw themselves with a ``strategy`` of
-        their own rather than that of its :attr:`box_factory`, e.g.
+        their own rather than that of its :attr:`Box` or of a base of it,
+        e.g.
         :class:`~discopy.braided.Braid` for
-        :attr:`~discopy.braided.Diagram.braid_factory`. A box class of
+        :attr:`Diagram.Braid <discopy.braided.Diagram.Braid>`. A box class of
         another category, e.g. the braid a symmetric diagram inherits from
         a balanced one, and a factory that is a method rather than a class
-        are left out. :func:`~discopy.testable.assert_structural_boxes`
-        checks that each one is written down and read back.
+        are left out. The laws :meth:`generation` and
+        :meth:`box_transparency` check each of them.
 
         Example
         -------
@@ -1660,17 +1668,52 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
         >>> assert braided.Diagram.structural_boxes == (braided.Braid, )
         >>> assert braided.Braid not in symmetric.Diagram.structural_boxes
         """
-        factories = {
-            name: value
+        names = {
+            name: None
             # pylint: disable-next=no-member  # a class has a __mro__
             for base in reversed(cls.__mro__)
             for name, value in vars(base).items()
-            if name.endswith("_factory")}
-        free = cls.box_factory.strategy.__func__
+            if name[:1].isupper() and isinstance(value, (type, Factory))}
+        free = {
+            vars(base)["strategy"].__func__ for base in cls.Box.__mro__
+            if isinstance(vars(base).get("strategy"), classmethod)}
         return tuple(dict.fromkeys(
-            factory for factory in factories.values()
+            factory for factory in map(partial(getattr, cls), names)
             if isinstance(factory, type) and issubclass(factory, cls)
-            and factory.strategy.__func__ is not free))
+            and factory.strategy.__func__ not in free))
+
+    @axiom
+    def generation(cls, box: Generated[Self]) -> AbstractEquation[Self]:
+        """
+        A box that a generator builds is the conclusion of its rule on its
+        premises, up to the laws of the category, see
+        :class:`~discopy.testable.Generator`: it has the boundary the rule
+        concludes, e.g. the braid of ``x`` and ``y`` goes from ``x @ y`` to
+        ``y @ x``. A daggered box is the dagger of the conclusion, e.g. the
+        inverse twist, and a box that concludes no rule is its own.
+        """
+        rule = getattr(box, "rule", None)
+        if rule is None:
+            return cls.Equation(box, box)
+        if box.is_dagger:
+            return cls.Equation(rule(**box.dagger().premises).dagger(), box)
+        return cls.Equation(rule(**box.premises), box)
+
+    @axiom
+    def box_transparency(
+            cls, box: Generated[Self]
+    ) -> AbstractEquation[tuple[type[Self], Self]]:
+        """
+        A box that a factory builds, of the same class, reads back from its
+        representation, its pickle, its deep copy, its tree and the JSON of
+        its tree, whatever the laws of the diagrams of its category, e.g.
+        the string of a Markov diagram splitting its layers, say of them.
+        """
+        environment = type(box).environment()
+        return AbstractEquation(*((type(term), term) for term in (
+            box, eval(repr(box), environment),  # pylint: disable=eval-used
+            pickle.loads(pickle.dumps(box)), deepcopy(box),
+            from_tree(box.to_tree()), loads(dumps(box)))))
 
     @property
     def size(self):
@@ -1764,7 +1807,7 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             return self
         for other in others:
             if isinstance(other, Sum):
-                return self.sum_factory((self, )).tensor(*others)
+                return self.Sum((self, )).tensor(*others)
             assert_isinstance(other, self.ar)
             assert_isinstance(self, other.ar)
         suffixes = [others[-1].dom]
@@ -1963,15 +2006,23 @@ class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
             inside += [dom[position:position + offset - end], box]
             position += offset - end + len(box.dom)
             end = offset + len(box.cod)
-        layer = cls.layer_factory(*inside, dom[position:])
+        layer = cls.Layer(*inside, dom[position:])
         return cls((layer, ), layer.dom, layer.cod)
 
-    def to_drawing(self, functor_factory=None) -> Drawing:
-        """ Called before :meth:`Diagram.draw`. """
+    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+        """
+        Called before :meth:`Diagram.draw`, with the class of the
+        ``functor`` that draws it, which code written before
+        :class:`~discopy.testable.Factory` passed as ``functor_factory``.
+        """
+        if functor_factory is not None:
+            warn("functor_factory is deprecated, pass functor instead.",
+                 DeprecationWarning, stacklevel=2)
+            functor = functor or functor_factory
         ob = ar = lambda x: x.to_drawing()
         dom = self.ar
         cod = Drawing
-        return (functor_factory or Functor)(ob, ar, dom, cod)(self)
+        return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
     def to_typst(self, **params):
         """
@@ -2045,7 +2096,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> print((k @ k >> g).to_term())
         (x @ x)(lambda x0, x1: g(k(x0), k(x1)))
         """
-        return self.term_factory.from_diagram(self)
+        return self.TermBase.from_diagram(self)
 
     def to_staircases(self):
         """
@@ -2164,11 +2215,11 @@ let(e(x2), lambda: h(x1), offset=1)))
         return cat.Equation(foliated.foliation(), foliated)
 
     @classmethod
-    def equation_factory(cls, *terms: "Diagram") -> "Equation":
+    def Equation(cls, *terms: "Diagram") -> AbstractEquation:
         """
         The equation of a law, compared on the nose. A hypergraph is faithful
         only from :class:`~discopy.symmetric.Diagram` on, whose
-        ``equation_factory`` compares up to it: below, it is a quotient that
+        ``Equation`` compares up to it: below, it is a quotient that
         forgets the regions of a planar diagram and the side of its scalars,
         identifies a braid with its inverse, a twist with the identity and
         the adjoints of a type, so a planar law is compared syntactically
@@ -2176,8 +2227,8 @@ let(e(x2), lambda: h(x1), offset=1)))
 
         >>> x = Ty("x")
         >>> f, g = Box("f", Ty(), x), Box("g", x, Ty())
-        >>> assert not Diagram.equation_factory(f @ g, g >> f)
-        >>> assert Diagram.equation_factory(f @ g, f @ g)
+        >>> assert not Diagram.Equation(f @ g, g >> f)
+        >>> assert Diagram.Equation(f @ g, f @ g)
         """
         return Equation(*terms)
 
@@ -2218,7 +2269,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert c @ x != x @ c
         >>> assert (c @ x).to_hypergraph() == (x @ c).to_hypergraph()
         """
-        graph = getattr(self, "hypergraph_factory", hypergraph.Hypergraph)[
+        graph = getattr(self, "Hypergraph", hypergraph.Hypergraph)[
             type(self).ar].from_diagram(self)
         if all(box.dom for box in self.boxes):
             return graph
@@ -2270,7 +2321,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> x, y = map(Ty, "xy")
         >>> assert (Braid(x, y) >> Braid(x, y)[::-1]).foliation() == Id(x @ y)
         """
-        if self.is_plumbing or self.plumbing_factory is not None\
+        if self.is_plumbing or self.Plumbing is not None\
                 or not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
         graph = self.to_hypergraph()
@@ -2281,7 +2332,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
-    plumbing_factory: ClassVar[type | None] = None
+    Plumbing: ClassVar[type | None] = None
 
     def merge_layers(self, fuse: bool = True):
         """
@@ -2755,7 +2806,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             ) -> rewrite.Rewrite:
         """
         The rewrite from the diagram to its :meth:`normal_form`, of its
-        :attr:`rewrite_factory`, with the same parameters and exceptions:
+        :attr:`Rewrite`, with the same parameters and exceptions:
         each step that keeps the number of layers is an interchanger, see
         :meth:`Interchange.at`, any other a :class:`~discopy.rewrite.Step`
         named after ``normalize``, e.g. a snake removal.
@@ -2777,13 +2828,13 @@ let(e(x2), lambda: h(x1), offset=1)))
                 steps.append(step)
                 yield step
         self.normal_form(normalize=recorded, **params)
-        result = self.rewrite_factory.id(self)
+        result = self.Rewrite.id(self)
         for diagram in steps:
             try:
                 step = result.cod.rewrite_to(
                     diagram, params.get("left", False))
             except AxiomError:
-                step = self.rewrite_factory.box_factory(getattr(
+                step = self.Rewrite.Box(getattr(
                     normalize, "__name__", type(normalize).__name__),
                     result.cod, diagram)
             result = result >> step
@@ -2854,7 +2905,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             else:
                 layers.append(layer)
                 seen[layer.cod] = len(layers)
-        return self.rewrite_factory(tuple(layers), self, other)
+        return self.Rewrite(tuple(layers), self, other)
 
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
@@ -2904,7 +2955,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             warn("Outdated dumps", DeprecationWarning)
             boxes, offsets = map(from_tree, tree["boxes"]), tree["offsets"]
             return cls.decode(from_tree(tree["dom"]), zip(boxes, offsets))
-        result, factory = super().from_tree(tree), cls.layer_factory
+        result, factory = super().from_tree(tree), cls.Layer
         if all(type(layer) is factory for layer in result.inside):
             return result
         return cls(tuple(  # layers dumped before their level had one
@@ -2913,6 +2964,7 @@ let(e(x2), lambda: h(x1), offset=1)))
             result.dom, result.cod, _scan=False)
 
 
+@Diagram.extend
 class Box(cat.Box, Diagram):
     """
     A box is a diagram with a :code:`name` and the layer of just itself inside.
@@ -3017,7 +3069,7 @@ class Box(cat.Box, Diagram):
 
     >>> @factory
     ... class Body(Diagram):
-    ...     draw_left_to_right = True
+    ...     ob, draw_left_to_right = Ty, True
     >>> class Primitive(Box, Body):
     ...     pass
     >>> n, n_n = Ty("n"), Ty("n ← n")
@@ -3026,12 +3078,13 @@ class Box(cat.Box, Diagram):
     >>> style = dict(color="green", frame_colour="red")
     >>> very = Box("λfx · ffx", Ty(), Ty("(n ← n) ← (n ← n)"),
     ...            color="green", height=2)
-    >>> big = (x >> B).bubble(
-    ...     dom=Ty(), cod=n_n, drawing_name="λx ·", **style)
-    >>> car = C.bubble(dom=Ty(), cod=n, **style)
-    >>> very_big = (x >> B >> B).bubble(
-    ...     dom=very.cod @ n_n, cod=n_n, drawing_name="λx ·", **style)
-    >>> very_big_car = (C >> B >> B).bubble(dom=n_n @ n, cod=n, **style)
+    >>> big = Box.from_args(
+    ...     x >> B, dom=Ty(), cod=n_n, drawing_name="λx ·", **style)
+    >>> car = Box.from_args(C, dom=Ty(), cod=n, **style)
+    >>> very_big = Box.from_args(
+    ...     x >> B >> B, dom=very.cod @ n_n, cod=n_n, drawing_name="λx ·",
+    ...     **style)
+    >>> very_big_car = Box.from_args(C >> B >> B, dom=n_n @ n, cod=n, **style)
     >>> diagram = (very @ big @ car).foliation()\\
     ...     >> very_big @ n >> very_big_car
     >>> diagram.draw(doctest="docs/_static/monoidal/very-big-car.svg")
@@ -3046,34 +3099,42 @@ class Box(cat.Box, Diagram):
     >>> W = lambda *args: Primitive(
     ...     "W", Ty(), n, args=args, drawing_name="W",
     ...     draw_as_frame=True, draw_vertically=True)
-    >>> with_ = W(y, x).bubble(
-    ...     dom=Ty(), cod=Ty("(n → n) ← n"), drawing_name="λxy ·", **style)
-    >>> with_attitude = W(y, A).bubble(
-    ...     dom=with_.cod @ n, cod=Ty("n → n"), drawing_name="λy ·", **style)
-    >>> diagram = (C.bubble(dom=Ty(), cod=n, **style) @ with_
-    ...            @ A.bubble(dom=Ty(), cod=n, **style)).foliation()\\
+    >>> with_ = Box.from_args(
+    ...     W(y, x), dom=Ty(), cod=Ty("(n → n) ← n"), drawing_name="λxy ·",
+    ...     **style)
+    >>> with_attitude = Box.from_args(
+    ...     W(y, A), dom=with_.cod @ n, cod=Ty("n → n"), drawing_name="λy ·",
+    ...     **style)
+    >>> diagram = (Box.from_args(C, dom=Ty(), cod=n, **style) @ with_
+    ...            @ Box.from_args(A, dom=Ty(), cod=n, **style)).foliation()\\
     ...     >> n @ with_attitude\\
-    ...     >> W(C, A).bubble(dom=n @ with_attitude.cod, cod=n, **style)
+    ...     >> Box.from_args(
+    ...         W(C, A), dom=n @ with_attitude.cod, cod=n, **style)
     >>> diagram.draw(
     ...     doctest="docs/_static/monoidal/concepts-with-attitude.svg")
 
     .. image:: /_static/monoidal/concepts-with-attitude.svg
         :align: center
+
+    A tree writes the locations of a box sorted, and reads them back:
+
+    >>> f = Box("f", Ty("x"), Ty("x"), locations={"mem", "io"})
+    >>> f.to_tree()["locations"]
+    ['io', 'mem']
+    >>> assert Box.from_tree(f.to_tree()) == f
     """
 
     serialised_attrs = (*cat.Box.serialised_attrs, "locations")
 
-    locations: frozenset[str] = frozenset()
-
-    def __init__(self, name: str, dom: Ty, cod: Ty, **params):
-        locations = params.pop("locations", ())
+    def __init__(self, name: str, dom: Ty, cod: Ty, *,
+                 locations: Iterable[str] = frozenset(), **params):
         if isinstance(locations, str):
             raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
                 locations, locations))
         locations = frozenset(locations)
         for location in locations:
             assert_isinstance(location, str)
-        self.locations = locations
+        vars(self)["locations"] = locations
         draw_as_frame, draw_as_square, draw_vertically = (
             params.pop("draw_as_frame", None),
             params.pop("draw_as_square", None),
@@ -3092,7 +3153,7 @@ class Box(cat.Box, Diagram):
         if self.args:
             self.bubble_drawing(draw_as_frame, draw_as_square, draw_vertically)
         inside = () if self.is_identity\
-            else (self.layer_factory(self, normalise=False), )
+            else (self.Layer(self, normalise=False), )
         Diagram.__init__(self, inside, dom, cod)
 
     def bubble_drawing(
@@ -3130,6 +3191,40 @@ class Box(cat.Box, Diagram):
     def frame_colour(self, colour):
         vars(self)["frame_colour"] = colour
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a box, i.e. those it was given and those of its
+        args: a bubble has the effects of the diagrams inside it. The
+        :meth:`fields` of a box hold only those it was given, so that a box
+        rebuilt on other args, e.g. by a functor, has theirs.
+
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x, locations={"io"}), Box("g", x, x)
+        >>> assert f.bubble().locations == {"io"} and not f.bubble().is_central
+        >>> F = Functor(lambda x: x, {f: g})
+        >>> assert F(f.bubble()).is_central
+        """
+        return vars(self).get("locations", frozenset()).union(*(
+            getattr(arg, "locations", ()) for arg in self.args))
+
+    @locations.setter
+    def locations(self, locations: frozenset[str]):
+        vars(self)["locations"] = locations
+
+    def fields(self, **changes) -> dict:
+        """
+        Those of :class:`cat.Box`, with the :attr:`locations` the box was
+        given rather than those of its args.
+
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x, locations={"io"})
+        >>> assert f.bubble().fields()["locations"] == frozenset()
+        """
+        own = {"locations": vars(self).get("locations", frozenset())}\
+            if "locations" in self.serialised_attrs else {}
+        return super().fields(**own | changes)
+
     def rebuild(self, **changes):
         """
         Rebuild a box, keeping the drawing attributes it was given that its
@@ -3162,42 +3257,8 @@ class Box(cat.Box, Diagram):
         >>> x = Ty("x")
         >>> assert Box("f", x, x, locations={"io"}) != Box("f", x, x)
         """
-        locations = tuple(sorted(self.locations))
+        locations = tuple(sorted(vars(self).get("locations", ())))
         return super().setoid() + ((locations, ) if locations else ())
-
-    def __repr__(self):
-        result = super().__repr__()
-        if self.is_dagger or not self.locations:
-            return result
-        locations = ", ".join(map(repr, sorted(self.locations)))
-        return result[:-1] + f", locations={{{locations}}})"
-
-    def to_tree(self) -> dict:
-        """
-        That of :class:`cat.Box`, with the sorted :attr:`locations` when there
-        are some.
-
-        >>> box = Box("f", Ty("x"), Ty("x"), locations={"mem", "io"})
-        >>> box.to_tree()["locations"]
-        ['io', 'mem']
-        """
-        tree = super().to_tree()
-        if self.locations:
-            tree["locations"] = sorted(self.locations)
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Box:
-        """
-        The inverse of :meth:`to_tree`, reading the :attr:`locations` back.
-
-        >>> box = Box("f", Ty("x"), Ty("x"), locations={"io"})
-        >>> assert Box.from_tree(box.to_tree()) == box
-        """
-        box = super().from_tree(tree)
-        if tree.get("locations"):
-            box = box.rebuild(locations=tree["locations"])
-        return box  # ty: ignore[invalid-return-type]
 
     is_identity = False
 
@@ -3289,7 +3350,8 @@ class Box(cat.Box, Diagram):
             label = text_width(self.drawing_name) + .25\
                 if self.drawing_name else 0
             box = Box(
-                self.drawing_name, self.dom, self.cod, nested=nested,
+                self.drawing_name, self.dom.to_drawing(),
+                self.cod.to_drawing(), nested=nested,
                 color=getattr(self, "color", "white"),
                 frame_colour=self.frame_colour,
                 min_width=max(height + 1, label,
@@ -3322,6 +3384,7 @@ class Box(cat.Box, Diagram):
         return result
 
 
+@Diagram.extend
 class Sum(cat.Sum, Box):
     """
     A sum is a tuple of diagrams :code:`terms`
@@ -3338,6 +3401,17 @@ class Sum(cat.Sum, Box):
     >>> print(f @ (f + f))
     (f @ x >> x @ f) + (f @ x >> x @ f)
     """
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a sum, i.e. the union of those of its terms.
+
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x, locations={"io"}), Box("g", x, x)
+        >>> assert (f + g).locations == {"io"} and (g + g).is_central
+        """
+        return frozenset().union(*(term.locations for term in self.terms))
+
     def tensor(self, *others):
         """
         The tensor of sums distributes over the sum, i.e. its terms are the
@@ -3349,7 +3423,7 @@ class Sum(cat.Sum, Box):
         if not others:
             return self
         sums = [
-            other if isinstance(other, Sum) else self.sum_factory((other, ))
+            other if isinstance(other, Sum) else self.Sum((other, ))
             for other in others]
         dom = self.dom.tensor(*(other.dom for other in sums))
         cod = self.cod.tensor(*(other.cod for other in sums))
@@ -3357,7 +3431,7 @@ class Sum(cat.Sum, Box):
             term.tensor(*rest) for term in self.terms
             for rest in itertools.product(
                 *(other.terms for other in sums)))
-        return self.sum_factory(terms, dom, cod)
+        return self.Sum(terms, dom, cod)
 
     to_drawing = Diagram.to_drawing
 
@@ -3372,6 +3446,7 @@ _WIRE_LEVEL: ContextVar[tuple[object, type] | None] = ContextVar(
     "WIRE_LEVEL", default=None)
 
 
+@Diagram.extend
 class Functor(cat.Functor):
     """
     A monoidal functor is a functor that preserves the tensor product.
@@ -3477,6 +3552,39 @@ class Functor(cat.Functor):
             for key, value in tree.get("colour_map", [])})
         return functor
 
+    def default(self, generator: Ty | Box):
+        """
+        The image of a generator missing from the dictionary of a functor,
+        see :meth:`cat.Functor.default`: a wire goes to the wire of the
+        codomain with the same name and the image of its colours, unless
+        the type of the codomain names no wire, e.g. a
+        :class:`~discopy.quantum.circuit.Ty`.
+
+        Example
+        -------
+        >>> red, blue = Colour("red"), Colour("blue")
+        >>> x, y = Ty(Wire("x", red, red)), Ty(Wire("y", blue, blue))
+        >>> F = Functor({x: y}, {}, colour_map={red: blue})
+        >>> z = Ty(Wire("z", red, red))
+        >>> assert F(Box("f", x, z)) == Box("f", y, Ty(Wire("z", blue, blue)))
+
+        A natural number names no wire, so it is missing:
+
+        >>> Functor({}, {})(Nat(1))
+        Traceback (most recent call last):
+        ...
+        KeyError: monoidal.Nat(1)
+        """
+        if isinstance(generator, Box) or not isinstance(self.cod.ob, type)\
+                or not issubclass(self.cod.ob, Ty):
+            return super().default(generator)
+        wire, = generator.inside
+        if not isinstance(wire, cat.Ob)\
+                or not isinstance(self.cod.ob.Box, type):
+            raise KeyError(generator)
+        return self.cod.ob(self.cod.ob.Box(
+            wire.name, dom=self(wire.dom), cod=self(wire.cod)))
+
     def __call__(self, other):
         if other is None or isinstance(other, Colour):
             if not self.colour_map or (
@@ -3484,20 +3592,20 @@ class Functor(cat.Functor):
                 return other
             return self.colour_map[other]
         if isinstance(other, Dim) and isinstance(
-                other, self.dom.ob.generator_factory):
+                other, self.dom.ob.Atom):
             return self.cod.ob.cast(self.ob_map[self.dom.ob(other)])
         if isinstance(other, Dim):
             return self.cod.ob().tensor(*(  # ty: ignore[invalid-argument-type]
                 self.ob_map[x] for x in other))
         if isinstance(other, Nat):
-            image = super().__call__(other.factory(1))
+            image = super().__call__(other.ar(1))
             return image[:0].tensor(*other.n * [image])
         if isinstance(other, Ty):
             if not other.inside:
                 if not issubclass(self.cod.ob, abc.Category):
                     return self.cod.ob()
                 return self.cod.ob.id(self(other.dom))
-            level = other.factory if isinstance(other, self.dom.ob)\
+            level = other.ar if isinstance(other, self.dom.ob)\
                 else self.dom.ob
             token = _WIRE_LEVEL.set((self, level))
             try:
@@ -3505,7 +3613,7 @@ class Functor(cat.Functor):
             finally:
                 _WIRE_LEVEL.reset(token)
             return head.tensor(*tail)
-        if isinstance(other, self.dom.ob.generator_factory):
+        if isinstance(other, self.dom.ob.Atom):
             if isinstance(other, Wire) and other.is_dagger:
                 # Map a daggered coloured generator functorially: its image is
                 # the dagger of the image of the underlying generator.
@@ -3534,10 +3642,11 @@ class Functor(cat.Functor):
             return other.to_drawing()
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
+            fields = other.fields()
             kept = {
-                attr: getattr(other, attr) for attr in other.serialised_attrs
+                attr: fields[attr] for attr in other.serialised_attrs
                 if attr in getattr(
-                    self.cod, "elementwise_factory", self.cod.box_factory
+                    self.cod, "Elementwise", self.cod.Box
                 ).serialised_attrs
                 and attr not in (
                     "*", "*args", "args", "dom", "cod", "method")} | {
@@ -3683,13 +3792,10 @@ class Equation(cat.Equation, RichDisplay):
 Diagram.draw = drawing.draw
 Diagram.to_gif = drawing.to_gif
 
-Diagram.box_factory = Box
-Diagram.sum_factory = Sum
-Diagram.functor_factory = Functor
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
-Diagram.rewrite_factory = classproperty(
-    lambda cls: rewrite.Rewrite[cls.factory])
+Diagram.Rewrite = classproperty(
+    lambda cls: rewrite.Rewrite[cls.ar])
 
 
 class Interchange[category](rewrite.Step):
@@ -3721,14 +3827,18 @@ class Interchange[category](rewrite.Step):
     serialised_attrs = ("top", "bottom", "left")
 
     @classmethod
-    def subscript_bases(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an interchanger is one. """
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The steps of the category, of which an interchanger is one.
+
+        >>> assert Interchange.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
         return (rewrite.Step[category], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
         """ The category of the box ``top``, the first argument. """
-        return (args[0] if args else kwargs["top"]).factory
+        return (args[0] if args else kwargs["top"]).ar
 
     def __init__(self, top: Diagram, bottom: Diagram,
                  left=False):
@@ -3869,10 +3979,10 @@ class TermBase(cat.TermBase):
     """
     stack: Ty
     cod: Ty
-    sampler_factory: ClassVar[type[Sampler]]
+    Sampler: ClassVar[type[Sampler]]
 
-    let_factory: ClassVar[type[Let]]
-
+    Let: ClassVar[type[Let]]
+    arrow = Diagram
     strategy = classmethod(cat.TermBase.strategy.__func__)
 
     @classmethod
@@ -3907,17 +4017,19 @@ class TermBase(cat.TermBase):
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
         The term of a diagram with one output, see
-        :meth:`Diagram.to_term`.
+        :meth:`Diagram.to_term`, or of several from
+        :mod:`~discopy.feedback` up, where terms side by side are a
+        :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.
         """
-        if len(diagram.cod) != 1:
+        if len(diagram.cod) != 1 and cls.Tuple is None:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(diagram.cod))
         fresh = count()
 
         def name(typ):
-            return [cls.variable_factory(f"x{next(fresh)}", wire)
+            return [cls.Variable(f"x{next(fresh)}", wire)
                     for wire in cls.wires(typ)]
 
         inputs = name(diagram.dom)
@@ -3928,16 +4040,40 @@ class TermBase(cat.TermBase):
                 outputs = cls.rewire(box, arguments)
                 if outputs is None:
                     outputs = name(box.cod)
-                    steps.append((cls.constant_factory(box)(
+                    steps.append((cls.read(box)(
                         *arguments), outputs, offset))
                 wires[offset:offset + len(box.dom)] = outputs
-        result, = wires
         for expression, outputs, offset in reversed(steps):
-            result = expression if outputs == [result]\
-                else cls.let_factory(cls.bind(outputs, result, offset),
-                                     expression)
+            wires = [expression] if outputs == wires else [cls.Let(
+                cls.bind(outputs, cls.side_by_side(wires), offset),
+                expression)]
+        result = cls.side_by_side(wires)
         return (cls.bind(inputs, result) if inputs else result)\
             .canonical_form()
+
+    @classmethod
+    def side_by_side(cls, terms: list) -> cat.TermBase:
+        """
+        The one term of a list, or the terms side by side from
+        :mod:`~discopy.feedback` up, see
+        :meth:`~discopy.cat.TermBase.from_python`.
+
+        >>> a = Variable("a", Ty("x"))
+        >>> assert TermBase.side_by_side([a]) == a
+        """
+        return terms[0] if len(terms) == 1 else cls.from_python(tuple(terms))
+
+    @classmethod
+    def read(cls, box: Box) -> cat.TermBase:
+        """
+        The term a box reads as in :meth:`from_diagram`, its constant, but
+        for a :class:`~discopy.feedback.Feedback`, which reads as the
+        :class:`~discopy.feedback.FeedbackTerm` of its argument.
+
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert TermBase.read(f) == Constant(f)
+        """
+        return cls.Constant(box)
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:
@@ -3969,11 +4105,11 @@ class TermBase(cat.TermBase):
         >>> print(TermBase.generate(y, [1, 2, 1, 2, 2, 0, 2], [x], "ab"))
         let(c0, lambda a0, b1: c1(a0, b1, v0))
         """
-        sampler = cls.sampler_factory(cls, iter(choices), types, letters)
+        sampler = cls.Sampler(cls, iter(choices), types, letters)
         dom = [sampler.choose(types) for _ in range(sampler.choose(range(3)))]
         if sampler.choose((False, True)):
             return sampler.state(cod, tuple(
-                cls.variable_factory(f"v{i}", typ)
+                cls.Variable(f"v{i}", typ)
                 for i, typ in enumerate(dom)))
         variables = tuple(
             sampler.bound(i, typ) for i, typ in enumerate(dom))
@@ -4013,6 +4149,7 @@ class TermBase(cat.TermBase):
         .failing(messages.STATEMENTS_DO_NOT_COMMUTE)
 
 
+@TermBase.extend
 class Variable(TermBase, cat.Variable):
     """
     A variable with a name and a type of one wire, an identity diagram.
@@ -4030,26 +4167,28 @@ class Variable(TermBase, cat.Variable):
         ...
     ValueError: Expected exactly one output, got x @ x: a term has one.
 
-    Its type is read at the level of its terms with :meth:`Ty.cast`, so that
-    one of a level neither above nor below raises, and so does a kappa
-    binding it:
+    Its type is of the level of its terms or of one below, so that one of a
+    level neither above nor below raises, and so does a kappa binding it:
 
     >>> from discopy import balanced, feedback
-    >>> assert balanced.Variable("a", x).cod == balanced.Ty("x")
     >>> balanced.Variable("a", feedback.Ty("x"))
     Traceback (most recent call last):
         ...
-    TypeError: Expected monoidal.Wire, got feedback.Ty instead.
+    TypeError: Expected a type of balanced.Ty, got one of feedback.Ty instead.
     """
 
     def __init__(self, name: str, cod: Ty):
-        cod = self.functor.cod.ob.cast(cod)
+        ob = self.functor.cod.ob
+        if isinstance(cod, Ty) and not isinstance(cod, ob):
+            raise TypeError(messages.MIXED_LEVELS.format(
+                factory_name(ob.level), factory_name(cod.level)))
         if len(cod) != 1:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(cod))
         super().__init__(name, cod)
         self.stack = cod[:0]
 
 
+@TermBase.extend
 class Constant(TermBase, cat.Constant):
     """
     A box as a term, with its domain as stack. It prints as the name of the
@@ -4068,6 +4207,7 @@ class Constant(TermBase, cat.Constant):
     """
 
 
+@TermBase.extend
 class Application(TermBase, cat.Application):
     """
     The application of a term to an argument with no stack, which takes the
@@ -4152,13 +4292,14 @@ type y.
                 others = arguments[:i] + arguments[i + 1:]
                 variables, body = statement.func.rename(head, *others)
                 before = head(*arguments[:i])
-                return statement.let_factory(statement.bind(
+                return statement.Let(statement.bind(
                     variables, before(body, *arguments[i + 1:]),
                     before.offset + statement.func.offset),
                     statement.arg).canonical_form()
         return result
 
 
+@TermBase.extend
 class Kappa(TermBase, cat.Kappa):
     """
     The abstraction of a block of ``variables`` of the ``body``, contiguous
@@ -4322,12 +4463,13 @@ f(c, b), which has no stack to say where it stands.
         free = {x for term in terms for x in term.freevars}
         for i, variable in enumerate(variables):
             if variable in free:
-                variables[i] = self.variable_factory.fresh(
+                variables[i] = self.Variable.fresh(
                     variable.name, variable.cod, body, *terms)
                 body = body.substitute({variable: variables[i]})
         return tuple(variables), body
 
 
+@TermBase.factory
 class Let(Application):
     """
     The statement ``let x = c in e``: a :class:`Kappa` of the variables
@@ -4458,10 +4600,10 @@ def let(expression: cat.TermBase, body: Callable,
     let(k(a), lambda b, c: h(b, c))
     >>> assert term.eval() == k.box >> h.box
     """
-    kappa = expression.kappa_factory.from_callable(
+    kappa = expression.Kappa.from_callable(
         expression.cod, offset)(body)
     return highest(
-        kappa.let_factory, expression.let_factory)(kappa, expression)
+        kappa.Let, expression.Let)(kappa, expression)
 
 
 class InterchangeEquation(Equation):
@@ -4556,6 +4698,7 @@ class InterchangeEquation(Equation):
         return result
 
 
+@TermBase.factory
 @dataclass
 class Sampler:
     """
@@ -4595,7 +4738,7 @@ class Sampler:
             self, dom: Sequence[Ty], cod: Sequence[Ty]) -> cat.Constant:
         """ A fresh constant between the tensors of two lists of types. """
         category = self.terms.functor.cod
-        return self.terms.constant_factory(category.box_factory(
+        return self.terms.Constant(category.Box(
             f"c{next(self.counter)}", category.ob().tensor(*dom),
             category.ob().tensor(*cod)))
 
@@ -4605,7 +4748,7 @@ class Sampler:
         The variable bound at a given level, named by its letter or after
         the variable it shadows, see :meth:`~discopy.cat.TermBase.bound_name`.
         """
-        return self.terms.variable_factory(
+        return self.terms.Variable(
             self.terms.bound_name(self.letters, level, shadowed), cod)
 
     def shuffle(self, bound: tuple) -> tuple:
@@ -4655,15 +4798,11 @@ class Sampler:
         expression = self.state(types[0], middle, level) if len(types) == 1\
             else self.spine(types, middle)
         body = self.state(cod, inside, level + len(types))
-        return self.terms.let_factory(
+        return self.terms.Let(
             self.terms.bind(variables, body, len(left)), expression)
 
 
-TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
-Diagram.term_factory = Ty.term_factory = TermBase
-TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
-TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
-TermBase.let_factory = Let
+Diagram.TermBase = Ty.TermBase = TermBase
 
 __getattr__ = deprecated_alias(__name__, {"PRO": "Nat"})
 

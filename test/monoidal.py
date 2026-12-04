@@ -682,6 +682,24 @@ def test_locations():
         symmetric.Diagram.strategy(locations=True)
 
 
+def test_bubble_locations():
+    x = Ty("x")
+    io, mem, pure = Box("io", x, x, locations={"io"}),\
+        Box("mem", x, x, locations={"mem"}), Box("pure", x, x)
+    with raises(AxiomError):
+        (io.bubble() @ io.bubble()).interchange(0, 1)
+    assert (io.bubble() @ mem.bubble()).interchange(0, 1)
+    bubble = io.bubble(locations={"mem"})
+    assert bubble.locations == {"io", "mem"} and not io.bubble().is_central
+    assert from_tree(bubble.to_tree()) == bubble != io.bubble()
+    assert bubble.to_tree()["locations"] == ["mem"]
+    assert eval(repr(bubble), {"monoidal": monoidal}) == bubble
+    assert bubble.rebuild(args=(pure, )).locations == {"mem"}
+    F = Functor(lambda x: x, {io: pure})
+    assert F(io.bubble()).is_central and F(bubble).locations == {"mem"}
+    assert (io + pure).locations == {"io"} and (pure + pure).is_central
+
+
 def test_Diagram_normal_form_foliated():
     x, y = Ty("x"), Ty("y")
     f, g = Box("f", x, y), Box("g", y, x)
@@ -1127,7 +1145,7 @@ def test_List():
     from discopy import abc, monoidal
 
     # List[X] is a NamedGeneric on the generator type, cached like Hypergraph.
-    assert List[int].generator_factory is int and List[int] is List[int]
+    assert List[int].Atom is int and List[int] is List[int]
     a, b = List[int](2, 3), List[int](4)
     assert a @ b == List[int](2, 3, 4)
     with raises(TypeError):
@@ -1146,7 +1164,7 @@ def test_List():
         a[2]
 
     assert issubclass(List, abc.Monoid) and a.dom is a.cod is None
-    assert not issubclass(Ty, List) and Ty.generator_factory is Wire
+    assert not issubclass(Ty, List) and Ty.Atom is Wire
     assert all(issubclass(Ty, base)
                for base in (cat.Ob, cat.FreeCategory, abc.ColouredMonoid))
     assert Dim(2, 3)[::-1] == Dim(3, 2) and Dim(2, 3)[0] == Dim(2)
@@ -1298,15 +1316,15 @@ def test_box_factory():
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
     from discopy.neural import network
-    assert cat.Arrow.box_factory is cat.Box
-    assert circuit.Circuit.box_factory is circuit.Box
-    assert network.Network.box_factory is network.Box
+    assert cat.Arrow.Box is cat.Box
+    assert circuit.Circuit.Box is circuit.Box
+    assert network.Network.Box is network.Box
     for module in (
             monoidal, braided, balanced, symmetric, traced, markov, rigid,
             pivotal, ribbon, closed.monoidal, closed.symmetric,
             closed.markov, compact, frobenius, feedback, tensor, categorial,
             abstract, pregroup, zx):
-        assert module.Diagram.box_factory is module.Box, module
+        assert module.Diagram.Box is module.Box, module
 
 
 def test_decode_without_boxes_and_offsets():
@@ -1633,79 +1651,44 @@ def test_laws():
 
 
 def test_types_of_two_levels():
+    """ Types of two levels never mix: each meeting raises with both levels,
+    and a functor moves a type from one level to the other. """
     from discopy import braided, comarkov, feedback, frobenius, markov
     x, y, u = Ty("x"), braided.Ty("y"), symmetric.Ty("u")
-    assert x @ y == braided.Ty("x", "y") == braided.Ty.cast(x) @ y
-    assert y @ x == braided.Ty("y", "x") and x @ x == Ty("x", "x")
-    assert braided.Ty.cast(Nat(2)) == braided.Nat(2)
-    assert braided.Ty.cast(u) is u and braided.Ty.cast("x") == braided.Ty("x")
-    f = braided.Box("f", x, y @ x)
-    assert (f.dom, f.cod) == (braided.Ty("x"), braided.Ty("y", "x"))
-    assert x @ f == braided.Ty("x") @ f and braided.Id(x).dom == f.dom
-    assert braided.Box("f", u, u).dom is u
-    assert markov.Copy(u).dom == markov.Ty("u") != u
-    assert markov.Copy(symmetric.Nat(1)).dom == markov.Nat(1)
-    assert Nat(1) @ braided.Nat(2) == braided.Nat(3) == braided.Nat(2) @ Nat(1)
-    assert type(Nat(1) @ Nat(2)) is Nat
-    with raises(TypeError, match="one level above the others"):
-        markov.Nat(1) @ comarkov.Nat(1)
-    assert markov.Ty("x") @ u == markov.Ty("x", "u") == u[:0] @ markov.Ty(
-        "x") @ u
-    with raises(TypeError, match="one level above the others, got markov.Ty"):
-        markov.Ty("x") @ comarkov.Ty("y")
-    incomparable = comarkov.Ty("x")
-    for refuse in (lambda: markov.Ty.cast(incomparable),
-                   lambda: markov.Box("f", incomparable, u),
-                   lambda: markov.Diagram.id(incomparable),
-                   lambda: incomparable @ markov.Box("f", u, u),
-                   lambda: comarkov.Merge(markov.Ty("x"))):
-        with raises(TypeError, match="got (co)?markov.Ty"):
-            refuse()
-    for nat in (markov.Nat, comarkov.Nat):
-        assert isinstance(frobenius.Nat(2), nat)
-        assert frobenius.Nat(2) @ nat(1) == frobenius.Nat(3) == nat(
-            1) @ frobenius.Nat(2)
-        assert nat.cast(frobenius.Nat(2)) == frobenius.Nat(2)
-    assert x @ u == symmetric.Ty("x", "u") and u @ x == symmetric.Ty("u", "x")
-    assert symmetric.Box("f", x, x).dom == symmetric.Ty("x")
+    assert braided.Ty.cast("x") == braided.Ty("x") and braided.Ty.cast(y) is y
+    assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
+    assert type(Nat(1) @ Nat(2)) is Nat and x @ x == Ty("x", "x")
+    assert isinstance(frobenius.Nat(2), markov.Nat)
     delayed = feedback.Ty("x")
-    assert type(delayed.inside[0]) is not type(x.inside[0])
-    assert feedback.balanced.Ty("x") @ delayed == feedback.balanced.Ty(
-        "x", "x")
-    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x, lambda: delayed @ x,
-                  lambda: x @ delayed, lambda: u @ delayed,
-                  lambda: feedback.symmetric.Ty("x") @ u,
-                  lambda: feedback.Box("f", x, x)):
+    for mixed in (
+            lambda: x @ y, lambda: braided.Ty.cast(x),
+            lambda: braided.Box("f", u, u), lambda: markov.Copy(u),
+            lambda: Nat(1) @ braided.Nat(2),
+            lambda: markov.Nat(1) @ comarkov.Nat(1),
+            lambda: markov.Nat.cast(frobenius.Nat(2)),
+            lambda: markov.Ty("x") @ comarkov.Ty("y"),
+            lambda: markov.Diagram.id(comarkov.Ty("x")),
+            lambda: comarkov.Merge(markov.Ty("x")),
+            lambda: feedback.balanced.Ty("x") @ delayed,
+            lambda: feedback.Box("f", x, x)):
+        with raises(TypeError, match="Expected a type of .*, got one of"):
+            mixed()
+    for mixed in (lambda: x @ Nat(1), lambda: Nat(1) @ x):
         with raises(TypeError):
             mixed()
+    F = Functor({x: braided.Ty("x")}, {}, cod=braided.Diagram)
+    assert F(x @ x) == braided.Ty("x", "x")
 
 
-def test_Layer_level():
-    from discopy import braided
-    x, y = Ty("x"), braided.Ty("y")
-    f = braided.Box("f", y, y)
-    assert Layer.level(braided.Ty, braided.Box) is None
-    assert Layer.level(braided.Ty) is Layer.level(Ty) is None
-    assert Layer.level(braided.Nat, braided.Box) is None
-    for kinds in ((Ty, braided.Box), (braided.Box, Ty), (Nat, braided.Box)):
-        assert Layer.level(*kinds) is braided.Ty
-    layer = Layer(x, f, x)
-    assert layer == Layer(braided.Ty("x"), f, braided.Ty("x"))
-    assert [type(part) for part in layer] == [braided.Ty, type(f), braided.Ty]
-    assert Layer.normalise((x, f)) == (braided.Ty("x"), f)
-
-
-def test_Functor_reads_a_higher_level_type_as_itself():
-    """ A functor of a lower level than the types of a box reads each of them
-    as itself, so that its images compose and a dict keyed on the type finds
-    it (next#703). """
+def test_Functor_reads_no_type_of_another_level():
+    """ A functor of a lower level than the types of a box raises on them,
+    rather than reading each of them as itself (next#703). """
     from discopy import rigid, symmetric
     for x in (rigid.Ty("x"), symmetric.Ty("x")):
-        f, F = Box("f", x, x), Functor.id(Diagram)
-        assert F(x) == x and F(f).dom == F(f.dom) and F(f >> f) == f >> f
-        assert Functor({x: Ty("y")}, {})(x @ x) == Ty("y", "y")
+        with raises(TypeError, match="Expected a type of monoidal.Ty"):
+            Functor.id(Diagram)(x)
     G = rigid.Functor({rigid.Ty("y"): rigid.Ty("z")}, {})
-    F = Functor(lambda _: G(rigid.Wire("y")), {})  # G reads its own level
+    F = Functor(lambda _: G(rigid.Wire("y")), {}, cod=rigid.Diagram)
     assert F(Ty("x")) == rigid.Ty("z")
 
 
@@ -1722,3 +1705,12 @@ def test_rebuild_keeps_a_name_derived_from_new_data():
     phi = importorskip("sympy.abc").phi
     from discopy.quantum.zx import Scalar
     assert Scalar(phi).lambdify(phi)(2).drawing_name == Scalar(2).drawing_name
+
+
+def test_to_drawing_reads_the_legacy_functor_factory():
+    from pytest import warns
+    x = Ty("x")
+    diagram = Box("f", x, x) >> Box("g", x, x)
+    with warns(DeprecationWarning, match="functor_factory"):
+        drawing = diagram.to_drawing(functor_factory=Functor)
+    assert drawing == diagram.to_drawing()

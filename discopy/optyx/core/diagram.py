@@ -209,7 +209,7 @@ import numpy as np
 from sympy import lambdify
 from sympy.core import Symbol
 from discopy import (
-    monoidal, symmetric, frobenius, tensor, hypergraph, messages
+    compact, monoidal, symmetric, frobenius, tensor, hypergraph, messages
 )
 from discopy.abc import DelayCategory, FeedbackCategory
 from discopy import stream as monoidal_stream
@@ -218,7 +218,7 @@ from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.optyx.utils.misc import hashable
 from discopy.utils import (
-    AxiomError, assert_istraceable, factory_name, from_tree)
+    export, AxiomError, assert_istraceable, factory_name, from_tree)
 from discopy.quantum.gates import format_number
 from discopy.optyx.core import path
 from discopy.optyx.utils.misc import (
@@ -267,7 +267,7 @@ class Ty(frobenius.Ty):
     mirroring :class:`~discopy.monoidal.PRO`.
     """
 
-    generator_factory = Ob
+    Atom = Ob
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
@@ -339,7 +339,7 @@ class Diagram(frobenius.Diagram):
 
     grad = tensor.Diagram.grad
     __pow__ = monoidal.Ty.__pow__
-    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
+    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
@@ -385,11 +385,11 @@ class Diagram(frobenius.Diagram):
         assert_istraceable(self, n, left)
         result = self
         for _ in range(n):
-            result = self.trace_factory(result, left)
+            result = self.Trace(result, left)
         return result
 
     @classmethod
-    def cup_factory(cls, left: Ty, right: Ty) -> Spider:
+    def Cup(cls, left: Ty, right: Ty) -> Spider:
         """
         The cup of an optyx type is its spider with two legs in, as in any
         frobenius category, and its cap the spider with two legs out:
@@ -399,13 +399,19 @@ class Diagram(frobenius.Diagram):
         >>> assert Diagram.caps(bit, bit) == Spider(0, 2, bit)
         """
         left.assert_isadjoint(right)
-        return cls.spider_factory(2, 0, left)
+        return cls.Spider(2, 0, left)
 
     @classmethod
-    def cap_factory(cls, left: Ty, right: Ty) -> Spider:
-        """ The cap of an optyx type, the dagger of its cup. """
+    def Cap(cls, left: Ty, right: Ty) -> Spider:
+        """
+        The cap of an optyx type, the dagger of its cup.
+
+        Example
+        -------
+        >>> assert Diagram.Cap(mode, mode) == Diagram.Cup(mode, mode).dagger()
+        """
         left.assert_isadjoint(right)
-        return cls.spider_factory(0, 2, left)
+        return cls.Spider(0, 2, left)
 
     def conjugate(self) -> Diagram:
         """Conjugates every box in the diagram"""
@@ -484,7 +490,7 @@ class Diagram(frobenius.Diagram):
         >>> assert delay.unroll(1, state=False, effect=False) \\
         ...     == wait.unroll(1)
         """
-        return self.feedback_factory(
+        return self.Feedback(
             self, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
 
     def boundary(self):
@@ -504,7 +510,7 @@ class Diagram(frobenius.Diagram):
         """
         def loops(inside):
             for box in inside.boxes:
-                if isinstance(box, self.feedback_factory):
+                if isinstance(box, self.Feedback):
                     yield box
                     yield from loops(box.arg)
 
@@ -558,12 +564,12 @@ class Diagram(frobenius.Diagram):
         """
         if n_steps < 0:
             raise ValueError("n_steps must be at least 0.")
-        stream_factory = monoidal_stream.Stream[self.factory]
+        stream_factory = monoidal_stream.Stream[self.ar]
         ty_factory = stream_factory.ob
 
         def to_stream(inside):
             def ar_map(box):
-                if not isinstance(box, self.feedback_factory):
+                if not isinstance(box, self.Feedback):
                     return box
                 inner = to_stream(box.arg)
                 return stream_factory(
@@ -572,7 +578,7 @@ class Diagram(frobenius.Diagram):
                     mem=ty_factory(box.mem) @ inner.mem)
             return monoidal.Functor(
                 ob_map=lambda x: x, ar_map=ar_map,
-                dom=self.factory, cod=stream_factory)(inside)
+                dom=self.ar, cod=stream_factory)(inside)
 
         stream = to_stream(self)
         unrolled = stream.unroll(n_steps).now
@@ -600,7 +606,7 @@ class Diagram(frobenius.Diagram):
         >>> wait = step.feedback()
         >>> assert wait.one_step() == step
         >>> from discopy.optyx.core.zw import Create
-        >>> assert wait.feedback_factory(step, state=Create(1)).one_step()\\
+        >>> assert wait.Feedback(step, state=Create(1)).one_step()\\
         ...     == step
         """
         return self.unroll(0, state=False, effect=False)
@@ -623,7 +629,7 @@ class Diagram(frobenius.Diagram):
             return sum(box.crossings for box in diagram.boxes
                        if isinstance(box, Permutation))
 
-        graph = self.hypergraph_factory[self.factory]
+        graph = self.Hypergraph[self.ar]
         candidates = [self, graph.from_diagram(self).to_diagram()]
         try:
             candidates.append(
@@ -789,6 +795,7 @@ def unqualified_repr(box) -> str:
     return repr(box).replace(factory_name(type(box)), type(box).__name__, 1)
 
 
+@Diagram.extend
 class Box(frobenius.Box, Diagram):
     """A box in an optyx diagram.
 
@@ -968,12 +975,13 @@ class Box(frobenius.Box, Diagram):
                 [*range(cod, dom + cod), *range(cod)]))
 
     def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        array = "" if self.array is None\
-            else f", array={repr_nonfinite(self.array.tolist())}"
-        self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
-        return super().__repr__()[:-1] + array + self_adjoint + ")"
+        result = super().__repr__()
+        if self.array is None or result.endswith(".dagger()"):
+            return result
+        array = f"array={repr_nonfinite(self.array.tolist())}"
+        if "array" in self.fields():
+            return result.replace(f"array={self.array!r}", array, 1)
+        return f"{result[:-1]}, {array})"
 
     def to_tree(self) -> dict:
         tree = super().to_tree()
@@ -1147,6 +1155,7 @@ class Box(frobenius.Box, Diagram):
         pass
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Box):
     """Abstract spider (dagger-SCFA)
 
@@ -1201,13 +1210,15 @@ class Spider(frobenius.Spider, Box):
         )
 
 
-class Sum(symmetric.Sum, Box):
+@Diagram.extend
+class Sum(  # ty: ignore[inconsistent-mro]
+        symmetric.Diagram.Sum, Box):
     """
     Formal sum of optyx diagrams
     """
 
     def conjugate(self):
-        return self.sum_factory(
+        return self.Sum(
             tuple(term.conjugate() for term in self.terms),
             self.dom, self.cod)
 
@@ -1266,10 +1277,11 @@ class Sum(symmetric.Sum, Box):
     def grad(self, var, **params):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         return sum(term.grad(var, **params) for term in self.terms)
 
 
+@Diagram.extend
 class Permutation(frobenius.Permutation, Box):
     """
     Permutation of the wires of an optyx diagram, the plumbing that a layer
@@ -1320,6 +1332,7 @@ class Permutation(frobenius.Permutation, Box):
             Dim(*[int(dim) for dim in input_dims]), self.perm)
 
 
+@Diagram.extend
 class Swap(Permutation, frobenius.Swap, Box):
     """Swap in optyx diagram"""
 
@@ -1341,7 +1354,8 @@ class Swap(Permutation, frobenius.Swap, Box):
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None
     ) -> tensor.Box:
-        return tensor.Swap(Dim(int(input_dims[0])), Dim(int(input_dims[1])))
+        return tensor.Diagram.Swap(
+            Dim(int(input_dims[0])), Dim(int(input_dims[1])))
 
 
 class Scalar(Box):
@@ -1362,6 +1376,8 @@ class Scalar(Box):
     >>> assert np.isclose(s.to_path().eval().array[0], 1)
     """
 
+    serialised_attrs = ("scalar", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, scalar: complex | Symbol):
         if getattr(scalar, "free_symbols", None):
             self.scalar = scalar
@@ -1377,14 +1393,6 @@ class Scalar(Box):
 
     def __str__(self):
         return f"scalar({format_number(self.data)})"
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({format_number(self.scalar, exact=True)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Scalar:
-        return cls(tree["data"])
 
     def to_path(self, dtype: type = complex):
         return path.Matrix[dtype]([], 0, 0, scalar=self.scalar)
@@ -1428,13 +1436,18 @@ class DualRail(Box):
     A map from :code:`Bit` to :code:`Mode` using the dual rail encoding.
     """
 
+    serialised_attrs = (
+        "is_dagger", "internal_state", "dom", "cod", "time_step")
+    __str__ = unqualified_repr
+
     def __init__(self,
                  is_dagger=False,
                  internal_state=None):
         dom = Mode(2) if is_dagger else Bit(1)
         cod = Bit(1) if is_dagger else Mode(2)
         super().__init__("2R", dom, cod)
-        self.internal_state = internal_state
+        self.internal_state = None if internal_state is None\
+            else np.asarray(internal_state).tolist()
         self.is_dagger = is_dagger
         self.photon_preservation_behaviour = \
             PhotonNumberPreservation.CUSTOM
@@ -1506,32 +1519,15 @@ class DualRail(Box):
         return DualRail(not self.is_dagger,
                         internal_state=self.internal_state)
 
-    def __repr__(self):
-        args = "is_dagger=True" if self.is_dagger else ""
-        if self.internal_state is not None:
-            state = repr(np.asarray(self.internal_state).tolist())
-            args += f"{', ' if args else ''}internal_state={state}"
-        return f"{factory_name(type(self))}({args})"
-
-    __str__ = unqualified_repr
-
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        if self.internal_state is not None:
-            tree["internal_state"] = np.asarray(self.internal_state).tolist()
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> DualRail:
-        return cls(is_dagger=tree.get("is_dagger", False),
-                   internal_state=tree.get("internal_state"))
-
 
 class PhotonThresholdDetector(Box):
     """
     Photon-number non-resolving detector from mode to bit.
     Detects whether one or more photons are present.
     """
+
+    serialised_attrs = ("is_dagger", "dom", "cod", "time_step")
+    __str__ = unqualified_repr
 
     def __init__(self, is_dagger=False):
         if is_dagger:
@@ -1576,16 +1572,6 @@ class PhotonThresholdDetector(Box):
     def dagger(self):
         return PhotonThresholdDetector(not self.is_dagger)
 
-    def __repr__(self):
-        dagger = "is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({dagger})"
-
-    __str__ = unqualified_repr
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> PhotonThresholdDetector:
-        return cls(is_dagger=tree.get("is_dagger", False))
-
     def inflate(self, d):
         from discopy.optyx.core.zw import Add
         dgrm = Add(d) >> PhotonThresholdDetector()
@@ -1598,6 +1584,9 @@ class EmbeddingTensor(tensor.Box):
     """
     Embedding tensor for fixing the dimensions of the output tensor.
     """
+
+    serialised_attrs = (
+        "input_dim", "output_dim", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, input_dim: int, output_dim: int):
 
@@ -1615,19 +1604,6 @@ class EmbeddingTensor(tensor.Box):
             embedding_array.T,
         )
         self.input_dim, self.output_dim = int(input_dim), int(output_dim)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({self.input_dim}, {self.output_dim})"
-
-    def to_tree(self) -> dict:
-        return {"factory": factory_name(type(self)),
-                "input_dim": self.input_dim,
-                "output_dim": self.output_dim}
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> EmbeddingTensor:
-        return cls(tree["input_dim"], tree["output_dim"])
 
     def conjugate(self):
         return self
@@ -1686,6 +1662,7 @@ def truncation_tensor(
     return tensor
 
 
+@Diagram.extend
 class Feedback(Box):
     """
     A feedback loop connecting the last `mem` outputs of `arg`
@@ -1851,7 +1828,7 @@ class Feedback(Box):
         start, end = (
             factory.id(mem)
             if boundary == getattr(self, f"default_{attr}")(mem)
-            else factory.box_factory(str(boundary), mem, mem)
+            else factory.Box(str(boundary), mem, mem)
             for attr, boundary in (("state", self.state),
                                    ("effect", self.effect)))
         body = factory.id(self.dom) @ start >> self.arg\
@@ -1859,6 +1836,7 @@ class Feedback(Box):
         return body.to_drawing().trace(len(mem))
 
 
+@Diagram.extend
 class Functor(frobenius.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
@@ -1879,6 +1857,7 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
+@Diagram.factory
 class Hypergraph(hypergraph.Hypergraph):
     """
     A hypergraph whose functor keeps spiders as boxes: `bit` carries two
@@ -1894,7 +1873,7 @@ class Hypergraph(hypergraph.Hypergraph):
         """
         Optyx diagrams only, those whose spiders it keeps as boxes.
 
-        >>> assert Diagram.hypergraph_factory.checked_params() == (Diagram, )
+        >>> assert Diagram.Hypergraph.checked_params() == (Diagram, )
         """
         return (Diagram, )
 
@@ -1902,14 +1881,10 @@ class Hypergraph(hypergraph.Hypergraph):
 bit = Bit(1)
 mode = Mode(1)
 
-Diagram.hypergraph_factory, Diagram.box_factory = Hypergraph, Box
-Diagram.swap_factory, Diagram.spider_factory = Swap, Spider
-Diagram.permutation_factory = Permutation
 Diagram.ob = Ty
-Diagram.sum_factory = Sum
-Diagram.feedback_factory = Feedback
-Diagram.functor_factory = Functor
 Id = Diagram.id
+
+Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
@@ -1934,3 +1909,6 @@ for reason, laws in (
     for law in laws:
         setattr(Hypergraph, law, getattr(
             hypergraph.Hypergraph, law).failing(reason))
+
+
+export(__name__)

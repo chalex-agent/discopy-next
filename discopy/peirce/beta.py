@@ -90,13 +90,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Self
 
-from discopy import frobenius, markov, monoidal
+from discopy import frobenius, monoidal
 from discopy.peirce import alpha
 from discopy.peirce.alpha import white
 from discopy.tensor import Tensor
 from discopy.testable import (
     Axiom, Equation, Inequation, Testable, axiom, no_strategy)
-from discopy.utils import BinaryBoxConstructor, factory
+from discopy.utils import export, factory
 
 
 class Wire(frobenius.Wire):
@@ -119,9 +119,9 @@ class Ty(frobenius.Ty):
 
     >>> assert Ty("x", "y") == Ty(Wire("x"), Wire("y"))
     """
-    generator_factory = Wire
+    Atom = Wire
     strategy = no_strategy
-    constant_factory = None
+    Constant = None
 
 
 @factory
@@ -137,7 +137,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     """
     ob = Ty
     strategy = no_strategy
-    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
+    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     def bubble(self, *args, **params) -> Cut:
         """ The :class:`Cut` of a diagram, the bubble of this category. """
@@ -152,6 +152,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             >> self.spiders(2, 1, self.cod)
 
 
+@Diagram.extend
 class Box(frobenius.Box, Diagram):
     """
     A beta box is a relation symbol, globular: its colour its region's. A
@@ -162,10 +163,11 @@ class Box(frobenius.Box, Diagram):
     >>> assert not Box("R", x, x).is_deterministic
     >>> assert not Box("R", x, x).is_affine
     """
-    def __init__(self, name: str, dom, cod, **params):
-        params.setdefault("is_deterministic", False)
-        params.setdefault("is_affine", False)
-        super().__init__(name, dom, cod, **params)
+    # pylint: disable-next=too-many-arguments  # declares two flags
+    def __init__(self, name: str, dom, cod, *, is_deterministic=False,
+                 is_affine=False, **params):
+        super().__init__(name, dom, cod, is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     def flags(self) -> dict[str, bool]:
         """
@@ -181,37 +183,10 @@ class Box(frobenius.Box, Diagram):
             ("is_deterministic", self.deterministic),
             ("is_affine", self.affine)] if value}
 
-    def __repr__(self):
-        flags = "".join(f", {name}=True" for name in self.flags())
-        result = super(markov.Box, self).__repr__()
-        if self.is_dagger or not flags:
-            return result
-        return result[:-1] + flags + ")"
 
-
+@Diagram.extend
 class Spider(frobenius.Spider, Box):
     """ A beta spider is a frobenius spider on a coloured wire. """
-
-
-class Permutation(frobenius.Permutation, Box):
-    """ A beta permutation is a frobenius permutation of coloured wires. """
-
-
-class Cup(frobenius.Cup, Box):
-    """
-    A beta cup is a frobenius cup on wires of one region.
-
-    >>> x = Ty("x")
-    >>> assert isinstance(Diagram.cups(x, x), Diagram)
-    """
-
-
-class Cap(frobenius.Cap, Box):
-    """ A beta cap is a frobenius cap on wires of one region. """
-
-
-class Swap(Permutation, frobenius.Swap, BinaryBoxConstructor, Box):
-    """ A beta swap is a frobenius swap of two wires of one region. """
 
 
 class Cut(alpha.Cut, Box):
@@ -222,64 +197,18 @@ class Cut(alpha.Cut, Box):
     >>> assert (~Box("R", x, x)).arg == Box("R", x, x).negative()
     >>> assert not (~Box("R", x, x)).is_deterministic
     """
-    def __init__(self, arg, dom=None, cod=None, **params):
-        params.setdefault("is_deterministic", False)
-        params.setdefault("is_affine", False)
-        super().__init__(arg, dom=dom, cod=cod, **params)
+    # pylint: disable-next=too-many-arguments  # declares two flags
+    def __init__(self, arg, dom=None, cod=None, *, is_deterministic=False,
+                 is_affine=False, **params):
+        super().__init__(arg, dom=dom, cod=cod,
+                         is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     serialised_attrs = ("*args", ) + tuple(
         attr for attr in Box.serialised_attrs
         if attr not in ("*", "args", "method"))
 
-    def to_tree(self) -> dict:
-        """
-        The tree of the bubble with both of its flags.
 
-        >>> from discopy.utils import dumps, loads
-        >>> cut = ~Box("R", Ty("x"), Ty("x"))
-        >>> assert loads(dumps(cut)) == cut
-        """
-        return {**super().to_tree(), "is_deterministic": self.deterministic,
-                "is_affine": self.affine}
-
-    def __repr__(self):
-        """
-        The repr of the bubble with the flags it declares.
-
-        >>> from discopy import peirce
-        >>> R = Box("R", Ty("x"), Ty("x"))
-        >>> cut = Cut(R.negative(), is_deterministic=True)
-        >>> for cut in (~R, cut, cut.dagger()):
-        ...     assert eval(repr(cut)) == cut
-        """
-        flags = "".join(f", {name}=True" for name in self.flags())
-        result = alpha.Cut.__repr__(self)
-        return result[:-1] + flags + ")" if flags else result
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        result = super().from_tree(tree)
-        result.deterministic = tree.get("is_deterministic", False)
-        result.affine = tree.get("is_affine", False)
-        return result
-
-
-class Sum(alpha.Sum, frobenius.Sum, Box):
-    """ A formal sum of beta diagrams with the same boundary. """
-
-
-class Functor(alpha.Functor, frobenius.Functor):
-    """ A beta functor is a frobenius functor that sends cuts as alpha. """
-    dom = cod = Diagram
-
-
-Diagram.box_factory = Box
-Diagram.spider_factory = Spider  # ty: ignore[invalid-assignment]
-Diagram.swap_factory = Swap
-Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
-Diagram.functor_factory = Functor
 Id = Diagram.id
 
 x = Ty("x")
@@ -293,7 +222,7 @@ a, b, c, d = (Box(name, x, x) for name in "abcd")
 
 copy, discard = Spider(1, 2, x), Spider(1, 0, x)
 merge, start = Spider(2, 1, x), Spider(0, 1, x)
-swap = Swap(x, x)
+swap = Diagram.Swap(x, x)
 
 
 def inclusion(sides: Callable[[], tuple]) -> Axiom:
@@ -496,3 +425,6 @@ class Model(alpha.Model, Testable):
     double_cut = equality(lambda: (~~c, c))
     de_morgan = equality(lambda: (~(a & b), ~a | ~b))
     cut_complement = equality(lambda: (~c, c.negative()))
+
+
+export(__name__)

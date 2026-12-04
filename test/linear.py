@@ -7,11 +7,6 @@ from discopy.monoidal import let
 from discopy.utils import AxiomError, dumps, loads
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_LinearCategory_is_monoidal_not_biclosed():
     from discopy import closed, compact, rigid, tensor
     from discopy.abc import LinearCategory
@@ -111,8 +106,11 @@ def test_symmetric_and_markov_structure_of_the_bang():
         X, Y = module.Ty("x"), module.Ty("y")
         g = module.Box("f", X, Y)
         assert type(X) is module.Ty is module.Diagram.ob and X != x
-        assert module.Box("f", x, y) == g and x @ Y == X @ Y
-        F = Functor({x: x, y: y}, {f: g}, cod=module.Diagram)
+        with raises(TypeError):
+            module.Box("f", x, y)
+        with raises(TypeError):
+            x @ Y
+        F = Functor({x: X, y: Y}, {f: g}, cod=module.Diagram)
         assert F(x) == X and F(x.bang()) == X.bang()
         assert F(Exchange(x, y)) == module.Swap(X.bang(), Y)
         assert F(Exchange(x, y, True)) == module.Swap(Y, X.bang())

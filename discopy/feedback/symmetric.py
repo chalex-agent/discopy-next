@@ -49,45 +49,15 @@ the two apart, see
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, symmetric
-from discopy.utils import BinaryBoxConstructor
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
 from discopy.cat import factory, kappa_calculus
 from discopy.feedback import balanced
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, Tuple, wait)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-
-
-@factory
-class Ty(symmetric.Ty, balanced.Ty):
-    """
-    A symmetric feedback type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty("x")
-    >>> f = Box("f", x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, balanced.Nat, Ty):
-    """
-    A natural number ``n`` seen as a symmetric feedback type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+from discopy.utils import export
 
 
 class Layer(symmetric.Layer, feedback.Layer):
@@ -106,8 +76,7 @@ class Diagram(
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
-    layer_factory = Layer
+    Layer = Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)
     trace_naturality_left = TracedCategory.trace_naturality_left
@@ -122,78 +91,21 @@ class Diagram(
         messages.FREE_WAIT_SWAP)
 
 
-class Box(symmetric.Box, balanced.Box, Diagram):
-    """
-    A symmetric feedback box is a symmetric box and a balanced feedback box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        time_step (int) : The number of times the box has been delayed.
-    """
-
-
-class Permutation(symmetric.Permutation, Box):
-    """ A permutation in a symmetric feedback diagram. """
-
-
-class Swap(Permutation, symmetric.Swap, balanced.Braid, BinaryBoxConstructor,
-           Box):
-    """ A swap in a symmetric feedback diagram. """
-
-
-class Sum(symmetric.Sum, balanced.Sum, Box):
-    """ A symmetric feedback sum is a symmetric and a feedback sum. """
-
-
-class Functor(symmetric.Functor, balanced.Functor):
-    """
-    A symmetric feedback functor is a symmetric and a feedback functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
+@Diagram.extend
 class DualRail(symmetric.DualRail, balanced.DualRail):
     """ The dual rail encoding of a symmetric feedback diagram. """
     dom = Diagram
 
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
-Diagram.dual_rail_factory = DualRail
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 
-class TraceTerm(balanced.TraceTerm, TermBase):
-    """
-    The binding of a recursive variable in a symmetric traced category, see
-    :class:`~discopy.feedback.TraceTerm`.
+Bubble = Diagram.Box.from_args
 
-    >>> x, u = Ty("x"), Ty("u")
-    >>> f = Box("f", x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable("a", x), w))
-    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
-    """
-
-
-TermBase.trace_factory = TraceTerm
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm
-
-
-Bubble = Box.from_args
+export(__name__)

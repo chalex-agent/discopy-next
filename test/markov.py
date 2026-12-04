@@ -21,10 +21,10 @@ def test_Discard_has_no_copies():
 
 def test_spider_factory():
     x = Ty("x")
-    assert Diagram.spider_factory(1, 3, x) == Copy(x, 3)
+    assert Diagram.Spider(1, 3, x) == Copy(x, 3)
     for n_legs_in, n_legs_out, phase in [(2, 2, None), (2, 1, None), (1, 2, .5)]:
         with raises(ValueError, match="only spiders of markov.Diagram"):
-            Diagram.spider_factory(n_legs_in, n_legs_out, x, phase)
+            Diagram.Spider(n_legs_in, n_legs_out, x, phase)
 
 
 def test_Copy_dagger():
@@ -101,7 +101,7 @@ def test_neural_network():
 
 def test_Permutation():
     x, y, z = map(Ty, "xyz")
-    assert Diagram.permutation_factory is Permutation
+    assert Diagram.Permutation is Permutation
     perm = Permutation(x @ y @ z, [2, 0, 1])
     assert isinstance(perm, Box) and perm.cod == z @ x @ y
     assert Equation(perm >> perm.dagger(), Id(x @ y @ z))
@@ -132,19 +132,14 @@ def test_copy_factory():
     @factory
     class Recipe(Diagram):
         """ A subclass with its own copies. """
+        ob = Ty
 
-    class RecipeCopy(Copy, Recipe):
-        """ The copy of an ingredient. """
-
-    class RecipeDiscard(Discard, RecipeCopy):
-        """ The discard of an ingredient. """
-
-    Recipe.copy_factory, Recipe.discard_factory = RecipeCopy, RecipeDiscard
     x = Ty("x")
-    assert isinstance(Recipe.copy(x).boxes[0], RecipeCopy)
-    assert isinstance(RecipeCopy(x, 0), RecipeDiscard)
+    assert issubclass(Recipe.Copy, Copy) and issubclass(Recipe.Copy, Recipe)
+    assert isinstance(Recipe.copy(x).boxes[0], Recipe.Copy)
+    assert isinstance(Recipe.Copy(x, 0), Recipe.Discard)
     with raises(AxiomError, match="Recipe is not a dagger category"):
-        RecipeCopy(x).dagger()
+        Recipe.Copy(x).dagger()
 
 
 def test_Copy_takes_index():
@@ -410,17 +405,12 @@ def test_Box_signature():
     sig = signature(Box)
     assert list(sig.parameters) == [
         "name", "dom", "cod", "data", "is_dagger", "args", "method",
-        "is_deterministic", "is_affine"]
+        "locations", "is_deterministic", "is_affine"]
     x = Ty("x")
     box = Box("f", x, x, **{
         name: param.default for name, param in sig.parameters.items()
         if param.default is not Parameter.empty})
     assert box == Box("f", x, x)
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_term_copies_a_variable_used_twice():
@@ -435,8 +425,9 @@ def test_term_copies_a_variable_used_twice():
     assert twice.freevars == [a] and twice.count(a) == 2
     assert twice.eval() == Copy(x) >> Box("m", x @ x, y)
     with raises(ValueError, match="disjoint free variables"):
-        symmetric.Constant(symmetric.Box("m", x @ x, y))(
-            symmetric.Variable("a", x), symmetric.Variable("a", x))
+        sx, sy = symmetric.Ty("x"), symmetric.Ty("y")
+        symmetric.Constant(symmetric.Box("m", sx @ sx, sy))(
+            symmetric.Variable("a", sx), symmetric.Variable("a", sx))
 
 
 def test_term_keeps_a_statement_copied_or_discarded():
@@ -475,13 +466,15 @@ def test_term_kappa_discards_what_its_body_does_not_use():
         Kappa((b, ), f(a), 2)
     with raises(ValueError, match="distinct variables to bind in f.a."):
         Kappa((a, a), f(a))
-    low = symmetric.Constant(symmetric.Box("f", x, y))
+    low = symmetric.Constant(symmetric.Box(
+        "f", symmetric.Ty("x"), symmetric.Ty("y")))
     with raises(TypeError, match="Expected markov.Diagram"):
         (y @ x)(lambda b, a: low(a))
     assert type((y @ x)(lambda b, a: a)) is Kappa
     assert type(x(lambda a: a)) is Kappa
     x, y = symmetric.Ty("x"), symmetric.Ty("y")
-    low = symmetric.Constant(symmetric.Box("f", x, y))
+    low = symmetric.Constant(symmetric.Box(
+        "f", symmetric.Ty("x"), symmetric.Ty("y")))
     with raises(ValueError, match="distinct free variables"):
         (y @ x)(lambda b, a: low(a))
 

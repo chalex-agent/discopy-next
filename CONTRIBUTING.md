@@ -89,8 +89,8 @@ docstring. A module whose import itself needs an extra goes in `UNIMPORTABLE` in
 `test/plugin.py`, and a package goes in `UNIMPORTABLE_PACKAGES`.
 
 CI also runs every marimo notebook in `docs/notebooks/` but those of `UNEXECUTED` below on
-each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build links to each notebook
-instead of running it, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
+each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build shows each notebook
+without running it, its outputs left out, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
 `all` group synced, run `uv run python docs/export_notebooks.py --check`, adding notebook names
 (e.g. `qnlp` or `optyx/bose_hubbard`) to check only those (a name that matches no notebook
 fails the command) and `--jobs N` to run N at a time.
@@ -98,7 +98,7 @@ A notebook that a tracked bug breaks is listed in `KNOWN_BROKEN` in that script 
 and `--check` expects it to fail: it fails when such a notebook executes, so the entry is
 removed once its bug is fixed. A notebook listed in `UNEXECUTED`, e.g. the old optyx
 README `optyx/readme_example`, runs only when named: neither `--check` nor the docs build runs
-it, and its page links to its source. Each notebook runs from its own directory on the `discopy`
+it, and its page shows its cells without outputs. Each notebook runs from its own directory on the `discopy`
 of the script's own tree, so a git worktree checks its own code, not the main checkout's
 editable install.
 
@@ -122,7 +122,7 @@ minutes and its score moves by a few hundredths with the order it reads the modu
 unused imports and variables on every pull request, but not unused arguments, which only
 pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
-declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
+declares the `category` member a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
 category of messages the code is not going to follow is disabled there with its reason, as
 `cyclic-import` is: the package imports every module. CI lints on Python 3.14 only, and
@@ -420,8 +420,7 @@ uv run sphinx-build -j auto docs docs/_build/html
 
 You do not need to build them to see what a pull request changes: the `docs`
 job of the `build` workflow builds them and uploads them as the `docs`
-artifact, to download, though its notebooks do not show when opened from disk
-([#526](https://github.com/discopy/discopy/issues/526)). Upstream, Read the Docs
+artifact, which you can download; its notebooks are shown without their outputs. Upstream, Read the Docs
 also builds every pull request, the marimo notebooks included, and its check
 links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's

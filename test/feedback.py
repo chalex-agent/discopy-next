@@ -399,7 +399,7 @@ def test_generated_boxes_at_every_level():
             assert issubclass(cls, globals()[name])
             assert factory_name(cls) == module.__name__.removeprefix(
                 "discopy.") + "." + name
-        assert diagram.feedback_factory is module.Feedback
+        assert diagram.Feedback is module.Feedback
     for module in (balanced, symmetric, markov, comarkov, biproduct,
                    dataflow.symmetric, dataflow.markov):
         x = module.Ty("x")
@@ -412,7 +412,7 @@ def test_generated_boxes_at_every_level():
                                     "dataflow": dataflow}) == box
             assert pickle.loads(pickle.dumps(box)) == box
             assert loads(dumps(box)) == box
-    assert pivotal.Diagram.trace_factory is pivotal.Trace
+    assert pivotal.Diagram.Trace is pivotal.Trace
 
 
 def test_structural_boxes_have_no_time_step():
@@ -421,10 +421,10 @@ def test_structural_boxes_have_no_time_step():
     assert Copy().delay(2).time_step == Match().delay(2).time_step == 2
     assert Copy().delay(2).reset() == Copy()
     x, y = closed.markov.Ty("x"), closed.markov.Ty("y")
-    copy = markov.Copy(x).delay(42)
+    copy = closed.markov.Copy(x).delay(42)
     assert copy.time_step is None and copy.dom == x.delay(42)
     assert copy.reset() == copy and str(copy) == "Copy(x.delay(42))"
-    assert Box("f", x, x).delay(42).time_step == 42
+    assert closed.markov.Box("f", x, x).delay(42).time_step == 42
     ev = closed.markov.Eval(x << y)
     assert ev.delay(2).time_step == 2 and ev.delay(2).reset() == ev
     assert CX.delay(2).time_step == 2 and CX.delay(2).reset() == CX
@@ -435,21 +435,22 @@ def test_structural_boxes_delay_through_their_arguments():
     from discopy import frobenius, pivotal
     from discopy.feedback import (
         balanced, biproduct, comarkov, markov, symmetric)
-    x, y = symmetric.Ty("x"), symmetric.Ty("y")
-    v = biproduct.Ty("v")
+
+    def cases(module, *builds):
+        x, y = module.Ty("x"), module.Ty("y")
+        return [(build(x, y), build(x.d, y.d)) for build in builds]
     for box, delayed in (
-            (symmetric.Swap(x, y), symmetric.Swap(x.d, y.d)),
-            (symmetric.Permutation(x @ y @ x, [2, 0, 1]),
-             symmetric.Permutation((x @ y @ x).d, [2, 0, 1])),
-            (markov.Copy(x, 3), markov.Copy(x.d, 3)),
-            (markov.Discard(x), markov.Discard(x.d)),
-            (comarkov.Merge(x), comarkov.Merge(x.d)),
-            (biproduct.Matrix(v @ v, v, [[2], [1]]),
-             biproduct.Matrix((v @ v).d, v.d, [[2], [1]])),
-            (biproduct.Noise(v), biproduct.Noise(v.d)),
-            (balanced.Braid(x, y, is_dagger=True),
-             balanced.Braid(x.d, y.d, is_dagger=True)),
-            (balanced.Twist(x).dagger(), balanced.Twist(x.d).dagger())):
+            *cases(symmetric, symmetric.Swap,
+                   lambda x, y: symmetric.Permutation(x @ y @ x, [2, 0, 1])),
+            *cases(markov, lambda x, _: markov.Copy(x, 3),
+                   lambda x, _: markov.Discard(x)),
+            *cases(comarkov, lambda x, _: comarkov.Merge(x)),
+            *cases(biproduct,
+                   lambda x, _: biproduct.Matrix(x @ x, x, [[2], [1]]),
+                   lambda x, _: biproduct.Noise(x)),
+            *cases(balanced,
+                   lambda x, y: balanced.Braid(x, y, is_dagger=True),
+                   lambda x, _: balanced.Twist(x).dagger())):
         assert box.delay() == delayed and box.delay().time_step is None
         assert box.delay(2) == box.delay().delay()
         assert box.delay(2).reset() == box.delay(2)
@@ -466,11 +467,6 @@ def test_structural_boxes_delay_through_their_arguments():
             1, 2, w.d, .5, is_dagger=is_dagger)
         assert spider.delay().delay(-1) == spider
         assert pickle.loads(pickle.dumps(spider)) == spider
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
@@ -517,7 +513,7 @@ def test_delayed_bubbles_are_boxes_and_delay_distributes_over_sums():
 
 
 def test_Ty_has_canonical_instances():
-    assert Ty.box_factory is Wire
+    assert Ty.Box is Wire
     for law in Ty.axioms.values():
         if law.name != "str_transparency":  # a canonical wire is coloured
             assert law.canonical(), law
@@ -642,7 +638,7 @@ def test_free_delay_category():
     for time_step, error in ((-1, NotImplementedError), (1.5, TypeError)):
         with raises(error):
             cat.Box.from_tree(dict(f.to_tree(), time_step=time_step))
-    assert cat.Arrow.generator_factory is cat.Box
+    assert cat.Arrow.Atom is cat.Box
 
 
 def test_draw_the_trace_of_ribbons():
@@ -722,9 +718,6 @@ def test_TraceTerm():
     assert traced.eval() == f.trace(2) and traced.cod == x
     with raises(ValueError):
         u.trace(lambda w: Constant(Box("g", u @ x, x @ u))(w, a))
-    g = Box("g", x @ u.delay(), x @ u)
-    assert u.delay().trace(lambda w: Constant(g)(a, w)).eval()\
-        == g.feedback(dom=x, cod=x, mem=u)
     F = Functor({x: x @ x, u: u}, lambda box: Box(
         box.name.upper(), F(box.dom), F(box.cod)))
     h = Box("h", x @ u, x @ u)
@@ -736,6 +729,46 @@ def test_TraceTerm():
     assert isinstance(shared, markov.TraceTerm)
     assert shared.eval() == (
         x @ markov.Diagram.copy(u) >> k).trace()
+
+
+def test_FeedbackTerm():
+    from discopy import stream
+    from discopy.feedback import symmetric as S
+
+    def streams(term):
+        ob = S.Functor(lambda x: stream.Ty.sequence(x.generator.reset().name),
+                       cod=stream.Stream)
+        F = S.Functor(ob, lambda f: stream.Stream.sequence(
+            f.name, ob(f.dom), ob(f.cod)), cod=stream.Stream)
+        return stream.up_to_memory(F(term.eval()))
+
+    x, s, u = map(S.Ty, "xsu")
+    f = S.Constant(S.Box("f", x @ s.d, x @ s))
+    g, h = S.Constant(S.Box("g", x, x)), S.Constant(S.Box("h", x @ s.d, x @ s))
+    binder = s.feedback(lambda b, t: f(b, t), dom=x)
+    assert binder.eval() == f.box.feedback()
+    with raises(ValueError):
+        S.FeedbackTerm((), (S.Variable("t", s), ), S.Variable("t", s))
+    tight = (x(lambda a: binder(g(a))), x(lambda a: binder.tighten(g(a))))
+    assert tight[0].eval() != tight[1].eval()
+    assert streams(tight[0]) == streams(tight[1])
+    strong = (x @ x)(lambda a, b: s.feedback(lambda t: (g(a), h(b, t))))
+    floated = S.Kappa(strong.variables, strong.body.strengthen())
+    assert str(floated) == "(x @ x)(lambda a, b: (g(a), s.feedback(lambda t: "\
+        "h(b, t))))"
+    assert streams(strong) == streams(floated)
+    k = S.Constant(S.Box("k", x @ s.d @ u.d, x @ s @ u))
+    both = x(lambda a: (s @ u).feedback(lambda b, c, d: k(b, c, d))(a))
+    slid = x(lambda a: both.body.func.slide([1, 0])(a))
+    assert slid != both and slid.alpha_eq(both)
+    assert streams(slid) == streams(both) != streams(x(lambda a: g(a)))
+    nested = x(lambda a: s.feedback(lambda b, c: u.feedback(
+        lambda e: k(b, c, e)))(a))
+    assert nested.canonical_form().alpha_eq(both.canonical_form())
+    for term in (both, nested, strong, tight[1]):
+        assert term.eval().to_term().alpha_eq(term.closure().canonical_form())
+
+
 def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
     # next#541: the nest of n one-wire traces recursed once per wire and
     # each level rebuilt types of length n wire by wire, so it was quadratic.

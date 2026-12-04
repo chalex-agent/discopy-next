@@ -73,7 +73,7 @@ from discopy.abc import (
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import factory
 from discopy.utils import (
-    AxiomError, assert_iscomposable, classproperty, deprecated_alias,
+    export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
 
 
@@ -132,24 +132,7 @@ class Ty(rigid.Ty, planar.Ty):
     Parameters:
         inside (Wire) : The objects inside the type.
     """
-    generator_factory = Wire
-
-
-@factory
-class Nat(rigid.Nat, Ty):
-    """
-    A pivotal ``Nat`` is a natural number ``n``
-    seen as a pivotal type of length ``n``.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-    l = r = property(lambda self: self)
-
-
-Ty.nat_factory = Nat
+    Atom = Wire
 
 
 class Layer(rigid.Layer, feedback.Layer):
@@ -178,13 +161,13 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
     def to_drawing(self):
         return rigid.Diagram.to_drawing(
-            self, functor_factory=feedback.Functor)
+            self, functor=feedback.Functor)
 
     @classmethod
     def dual_trace(cls, diagram: Diagram, left=False) -> Diagram:
         """
         The trace of the last wire of a diagram, the first when ``left``, as
-        a cap, the diagram and a cup: the :attr:`trace_factory` of a category
+        a cap, the diagram and a cup: the :attr:`Trace` of a category
         whose trace is not a box of its own, e.g.
         :class:`~discopy.tensor.Diagram`.
 
@@ -196,10 +179,10 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom, cod = (diagram.dom[1:], diagram.cod[1:]) if left\
             else (diagram.dom[:-1], diagram.cod[:-1])
         if left:
-            return cls.cap_factory(wire.r, wire) @ dom >> wire.r @ diagram\
-                >> cls.cup_factory(wire.r, wire) @ cod
-        return dom @ cls.cap_factory(wire, wire.r) >> diagram @ wire.r\
-            >> cod @ cls.cup_factory(wire, wire.r)
+            return cls.Cap(wire.r, wire) @ dom >> wire.r @ diagram\
+                >> cls.Cup(wire.r, wire) @ cod
+        return dom @ cls.Cap(wire, wire.r) >> diagram @ wire.r\
+            >> cod @ cls.Cup(wire, wire.r)
 
     def open_traces(self) -> Diagram:
         """
@@ -218,14 +201,14 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         ...     == Cap(y.r, y) @ x >> y.r @ f >> Cup(y.r, y) @ x
         """
         def image(box):
-            if isinstance(box, Sum):
-                return self.sum_factory(
+            if isinstance(box, Diagram.Sum):
+                return self.Sum(
                     tuple(term.open_traces() for term in box.terms),
                     box.dom, box.cod)
-            if box.args and not isinstance(box, Trace):
+            if box.args and not isinstance(box, Diagram.Trace):
                 return box.rebuild(
                     args=tuple(arg.open_traces() for arg in box.args))
-            if not isinstance(box, Trace):
+            if not isinstance(box, Diagram.Trace):
                 return box
             result = box.arg.open_traces()
             for _ in box.mem.inside:
@@ -245,15 +228,15 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     trace_superposing_right = PivotalCategory.trace_superposing_right\
         .modulo(open_traces)
 
-    sum_factory: ClassVar[type["Sum"]]
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    plumbing_factory = classproperty(
-        lambda cls: cls.temperley_lieb_factory)
-    cup_factory: ClassVar[type["Cup"]]
-    cap_factory: ClassVar[type["Cap"]]
+    Sum: ClassVar[type["rigid.Sum"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["rigid.Functor"]]
+    Cup: ClassVar[type["Cup"]]
+    Cap: ClassVar[type["Cap"]]
+    TemperleyLieb: ClassVar[type["TemperleyLieb"]]
+    Plumbing = classproperty(lambda cls: cls.TemperleyLieb)
     ob = Ty
-    layer_factory = Layer
+    Layer = Layer
 
     def dagger(self):
         """
@@ -316,7 +299,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-class Box(rigid.Box, planar.Box, Diagram):
+@Diagram.extend
+class Box(rigid.Box, planar.Diagram.Box, Diagram):
     """
     A pivotal box is a rigid box in a pivotal diagram.
 
@@ -331,12 +315,6 @@ class Box(rigid.Box, planar.Box, Diagram):
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
         self._time_step = time_step
-
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return rigid.Box.__repr__(self)[:-1] + time_step + ")"
 
     def __str__(self):
         if self.args and not self.z:
@@ -361,6 +339,7 @@ class Box(rigid.Box, planar.Box, Diagram):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+@Diagram.extend
 class Cup(rigid.Cup, Box):
     """
     A pivotal cup is a rigid cup of pivotal types.
@@ -372,10 +351,11 @@ class Cup(rigid.Cup, Box):
 
     def dagger(self) -> Cap:
         """ The dagger of a pivotal cup. """
-        return self.cap_factory(self.left, self.right)
+        return self.Cap(self.left, self.right)
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+@Diagram.extend
 class Cap(rigid.Cap, Box):
     """
     A pivotal cap is a rigid cap of pivotal types.
@@ -387,10 +367,11 @@ class Cap(rigid.Cap, Box):
 
     def dagger(self) -> Cup:
         """ The dagger of a pivotal cap. """
-        return self.cup_factory(self.left, self.right)
+        return self.Cup(self.left, self.right)
 
 
-class TemperleyLieb(Box):
+@Diagram.factory
+class TemperleyLieb(Diagram.Box):
     """
     A morphism of the free pivotal category on no boxes, i.e. a planar
     matching of the boundary points of a rectangle: every point of the
@@ -443,6 +424,9 @@ class TemperleyLieb(Box):
     """
     serialised_attrs = ("dom", "cod", "pairs", "loops")
     planar = True
+
+    def __new__(cls, *_, **__):
+        return super().__new__(cls)  # its arguments are no data of a box
 
     def __init__(self, dom: Ty, cod: Ty, pairs: Iterable[Sequence[int]],
                  loops: Iterable = ()):
@@ -833,10 +817,10 @@ class TemperleyLieb(Box):
         def grow(result, at, forest):
             for label, children in forest:
                 cod = result.cod
-                result = result >> cod[:at] @ self.cap_factory(
+                result = result >> cod[:at] @ self.Cap(
                     label, label.r) @ cod[at:]
                 result = grow(result, at + 1, children)
-                result = result >> cod[:at] @ self.cup_factory(
+                result = result >> cod[:at] @ self.Cup(
                     label, label.r) @ cod[at:]
             return result
 
@@ -857,7 +841,7 @@ class TemperleyLieb(Box):
                 result = grow(result, face, forest)
         for i in innermost(list(range(n)), matched):
             cod = result.cod
-            result = result >> cod[:i] @ self.cup_factory(
+            result = result >> cod[:i] @ self.Cup(
                 cod[i:i + 1], cod[i + 1:i + 2]) @ cod[i + 2:]
         typ, steps = self.cod, []
         for i in innermost(list(range(n, n + len(self.cod))), matched):
@@ -865,7 +849,7 @@ class TemperleyLieb(Box):
             typ = typ[:i] @ typ[i + 2:]
         for i, left, right in steps[::-1]:
             cod = result.cod
-            result = result >> cod[:i] @ self.cap_factory(left, right)\
+            result = result >> cod[:i] @ self.Cap(left, right)\
                 @ cod[i:]
         for face, forest in self.loops:
             if face > n:
@@ -977,35 +961,17 @@ class TemperleyLieb(Box):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-class Sum(rigid.Sum, planar.Sum, Box):
-    """
-    A pivotal sum is a sum of pivotal diagrams.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
-class Functor(rigid.Functor, planar.Functor):
+@Diagram.extend
+class Functor:
     """
     A pivotal functor is a rigid functor on a pivotal category. It sends a
     :class:`TemperleyLieb` to the image of its cups and caps, fused into
     one matching again in a free pivotal codomain.
 
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
-
     >>> x = Ty("x")
     >>> matching = TemperleyLieb(x @ x.r, x @ x.r, [(0, 1), (2, 3)])
     >>> assert Functor.id(Diagram)(matching) == matching
     """
-    dom = cod = Diagram
-
     def __call__(self, other):
         if isinstance(other, TemperleyLieb):
             result = self(other.to_generators())
@@ -1014,13 +980,7 @@ class Functor(rigid.Functor, planar.Functor):
         return super().__call__(other)
 
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-Diagram.temperley_lieb_factory = TemperleyLieb
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
-Diagram.sum_factory = Sum
 CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
@@ -1033,3 +993,5 @@ __getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})
 
 
 Bubble = Box.from_args
+
+export(__name__)

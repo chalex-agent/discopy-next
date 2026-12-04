@@ -17,7 +17,7 @@ def test_a_dataflow_diagram_is_a_markov_feedback_diagram():
         assert isinstance(box, symmetric.Diagram)
         assert isinstance(box, Diagram)
     assert type(f.feedback()).__module__ == "discopy.dataflow.markov"
-    assert Diagram.feedback_factory is Feedback
+    assert Diagram.Feedback is Feedback
     assert not hasattr(feedback.markov.Diagram, "followed_by")
     assert not hasattr(feedback.markov.Ty("x"), "head")
 

@@ -91,11 +91,11 @@ from discopy import closed, monoidal, markov, cmap, hypergraph, messages
 from discopy.abc import (
     ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
 from discopy.testable import Serialisable
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.drawing import Drawing
 from discopy.utils import (
-    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_key,
-    factory_name, from_tree)
+    export,
+    AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
 
 
 class Wire(closed.symmetric.Wire):
@@ -106,7 +106,8 @@ class Wire(closed.symmetric.Wire):
 
 
 @factory
-class Ty(markov.Ty, closed.symmetric.Ty):
+class Ty(  # ty: ignore[inconsistent-mro]
+        markov.Ty, closed.symmetric.Ty):
     """
     A closed Markov type is a symmetric closed type, i.e. where left and
     right exponentials coincide, `X << Y == X ** Y == Y >> X`, with products.
@@ -122,20 +123,20 @@ class Ty(markov.Ty, closed.symmetric.Ty):
     .. image:: /_static/closed/diagram.svg
         :align: center
     """
-    generator_factory = Wire
+    Atom = Wire
     __call__ = closed.monoidal.Ty.__call__
-    product_factory: ClassVar[type["Product"]]
-    variable_factory: ClassVar[type["Variable"]]
-    constant_factory: ClassVar[type["Constant"]]
-    application_factory: ClassVar[Callable[..., "Application"]]
-    lambda_factory: ClassVar[type["Lambda"]]
+    Product: ClassVar[type["Product"]]
+    Variable: ClassVar[type["Variable"]]
+    Constant: ClassVar[type["Constant"]]
+    Application: ClassVar[Callable[..., "Application"]]
+    Lambda: ClassVar[type["Lambda"]]
 
     def __mul__(self, other: Ty) -> Ty:
         return self.product(other)
 
     def product(self, *others: Ty) -> Ty:
         "The :class:`Product` of a type with a tuple of ``others``."
-        return self.ar(self.product_factory(self, *others))
+        return self.ar(self.Product(self, *others))
 
     @property
     def is_product(self):
@@ -171,7 +172,7 @@ class Ty(markov.Ty, closed.symmetric.Ty):
         """
         return closed.monoidal.Functor(
             ob_map=lambda x: cls(x.inside[0].name),
-            cod=cls.constant_factory.functor.cod)(old)
+            cod=cls.Constant.functor.cod)(old)
 
 
 class Exp(Wire, closed.symmetric.Exp):
@@ -182,6 +183,7 @@ class Exp(Wire, closed.symmetric.Exp):
     ob = Ty
 
 
+@Ty.factory
 class Product(Wire):
     """
     The product of a tuple of types, which is not strictly associative,
@@ -302,26 +304,23 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
 
     A diagram applied to another post-composes their tensor with an `Eval`.
     """
-    pack_factory: ClassVar[type["Pack"]]
-    unpack_factory: ClassVar[type["Unpack"]]
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    copy_factory: ClassVar[type["Copy"]]
-    cofunction_factory: ClassVar[type["Cofunction"]]
-    swap_factory: ClassVar[type["Swap"]]
-    permutation_factory: ClassVar[type["Permutation"]]
-    curry_factory: ClassVar[type["Curry"]]
-    eval_factory: ClassVar[type["Eval"]]
-    discard_factory: ClassVar[type["Discard"]]
-    sum_factory: ClassVar[type["Sum"]]
+    Pack: ClassVar[type["Pack"]]
+    Unpack: ClassVar[type["Unpack"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Copy: ClassVar[type["markov.Copy"]]
+    Cofunction: ClassVar[type["Cofunction"]]
+    Swap: ClassVar[type["markov.Swap"]]
+    Permutation: ClassVar[type["markov.Permutation"]]
+    Curry: ClassVar[type["Curry"]]
+    Eval: ClassVar[type["closed.symmetric.Eval"]]
+    Discard: ClassVar[type["markov.Discard"]]
+    Sum: ClassVar[type["Sum"]]
     ob = Ty
 
     @property
     def is_linear(self):
         return all(box.is_linear for box in self.boxes)
-
-    def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
 
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.CURRY_HAS_NO_DAGGER)
@@ -364,7 +363,7 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         graph = Hypergraph.from_diagram(self)
         if not graph.is_causal:
             raise ValueError(f"Expected a causal diagram, got {self}")
-        variables = [self.ob.variable_factory(
+        variables = [self.ob.Variable(
             f"x{i}", typ)
                      for i, typ in enumerate(graph.spider_types)]
         outputs = [variables[i] for i in graph.cod_wires]
@@ -394,28 +393,24 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         return constant(args[0] if len(args) == 1 else Tuple(*args))
 
 
+@Diagram.extend
 class Box(markov.Box, closed.symmetric.Box, Diagram):
     "A closed Markov box is a markov and symmetric closed box."
     is_linear = True
 
 
-class Eval(closed.symmetric.Eval, Box):
-    "The evaluation of an exponential type in a closed Markov diagram."
-
-
-class Curry(closed.symmetric.Curry, Box):
+@Diagram.extend
+class Curry(  # ty: ignore[inconsistent-mro]
+        Structural, closed.symmetric.Curry, Box):
     "The currying of a closed Markov diagram, linear when its argument is."
 
     @property
     def is_linear(self):
         return self.arg.is_linear
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads. """
-        return self.arg, self.n, self.left
 
-
-class Pack(Box):
+@Diagram.factory
+class Pack(Structural, Box):
     """
     The canonical isomorphism from the tensor of the factors of a
     :class:`Product` type to the product itself.
@@ -437,28 +432,12 @@ class Pack(Box):
         dom = self.ob().tensor(*cod.factors)
         super().__init__(f"Pack({cod})", dom, cod)
 
-    def __getnewargs__(self):
-        """ The product type, which a pickle reads. """
-        return (getattr(self, self.side), )
-
     def dagger(self):
-        return self.ar.unpack_factory(*self.__getnewargs__())
-
-    def __repr__(self):
-        product, = self.__getnewargs__()
-        return factory_name(type(self)) + f"({product!r})"
-
-    def to_tree(self):
-        product, = self.__getnewargs__()
-        return {"factory": factory_name(type(self)),
-                self.side: product.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree[cls.side]))
+        return self.ar.Unpack(*self.__getnewargs__())
 
 
-class Unpack(Box):
+@Diagram.factory
+class Unpack(Structural, Box):
     """
     The canonical isomorphism from a :class:`Product` type to the tensor of
     its factors, i.e. the dagger of :class:`Pack`.
@@ -481,12 +460,10 @@ class Unpack(Box):
         super().__init__(f"Unpack({dom})", dom, cod)
 
     def dagger(self):
-        return self.ar.pack_factory(*self.__getnewargs__())
-
-    __getnewargs__, __repr__ = Pack.__getnewargs__, Pack.__repr__
-    to_tree, from_tree = Pack.to_tree, classmethod(Pack.from_tree.__func__)
+        return self.ar.Pack(*self.__getnewargs__())
 
 
+@Diagram.extend
 class Cofunction(markov.Cofunction, Box):
     """
     A Markov cofunction in a closed diagram, which copies or discards.
@@ -498,27 +475,12 @@ class Cofunction(markov.Cofunction, Box):
     is_linear = False
 
 
-class Permutation(markov.Permutation, closed.symmetric.Permutation, Box):
-    "A permutation in a closed diagram."
+Cofunction.register(Diagram.Permutation)
 
 
-Cofunction.register(Permutation)
-
-
-class Swap(Permutation, markov.Swap, closed.symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    "Symmetric swap in a closed diagram."
-
-
-class Copy(markov.Copy, Cofunction):
-    "A markov copy in a closed category"
-
-
-class Discard(markov.Discard, Copy):
-    "A markov discard in a closed category."
-
-
-class Sum(markov.Sum, closed.symmetric.Sum, Box):
+@Diagram.extend
+class Sum(  # ty: ignore[inconsistent-mro]
+        markov.Sum, closed.symmetric.Sum, Box):
     """
     A markov sum is a symmetric sum and a markov box,
     linear when every term is.
@@ -533,7 +495,8 @@ class Sum(markov.Sum, closed.symmetric.Sum, Box):
         return all(term.is_linear for term in self.terms)
 
 
-class Functor(closed.symmetric.Functor, markov.Functor):
+@Diagram.extend
+class Functor(markov.Functor, closed.symmetric.Functor):
     """
     A closed functor is a markov functor that preserves evaluation, currying
     and packing. When the codomain has no products, i.e. its objects have no
@@ -557,16 +520,16 @@ class Functor(closed.symmetric.Functor, markov.Functor):
             return super().__call__(other)
         if isinstance(other, Product):
             if hasattr(self.cod.ob, "product"):
-                return self.cod.ob(self.cod.ob.product_factory(
+                return self.cod.ob(self.cod.ob.Product(
                     *map(self, other.factors)))
             return self(self.dom.ob().tensor(*other.factors))
         if isinstance(other, (Pack, Unpack)):
             typ = other.cod if isinstance(other, Pack) else other.dom
             if not hasattr(self.cod.ob, "product"):
                 return self.cod.id(self(typ))
-            if hasattr(self.cod, "pack_factory"):
-                box = self.cod.pack_factory if isinstance(other, Pack)\
-                    else self.cod.unpack_factory
+            if hasattr(self.cod, "Pack"):
+                box = self.cod.Pack if isinstance(other, Pack)\
+                    else self.cod.Unpack
                 return box(self(typ))
         return super().__call__(other)
 
@@ -574,24 +537,12 @@ class Functor(closed.symmetric.Functor, markov.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-Diagram.functor_factory = Functor
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
-Diagram.copy_factory = Copy
-Diagram.cofunction_factory = Cofunction
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.box_factory = Box
-Diagram.pack_factory = Pack
-Diagram.unpack_factory = Unpack
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
-Ty.under_factory = Ty.over_factory = staticmethod(Exp)
+Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id
 
@@ -624,7 +575,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
 
     def __call__(self, other, left=False):
         args = (other, self) if left else (self, other)
-        return self.cod.application_factory(*args)
+        return self.cod.Application(*args)
 
     def compose(self, *others: Term) -> Term:
         """
@@ -653,10 +604,10 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             if before.cod.base != after.cod.exponent:
                 raise AxiomError(messages.NOT_COMPOSABLE.format(
                     before, after, before.cod.base, after.cod.exponent))
-        var = self.cod.variable_factory.fresh(
+        var = self.cod.Variable.fresh(
             "x", self.cod.exponent, *terms)
         body = reduce(lambda argument, func: func(argument), terms, var)
-        return self.cod.lambda_factory(var, body)
+        return self.cod.Lambda(var, body)
 
     def weaken(self, functor: Functor, context=None) -> Diagram:
         """
@@ -781,7 +732,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         """
         functor = closed.monoidal.Functor(
             ob_map=lambda x: cls.ob(x.inside[0].name),
-            ar_map=lambda c: cls.ob.constant_factory(
+            ar_map=lambda c: cls.ob.Constant(
                 c.name, functor(c.cod), data=c.data),
             dom=closed.monoidal.Diagram, cod=cls.functor.cod)
         return functor(term)
@@ -855,7 +806,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         for constant in self.constants:
             if constant not in constants:
                 constants.append(constant)
-        return (strategy or self.strategy_factory)(budget)(
+        return (strategy or self.Strategy)(budget)(
             self, tuple(self.freevars)  # ty: ignore[invalid-argument-type]
             + tuple(constants))
 
@@ -897,7 +848,8 @@ type Term = Constant | Variable | Application | Lambda\
     | Tuple | Projection | Let
 
 
-class Constant(TermBase, closed.monoidal.Constant):
+@Ty.extend
+class Constant(TermBase):
     """
     A constant term, evaluated in a context by discarding it. It prints as
     its bare name, so that terms read like textbook effectful lambda
@@ -919,7 +871,8 @@ class Constant(TermBase, closed.monoidal.Constant):
             >> closed.monoidal.Constant.eval(self, functor)
 
 
-class Variable(TermBase, closed.monoidal.Variable):
+@Ty.extend
+class Variable(TermBase):
     "A variable, evaluated in a context by discarding the other variables."
     serialised_attrs = closed.monoidal.Variable.serialised_attrs
 
@@ -933,7 +886,8 @@ class Variable(TermBase, closed.monoidal.Variable):
         return substitution.inside.get(self, self)
 
 
-class Application(TermBase, closed.monoidal.Application):
+@Ty.extend
+class Application(TermBase):
     """
     The application ``function(argument)`` of a term to another.
 
@@ -978,7 +932,8 @@ class Application(TermBase, closed.monoidal.Application):
             self.argument.substitute(substitution))
 
 
-class Lambda(TermBase, closed.monoidal.Lambda):
+@Ty.extend
+class Lambda(TermBase):
     """
     The abstraction ``var.cod(lambda var: body)`` of a variable in a term,
     which need not occur in it or may occur several times.
@@ -1022,7 +977,8 @@ class Lambda(TermBase, closed.monoidal.Lambda):
         return type(self)(var, Substitution(inside)(body))
 
 
-class Kappa(Lambda, closed.monoidal.Kappa):
+@Ty.extend
+class Kappa(TermBase):
     """
     The kappa abstraction ``var.cod(lambda var: body)`` of a variable in a
     term, its outermost abstraction: it evaluates to the diagram of its body
@@ -1112,7 +1068,7 @@ class Tuple(Compound):
         dom = self.ob().tensor(*[x.cod for x in self.freevars])
         cod = self.ob()
         if terms:
-            product = self.ob.product_factory(
+            product = self.ob.Product(
                 *[t.cod for t in terms])  # ty: ignore[invalid-argument-type]
             cod = self.ob(product)
         super().__init__(dom, cod)
@@ -1165,14 +1121,14 @@ class Tuple(Compound):
         return type(self)(*[
             functor.map_term(term, context) for term in self.terms])
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({', '.join(map(repr, self.terms))})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
         return sum([term.constants for term in self.terms], [])
+
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({', '.join(map(repr, self.terms))})"
 
     def to_tree(self):
         return {"factory": factory_name(type(self)),
@@ -1251,13 +1207,13 @@ class Projection(Compound):
     def map(self, functor, context):
         return type(self)(functor.map_term(self.arg, context), self.index)
 
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
         return self.arg.constants
+
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
 
     def to_tree(self):
         return {"factory": factory_name(type(self)),
@@ -1401,14 +1357,14 @@ class Let(Compound):
         return type(self)(expression, tuple(variables),
                           functor.map_term(self.body, context))
 
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.expression!r}, "\
-            + f"{self.variables!r}, {self.body!r})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
         return self.expression.constants + self.body.constants
+
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.expression!r}, "\
+            + f"{self.variables!r}, {self.body!r})"
 
     def to_tree(self):
         return {
@@ -1468,7 +1424,7 @@ def let(expression: Term, body: Callable) -> Let:
     if len(varnames) != len(factors):
         raise ValueError(
             f"Expected {len(factors)} variables, got {len(varnames)}")
-    variables = tuple(typ.variable_factory(name, typ)
+    variables = tuple(typ.Variable(name, typ)
                       for name, typ in zip(varnames, factors))
     return Let(expression, variables, body(*variables))
 
@@ -1617,7 +1573,7 @@ class BohmTree:
             result = result(self[i].to_term(len(self.variables)))
         for var in reversed(self.variables[n:]):
             if not isinstance(var, Constant):
-                result = var.cod.lambda_factory(var, result)
+                result = var.cod.Lambda(var, result)
         return result  # ty: ignore[invalid-return-type]
 
     def __repr__(self):
@@ -1746,13 +1702,7 @@ class RightmostFirst(LeftmostOutermost):
         return tuple(reversed(range(len(terms))))
 
 
-Ty.variable_factory = Variable
-Ty.constant_factory = Constant
-Ty.application_factory = Application
-Ty.lambda_factory = Lambda
-Ty.kappa_factory = Kappa
-Ty.product_factory = Product
-TermBase.strategy_factory = LeftmostOutermost
+TermBase.Strategy = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
 
 
@@ -1761,3 +1711,6 @@ class Equation(markov.Equation):
 
 
 Bubble = Box.from_args
+
+
+export(__name__)

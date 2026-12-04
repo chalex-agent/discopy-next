@@ -997,7 +997,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     modules that commutes with their actions. Its network ``inside`` is a
     :class:`.tensor.Diagram`, in :math:`\\mathbf{Vect}`, and only its ends
     ``dom`` and ``cod`` are ``Representation[H]``, the way an
-    :class:`.interaction.Diagram` holds a diagram of its underlying category:
+    :class:`.interaction.Ribbon` holds a diagram of its underlying category:
     composition, tensor and :meth:`dagger` compose both the networks and the
     modules, while :meth:`eval`, :meth:`to_map` and :meth:`draw` are those of
     the network. It is a ribbon category, neither symmetric nor compact nor

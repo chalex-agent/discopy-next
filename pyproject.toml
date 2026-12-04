@@ -146,6 +146,7 @@ notebooks = [
 docs  = [
     "discopy[notebooks,optyx]",
     "jinja2 == 3.1.*",
+    "myst-nb == 1.1.*",
     "myst-parser == 2.0.*",
     # executed by marimo when rendering the notebooks at docs build time
     "jax",
@@ -344,11 +345,6 @@ fail_under = 98
 exclude_also = [
     "if TYPE_CHECKING",
 ]
-
-[tool.marimo.display]
-# The docs embed the exported notebooks in iframes, where only the browser's
-# prefers-color-scheme reaches: "system" follows it, "light" ignores it.
-theme = "system"
 
 [tool.towncrier]
 directory = "changelog.d"

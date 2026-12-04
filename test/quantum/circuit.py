@@ -186,11 +186,8 @@ def test_Measure():
 
 def test_ClassicalGate():
     f = ClassicalGate("f", bit, bit, [0, 1, 1, 0])
-    assert repr(f.dagger())\
-        == "quantum.gates.ClassicalGate('f', "\
-           "quantum.circuit.Ty(quantum.circuit.Digit(2)), "\
-           "quantum.circuit.Ty(quantum.circuit.Digit(2)), "\
-           "data=[0, 1, 1, 0]).dagger()"
+    assert repr(f.dagger()) == repr(f) + ".dagger()"
+    assert eval(repr(f.dagger()), Circuit.environment()) == f.dagger()
 
 
 def test_Digits():

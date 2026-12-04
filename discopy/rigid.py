@@ -170,11 +170,12 @@ from typing import Iterator, Self, ClassVar
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
-from discopy.testable import GENERATORS
-from discopy.cat import factory
+from discopy.testable import GENERATORS, Rule
+from discopy.cat import factory, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
 from discopy.utils import (
+    export,
     assert_isatomic,
     assert_isinstance,
     AxiomError,
@@ -185,7 +186,7 @@ from discopy.utils import (
 )
 
 
-class Wire(monoidal.Wire):
+class Wire(closed.monoidal.Wire):
     """
     A rigid object has adjoints :meth:`Wire.l` and :meth:`Wire.r`.
 
@@ -309,7 +310,7 @@ class Ty(Pregroup, closed.monoidal.Ty):
     >>> assert n.l.r == n == n.r.l
     >>> assert (s @ n).l == n.l @ s.l and (s @ n).r == n.r @ s.r
     """
-    generator_factory = Wire
+    Atom = Wire
 
     def __setstate__(self, state):
         if "_z" in state:  # Backward compatibility
@@ -364,6 +365,7 @@ class Ty(Pregroup, closed.monoidal.Ty):
         return self.ar(self.inside[0].unwind())
 
 
+@Ty.extend
 @factory
 class Nat(monoidal.Nat, Ty):
     """
@@ -389,9 +391,6 @@ class Nat(monoidal.Nat, Ty):
         >>> assert Nat(1).unwind() == Nat(1)
         """
         return self
-
-
-Ty.nat_factory = Nat
 
 
 class Layer(monoidal.Layer):
@@ -445,14 +444,14 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     .. image:: /_static/rigid/curry.svg
         :align: center
     """
-    box_factory: ClassVar[type["Box"]]
-    cup_factory: ClassVar[type["Cup"]]
-    cap_factory: ClassVar[type["Cap"]]
-    sum_factory: ClassVar[type["Sum"]]
-    functor_factory: ClassVar[type["Functor"]]
+    Box: ClassVar[type["Box"]]
+    Cup: ClassVar[type["Cup"]]
+    Cap: ClassVar[type["Cap"]]
+    Sum: ClassVar[type["Sum"]]
+    Functor: ClassVar[type["Functor"]]
 
     ob = Ty
-    layer_factory = Layer
+    Layer = Layer
 
     to_drawing = monoidal.Diagram.to_drawing
 
@@ -477,7 +476,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         .. image:: /_static/rigid/cups.svg
             :align: center
         """
-        return nesting(cls, cls.cup_factory)(left, right)
+        return nesting(cls, cls.Cup)(left, right)
 
     @classmethod
     def caps(cls, left: Ty, right: Ty) -> Diagram:
@@ -497,7 +496,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         .. image:: /_static/rigid/caps.svg
             :align: center
         """
-        return nesting(cls, cls.cap_factory)(left, right)
+        return nesting(cls, cls.Cap)(left, right)
 
     def rotate(self, left=False):
         """
@@ -775,6 +774,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         messages.NOT_BOUNDARY_CONNECTED)
 
 
+@Diagram.extend
 class Box(closed.monoidal.Box, Diagram):
     """
     A rigid box is a biclosed box in a rigid diagram.
@@ -821,12 +821,6 @@ class Box(closed.monoidal.Box, Diagram):
         return super().atoms() if not self.z\
             else self.r.atoms() if self.z < 0 else self.l.atoms()
 
-    def __repr__(self):
-        if self.is_dagger:
-            return closed.monoidal.Box.__repr__(self)
-        return closed.monoidal.Box.__repr__(self)[:-1] + (
-            f", z={self.z})" if self.z else ")")
-
     def setoid(self):
         """
         Rigid boxes are equal when they are equal as :class:`cat.Box` and their
@@ -865,25 +859,6 @@ class Box(closed.monoidal.Box, Diagram):
             return box
         return st.builds(rotate, boxes, st.integers(-2, 2))
 
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        if self.z:
-            tree["z"] = self.z
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Box:
-        """
-        Decode a serialised rigid box, with its winding number.
-
-        >>> from discopy.utils import dumps, loads
-        >>> f = Box("f", Ty("x"), Ty("y"))
-        >>> assert loads(dumps(f.r)) == f.r and loads(dumps(f.l.l)) == f.l.l
-        """
-        box = super().from_tree(tree)
-        box.z = tree.get("z", 0)
-        return box  # ty: ignore[invalid-return-type]
-
     @property
     def is_transpose(self):
         """ Whether the box is an odd rotation of a generator. """
@@ -903,13 +878,16 @@ class Box(closed.monoidal.Box, Diagram):
             box = copy.copy(self)
             box.args = args
             return super(Box, box).to_drawing()
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
         result = super().to_drawing()
         if not self.args:
             result.is_transpose = self.is_transpose
         return result
 
 
-class Sum(closed.monoidal.Sum, Box):
+@Diagram.extend
+class Sum(closed.monoidal.Sum, Box):  # ty: ignore[inconsistent-mro]
     """
     A rigid sum is a biclosed sum that can be transposed.
 
@@ -921,13 +899,14 @@ class Sum(closed.monoidal.Sum, Box):
 
     def rotate(self, left=False) -> Sum:
         if left:
-            return self.sum_factory(
+            return self.Sum(
                 tuple(term.l for term in self.terms), self.cod.l, self.dom.l)
-        return self.sum_factory(
+        return self.Sum(
             tuple(term.r for term in self.terms), self.cod.r, self.dom.r)
 
 
-class Cup(BinaryBoxConstructor, Box):
+@Diagram.factory(RigidCategory.counit)
+class Cup(Structural, BinaryBoxConstructor, Box):
     """
     The counit of the adjunction for an atomic type.
 
@@ -946,6 +925,34 @@ class Cup(BinaryBoxConstructor, Box):
     """
     serialised_attrs = ("left", "right")
 
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The counit of the category, unless left and right adjoints coincide,
+        e.g. in a pivotal category, where a functor need not send ``x.l``
+        to the left adjoint of the image of ``x``: the cup is then
+        sent to the cups on the image of its boundary.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> cup = Cup(x, x.r)
+        >>> assert cup.rule == Diagram.counit and cup.rule(x) == cup
+        """
+        return None if self.left.l == self.left.r else self.ar.counit
+
+    @property
+    def premises(self) -> dict[str, Ty]:
+        """
+        The atom on the left of the cup, see :attr:`rule`.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> assert Cup(x, x.r).premises == {"x": x}
+        """
+        return {"x": self.left}
+
     def __init__(self, left: Ty, right: Ty):
         assert_isatomic(left, Ty)
         assert_isatomic(right, Ty)
@@ -954,11 +961,6 @@ class Cup(BinaryBoxConstructor, Box):
         dom, cod = left @ right, self.ob(dom=left.dom, cod=left.dom)
         BinaryBoxConstructor.__init__(self, left, right)
         Box.__init__(self, name, dom, cod, draw_as_cup=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -973,8 +975,8 @@ class Cup(BinaryBoxConstructor, Box):
         return cls.atomic_strategy(types).map(lambda x: cls(x, x.r))
 
     def rotate(self, left=False):
-        return self.cap_factory(self.right.l, self.left.l) if left\
-            else self.cap_factory(self.right.r, self.left.r)
+        return self.Cap(self.right.l, self.left.l) if left\
+            else self.Cap(self.right.r, self.left.r)
 
     def dagger(self):
         """
@@ -984,7 +986,8 @@ class Cup(BinaryBoxConstructor, Box):
         raise AxiomError("Rigid cups have no dagger, use pivotal instead.")
 
 
-class Cap(BinaryBoxConstructor, Box):
+@Diagram.factory(RigidCategory.unit)
+class Cap(Structural, BinaryBoxConstructor, Box):
     """
     The unit of the adjunction for an atomic type.
 
@@ -1003,6 +1006,34 @@ class Cap(BinaryBoxConstructor, Box):
     """
     serialised_attrs = ("left", "right")
 
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The unit of the category, unless left and right adjoints coincide,
+        e.g. in a pivotal category, where a functor need not send ``x.l``
+        to the left adjoint of the image of ``x``: the cap is then
+        sent to the caps on the image of its boundary.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> cap = Cap(x, x.l)
+        >>> assert cap.rule == Diagram.unit and cap.rule(x) == cap
+        """
+        return None if self.left.l == self.left.r else self.ar.unit
+
+    @property
+    def premises(self) -> dict[str, Ty]:
+        """
+        The atom on the left of the cap, see :attr:`rule`.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> assert Cap(x, x.l).premises == {"x": x}
+        """
+        return {"x": self.left}
+
     def __init__(self, left: Ty, right: Ty):
         assert_isatomic(left, Ty)
         assert_isatomic(right, Ty)
@@ -1011,11 +1042,6 @@ class Cap(BinaryBoxConstructor, Box):
         dom, cod = self.ob(dom=left.dom, cod=left.dom), left @ right
         BinaryBoxConstructor.__init__(self, left, right)
         Box.__init__(self, name, dom, cod, draw_as_cap=True)
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle and a delay read.
-        """
-        return self.left, self.right
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -1030,8 +1056,8 @@ class Cap(BinaryBoxConstructor, Box):
         return cls.atomic_strategy(types).map(lambda x: cls(x, x.l))
 
     def rotate(self, left=False):
-        return self.cup_factory(self.right.l, self.left.l) if left\
-            else self.cup_factory(self.right.r, self.left.r)
+        return self.Cup(self.right.l, self.left.l) if left\
+            else self.Cup(self.right.r, self.left.r)
 
     def dagger(self):
         """
@@ -1041,6 +1067,7 @@ class Cap(BinaryBoxConstructor, Box):
         raise AxiomError("Rigid caps have no dagger, use pivotal instead.")
 
 
+@Diagram.extend
 class Functor(closed.monoidal.Functor):
     """
     A rigid functor is a biclosed functor that preserves cups and caps.
@@ -1077,9 +1104,9 @@ class Functor(closed.monoidal.Functor):
             return super().__call__(other)
         if isinstance(other, Wire):
             return self(other.r).l if other.z < 0 else self(other.l).r
-        if isinstance(other, Cup):
+        if isinstance(other, Cup) and other.rule is None:
             return self.cod.cups(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Cap):
+        if isinstance(other, Cap) and other.rule is None:
             return self.cod.caps(self(other.cod[:1]), self(other.cod[1:]))
         if isinstance(other, Box):
             if not other.z:
@@ -1135,10 +1162,6 @@ def to_rigid(self):
 
 closed.monoidal.Diagram.to_rigid = to_rigid
 
-Diagram.box_factory = Box
-Diagram.cup_factory, Diagram.cap_factory, Diagram.sum_factory = Cup, Cap, Sum
-Diagram.functor_factory = Functor
-
 
 Rewrite = rewrite.Rewrite[Diagram]
 
@@ -1188,8 +1211,12 @@ class Unsnake[category](rewrite.Step):
     serialised_attrs = ("x", "*", "left", "is_dagger")
 
     @classmethod
-    def subscript_bases(cls, category) -> tuple[type, ...]:
-        """ The steps of the category, of which an unsnake is one. """
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The steps of the category, of which an unsnake is one.
+
+        >>> assert Unsnake.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
         return (rewrite.Step[category], )
 
     @staticmethod
@@ -1289,7 +1316,7 @@ class Unsnake[category](rewrite.Step):
         ...
         discopy.utils.AxiomError: Layers 1 and 2 are not a snake.
         """
-        factory_ = cls if cls.category is not None else cls[diagram.factory]
+        factory_ = cls if cls.category is not None else cls[diagram.ar]
         cap, cup = diagram.boxes[i:i + 2] if i + 1 < len(diagram) else (
             None, None)
         if isinstance(cap, Cap) and isinstance(cup, Cup):
@@ -1317,3 +1344,7 @@ __getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})
 
 
 Bubble = Box.from_args
+
+Diagram.Eval, Diagram.Curry = closed.monoidal.Eval, closed.monoidal.Curry
+
+export(__name__)

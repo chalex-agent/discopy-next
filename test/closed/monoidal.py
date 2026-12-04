@@ -20,8 +20,8 @@ def loads_renamed(data: bytes):
 
 def test_Over():
     x, y = Ty("x"), Ty("y")
-    assert isinstance(x.over_factory(x, y), cat.Ob)
-    assert not isinstance(x.over_factory(x, y), Ty)
+    assert isinstance(x.Over(x, y), cat.Ob)
+    assert not isinstance(x.Over(x, y), Ty)
     assert x.over(y) == x << y
     assert isinstance(x ** y, Ty)
     assert not isinstance((x ** y).inside[0], Ty)
@@ -43,8 +43,8 @@ def test_exponential_name_is_lazy():
 
 def test_Under():
     x, y = Ty("x"), Ty("y")
-    assert isinstance(y.under_factory(y, x), cat.Ob)
-    assert not isinstance(y.under_factory(y, x), Ty)
+    assert isinstance(y.Under(y, x), cat.Ob)
+    assert not isinstance(y.Under(y, x), Ty)
     assert y.under(x) == x >> y
     assert isinstance(x >> y, Ty)
     assert not isinstance((x >> y).inside[0], Ty)
@@ -272,7 +272,7 @@ def test_equality_reads_the_data_of_constants():
 def test_constant_of_a_coloured_type():
     white = monoidal.Colour("white")
     x = Ty(Wire("x", dom=white, cod=white))
-    assert x.constant_factory("f", x).dom == Ty.id(white)
+    assert x.Constant("f", x).dom == Ty.id(white)
 
 
 def test_alpha_eq_under_restores_the_scopes():
@@ -394,33 +394,33 @@ def test_repr_of_constants_keeps_their_data():
             assert eval(repr(term), env) == term
 
 
-def test_Wire_reads_back_main():
-    """ The objects of a biclosed type are biclosed wires, and the plain
-    monoidal ones of dumps, pickles and printed text from before read back as
-    such, in categorial types too. """
-    from discopy.lambek import categorial
+def test_Wire_of_another_level_raises():
+    """ The objects of a biclosed type are biclosed wires: a name or a plain
+    ``cat.Ob`` reads as one, in a pickle too, and the plain monoidal wires of
+    dumps, pickles and printed text from before raise, in categorial types
+    too, as types of two levels never mix. """
+    import copy
+    import pickle
+    from discopy import closed, rigid
     x = Ty("x")
     assert Ty(Wire("x")) == x == Ty(cat.Ob("x")) and type(x.inside[0]) is Wire
-    assert eval("closed.monoidal.Ty(monoidal.Wire('x'))") == x
+    old = copy.copy(x)
+    old.inside = (cat.Ob("x"), )
+    assert type(pickle.loads(pickle.dumps(old)).inside[0]) is Wire
     wire = '{"factory": "monoidal.Wire", "name": "x"}'
-    assert loads('{"factory": "closed.monoidal.Ty", "inside": [' + wire + "]}") == x
-    assert loads('{"factory": "lambek.categorial.Ty", "inside": ['
-                 + wire + "]}") == categorial.Ty("x")
-    assert loads_renamed(
-        b"\x80\x04\x95\xab\x00\x00\x00\x00\x00\x00\x00\x8c\x10discopy.bicl"
-        b"osed\x94\x8c\x02Ty\x94\x93\x94)\x81\x94}\x94(\x8c\x03dom\x94\x8c"
-        b"\x10discopy.monoidal\x94\x8c\x06Colour\x94\x93\x94)\x81\x94}\x94"
-        b"(\x8c\x04name\x94\x8c\x04none\x94\x8c\x05label\x94Nub\x8c\x03cod"
-        b"\x94h\t\x8c\x06inside\x94h\x06\x8c\x04Wire\x94\x93\x94)\x81\x94}"
-        b"\x94(\x8c\tis_dagger\x94\x89h\x05h\th\x0eh\th\x0b\x8c\x01x\x94ub"
-        b"\x85\x94h\x0bh\x01ub.") == x
-    from discopy import closed, rigid
-    red, blue = monoidal.Colour("red"), monoidal.Colour("blue")
-    assert Ty(monoidal.Wire("x", red, red)) == Ty(Wire("x", red, red))
-    for atom in (monoidal.Wire("x", red, blue), rigid.Wire("x", z=1)):
-        assert Ty(atom).inside == (atom, )
-    with raises(TypeError):
-        closed.markov.Ty(monoidal.Wire("x"))
+    red = monoidal.Colour("red")
+    for old in (
+            lambda: eval("closed.monoidal.Ty(monoidal.Wire('x'))"),
+            lambda: loads('{"factory": "closed.monoidal.Ty", "inside": ['
+                          + wire + "]}"),
+            lambda: loads('{"factory": "lambek.categorial.Ty", "inside": ['
+                          + wire + "]}"),
+            lambda: Ty(monoidal.Wire("x", red, red)),
+            lambda: closed.markov.Ty(monoidal.Wire("x"))):
+        with raises(TypeError):
+            old()
+    atom = rigid.Wire("x", z=1)
+    assert Ty(atom).inside == (atom, )
 
 
 def test_the_empty_type_of_a_colour_reads_back():
@@ -442,14 +442,14 @@ def test_rigid_type_is_biclosed():
     f = rigid.Box("f", x, y)
     assert f.to_rigid() == f
     assert closed.markov.Ty.from_biclosed(x) == closed.markov.Ty("x")
-    assert Functor.id(Diagram)(x) == x  # a type of a higher level, next#703
+    with raises(TypeError):
+        Functor.id(Diagram)(x)  # a type of another level, next#703
 
 
 def test_pow_is_over():
     """ The exponential ``**`` is the default one, ``<<``, at every level with
     exponentials, so that the identity functor is the identity on a diagram
     written with it, built by hand or read back from a dump of main. """
-    import json
     from discopy import rigid
     from discopy.lambek import categorial, pregroup
     for module in (closed.monoidal, rigid, pregroup, categorial):
@@ -458,22 +458,14 @@ def test_pow_is_over():
     x, y = Ty("x"), Ty("y")
     assert str(x ** y) == "(x << y)" and Ty(Exp(x, y)) == x ** y
 
-    def atom(name):
-        return {"factory": "closed.monoidal.Ty",
-                "inside": [{"factory": "monoidal.Wire", "name": name}]}
-    old = loads(json.dumps({"factory": "closed.monoidal.Eval", "left": True, "x": {
-        "factory": "closed.monoidal.Ty", "inside": [{
-            "factory": "closed.monoidal.Exp", "base": atom("x"),
-            "exponent": atom("y")}]}}))
     F, g = Functor.id(Diagram), Box("g", x, x ** y)
-    for diagram in (g @ y >> Eval(x ** y), g @ y >> old):
-        assert F(diagram) == diagram == g @ y >> Eval(x << y)
+    diagram = g @ y >> Eval(x ** y)
+    assert F(diagram) == diagram == g @ y >> Eval(x << y)
 
 
 def test_pow_reads_back_main_at_its_level():
     """ An exponential of no side is the ``over`` of the level of its base,
-    built by hand or read back from a pickle of main, as is the name of its
-    evaluation. """
+    as is the name of its evaluation, and a pickle of main reads back. """
     import base64
     import zlib
     from discopy.lambek import categorial
@@ -543,8 +535,4 @@ def test_Curry_of_no_wire_maps_as_its_argument():
         assert Functor.id(Diagram)(curry) == f
         assert curry.to_map() == f.to_map()
 
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 

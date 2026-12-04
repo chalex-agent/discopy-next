@@ -91,49 +91,23 @@ from __future__ import annotations
 
 from collections.abc import Sized
 from dataclasses import dataclass
-from inspect import Parameter, Signature, signature
+from inspect import Parameter, Signature
 from operator import index
 from typing import ClassVar, Self
 
-from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
+from discopy import (
+    cat, symmetric, monoidal, cmap, hypergraph, messages)
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
-from discopy.cat import factory
+from discopy.cat import factory, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
 from discopy.python import finset
 from discopy.utils import (
-    BinaryBoxConstructor, AxiomError, assert_isatomic, assert_iscomposable,
-    deprecated_alias, factory_key, factory_name, from_tree)
-
-
-@factory
-class Ty(symmetric.Ty):
-    """
-    A markov type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty("x")
-    >>> f = Box("f", x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a markov type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+    export,
+    AxiomError, assert_isatomic, assert_iscomposable, deprecated_alias,
+    factory_key, factory_name, from_tree)
 
 
 class Layer(symmetric.Layer):
@@ -191,11 +165,10 @@ class Diagram(symmetric.Diagram, MarkovCategory):
 
     See :mod:`~discopy.feedback.markov` for the syntax of streams.
     """
-    ob = Ty
-    copy_factory: ClassVar[type["Copy"]]
-    discard_factory: ClassVar[type["Discard"]]
-    cofunction_factory: ClassVar[type["Cofunction"]]
-    layer_factory = Layer
+    Copy: ClassVar[type["Copy"]]
+    Discard: ClassVar[type["Discard"]]
+    Cofunction: ClassVar[type["Cofunction"]]
+    Layer = Layer
 
     dagger_involution = DaggerCategory.dagger_involution.failing(
         messages.MARKOV_HAS_NO_DAGGER)
@@ -215,24 +188,26 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         downgraded with :meth:`~discopy.hypergraph.Hypergraph.to_diagram`.
         """
         category = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
+        # a strategy, which pylint infers as a hypergraph
+        # pylint: disable-next=no-member
         return category.strategy(
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
 
     @classmethod
-    def spider_factory(cls, n_legs_in, n_legs_out, typ, phase=None):
+    def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
         The spiders of a Markov category: the copies, with one leg in, see
-        :meth:`~discopy.feedback.markov.Diagram.spider_factory` for those with
+        :meth:`~discopy.feedback.markov.Diagram.Spider` for those with
         none.
 
         >>> x = Ty("x")
-        >>> assert Diagram.spider_factory(1, 2, x) == Copy(x)
+        >>> assert Diagram.Spider(1, 2, x) == Copy(x)
         """
         if phase is not None or n_legs_in != 1:
             raise ValueError(messages.NO_SUCH_SPIDER.format(
                 factory_name(cls), "copies"))
-        return cls.copy_factory(typ, n_legs_out)
+        return cls.Copy(typ, n_legs_out)
 
     @classmethod
     def copy(cls, x: monoidal.Ty, n=2) -> Diagram:
@@ -251,7 +226,7 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.copy(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
         """
-        if cls.cofunction_factory.ar is cls:
+        if cls.Cofunction.ar is cls:
             return cls.from_cofunction(
                 finset.Function.merge(len(x), n), x)
         from discopy import frobenius
@@ -297,8 +272,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         if sorted(cofunc) == list(range(len(dom))):
             return cls.from_permutation(
                 cofunc, dom)  # ty: ignore[invalid-return-type]
-        if cls.cofunction_factory.ar is cls:
-            return cls.cofunction_factory(dom, cofunc)
+        if cls.Cofunction.ar is cls:
+            return cls.Cofunction(dom, cofunc)
         return super().from_cofunction(cofunc, dom)
 
     @property
@@ -336,7 +311,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         return self.is_deterministic and self.is_affine
 
 
-class Box(symmetric.Box, Diagram):
+@Diagram.extend
+class Box(symmetric.Diagram.Box, Diagram):
     """
     A Markov box is a symmetric box in a Markov diagram, a total function
     unless it says otherwise.
@@ -374,7 +350,7 @@ markov.Ty(monoidal.Wire('x')), is_deterministic=False)
     >>> assert f.is_cartesian and not f.dagger().is_cartesian
     >>> assert f.dagger().dagger() == f and f.dagger().deterministic
     """
-    serialised_attrs = symmetric.Box.serialised_attrs + (
+    serialised_attrs = symmetric.Diagram.Box.serialised_attrs + (
         "is_deterministic", "is_affine")
     deterministic = affine = True
 
@@ -410,18 +386,11 @@ markov.Ty(monoidal.Wire('x')), is_deterministic=False)
     def flags(self) -> dict[str, bool]:
         """
         The flags declared of the box that differ from those of a total
-        function, by name, as :meth:`__repr__` and :meth:`to_tree` write them
-        down.
+        function, by name.
         """
         return {name: False for name, value in [
             ("is_deterministic", self.deterministic),
             ("is_affine", self.affine)] if not value}
-
-    def __repr__(self):
-        flags = "".join(f", {name}=False" for name in self.flags())
-        if self.is_dagger or not flags:
-            return super().__repr__()
-        return super().__repr__()[:-1] + flags + ")"
 
     def setoid(self):
         """
@@ -438,10 +407,11 @@ markov.Ty(monoidal.Wire('x')), is_deterministic=False)
         other.deterministic, other.affine = self.deterministic, self.affine
         return other
 
-    def rebuild(self, **changes) -> Box:
+    def fields(self, **changes) -> dict:
         """
-        Rebuild a box with the flags declared of it, when its constructor
-        takes them, else with those it computes, e.g. from its terms.
+        The fields of a box with the flags declared of it rather than those
+        it has, which its dagger may lose, when its constructor takes them,
+        else with those it computes, e.g. from its terms.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> x = Ty("x")
@@ -451,33 +421,19 @@ markov.Ty(monoidal.Wire('x')), is_deterministic=False)
         >>> assert sample.rebuild(is_deterministic=True).is_deterministic
         >>> f = Box("f", x, x)
         >>> assert not Sum((f, )).rebuild(terms=(f, f)).is_deterministic
-        """
-        declared = {"is_deterministic": self.deterministic,
-                    "is_affine": self.affine}
-        return super().rebuild(**{
-            name: value for name, value in declared.items()
-            if name in self.serialised_attrs} | changes)
-
-    def to_tree(self) -> dict:
-        """
-        Serialise a box, with the flags it does not have.
-
         >>> from discopy.utils import dumps, loads
         >>> box = Box("condition", Ty("x"), Ty(), is_affine=False)
         >>> assert loads(dumps(box)) == box
         """
-        return {**super().to_tree(), **self.flags()}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        result = super().from_tree(tree)
-        for name in ("is_deterministic", "is_affine"):
-            if name in tree:
-                setattr(result, name.removeprefix("is_"), tree[name])
-        return result
+        declared = {"is_deterministic": self.deterministic,
+                    "is_affine": self.affine}
+        return super().fields(**{
+            name: value for name, value in declared.items()
+            if name in self.serialised_attrs} | changes)
 
 
-class Cofunction(Box):
+@Diagram.factory
+class Cofunction(Structural, Box):
     """
     A cofunction between finite sets as plumbing: output ``i`` is a copy of
     input ``cofunc[i]``, i.e. ``cod[i] == dom[cofunc[i]]``. In a Markov
@@ -528,14 +484,14 @@ class Cofunction(Box):
     serialised_attrs = ("dom", "cofunc")
 
     def __new__(cls, dom: monoidal.Ty | None = None, cofunc=None):
-        if dom is None or cls is not cls.ar.cofunction_factory:
+        if dom is None or cls is not cls.ar.Cofunction:
             return super().__new__(cls)
         cofunc = list(getattr(  # ty: ignore[invalid-argument-type]
             cofunc, "inside", cofunc))
         if sorted(cofunc) == list(range(len(dom))):
-            return cls.ar.permutation_factory(dom, cofunc)
+            return cls.ar.Permutation(dom, cofunc)
         if len(dom) == 1 and not any(cofunc):
-            return cls.ar.copy_factory(dom, len(cofunc))
+            return cls.ar.Copy(dom, len(cofunc))
         return super().__new__(cls)
 
     def __init__(self, dom: monoidal.Ty, cofunc):
@@ -545,16 +501,6 @@ class Cofunction(Box):
         cod = dom[:0].tensor(*(dom[i] for i in self.cofunc.inside))
         Box.__init__(
             self, f"Cofunction({list(self.cofunc.inside)})", dom, cod)
-
-    def __getnewargs__(self):
-        """
-        The arguments of :meth:`__new__`, which a pickle reads.
-
-        >>> x, y = map(Ty, "xy")
-        >>> f = Cofunction(x @ y, [1, 0, 0])
-        >>> assert Cofunction(*f.__getnewargs__()) == f
-        """
-        return self.dom, list(self.cofunc.inside)
 
     @property
     def is_identity(self) -> bool:
@@ -585,7 +531,7 @@ class Cofunction(Box):
         from discopy.drawing import Drawing
         counts, perm = self.cofunc.inside.factorise()
         copies = Drawing.id().tensor(*(
-            self.copy_factory(self.dom[j:j + 1], n).to_drawing() if n != 1
+            self.Copy(self.dom[j:j + 1], n).to_drawing() if n != 1
             else Drawing.id(self.dom[j:j + 1].to_drawing())
             for j, n in enumerate(counts)))
         return copies >> Drawing.permutation(perm, [
@@ -622,7 +568,7 @@ closed.markov.Diagram is not a dagger category.
         if not issubclass(self.ar, ComarkovCategory):
             raise AxiomError(messages.NOT_A_DAGGER.format(
                 self, factory_name(self.ar)))
-        return self.ar.function_factory(self.dom, list(self.cofunc.inside))
+        return self.ar.Function(self.dom, list(self.cofunc.inside))
 
     def fuse(self, other: Cofunction) -> Diagram:
         """
@@ -655,7 +601,7 @@ closed.markov.Diagram is not a dagger category.
         while plumbing < len(others) and (
                 isinstance(others[plumbing], monoidal.Ty)
                 or isinstance(others[plumbing], Cofunction)
-                and self.ar.layer_factory.is_plumbing_box(others[plumbing])
+                and self.ar.Layer.is_plumbing_box(others[plumbing])
                 or isinstance(others[plumbing], Diagram)
                 and not others[plumbing].inside):
             other, plumbing = others[plumbing], plumbing + 1
@@ -672,7 +618,7 @@ closed.markov.Diagram is not a dagger category.
         if not isinstance(other, monoidal.Ty):
             return super().__rmatmul__(other)
         cofunc = finset.Cofunction.id(len(other)).tensor(self.cofunc)
-        return self.cofunction_factory(other @ self.dom, cofunc.inside)
+        return self.Cofunction(other @ self.dom, cofunc.inside)
 
     def __repr__(self):
         return f"{factory_name(type(self))}"\
@@ -685,6 +631,7 @@ closed.markov.Diagram is not a dagger category.
 Layer.plumbing = (monoidal.Ty, Cofunction)
 
 
+@Diagram.extend
 class Permutation(symmetric.Permutation, Box):
     """
     A permutation in a Markov category, i.e. a bijective :class:`Cofunction`,
@@ -710,16 +657,7 @@ class Permutation(symmetric.Permutation, Box):
 Cofunction.register(Permutation)
 
 
-class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
-    """
-    Symmetric swap in a Markov diagram.
-
-    Parameters:
-        left (monoidal.Ty) : The type on the top left and bottom right.
-        right (monoidal.Ty) : The type on the top right and bottom left.
-    """
-
-
+@Diagram.factory(MarkovCategory.comultiplication)
 class Copy(Cofunction):
     """
     The copy of an atomic type :code:`x` some :code:`n` number of times,
@@ -730,6 +668,8 @@ class Copy(Cofunction):
         n : The number of copies, or the cofunction ``[0] * n`` when a
             :class:`Cofunction` constructs or rebuilds it.
     """
+    serialised_attrs = ()
+
     def __init__(self, x: monoidal.Ty, n: int = 2):
         assert_isatomic(x, monoidal.Ty)
         n = getattr(n, "inside", n)
@@ -741,11 +681,24 @@ class Copy(Cofunction):
         Box.__init__(self, name, dom=x, cod=x ** n,
                      draw_as_spider=True, color="black", drawing_name="")
 
+    @property
+    def premises(self) -> dict:
+        """
+        The atom copied and the number of its copies, see :attr:`rule`.
+
+        Example
+        -------
+        >>> copy = Copy(Ty("x"), 3)
+        >>> assert copy.premises == {"x": Ty("x"), "n": 3}
+        >>> assert copy.rule(**copy.premises) == copy
+        """
+        return {"x": self.dom, "n": len(self.cod)}
+
     def __new__(cls, x: monoidal.Ty, n: int = 2):
         n = getattr(n, "inside", n)
         n = len(n) if isinstance(n, Sized) else index(n)
         return super().__new__(cls) if n else\
-            cls.discard_factory.__new__(cls.discard_factory, x)
+            cls.Discard.__new__(cls.Discard, x)
 
     def __getnewargs__(self):
         """
@@ -778,9 +731,6 @@ class Copy(Cofunction):
     def to_drawing(self):
         return super(Cofunction, self).to_drawing()
 
-    def to_tree(self) -> dict:
-        return super(Cofunction, self).to_tree()
-
     def __repr__(self):
         return (
             factory_name(type(self)) + f"({repr(self.dom)}, {len(self.cod)})")
@@ -788,11 +738,8 @@ class Copy(Cofunction):
     def __str__(self):
         return self.name
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Copy:
-        return cls(from_tree(tree["dom"]), len(from_tree(tree["cod"])))
 
-
+@Diagram.factory
 class Discard(Copy):
     """
     The discard of an atomic type :code:`x`.
@@ -819,7 +766,8 @@ class Discard(Copy):
         return cls.atomic_strategy(types).map(cls)
 
 
-class Sum(symmetric.Sum, Box):
+@Diagram.extend
+class Sum(symmetric.Diagram.Sum, Box):  # ty: ignore[inconsistent-mro]
     """
     A markov sum is a symmetric sum and a markov box.
 
@@ -847,6 +795,7 @@ class Sum(symmetric.Sum, Box):
         self.affine = len(self.terms) == 1 and self.terms[0].is_affine
 
 
+@Diagram.extend
 class Functor(symmetric.Functor):
     """
     A Markov functor is a symmetric functor that preserves copies.
@@ -881,15 +830,14 @@ class Functor(symmetric.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Copy) and hasattr(self.cod, "copy"):
-            return self.cod.copy(self(other.dom), len(other.cod))
         if isinstance(other, Cofunction) and hasattr(
-                self.cod.ar, "cofunction_factory")\
+                self.cod.ar, "Cofunction") and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             sizes = [finset.Nat(len(self(x))) for x in other.dom]
             return self.cod.ar.from_cofunction(finset.Cofunction.cofunction(
                 other.cofunc.inside, sizes).inside, self(other.dom))
         if isinstance(other, Cofunction) and hasattr(self.cod, "copy")\
+                and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             cofunction = getattr(self.cod, "cofunction", None)\
                 or MarkovCategory.cofunction.__func__.__get__(self.cod)
@@ -902,24 +850,12 @@ class Functor(symmetric.Functor):
         return result
 
 
-Box.__init__.__signature__ = Signature([
-    *list(signature(monoidal.Box.__init__).parameters.values())[:-1], *(
-        param.replace(kind=Parameter.KEYWORD_ONLY) for init in (
-            cat.Box.__init__, Box.__init__)
-        for param in signature(init).parameters.values()
-        if param.default is not Parameter.empty)])
+Box.__init__.__signature__ = Signature((
+    Parameter("self", Parameter.POSITIONAL_ONLY), *cat.parameters(Box)))
 
 CMap = cmap.CMap[Diagram]
 
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Diagram.copy_factory = Copy
-Diagram.cofunction_factory = Cofunction
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
 Id = Diagram.id
 
 
@@ -966,6 +902,7 @@ class TermBase(symmetric.TermBase):
     >>> assert Equation(unused.to_term().eval(), unused)
     >>> assert not Equation(unused, Diagram.discard(x) @ x)
     """
+    arrow = Diagram
     strategy = classmethod(symmetric.TermBase.strategy.__func__)
 
     @classmethod
@@ -992,25 +929,7 @@ class TermBase(symmetric.TermBase):
         return Equation(term.expand().eval(), term.eval())
 
 
-class Variable(TermBase, symmetric.Variable):
-    """
-    A variable with a name and a type of one wire, an identity diagram.
-
-    Parameters:
-        name : The name of the variable.
-        cod : The type of the variable.
-    """
-
-
-class Constant(TermBase, symmetric.Constant):
-    """
-    A box as a term, with its domain as stack.
-
-    Parameters:
-        box : The box.
-    """
-
-
+@TermBase.extend
 class Application(TermBase, symmetric.Application):
     """
     The application of a term to an argument with no stack: the variables
@@ -1045,6 +964,7 @@ class Application(TermBase, symmetric.Application):
         return self.wire(functor, wiring, self.dom) >> super().eval(functor)
 
 
+@TermBase.extend
 class Kappa(TermBase, symmetric.Kappa):
     """
     The abstraction of some ``variables`` in a ``body``, in any order and
@@ -1081,7 +1001,8 @@ class Kappa(TermBase, symmetric.Kappa):
         return len(set(variables)) == len(variables)
 
 
-class Let(Application, symmetric.Let):
+@TermBase.extend
+class Let:
     """
     The statement ``let x = c in e`` of a category with copies and
     discards, see :class:`~discopy.monoidal.Let`, inlined only when it uses
@@ -1106,13 +1027,11 @@ class Let(Application, symmetric.Let):
         category that uses its variable exactly once, neither copying nor
         discarding its expression.
         """
-        return symmetric.Let.contractible(func, arg)\
+        return symmetric.TermBase.Let.contractible(func, arg)\
             and func.body.count(func.head) == 1
 
 
-type Term = Variable | Constant | Application | Kappa | Let
-
-
+@TermBase.extend
 @dataclass
 class Sampler(symmetric.Sampler):
     """
@@ -1137,11 +1056,9 @@ class Sampler(symmetric.Sampler):
             else bound[1:] if kind == 2 else bound
 
 
-TermBase.functor, TermBase.sampler_factory = Functor.id(Diagram), Sampler
-TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
-TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
-TermBase.let_factory = Let
-Diagram.term_factory = Ty.term_factory = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
 
 Bubble = Box.from_args
+
+export(__name__)

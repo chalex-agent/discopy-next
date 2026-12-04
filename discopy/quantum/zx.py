@@ -58,16 +58,15 @@ from operator import index
 from typing import ClassVar, NamedTuple
 
 from discopy import (
-    cat, frobenius, hypergraph, messages, rigid, tensor, quantum)
+    frobenius, hypergraph, messages, rigid, tensor, quantum)
 from discopy.cat import factory
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, U1, CX, CZ, Controlled, Sqrt, format_number)
 from discopy.quantum.gates import Scalar as GatesScalar
-from discopy.rigid import Sum, Nat
+from discopy.rigid import Nat
 from discopy.tensor import Dim, backend
-from discopy.utils import (
-    BinaryBoxConstructor, assert_isatomic, factory_name, unbiased)
+from discopy.utils import export, assert_isatomic, factory_name, unbiased
 
 
 @factory
@@ -90,9 +89,9 @@ class Diagram(tensor.Diagram[complex]):
 
     >>> assert not H.is_deterministic and not H.is_affine
     """
-    swap_factory: ClassVar[type["Swap"]]
-    sum_factory: ClassVar[type["Sum"]]
-    permutation_factory: ClassVar[type["Permutation"]]
+    Swap: ClassVar[type["Swap"]]
+    Sum: ClassVar[type["tensor.Sum"]]
+    Permutation: ClassVar[type["tensor.Permutation"]]
     ob = Nat
 
     strategy = classmethod(frobenius.Diagram.strategy.__func__)
@@ -114,18 +113,33 @@ class Diagram(tensor.Diagram[complex]):
         return tensor.Diagram.swap.__func__(Diagram, left, right)
 
     @staticmethod
-    def cup_factory(left, right):
+    def Cup(left, right):
+        """
+        The cup of a ZX diagram, a :class:`Z` spider.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Diagram.Cup(x, x) == Z(2, 0)
+        """
         del left, right
         return Z(2, 0)
 
     @staticmethod
-    def cap_factory(left, right):
-        """ The cap of a ZX diagram, the dagger of its cup. """
+    def Cap(left, right):
+        """
+        The cap of a ZX diagram, the dagger of its cup.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Diagram.Cap(x, x) == Z(0, 2) == Diagram.Cup(x, x).dagger()
+        """
         del left, right
         return Z(0, 2)
 
     @staticmethod
-    def spider_factory(n_legs_in, n_legs_out, typ, phase=None):
+    def Spider(n_legs_in, n_legs_out, typ, phase=None):
         """
         The spider of a ZX diagram on one qubit, a :class:`Z` spider, so that
         a functor into ZX diagrams rebuilds a spider as the cups and caps.
@@ -242,7 +256,7 @@ class Diagram(tensor.Diagram[complex]):
                 graph.add_edge_table(edge_table)
                 scan = scan[:offset] + len(box.cod) * [(node, False)]\
                     + scan[offset + len(box.dom):]
-            elif isinstance(box, Permutation):
+            elif isinstance(box, Diagram.Permutation):
                 segment = scan[offset:offset + len(box.dom)]
                 scan[offset:offset + len(box.dom)] = [
                     segment[i] for i in box.perm]
@@ -357,6 +371,7 @@ class Diagram(tensor.Diagram[complex]):
         return diagram if number == 1 else scalar(number) @ diagram
 
 
+@Diagram.extend
 class Box(tensor.Box[complex], Diagram):
     """
     A ZX box is a tensor box in a ZX diagram.
@@ -412,29 +427,10 @@ class Box(tensor.Box[complex], Diagram):
         return st.one_of(spiders, st.sampled_from(others)) if others\
             else spiders
 
-    def __repr__(self):
-        if self.is_dagger is None:
-            return super().__repr__()[:-1] + ", is_dagger=None)"
-        return super().__repr__()
 
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        return tree if self.is_dagger is not None else tree | {
-            "is_dagger": None}
-
-
-class Sum(tensor.Sum[complex], Box):
-    """
-    A formal sum of ZX diagrams with the same domain and codomain.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Dim) : The domain of the formal sum.
-        cod (Dim) : The codomain of the formal sum.
-    """
-
-
-class Elementwise(tensor.Elementwise[complex], Box):
+@Diagram.extend
+class Elementwise(  # ty: ignore[inconsistent-mro]
+        tensor.Elementwise[complex], Box):
     """
     A ZX elementwise box is a tensor one in a ZX diagram, which
     differentiates as a ZX box does.
@@ -445,11 +441,8 @@ class Elementwise(tensor.Elementwise[complex], Box):
     grad = Box.grad
 
 
-class Permutation(tensor.Permutation[complex], Box):
-    "A permutation in a ZX diagram."
-
-
-class Swap(Permutation, tensor.Swap[complex], BinaryBoxConstructor, Box):
+@Diagram.extend
+class Swap(Diagram.Permutation, tensor.Diagram.Swap[complex], Box):
     """
     Swap in a ZX diagram.
 
@@ -535,22 +528,6 @@ class Spider(tensor.Spider[complex], Box):
         return f"{factory_name(type(self))}("\
             f"{len(self.dom)}, {len(self.cod)}{phase_str})"
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> "Spider":
-        """
-        Decode the tree of :meth:`~discopy.frobenius.Spider.to_tree`, whose
-        type is a qubit that the constructor supplies.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(Z(1, 2, .5))) == Z(1, 2, .5)
-        """
-        return cls(
-            tree["n_legs_in"], tree["n_legs_out"], tree.get("phase", 0))
-
-    def subs(self, *args):
-        phase = cat.rsubs(self.phase, *args)
-        return type(self)(len(self.dom), len(self.cod), phase=phase)
-
     def grad(self, var, **params):
         """
         The gradient of a spider is a formal sum, see arXiv:2103.07960: the
@@ -560,7 +537,7 @@ class Spider(tensor.Spider[complex], Box):
         shifted by half a turn, which negates that entry and fixes the other.
         """
         if var not in self.free_symbols:
-            return Sum((), self.dom, self.cod)
+            return Diagram.Sum((), self.dom, self.cod)
         gradient = self.phase.diff(var)
         gradient = complex(gradient) if not gradient.free_symbols else gradient
         n_legs_in, n_legs_out = len(self.dom), len(self.cod)
@@ -645,31 +622,12 @@ class Scalar(Box):
     def __str__(self):
         return f"scalar({format_number(self.data, exact=True)})"
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({format_number(self.data, exact=True)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> "Scalar":
-        """
-        Decode a scalar, which the inherited :meth:`to_tree` writes with its
-        data beside the name and the empty boundary its constructor sets.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(scalar(2))) == scalar(2)
-        """
-        return cls(tree["data"])
-
-    def subs(self, *args):
-        data = cat.rsubs(self.data, *args)
-        return Scalar(data)
-
     def dagger(self):
         return Scalar(self.data.conjugate())
 
     def grad(self, var, **params):
         if var not in self.free_symbols:
-            return Sum((), self.dom, self.cod)
+            return Diagram.Sum((), self.dom, self.cod)
         return Scalar(self.data.diff(var))
 
 
@@ -733,10 +691,6 @@ H.drawing_name, H.tikzstyle_name, = "", "H"
 H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
-Diagram.box_factory = Box
-Diagram.swap_factory, Diagram.sum_factory = Swap, Sum
-Diagram.elementwise_factory = Elementwise
-Diagram.permutation_factory = Permutation
 Id = Diagram.id
 
 
@@ -957,7 +911,9 @@ class Number:
 ONE = Number()
 
 
-class Hypergraph(hypergraph.Hypergraph):
+@Diagram.factory
+class Hypergraph(
+        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
     """
     A ZX diagram as a hypergraph, graph-like in the sense of
     :cite:t:`DuncanEtAl20`: its spiders are the green spiders, each with its
@@ -1006,18 +962,30 @@ class Hypergraph(hypergraph.Hypergraph):
         return (Diagram, )
 
     @classmethod
-    def cup_factory(cls, left, right) -> hypergraph.Hypergraph:
+    def Cup(cls, left, right) -> hypergraph.Hypergraph:
         """
         The cup :code:`Z(2, 0)` as a box rather than a spider, for
         :meth:`to_diagram` to trace a wire it cuts open: as a spider,
         :meth:`from_box` would wire the cut back as it was.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Hypergraph.Cup(x, x).to_diagram() == Z(2, 0)
         """
-        return super().from_box(Diagram.cup_factory(left, right))
+        return super().from_box(Diagram.Cup(left, right))
 
     @classmethod
-    def cap_factory(cls, left, right) -> hypergraph.Hypergraph:
-        """ The cap :code:`Z(0, 2)` as a box, see :meth:`cup_factory`. """
-        return super().from_box(Diagram.cap_factory(left, right))
+    def Cap(cls, left, right) -> hypergraph.Hypergraph:
+        """
+        The cap :code:`Z(0, 2)` as a box, see :meth:`Cup`.
+
+        Example
+        -------
+        >>> x = Z(1, 1).dom
+        >>> assert Hypergraph.Cap(x, x).to_diagram() == Z(0, 2)
+        """
+        return super().from_box(Diagram.Cap(left, right))
 
     # pylint: disable=too-many-arguments,too-many-positional-arguments
     # pylint: disable=redefined-outer-name
@@ -2150,7 +2118,6 @@ class Agenda:
         return bool(self.spiders)
 
 
-Diagram.hypergraph_factory = Hypergraph
-
-
 Bubble = Elementwise.from_args
+
+export(__name__)

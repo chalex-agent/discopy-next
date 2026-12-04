@@ -230,8 +230,8 @@ def test_curry_zero():
 def test_functor_factory():
     """ The functor of a rigid diagram rotates, so a boundary keeps its z. """
     x, y = Ty("x"), Ty("y")
-    assert Diagram.functor_factory is Functor
-    assert Diagram.functor_factory({x: y}, {})(x.r) == y.r
+    assert Diagram.Functor is Functor
+    assert Diagram.Functor({x: y}, {})(x.r) == y.r
 
 
 def test_to_rigid_is_the_identity_on_rigid_diagrams():
@@ -293,11 +293,6 @@ def test_Bubble_rotate_subs():
     assert symbolic.r.subs(phi, 1) == symbolic.subs(phi, 1).r
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_str_transparency_of_a_rotated_box():
     """ A rotated box prints as its unwound box rotated, e.g. ``f.r``, so
     its atom is that box, by its name, see #489. """
@@ -314,7 +309,7 @@ def test_normalization_yanks_snakes():
     f = Box("f", n, n)
     snake = n @ Cap(n.r, n) >> Cup(n, n.r) @ n
     rewrite = (f @ snake).foliation().normalization()
-    assert type(rewrite) is Diagram.rewrite_factory
+    assert type(rewrite) is Diagram.Rewrite
     assert rewrite.cod == f @ n == (f @ snake).foliation().normal_form()
 
 

@@ -695,7 +695,7 @@ def to_drawing(diagram: monoidal.Diagram, **weights: float) -> Optimised:
     """
     if not diagram.inside and diagram.dom:
         return OpenQP.id(diagram.dom, height=1).solve(**weights)
-    return OpenQP.functor(diagram.factory)(diagram).solve(**weights)
+    return OpenQP.functor(diagram.ar)(diagram).solve(**weights)
 
 
 def displacement(top: int, bottom: int, constant: float = 0.) -> tuple:

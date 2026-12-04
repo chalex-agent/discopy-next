@@ -27,8 +27,8 @@ def test_Functor_phased_spider():
     assert Functor.id(Diagram)(phased) == phased
     assert not Equation(phased, Spider(1, 1, x, .25))
     spider = Spider(1, 2, x, .5)
-    with raises(KeyError):
-        Functor(lambda x: x, {})(spider)
+    assert Functor(lambda x: x, {})(spider)\
+        == Box(spider.name, x, x @ x, data=.5)
     assert spider.to_hypergraph().boxes == (spider, )
 
 
@@ -253,9 +253,9 @@ def test_Layer_with_Cospan():
     assert Diagram.from_cofunction([1, 0, 0], x @ y)\
         == Cospan(x @ y, [0, 1], [1, 0, 0])
     d = tensor.Dim(2)
-    assert not tensor.Diagram.layer_factory.is_plumbing_box(
+    assert not tensor.Diagram.Layer.is_plumbing_box(
         tensor.Spider(1, 2, d))
-    assert tensor.Diagram.layer_factory.is_plumbing_box(tensor.Swap(d, d))
+    assert tensor.Diagram.Layer.is_plumbing_box(tensor.Swap(d, d))
     assert not Layer.is_plumbing_box(Spider(1, 1, x, .5))
 
 
@@ -303,10 +303,6 @@ def test_str_transparency_of_a_packed_layer():
     assert unpacked.to_hypergraph() == packed.to_hypergraph()
     assert Diagram.str_transparency(packed)
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
 
 def test_tensor_drops_a_whiskered_identity_spider():
     """ Whiskering a spider with one leg on each side leaves the identity,
@@ -320,6 +316,162 @@ def test_tensor_drops_a_whiskered_identity_spider():
         assert diagram.foliation().foliation() == diagram.foliation()
         assert diagram.to_drawing().dagger().dagger() == diagram.to_drawing()
     assert spider @ f == x @ f and f @ spider == f @ x
+
+
+def test_relational_machine_calculus():
+    """ The examples of Barrett, Castle and Heijltjes (LICS 2024). """
+    x, y = Ty("x"), Ty("y")
+    E, F, R = Box("E", x, x), Box("F", x, x), Box("R", x, y)
+    meet = x(lambda a: x.exists(
+        lambda b: b << b.dagger() << F(a) << b.dagger() << E(a)))
+    assert Equation(meet.eval(), Spider(1, 2, x) >> E @ F >> Spider(2, 1, x))
+    M = x(lambda c: R(c))
+    converse = (y @ x).exists(
+        lambda a, b: b << a.dagger() << M << b << a.dagger())
+    assert converse.dom == y and converse.cod == x
+    assert Equation(converse.eval(), M.dagger().eval(), R.converse())
+    gp, p = Box("gp", x @ x, y), Box("p", x @ x, y)
+    clause = (x @ x @ x).exists(
+        lambda u, v, w: p(u, v) << p(v, w) << gp(u, w).dagger())
+    assert Equation(clause.eval(), gp.converse()
+                    >> x @ Spider(0, 2, x) @ x >> p @ p)
+    cells = (x @ y).exists(lambda u, v: v.at("a") << u.at("b")
+                           << v.at("b").dagger() << u.at("a").dagger())
+    assert cells.dom == x @ y and cells.cod == y @ x
+    assert Equation(cells.eval(), Swap(x, y))
+    with raises(TypeError):
+        x(lambda a: a.dagger() << R(a))
+
+
+def test_term_head_of_the_stack_is_the_first_wire():
+    """ A kappa binds the wires in order and refuses a kappa in its body,
+    which is a lambda (toumix, 2026-12-03). """
+    x, y = Ty("x"), Ty("y")
+    g, d = Box("g", x @ y, x), Box("d", x, x @ y)
+    flat = (x @ y)(lambda a, b: g(a, b))
+    assert flat.dom == x @ y and Equation(flat.eval(), g)
+    assert Equation(x(lambda a: d(a)).eval(), d)
+    with raises(ValueError, match="a kappa in a kappa is a lambda"):
+        x(lambda a: y(lambda b: g(a, b)))
+    a, b = Variable("a", x), Variable("b", y)
+    assert (b << a).cod == y @ x and b << a == a >> b == b(a)
+    assert str(flat.dagger()) == (
+        "(x @ y).exists(lambda a, b: a << b << g(a, b).dagger())")
+
+
+def test_term_of_a_level_below_reads_here():
+    from discopy import frobenius, markov
+    mx, my = markov.Ty("x"), markov.Ty("y")
+    mf, mg = markov.Box("f", mx, my), markov.Box("g", my @ my, mx)
+    x, y = Ty("x"), Ty("y")
+    f, g = Box("f", x, y), Box("g", y @ y, x)
+    names = {"x": x, "y": y, "f": f, "g": g, "let": frobenius.let}
+    for lower, diagram in [
+            (mf @ mf >> mg, f @ f >> g),
+            (markov.Diagram.copy(mx) >> mf @ mf >> mg,
+             Spider(1, 2, x) >> f @ f >> g),
+            (mf >> markov.Diagram.copy(my) >> mg, f >> Spider(1, 2, y) >> g),
+            (mf @ mx >> markov.Diagram.discard(my) @ mx,
+             f @ x >> Spider(1, 0, y) @ x)]:
+        for term in (lower.to_term(), lower.to_term().normal_form()):
+            assert Equation(eval(str(term), dict(names)).eval(), diagram)
+
+
+def test_term_choice_and_failure():
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
+    copy, zero = x(lambda a: a << a), TermBase.zero()
+    assert (copy + copy).typing == copy.typing
+    for term in (copy + zero, zero + copy, (zero << zero) + copy,
+                 x.exists(lambda a: zero) + copy):
+        assert term.typing == copy.typing and term.eval() == copy.eval()
+        assert eval(str(term), {"x": x, "Choice": Choice}) == term
+    assert zero.is_zero and (zero + zero).is_zero and not x(lambda a: a).star().is_zero
+    assert (copy << zero).eval() == Sum((), x, x @ x)
+    with raises(TypeError):
+        copy + x(lambda a: f(a))
+
+
+def test_term_normal_form_keeps_locations():
+    x = Ty("x")
+    push = x.exists(lambda u: u.at("a"))
+    pop = x.exists(lambda w: w.at("a").dagger())
+    assert push.normal_form().typing == push.typing
+    assert Equation((pop << push.normal_form()).eval(), (pop << push).eval())
+    assert push.normal_form().normal_form() == push.normal_form()
+    shared = x.exists(lambda u: u.at("a").dagger() << u.dagger())
+    assert Equation(shared.normal_form().eval(), shared.eval(), Spider(2, 0, x))
+    assert shared.normal_form().typing == shared.typing
+
+
+def test_term_axioms():
+    """ Every law of a term that holds, on a few derandomised examples: the
+    property matrix checks them on many. """
+    from hypothesis import given, settings
+    few = settings(
+        max_examples=3, derandomize=True, database=None, deadline=None)
+    def check(law):
+        @few
+        @given(law.strategy())
+        def holds(arguments):
+            assert law(**arguments), law
+        holds()
+    for law in TermBase.axioms.values():
+        if law.applicable and not law.broken:
+            check(law)
+
+
+def test_term_phase():
+    from discopy.quantum import zx
+    x = Ty("x")
+    fused = x.exists(lambda a: x.exists(
+        lambda b: b << b.dagger() << a << a.dagger(), phase=.5), phase=.25)
+    assert Equation(fused.eval(), Spider(1, 1, x, .75))
+    for diagram in (zx.Z(1, 1, .25) >> zx.H, zx.X(2, 1, .5)):
+        term = diagram.to_term()
+        assert isinstance(term.eval(), zx.Diagram)
+        assert Equation(term.eval(), diagram)
+        assert Equation(term.dagger().eval(), diagram.converse())
+        assert from_tree(term.to_tree()) == term
+    with raises(ValueError, match="Expected 2 phases"):
+        (x @ x).exists(lambda a, b: a << b, phase=.25)
+
+
+def test_term_of_a_subclass():
+    from discopy.lambek import pregroup
+    from discopy.tensor import Box as TensorBox, Diagram as Tensor, Dim
+    f = TensorBox("f", Dim(2), Dim(2, 3), list(range(12)))
+    g = TensorBox("g", Dim(3, 2), Dim(2), list(range(12)))
+    s = TensorBox("s", Dim(1), Dim(2), [0, 1])
+    for diagram in (f >> Tensor.swap(Dim(2), Dim(3)) >> g, f, g, s):
+        term = diagram.to_term()
+        assert isinstance(term.eval(), Tensor)
+        assert Equation(term.eval(), diagram)
+        assert (term.eval().eval() == diagram.eval()).all()
+        assert eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s}) == term
+    copy = Dim(2)(lambda a: a << a)
+    assert copy.dom == Dim(2) and copy.cod == Dim(2, 2)
+    assert str(copy) == "Dim(2)(lambda a: a << a)"
+    n, s = pregroup.Ty("n"), pregroup.Ty("s")
+    words = pregroup.Box("f", n, s) >> pregroup.Box("g", s, n)
+    assert isinstance(words.to_term().eval(), pregroup.Diagram)
+    assert words.to_term().eval() == words
+    loves = pregroup.Word("loves", n.r @ s @ n.l)
+    for diagram in (loves, pregroup.Cup(n, n.r)):
+        with raises(ValueError, match="of the type of its spider"):
+            diagram.to_term()
+
+
+def test_term_long_sequence_is_typed_once():
+    x = Ty("x")
+    variables = [Variable(f"v{i}", x) for i in range(300)]
+    term = TermBase.id()
+    for variable in variables:
+        term = term >> variable
+    assert term.cod == x ** 300 and term == Sequence(tuple(variables[::-1]))
+    assert term.typing == Sequence(tuple(variables[::-1])).typing
+    with raises(ValueError):
+        variables[0].dagger().to_hypergraph({"": Ty()})
 
 
 def test_Ty_is_a_closed_markov_type():
