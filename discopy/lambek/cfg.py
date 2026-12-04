@@ -24,9 +24,9 @@ Axioms
 
 The axioms of multicategories (aka operads) hold on the nose.
 
->>> x, y = Ty('x'), Ty('y')
->>> f, g = Rule(x @ x, x, name='f'), Rule(x @ y, x, name='g')
->>> h = Rule(y @ x, x, name='h')
+>>> x, y = Ty("x"), Ty("y")
+>>> f, g = Rule(x @ x, x, name="f"), Rule(x @ y, x, name="g")
+>>> h = Rule(y @ x, x, name="h")
 >>> assert f(g, h) == Tree(f, *[g, h])
 
 >>> assert Id(x)(f) == f == f(Id(x), Id(x))
@@ -40,7 +40,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from discopy import messages, monoidal
-from discopy.cat import factory, Functor
+from discopy.abc import Category
+from discopy.cat import category, Functor
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.lambek import thue
 from discopy.monoidal import Ty
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
     import nltk
 
 
-@factory
+@category
 class Tree:
     """
     A tree is a rule for the ``root`` and a list of trees called ``branches``,
@@ -62,10 +63,10 @@ class Tree:
 
     We build a syntax tree from a context-free grammar.
 
-    >>> n, d, v = Ty('N'), Ty('D'), Ty('V')
-    >>> vp, np, s = Ty('VP'), Ty('NP'), Ty('S')
-    >>> Caesar, crossed = Word('Caesar', n), Word('crossed', v)
-    >>> the, Rubicon = Word('the', d), Word('Rubicon', n)
+    >>> n, d, v = Ty("N"), Ty("D"), Ty("V")
+    >>> vp, np, s = Ty("VP"), Ty("NP"), Ty("S")
+    >>> Caesar, crossed = Word("Caesar", n), Word("crossed", v)
+    >>> the, Rubicon = Word("the", d), Word("Rubicon", n)
     >>> VP, NP = Rule(n @ v, vp), Rule(d @ n, np)
     >>> S = Rule(vp @ np, s)
     >>> sentence = S(VP(Caesar, crossed), NP(the, Rubicon))
@@ -140,28 +141,28 @@ class Tree:
         Example
         -------
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> f, a = Rule(x @ x, x, name='f'), Word('a', x)
+        >>> x = Ty("x")
+        >>> f, a = Rule(x @ x, x, name="f"), Word("a", x)
         >>> assert loads(dumps(f(f(a, a), a))) == f(f(a, a), a)
         """
-        return {'factory': factory_name(type(self)),
-                'root': self.root.to_tree(),
-                'branches': [branch.to_tree() for branch in self.branches]}
+        return {"factory": factory_name(type(self)),
+                "root": self.root.to_tree(),
+                "branches": [branch.to_tree() for branch in self.branches]}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Tree:
         """ Decode a serialised tree, see :meth:`to_tree`. """
-        return cls(*map(from_tree, [tree['root']] + tree['branches']))
+        return cls(*map(from_tree, [tree["root"]] + tree["branches"]))
 
     def to_diagram(self) -> monoidal.Diagram:
         """
         Interface between Tree and monoidal.Diagram.
 
-        >>> x = Ty('x')
-        >>> f = Rule(x @ x, x, name='f')
+        >>> x = Ty("x")
+        >>> f = Rule(x @ x, x, name="f")
         >>> tree = f(f(f, f), f)
         >>> tree.to_diagram().foliation().draw(
-        ...     doctest='docs/_static/lambek/tree-to-diagram.svg')
+        ...     doctest="docs/_static/lambek/tree-to-diagram.svg")
 
         .. image:: /_static/lambek/tree-to-diagram.svg
             :align: center
@@ -210,8 +211,8 @@ class Rule(Tree, thue.Rule):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Rule(x @ y, x, name='f')
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Rule(x @ y, x, name="f")
     >>> assert (f[::-1].dom, f[::-1].cod) == (x, x @ y)
     >>> assert f[::-1][::-1] == f != f[::-1]
     """
@@ -219,7 +220,7 @@ class Rule(Tree, thue.Rule):
             self, dom: monoidal.Ty, cod: monoidal.Ty, name: str | None = None,
             **params):
         assert_isinstance(dom, Ty)
-        assert_isatomic(dom if params.get('is_dagger', False) else cod, Ty)
+        assert_isatomic(dom if params.get("is_dagger", False) else cod, Ty)
         thue.Rule.__init__(self, dom=dom, cod=cod, name=name, **params)
         Tree.__init__(self, root=self)
 
@@ -263,12 +264,9 @@ class Id(Rule):
     def __init__(self, dom):
         Rule.__init__(self, dom, dom, name=f"Id({dom})")
 
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.dom!r})"
-
     @classmethod
     def from_tree(cls, tree: dict) -> Id:
-        return cls(from_tree(tree['dom']))
+        return cls(from_tree(tree["dom"]))
 
     def dagger(self) -> Id:
         return self
@@ -277,7 +275,7 @@ class Id(Rule):
         return monoidal.Id(self.dom)
 
 
-class Operad:
+class Operad(Category):
     """
     An operad is a category with a method ``__call__`` which constructs a tree
     from a root and a list of branches.
@@ -302,7 +300,8 @@ class Algebra(Functor):
             The mapping from domain to codomain operations.
         cod (Operad) : The codomain of the algebra.
     """
-    dom = cod = Operad()
+    dom = cod = Operad
+    requires = Operad
 
     def __call__(self, other):
         if isinstance(other, Id):

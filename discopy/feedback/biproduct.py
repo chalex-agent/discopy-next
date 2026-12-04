@@ -38,10 +38,10 @@ Example
 A running sum merges its input with its own output, delayed, then copies it
 out and back:
 
->>> x = Ty('x')
->>> running_sum = (Merge(x) >> Copy(x)).trace()
->>> assert (running_sum.dom, running_sum.cod) == (x, x)
->>> assert Matrix(x, x, [[2]]).delay() == Matrix(x.d, x.d, [[2]])
+>>> X = Ty("X")
+>>> running_sum = (Merge(X) >> Copy(X)).trace()
+>>> assert (running_sum.dom, running_sum.cod) == (X, X)
+>>> assert Matrix(X, X, [[2]]).delay() == Matrix(X.d, X.d, [[2]])
 
 Note
 ----
@@ -58,55 +58,27 @@ sides.
 
 from __future__ import annotations
 
-from discopy.utils import BinaryBoxConstructor
-from discopy import biproduct, feedback, messages, monoidal
+from discopy import biproduct, messages, monoidal
 from discopy.abc import TracedCategory
 from discopy.biproduct import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.cat import factory, kappa_calculus
-from discopy.feedback import comarkov, markov, symmetric
+from discopy.cat import category, kappa_calculus
+from discopy.feedback import comarkov, markov
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire)
-
-
-@factory
-class Ty(biproduct.Ty, markov.Ty, comarkov.Ty):
-    """
-    A biproduct feedback type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(biproduct.Nat, markov.Nat, comarkov.Nat, Ty):
-    """
-    A natural number ``n`` seen as a biproduct feedback type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+from discopy.utils import export
 
 
 class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
     """
     A biproduct feedback layer is a biproduct layer that delays.
 
-    >>> x = Ty('x')
-    >>> assert Layer(Copy(x), x).delay() == Layer(Copy(x.d), x.d)
+    >>> X = Ty("X")
+    >>> assert Layer(Copy(X), X).delay() == Layer(Copy(X.d), X.d)
     """
 
 
-@factory
+@category
 class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
     """
     A biproduct feedback diagram is a biproduct diagram and a Markov and a
@@ -119,14 +91,13 @@ class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> loop = (Merge(x) >> f >> Copy(x)).trace()
-    >>> assert Equation(loop >> Copy(x), Copy(x) >> loop @ loop)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> loop = (Merge(X) >> f >> Copy(X)).trace()
+    >>> assert Equation(loop >> Copy(X), Copy(X) >> loop @ loop)
     """
-    ob = Ty
-    layer_factory = Layer
-    spider_factory = vars(biproduct.Diagram)["spider_factory"]
+    Layer = Layer
+    Spider = vars(biproduct.Diagram)["Spider"]
     hypergraph_section = monoidal.Diagram.hypergraph_section
     trace_naturality_left = TracedCategory.trace_naturality_left.failing(
         messages.OPAQUE_TRACE)
@@ -142,7 +113,8 @@ class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
         messages.OPAQUE_TRACE)
 
 
-class Box(biproduct.Box, markov.Box, comarkov.Box, Diagram):
+@Diagram.extend
+class Box:
     """
     A biproduct feedback box is a biproduct box and a feedback box.
 
@@ -154,20 +126,21 @@ class Box(biproduct.Box, markov.Box, comarkov.Box, Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> assert Equation(f.delay() >> Copy(x.d), Copy(x.d) >> f.d @ f.d)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> assert Equation(f.delay() >> Copy(X.d), Copy(X.d) >> f.d @ f.d)
     """
     serialised_attrs = markov.Box.serialised_attrs
 
 
-class Matrix(biproduct.Matrix, Box):
+@Diagram.extend
+class Matrix:
     """
     A matrix of paths in a biproduct feedback diagram, which delays as its
     wires do.
 
-    >>> x = Ty('x')
-    >>> assert Matrix(x, x @ x, [[1, 1]]) == Diagram.copy(x)
+    >>> X = Ty("X")
+    >>> assert Matrix(X, X @ X, [[1, 1]]) == Diagram.copy(X)
     """
     serialised_attrs = biproduct.Matrix.serialised_attrs
 
@@ -175,124 +148,57 @@ class Matrix(biproduct.Matrix, Box):
 Layer.plumbing = (monoidal.Ty, Matrix)
 
 
-class Permutation(biproduct.Permutation, symmetric.Permutation, Box):
-    """
-    A permutation in a biproduct feedback diagram.
-
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Permutation(x @ y, [1, 0]).rows == [[0, 1], [1, 0]]
-    """
+Matrix.register(Diagram.Permutation)
 
 
-Matrix.register(Permutation)
-
-
-class Swap(Permutation, biproduct.Swap, symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    """
-    A swap in a biproduct feedback diagram.
-
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Swap(x, y).delay() == Swap(x.d, y.d)
-    """
-
-
+@Diagram.extend
 class Copy(biproduct.Copy, Matrix):
     """
     A copy in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
-    >>> assert Copy(x).delay() == Copy(x.d)
+    >>> X = Ty("X")
+    >>> assert Copy(X).delay() == Copy(X.d)
     """
 
 
+@Diagram.extend
 class Discard(biproduct.Discard, Copy):
     """
     A discard in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
-    >>> assert Discard(x).dagger() == Noise(x)
+    >>> X = Ty("X")
+    >>> assert Discard(X).dagger() == Noise(X)
     """
 
 
+@Diagram.extend
 class Merge(biproduct.Merge, Matrix):
     """
     A merge in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
-    >>> assert Merge(x).delay() == Merge(x.d)
+    >>> X = Ty("X")
+    >>> assert Merge(X).delay() == Merge(X.d)
     """
 
 
+@Diagram.extend
 class Noise(biproduct.Noise, Merge):
     """
     A noise in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
-    >>> loop = Box('f', x @ x, x @ x).trace()
-    >>> assert Equation(Noise(x) >> loop, Noise(x))
+    >>> X = Ty("X")
+    >>> loop = Box("f", X @ X, X @ X).trace()
+    >>> assert Equation(Noise(X) >> loop, Noise(X))
     """
 
 
-class Sum(biproduct.Sum, markov.Sum, comarkov.Sum, Box):
-    """
-    A biproduct feedback sum is a biproduct and a feedback sum.
-
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
-    >>> assert Equation(f + g, Copy(x) >> f @ g >> Merge(x))
-    """
-
-
-class Functor(biproduct.Functor, markov.Functor, comarkov.Functor):
-    """
-    A biproduct feedback functor is a biproduct and a feedback functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> F = Functor({x: x @ x}, {})
-    >>> assert F(Copy(x)) == Diagram.copy(x @ x)
-    """
-    dom = cod = Diagram
-
-
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.matrix_factory = Matrix
-Diagram.cofunction_factory = Diagram.function_factory = Matrix
-Diagram.copy_factory, Diagram.discard_factory = Copy, Discard
-Diagram.merge_factory, Diagram.noise_factory = Merge, Noise
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 
-class TraceTerm(markov.TraceTerm, comarkov.TraceTerm, TermBase):
-    """
-    The binding of a recursive variable in a traced biproduct category, see
-    :class:`~discopy.feedback.TraceTerm`.
+Bubble = Diagram.Box.from_args
 
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> term = u.trace(lambda w: Constant(f)(Variable('a', x), w))
-    >>> assert isinstance(term, TraceTerm) and term.eval() == f.trace()
-    """
-
-
-TermBase.trace_factory = TraceTerm
-Term = Variable | Constant | Application | Kappa | Let | TraceTerm
-
-
-Bubble = Box.from_args
+export(__name__)

@@ -91,7 +91,7 @@ from discopy.feedback import markov
 from discopy.feedback.markov import Box, Diagram, Ty
 from discopy.monoidal import Equation
 
-Para = para.Markov[Diagram]
+Para = para.Para(Diagram)
 A, B, C, P, Q = map(Ty, "ABCPQ")
 f = Para(A, B, Box("f", A @ P, B), param=P)
 g = Para(B, C, Box("g", B @ Q, C), param=Q)
@@ -153,13 +153,13 @@ Real = PythonTy(float)
 numeric = markov.Functor(
     ob_map={A: Real, S: Real},
     ar_map={
-        nil: para.Markov[Function](
+        nil: para.Para(Function)(
             PythonTy(), Real, Function(lambda p: p, Real, Real), param=Real),
-        cons: para.Markov[Function](
+        cons: para.Para(Function)(
             Real @ Real, Real,
             Function(lambda a, s, p: a + p * s, Real ** 3, Real),
             param=Real)},
-    cod=para.Markov[Function])
+    cod=para.Para(Function))
 
 
 def recursion(xs, p):
@@ -206,7 +206,7 @@ from discopy import stream
 from discopy.feedback import symmetric
 
 sequences = {x: stream.Ty.sequence(str(x)) for x in (I, O, S)}
-to_stream = markov.Functor(
+to_stream = symmetric.Functor(
     ob_map=sequences,
     ar_map={mealy: stream.Stream.sequence(
         "mealy", sequences[I] @ sequences[S].delay(),

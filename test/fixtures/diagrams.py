@@ -62,10 +62,10 @@ def bent_wires():
     swap, see #139.
     """
     from discopy.compact import Ty, Box, Cup, Cap
-    x, y = Ty('x'), Ty('y')
-    g, h, k = Box('g', x, y), Box('h', x.r, y), Box('k', x, x)
-    f, e = Box('f', y @ x.r, y), Box('e', x @ y, y)
-    s = Box('s', Ty(), x @ x.r)
+    x, y = Ty("x"), Ty("y")
+    g, h, k = Box("g", x, y), Box("h", x.r, y), Box("k", x, x)
+    f, e = Box("f", y @ x.r, y), Box("e", x @ y, y)
+    s = Box("s", Ty(), x @ x.r)
     return [
         Cap(x.r, x) >> x.r @ g, Cap(x, x.r) >> g @ x.r,
         Cap(x.r, x) >> h @ x, Cap(x, x.r) >> x @ h,

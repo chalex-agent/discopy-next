@@ -18,9 +18,9 @@ import marimo as mo
 ```python {.marimo}
 from discopy import frobenius
 from discopy.tensor import Dim, Tensor
-from discopy.cat import factory
+from discopy.cat import category
 
-@factory
+@category
 class Formula(frobenius.Diagram):
     ob = frobenius.Nat
 

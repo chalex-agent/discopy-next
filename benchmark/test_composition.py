@@ -156,8 +156,8 @@ def test_spiral_normal_form_diagram(n):
 @case("Diagram", "transpose normal form", sizes(5, 10, 20))
 def test_transpose_normal_form_diagram(n):
     # rigid.normal_form genuinely yanks the snakes back to f (super-linear).
-    x = rigid.Ty('x')
-    g = generator.transpose_snakes(rigid.Box('f', x, x), n)
+    x = rigid.Ty("x")
+    g = generator.transpose_snakes(rigid.Box("f", x, x), n)
     return g.normal_form
 
 
@@ -181,6 +181,6 @@ def test_adder_functor_correct():
 
 def test_transpose_snakes_is_identity():
     """ The rigid snake-wrapped box normalises back to the bare box. """
-    x = rigid.Ty('x')
-    f = rigid.Box('f', x, x)
+    x = rigid.Ty("x")
+    f = rigid.Box("f", x, x)
     assert generator.transpose_snakes(f, 1).normal_form() == f

@@ -23,10 +23,10 @@ Example
 -------
 >>> s, n, v, p = map(Ty, "SNVP")
 >>> r0, r1 = Rule(n @ p, s), Rule(v @ n, p)
->>> Jane, loves, John = Word('Jane', n), Word('loves', v), Word('John', n)
+>>> Jane, loves, John = Word("Jane", n), Word("loves", v), Word("John", n)
 >>> sentence = Jane @ loves @ John >> n @ r1 >> r0
 >>> sentence.draw(
-...     figsize=(4, 3), doctest='docs/_static/lambek/cfg-example.svg')
+...     figsize=(4, 3), doctest="docs/_static/lambek/cfg-example.svg")
 
 .. image:: /_static/lambek/cfg-example.svg
     :align: center
@@ -35,7 +35,6 @@ from __future__ import annotations
 
 from discopy import monoidal
 from discopy.monoidal import Ty  # noqa: F401  pylint: disable=unused-import
-from discopy.utils import factory_name
 
 
 class Rule(monoidal.Box):
@@ -50,8 +49,8 @@ class Rule(monoidal.Box):
 
     Example
     -------
-    >>> n, s = Ty('n'), Ty('s')
-    >>> r = Rule(n @ n, s, name='r')
+    >>> n, s = Ty("n"), Ty("s")
+    >>> r = Rule(n @ n, s, name="r")
     >>> assert (r[::-1].dom, r[::-1].cod) == (s, n @ n)
     >>> assert r[::-1][::-1] == r
     """
@@ -61,14 +60,6 @@ class Rule(monoidal.Box):
                  name: str | None = None, **params):
         name = f"Rule({dom}, {cod})" if name is None else name
         monoidal.Box.__init__(self, name, dom, cod, **params)
-
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        name = f", name={self.name!r}"
-        data = "" if self.data is None else f", data={self.data!r}"
-        return factory_name(type(self))\
-            + f"({self.dom!r}, {self.cod!r}{name}{data})"
 
 
 class Word(Rule):
@@ -83,7 +74,7 @@ class Word(Rule):
 
     Example
     -------
-    >>> Alice = Word('Alice', Ty('n'))
+    >>> Alice = Word("Alice", Ty("n"))
     >>> assert (Alice >> Alice[::-1]).cod == Ty()
     """
     serialised_attrs = ("name", "cod", "dom", "*", "is_dagger", "data")
@@ -92,11 +83,3 @@ class Word(Rule):
                  dom: monoidal.Ty | None = None, **params):
         dom = self.ob() if dom is None else dom
         Rule.__init__(self, dom=dom, cod=cod, name=name, **params)
-
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        dom = f", dom={self.dom!r}" if self.dom else ""
-        data = "" if self.data is None else f", data={self.data!r}"
-        return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{dom}{data})"
