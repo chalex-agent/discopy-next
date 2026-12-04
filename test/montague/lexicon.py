@@ -39,10 +39,10 @@ class Derivation:
 
 
 @pytest.mark.parametrize("tree, expected", [
-    (THETIS, "Exists(E)(lambda y: mortal(y) & loves(Thetis, y))"),
+    (THETIS, "E.exists(lambda y: mortal(y) & loves(Thetis, y))"),
     (t("rule", "S[dcl]", t("ba", "S[dcl]", t("u", "NP", w("Dogs", "N")),
                            w("bark", r"S[dcl]\NP")), w(".", ".")),
-     "Exists(E)(lambda y: Dogs(y) & bark(y))"),
+     "E.exists(lambda y: Dogs(y) & bark(y))"),
     (t("ba", "S[dcl]", t("rule", "NP", w("Alice", "NP"), t(
         "rule", "NP[conj]", w("and", "conj"), w("Bob", "NP"))),
        w("sleep", r"S[dcl]\NP")), "sleep(Alice) & sleep(Bob)"),
@@ -50,12 +50,19 @@ class Derivation:
         "fa", r"S[dcl]\NP", t("fc", r"(S[dcl]\NP)/NP",
                               w("will", r"(S[dcl]\NP)/(S[b]\NP)"),
                               w("love", r"(S[b]\NP)/NP")),
-        w("Bob", "NP"))), "love(Alice, Bob)"),
+        w("Bob", "NP"))), "will(lambda y: love(y, Bob), Alice)"),
+    (t("ba", "S[dcl]", w("Alice", "NP"), t(
+        "fa", r"S[dcl]\NP", w("does", r"(S[dcl]\NP)/(S[b]\NP)"), t(
+            "fa", r"S[b]\NP", w("not", r"(S[b]\NP)/(S[b]\NP)"),
+            w("sleep", r"S[b]\NP")))), "does(lambda y: ~sleep(y), Alice)"),
+    (t("ba", "S[dcl]", w("Alice", "NP"), t(
+        "fa", r"S[dcl]\NP", w("will", r"(S[dcl]\NP)/(S[b]\NP)"),
+        w("sleep", r"S[b]\NP"))), "will(sleep, Alice)"),
     (t("ba", "S[dcl]", t("fa", "NP", w("every", "NP/N"), t(
         "ba", "N", w("man", "N"), t(
             "fa", r"N\N", w("who", r"(N\N)/(S[dcl]\NP)"),
             w("sleeps", r"S[dcl]\NP")))), w("snores", r"S[dcl]\NP")),
-     "Forall(E)(lambda x: man(x) & sleeps(x) <= snores(x))"),
+     "E.forall(lambda x: man(x) & sleeps(x) <= snores(x))"),
     (t("ba", "S[dcl]", w("Alice", "NP"), t(
         "fa", r"S[dcl]\NP", w("not", r"(S[dcl]\NP)/(S[b]\NP)"),
         w("sleep", r"S[b]\NP"))), "~sleep(Alice)"),
@@ -65,7 +72,7 @@ class Derivation:
     (t("ba", "S[dcl]", t("fa", "NP", w("the", "NP/N"), t(
         "fa", "N", w("old", "N/N"), w("king", "N"))),
        w("smiles", r"S[dcl]\NP")),
-     "Exists(E)(lambda x: old(x) & king(x) & Forall(E)(lambda u: "
+     "E.exists(lambda x: old(x) & king(x) & E.forall(lambda u: "
      "old(u) & king(u) <= Eq(u, x)) & smiles(x))"),
 ])
 def test_bobcat_trees(tree, expected):
@@ -96,7 +103,7 @@ def test_categorial_term():
     NP, N, S = map(categorial.Ty, ("NP", "N", "S"))
     every, man, sleeps = (NP << N)("every"), N("man"), (NP >> S)("sleeps")
     formula = Lexicon()(every(man)(sleeps, left=True))
-    assert str(formula) == "Forall(E)(lambda x: man(x) <= sleeps(x))"
+    assert str(formula) == "E.forall(lambda x: man(x) <= sleeps(x))"
 
 
 def test_spindle_terms():
@@ -106,7 +113,7 @@ def test_spindle_terms():
     a, Alice, Bob = (N >> NP)("a"), NP("Alice"), NP("Bob")
     formula = Lexicon()(gave(a(book))(to(Bob))(Alice))
     assert formula.cod == Prop and not formula.freevars
-    assert str(formula) == "gave(lambda Q: Exists(E)(lambda y: book(y) "\
+    assert str(formula) == "gave(lambda Q: E.exists(lambda y: book(y) "\
         "& Q(y)), lambda P: P(Bob), lambda P: P(Alice))"
     ghost = (N >> NP)("N => NP")
     sleeps = (NP >> S)("sleeps")

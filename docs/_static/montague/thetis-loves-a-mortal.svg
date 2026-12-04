@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="450.9pt" height="288pt" viewBox="0 0 450.9 288" xmlns="http://www.w3.org/2000/svg" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="423.9pt" height="288pt" viewBox="0 0 423.9 288" xmlns="http://www.w3.org/2000/svg" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
  </defs>
  <g id="figure_1">
   <g id="patch_1">
    <path d="M 0 288 
-L 450.9 288 
-L 450.9 0 
+L 423.9 288 
+L 423.9 0 
 L 0 0 
 L 0 288 
 z
@@ -17,46 +17,46 @@ z
   </g>
   <g id="axes_1">
    <g id="line2d_1">
-    <path d="M 159.075 36 
+    <path d="M 148.95 36 
 L 42.3 108 
-" clip-path="url(#p5471a804ae)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_2">
-    <path d="M 159.075 36 
-L 275.85 108 
-" clip-path="url(#p5471a804ae)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+    <path d="M 148.95 36 
+L 255.6 108 
+" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_3">
-    <path d="M 275.85 108 
-L 174.15 180 
-" clip-path="url(#p5471a804ae)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+    <path d="M 255.6 108 
+L 160.65 180 
+" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_4">
-    <path d="M 275.85 108 
-L 377.55 180 
-" clip-path="url(#p5471a804ae)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+    <path d="M 255.6 108 
+L 350.55 180 
+" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_5">
-    <path d="M 377.55 180 
-L 330.75 252 
-" clip-path="url(#p5471a804ae)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+    <path d="M 350.55 180 
+L 303.75 252 
+" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="line2d_6">
-    <path d="M 377.55 180 
-L 424.35 252 
-" clip-path="url(#p5471a804ae)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
+    <path d="M 350.55 180 
+L 397.35 252 
+" clip-path="url(#pdc7dbcbdce)" style="fill: none; stroke: #000000; stroke-linecap: square"/>
    </g>
    <g id="text_1">
     <g id="patch_2">
-     <path d="M 79.925 50.437969 
-L 238.225 50.437969 
-L 238.225 21.562031 
-L 79.925 21.562031 
+     <path d="M 69.8 50.437969 
+L 228.1 50.437969 
+L 228.1 21.562031 
+L 69.8 21.562031 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- S[dcl] -->
-    <g transform="translate(144.686719 33.160469) scale(0.1 -0.1)">
+    <g transform="translate(134.561719 33.160469) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-53" d="M 3425 4513 
 L 3425 3897 
@@ -174,7 +174,7 @@ z
      <use xlink:href="#DejaVuSans-5d" transform="translate(248.730469 0)"/>
     </g>
     <!-- $\exists z.\, \mathrm{mortal}(z) \wedge \mathrm{loves}(\mathrm{Thetis}, z)$ -->
-    <g transform="translate(83.925 44.358281) scale(0.1 -0.1)">
+    <g transform="translate(73.8 44.358281) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-2203" d="M 3634 4666 
 L 3634 0 
@@ -633,15 +633,15 @@ z
    </g>
    <g id="text_3">
     <g id="patch_4">
-     <path d="M 183.1 122.437969 
-L 368.6 122.437969 
-L 368.6 93.562031 
-L 183.1 93.562031 
+     <path d="M 162.85 122.437969 
+L 348.35 122.437969 
+L 348.35 93.562031 
+L 162.85 93.562031 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- S[dcl]\NP -->
-    <g transform="translate(253.021875 105.160469) scale(0.1 -0.1)">
+    <g transform="translate(232.771875 105.160469) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-5c" d="M 531 4666 
 L 2156 -594 
@@ -662,7 +662,7 @@ z
      <use xlink:href="#DejaVuSans-50" transform="translate(396.240234 0)"/>
     </g>
     <!-- $\lambda S.\, S(\lambda x.\, \exists z.\, \mathrm{mortal}(z) \wedge \mathrm{loves}(x, z))$ -->
-    <g transform="translate(187.1 116.358281) scale(0.1 -0.1)">
+    <g transform="translate(166.85 116.358281) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-53" d="M 3859 4513 
 L 3738 3897 
@@ -747,15 +747,15 @@ z
    </g>
    <g id="text_4">
     <g id="patch_5">
-     <path d="M 91.4 200.047969 
-L 256.9 200.047969 
-L 256.9 159.972344 
-L 91.4 159.972344 
+     <path d="M 92.7 200.036875 
+L 228.6 200.036875 
+L 228.6 159.963125 
+L 92.7 159.963125 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- loves -->
-    <g transform="translate(161.060938 171.550469) scale(0.1 -0.1)">
+    <g transform="translate(147.560938 171.561563) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6c"/>
      <use xlink:href="#DejaVuSans-6f" transform="translate(27.783203 0)"/>
      <use xlink:href="#DejaVuSans-76" transform="translate(88.964844 0)"/>
@@ -763,7 +763,7 @@ z
      <use xlink:href="#DejaVuSans-73" transform="translate(209.667969 0)"/>
     </g>
     <!-- (S[dcl]\NP)/NP -->
-    <g transform="translate(138.980469 182.748281) scale(0.1 -0.1)">
+    <g transform="translate(125.480469 182.759375) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-2f" d="M 1625 4666 
 L 2156 4666 
@@ -788,8 +788,8 @@ z
      <use xlink:href="#DejaVuSans-4e" transform="translate(568.261719 0)"/>
      <use xlink:href="#DejaVuSans-50" transform="translate(643.066406 0)"/>
     </g>
-    <!-- $\lambda O.\, \lambda S.\, S(\lambda x.\, O(\lambda y.\, \mathrm{loves}(x, y)))$ -->
-    <g transform="translate(95.4 193.947969) scale(0.1 -0.1)">
+    <!-- $\lambda O.\, \lambda S.\, S(\lambda x.\, O(\mathrm{loves}(x)))$ -->
+    <g transform="translate(96.7 193.957188) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-4f" d="M 2919 4238 
 Q 2400 4238 2003 3986 
@@ -820,23 +820,6 @@ Q 3656 384 3173 146
 Q 2691 -91 2100 -91 
 z
 " transform="scale(0.015625)"/>
-      <path id="DejaVuSans-Oblique-79" d="M 1588 -325 
-Q 1188 -997 936 -1164 
-Q 684 -1331 294 -1331 
-L -159 -1331 
-L -63 -850 
-L 269 -850 
-Q 509 -850 678 -719 
-Q 847 -588 1056 -206 
-L 1234 128 
-L 459 3500 
-L 1069 3500 
-L 1650 819 
-L 3256 3500 
-L 3859 3500 
-L 1588 -325 
-z
-" transform="scale(0.015625)"/>
      </defs>
      <use xlink:href="#DejaVuSans-Oblique-3bb" transform="translate(0 0.015625)"/>
      <use xlink:href="#DejaVuSans-Oblique-4f" transform="translate(59.179688 0.015625)"/>
@@ -851,39 +834,34 @@ z
      <use xlink:href="#DejaVuSans-2e" transform="translate(616.406899 0.015625)"/>
      <use xlink:href="#DejaVuSans-Oblique-4f" transform="translate(683.912107 0.015625)"/>
      <use xlink:href="#DejaVuSans-28" transform="translate(762.623044 0.015625)"/>
-     <use xlink:href="#DejaVuSans-Oblique-3bb" transform="translate(801.636716 0.015625)"/>
-     <use xlink:href="#DejaVuSans-Oblique-79" transform="translate(860.816404 0.015625)"/>
-     <use xlink:href="#DejaVuSans-2e" transform="translate(919.996091 0.015625)"/>
-     <use xlink:href="#DejaVuSans-6c" transform="translate(987.501299 0.015625)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(1015.284502 0.015625)"/>
-     <use xlink:href="#DejaVuSans-76" transform="translate(1076.466143 0.015625)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(1135.64583 0.015625)"/>
-     <use xlink:href="#DejaVuSans-73" transform="translate(1197.169268 0.015625)"/>
-     <use xlink:href="#DejaVuSans-28" transform="translate(1249.268877 0.015625)"/>
-     <use xlink:href="#DejaVuSans-Oblique-78" transform="translate(1288.282549 0.015625)"/>
-     <use xlink:href="#DejaVuSans-2c" transform="translate(1347.462236 0.015625)"/>
-     <use xlink:href="#DejaVuSans-Oblique-79" transform="translate(1398.731768 0.015625)"/>
-     <use xlink:href="#DejaVuSans-29" transform="translate(1457.911455 0.015625)"/>
-     <use xlink:href="#DejaVuSans-29" transform="translate(1496.925127 0.015625)"/>
-     <use xlink:href="#DejaVuSans-29" transform="translate(1535.938799 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6c" transform="translate(801.636716 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(829.419919 0.015625)"/>
+     <use xlink:href="#DejaVuSans-76" transform="translate(890.60156 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(949.781248 0.015625)"/>
+     <use xlink:href="#DejaVuSans-73" transform="translate(1011.304685 0.015625)"/>
+     <use xlink:href="#DejaVuSans-28" transform="translate(1063.404294 0.015625)"/>
+     <use xlink:href="#DejaVuSans-Oblique-78" transform="translate(1102.417966 0.015625)"/>
+     <use xlink:href="#DejaVuSans-29" transform="translate(1161.597654 0.015625)"/>
+     <use xlink:href="#DejaVuSans-29" transform="translate(1200.611326 0.015625)"/>
+     <use xlink:href="#DejaVuSans-29" transform="translate(1239.624998 0.015625)"/>
     </g>
    </g>
    <g id="text_5">
     <g id="patch_6">
-     <path d="M 315.1 194.437969 
-L 440 194.437969 
-L 440 165.562031 
-L 315.1 165.562031 
+     <path d="M 288.1 194.437969 
+L 413 194.437969 
+L 413 165.562031 
+L 288.1 165.562031 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- NP -->
-    <g transform="translate(370.794531 177.160469) scale(0.1 -0.1)">
+    <g transform="translate(343.794531 177.160469) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4e"/>
      <use xlink:href="#DejaVuSans-50" transform="translate(74.804688 0)"/>
     </g>
     <!-- $\lambda Q.\, \exists z.\, \mathrm{mortal}(z) \wedge Q(z)$ -->
-    <g transform="translate(319.1 188.358281) scale(0.1 -0.1)">
+    <g transform="translate(292.1 188.358281) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-51" d="M 2309 -84 
 Q 2275 -88 2237 -89 
@@ -942,26 +920,26 @@ z
    </g>
    <g id="text_6">
     <g id="patch_7">
-     <path d="M 272.35 272.036875 
-L 389.15 272.036875 
-L 389.15 231.963125 
-L 272.35 231.963125 
+     <path d="M 245.35 272.036875 
+L 362.15 272.036875 
+L 362.15 231.963125 
+L 245.35 231.963125 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- a -->
-    <g transform="translate(327.685938 243.561563) scale(0.1 -0.1)">
+    <g transform="translate(300.685938 243.561563) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-61"/>
     </g>
     <!-- NP/N -->
-    <g transform="translate(318.569531 254.759375) scale(0.1 -0.1)">
+    <g transform="translate(291.569531 254.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4e"/>
      <use xlink:href="#DejaVuSans-50" transform="translate(74.804688 0)"/>
      <use xlink:href="#DejaVuSans-2f" transform="translate(135.107422 0)"/>
      <use xlink:href="#DejaVuSans-4e" transform="translate(168.798828 0)"/>
     </g>
     <!-- $\lambda P.\, \lambda Q.\, \exists z.\, P(z) \wedge Q(z)$ -->
-    <g transform="translate(276.35 265.957187) scale(0.1 -0.1)">
+    <g transform="translate(249.35 265.957187) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-3bb" transform="translate(0 0.015625)"/>
      <use xlink:href="#DejaVuSans-Oblique-50" transform="translate(59.179688 0.015625)"/>
      <use xlink:href="#DejaVuSans-2e" transform="translate(119.482422 0.015625)"/>
@@ -984,15 +962,15 @@ z
    </g>
    <g id="text_7">
     <g id="patch_8">
-     <path d="M 403.95 272.036875 
-L 444.75 272.036875 
-L 444.75 231.963125 
-L 403.95 231.963125 
+     <path d="M 376.95 272.036875 
+L 417.75 272.036875 
+L 417.75 231.963125 
+L 376.95 231.963125 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- mortal -->
-    <g transform="translate(407.951563 243.561563) scale(0.1 -0.1)">
+    <g transform="translate(380.951562 243.561563) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d"/>
      <use xlink:href="#DejaVuSans-6f" transform="translate(97.412109 0)"/>
      <use xlink:href="#DejaVuSans-72" transform="translate(158.59375 0)"/>
@@ -1001,11 +979,11 @@ z
      <use xlink:href="#DejaVuSans-6c" transform="translate(300.195312 0)"/>
     </g>
     <!-- N -->
-    <g transform="translate(420.609375 254.759375) scale(0.1 -0.1)">
+    <g transform="translate(393.609375 254.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-4e"/>
     </g>
     <!-- $\mathrm{mortal}$ -->
-    <g transform="translate(407.95 265.957187) scale(0.1 -0.1)">
+    <g transform="translate(380.95 265.957187) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-6d" transform="translate(0 0.015625)"/>
      <use xlink:href="#DejaVuSans-6f" transform="translate(97.412109 0.015625)"/>
      <use xlink:href="#DejaVuSans-72" transform="translate(158.59375 0.015625)"/>
@@ -1017,8 +995,8 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p5471a804ae">
-   <rect x="0" y="0" width="450.9" height="288"/>
+  <clipPath id="pdc7dbcbdce">
+   <rect x="0" y="0" width="423.9" height="288"/>
   </clipPath>
  </defs>
 </svg>

@@ -38,7 +38,9 @@ Summary
         negation
         coordinator
         relative_pronoun
+        auxiliary
         english
+        eta
         to_term
 
 .. autodata:: E
@@ -66,7 +68,7 @@ the ACT 2019 tutorial, which a CCG parser such as
 >>> L = Lexicon(ar_map={"a": determiner("exists", var="z")})
 >>> formula = L(thetis)
 >>> print(formula)
-Exists(E)(lambda z: mortal(z) & loves(Thetis, z))
+E.exists(lambda z: mortal(z) & loves(Thetis, z))
 >>> print(formula.to_latex())
 \\exists z.\\, \\mathrm{mortal}(z) \\wedge \\mathrm{loves}(\\mathrm{Thetis}, z)
 
@@ -80,6 +82,16 @@ formula of its span, drawn with :meth:`Tree.draw`:
 >>> tree.draw(doctest="docs/_static/montague/thetis-loves-a-mortal.svg")
 
 .. image:: /_static/montague/thetis-loves-a-mortal.svg
+    :align: center
+
+or as a DisCoPy diagram, :meth:`Tree.to_diagram`, a box for each word and
+each rule:
+
+>>> tree.to_diagram().draw(
+...     figsize=(12, 5), fontsize_types=9,
+...     doctest="docs/_static/montague/thetis-derivation.svg")
+
+.. image:: /_static/montague/thetis-derivation.svg
     :align: center
 
 The formula compiles to a beta graph, :meth:`Formula.to_diagram
@@ -119,16 +131,16 @@ either outside *wants*, de re, or inside it, de dicto, see
 ...             {"word": "a", "cat": "NP/N"},
 ...             {"word": "book", "cat": "N"}]}]}]}
 >>> print(*Lexicon().readings(student), sep="\\n")
-Forall(E)(lambda x: student(x) <= Exists(E)(lambda y: book(y) & read(x, y)))
-Exists(E)(lambda y: book(y) & Forall(E)(lambda x: student(x) <= read(x, y)))
+E.forall(lambda x: student(x) <= E.exists(lambda y: book(y) & read(x, y)))
+E.exists(lambda y: book(y) & E.forall(lambda x: student(x) <= read(x, y)))
 
 >>> from discopy.lambek.abstract import Ty
 >>> n, np, s = Ty("n"), Ty("np"), Ty("s")
 >>> John, seeks = np("John"), (np >> (np >> s))("seeks")
 >>> a, unicorn = (n >> np)("a"), n("unicorn")
 >>> print(*Lexicon().readings(seeks(a(unicorn))(John)), sep="\\n")
-Exists(E)(lambda y: unicorn(y) & wants(John, find(John, y)))
-wants(John, Exists(E)(lambda y: unicorn(y) & find(John, y)))
+E.exists(lambda y: unicorn(y) & wants(John, find(John, y)))
+wants(John, E.exists(lambda y: unicorn(y) & find(John, y)))
 """
 
 from __future__ import annotations
@@ -137,6 +149,7 @@ from dataclasses import dataclass
 from itertools import count, product
 from typing import Callable
 
+from discopy import monoidal
 from discopy.lambek import abstract, categorial
 from discopy.peirce.formula import (
     Eq, Exists, Forall, Formula, Prop, Sort, Syntax)
@@ -211,7 +224,7 @@ def determiner(kind: str = "exists", var: str | None = None) -> Formula:
     and ``x`` otherwise by default.
 
     >>> print(determiner("forall"))
-    (E >> Prop)(lambda P: (E >> Prop)(lambda Q: Forall(E)(\
+    (E >> Prop)(lambda P: (E >> Prop)(lambda Q: E.forall(\
 lambda x: P(x) <= Q(x))))
     >>> print(determiner("the").to_latex())
     \\lambda P.\\, \\lambda Q.\\, \\exists x.\\, P(x) \\wedge (\\forall u.\\, \
@@ -349,11 +362,54 @@ E(lambda x: P(x) & V(lambda Q: Q(x)))))
         lambda x: P(x) & V(lambda Q: Q(x)))))
 
 
+def auxiliary(name: str) -> Formula:
+    """
+    An auxiliary verb, e.g. *will* or *does*, from a verb phrase to a verb
+    phrase, as a higher-order constant ``name`` of sort
+    ``Predicate >> Predicate`` applied to the predicate of the verb phrase,
+    ``λV S. S(λx. name(λy. V(λP. P(y)), x))``.
+
+    >>> print(auxiliary("will"))
+    (((E >> Prop) >> Prop) >> Prop)(lambda V: ((E >> Prop) >> Prop)(\
+lambda S: S(lambda x: will(lambda y: V(lambda P: P(y)), x))))
+    """
+    modal = (Predicate >> Predicate)(name)
+    return (Quantifier >> Prop)(lambda V: Quantifier(lambda S: S(
+        lambda x: modal(lambda y: V(lambda P: P(y)), x))))
+
+
+def eta(term: Formula) -> Formula:
+    """
+    The eta normal form of a formula: ``λx. f(x)`` is ``f`` when ``x`` is
+    not free in ``f``.
+
+    >>> sleeps = Predicate("sleeps")
+    >>> assert eta(E(lambda x: sleeps(x)).nested()) == sleeps
+    """
+    if isinstance(term, Sort.Lambda):
+        body = eta(term.body)
+        if isinstance(body, Sort.Application) and body.argument == term.var\
+                and term.var not in body.function.freevars:
+            return body.function
+        return Sort.Lambda(term.var, body)
+    if isinstance(term, Sort.Application):
+        return eta(term.function)(eta(term.argument))
+    return term
+
+
+AUXILIARIES = (
+    "do", "does", "did", "will", "would", "shall", "should", "can", "could",
+    "may", "might", "must", "has", "have", "had")
+""" The auxiliary verbs of English, each a constant, see :func:`auxiliary`. """
+
+
 def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
     """
     The meanings of the closed-class words of English, by word in lower case,
     each a list of candidates of which a lexicon takes the first of the
-    semantic type it wants, see :meth:`Lexicon.meaning`. The unary rules
+    semantic type it wants, see :meth:`Lexicon.meaning`. An auxiliary, e.g.
+    *will* or *does*, is a higher-order constant, see :func:`auxiliary`, the
+    infinitive *to* is the identity and the unary rules
     ``u`` and ``lex`` of Bobcat and depccg that make a noun phrase of a bare
     noun, e.g. *dogs* in *dogs bark*, are existential.
 
@@ -376,13 +432,16 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
         "every all each": (determiner("forall"), ),
         "no": (determiner("no"), ), "the": (determiner("the"), ),
         "is are was were be": (copula(), identity),
-        "do does did will would to has have had": (identity, ),
+        "to": (identity, ),
         "not n't": (vp(lambda V: Quantifier(lambda S: ~V(S))), negation),
         "and": (coordinate("and"), ), "or": (coordinate("or"), ),
         "who that which": (relative_pronoun(), ),
         "seeks": (intensional_verb(reading), )}
     words = {word: list(value) for names, value in meanings.items()
              for word in names.split()}
+    for word in AUXILIARIES:
+        words[word] = [lambda typ, word=word: auxiliary(word)
+                       if typ == vp >> vp else None]
     return words
 
 
@@ -516,7 +575,7 @@ class Lexicon(abstract.Lexicon):
     >>> big, man, sleeps = (n >> n)("big"), n("man"), (np >> s)("sleeps")
     >>> every = (n >> np)("every")
     >>> print(Lexicon()(sleeps(every(big(man)))))
-    Forall(E)(lambda x: big(x) & man(x) <= sleeps(x))
+    E.forall(lambda x: big(x) & man(x) <= sleeps(x))
     """
     cod = Syntax
 
@@ -596,7 +655,8 @@ class Lexicon(abstract.Lexicon):
         if isinstance(other, abstract.Diagram):
             other = to_term(other)
         result = super().__call__(other)
-        return result.normal_form() if isinstance(result, Formula) else result
+        return eta(result.normal_form()) if isinstance(result, Formula)\
+            else result
 
     def with_readings(self, scope: str, reading: str) -> Lexicon:
         """
@@ -694,6 +754,25 @@ class Tree:
         """
         word = [] if self.word is None else [self.word]
         return "\n".join(word + [self.cat, f"${self.formula.to_latex()}$"])
+
+    def to_diagram(self) -> monoidal.Diagram:
+        """
+        The tree as a monoidal diagram: a box for each word and each rule,
+        the wire out of each labelled with the category and the formula of
+        its span, folded so that the words come first, see
+        :meth:`~discopy.monoidal.Diagram.foliation`.
+
+        >>> tree = Lexicon().tree({"word": "Alice", "cat": "NP"})
+        >>> print(tree.to_diagram())
+        Alice
+        """
+        cod = monoidal.Ty(f"{self.cat}: ${self.formula.to_latex()}$")
+        if not self.children:
+            return monoidal.Box(self.word, monoidal.Ty(), cod)
+        children = [child.to_diagram() for child in self.children]
+        dom = monoidal.Ty().tensor(*(child.cod for child in children))
+        return (monoidal.Id().tensor(*children)
+                >> monoidal.Box(self.rule, dom, cod)).foliation()
 
     def draw(self, path: str | None = None, doctest: str | None = None,
              show: bool = True, fontsize: int = 10, height: float = 1.):
