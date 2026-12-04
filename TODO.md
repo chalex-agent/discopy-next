@@ -49,5 +49,5 @@
 - [x] eval(model): direct evaluation, finite higher order up to order 3
 - [x] to_diagram: alpha, first-order beta, higher order through P(T) and In(T)
 - [x] to_formula on alpha.Diagram and beta.Diagram, Formula.from_diagram, semantic round trip
-- [ ] tests: unit tests, Hypothesis agreement properties, proptest -k peirce
+- [WIP] @T-46e82c73-2026-12-04 13:24 tests: unit tests, Hypothesis agreement properties, proptest -k peirce
 - [ ] changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
