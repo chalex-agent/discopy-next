@@ -792,11 +792,24 @@ class Backend(ABC):
         """
         control = self.braid_strand(source, target, middle)
         if not gap:
-            return self.draw_bezier(control, adaptive=adaptive, color=color)
+            return self.draw_bezier(
+                control, adaptive=adaptive, **self.stroke_params(color))
         self.draw_bezier(bezier_subcurve(control, 0, 0.5 - gap),
-                         adaptive=adaptive, color=color)
+                         adaptive=adaptive, **self.stroke_params(color))
         self.draw_bezier(bezier_subcurve(control, 0.5 + gap, 1),
-                         adaptive=adaptive, color=color)
+                         adaptive=adaptive, **self.stroke_params(color))
+
+    @staticmethod
+    def stroke_params(color) -> dict:
+        """
+        The keyword a wire in ``color`` passes to :meth:`draw_bezier` and
+        :meth:`draw_wire`, none for black, so that a backend overriding them
+        without ``color`` still draws every black wire.
+
+        >>> assert Backend.stroke_params("black") == {}
+        >>> assert Backend.stroke_params("white") == {"color": "white"}
+        """
+        return {} if color == "black" else {"color": color}
 
     @staticmethod
     def spider_color(box):
@@ -1213,11 +1226,13 @@ class Backend(ABC):
                 # A wire into a bubble changes colour where its region does.
                 middle = Point(source_position.x, (
                     source_position.y + target_position.y) / 2)
-                self.draw_wire(source_position, middle, color=color,
-                               adaptive=self.on_neutral_canvas(typ))
+                self.draw_wire(source_position, middle,
+                               adaptive=self.on_neutral_canvas(typ),
+                               **self.stroke_params(color))
                 self.draw_wire(middle, target_position,
-                               color=self.foreground("black", target.x),
-                               adaptive=self.on_neutral_canvas(target.x))
+                               adaptive=self.on_neutral_canvas(target.x),
+                               **self.stroke_params(
+                                   self.foreground("black", target.x)))
                 continue
             if params.get("smooth_wires") and not (
                     bend_out or bend_in or is_frame_boundary):
@@ -1230,12 +1245,13 @@ class Backend(ABC):
                 else:
                     self.draw_bezier(
                         points, adaptive=self.on_neutral_canvas(typ),
-                        color=color)
+                        **self.stroke_params(color))
                 continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
                 linewidth=(0 if is_frame_boundary else None),
-                adaptive=self.on_neutral_canvas(typ), color=color)
+                adaptive=self.on_neutral_canvas(typ),
+                **self.stroke_params(color))
             if overs is not None and (any(
                     n.kind == "box" and n.box.draw_as_spider
                     for n in (source, target))
@@ -1249,7 +1265,8 @@ class Backend(ABC):
         for points, _, _ in overs or ():
             self.draw_halo(points)
         for points, adaptive, color in overs or ():
-            self.draw_bezier(points, adaptive=adaptive, color=color)
+            self.draw_bezier(
+                points, adaptive=adaptive, **self.stroke_params(color))
 
     def fill_fold(self, outer, inner, color):
         """
@@ -2066,16 +2083,18 @@ class Transposed(Backend):
         if style is not None:  # e.g. the arrow of a measure, straight
             self.parent.draw_wire(
                 self.map(source), self.map(target), style=style,
-                linewidth=linewidth, adaptive=adaptive, color=color)
+                linewidth=linewidth, adaptive=adaptive,
+                **self.stroke_params(color))
             return
         source, target = Point(*source), Point(*target)
         middle = Point(target.x, source.y) if bend_out\
             else Point(source.x, target.y)
-        self.draw_bezier(
-            self.cubic([source, middle, target]), adaptive, color)
+        self.draw_bezier(self.cubic([source, middle, target]), adaptive,
+                         **self.stroke_params(color))
 
     def draw_bezier(self, points, adaptive=True, color="black"):
-        self.parent.draw_bezier(list(map(self.map, points)), adaptive, color)
+        self.parent.draw_bezier(list(map(self.map, points)), adaptive,
+                                **self.stroke_params(color))
 
     def draw_halo(self, points):
         """ The halo of the parent, through the transposition.
