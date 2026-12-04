@@ -450,7 +450,7 @@ def test_Matrix_monoid():
 
 
 def test_Matrix_ar():
-    """ A subscript of Matrix is its own factory, where functors build swaps. """
+    """ A subscript of Matrix is a category of its own, where functors build swaps. """
     assert Matrix[complex].ar is Matrix[complex]
     x, y = Ty("x"), Ty("y")
     F = Functor(ob_map={x: 2, y: 3}, ar_map={}, cod=Matrix[complex])

@@ -91,7 +91,7 @@ from discopy import closed, monoidal, markov, cmap, hypergraph, messages
 from discopy.abc import (
     ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
 from discopy.testable import Serialisable
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.utils import (
     export,
     AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
@@ -104,7 +104,7 @@ class Wire(closed.symmetric.Wire):
     """
 
 
-@factory
+@category
 class Ty(  # ty: ignore[inconsistent-mro]
         markov.Ty, closed.symmetric.Ty):
     """
@@ -298,7 +298,7 @@ class Unitype(Exp):
         return cls()
 
 
-@factory
+@category
 class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
     """
     A closed Markov diagram is both a markov and a symmetric closed diagram.

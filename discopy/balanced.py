@@ -64,7 +64,7 @@ from dataclasses import dataclass
 
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
 from discopy.abc import BalancedCategory, BraidedCategory
-from discopy.cat import factory, kappa_calculus, Structural
+from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
 from discopy.utils import export, factory_name, assert_isatomic
@@ -140,7 +140,7 @@ def double_rail(
     return type(typ)(*rails)
 
 
-@factory
+@category
 class Diagram(braided.Diagram, BalancedCategory):
     """
     A balanced diagram is a braided diagram with :class:`Twist`, see

@@ -408,9 +408,9 @@ def test_only_to_diagram_needs_the_structure():
 def test_explicit_trace_on_a_subclass():
     from discopy import cmap
     from discopy.feedback import symmetric as sym
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Recipe(sym.Diagram):
         """ A user subclass of a symmetric category, on its types. """
         ob = sym.Ty

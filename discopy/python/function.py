@@ -29,7 +29,7 @@ from discopy.cat import Functor
 from discopy.monoidal import List
 from discopy.utils import (
     assert_iscomposable, assert_isinstance,
-    tuplify, untuplify, classproperty, factory)
+    tuplify, untuplify, classproperty, category)
 
 
 Ty = List[type]
@@ -38,7 +38,7 @@ Ty = List[type]
 NO_TREE = messages.NO_TREE_CALLABLE.format("A function", "inside")
 
 
-@factory
+@category
 @dataclass(frozen=True, eq=False)
 class Composition:
     """
@@ -204,7 +204,7 @@ which JSON cannot hold.
         raise TypeError(NO_TREE)
 
 
-@factory
+@category
 class EndoFunctor(Functor):
     """
     An endofunctor on the category of Python functions, i.e. a functorial

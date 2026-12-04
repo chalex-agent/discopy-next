@@ -100,7 +100,7 @@ from typing import ClassVar
 from discopy import pivotal, balanced, braided, feedback, messages, monoidal
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.utils import (
     export, classproperty, factory_key, factory_name, from_tree)
 
@@ -118,7 +118,7 @@ class Layer(pivotal.Layer):
     """
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """

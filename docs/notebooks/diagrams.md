@@ -84,12 +84,12 @@ Here is a simple example of cooking `Recipe` as a subclass of `Arrow`.
 
 ```python {.marimo}
 from __future__ import annotations
-from discopy.cat import factory
+from discopy.cat import category
 
 class Ingredient(Ob):
     """ An ingredient is just an object. """
 
-@factory
+@category
 class Recipe(Arrow):
     """ A recipe is just an arrow. """
     ob = Ingredient
@@ -101,7 +101,7 @@ class Step(Box, Recipe):
     """ A step is just a box in a recipe. """
 ```
 
-**Remark:** In order for the identity and the composition of recipes to return a recipe rather than an arrow, we use the [factory](../_api/discopy.cat.factory.html) decorator.
+**Remark:** In order for the identity and the composition of recipes to return a recipe rather than an arrow, we use the [category](../_api/discopy.cat.category.html) decorator.
 
 ```python {.marimo}
 white = Ingredient('white')
@@ -213,7 +213,7 @@ Mat_C = Matrix[complex]
 
 qubit = Ob("qubit")
 
-@factory
+@category
 class Circuit(Arrow):
     """ A Circuit is an Arrow with an eval method. """
     def eval(self):
@@ -319,7 +319,7 @@ For example, here is an implementation of **system alpha**, a notation for propo
 ```python {.marimo}
 Mat_B = Matrix[bool]
 
-@factory
+@category
 class Formula(Arrow):
     """ A Formula is an Arrow with methods
         for negation `~` and conjunction `&`. """

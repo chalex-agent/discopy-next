@@ -151,7 +151,7 @@ from discopy import messages, stream
 from discopy.abc import (
     DaggerDataflowCategory, DataflowCategory, SymmetricCategory,
     SymmetricFeedbackCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
 from discopy.dataflow.symmetric import (  # noqa: F401
@@ -164,7 +164,7 @@ from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import export
 
 
-@factory
+@category
 class Diagram(markov.Diagram, symmetric.Diagram):
     """
     A Markov dataflow diagram is a Markov feedback diagram and a symmetric

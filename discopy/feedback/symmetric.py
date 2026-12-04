@@ -51,7 +51,7 @@ from __future__ import annotations
 from discopy import cmap, feedback, hypergraph, messages, symmetric
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import balanced
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire, Tuple, wait)
@@ -64,7 +64,7 @@ class Layer(symmetric.Layer, feedback.Layer):
     """ A symmetric feedback layer is a symmetric layer that delays. """
 
 
-@factory
+@category
 class Diagram(
         symmetric.Diagram, balanced.Diagram, SymmetricFeedbackCategory):
     """

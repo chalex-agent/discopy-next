@@ -56,7 +56,7 @@ from discopy import (
     cat, monoidal, rigid, frobenius, cmap, config, hypergraph,
     messages)
 from discopy.abc import DaggerMonoidalCategory, HypergraphCategory
-from discopy.cat import factory, assert_iscomposable
+from discopy.cat import category, assert_iscomposable
 from discopy.frobenius import Dim
 from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
     Array, Matrix, backend, set_backend, get_backend, repr_nonfinite,
@@ -74,7 +74,7 @@ if TYPE_CHECKING:
     import quimb.tensor
 
 
-@factory
+@category
 class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
     """
     A tensor is an :class:`~discopy.matrix.Array` with dimensions as domain
@@ -884,7 +884,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         return self.cod(array, self(other.dom), self(other.cod))
 
 
-@factory
+@category
 class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     """
     A tensor diagram is a frobenius diagram with tensor boxes.
@@ -981,9 +981,9 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> (vector @ Box("half", Dim(1), Dim(1), [0.5])).eval()
         Tensor[float]([0. , 0.5], dom=Dim(1), cod=Dim(2))
         """
-        category = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, cmap.CMap) else self.ar
         dtype = dtype or getattr(self, "dtype", None)\
-            or getattr(category, "dtype", None)
+            or getattr(C, "dtype", None)
         boxes = list(self.boxes) if dtype is None else []
         for box in boxes:
             inside = box.terms if isinstance(box, Diagram.Sum)\
@@ -995,7 +995,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
             dtype = typed[0].promote(*typed[1:]).dtype
         dtype = dtype or float
         return Functor(
-            ob_map=category.dim, ar_map=lambda box: box.array,
+            ob_map=C.dim, ar_map=lambda box: box.array,
             dtype=dtype, optimize=optimize, contractor=contractor,
             **params)(self)
 
@@ -1022,9 +1022,9 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         if isinstance(self, Diagram.Sum):
             return Box("sum", self.dom, self.cod, self.eval(dtype).array)\
                 .to_quimb(dtype)
-        category = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, cmap.CMap) else self.ar
         return Functor(
-            ob_map=category.dim, ar_map=lambda box: box.array,
+            ob_map=C.dim, ar_map=lambda box: box.array,
             dtype=dtype or getattr(self, "dtype", None)).to_quimb(self)
 
     def to_tn(self, dtype: type | None = None) -> tuple[

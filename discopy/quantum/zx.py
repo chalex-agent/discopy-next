@@ -59,7 +59,7 @@ from typing import ClassVar, NamedTuple
 
 from discopy import (
     frobenius, hypergraph, messages, rigid, tensor, quantum)
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, U1, CX, CZ, Controlled, Sqrt, format_number)
@@ -69,7 +69,7 @@ from discopy.tensor import Dim, backend
 from discopy.utils import export, assert_isatomic, factory_name, unbiased
 
 
-@factory
+@category
 class Diagram(tensor.Diagram[complex]):
     """
     A ZX diagram is a tensor diagram with qubits as wires: :meth:`eval` is

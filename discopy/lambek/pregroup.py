@@ -38,13 +38,13 @@ from typing import ClassVar
 from discopy import rigid, frobenius, messages
 from discopy.abc import RigidCategory
 from discopy.testable import no_strategy
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.utils import export, AxiomError, deprecated_alias
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
 
-@factory
+@category
 class Ty(rigid.Ty):
     """
     A pregroup type is a rigid type.
@@ -80,7 +80,7 @@ class Ty(rigid.Ty):
             raise AxiomError(messages.NOT_ADJOINT.format(self, other))
 
 
-@factory
+@category
 class Diagram(frobenius.Diagram):
     """
     A pregroup diagram is a rigid diagram with :class:`Word` boxes.

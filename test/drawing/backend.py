@@ -677,9 +677,9 @@ def test_typst_draws_the_symbol_of_an_equation_as_its_label_alone():
 def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
     from discopy.monoidal import Bubble, Diagram
     from discopy.quantum.circuit import Measure
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -700,9 +700,9 @@ def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
 
 def test_bubble_of_args_drawn_in_different_directions():
     from discopy.monoidal import Bubble, Diagram
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -716,9 +716,9 @@ def test_bubble_of_args_drawn_in_different_directions():
 
 def test_bubble_of_coloured_args_drawn_in_another_direction():
     from discopy.monoidal import Bubble, Colour, Diagram, Wire
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -734,9 +734,9 @@ def test_left_to_right_labels_legend_and_dagger():
     from discopy.config import BOX_DRAWING_ATTRIBUTES
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Bubble, Colour, Diagram, Wire
-    from discopy.utils import factory, text_width
+    from discopy.utils import category, text_width
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -800,9 +800,9 @@ def test_bubble_drawn_in_another_direction_fits_its_framed_args():
 def test_left_to_right_args_have_a_margin_and_labels_lifted():
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Bubble, Diagram
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -848,9 +848,9 @@ def test_left_to_right_args_have_a_margin_and_labels_lifted():
 def test_left_to_right_label_padding_and_contrast():
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Colour, Diagram, Wire
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -884,9 +884,9 @@ def test_left_to_right_label_padding_and_contrast():
 def test_left_to_right_labels_above_wires_in_a_daggered_box():
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Bubble, Colour, Diagram, Wire
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -955,9 +955,9 @@ def test_labels_of_args_turned_back_top_to_bottom():
 def test_label_contrast_through_three_turns_reflected_outside():
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Bubble, Colour, Diagram, Wire
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -988,9 +988,9 @@ def test_label_contrast_through_three_turns_reflected_outside():
 
 def test_left_to_right_labels_stand_on_their_point_in_tikz(tmp_path):
     from discopy.monoidal import Diagram
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -1041,9 +1041,9 @@ def test_frame_name_drawn_without_wire_labels():
 def test_left_to_right_frame_keeps_its_name_inside_when_reflected():
     from discopy.drawing.backend import Backend
     from discopy.monoidal import Diagram
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Body(Diagram):
         ob, draw_left_to_right = Ty, True
 
@@ -1113,9 +1113,9 @@ def test_frame_sides_have_an_edge_between_two_colours():
 def test_left_to_right_args_in_the_variants_of_a_box():
     from discopy import pivotal
     from discopy.drawing.backend import Backend
-    from discopy.utils import Point, factory
+    from discopy.utils import Point, category
 
-    @factory
+    @category
     class Body(pivotal.Diagram):
         ob, draw_left_to_right = pivotal.Ty, True
 

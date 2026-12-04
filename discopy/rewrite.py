@@ -89,7 +89,7 @@ from discopy import cat, messages
 from discopy.drawing import Drawing, tweened, to_gif
 from discopy.testable import TestableGeneric
 from discopy.utils import (
-    AxiomError, assert_isinstance, classproperty, factory)
+    AxiomError, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
     from discopy import monoidal
@@ -341,7 +341,7 @@ class Layer[category](cat.Box, TestableGeneric):
         return f"rewrite.Layer({self.context!r})"
 
 
-@factory
+@category
 class Rewrite[category](cat.Arrow, TestableGeneric):
     """
     A rewrite of diagrams of the ``category`` is a sequence of composable
@@ -601,14 +601,14 @@ class Step[category](cat.Box, Rewrite):
 h: X -> X @ X instead.
     """
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The rewrites of the category, of which a step is one.
 
         >>> from discopy.monoidal import Diagram
         >>> assert Step.levels(Diagram) == (Rewrite[Diagram], )
         """
-        return (Rewrite[category], )
+        return (Rewrite[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

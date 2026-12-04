@@ -462,11 +462,11 @@ def test_environment_binds_numpy_scalar_types():
 def test_legacy_factory():
     """ A ``*_factory`` written before factories still reads and assigns one. """
     from discopy import symmetric
-    from discopy.utils import factory
+    from discopy.utils import category
     with warns(DeprecationWarning, match="symmetric.Diagram.Swap"):
         assert symmetric.Diagram.swap_factory is symmetric.Swap
 
-    @factory
+    @category
     class Recipe(symmetric.Diagram):
         pass
 
@@ -479,7 +479,7 @@ def test_legacy_factory():
     assert Recipe.Box is Step and issubclass(Recipe.Swap, Step)
 
     with warns(DeprecationWarning):
-        @factory
+        @category
         class Boxless(symmetric.Diagram):
             box_factory = None
 

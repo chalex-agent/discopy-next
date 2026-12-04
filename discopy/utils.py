@@ -3,7 +3,7 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`~discopy.cat.factory` and :func:`~discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.pushout` live here
 too, documented where they are used.
 
 Summary
@@ -373,13 +373,13 @@ class NamedGeneric:
     >>> assert L[int]([1, 2, 3]).dtype == int
     >>> assert L[int]([1, 2, 3]) != L[float]([1, 2, 3])
 
-    A subscript of a class that is its own :func:`factory`, i.e. the arrows
-    of a category, is its own factory in turn, so that the structural arrows
+    A subscript of a class decorated with :func:`category`, i.e. the arrows
+    of a category, is its own ``ar`` in turn, so that the structural arrows
     it builds through ``cls.ar`` carry the parameter.
 
     >>> from discopy.abc import Category
     >>> from discopy.testable import TestableGeneric
-    >>> @factory
+    >>> @category
     ... class C[dtype](Category, TestableGeneric):
     ...     checked_params = classmethod(lambda cls: ())
     >>> assert C[int].ar is C[int]
@@ -618,13 +618,13 @@ def export(module_name: str) -> None:
 def exports(module_name: str) -> Callable[[str], type]:
     """
     The module-level ``__getattr__`` of a module defining levels of the
-    hierarchy, i.e. classes decorated with :func:`factory`, that finds a
+    hierarchy, i.e. classes decorated with :func:`category`, that finds a
     class the module builds by its name, see :func:`built`, e.g.
     ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
     the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
     pivotal diagram, made of cups and caps. A module writes none of them
     out, and :mod:`pickle` and :func:`from_tree` find each one where its
-    :func:`factory_name` says. :func:`factory` installs it, and
+    :func:`factory_name` says. :func:`category` installs it, and
     :func:`deprecated_alias` falls back to it.
 
     Parameters:
@@ -649,7 +649,7 @@ def exports(module_name: str) -> Callable[[str], type]:
 def is_level(cls) -> bool:
     """
     Whether a class is a level of the hierarchy, i.e. its own ``ar``, set by
-    :func:`factory`, by subscripting a level or computed by the class itself,
+    :func:`category`, by subscripting a level or computed by the class itself,
     rather than read off the default of :class:`~discopy.abc.Category`, which
     is every class that sets none.
 
@@ -1572,23 +1572,24 @@ def untuplify(stuff: tuple | list) -> Any:
     return stuff[0] if len(stuff) == 1 else stuff
 
 
-def factory(cls):
+def category(cls):
     """
-    Allows the identity and composition of an :class:`Arrow` subclass to
-    remain within the subclass, by setting ``cls.ar = cls``.
+    Marks a class as the arrows of a category, i.e. a level of the hierarchy,
+    by setting ``cls.ar = cls``, so that the identity and composition of an
+    :class:`Arrow` subclass remain within the subclass.
 
     Parameters:
         cls : Some subclass of :class:`Arrow`.
 
     Note
     ----
-    The factory method pattern (`FMP`_) is used all over DisCoPy. For
-    backward compatibility, the factory is also available as the class
-    property ``cls.ar``, see :class:`~discopy.abc.Category`. A subscript of
-    a factory, e.g. ``Tensor[complex]``, is its own factory, see
-    :class:`NamedGeneric`.
-
-    .. _FMP: https://en.wikipedia.org/wiki/Factory_method_pattern
+    Every class of a category reaches its arrows as the class property
+    ``cls.ar``, see :class:`~discopy.abc.Category`, e.g. the ``ar`` of a box
+    is its diagram. A subscript of a category, e.g. ``Tensor[complex]``, is
+    a category in turn, see :class:`NamedGeneric`. Not to be confused with
+    the ``factory`` of a free category, e.g. ``@Diagram.factory``, which
+    declares one of its generators, see
+    :meth:`~discopy.testable.Testable.factory`.
 
     Example
     -------
@@ -1598,7 +1599,7 @@ def factory(cls):
     >>> from discopy.cat import Ob, Arrow, Box
     >>> class Qubit(Ob):
     ...     pass
-    >>> @factory
+    >>> @category
     ... class Circuit(Arrow):
     ...     ob = Qubit
 

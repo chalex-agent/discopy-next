@@ -76,7 +76,7 @@ from discopy import feedback, hypergraph, messages, monoidal, stream
 from discopy.abc import (
     DaggerCategory, DaggerDataflowCategory, DataflowCategory,
     SymmetricCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -281,7 +281,7 @@ class TailOb(Wire):
 Wire.Head, Wire.Tail = HeadOb, TailOb
 
 
-@factory
+@category
 class Ty(symmetric.Ty):
     """ A dataflow type is a feedback type with a head and a tail. """
     Atom = Wire
@@ -325,7 +325,7 @@ def up_to_streams(term):
         else stream.up_to_memory(term.to_stream())
 
 
-@factory
+@category
 class Diagram(symmetric.Diagram, DaggerDataflowCategory):
     """
     A symmetric dataflow diagram is a symmetric feedback diagram with a

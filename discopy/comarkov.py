@@ -74,7 +74,7 @@ from typing import ClassVar
 from discopy import symmetric, monoidal, cmap, hypergraph, messages
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.python import finset
@@ -103,7 +103,7 @@ class Layer(symmetric.Layer):
     """
 
 
-@factory
+@category
 class Diagram(symmetric.Diagram, ComarkovCategory):
     """
     A comarkov diagram is a symmetric diagram with :class:`Merge` boxes.

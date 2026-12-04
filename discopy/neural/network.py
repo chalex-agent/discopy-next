@@ -95,7 +95,7 @@ from discopy import (
 from discopy.feedback import comarkov, markov
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
-from discopy.cat import Structural, factory
+from discopy.cat import Structural, category
 from discopy.monoidal import Dim
 from discopy.testable import axiom
 from discopy.utils import (
@@ -103,7 +103,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, factory_name, tuplify, untuplify)
 
 
-@factory
+@category
 class Dims(monoidal.Ty):
     """
     A list of shapes, i.e. the free monoid over :class:`Dim` with
@@ -226,7 +226,7 @@ class Dims(monoidal.Ty):
                     f"Expected a shape ending in {dim.inside}, got {shape}.")
 
 
-@factory
+@category
 class Network(markov.Diagram, comarkov.Diagram):
     """
     A network is a Markov and comarkov diagram with lists of shapes as

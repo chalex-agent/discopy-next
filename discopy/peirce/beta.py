@@ -96,7 +96,7 @@ from discopy.peirce.alpha import white
 from discopy.tensor import Tensor
 from discopy.testable import (
     Axiom, Equation, Inequation, Testable, axiom, no_strategy)
-from discopy.utils import export, factory
+from discopy.utils import export, category
 
 
 class Wire(frobenius.Wire):
@@ -111,7 +111,7 @@ class Wire(frobenius.Wire):
                          **params)
 
 
-@factory
+@category
 class Ty(frobenius.Ty):
     """
     A beta type is a frobenius type of :class:`Wire`. It has no closed
@@ -124,7 +124,7 @@ class Ty(frobenius.Ty):
     Constant = None
 
 
-@factory
+@category
 class Diagram(alpha.Diagram, frobenius.Diagram):
     """
     A beta diagram is a frobenius diagram with coloured wires, the dunders

@@ -74,11 +74,11 @@ from discopy.kleisli.channel import Channel
 from discopy.kleisli.monad import Monad
 from discopy.python.function import Function
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, classproperty, factory,
+    assert_iscomposable, assert_ismember, classproperty, category,
     factory_name, unbiased)
 
 
-@factory
+@category
 class Arrow[category, monad](Category, TestableGeneric):
     """
     An arrow of the change of base of a category ``C`` along a monad ``M``,

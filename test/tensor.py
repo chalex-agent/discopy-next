@@ -798,7 +798,7 @@ def test_Tensor_comonoid():
 
 
 def test_Tensor_ar():
-    """ A subscript of Tensor is its own factory, so its swaps keep dtype. """
+    """ A subscript of Tensor is a category of its own, so swaps keep dtype. """
     assert Tensor[complex].ar is Tensor[complex]
     assert Tensor.ar is Tensor and Box[complex].ar is Diagram
     assert Swap[complex](Dim(2), Dim(3)).eval().dtype == complex

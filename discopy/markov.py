@@ -100,7 +100,7 @@ from discopy import (
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
 from discopy.python import finset
@@ -132,7 +132,7 @@ class Layer(symmetric.Layer):
     """
 
 
-@factory
+@category
 class Diagram(symmetric.Diagram, MarkovCategory):
     """
     A Markov diagram is a symmetric diagram with :class:`Copy` boxes.
@@ -187,10 +187,10 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         copies and discards here and every spider in a hypergraph category,
         downgraded with :meth:`~discopy.hypergraph.Hypergraph.to_diagram`.
         """
-        category = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
+        C = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
         # a strategy, which pylint infers as a hypergraph
         # pylint: disable-next=no-member
-        return category.strategy(
+        return C.strategy(
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
 

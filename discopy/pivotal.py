@@ -71,7 +71,7 @@ from discopy import cat, cmap, messages, monoidal, rigid, feedback
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.utils import (
     export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
@@ -123,7 +123,7 @@ class Wire(feedback.Wire, rigid.Wire):
         return self.l
 
 
-@factory
+@category
 class Ty(rigid.Ty, planar.Ty):
     """
     A pivotal type is a rigid type with pivotal objects inside, and a
@@ -139,7 +139,7 @@ class Layer(rigid.Layer, feedback.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     """

@@ -130,7 +130,7 @@ from discopy.monad import free
 from discopy.python.finset import Permutation
 from discopy.python.function import Function
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name)
+    assert_iscomposable, assert_ismember, category, factory_name)
 
 
 class Algebra[monad](NamedGeneric):
@@ -296,7 +296,7 @@ class Algebra[monad](NamedGeneric):
         return self.name
 
 
-@factory
+@category
 class Homomorphism[monad](Category, TestableGeneric):
     """
     A homomorphism between two algebras of a monad ``M``, i.e. a function

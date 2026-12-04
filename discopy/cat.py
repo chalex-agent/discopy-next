@@ -38,7 +38,7 @@ Summary
         :nosignatures:
         :toctree:
 
-        factory
+        category
         dumps
         loads
         kappa_calculus
@@ -137,7 +137,7 @@ from discopy.testable import (
     Serialisable, Sortable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
-    factory,
+    category,
     factory_key,
     factory_name,
     from_tree,
@@ -417,7 +417,7 @@ class FreeCategory(Category):
         return self[::-1]
 
 
-@factory
+@category
 class Arrow(
         FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
     """
@@ -1484,7 +1484,7 @@ Bubble = Box.from_args
 
 
 @Arrow.factory
-@factory
+@category
 class Functor(Category[type, "Functor"]):
     """
     A functor is a pair of maps :code:`ob_map` and :code:`ar_map` and an
@@ -1677,10 +1677,10 @@ class Functor(Category[type, "Functor"]):
         TypeError: A functor has no tree: its ob_map is a Python callable, \
 which JSON cannot hold.
         """
-        for category in (self.dom, self.cod):
-            if not utils.is_discopy_class(category):
+        for C in (self.dom, self.cod):
+            if not utils.is_discopy_class(C):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
-                    type(category).__name__))
+                    type(C).__name__))
         tree = {"factory": factory_name(type(self))}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
@@ -1710,10 +1710,10 @@ which JSON cannot hold.
             else value for key, value in tree[attr]}
             for attr in ("ob_map", "ar_map"))
         dom, cod = map(resolve_factory, (tree["dom"], tree["cod"]))
-        for category in (dom, cod):
-            if not utils.is_discopy_class(category):
+        for C in (dom, cod):
+            if not utils.is_discopy_class(C):
                 raise AttributeError(messages.NO_SUCH_CLASS.format(
-                    factory_name(category)))
+                    factory_name(C)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
     @classmethod
@@ -1859,7 +1859,7 @@ which JSON cannot hold.
 Arrow.Atom = Box
 
 
-@factory
+@category
 class Transformation(Category[Functor, "Transformation"]):
     """
     A (not necessarily natural) transformation between two parallel functors.
@@ -2092,12 +2092,12 @@ class Renamed[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
             lambda shape, namings: cls(
-                category.generate(*shape, letters) for letters in namings),
-            category.shapes(**params),
-            st.lists(category.namings(), min_size=2, max_size=3))
+                C.generate(*shape, letters) for letters in namings),
+            C.shapes(**params),
+            st.lists(C.namings(), min_size=2, max_size=3))
 
 
 class Canonical[category](TestableGeneric, tuple):
@@ -2147,11 +2147,11 @@ class Canonical[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
-            cls.build, category.shapes(**params),
-            st.none() | category.choices(),
-            st.tuples(category.namings(), category.namings()))
+            cls.build, C.shapes(**params),
+            st.none() | C.choices(),
+            st.tuples(C.namings(), C.namings()))
 
 
 class AlphaEquivalence(Equivalence):
@@ -2610,12 +2610,12 @@ only from feedback up.
             ...
         TypeError: Expected symmetric.Diagram, got monoidal.Box instead.
         """
-        category = self.functor.cod
+        C = self.functor.cod
         for part in parts:
-            if issubclass(part.functor.cod, category):
+            if issubclass(part.functor.cod, C):
                 continue
             for constant in part.constants:
-                assert_isinstance(constant.box, category)
+                assert_isinstance(constant.box, C)
 
     @property
     def context(self) -> tuple:

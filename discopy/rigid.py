@@ -171,7 +171,7 @@ from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
 from discopy.utils import (
@@ -296,7 +296,7 @@ class Wire(closed.monoidal.Wire):
         return cls(base.name, tree.get("z", 0), dom=base.dom, cod=base.cod)
 
 
-@factory
+@category
 class Ty(Pregroup, closed.monoidal.Ty):
     """
     A rigid type is a biclosed type with rigid objects inside.
@@ -366,7 +366,7 @@ class Ty(Pregroup, closed.monoidal.Ty):
 
 
 @Ty.extend
-@factory
+@category
 class Nat(monoidal.Nat, Ty):
     """
     A rigid ``Nat`` is a natural number ``n`` seen as a rigid type of
@@ -408,7 +408,7 @@ class Layer(monoidal.Layer):
     r = property(lambda self: self.rotate(left=False))
 
 
-@factory
+@category
 class Diagram(closed.monoidal.Diagram, RigidCategory):
     """
     A rigid diagram is a biclosed diagram
@@ -1212,13 +1212,13 @@ class Unsnake[category](rewrite.Step):
     serialised_attrs = ("x", "*", "left", "is_dagger")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which an unsnake is one.
 
         >>> assert Unsnake.levels(Diagram) == (rewrite.Step[Diagram], )
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

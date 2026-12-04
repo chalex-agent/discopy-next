@@ -62,7 +62,7 @@ from discopy import biproduct, messages, monoidal
 from discopy.abc import TracedCategory
 from discopy.biproduct import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import comarkov, markov
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -78,7 +78,7 @@ class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
     """
 
 
-@factory
+@category
 class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
     """
     A biproduct feedback diagram is a biproduct diagram and a Markov and a

@@ -79,7 +79,7 @@ from typing import ClassVar
 from discopy import messages, tensor, frobenius
 from discopy.abc import (
     ComarkovCategory, HypergraphCategory, MarkovCategory)
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
@@ -175,7 +175,7 @@ class Qudit(Wire):
     is_quantum = True
 
 
-@factory
+@category
 class Ty(frobenius.Ty):
     """
     A circuit type is a frobenius type with :class:`Digit` and :class:`Qudit`
@@ -209,7 +209,7 @@ class Ty(frobenius.Ty):
         return st.sampled_from([Digit(2), Qudit(2)]).map(cls)
 
 
-@factory
+@category
 class Circuit(tensor.Diagram[complex]):
     """
     A circuit is a tensor diagram with bits and qubits as ``dom`` and ``cod``.

@@ -47,7 +47,7 @@ from collections.abc import Callable
 from inspect import signature
 
 from discopy import cmap, feedback, hypergraph, markov, messages, monoidal
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire, Tuple, wait)
@@ -56,7 +56,7 @@ from discopy.markov import (  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import export
 
 
-@factory
+@category
 class Ty(markov.Ty, symmetric.Ty):
     """
     A markov feedback type: applied to a function, a term of this
@@ -117,7 +117,7 @@ class Layer(markov.Layer, symmetric.Layer):
     """ A Markov feedback layer is a Markov layer that delays. """
 
 
-@factory
+@category
 class Diagram(markov.Diagram, symmetric.Diagram):
     """
     A Markov feedback diagram is a Markov diagram and a symmetric feedback
