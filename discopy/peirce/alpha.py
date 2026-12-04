@@ -328,7 +328,7 @@ class Diagram(monoidal.Diagram):
         >>> print((p @ ~q).to_formula(), (~(p @ ~q)).to_formula())
         p & ~q ~(p & ~q)
         """
-        return Formula.from_diagram(self)
+        return self.formula.from_diagram(self)
 
 
 for law in ("hypergraph_identity", "hypergraph_composition",
@@ -1532,6 +1532,7 @@ Top, Bottom, Not, And, Or, Implies, Iff = map(Formula.logical, CONNECTIVES)
 
 
 Model.diagram = Formula.diagram = Diagram
+Diagram.formula = Formula
 Id = Diagram.id
 
 export(__name__)
