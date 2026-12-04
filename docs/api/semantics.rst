@@ -23,7 +23,6 @@ sharing.
     matrix
     tensor
     csp
-    peirce
     hopf
     stream
     op
