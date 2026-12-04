@@ -580,7 +580,7 @@ class Model:
 
         >>> M = Model(ob={"X": 3})
         >>> X = Sort("X")
-        >>> assert [M.apply(0b101, a, X >> Prop) for a in range(3)] == [1, 0, 1]
+        >>> assert [M.apply(5, a, X >> Prop) for a in range(3)] == [1, 0, 1]
         """
         size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
         return value // base ** (size - 1 - argument) % base
@@ -682,8 +682,8 @@ def latex_name(name: str) -> str:
     >>> print(latex_name("x"), latex_name("mortal"), latex_name("x_1"))
     x \\mathrm{mortal} \\mathrm{x\\_1}
     """
-    return name if len(name) == 1 else r"\mathrm{%s}" % name.replace(
-        "_", r"\_")
+    escaped = name.replace("_", r"\_")
+    return name if len(name) == 1 else rf"\mathrm{{{escaped}}}"
 
 
 class Formula(closed.markov.TermBase):
@@ -931,10 +931,10 @@ class Formula(closed.markov.TermBase):
                 + args[1].to_python(right), level
         if name == "Eq" and len(args) == 2:
             return f"Eq({args[0].to_python()}, {args[1].to_python()})", 6
+        sort = str(head.binder)[1:-1] if name in BINDERS\
+            and head.binder.is_exp else str(head.binder)
         text = head.to_python(6) if isinstance(head, self.ob.Lambda)\
-            else str(head.name) if name not in BINDERS\
-            else f"{name}({str(head.binder).removeprefix('(').removesuffix(')')})"\
-            if head.binder.is_exp else f"{name}({head.binder})"
+            else f"{name}({sort})" if name in BINDERS else str(head.name)
         if args:
             text += f"({', '.join(arg.to_argument() for arg in args)})"
         return text, 6
@@ -1266,8 +1266,9 @@ class Formula(closed.markov.TermBase):
 
         >>> X = Sort("X")
         >>> P, Q = (X >> Prop)("P"), ((X >> Prop) >> Prop)("Q")
-        >>> print(Q(lambda x: ~P(x)).comprehension().to_latex())
-        \\exists S.\\, (\\forall u.\\, S(u) \\leftrightarrow \\neg P(u)) \\wedge Q(S)
+        >>> print(Q(lambda x: ~P(x)).comprehension())
+        Exists(X >> Prop)(lambda S: Forall(X)(lambda u: Iff(S(u), ~P(u))) \
+& Q(S))
         """
         _, args = self.spine()
         term = next(arg for arg in args if not arg.is_individual())
