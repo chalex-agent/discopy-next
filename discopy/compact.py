@@ -8,11 +8,11 @@ A compact diagram is a symmetric closed diagram, see
 evaluation and currying are the cups and caps of :mod:`~discopy.rigid`.
 
 >>> from discopy import closed
->>> x, y, z = map(Ty, "xyz")
->>> f = Box("f", x @ y, z)
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> f = Box("f", X @ Y, Z)
 >>> assert isinstance(f, closed.symmetric.Diagram)
->>> assert f.curry() == x @ Cap(y, y.l) >> f @ y.l
->>> assert Diagram.ev(z, y) == z @ Cup(y.l, y)
+>>> assert f.curry() == X @ Cap(Y, Y.l) >> f @ Y.l
+>>> assert Diagram.ev(Z, Y) == Z @ Cup(Y.l, Y)
 
 Summary
 -------
@@ -44,12 +44,12 @@ Summary
 Axioms
 ------
 
->>> x, y = Ty("x"), Ty("y")
+>>> X, Y = map(Ty, "XY")
 
 Snake equations
 ===============
 
->>> snake = Equation(Id(x.l).transpose(left=True), Id(x), Id(x.r).transpose())
+>>> snake = Equation(Id(X.l).transpose(left=True), Id(X), Id(X.r).transpose())
 >>> assert snake
 >>> snake.draw(doctest="docs/_static/compact/snake.svg")
 
@@ -60,8 +60,8 @@ Yanking
 =======
 a.k.a. Reidemeister move 1
 
->>> cap_yanking = Equation(Cap(x, x.r) >> Swap(x, x.r), Cap(x.r, x))
->>> cup_yanking = Equation(Swap(x, x.r) >> Cup(x.r, x), Cup(x, x.r))
+>>> cap_yanking = Equation(Cap(X, X.r) >> Swap(X, X.r), Cap(X.r, X))
+>>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r, X), Cup(X, X.r))
 >>> assert cap_yanking and cup_yanking
 >>> Equation(cap_yanking, cup_yanking, symbol="", space=1).draw(
 ...     doctest="docs/_static/compact/yanking_cup_and_cap.svg")
@@ -72,8 +72,8 @@ a.k.a. Reidemeister move 1
 Coherence
 =========
 
->>> assert Equation(Diagram.caps(x @ y, y.r @ x.r),
-...     Cap(x, x.r) @ Cap(y, y.r) >> x @ Diagram.swap(x.r, y @ y.r))
+>>> assert Equation(Diagram.caps(X @ Y, Y.r @ X.r),
+...     Cap(X, X.r) @ Cap(Y, Y.r) >> X @ Diagram.swap(X.r, Y @ Y.r))
 """
 
 from __future__ import annotations
@@ -99,9 +99,9 @@ class Ty(ribbon.Ty, traced.Ty):  # ty: ignore[inconsistent-mro]
     as a compact diagram is a pivotal diagram and a traced one.
 
     >>> from discopy import closed
-    >>> x = Ty("x")
-    >>> assert isinstance(x, closed.symmetric.Ty)
-    >>> assert isinstance(Diagram.id(x), closed.symmetric.Diagram)
+    >>> X = Ty("X")
+    >>> assert isinstance(X, closed.symmetric.Ty)
+    >>> assert isinstance(Diagram.id(X), closed.symmetric.Diagram)
 
     Its terms are those of a biclosed type, applied to a name or a function.
     """
@@ -206,13 +206,13 @@ class Brauer(Diagram.TemperleyLieb):
 
     Example
     -------
-    >>> x, y = Ty("x"), Ty("y")
-    >>> crossed = Cup(x, x.r) @ y >> Cap(x, x.r) @ y >> x @ Swap(x.r, y)
+    >>> X, Y = map(Ty, "XY")
+    >>> crossed = Cup(X, X.r) @ Y >> Cap(X, X.r) @ Y >> X @ Swap(X.r, Y)
     >>> assert crossed.foliation() == Brauer(
-    ...     x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
-    >>> assert (Swap(x, y) >> Swap(y, x)).foliation() == Id(x @ y)
-    >>> loop = Cap(x.r, x) >> Swap(x.r, x) >> Cup(x, x.r)
-    >>> assert loop.foliation() == Brauer(Ty(), Ty(), [], [x])
+    ...     X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])
+    >>> assert (Swap(X, Y) >> Swap(Y, X)).foliation() == Id(X @ Y)
+    >>> loop = Cap(X.r, X) >> Swap(X.r, X) >> Cup(X, X.r)
+    >>> assert loop.foliation() == Brauer(Ty(), Ty(), [], [X])
 
     A Brauer diagram draws as a permutation, cups, caps and a permutation,
     see :meth:`to_generators`.
@@ -232,8 +232,8 @@ class Brauer(Diagram.TemperleyLieb):
         Parameters:
             loops : The type of each loop, in either orientation.
 
-        >>> x = Ty("x")
-        >>> assert Brauer(x, x, [(0, 1)]).normal_loops([x.r, x]) == (x, x)
+        >>> X = Ty("X")
+        >>> assert Brauer(X, X, [(0, 1)]).normal_loops([X.r, X]) == (X, X)
         """
         atoms = (label.r if label.z else label for label in loops)
         return tuple(sorted(atoms, key=repr))
@@ -242,9 +242,9 @@ class Brauer(Diagram.TemperleyLieb):
         """
         The loops, which go nowhere as their position does not matter.
 
-        >>> x = Ty("x")
-        >>> loop = Brauer(Ty(), Ty(), [], [x])
-        >>> assert loop.moved_loops(None, None) == (x, )
+        >>> X = Ty("X")
+        >>> loop = Brauer(Ty(), Ty(), [], [X])
+        >>> assert loop.moved_loops(None, None) == (X, )
         """
         del top, bottom
         return self.loops
@@ -254,9 +254,9 @@ class Brauer(Diagram.TemperleyLieb):
         The loops of both and the new ones, see
         :meth:`~discopy.pivotal.TemperleyLieb.composite_loops`.
 
-        >>> x = Ty("x")
-        >>> cap = Brauer(Ty(), x @ x.r, [(0, 1)])
-        >>> assert cap.composite_loops(cap.dagger(), [(0, x)]) == (x, )
+        >>> X = Ty("X")
+        >>> cap = Brauer(Ty(), X @ X.r, [(0, 1)])
+        >>> assert cap.composite_loops(cap.dagger(), [(0, X)]) == (X, )
         """
         return self.loops + other.loops + tuple(label for _, label in new)
 
@@ -265,8 +265,8 @@ class Brauer(Diagram.TemperleyLieb):
         """
         The atomic type of each loop.
 
-        >>> x = Ty("x")
-        >>> assert Brauer(Ty(), Ty(), [], [x.r]).labels == (x, )
+        >>> X = Ty("X")
+        >>> assert Brauer(Ty(), Ty(), [], [X.r]).labels == (X, )
         """
         return self.loops
 
@@ -274,8 +274,8 @@ class Brauer(Diagram.TemperleyLieb):
         """
         The loops as a list, with ``show`` applied to each.
 
-        >>> Brauer(Ty(), Ty(), [], [Ty("x")]).loops_repr(str)
-        '[x]'
+        >>> Brauer(Ty(), Ty(), [], [Ty("X")]).loops_repr(str)
+        '[X]'
         """
         return "[" + ", ".join(map(show, self.loops)) + "]"
 
@@ -283,8 +283,8 @@ class Brauer(Diagram.TemperleyLieb):
         """
         The loops as a list of trees, see :meth:`to_tree`.
 
-        >>> loop = Brauer(Ty(), Ty(), [], [Ty("x")])
-        >>> assert Brauer.loops_from_tree(loop.loops_to_tree()) == [Ty("x")]
+        >>> loop = Brauer(Ty(), Ty(), [], [Ty("X")])
+        >>> assert Brauer.loops_from_tree(loop.loops_to_tree()) == [Ty("X")]
         """
         return [label.to_tree() for label in self.loops]
 
@@ -307,9 +307,9 @@ class Brauer(Diagram.TemperleyLieb):
         Parameters:
             layer : The layer.
 
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert Brauer.from_layer(Layer(x, Swap(x, y)))\\
-        ...     == Brauer(x @ x @ y, x @ y @ x, [(0, 3), (1, 5), (2, 4)])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Brauer.from_layer(Layer(X, Swap(X, Y)))\\
+        ...     == Brauer(X @ X @ Y, X @ Y @ X, [(0, 3), (1, 5), (2, 4)])
         """
         result = None
         for value in layer:
@@ -358,16 +358,16 @@ class Brauer(Diagram.TemperleyLieb):
         cup together, its cups, its caps and a permutation taking the ends
         of each cap where they go, or one permutation when it has neither.
 
-        >>> x, y = Ty("x"), Ty("y")
-        >>> brauer = Brauer(x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
+        >>> X, Y = map(Ty, "XY")
+        >>> brauer = Brauer(X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])
         >>> print(brauer.to_generators())
-        Cup(x, x.r) @ y @ Cap(x, x.r) >> Permutation(y @ x @ x.r, [1, 0, 2])
+        Cup(X, X.r) @ Y @ Cap(X, X.r) >> Permutation(Y @ X @ X.r, [1, 0, 2])
 
         A planar one is the cups and caps of a matching, see
         :meth:`~discopy.pivotal.TemperleyLieb.to_generators`.
 
-        >>> print(Brauer(x @ x.r @ y, y, [(0, 1), (2, 3)]).to_generators())
-        Cup(x, x.r) @ y
+        >>> print(Brauer(X @ X.r @ Y, Y, [(0, 1), (2, 3)]).to_generators())
+        Cup(X, X.r) @ Y
         """
         if self.loops:
             result = type(self)(self.dom, self.cod, self.pairs).to_generators()

@@ -433,8 +433,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     Currying and evaluation come from cups and caps:
 
     >>> from discopy.monoidal import Equation
-    >>> x = Ty("x")
-    >>> g = Box("g", x @ x, x)
+    >>> X = Ty("X")
+    >>> g = Box("g", X @ X, X)
     >>> assert g.curry().uncurry().normal_form() == g
     >>> assert g.curry(left=False).uncurry(left=False).normal_form() == g
     >>> Equation(g.curry(left=False), g, g.curry(),
@@ -469,8 +469,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Example
         -------
-        >>> a, b = Ty("a"), Ty("b")
-        >>> Diagram.cups(a.l @ b, b.r @ a).draw(figsize=(3, 1),\\
+        >>> A, B = map(Ty, "AB")
+        >>> Diagram.cups(A.l @ B, B.r @ A).draw(figsize=(3, 1),\\
         ... margins=(0.3, 0.05), doctest="docs/_static/rigid/cups.svg")
 
         .. image:: /_static/rigid/cups.svg
@@ -489,8 +489,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Example
         -------
-        >>> a, b = Ty("a"), Ty("b")
-        >>> Diagram.caps(a.r @ b, b.l @ a).draw(figsize=(3, 1),\\
+        >>> A, B = map(Ty, "AB")
+        >>> Diagram.caps(A.r @ B, B.l @ A).draw(figsize=(3, 1),\\
         ... margins=(0.3, 0.05), doctest="docs/_static/rigid/caps.svg")
 
         .. image:: /_static/rigid/caps.svg
@@ -504,10 +504,10 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Example
         -------
-        >>> x, y = map(Ty, "xy")
-        >>> f = Box("f", Ty(), x)
-        >>> g = Box("g", Ty(), x.r @ y)
-        >>> diagram = f @ g >> Cup(x, x.r) @ y
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", Ty(), X)
+        >>> g = Box("g", Ty(), X.r @ Y)
+        >>> diagram = f @ g >> Cup(X, X.r) @ Y
         >>> Equation(diagram.l, diagram, diagram.r,
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/rotate.svg")
@@ -704,10 +704,10 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-        >>> print(snake.rewrite_to(Id(x)))
-        Unsnake(x)
+        >>> X = Ty("X")
+        >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+        >>> print(snake.rewrite_to(Id(X)))
+        Unsnake(X)
         """
         if len(self) == len(other) + 2:
             i = next((i for i, (layer, that) in enumerate(
@@ -728,17 +728,17 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Examples
         --------
-        >>> a, b = Ty("a"), Ty("b")
-        >>> double_snake = Id(a @ b).transpose()
-        >>> two_snakes = Id(b).transpose() @ Id(a).transpose()
+        >>> A, B = map(Ty, "AB")
+        >>> double_snake = Id(A @ B).transpose()
+        >>> two_snakes = Id(B).transpose() @ Id(A).transpose()
         >>> double_snake == two_snakes
         False
         >>> *_, two_snakes_nf = monoidal.Diagram.normalize(two_snakes)
         >>> assert double_snake == two_snakes_nf
 
-        >>> a, b = Ty("a"), Ty("b")
-        >>> double_snake = Id(a @ b).transpose(left=True)
-        >>> snakes = Id(b).transpose(left=True) @ Id(a).transpose(left=True)
+        >>> A, B = map(Ty, "AB")
+        >>> double_snake = Id(A @ B).transpose(left=True)
+        >>> snakes = Id(B).transpose(left=True) @ Id(A).transpose(left=True)
         >>> double_snake == snakes
         False
         >>> *_, two_snakes_nf = monoidal.Diagram.normalize(
@@ -788,8 +788,8 @@ class Box(closed.monoidal.Box, Diagram):
 
     Example
     -------
-    >>> a, b = Ty("a"), Ty("b")
-    >>> f = Box("f", a, b.l @ b)
+    >>> A, B = map(Ty, "AB")
+    >>> f = Box("f", A, B.l @ B)
     >>> assert f.l.z == -1 and f.z == 0 and f.r.z == 1
     >>> assert f.r.l == f == f.l.r
     >>> assert f.l.l != f != f.r.r
@@ -815,7 +815,7 @@ class Box(closed.monoidal.Box, Diagram):
         """
         The atoms of the box its string rotates, e.g. ``f.r`` names ``f``.
 
-        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> f = Box("f", Ty("X"), Ty("Y"))
         >>> assert f.r.atoms() == f.l.l.atoms() == f.atoms()
         """
         return super().atoms() if not self.z\
@@ -833,7 +833,7 @@ class Box(closed.monoidal.Box, Diagram):
         The rotation of a rigid box, which its dagger keeps, as in a dagger
         pivotal category, see :meth:`~discopy.pivotal.Diagram.conjugate`.
 
-        >>> f = Box("f", Ty("a"), Ty("b"))
+        >>> f = Box("f", Ty("A"), Ty("B"))
         >>> assert f.r[::-1] == f[::-1].r and f.r[::-1].z == 1
         """
         dom, cod = (
@@ -935,9 +935,9 @@ class Cup(Structural, BinaryBoxConstructor, Box):
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> cup = Cup(x, x.r)
-        >>> assert cup.rule == Diagram.counit and cup.rule(x) == cup
+        >>> X = Ty("X")
+        >>> cup = Cup(X, X.r)
+        >>> assert cup.rule == Diagram.counit and cup.rule(X) == cup
         """
         return None if self.left.l == self.left.r else self.ar.counit
 
@@ -948,8 +948,8 @@ class Cup(Structural, BinaryBoxConstructor, Box):
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> assert Cup(x, x.r).premises == {"x": x}
+        >>> X = Ty("X")
+        >>> assert Cup(X, X.r).premises == {"x": X}
         """
         return {"x": self.left}
 
@@ -1016,9 +1016,9 @@ class Cap(Structural, BinaryBoxConstructor, Box):
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> cap = Cap(x, x.l)
-        >>> assert cap.rule == Diagram.unit and cap.rule(x) == cap
+        >>> X = Ty("X")
+        >>> cap = Cap(X, X.l)
+        >>> assert cap.rule == Diagram.unit and cap.rule(X) == cap
         """
         return None if self.left.l == self.left.r else self.ar.unit
 
@@ -1029,8 +1029,8 @@ class Cap(Structural, BinaryBoxConstructor, Box):
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> assert Cap(x, x.l).premises == {"x": x}
+        >>> X = Ty("X")
+        >>> assert Cap(X, X.l).premises == {"x": X}
         """
         return {"x": self.left}
 
@@ -1133,11 +1133,11 @@ def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
 
     Example
     -------
-    >>> x = Ty("x")
-    >>> Diagram.cups(x @ x, x.r)
+    >>> X = Ty("X")
+    >>> Diagram.cups(X @ X, X.r)
     Traceback (most recent call last):
         ...
-    discopy.utils.AxiomError: x @ x and x.r are not adjoints.
+    discopy.utils.AxiomError: X @ X and X.r are not adjoints.
     """
     def method(left: Ty, right: Ty) -> Diagram:
         if len(left) != len(right):
@@ -1182,14 +1182,14 @@ class Unsnake[category](rewrite.Step):
 
     Example
     -------
-    >>> x = Ty("x")
-    >>> step = Unsnake(x)
+    >>> X = Ty("X")
+    >>> step = Unsnake(X)
     >>> print(step.dom, "|", step.cod)
-    x @ Cap(x.r, x) >> Cup(x, x.r) @ x | Id(x)
-    >>> print(Unsnake(x, left=True).dom)
-    Cap(x, x.l) @ x >> x @ Cup(x.l, x)
+    X @ Cap(X.r, X) >> Cup(X, X.r) @ X | Id(X)
+    >>> print(Unsnake(X, left=True).dom)
+    Cap(X, X.l) @ X >> X @ Cup(X.l, X)
     >>> print(step.dagger(), "|", step.dagger().cod)
-    Unsnake(x)[::-1] | x @ Cap(x.r, x) >> Cup(x, x.r) @ x
+    Unsnake(X)[::-1] | X @ Cap(X.r, X) >> Cup(X, X.r) @ X
 
     The snakes that :meth:`Diagram.normalize` yanks are unsnakes, between
     interchangers that move the boxes in the way, see
@@ -1262,10 +1262,10 @@ class Unsnake[category](rewrite.Step):
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> step = Unsnake(x)
+        >>> X = Ty("X")
+        >>> step = Unsnake(X)
         >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == Id(x).to_drawing()
+        >>> assert step.frame(1) == Id(X).to_drawing()
         >>> middle = step.frame(.5)
         >>> sorted(p.x for node, p in middle.positions.items()
         ...        if node.kind in ("dom", "cod"))
@@ -1307,10 +1307,10 @@ class Unsnake[category](rewrite.Step):
 
         Example
         -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> diagram = y @ x @ Cap(x.r, x) >> y @ Cup(x, x.r) @ x
+        >>> X, Y = map(Ty, "XY")
+        >>> diagram = Y @ X @ Cap(X.r, X) >> Y @ Cup(X, X.r) @ X
         >>> print(Unsnake.at(diagram, 0))
-        y @ Unsnake(x)
+        Y @ Unsnake(X)
         >>> Unsnake.at(diagram >> diagram, 1)
         Traceback (most recent call last):
         ...
