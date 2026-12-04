@@ -6,6 +6,6 @@
 >
 > Check the docs build renders everything. Do the work yourself, don't create another thread. Reply to thread T-01a240ce-26f1-7057-bf82-df44284c08fb when finished with what was recovered vs redrawn.
 
-- [WIP] @T-fe7fbdbe-2026-12-04 11:34 Recover the 48 attachments from the pre-marimo .ipynb into docs/_static/tallcat/
+- [x] Recover the 48 attachments from the pre-marimo .ipynb into docs/_static/tallcat/
 - [WIP] @T-fe7fbdbe-2026-12-04 11:35 Redraw the braid figures with discopy.braided, asserting the equations
 - [ ] Check the docs build renders every image
