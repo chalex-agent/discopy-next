@@ -121,6 +121,7 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
+from copy import copy
 from functools import cache, cached_property, reduce
 from inspect import Parameter, Signature, signature
 from itertools import count
@@ -176,6 +177,7 @@ class Ob(Sortable, Serialisable["Ob"]):
     """
     Equation: ClassVar[type["Equation"]]
     serialised_attrs = ("name", )
+    variable: str | None = None
 
     def __setstate__(self, state):
         if "name" not in state and "_name" in state:
@@ -196,6 +198,29 @@ class Ob(Sortable, Serialisable["Ob"]):
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
         return [self]
+
+    def named(self, variable: str | None) -> Ob:
+        """
+        The object as a wire that carries the name of a variable, which
+        reading the diagram of a term back gives the variable, see
+        :meth:`Arrow.to_term`, and a drawing labels ``x: X``. The name is
+        data on the wire: equality, hashing and the representation ignore
+        it, so that diagrams are equal whatever their wires are named.
+
+        Parameters:
+            variable : The name of the variable, ``None`` for no name.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> assert X.named("x") == X and X.named("x").variable == "x"
+        >>> assert X.variable is None
+        """
+        if variable == self.variable:
+            return self
+        result = object.__new__(type(self))
+        result.__dict__.update(vars(self), variable=variable)
+        return result
 
     def __call__(
             self, function: Callable, offset: int | None = None) -> TermBase:
@@ -242,7 +267,10 @@ class Ob(Sortable, Serialisable["Ob"]):
         >>> Ob("X").to_tree()
         {'factory': 'cat.Ob', 'name': 'X'}
         """
-        return {"factory": factory_name(type(self)), "name": self.name}
+        tree = {"factory": factory_name(type(self)), "name": self.name}
+        if self.variable is not None:
+            tree["variable"] = self.variable
+        return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ob:
@@ -510,6 +538,32 @@ class Arrow(
         """
         return self.dom.atoms() + [
             atom for box in self.inside for atom in box.atoms()]
+
+    def name_wires(self, dom: Sequence[str | None] = (),
+                   cod: Sequence[str | None] = ()) -> Arrow:
+        """
+        The arrow with its domain and its codomain carrying the names of
+        variables, see :meth:`Ob.named`, ``None`` for no name.
+
+        Parameters:
+            dom : The name of the domain, in a list of one.
+            cod : The name of the codomain, in a list of one.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> assert f.name_wires(dom=["a"]).dom.variable == "a"
+        >>> assert f.name_wires(dom=["a"]) == f
+        """
+        dom_name, = list(dom) or [None]
+        cod_name, = list(cod) or [None]
+        result = copy(self)
+        if dom_name is not None:
+            result.dom = self.dom.named(dom_name)
+        if cod_name is not None:
+            result.cod = self.cod.named(cod_name)
+        return result
 
     def to_term(self) -> TermBase:
         """
@@ -2682,7 +2736,7 @@ only from feedback up.
         """
         The eta expansion of a term, see :meth:`expand`, with its free
         variables bound too: the term its diagram reads back as, up to
-        :meth:`canonical_form` and the names of the variables.
+        :meth:`canonical_form`, see :meth:`reading`.
 
         Example
         -------
@@ -2729,7 +2783,8 @@ only from feedback up.
         Parameters:
             diagram : The arrow to read.
         """
-        variable = cls.Variable("x0", diagram.dom)
+        variable = cls.Variable(
+            diagram.dom.variable or "x0", diagram.dom)
         body = reduce(
             lambda term, box: cls.Constant(box)(term),
             diagram.inside, variable)
@@ -2868,13 +2923,15 @@ only from feedback up.
     @axiom
     def reading(cls, term: Self) -> AbstractEquation:
         """
-        The diagram of a term reads back as its :meth:`canonical_form`, that
-        of its :meth:`closure`, up to the names of the variables: reading is
-        a section of evaluation, and two terms with the same diagram have
-        the same canonical form.
+        The diagram of the :meth:`closure` of a term reads back as its
+        :meth:`canonical_form` on the nose, the wires of the diagram
+        carrying the names of the variables, see :meth:`Ob.named`: reading
+        is a section of evaluation, and two terms with the same diagram
+        have the same canonical form.
         """
-        return cls.Equation(
-            term.eval().to_term(), term.closure().canonical_form())
+        closure = term.closure()
+        return AbstractEquation(
+            closure.eval().to_term(), closure.canonical_form())
 
 
 @TermBase.factory
@@ -3047,7 +3104,19 @@ type Y.
 
     def eval(self, functor=None):
         functor = self.identity(functor)
-        return self.arg.eval(functor) >> self.func.eval(functor)
+        return self.eval_arg(functor) >> self.func.eval(functor)
+
+    def eval_arg(self, functor):
+        """
+        The image of the argument under a functor, see :meth:`eval`: the
+        outputs of a :class:`~discopy.monoidal.Let` carry the names of its
+        variables.
+
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> assert f(a).eval_arg(f.identity(None)) == Arrow.id(X)
+        """
+        return self.arg.eval(functor)
 
     def substitute(self, substitution):
         return type(self)(self.func.substitute(substitution),
@@ -3176,7 +3245,36 @@ class Kappa(TermBase):
         return self.body.constants
 
     def eval(self, functor=None):
-        return self.body.eval(self.identity(functor))
+        return self.name_inputs(self.body.eval(self.identity(functor)))
+
+    def name_inputs(self, diagram):
+        """
+        The diagram of the kappa with each input wire carrying the name of
+        its variable, free or bound, see :meth:`Ob.named`, so that the
+        diagram reads back with the same names, see :meth:`reading`: when
+        it is a diagram of wires, i.e. its functor is not one into another
+        category, else the diagram itself.
+
+        Parameters:
+            diagram : The image of the kappa.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> term = X(lambda a: Constant(Box("f", X, X))(a))
+        >>> assert term.eval().dom.variable == "a"
+        """
+        offset = self.offset or 0
+        names = [x.name for x in self.freevars[:offset]]\
+            + [x.name for x in self.variables]\
+            + [None] * len(self.wires(self.body.stack))\
+            + [x.name for x in self.freevars[offset:]]
+        dom = getattr(diagram, "dom", None)
+        wires = getattr(dom, "inside", [dom])
+        if not isinstance(diagram, Arrow) or len(names) != len(wires)\
+                or not all(isinstance(wire, Ob) for wire in wires):
+            return diagram
+        return diagram.name_wires(dom=names)
 
     def substitute(self, substitution):
         inside = {x: term for x, term in substitution.items()
