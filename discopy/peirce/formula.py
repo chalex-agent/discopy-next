@@ -111,11 +111,13 @@ class Sort(closed.markov.Ty):
     >>> assert X("x").cod == X and isinstance(X(lambda x: x), Kappa)
 
     ``T.forall(f)`` and ``T.exists(f)`` are ``Forall(T)(f)`` and
-    ``Exists(T)(f)``:
+    ``Exists(T)(f)``, and a quantifier applied prints so:
 
     >>> P = (X >> Prop)("P")
     >>> assert X.forall(lambda y: P(y)) == Forall(X)(lambda y: P(y))
     >>> assert X.exists(lambda y: P(y)) == Exists(X)(lambda y: P(y))
+    >>> print(Exists(X)(lambda y: P(y)))
+    X.exists(lambda y: P(y))
     """
     def forall(self, function: Callable) -> Formula:
         """ The universal quantification of a function, ``Forall(T)(f)``. """
@@ -249,7 +251,7 @@ class Formula(closed.markov.TermBase):
     >>> R, S = (X >> (X >> Prop))("R"), (X >> Prop)("S")
     >>> formula = Forall(X)(lambda y: R(y, y) & ~S(y))
     >>> print(formula)
-    Forall(X)(lambda y: R(y, y) & ~S(y))
+    X.forall(lambda y: R(y, y) & ~S(y))
     >>> print(formula.to_latex())
     \\forall y.\\, R(y, y) \\wedge \\neg S(y)
     >>> M = Model(ob={"X": 2}, ar={"R": [1, 0, 0, 1], "S": [0, 0]})
@@ -462,6 +464,9 @@ class Formula(closed.markov.TermBase):
                 + args[1].to_python(right), level
         if name == "Eq" and len(args) == 2:
             return f"Eq({args[0].to_python()}, {args[1].to_python()})", 6
+        if name in ("Forall", "Exists") and len(args) == 1:
+            return f"{head.binder}.{name.lower()}("\
+                f"{args[0].to_argument()})", 6
         sort = str(head.binder)[1:-1] if name in BINDERS\
             and head.binder.is_exp else str(head.binder)
         text = head.to_python(6) if isinstance(head, self.ob.Lambda)\
@@ -807,7 +812,7 @@ class Formula(closed.markov.TermBase):
         >>> X = Sort("X")
         >>> P, Q = (X >> Prop)("P"), ((X >> Prop) >> Prop)("Q")
         >>> print(Q(lambda x: ~P(x)).comprehension())
-        Exists(X >> Prop)(lambda S: Forall(X)(lambda u: Iff(S(u), ~P(u))) \
+        (X >> Prop).exists(lambda S: X.forall(lambda u: Iff(S(u), ~P(u))) \
 & Q(S))
         """
         _, args = self.spine()
@@ -1150,7 +1155,7 @@ def Exists(*types: Sort) -> Formula | Callable:  # noqa: N802
 
     >>> X, Y = Sort("X"), Sort("Y")
     >>> print(Exists(X, Y)(lambda u, v: Eq(u, u)))
-    Exists(X)(lambda u: Exists(Y)(lambda v: Eq(u, u)))
+    X.exists(lambda u: Y.exists(lambda v: Eq(u, u)))
     """
     return quantifier("Exists", *types)
 
