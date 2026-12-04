@@ -18,7 +18,7 @@
 > Follow `RULES.md` (start with `TODO.md`, commit and push to a branch, open a PR, delete `TODO.md` when done, add a `changelog.d/` fragment if needed or `no-changelog` if docs-only — note docstring edits in `discopy/` trigger the `changelog` check so add a fragment or check CI, run checks from `CONTRIBUTING.md`, handle CI and cubic review, and merge when green and approved).
 
 - [x] docs/api/peirce.rst as its own Reference API page, out of semantics.rst, in index.rst's toctree
-- [ ] Drawing: a wire or spider inside one dark region is drawn in the colour readable over it, so that lines of identity show in a black region
+- [x] Drawing: a wire or spider inside one dark region is drawn in the colour readable over it, so that lines of identity show in a black region
 - [ ] Doctest diagrams of Formula -> Diagram -> Formula: alpha (p <= q), beta (first order), formula (higher order), each SVG inspected
 - [ ] changelog.d fragment, CONTRIBUTING checks, api_names, Sphinx build
 - [ ] Merge origin/main with #966 (Syntax -> Diagram) once it lands
