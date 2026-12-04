@@ -3202,7 +3202,7 @@ class Box(cat.Box, Diagram):
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X, locations={"io"}), Box("g", X, X)
         >>> assert f.bubble().locations == {"io"} and not f.bubble().is_central
-        >>> F = Functor(lambda X: X, {f: g})
+        >>> F = Functor(lambda x: x, {f: g})
         >>> assert F(f.bubble()).is_central
         """
         return vars(self).get("locations", frozenset()).union(*(
