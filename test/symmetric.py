@@ -679,3 +679,11 @@ def test_permutation_of_natural_numbers_at_each_level():
         assert diagram.dom == nat(2) == diagram.cod
         assert diagram == module.Diagram.swap(nat(1), nat(1))
         assert module.Diagram.from_permutation([1, 0]).dom == nat(2)
+
+
+def test_foliation_of_a_coloured_diagram():
+    from discopy.monoidal import Colour
+    red = Colour("red")
+    x = Ty(Wire("x", dom=red, cod=red))
+    f = Box("f", x, x)
+    assert (f @ x >> x @ f).foliation() == (f @ x >> x @ f).merge_layers()

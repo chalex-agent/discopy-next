@@ -782,8 +782,8 @@ def star_attr(cls: type) -> str | None:
     The name of the attribute a box spreads as the positional arguments of
     its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
 
-    >>> from discopy.peirce.alpha import Cut
-    >>> assert star_attr(Cut) == "args" and star_attr(Box) is None
+    >>> from discopy.feedback import Trace
+    >>> assert star_attr(Trace) == "args" and star_attr(Box) is None
     """
     return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
                  if attr.startswith("*") and attr != "*"), None)
