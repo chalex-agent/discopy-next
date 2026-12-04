@@ -10,9 +10,12 @@ Katis, Sabadini and Walters (2002) as Di Lavore, de Felice and Román (2022)
 state them with a delay: vanishing, joining, strength, tightening and sliding.
 There is no symmetry. Morphisms are untyped, see `DisCoLean.Cat.Category`.
 
-This is `discopy.abc.FeedbackCategory` with what its compiled laws leave out:
-`DisCoLean.Feedback.ABC` makes a model of `DisCoLean.ABC.FeedbackCategory`
-with those a `StrictFeedback`.
+The five laws are those of `discopy.abc.FeedbackCategory`, under the same
+names, with strength stated for an object where the Python tensors a
+morphism, which tightening makes the same. What the compiled
+`DisCoLean.ABC.FeedbackCategory` leaves out is asked here: the delay is a
+functor, strict monoidal, and the tensor is strictly associative and unital on
+objects. No theorem links the two structures yet.
 -/
 
 namespace DisCoLean.Feedback
