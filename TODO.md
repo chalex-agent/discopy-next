@@ -11,4 +11,4 @@
 - [x] Ob.from_tree restores the variable
 - [x] Diagram.name_wires keeps the codomain names its boxes keep
 - [x] Changelog fragments split into plain sentences
-- [ ] Empty-string names (cat.py:2780, config.py:113): declined, a variable name is an identifier and None is no name
+- [x] Empty-string names (cat.py:2780, config.py:113): declined, a variable name is an identifier and None is no name
