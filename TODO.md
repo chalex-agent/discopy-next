@@ -7,7 +7,7 @@
 > > [P3] changelog run-on sentence; [P3] changelog comma splice.
 > > [P3] `wire_label` drops an empty-string variable name.
 
-- [ ] Ty.binder checks one parameter per wire, as Ty.feedback does
+- [x] Ty.binder checks one parameter per wire, as Ty.feedback does
 - [ ] Ob.from_tree restores the variable
 - [ ] Diagram.name_wires keeps the codomain names its boxes keep
 - [ ] Changelog fragments split into plain sentences
