@@ -1586,14 +1586,15 @@ class TermBase(Serialisable):
         a level below, so that its diagram lives in that category, each of
         its branches when it is a choice and never when it has a star:
 
-        - :class:`~discopy.symmetric.Diagram`: each variable popped once,
-          then pushed once, and no box popped
-        - :class:`~discopy.markov.Diagram`: each variable popped once, then
-          pushed any number of times, no box popped
-        - :class:`~discopy.comarkov.Diagram`, its dual: each variable
-          popped any number of times, then pushed once, no box popped
-        - :class:`~discopy.compact.Diagram`: each variable used twice,
-          pushed or popped in any order, and boxes popped too
+        - :class:`symmetric.Diagram <discopy.symmetric.Diagram>`: each
+          variable popped once, then pushed once, and no box popped
+        - :class:`markov.Diagram <discopy.markov.Diagram>`: each variable
+          popped once, then pushed any number of times, no box popped
+        - :class:`comarkov.Diagram <discopy.comarkov.Diagram>`, its dual:
+          each variable popped any number of times, then pushed once, no
+          box popped
+        - :class:`compact.Diagram <discopy.compact.Diagram>`: each variable
+          used twice, pushed or popped in any order, and boxes popped too
 
         A free variable is a spider of no boundary, so it is used as if it
         were bound, and a spider with a phase lives in none of them.
