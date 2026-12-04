@@ -322,6 +322,15 @@ class Wire(cat.Ob):
                 factory_name(type(self))))
         return self.dagger()
 
+    def atoms(self) -> list[Wire]:
+        """
+        The wire, undaggered if its string reverses it with ``[::-1]``.
+
+        >>> x = Wire('x', Colour('red'), Colour('green'))
+        >>> assert x.dagger().atoms() == x.atoms() == [x]
+        """
+        return [self.dagger() if self.is_dagger else self]
+
     def __eq__(self, other):
         return type(self) is type(other) and (
             self.name, self.dom, self.cod, self.is_dagger) == (
@@ -815,7 +824,7 @@ instead.
         >>> assert (X @ Y @ X).atoms() == [X, Y, X]
         """
         return [
-            atom if isinstance(atom, Ty) else self.ar(atom.name)
+            atom if isinstance(atom, Ty) else self.ar(atom)
             for ob in self.inside if isinstance(ob, cat.Ob)
             for atom in ob.atoms()]
 
