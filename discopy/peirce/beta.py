@@ -89,7 +89,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from discopy import frobenius, monoidal
+from discopy import frobenius, hypergraph, monoidal, testable
 from discopy.peirce import alpha
 from discopy.peirce.alpha import white
 from discopy.tensor import Tensor
@@ -142,7 +142,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
     Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     @classmethod
-    def Equation(cls, *terms: Diagram) -> frobenius.Equation:
+    def Equation(cls, *terms: Diagram) -> testable.Equation:
         """
         The equation of a law, compared up to the hypergraphs of its terms
         with their colours forgotten, see :meth:`uncoloured`: a hypergraph
@@ -154,7 +154,18 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         >>> assert Diagram.Equation(R @ x >> x @ R, x @ R >> R @ x)
         >>> assert not Diagram.Equation(~R, R)
         """
-        return frobenius.Equation(*map(cls.uncoloured, terms))
+        return frobenius.Equation(*terms).modulo(cls.up_to)
+
+    def up_to(self) -> hypergraph.Hypergraph | frozenset:
+        """
+        The term a law compares a diagram as: the hypergraph of its
+        :meth:`uncoloured` diagram, the multiset of them for a sum.
+
+        >>> x = Ty("x")
+        >>> R = Box("R", x, x)
+        >>> assert (R @ x >> x @ R).up_to() == (x @ R >> R @ x).up_to()
+        """
+        return frobenius.Equation.up_to(self.uncoloured())
 
     def uncoloured(self) -> frobenius.Diagram:
         """
@@ -188,6 +199,10 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         """
         return self.spiders(1, 2, self.dom) >> self @ other\
             >> self.spiders(2, 1, self.cod)
+
+
+for law in ("str_transparency", "yanking", "scalar_sliding"):
+    setattr(Diagram, law, getattr(Diagram, law).modulo(Diagram.up_to))
 
 
 @Diagram.extend

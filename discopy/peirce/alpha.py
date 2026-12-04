@@ -113,6 +113,10 @@ class Ty(monoidal.Ty):
         dom = white if dom is None else dom
         super().__init__(dom=dom, cod=dom if cod is None else cod, **params)
 
+    Box = None
+    """ No wire is named, so there is no canonical instance of a law, see
+    :meth:`~discopy.testable.Axiom.canonical`. """
+
     @classmethod
     def typeparams(cls) -> tuple[type, type]:
         """

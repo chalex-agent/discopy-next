@@ -2333,7 +2333,10 @@ let(e(x2), lambda: h(x1), offset=1)))
         if self.is_plumbing or self.Plumbing is not None\
                 or not isinstance(self, abc.SymmetricCategory):
             return self.merge_layers()
-        graph = self.to_hypergraph()
+        try:
+            graph = self.to_hypergraph()
+        except AxiomError:  # a coloured diagram has no hypergraph
+            return self.merge_layers()
         if graph.is_monogamous and graph.is_causal\
                 and graph.is_boundary_connected and all(
                     not isinstance(obj, abc.Pregroup) or obj.l == obj.r
