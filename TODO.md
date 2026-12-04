@@ -2,7 +2,7 @@
 
 - [WIP] @T-f7550135-2026-12-04 16:36 formula.py:442 higher-order binder printing
 - [WIP] @T-f7550135-2026-12-04 16:36 examples.py:83 diagram check on sampled models
-- [ ] montague:736 ar_map callback returning None
+- [WIP] @T-f7550135-2026-12-04 16:36 montague:736 ar_map callback returning None
 - [ ] montague:575 to_term on an open diagram
 - [ ] lexicon.py:94 importorskip torch
 - [ ] examples.py:108 wants loop
