@@ -59,5 +59,5 @@
 - [x] Export, docs/api, changelog.d fragment, checks of CONTRIBUTING (pflake8, ruff, ty, vulture, doctest coverage, pytest)
 - [WIP] @T-f7550135-2026-12-04 14:59 PR, CI, cubic review, merge
 - [x] toumix: draw the derivation with DisCoPy too (Tree.to_diagram)
-- [WIP] @T-f7550135-2026-12-04 15:13 toumix: print a quantifier with its binder, E.exists(lambda z: ...)
+- [x] toumix: print a quantifier with its binder, E.exists(lambda z: ...)
 - [WIP] @T-f7550135-2026-12-04 15:13 toumix: will and do as higher-order constants, not the identity
