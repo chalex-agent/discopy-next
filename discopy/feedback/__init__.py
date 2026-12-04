@@ -1435,6 +1435,88 @@ class Let:
         return result
 
 
+def lifting(base: type) -> type:
+    """
+    The feedback kappa over the kappa ``base`` of a level, see
+    :class:`~discopy.monoidal.Kappa`, which lifts the binders in its body
+    over the variables they capture before it evaluates or takes a
+    canonical form, see :func:`lift`: they come in the order in which the
+    kappa binds them, so that a slide of the binder, which reorders the
+    outputs that use them, reads back as the same term.
+
+    Parameters:
+        base : The kappa of the level without feedback, whose evaluation
+            and canonical form the lifted kappa takes.
+
+    Example
+    -------
+    >>> from discopy.feedback import symmetric
+    >>> x, s, u = map(symmetric.Ty, "xsu")
+    >>> f = symmetric.Constant(symmetric.Box('f', s.d @ u.d, x))
+    >>> h = symmetric.Constant(symmetric.Box('h', x, s))
+    >>> k = symmetric.Constant(symmetric.Box('k', x, u))
+    >>> def binder(a, b):
+    ...     return (s @ u).feedback(lambda c, d: (f(c, d), h(a), k(b)))
+    >>> term = (x @ x)(lambda a, b: binder(a, b))
+    >>> slid = (x @ x)(lambda a, b: binder(a, b).slide([1, 0]))
+    >>> print(slid.canonical_form())
+    (x @ x)(lambda a, b: (s @ u).feedback(\
+lambda a, b, c, d: (f(c, d), h(a), k(b)), dom=x @ x)(a, b))
+    >>> assert slid.canonical_form() == term.canonical_form()
+    >>> assert slid.eval().to_term() == slid.canonical_form()
+    """
+    class Kappa:
+        """ A kappa that lifts its feedback binders, see :func:`lifting`. """
+        def eval(self, functor=None):
+            lifted = lift(self)
+            return base.eval(self, functor) if lifted == self\
+                else lifted.eval(functor)
+
+        def canonical_form(self):
+            lifted = lift(self)
+            return base.canonical_form(self) if lifted == self\
+                else lifted.canonical_form()
+    return Kappa
+
+
+TermBase.extend(lifting(monoidal.Kappa))
+
+
+def lift(term: monoidal.TermBase, scope: Sequence = ()) -> monoidal.TermBase:
+    """
+    Lambda lifting: each :class:`FeedbackTerm` inside a term closed over
+    the variables it captures, see :meth:`FeedbackTerm.close`, in the order
+    of the binders around it, outermost first, then by position in each.
+
+    Parameters:
+        term : The term to lift.
+        scope : The variables bound around it, outermost first.
+
+    Example
+    -------
+    >>> from discopy.feedback import symmetric
+    >>> x, s = symmetric.Ty('x'), symmetric.Ty('s')
+    >>> f = symmetric.Constant(symmetric.Box('f', x @ x @ s.d, x @ s))
+    >>> term = (x @ x)(lambda a, b: s.feedback(lambda t: f(b, a, t)))
+    >>> print(lift(term))
+    (x @ x)(lambda a, b: s.feedback(lambda a, b, t: f(b, a, t), \
+dom=x @ x)(a, b))
+    """
+    if isinstance(term, FeedbackTerm):
+        bound = tuple(scope) + term.inputs + term.state
+        return type(term)(term.inputs, term.state, lift(
+            term.body, bound)).close(scope)
+    if isinstance(term, TraceTerm):
+        return type(term)(term.variables, lift(
+            term.body, tuple(scope) + term.variables))
+    if isinstance(term, monoidal.Kappa):
+        return term.bind(term.variables, lift(
+            term.body, tuple(scope) + term.variables), term.offset or 0)
+    if isinstance(term, monoidal.Application):
+        return type(term)(lift(term.func, scope), lift(term.arg, scope))
+    return term
+
+
 def traced(term: monoidal.TermBase, variable) -> bool:
     """
     Whether a variable is free in a :class:`TraceTerm` inside a term.
@@ -1730,10 +1812,15 @@ state t delayed, and its body to output the state last.
             dom=functor(self.dom), cod=functor(self.cod),
             mem=functor(self.mem))
 
-    def close(self) -> monoidal.TermBase:
+    def close(self, scope: Sequence = ()) -> monoidal.TermBase:
         """
         The binder of its free variables too, as inputs applied to
-        themselves: the same diagram, with no free variable inside.
+        themselves: the same diagram, with no free variable inside. They
+        come in the order of the ``scope`` that binds them, see
+        :func:`lift`, the others first in the order of their use.
+
+        Parameters:
+            scope : The variables bound around the binder, outermost first.
 
         Example
         -------
@@ -1746,9 +1833,10 @@ state t delayed, and its body to output the state last.
         """
         if not self.freevars:
             return self
+        level = {x: i for i, x in enumerate(scope)}
+        free = sorted(self.freevars, key=lambda x: level.get(x, -1))
         return type(self)(
-            tuple(self.freevars) + self.inputs, self.state, self.body
-        )(*self.freevars)
+            tuple(free) + self.inputs, self.state, self.body)(*free)
 
     def substitute(self, substitution):
         """
@@ -1786,7 +1874,10 @@ state t delayed, and its body to output the state last.
         f(a)
 
         Sliding holds on the nose too: the state comes in the order of its
-        first use, see :meth:`ordered`.
+        first use, see :meth:`ordered`, and a binder under a kappa is closed
+        over the variables it captures in the order the kappa binds them,
+        see :func:`lift`, not in the order the outputs, which a slide
+        reorders, use them.
         """
         result = self.rewrite(self.body.canonical_form())
         head, arguments = result.spine if isinstance(

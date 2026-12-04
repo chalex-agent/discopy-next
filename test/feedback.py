@@ -770,6 +770,28 @@ def test_FeedbackTerm():
         assert closed.eval().to_term() == closed.canonical_form()
 
 
+def test_open_binders_slide_on_the_nose():
+    from itertools import permutations
+    from discopy.feedback import symmetric as S
+    from discopy.monoidal import let
+    x, s, u, v = map(S.Ty, "xsuv")
+    f = S.Constant(S.Box('f', s.d @ u.d @ v.d, x))
+    g = S.Constant(S.Box('g', x, x @ x))
+    h, k, m = (S.Constant(S.Box(n, x, o)) for n, o in zip("hkm", (s, u, v)))
+
+    def closed(slide):
+        return (x @ x)(lambda a, w: let(g(w), lambda y, z: (s @ u @ v).feedback(
+            lambda c, d, e: (f(c, d, e), h(z), k(a), m(y))).slide(slide)))
+    forms = {closed(list(p)).canonical_form() for p in permutations(range(3))}
+    assert len(forms) == 1
+    form, = forms
+    assert str(form) == "(x @ x)(lambda a, w: let(g(w), lambda y, z: "\
+        "(s @ u @ v).feedback(lambda a, y, z, c, d, e: "\
+        "(f(c, d, e), h(z), k(a), m(y)), dom=x @ x @ x)(a, y, z)))"
+    for p in permutations(range(3)):
+        assert closed(list(p)).eval().to_term() == form
+
+
 def test_fix_and_gfix():
     from discopy.feedback import markov as M
     x = M.Ty('x')
