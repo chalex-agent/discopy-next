@@ -103,7 +103,7 @@ def test_de_re_de_dicto():
         J, Exists(E)(lambda y: U(y) & find(J, y)))
     M = beta.Model(ob={"E": 2}, ar={
         "John": [1, 0], "unicorn": [0, 0], "find": [1, 1, 1, 1],
-        "wants": [[1, 0], [0, 0]]})
+        "wants": [1, 0, 0, 0]})
     assert not holds(de_re, M) and holds(de_dicto, M)
     for wanted in product((0, 1), repeat=4):
         M.ar["wants"] = list(wanted)

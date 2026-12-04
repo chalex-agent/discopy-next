@@ -91,7 +91,8 @@ def test_derivation():
 
 
 def test_bobcat_derivation():
-    bobcat = pytest.importorskip("discopy.lambek.bobcat")
+    pytest.importorskip("torch")
+    from discopy.lambek import bobcat
     alice = bobcat.Derivation("NP", word="Alice")
     runs = bobcat.Derivation(r"S[dcl]\NP", word="runs")
     assert str(Lexicon()(bobcat.Derivation(
@@ -162,6 +163,8 @@ def test_ar_map_and_errors():
     L = Lexicon(ar_map={"runs": intransitive_verb("moves"),
                         NP("Alice"): proper_noun("alice")})
     assert str(L(runs(NP("Alice")))) == "moves(alice)"
+    partial = Lexicon(ar_map={"runs": lambda typ: None})
+    assert str(partial(runs(NP("Alice")))) == "runs(Alice)"
     assert str(Lexicon(ob_map={"NP": E}, closed_class=False)(
         runs(NP("Alice")))) == "runs(Alice)"
     for helper, arg in [(determiner, "most"), (transitive_verb, "loves"),

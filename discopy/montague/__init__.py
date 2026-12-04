@@ -570,10 +570,17 @@ def to_term(diagram: abstract.Diagram) -> abstract.Term:
     ...     >> abstract.Diagram.ba(n, s)
     >>> print(to_term(d))
     runs(Alice)
+
+    An open diagram is read on a variable for each wire of its domain:
+
+    >>> print(to_term(abstract.Box("f", n, n)))
+    f(x0)
     """
     names = count()
-    return read(diagram, [], lambda typ: abstract.Ty.Variable(
-        f"x{next(names)}", typ))[0]
+
+    def fresh(typ):
+        return abstract.Ty.Variable(f"x{next(names)}", typ)
+    return read(diagram, [fresh(x) for x in diagram.dom], fresh)[0]
 
 
 def read(diagram: abstract.Diagram, inputs: list, fresh: Callable) -> list:
@@ -733,7 +740,9 @@ class Lexicon(abstract.Lexicon):
         for key in (box.cod(name), name):
             if key in self.words:
                 value = self.words[key]
-                return value if isinstance(value, Formula) else value(typ)
+                value = value if isinstance(value, Formula) else value(typ)
+                if value is not None:
+                    return value
         for value in self.english.get(name.lower(), []):
             value = value if isinstance(value, Formula) else value(typ)
             if value is not None and value.nested().cod == typ:
