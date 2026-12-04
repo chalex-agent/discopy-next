@@ -12,4 +12,4 @@
 - [WIP] @T-8932a954-2026-12-04 18:30 monoidal.py:3808 dict ar_map into Drawing falls back to to_drawing
 - [WIP] @T-8932a954-2026-12-04 18:30 alpha.py:538 double cuts inside named cuts
 - [WIP] @T-8932a954-2026-12-04 18:30 rigid.py:868 rotated box with given drawings
-- [ ] formula.py:694 docstring sentence
+- [WIP] @T-8932a954-2026-12-04 18:30 formula.py:694 docstring sentence
