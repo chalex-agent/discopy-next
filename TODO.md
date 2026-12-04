@@ -48,6 +48,6 @@
 - [x] beta: Forall(T), Exists(T) for any T, Eq(X), T.forall/T.exists, multi-variable quantifiers
 - [x] eval(model): direct evaluation, finite higher order up to order 3
 - [x] to_diagram: alpha, first-order beta, higher order through P(T) and In(T)
-- [ ] to_formula on alpha.Diagram and beta.Diagram, Formula.from_diagram, semantic round trip
+- [x] to_formula on alpha.Diagram and beta.Diagram, Formula.from_diagram, semantic round trip
 - [ ] tests: unit tests, Hypothesis agreement properties, proptest -k peirce
 - [ ] changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
