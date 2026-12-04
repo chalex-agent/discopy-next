@@ -1925,8 +1925,9 @@ state t delayed, and its body to output the state last.
         The slide of the binder, see :meth:`slide`, with its state in normal
         order, that of first use: the wires of the state are met reading
         the outputs of the body, then the next value of each wire met, and
-        the others in the order of their types and of their next values.
-        It does not depend on the order of the state, so that two binders
+        the others from each of the least type that gives the least
+        diagram, see :meth:`eval`. It does not depend on the order of the
+        state, so that two binders
         that differ by a slide have the same normal order and sliding holds
         of canonical forms on the nose, see :meth:`canonical_form`.
 
@@ -1942,6 +1943,16 @@ state t delayed, and its body to output the state last.
         (u @ s).feedback(lambda a, c, b: let(f(a, b, c), \
 lambda y, y_, y__: (y, y__, y_)), dom=x)
         >>> assert slid.ordered() == term == term.ordered()
+
+        Two states of one type that the outputs do not reach and whose next
+        values are the same are told apart by the diagram, not by their order:
+
+        >>> from discopy.feedback import markov
+        >>> s = markov.Ty('s')
+        >>> h = markov.Constant(markov.Box('h', s.d @ s.d, s))
+        >>> term = (s @ s).feedback(
+        ...     lambda b, c: markov.Tuple.of(h(b, c), h(b, c)))
+        >>> assert term.slide([1, 0]).ordered() == term.ordered()
         """
         if len(self.slides()) == 1:
             return self
@@ -1952,21 +1963,26 @@ lambda y, y_, y__: (y, y__, y_)), dom=x)
             following = dict(zip(self.state, arguments[len(self.cod):]))
         else:
             outputs, following = [self.body], {}
-        order: list = []
 
-        def meet(terms):
+        def meet(order, terms):
             for term in terms:
                 for atom in term.atoms():
                     if atom in self.state and atom not in order:
-                        order.append(atom)
-                        meet([following[atom]] if atom in following else [])
+                        order = meet(order + [atom], [following[atom]]
+                                     if atom in following else [])
+            return order
 
-        def key(variable):
-            return str(variable.cod), str(following.get(variable, ""))
-        meet(outputs)
-        while len(order) < len(self.state):
-            meet([min((x for x in self.state if x not in order), key=key)])
-        return self.slide([self.state.index(x) for x in order])
+        def orders(order):
+            rest = [x for x in self.state if x not in order]
+            if not rest:
+                return [order]
+            first = min(str(x.cod) for x in rest)
+            return [result for x in rest if str(x.cod) == first
+                    for result in orders(meet(order, [x]))]
+        slides = [self.slide([self.state.index(x) for x in order])
+                  for order in orders(meet([], outputs))]
+        return slides[0] if len(slides) == 1 else min(
+            slides, key=lambda term: str(term.close().eval()))
 
     def slides(self) -> list[tuple[int, ...]]:
         """
