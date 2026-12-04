@@ -97,36 +97,9 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, BinaryBoxConstructor, assert_isatomic, assert_iscomposable,
+    export, classproperty,
+    AxiomError, assert_isatomic, assert_iscomposable,
     factory_key, factory_name, from_tree)
-
-
-@factory
-class Ty(markov.Ty, comarkov.Ty):
-    """
-    A biproduct type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(markov.Nat, comarkov.Nat, Ty):
-    """
-    A natural number ``n`` seen as a biproduct type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
 
 
 class Layer(markov.Layer, comarkov.Layer):
@@ -231,15 +204,13 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
     >>> f, g = Box('f', x, x), Box('g', x, x)
     >>> assert Equation(f + g, Copy(x) >> f @ g >> Merge(x))
     """
-    ob = Ty
-    matrix_factory: ClassVar[type["Matrix"]]
-    cofunction_factory: ClassVar[type["Matrix"]]
-    function_factory: ClassVar[type["Matrix"]]
-    copy_factory: ClassVar[type["Copy"]]
-    discard_factory: ClassVar[type["Discard"]]
-    merge_factory: ClassVar[type["Merge"]]
-    noise_factory: ClassVar[type["Noise"]]
-    layer_factory = Layer
+    Matrix: ClassVar[type["Matrix"]]
+    Copy: ClassVar[type["Copy"]]
+    Discard: ClassVar[type["Discard"]]
+    Merge: ClassVar[type["Merge"]]
+    Noise: ClassVar[type["Noise"]]
+    Cofunction = Function = classproperty(lambda cls: cls.Matrix)
+    Layer = Layer
 
     dagger_involution = DaggerCategory.dagger_involution
     dagger_contravariance = DaggerCategory.dagger_contravariance
@@ -277,15 +248,15 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         return diagrams()
 
     @classmethod
-    def spider_factory(cls, n_legs_in, n_legs_out, typ, phase=None):
+    def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
         The merge of ``n_legs_in`` copies of an atomic type then its copy
         into ``n_legs_out``, i.e. the matrix of ones, which is how a
         hypergraph reads the spiders it fuses copies and merges into.
 
         >>> x = Ty('x')
-        >>> assert Diagram.spider_factory(0, 1, x) == Noise(x)
-        >>> assert Diagram.spider_factory(2, 2, x) == Matrix(
+        >>> assert Diagram.Spider(0, 1, x) == Noise(x)
+        >>> assert Diagram.Spider(2, 2, x) == Matrix(
         ...     x @ x, x @ x, [[1, 1], [1, 1]])
         """
         if phase is not None:
@@ -296,13 +267,13 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
             typ ** n_legs_out)
 
     @classmethod
-    def equation_factory(cls, *terms: Diagram) -> Equation:
+    def Equation(cls, *terms: Diagram) -> symmetric.Equation:
         """
         The equation of a law, compared by the :class:`Paths` of its terms.
 
         >>> x = Ty('x')
         >>> f = Box('f', x, x)
-        >>> assert Diagram.equation_factory(f >> Discard(x), Discard(x))
+        >>> assert Diagram.Equation(f >> Discard(x), Discard(x))
         """
         return Equation(*terms)
 
@@ -324,8 +295,8 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         >>> x = Ty('x')
         >>> assert Diagram.from_matrix([[1, 1]], x, x @ x) == Copy(x)
         """
-        if cls.matrix_factory.ar is cls:
-            return cls.matrix_factory(dom, cod, array)
+        if cls.Matrix.ar is cls:
+            return cls.Matrix(dom, cod, array)
         return super().from_matrix(array, dom, cod)
 
     @classmethod
@@ -387,25 +358,8 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
                 cod=cod)(self)
 
 
-class Box(markov.Box, comarkov.Box, Diagram):
-    """
-    A biproduct box is a Markov and a comarkov box in a biproduct diagram,
-    natural for copy, discard, merge and noise whatever flags it declares.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (monoidal.Ty) : The domain of the box, i.e. its input.
-        cod (monoidal.Ty) : The codomain of the box, i.e. its output.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x, is_deterministic=False)
-    >>> assert Equation(f >> Copy(x), Copy(x) >> f @ f)
-    """
-
-
-class Matrix(Box):
+@Diagram.factory
+class Matrix(Diagram.Box):
     """
     A matrix of natural numbers as plumbing: ``array[i][j]`` is the number of
     paths from input ``i`` to output ``j``, which needs ``dom[i] == cod[j]``
@@ -442,7 +396,7 @@ class Matrix(Box):
 
     def __new__(cls, dom: monoidal.Ty | None = None,
                 cod: monoidal.Ty | None = None, array=None):
-        if dom is None or cod is None or cls is not cls.ar.matrix_factory:
+        if dom is None or cod is None or cls is not cls.ar.Matrix:
             return super().__new__(cls)
         rows = cls.check(dom, cod, array)
         columns = [[row[j] for row in rows] for j in range(len(cod))]
@@ -451,15 +405,15 @@ class Matrix(Box):
             return cls.ar.from_permutation(
                 [column.index(1) for column in columns], dom)
         if len(dom) == 1 and rows == [[1] * len(cod)]:
-            return cls.ar.copy_factory(dom, len(cod))
+            return cls.ar.Copy(dom, len(cod))
         if len(cod) == 1 and rows == [[1]] * len(dom):
-            return cls.ar.merge_factory(cod, len(dom))
+            return cls.ar.Merge(cod, len(dom))
         return super().__new__(cls)
 
     def __init__(self, dom: monoidal.Ty, cod: monoidal.Ty, array):
         rows = self.check(dom, cod, array)
         self.array = matrix.Matrix[int](rows, len(dom), len(cod))
-        Box.__init__(self, f"Matrix({rows})", dom, cod)
+        Diagram.Box.__init__(self, f"Matrix({rows})", dom, cod)
 
     @staticmethod
     def check(dom: monoidal.Ty, cod: monoidal.Ty, array) -> list[list[int]]:
@@ -541,11 +495,11 @@ class Matrix(Box):
             [j for _, j in paths], finset.Nat(len(paths)),
             finset.Nat(len(self.cod))).factorise()
         copies = Drawing.id().tensor(*(
-            self.copy_factory(self.dom[i:i + 1], sum(row)).to_drawing()
+            self.Copy(self.dom[i:i + 1], sum(row)).to_drawing()
             if sum(row) != 1 else Drawing.id(self.dom[i:i + 1].to_drawing())
             for i, row in enumerate(rows)))
         merges = Drawing.id().tensor(*(
-            self.merge_factory(self.cod[j:j + 1], n).to_drawing() if n != 1
+            self.Merge(self.cod[j:j + 1], n).to_drawing() if n != 1
             else Drawing.id(self.cod[j:j + 1].to_drawing())
             for j, n in enumerate(map(sum, zip(*rows)) if rows
                                   else [0] * len(self.cod))))
@@ -566,7 +520,7 @@ class Matrix(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Diagram:
-        return cls.ar.matrix_factory(
+        return cls.ar.Matrix(
             from_tree(tree['dom']), from_tree(tree['cod']), tree['array'])
 
     def dagger(self) -> Diagram:
@@ -604,7 +558,7 @@ class Matrix(Box):
         arrays, dom, cod, plumbing = [self.array], self.dom, self.cod, 0
         while plumbing < len(others) and (
                 isinstance(others[plumbing], monoidal.Ty)
-                or self.ar.layer_factory.is_plumbing_box(others[plumbing])
+                or self.ar.Layer.is_plumbing_box(others[plumbing])
                 or isinstance(others[plumbing], Diagram)
                 and not others[plumbing].inside):
             other, plumbing = others[plumbing], plumbing + 1
@@ -640,7 +594,8 @@ class Matrix(Box):
 Layer.plumbing = (monoidal.Ty, Matrix)
 
 
-class Permutation(symmetric.Permutation, Box):
+@Diagram.extend
+class Permutation:
     """
     A permutation in a biproduct category, i.e. a permutation
     :class:`Matrix`, registered as a virtual subclass so that it keeps the
@@ -665,24 +620,10 @@ class Permutation(symmetric.Permutation, Box):
     rows, fuse, tensor = Matrix.rows, Matrix.fuse, Matrix.tensor
 
 
-Matrix.register(Permutation)
+Matrix.register(Diagram.Permutation)
 
 
-class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
-    """
-    Symmetric swap in a biproduct diagram.
-
-    Parameters:
-        left (monoidal.Ty) : The type on the top left and bottom right.
-        right (monoidal.Ty) : The type on the top right and bottom left.
-
-    Example
-    -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Swap(x, y).dagger() == Swap(y, x)
-    """
-
-
+@Diagram.extend
 class Copy(Matrix):
     """
     The copy of an atomic type :code:`x` some :code:`n` number of times,
@@ -697,11 +638,13 @@ class Copy(Matrix):
     >>> x = Ty('x')
     >>> assert Copy(x, 3).rows == [[1, 1, 1]] and Copy(x, 0) == Discard(x)
     """
+    serialised_attrs = ()
+
     def __new__(cls, x: monoidal.Ty, n=2, array=None):
         if array is not None:  # rebuilt from the fields of a matrix
-            return cls.ar.matrix_factory(x, n, array)
+            return cls.ar.Matrix(x, n, array)
         return super().__new__(cls) if index(n) else\
-            cls.discard_factory.__new__(cls.discard_factory, x)
+            cls.Discard.__new__(cls.Discard, x)
 
     def __init__(self, x: monoidal.Ty, n=2, array=None):
         if array is not None:  # constructed by Matrix.__new__
@@ -711,8 +654,9 @@ class Copy(Matrix):
             raise ValueError(messages.NEGATIVE_PATHS.format(n))
         name = f"Copy({x}" + ("" if n == 2 else f", {n}") + ")" if n\
             else f"Discard({x})"
-        Box.__init__(self, name, dom=x, cod=x ** n,
-                     draw_as_spider=True, color="black", drawing_name="")
+        Diagram.Box.__init__(self, name, dom=x, cod=x ** n,
+                             draw_as_spider=True, color="black",
+                             drawing_name="")
 
     def __getnewargs__(self):
         """
@@ -738,6 +682,7 @@ class Copy(Matrix):
         return self.name
 
 
+@Diagram.extend
 class Discard(Copy):
     """
     The discard of an atomic type :code:`x`, i.e. the matrix with one row
@@ -757,6 +702,7 @@ class Discard(Copy):
             raise ValueError(messages.NEGATIVE_PATHS.format(len(self.cod)))
 
 
+@Diagram.extend
 class Merge(Matrix):
     """
     The merge of :code:`n` copies of an atomic type :code:`x`, i.e. the
@@ -771,11 +717,13 @@ class Merge(Matrix):
     >>> x = Ty('x')
     >>> assert Merge(x, 3).rows == [[1], [1], [1]] and Merge(x, 0) == Noise(x)
     """
+    serialised_attrs = ()
+
     def __new__(cls, x: monoidal.Ty, n=2, array=None):
         if array is not None:  # rebuilt from the fields of a matrix
-            return cls.ar.matrix_factory(x, n, array)
+            return cls.ar.Matrix(x, n, array)
         return super().__new__(cls) if index(n) else\
-            cls.noise_factory.__new__(cls.noise_factory, x)
+            cls.Noise.__new__(cls.Noise, x)
 
     def __init__(self, x: monoidal.Ty, n=2, array=None):
         if array is not None:  # constructed by Matrix.__new__
@@ -785,8 +733,9 @@ class Merge(Matrix):
             raise ValueError(messages.NEGATIVE_PATHS.format(n))
         name = f"Merge({x}" + ("" if n == 2 else f", {n}") + ")" if n\
             else f"Noise({x})"
-        Box.__init__(self, name, dom=x ** n, cod=x,
-                     draw_as_spider=True, color="black", drawing_name="")
+        Diagram.Box.__init__(self, name, dom=x ** n, cod=x,
+                             draw_as_spider=True, color="black",
+                             drawing_name="")
 
     def __getnewargs__(self):
         """
@@ -807,6 +756,7 @@ class Merge(Matrix):
         return f"{factory_name(type(self))}({self.cod!r}, {len(self.dom)})"
 
 
+@Diagram.extend
 class Noise(Merge):
     """
     The noise on an atomic type :code:`x`, i.e. the matrix with no row and
@@ -826,24 +776,7 @@ class Noise(Merge):
             raise ValueError(messages.NEGATIVE_PATHS.format(len(self.dom)))
 
 
-class Sum(markov.Sum, comarkov.Sum, Box):
-    """
-    A biproduct sum is a Markov and a comarkov sum, equal to the copy, its
-    terms side by side and the merge, see :class:`Diagram`.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
-    >>> assert Equation(Sum((f, g)) >> g, Sum((f >> g, g >> g)))
-    """
-
-
+@Diagram.extend
 class Functor(markov.Functor, comarkov.Functor):
     """
     A biproduct functor is a Markov and a comarkov functor, which sends a
@@ -876,25 +809,17 @@ class Functor(markov.Functor, comarkov.Functor):
                 or isinstance(other, symmetric.Permutation):
             return super().__call__(other)
         doms, cods = list(map(self, other.dom)), list(map(self, other.cod))
-        if hasattr(self.cod.ar, "matrix_factory"):
+        if hasattr(self.cod.ar, "Matrix"):
             ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
             outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
             rows = other.rows
             return self.cod.ar.from_matrix(
                 [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
                 self(other.dom), self(other.cod))
-        return self.cod.matrix(other.rows, doms, cods)
+        return BiproductCategory.matrix.__func__(
+            self.cod.ar, other.rows, doms, cods)
 
 
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.matrix_factory = Matrix
-Diagram.cofunction_factory = Diagram.function_factory = Matrix
-Diagram.copy_factory, Diagram.discard_factory = Copy, Discard
-Diagram.merge_factory, Diagram.noise_factory = Merge, Noise
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
 Id = Diagram.id
 
 
@@ -911,9 +836,11 @@ class Equation(symmetric.Equation):
     up_to = staticmethod(Diagram.to_paths)
 
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

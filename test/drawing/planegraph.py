@@ -482,8 +482,7 @@ def test_region_cells_split_where_strands_meet():
 
 def test_draw_permutation():
     from matplotlib import pyplot as plt
-    from discopy.monoidal import Box
-    from discopy.symmetric import Ty, Permutation
+    from discopy.symmetric import Box, Ty, Permutation
 
     x, y, z = map(Ty, "xyz")
     perm = Permutation(x @ y @ z, [2, 0, 1])

@@ -47,18 +47,17 @@ def hashable(value):
     return value
 
 
-def listed(internal_states):
+def listed(internal_states: tuple) -> tuple[list, ...]:
     """
-    The internal states as lists of numbers, which is what their
-    representation reads back: they are declared as lists and used as
-    arrays, and `STYLE.md` reads a representation holding an array up to
-    elision.
+    The internal states as lists of numbers, which is how a box keeps them,
+    so that its representation and its tree read them back: they are
+    declared as lists and used as arrays, and `STYLE.md` reads a
+    representation holding an array up to elision.
 
     >>> listed((np.array([1, 0]), [0, 1]))
-    '([1, 0], [0, 1])'
+    ([1, 0], [0, 1])
     """
-    states = ", ".join(repr(np.asarray(s).tolist()) for s in internal_states)
-    return f"({states},)" if len(internal_states) == 1 else f"({states})"
+    return tuple(np.asarray(state).tolist() for state in internal_states)
 
 
 def _build_w_layer(n_nonzero_counts, dagger=False):

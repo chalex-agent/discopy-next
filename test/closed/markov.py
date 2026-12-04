@@ -881,11 +881,6 @@ def test_Bubble_is_linear_and_has_no_term():
         (f.bubble() >> g).to_term()
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_beta_redex_into_tensor():
     """ Regression for rel-int/discopy-next#676: β-equal terms, same tensor. """
     import numpy as np

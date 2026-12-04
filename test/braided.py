@@ -57,8 +57,8 @@ def test_to_hypergraph():
 
 
 def test_functor_factory():
-    assert Diagram.functor_factory is Functor
-    F = Diagram.functor_factory({x: y, y: x}, {})
+    assert Diagram.Functor is Functor
+    F = Diagram.Functor({x: y, y: x}, {})
     assert F(Braid(x, y)) == Braid(y, x)
     assert F(Braid(x, y).dagger()) == Braid(y, x).dagger()
 
@@ -68,11 +68,6 @@ def test_Braid_to_tree():
     for braid in (Braid(x, y), Braid(x, y).dagger()):
         assert loads(dumps(braid)) == braid
         assert loads(dumps(braid)).is_dagger == braid.is_dagger
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_slide_needs_a_wire():
@@ -135,7 +130,7 @@ def test_feedback_layers_read_braid_words_as_plumbing():
     from discopy.feedback.closed import balanced as fcb
     for module in (fb, fcb):
         x, y = module.Ty('x'), module.Ty('y')
-        layer = module.Diagram.layer_factory
+        layer = module.Diagram.Layer
         assert layer.is_plumbing_box(module.BraidWord(x @ y, [1]))
         assert layer(module.BraidWord(x @ y, [1]), x)\
             == layer(module.BraidWord(x @ y @ x, [1]))

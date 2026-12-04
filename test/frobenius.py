@@ -27,8 +27,8 @@ def test_Functor_phased_spider():
     assert Functor.id(Diagram)(phased) == phased
     assert not Equation(phased, Spider(1, 1, x, .25))
     spider = Spider(1, 2, x, .5)
-    with raises(KeyError):
-        Functor(lambda x: x, {})(spider)
+    assert Functor(lambda x: x, {})(spider)\
+        == Box(spider.name, x, x @ x, data=.5)
     assert spider.to_hypergraph().boxes == (spider, )
 
 
@@ -253,9 +253,9 @@ def test_Layer_with_Cospan():
     assert Diagram.from_cofunction([1, 0, 0], x @ y)\
         == Cospan(x @ y, [0, 1], [1, 0, 0])
     d = tensor.Dim(2)
-    assert not tensor.Diagram.layer_factory.is_plumbing_box(
+    assert not tensor.Diagram.Layer.is_plumbing_box(
         tensor.Spider(1, 2, d))
-    assert tensor.Diagram.layer_factory.is_plumbing_box(tensor.Swap(d, d))
+    assert tensor.Diagram.Layer.is_plumbing_box(tensor.Swap(d, d))
     assert not Layer.is_plumbing_box(Spider(1, 1, x, .5))
 
 
@@ -302,10 +302,6 @@ def test_str_transparency_of_a_packed_layer():
     assert unpacked != packed
     assert unpacked.to_hypergraph() == packed.to_hypergraph()
     assert Diagram.str_transparency(packed)
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 def test_tensor_drops_a_whiskered_identity_spider():

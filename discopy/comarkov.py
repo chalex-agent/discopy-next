@@ -79,36 +79,9 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.python import finset
 from discopy.utils import (
-    BinaryBoxConstructor, AxiomError, assert_isatomic, assert_iscomposable,
-    factory_key, factory_name, from_tree)
-
-
-@factory
-class Ty(symmetric.Ty):
-    """
-    A comarkov type: applied to a function, a term of this module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a comarkov type of length ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+    export,
+    AxiomError, assert_isatomic, assert_iscomposable, factory_key,
+    factory_name)
 
 
 class Layer(symmetric.Layer):
@@ -140,11 +113,10 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
-    merge_factory: ClassVar[type["Merge"]]
-    noise_factory: ClassVar[type["Noise"]]
-    function_factory: ClassVar[type["Function"]]
-    layer_factory = Layer
+    Merge: ClassVar[type["Merge"]]
+    Noise: ClassVar[type["Noise"]]
+    Function: ClassVar[type["Function"]]
+    Layer = Layer
 
     map_agreement = monoidal.Diagram.map_agreement.failing(
         messages.MAP_HAS_NO_SPIDERS)
@@ -156,11 +128,18 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         messages.COMARKOV_HAS_NO_DAGGER)
 
     @classmethod
-    def spider_factory(cls, n_legs_in, n_legs_out, typ, phase=None):
+    def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
+        """
+        The spiders of a comarkov diagram are its merges.
+
+        Example
+        -------
+        >>> assert Diagram.Spider(3, 1, Ty('x')) == Merge(Ty('x'), 3)
+        """
         if phase is not None or n_legs_out != 1:
             raise ValueError(messages.NO_SUCH_SPIDER.format(
                 factory_name(cls), "merges"))
-        return cls.merge_factory(typ, n_legs_in)
+        return cls.Merge(typ, n_legs_in)
 
     @classmethod
     def merge(cls, x: monoidal.Ty, n=2) -> Diagram:
@@ -179,7 +158,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         >>> x, y = Ty('x'), Ty('y')
         >>> assert Diagram.merge(x @ y) == Function(x @ y, [0, 1, 0, 1])
         """
-        if cls.function_factory.ar is cls:
+        if cls.Function.ar is cls:
             return cls.from_function(finset.Function.merge(len(x), n), x)
         from discopy import frobenius
         return frobenius.Diagram.spiders.__func__(
@@ -210,23 +189,13 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
             dom = cod[:0].tensor(*(cod[i] for i in func))
             return cls.from_permutation(  # ty: ignore[invalid-return-type]
                 finset.Permutation(func).dagger(), dom)
-        if cls.function_factory.ar is cls:
-            return cls.function_factory(cod, func)
+        if cls.Function.ar is cls:
+            return cls.Function(cod, func)
         return super().from_function(func, cod)
 
 
-class Box(symmetric.Box, Diagram):
-    """
-    A comarkov box is a symmetric box in a comarkov diagram.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (monoidal.Ty) : The domain of the box, i.e. its input.
-        cod (monoidal.Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class Function(Box):
+@Diagram.factory
+class Function(Diagram.Box):
     """
     A function between finite sets as plumbing: input ``i`` goes to output
     ``func[i]``, i.e. ``dom[i] == cod[func[i]]``. In a comarkov category
@@ -266,23 +235,25 @@ class Function(Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
-    serialised_attrs = ("cod", "func")
-
     def __new__(cls, cod: monoidal.Ty | None = None, func=None):
-        if cod is None or cls is not cls.ar.function_factory:
+        if cod is None or cls is not cls.ar.Function:
+            # the box a factory builds, which pylint misreads
+            # pylint: disable-next=no-value-for-parameter
             return super().__new__(cls)
         func = list(func)  # ty: ignore[invalid-argument-type]
         if sorted(func) == list(range(len(cod))):
             return cls.ar.from_function(func, cod)
         if len(cod) == 1 and not any(func):
-            return cls.ar.merge_factory(cod, len(func))
+            return cls.ar.Merge(cod, len(func))
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
         return super().__new__(cls)
 
     def __init__(self, cod: monoidal.Ty, func):
         self.func = finset.Function(
             list(func), finset.Nat(len(func)), finset.Nat(len(cod)))
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
-        Box.__init__(self, f"Function({list(self.func)})", dom, cod)
+        Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
 
     def __getnewargs__(self):
         """
@@ -322,28 +293,12 @@ class Function(Box):
         from discopy.drawing import Drawing
         counts, perm = self.func.factorise()
         merges = Drawing.id().tensor(*(
-            self.merge_factory(self.cod[j:j + 1], n).to_drawing() if n != 1
+            self.Merge(self.cod[j:j + 1], n).to_drawing() if n != 1
             else Drawing.id(self.cod[j:j + 1].to_drawing())
             for j, n in enumerate(counts)))
         return Drawing.permutation(perm.dagger(), [
             self.dom[i:i + 1].to_drawing() for i in range(len(self.dom))])\
             >> merges
-
-    def to_tree(self) -> dict:
-        """
-        Serialise a function, see :func:`~discopy.utils.dumps`.
-
-        >>> from discopy.utils import dumps, loads
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert loads(dumps(Function(x @ y, [1, 0, 0])))\\
-        ...     == Function(x @ y, [1, 0, 0])
-        """
-        return dict(factory=factory_name(type(self)),
-                    cod=self.cod.to_tree(), func=list(self.func))
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> Function:
-        return cls(from_tree(tree['cod']), tree['func'])
 
     def dagger(self) -> Diagram:
         """
@@ -358,7 +313,7 @@ is not a dagger category.
         if not issubclass(self.ar, MarkovCategory):
             raise AxiomError(messages.NOT_A_DAGGER.format(
                 self, factory_name(self.ar)))
-        return self.ar.cofunction_factory(self.cod, list(self.func))
+        return self.ar.Cofunction(self.cod, list(self.func))
 
     def fuse(self, other: Function) -> Diagram:
         """
@@ -388,7 +343,7 @@ is not a dagger category.
         while plumbing < len(others) and (
                 isinstance(others[plumbing], monoidal.Ty)
                 or isinstance(others[plumbing], Function)
-                and self.ar.layer_factory.is_plumbing_box(others[plumbing])
+                and self.ar.Layer.is_plumbing_box(others[plumbing])
                 or isinstance(others[plumbing], Diagram)
                 and not others[plumbing].inside):
             other, plumbing = others[plumbing], plumbing + 1
@@ -408,10 +363,6 @@ is not a dagger category.
         func = finset.Function.id(len(other)) @ self.func
         return self.ar.from_function(list(func), other @ self.cod)
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}"\
-            f"({self.cod!r}, {list(self.func)})"
-
     def __str__(self):
         return f"Function({self.cod}, {list(self.func)})"
 
@@ -419,7 +370,8 @@ is not a dagger category.
 Layer.plumbing = (monoidal.Ty, Function)
 
 
-class Permutation(symmetric.Permutation, Box):
+@Diagram.extend
+class Permutation(symmetric.Permutation, Diagram.Box):
     """
     A permutation in a comarkov category, i.e. a bijective
     :class:`Function`, registered as a virtual subclass so that it keeps
@@ -445,16 +397,7 @@ class Permutation(symmetric.Permutation, Box):
 Function.register(Permutation)
 
 
-class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
-    """
-    Symmetric swap in a comarkov diagram.
-
-    Parameters:
-        left (monoidal.Ty) : The type on the top left and bottom right.
-        right (monoidal.Ty) : The type on the top right and bottom left.
-    """
-
-
+@Diagram.factory(ComarkovCategory.multiplication)
 class Merge(Function):
     """
     The merge of an atomic type :code:`x` some :code:`n` number of times,
@@ -471,13 +414,27 @@ class Merge(Function):
         if n < 0:
             raise ValueError(f"A merge count is non-negative, got n={n}.")
         name = f"Merge({x}" + ("" if n == 2 else f", {n}") + ")"
-        Box.__init__(self, name, dom=x ** n, cod=x,
-                     draw_as_spider=True, color="black", drawing_name="")
+        Diagram.Box.__init__(
+            self, name, dom=x ** n, cod=x,
+            draw_as_spider=True, color="black", drawing_name="")
+
+    @property
+    def premises(self) -> dict:
+        """
+        The atom merged and the number of its copies, see :attr:`rule`.
+
+        Example
+        -------
+        >>> merge = Merge(Ty('x'), 3)
+        >>> assert merge.premises == {"x": Ty('x'), "n": 3}
+        >>> assert merge.rule(**merge.premises) == merge
+        """
+        return {"x": self.cod, "n": len(self.dom)}
 
     def __new__(cls, x: monoidal.Ty, n: int = 2):
         n = len(n) if isinstance(n, Sized) else index(n)
         return super().__new__(cls) if n else\
-            cls.noise_factory.__new__(cls.noise_factory, x)
+            cls.Noise.__new__(cls.Noise, x)
 
     def __getnewargs__(self):
         """
@@ -510,9 +467,6 @@ class Merge(Function):
     def to_drawing(self):
         return super(Function, self).to_drawing()
 
-    def to_tree(self) -> dict:
-        return super(Function, self).to_tree()
-
     def __repr__(self):
         return (
             factory_name(type(self)) + f"({repr(self.cod)}, {len(self.dom)})")
@@ -520,11 +474,8 @@ class Merge(Function):
     def __str__(self):
         return self.name
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Merge:
-        return cls(from_tree(tree['cod']), len(from_tree(tree['dom'])))
 
-
+@Diagram.factory
 class Noise(Merge):
     """
     The noise on an atomic type :code:`x`, i.e. the merge of no copy: the
@@ -554,17 +505,7 @@ class Noise(Merge):
         return cls.atomic_strategy(types).map(cls)
 
 
-class Sum(symmetric.Sum, Box):
-    """
-    A comarkov sum is a symmetric sum and a comarkov box.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
+@Diagram.extend
 class Functor(symmetric.Functor):
     """
     A comarkov functor is a symmetric functor that preserves merges.
@@ -594,15 +535,14 @@ class Functor(symmetric.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Merge) and hasattr(self.cod, "merge"):
-            return self.cod.merge(self(other.cod), len(other.dom))
         if isinstance(other, Function) and hasattr(
-                self.cod.ar, "function_factory")\
+                self.cod.ar, "Function") and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             sizes = [finset.Nat(len(self(x))) for x in other.cod]
             return self.cod.ar.from_function(list(finset.Function.function(
                 other.func, sizes)), self(other.cod))
         if isinstance(other, Function) and hasattr(self.cod, "merge")\
+                and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             function = getattr(self.cod, "function", None)\
                 or ComarkovCategory.function.__func__.__get__(self.cod)
@@ -613,15 +553,7 @@ class Functor(symmetric.Functor):
 
 CMap = cmap.CMap[Diagram]
 
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Diagram.merge_factory = Merge
-Diagram.function_factory = Function
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.noise_factory = Noise
-Diagram.sum_factory = Sum
 Id = Diagram.id
 
 
@@ -630,9 +562,11 @@ class Equation(symmetric.Equation):
     up_to = staticmethod(Diagram.to_hypergraph)
 
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Diagram))
-Term = Variable | Constant | Application | Kappa | Let
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

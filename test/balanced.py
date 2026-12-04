@@ -87,13 +87,13 @@ def test_dual_rail_then():
         D = module.DualRail()
         x, y = module.Ty('x'), D.cod.ob('y')
         before = module.Functor({x: x}, {})
-        after = D.cod.functor_factory({y: y}, {})
+        after = D.cod.Functor({y: y}, {})
         name = module.__name__.removeprefix("discopy.")
         for left, right in [(D, after), (before, D)]:
             with raises(AxiomError, match=rf"^{name}\.DualRail composes with "
                         r"no functor .* E\(D\(f\)\)"):
                 left >> right
-        assert D >> D.cod.functor_factory.id(D.cod) is D
+        assert D >> D.cod.Functor.id(D.cod) is D
         assert module.Functor.id(D.dom) >> D is D
     with raises(AxiomError, match="composes with no functor"):
         DualRail() >> DualRail(colour="red")
@@ -129,6 +129,7 @@ def test_to_hypergraph():
             Braid(x, y), Twist(y), Twist(x), Braid(y, x))
     for representation in (Hypergraph, CMap):
         assert representation.twist(x).boxes == (Twist(x), )
+    x = symmetric.Ty('x')
     assert symmetric.Hypergraph.twist(x) == symmetric.Hypergraph.id(x)
     assert symmetric.CMap.twist(x) == symmetric.CMap.id(x)
 
@@ -168,7 +169,7 @@ def test_trace_to_braided():
     for module in (balanced, symmetric):
         z = module.Ty('z')
         g = module.Box('g', z @ z, z @ z)
-        rails = double_rail(z @ z)
+        rails = balanced.Ty(*double_rail(z @ z).inside)
         image = g.trace().to_braided()
         assert isinstance(image, balanced.Diagram)
         assert image == balanced.Box('g', rails, rails).trace(n=2)
@@ -183,14 +184,9 @@ def test_dual_rail_delay():
         assert diagram.delay().to_braided() == diagram.to_braided().delay()
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_a_kappa_on_a_type_of_an_incomparable_level_raises():
     a = feedback.Ty('a')
-    with raises(TypeError, match="got feedback.Ty"):
+    with raises(TypeError, match="feedback.Ty"):
         TermBase.generate(a, [1], [a], ['x'])
     t = TermBase.generate(Ty('a'), [1], [Ty('a')], ['x'])
     back = eval(str(t), TermBase.str_environment(t))

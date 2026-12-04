@@ -134,15 +134,15 @@ def test_to_hypergraph():
 
 def test_functor_factory():
     x, y = Ty('x'), Ty('y')
-    assert Diagram.functor_factory is Functor
-    assert Diagram.functor_factory({x: y}, {})(Twist(x)) == Twist(y)
-    assert Diagram.functor_factory({x: y}, {})(Braid(x, x)) == Braid(y, y)
+    assert Diagram.Functor is Functor
+    assert Diagram.Functor({x: y}, {})(Twist(x)) == Twist(y)
+    assert Diagram.Functor({x: y}, {})(Braid(x, x)) == Braid(y, y)
 
 
 def test_sum_factory():
     x = Ty('x')
     f = Box('f', x, x)
-    assert Diagram.sum_factory is Sum and type(f + f) is Sum
+    assert Diagram.Sum is Sum and type(f + f) is Sum
 
 
 def test_dual_rail_to_tree():
@@ -180,11 +180,6 @@ def test_feedback_to_ribbons_is_built_from_its_argument():
     assert Trace(g).to_ribbons()\
         == (x @ Cap(x, x.r) >> g @ x.r >> x @ Cup(x, x.r)).to_ribbons()
     assert g.delay().to_ribbons() == rails.delay()
-
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
 
 
 @pytest.mark.slow

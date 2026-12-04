@@ -124,7 +124,7 @@ class Layer[category](cat.Box, TestableGeneric):
 
     def __new__(cls, context: monoidal.Diagram):
         return object.__new__(
-            cls if cls.category is not None else cls[context.factory])
+            cls if cls.category is not None else cls[context.ar])
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -152,8 +152,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             side : The function from a step to the diagram in its hole.
         """
-        factory_ = self.context.factory
-        return self.context.functor_factory(
+        factory_ = self.context.ar
+        return self.context.Functor(
             ob_map=lambda x: x, ar_map=lambda box: side(box.data)
             if isinstance(box.data, Step) else box,
             dom=factory_, cod=factory_)(self.context)
@@ -172,7 +172,7 @@ class Layer[category](cat.Box, TestableGeneric):
             ob_map=lambda x: x.to_drawing(),
             ar_map=lambda box: box.data.frame(t)
             if isinstance(box.data, Step) else box.to_drawing(),
-            dom=self.context.factory, cod=Drawing)(self.context)
+            dom=self.context.ar, cod=Drawing)(self.context)
 
     def to_tree(self) -> dict:
         """
@@ -346,8 +346,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     """
     A rewrite of diagrams of the ``category`` is a sequence of composable
     :class:`Layer` from a diagram ``dom`` to a diagram ``cod``. Each level
-    of the hierarchy has its own, its :attr:`Diagram.rewrite_factory
-    <discopy.monoidal.Diagram.rewrite_factory>`, with the steps of its
+    of the hierarchy has its own, its :attr:`Diagram.Rewrite
+    <discopy.monoidal.Diagram.Rewrite>`, with the steps of its
     axioms, e.g. :class:`~discopy.monoidal.Interchange` from
     :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Slide` from
     :mod:`~discopy.braided` up.
@@ -370,8 +370,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     TypeError: Expected braided.Diagram, got monoidal.Box instead.
     """
     ob = classproperty(lambda cls: cls.category)
-    generator_factory = classproperty(lambda cls: Layer[cls.category])
-    box_factory = classproperty(lambda cls: Step[cls.category])
+    Layer = classproperty(lambda cls: Layer[cls.category])
+    Box = classproperty(lambda cls: Step[cls.category])
 
     @classmethod
     def cast_ob(cls, x):
@@ -420,7 +420,7 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             diagram = diagram if above is None else above >> diagram
             return diagram if below is None else diagram >> below
         return self.ar(
-            tuple(self.generator_factory(around(layer.context))
+            tuple(self.Layer(around(layer.context))
                   for layer in self.inside),
             around(self.dom), around(self.cod))
 
@@ -450,10 +450,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         length = max(len(self.inside), len(other.inside))
 
         def padded(rewrite):
-            return rewrite.inside + (self.generator_factory(rewrite.cod), )\
+            return rewrite.inside + (self.Layer(rewrite.cod), )\
                 * (length - len(rewrite.inside))
         return self.ar(tuple(
-            self.generator_factory(this.context @ that.context)
+            self.Layer(this.context @ that.context)
             for this, that in zip(padded(self), padded(other))),
             self.dom @ other.dom, self.cod @ other.cod)
 
@@ -601,14 +601,19 @@ class Step[category](cat.Box, Rewrite):
 h: x -> x @ x instead.
     """
     @classmethod
-    def subscript_bases(cls, category) -> tuple[type, ...]:
-        """ The rewrites of the category, of which a step is one. """
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The rewrites of the category, of which a step is one.
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Step.levels(Diagram) == (Rewrite[Diagram], )
+        """
         return (Rewrite[category], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
         """ The category of the diagram ``dom``, the second argument. """
-        return (args[1] if len(args) > 1 else kwargs["dom"]).factory
+        return (args[1] if len(args) > 1 else kwargs["dom"]).ar
 
     def __new__(cls, *args, **kwargs):
         return object.__new__(cls if cls.category is not None
@@ -623,7 +628,7 @@ h: x -> x @ x instead.
         if (self.dom.dom, self.dom.cod) != (self.cod.dom, self.cod.cod):
             raise AxiomError(messages.NOT_PARALLEL.format(*(
                 f"{d}: {d.dom} -> {d.cod}" for d in (self.dom, self.cod))))
-        self.hole = self.dom.factory.box_factory(
+        self.hole = self.dom.ar.Box(
             str(self), self.dom.dom, self.dom.cod, data=self)
         Rewrite.__init__(self, (Layer[self.category](self.hole), ),
                          self.dom, self.cod, _scan=False)

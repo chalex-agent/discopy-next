@@ -7,7 +7,7 @@ from pytest import raises
 from discopy import (
     cat, comarkov, feedback, lens, markov, monoidal, para, python, symmetric)
 from discopy.abc import Nat
-from discopy.interaction import Diagram as IntDiagram, Ty as IntTy
+from discopy.interaction import Compact, Ty as IntTy
 from discopy.lens import Comarkov, Markov, Prism, Symmetric, Traced, Ty
 from discopy.python import Function, additive
 from discopy.symmetric import Box, Diagram
@@ -21,7 +21,7 @@ X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
 f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
 g = Symmetric(Y, Z, Box('g', y, z @ n), Box("g'", n @ z_, y_), n)
 h = Symmetric(Z, W, Box('h', z, w @ k), Box("h'", k @ w_, z_), k)
-MARKOV = tuple(map(markov.Ty.cast, (x, x_, y, y_, z, z_, w, w_)))
+MARKOV = tuple(map(markov.Ty, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"]))
 MARKOV += tuple(Markov.ob(*MARKOV[i:i + 2]) for i in range(0, 8, 2))
 
 
@@ -80,9 +80,10 @@ def test_errors():
         Symmetric(X, Z, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
     with raises(AxiomError):
         g >> f
+    mx, mx_, my, my_ = MARKOV[:4]
     with raises(AxiomError):
-        Markov(*MARKOV[8:10], markov.Box('get', x, y),
-               markov.Box('put', x @ y_, x))
+        Markov(*MARKOV[8:10], markov.Box('get', mx, my),
+               markov.Box('put', mx @ my_, mx))
 
 
 def test_category_axioms():
@@ -105,8 +106,9 @@ def test_lift():
         == Symmetric(X, Y, forward, backward)
     assert Symmetric.lift(forward) == Symmetric(
         Ty(x, T()), Ty(y, T()), forward, Diagram.id(T()))
-    get, put = markov.Box('p', x, y), markov.Box('q', y_, x_)
-    assert Markov.lift(get, put).put == markov.Diagram.discard(x) @ put
+    mx, mx_, my, my_ = MARKOV[:4]
+    get, put = markov.Box('p', mx, my), markov.Box('q', my_, mx_)
+    assert Markov.lift(get, put).put == markov.Diagram.discard(mx) @ put
 
 
 def test_symmetric_axioms():
@@ -173,7 +175,7 @@ def swap_negatives(X, U):
     """
     from discopy.feedback.symmetric import Diagram, Ty as T
     (x, x_), (u, u_), Int = X, U, IntTy[T]
-    return IntDiagram[Diagram](
+    return Compact[Diagram](
         x @ u @ Diagram.swap(u_, x_), Int(*(X @ U)), Int(*X) @ Int(*U))
 
 
