@@ -132,11 +132,17 @@ that type, got x.
         >>> f = Constant(Box('f', x, x))
         >>> term = x.binder(lambda a: f(a), x, TraceTerm)
         >>> assert term == x.fix(lambda a: f(a))
+        >>> (x @ x).gfix(lambda a: f(a))
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected 2 variables, got 1
         """
         terms = self.TermBase
-        names = list(signature(function).parameters)
-        variables = tuple(map(
-            terms.Variable, names, terms.wires(typ)))
+        names, wires = list(signature(function).parameters), terms.wires(typ)
+        if len(names) != len(wires):
+            raise ValueError(
+                f"Expected {len(wires)} variables, got {len(names)}")
+        variables = tuple(map(terms.Variable, names, wires))
         expression = terms.from_python(function(*variables))
         if expression.cod != self:
             raise ValueError(messages.NOT_FIXED.format(self, expression.cod))

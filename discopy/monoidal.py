@@ -2166,7 +2166,9 @@ instead.
             named = below
         return type(self)(
             tuple(inside), self.dom.name_wires(keep),
-            self.cod.name_wires(list(cod) + [None] * len(self.cod)),
+            self.cod.name_wires([
+                None if wire.variable else name
+                for wire, name in zip(self.cod.inside, cod)]),
             _scan=False)
 
     @staticmethod
