@@ -1073,8 +1073,8 @@ def decode_sympy(tree: dict) -> Any:
     -------
     >>> from sympy import Symbol, sin  # doctest: +EXTRA
     >>> theta = decode_sympy({"factory": "sympy.Symbol", "name": "theta"})
-    >>> assert decode_sympy({'factory': 'sympy.sin', 'args': [theta]})\\
-    ...     == sin(Symbol('theta'))
+    >>> assert decode_sympy({"factory": "sympy.sin", "args": [theta]})\\
+    ...     == sin(Symbol("theta"))
     >>> tree = {"factory": "sympy.sin", "args": ['__import__("os")']}
     >>> assert decode_sympy(tree) == tree
     >>> tree = {"factory": "sympy.sin", "args": [theta, theta]}

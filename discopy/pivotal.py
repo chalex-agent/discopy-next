@@ -882,7 +882,7 @@ class TemperleyLieb(Diagram.Box):
 
         >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty("x"), [])])])
         >>> assert TemperleyLieb.loops_from_tree(loop.loops_to_tree())\\
-        ...     == [(0, [(Ty('x'), [])])]
+        ...     == [(0, [(Ty("x"), [])])]
         """
         forest = lambda trees: [
             [label.to_tree(), forest(children)] for label, children in trees]

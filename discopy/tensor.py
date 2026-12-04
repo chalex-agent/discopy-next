@@ -1216,8 +1216,8 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
 
         >>> import numpy as np
         >>> f = Box("f", Dim(2), Dim(2), np.array([[0, 1], [1, 0]]))
-        >>> assert f == Box('f', Dim(2), Dim(2), [[0, 1], [1, 0]])\\
-        ...     == Box('f', Dim(2), Dim(2), [0, 1, 1, 0])
+        >>> assert f == Box("f", Dim(2), Dim(2), [[0, 1], [1, 0]])\\
+        ...     == Box("f", Dim(2), Dim(2), [0, 1, 1, 0])
         >>> assert f != Box("f", Dim(2), Dim(2), [0, 1, 1, 1])
         >>> assert len({f, f.dagger().dagger()}) == 1
         >>> g = Box("g", Dim(2), Dim(2), np.array([[np.nan, 1], [0, 1]]))

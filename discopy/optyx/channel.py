@@ -137,7 +137,7 @@ A Channel is initialised by its Kraus map from `dom` to `cod @ env`.
 ...     photonic.Phase(0.56) >>
 ...     photonic.BS @ photonic.BS
 ... ).get_kraus()
->>> channel = Channel(name='circuit', kraus=circ,\\
+>>> channel = Channel(name="circuit", kraus=circ,\\
 ...                   dom=qmode ** 4, cod=qmode ** 4, env=diagram.Ty())
 
 We can check that this channel is causal:

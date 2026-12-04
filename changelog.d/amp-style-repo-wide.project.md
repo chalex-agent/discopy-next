@@ -1,1 +1,1 @@
-Every string literal is double-quoted, doctests included, and ruff's `Q` rules check it ([next#930](https://github.com/rel-int/discopy-next/pull/930)).
+Every string literal is double-quoted unless it holds a double quote, doctest sources included (their expected outputs keep Python's repr), and ruff's `Q` rules check it ([next#930](https://github.com/rel-int/discopy-next/pull/930)).

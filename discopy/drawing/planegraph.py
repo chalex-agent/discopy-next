@@ -36,8 +36,8 @@ Axioms
 
 * Interchanger
 
->>> f0, f1 = (Box(f'f{i}', f'x{i}', f'y{i}').to_drawing() for i in (0, 1))
->>> g0, g1 = (Box(f'g{i}', f'y{i}', f'z{i}').to_drawing() for i in (0, 1))
+>>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
+>>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
 
 >>> Equation(f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1)).draw(
 ...     doctest="docs/_static/drawing/interchanger-1.svg")

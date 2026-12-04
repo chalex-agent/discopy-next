@@ -3755,7 +3755,7 @@ class Equation(cat.Equation, RichDisplay):
         >>> equation = Equation(Box("f", X, X), Id(X), symbol="->", space=2)
         >>> loaded = loads(dumps(equation))
         >>> assert (loaded.terms, loaded.symbols, loaded.space)\\
-        ...     == ((Box('f', X, X), Id(X)), ("->", ), 2)
+        ...     == ((Box("f", X, X), Id(X)), ("->", ), 2)
         >>> dumps(Equation(Id(X), Id(X), space="2"))
         Traceback (most recent call last):
         ...
@@ -3966,8 +3966,8 @@ class TermBase(cat.TermBase):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> f, a, b = Constant(Box('f', X @ Y, X)), Variable('a', X), \\
-    ...     Variable('b', Y)
+    >>> f, a, b = Constant(Box("f", X @ Y, X)), Variable("a", X), \\
+    ...     Variable("b", Y)
     >>> term = f(a)
     >>> assert term.freevars == [a] and term.offset == 1
     >>> assert term.stack == Y and term.dom == X @ Y and term.cod == X
@@ -3992,7 +3992,7 @@ class TermBase(cat.TermBase):
 
         >>> X = Ty("X")
         >>> term = let(Variable("a", X), lambda b: b)
-        >>> assert eval(str(term), {**TermBase.environment(), 'a': term.arg})\\
+        >>> assert eval(str(term), {**TermBase.environment(), "a": term.arg})\\
         ...     == term
         """
         return {**super().environment(), "let": let}
@@ -4221,8 +4221,8 @@ class Application(TermBase, cat.Application):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> g, a, b = Constant(Box('g', X @ Y, X)), Variable('a', X), \\
-    ...     Variable('b', Y)
+    >>> g, a, b = Constant(Box("g", X @ Y, X)), Variable("a", X), \\
+    ...     Variable("b", Y)
     >>> assert g(a, b) == Application(Application(g, a), b)
     >>> assert g(a, b).freevars == [a, b]
     >>> g(b)
@@ -4324,8 +4324,8 @@ class Kappa(TermBase, cat.Kappa):
     Example
     -------
     >>> X, Y = map(Ty, "XY")
-    >>> f, a, b = Constant(Box('f', X @ Y, X)), Variable('a', X), \\
-    ...     Variable('b', Y)
+    >>> f, a, b = Constant(Box("f", X @ Y, X)), Variable("a", X), \\
+    ...     Variable("b", Y)
     >>> term = Kappa((b, ), f(a, b))
     >>> assert term.freevars == [a] and term.stack == Y
     >>> assert term == Y(lambda b: f(a, b)) and term.eval() == f.box
