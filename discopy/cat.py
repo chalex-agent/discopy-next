@@ -2091,12 +2091,12 @@ class Renamed[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
             lambda shape, namings: cls(
-                category.generate(*shape, letters) for letters in namings),
-            category.shapes(**params),
-            st.lists(category.namings(), min_size=2, max_size=3))
+                C.generate(*shape, letters) for letters in namings),
+            C.shapes(**params),
+            st.lists(C.namings(), min_size=2, max_size=3))
 
 
 class Canonical[category](TestableGeneric, tuple):
@@ -2146,11 +2146,11 @@ class Canonical[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
-            cls.build, category.shapes(**params),
-            st.none() | category.choices(),
-            st.tuples(category.namings(), category.namings()))
+            cls.build, C.shapes(**params),
+            st.none() | C.choices(),
+            st.tuples(C.namings(), C.namings()))
 
 
 class AlphaEquivalence(Equivalence):
@@ -2609,12 +2609,12 @@ only from feedback up.
             ...
         TypeError: Expected symmetric.Diagram, got monoidal.Box instead.
         """
-        category = self.functor.cod
+        C = self.functor.cod
         for part in parts:
-            if issubclass(part.functor.cod, category):
+            if issubclass(part.functor.cod, C):
                 continue
             for constant in part.constants:
-                assert_isinstance(constant.box, category)
+                assert_isinstance(constant.box, C)
 
     @property
     def context(self) -> tuple:

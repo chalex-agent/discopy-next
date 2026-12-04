@@ -2647,13 +2647,13 @@ class Machine:
         category of the boxes applied, that of this module if none.
         """
         find = self.find
-        category = next((box.ar for box in self.boxes), Diagram)
+        C = next((box.ar for box in self.boxes), Diagram)
         graph = getattr(
-            category, "Hypergraph", hypergraph.Hypergraph)[category]
+            C, "Hypergraph", hypergraph.Hypergraph)[C]
         cod_wires = [spider for location in sorted(self.stacks)
                      for spider in reversed(self.stacks[location])]
         dom, cod = (
-            TermBase.tensor(category.ob(), *(self.types[i] for i in wires))
+            TermBase.tensor(C.ob(), *(self.types[i] for i in wires))
             for wires in (self.dom_wires, cod_wires))
         return graph(
             dom, cod, tuple(self.boxes), (

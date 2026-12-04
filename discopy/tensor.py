@@ -981,9 +981,9 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> (vector @ Box("half", Dim(1), Dim(1), [0.5])).eval()
         Tensor[float]([0. , 0.5], dom=Dim(1), cod=Dim(2))
         """
-        category = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, cmap.CMap) else self.ar
         dtype = dtype or getattr(self, "dtype", None)\
-            or getattr(category, "dtype", None)
+            or getattr(C, "dtype", None)
         boxes = list(self.boxes) if dtype is None else []
         for box in boxes:
             inside = box.terms if isinstance(box, Diagram.Sum)\
@@ -995,7 +995,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
             dtype = typed[0].promote(*typed[1:]).dtype
         dtype = dtype or float
         return Functor(
-            ob_map=category.dim, ar_map=lambda box: box.array,
+            ob_map=C.dim, ar_map=lambda box: box.array,
             dtype=dtype, optimize=optimize, contractor=contractor,
             **params)(self)
 
@@ -1022,9 +1022,9 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         if isinstance(self, Diagram.Sum):
             return Box("sum", self.dom, self.cod, self.eval(dtype).array)\
                 .to_quimb(dtype)
-        category = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, cmap.CMap) else self.ar
         return Functor(
-            ob_map=category.dim, ar_map=lambda box: box.array,
+            ob_map=C.dim, ar_map=lambda box: box.array,
             dtype=dtype or getattr(self, "dtype", None)).to_quimb(self)
 
     def to_tn(self, dtype: type | None = None) -> tuple[

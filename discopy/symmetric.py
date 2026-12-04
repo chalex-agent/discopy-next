@@ -909,7 +909,7 @@ class Slide[category](rewrite.Step):
     serialised_attrs = ("box", "perm", "i", "*", "is_dagger")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which a slide is one.
 
@@ -917,7 +917,7 @@ class Slide[category](rewrite.Step):
         >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
         >>> assert issubclass(Slide[Diagram], rewrite.Step[Diagram])
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

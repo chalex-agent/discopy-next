@@ -601,14 +601,14 @@ class Step[category](cat.Box, Rewrite):
 h: X -> X @ X instead.
     """
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The rewrites of the category, of which a step is one.
 
         >>> from discopy.monoidal import Diagram
         >>> assert Step.levels(Diagram) == (Rewrite[Diagram], )
         """
-        return (Rewrite[category], )
+        return (Rewrite[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

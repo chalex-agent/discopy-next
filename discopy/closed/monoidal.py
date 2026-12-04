@@ -749,11 +749,11 @@ class Reducible[category](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.category
+        C = cls.category
         return st.builds(
             lambda shape, letters: cls((
-                category.generate(*shape, letters, constants=False), )),
-            category.shapes(**params), category.namings())
+                C.generate(*shape, letters, constants=False), )),
+            C.shapes(**params), C.namings())
 
 
 class Normalising(Testable):

@@ -1212,13 +1212,13 @@ class Unsnake[category](rewrite.Step):
     serialised_attrs = ("x", "*", "left", "is_dagger")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which an unsnake is one.
 
         >>> assert Unsnake.levels(Diagram) == (rewrite.Step[Diagram], )
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

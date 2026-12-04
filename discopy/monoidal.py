@@ -3828,13 +3828,13 @@ class Interchange[category](rewrite.Step):
     serialised_attrs = ("top", "bottom", "left")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which an interchanger is one.
 
         >>> assert Interchange.levels(Diagram) == (rewrite.Step[Diagram], )
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -4738,10 +4738,10 @@ class Sampler:
     def constant(
             self, dom: Sequence[Ty], cod: Sequence[Ty]) -> cat.Constant:
         """ A fresh constant between the tensors of two lists of types. """
-        category = self.terms.functor.cod
-        return self.terms.Constant(category.Box(
-            f"c{next(self.counter)}", category.ob().tensor(*dom),
-            category.ob().tensor(*cod)))
+        C = self.terms.functor.cod
+        return self.terms.Constant(C.Box(
+            f"c{next(self.counter)}", C.ob().tensor(*dom),
+            C.ob().tensor(*cod)))
 
     def bound(self, level: int, cod: Ty,
               shadowed: cat.Variable | None = None) -> cat.Variable:

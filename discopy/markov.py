@@ -187,10 +187,10 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         copies and discards here and every spider in a hypergraph category,
         downgraded with :meth:`~discopy.hypergraph.Hypergraph.to_diagram`.
         """
-        category = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
+        C = hypergraph.Hypergraph[cls]  # ty: ignore[invalid-type-form]
         # a strategy, which pylint infers as a hypergraph
         # pylint: disable-next=no-member
-        return category.strategy(
+        return C.strategy(
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
 

@@ -803,13 +803,13 @@ class Slide[category](rewrite.Step):
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which a slide is one.
 
         >>> assert Slide.levels(Diagram) == (rewrite.Step[Diagram], )
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1004,13 +1004,13 @@ class Unbraid[category](rewrite.Step):
     serialised_attrs = ("x", "y", "*", "inverse", "is_dagger")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which an unbraid is one.
 
         >>> assert Unbraid.levels(Diagram) == (rewrite.Step[Diagram], )
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

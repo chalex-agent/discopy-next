@@ -858,8 +858,8 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         (co)evaluation :math:`\\cup \\circ \\cap` in ``Intertwiner[H]``,
         twisted by the pivotal element of ``H``.
         """
-        category = Intertwiner[self.algebra]
-        loop = category.caps(self, self.r) >> category.cups(self, self.r)
+        C = Intertwiner[self.algebra]
+        loop = C.caps(self, self.r) >> C.cups(self, self.r)
         return complex(loop.eval(dtype=complex).array)
 
     def is_module(self):
