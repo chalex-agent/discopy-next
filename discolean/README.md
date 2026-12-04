@@ -86,6 +86,11 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/CMap/Sweep.lean`](DisCoLean/CMap/Sweep.lean) | `CMap.sweep` and `Diagram.decode`, and that the order a sweep returns decodes to the map |
 | [`DisCoLean/CMap/Match.lean`](DisCoLean/CMap/Match.lean) | `CMap.complement`, `CMap.context`, `Match.substitute` and the soundness of the substitution |
 | [`DisCoLean/Statements/CMap.lean`](DisCoLean/Statements/CMap.lean) | what is proved of planar double-pushout rewriting, restated |
+| [`DisCoLean/Feedback/Category.lean`](DisCoLean/Feedback/Category.lean) | strict feedback categories: a strict monoidal category with a delay and the five laws of feedback |
+| [`DisCoLean/Feedback/Term.lean`](DisCoLean/Feedback/Term.lean) | the terms and the equations of the compact semicategory a feedback category generates |
+| [`DisCoLean/Feedback/Interaction.lean`](DisCoLean/Feedback/Interaction.lean) | the geometry of delayed interaction: a term runs on the morphisms of the feedback category, equal terms the same |
+| [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
+| [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -169,6 +174,67 @@ the model to the Python but its definitions: there is no differential test.
   included, where the Python gives none to the last. No normal form, no
   kappa with a stack or offset, no boxes of several outputs, and none of
   `symmetric` or `markov`.
+
+## The geometry of delayed interaction
+
+[`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean)
+restates what is proved: a feedback category `C` generates a compact
+semicategory, and the functor sending a morphism of `C` to itself as a
+positive morphism is faithful (`inclusion_faithful`) and full
+(`inclusion_full`). The four files of `DisCoLean/Feedback/` import no Mathlib.
+The statement leaves choices open, and these are the ones made:
+
+- A feedback category is strict monoidal with no symmetry, its delay `∂` a
+  strict monoidal functor, its feedback taking `f : X ⊗ ∂M ⟶ Y ⊗ M` to
+  `X ⟶ Y` with the memory on the right, under the five laws of
+  [`abc.FeedbackCategory`](../discopy/abc.py): `StrictFeedback`.
+- An object of the compact semicategory is a pair `(X⁺, X⁻)` of objects of
+  `C`, read `X⁺ ⊗ X⁻`: its positive part and its negative part are kept
+  apart, so that a positive object commutes with a negative one and nothing
+  else commutes. A positive morphism `pos f` goes from `(dom f, I)` to
+  `(cod f, I)`, a negative one `neg f` from `(I, cod f)` to `(I, dom f)`, so
+  the positive category is `C` and the negative one its opposite. The tensor
+  is whiskering by an object on the left.
+- The half-delay from positive to negative is the identity of `C`, sending
+  `pos f` to `neg f`, and the one back is the delay, sending `neg f` to
+  `pos (∂f)`: both are contravariant and both composites are the delay. The
+  delay is not cut in two equal halves, which `C` need not have.
+- The cup goes from `x ⊗ ½x = (X, X)` to the unit for `x` positive, and the
+  cap from the unit to `½x ⊗ x = (∂X, X)` for `x` negative. Sliding says a
+  morphism goes around either: `neg f` then the cup of `dom f` is `pos f`
+  then the cup of `cod f`, and the cap of `cod f` then `neg f` is the cap of
+  `dom f` then `pos (∂f)`. Both are monoidal.
+- The feedback of `f` is the loop of the cap of its memory, `f`, then the
+  cup: this equation, on the positive side and on the negative one, is what
+  makes the positive category and the opposite of the negative one feedback
+  categories, and the inclusion preserves the feedback.
+- No identity is asked on a mixed object and there is no snake equation: the
+  snake of a cap and a cup goes from `X` to `∂X`. Hence a semicategory.
+
+The proof is a geometry of interaction. A term `t : X ⟶ Y` runs on the
+morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to
+`P ⊗ X⁺ ⟶ B ⊗ N ⊗ X⁻`, a positive morphism composed before `ψ`, a negative
+one after it, a cup whiskering it and a cap feeding it back. Equal terms run
+the same (`interaction_sound`), each law of feedback used by one equation:
+vanishing and joining by the cap of the unit and of a tensor, sliding by its
+dinaturality, strength and tightening by the two loops. A positive morphism
+runs the identity of its codomain to itself, hence faithful. A term followed
+by a morphism of `C` with its output bent by a cup is what the term runs it
+to, bent, by induction on the term, hence full.
+
+- The compact semicategory is given by generators and equations. There is no
+  structure of compact semicategories and no theorem that this one is free
+  among them ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
+  The theorem holds for any equations between those of `Eqv` and those the
+  interaction validates, since the first are enough for full and the second
+  sound for faithful.
+- Nothing is proved of the negative morphisms but that they are a
+  subcategory: no fullness for the terms between negative objects.
+- No symmetry, so no `wait`, and no link to the compiled
+  `DisCoLean.ABC.FeedbackCategory`, whose laws do not ask the delay to be a
+  functor.
+- Nothing here models the Python: `discopy.interaction` is the geometry of
+  interaction of a traced category, where the delay is the identity.
 
 ## Planar double-pushout rewriting is sound
 
