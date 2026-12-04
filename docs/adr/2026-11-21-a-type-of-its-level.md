@@ -21,7 +21,7 @@ types of the bases of that `Diagram`, in the same order: `feedback.symmetric.Dia
 `symmetric.Diagram` and a `feedback.balanced.Diagram`, so `feedback.symmetric.Ty` is a
 `symmetric.Ty` and a `feedback.balanced.Ty`. The types then form the lattice the diagrams form,
 and their method resolution order is consistent wherever that of the diagrams is. A module below
-the closed ones also has a `Nat`, built the same way. `Ty.term_factory` is the class of terms of
+the closed ones also has a `Nat`, built the same way. `Ty.TermBase` is the class of terms of
 the module, and a type applied to a function is a kappa of that class; a closed type applied to a
 function is a lambda abstraction.
 
@@ -47,7 +47,11 @@ level, where the term used to be built and to fail when evaluated
   breaks. So does a type of lenses over Markov diagrams written `lens.Ty(x, y)`: it is
   `lens.Markov.ob(x, y)`.
 - A tree or a pickle written with the shared types loads with those of its level.
-- A level needs its `Nat` to be found from its `Ty`, hence `Ty.nat_factory`.
+- A level needs its `Nat` to be found from its `Ty`, hence `Ty.Nat`.
+- Since [#763](https://github.com/rel-int/discopy-next/pull/763), the `ob` of a `Diagram` and the
+  `Nat` of a `Ty` are factories: a level whose types add no behaviour writes neither class, and
+  its `Diagram.ob` and `Ty.Nat` are built on first access, with the bases above, so that only the
+  levels whose types add something, e.g. `rigid.Ty` with its adjoints, write them.
 - `cat.kappa_calculus` gives a module its terms and points the `ob` of its `Diagram` to them, so
   two modules that share a class of types would each overwrite the pointer of the other: the
   packages `feedback`, `linear` and `dataflow`
@@ -70,8 +74,4 @@ level, where the term used to be built and to fail when evaluated
 
 ## Status
 
-Accepted, 2026-11-21, extended to `ribbon` and `compact` on 2026-11-23 and to the modules of
-`feedback`, `linear` and `dataflow` on 2026-12-01, carried out by
-[#679](https://github.com/rel-int/discopy-next/pull/679). Two levels with neither above the other
-stopped mixing at the boundary of a box in
-[#834](https://github.com/rel-int/discopy-next/pull/834).
+Superseded by [`2026-12-01-types-of-two-levels-never-mix.md`](2026-12-01-types-of-two-levels-never-mix.md).

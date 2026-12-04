@@ -165,3 +165,10 @@ _.draw_measure  # unused method (discopy/drawing/backend.py:1528)
 _.draw_dual_rail_braid  # unused method (discopy/drawing/backend.py:1539)
 _.draw_dual_rail_twist  # unused method (discopy/drawing/backend.py:1565)
 _.draw_brakets  # unused method (discopy/drawing/backend.py:1639)
+invariance_gamma_gamma  # an axiom of interaction.Token, read by the property matrix
+invariance_delta_delta  # an axiom of interaction.Token, read by the property matrix
+invariance_epsilon_epsilon  # an axiom of interaction.Token, read by the property matrix
+invariance_gamma_delta  # an axiom of interaction.Token, read by the property matrix
+invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
+invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
+invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix

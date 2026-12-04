@@ -15,7 +15,7 @@ toumix's fleet picked the first on 2026-11-20;
 
 ## Decision
 
-A sum of path matrices is formal: `path.Matrix.sum_factory` is `path.Sum`, a `cat.Sum` of
+A sum of path matrices is formal: `path.Matrix.Sum` is `path.Sum`, a `cat.Sum` of
 matrices with the same number of modes in and out, `path.Matrix.zero` is the empty sum, and
 `then`, `tensor` and `dagger` distribute over it. The sum is evaluated, not collapsed:
 `Sum.eval(n_photons)` adds the terms' `Amplitudes`, matrices over the occupation numbers of

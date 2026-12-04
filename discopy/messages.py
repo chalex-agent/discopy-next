@@ -49,6 +49,7 @@ NOT_MAPPING_OR_CALLABLE = "Expected a Mapping or a Callable, got {!r}."
 NOT_RIGID_ADJOINT = "{} is not the left adjoint of {}, maybe you meant to use"\
                     " a pivotal type rather than a rigid one?"
 MISSING_TYPES_FOR_EMPTY_SUM = "Empty sum needs a domain and codomain."
+MISSING_ARGUMENT = "{} needs a {} to be built."
 NO_ALGEBRA = "The homs of {} are not algebras of the monad {}."
 NOT_ONE_TYPE = "A channel goes from one type to one type, got {} -> {}."
 MATRIX_REPEAT_ERROR = "The reflexive transitive closure is only defined for "\
@@ -72,10 +73,16 @@ SYMMETRIC_INTERCHANGE = (
     "the swap hold only for boxes with disjoint locations, so the "
     "strategies draw no box with locations yet.")
 NO_BRAID_TO_SLIDE = "Box {} at layer {} has no braid to slide through."
+NO_PERMUTATION_TO_SLIDE = (
+    "Box {} has no permutation {} to slide through at wire {}.")
+NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
+NO_INTERACTION = "Agents {} and {} do not interact."
+RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
+NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
@@ -154,6 +161,8 @@ PRISM_BRAID_NATURALITY = (
     "natural in it only up to the naturality of merge, which a hypergraph "
     "does not decide.")
 NO_SWAP = "{} is not symmetric, it has no swaps."
+NOT_BALANCED_TRACED = "{} is not a balanced traced category."
+NOT_SYMMETRIC_CATEGORY = "{} is not a symmetric category."
 NO_BRAID = "{} is not braided, it has no braids."
 NO_TWIST = "{} is not balanced, it has no twists."
 NO_BRAID_GROUP = (
@@ -212,6 +221,9 @@ COMPACT_EXPONENTIALS = (
     "A compact category has left and right exponentials y @ x.l and x.r @ y, "
     "isomorphic and not equal, which the law takes to be one.")
 
+MAP_HAS_NO_ADJOINTS = (
+    "A map is compact whatever category hosts it, but a host that is not "
+    "rigid has no adjoints or curries for the laws to quantify over.")
 MAP_HAS_NO_SPIDERS = (
     "A map has no spiders: it keeps a copy or a merge as a box where a "
     "hypergraph merges its wires.")
@@ -297,9 +309,6 @@ OPTYX_HYPERGRAPH_STRING = (
 OPTYX_SPIDER = (
     "An optyx diagram compares with its spiders as boxes, so the laws of "
     "spiders, duals and traces fail (next#813).")
-CQ_CHANNEL = (
-    "The copy of a quantum channel is the double of a spider, whose counit "
-    "is not the discard of a channel, the trace (next#831).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")
@@ -389,6 +398,8 @@ STATEMENTS_DO_NOT_COMMUTE = (
     "where it stands, e.g. as an argument, and two of them do not commute: "
     "a diagram reads back as the canonical form instead.")
 NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
+MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
+NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (
@@ -403,6 +414,15 @@ MIXED_DIRECTIONS = (
     "The args of {} are drawn in different directions, left to right and "
     "top to bottom: a bubble draws them all in one.")
 NOT_FED_BACK = "Expected the outputs of {} to be fed back into {}."
+NO_TUPLE = (
+    "Expected a term, got a tuple: terms are side by side only from feedback "
+    "up.")
+NOT_FED_FORWARD = (
+    "Expected the last inputs of the binder of {} to be the state {} delayed,"
+    " and its body to output the state last.")
+NOT_FIXED = (
+    "Expected the expression of the fixpoint of {} to be of that type, "
+    "got {}.")
 MATRIX_SHAPE = "Expected {} rows of {} entries, got {} instead."
 NEGATIVE_PATHS = "Expected a natural number of paths, got {} instead."
 ILL_TYPED_PATH = "There is no path from {} to {}."
@@ -414,6 +434,8 @@ OPAQUE_TRACE = (
     "deciding its laws needs the rational series of the paths around its "
     "loop.")
 OUT_OF_RANGE = "Expected indices below {}, got {} instead."
-KRONECKER_NO_BIPRODUCT = (
-    "The Kronecker product is no biproduct: copy, discard, merge and noise "
-    "are spiders, natural only on the basis vectors.")
+
+CQ_HAS_NO_WIRES = (
+    "A CQ type is a classical and a quantum block, not a list of wires: a "
+    "channel is traced over a CQ memory alone, and the law or rule splits "
+    "a type into wires.")

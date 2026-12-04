@@ -58,13 +58,13 @@ from math import e, pi
 
 from discopy import messages
 from discopy.feedback import str_delayed
-from discopy.cat import rsubs
+from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
     Circuit, Digit, Ty, bit, qubit, Box, Sum, Id)
 from discopy.tensor import backend
 from discopy.utils import (
-    factory_key, factory_name, assert_isinstance, from_tree)
+    factory_key, factory_name, assert_isinstance)
 
 
 def format_number(data, exact=False):
@@ -118,7 +118,7 @@ class AntiConjugate(Box):
         return self
 
 
-class Discard(SelfConjugate):
+class Discard(Structural, SelfConjugate):
     """
     Discard n qubits. If :code:`dom == bit` then marginal distribution.
 
@@ -138,6 +138,10 @@ class Discard(SelfConjugate):
     discard of its input.
 
     >>> assert Bra(0).eval(mixed=True) != Discard(1).eval()
+
+    A discard is delayed by delaying the type it discards.
+
+    >>> assert Discard(2).delay() == Discard(qubit.delay() ** 2)
     """
     serialised_attrs = ("dom", )
     draw_as_discards = True
@@ -148,19 +152,6 @@ class Discard(SelfConjugate):
         super().__init__(
             f"Discard({dom})", dom, qubit ** 0, is_mixed=True)
         self.n_qubits = len(dom)
-
-    def __getnewargs__(self):
-        """
-        The argument of the constructor, which a delay reads: a discard is
-        delayed by delaying the type it discards.
-
-        >>> assert Discard(2).delay() == Discard(qubit.delay() ** 2)
-        """
-        return (self.dom, )
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(from_tree(tree['dom']))
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.dom!r})"
@@ -176,7 +167,7 @@ class Discard(SelfConjugate):
         return Id().tensor(*map(Discard, self.dom))
 
 
-class MixedState(SelfConjugate):
+class MixedState(Structural, SelfConjugate):
     """
     Maximally-mixed state on n qubits.
     If :code:`cod == bit` then uniform distribution.
@@ -193,13 +184,6 @@ class MixedState(SelfConjugate):
         if cod == bit:
             self.drawing_name = ""
             self.draw_as_spider, self.color = True, "black"
-
-    def __getnewargs__(self):
-        return (self.cod, )
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(from_tree(tree['cod']))
 
     def __repr__(self):
         return f"{factory_name(type(self))}({self.cod!r})"
@@ -264,15 +248,6 @@ class Measure(SelfConjugate):
         """
         return Measure(self.n_qubits, self.destructive, self.override_bits,
                        self.time_step + n_steps)
-
-    def to_tree(self) -> dict:
-        return dict(n_qubits=self.n_qubits, destructive=self.destructive,
-                    override_bits=self.override_bits, **super().to_tree())
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['n_qubits'], tree['destructive'],
-                   tree['override_bits'], tree.get('time_step', 0))
 
     def __repr__(self):
         args = self.name[self.name.index("(") + 1:-1]
@@ -341,15 +316,6 @@ class Encode(SelfConjugate):
     def delay(self, n_steps=1):
         return Encode(self.n_bits, self.constructive, self.reset_bits,
                       self.time_step + n_steps)
-
-    def to_tree(self) -> dict:
-        return dict(n_bits=self.n_bits, constructive=self.constructive,
-                    reset_bits=self.reset_bits, **super().to_tree())
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['n_bits'], tree['constructive'], tree['reset_bits'],
-                   tree.get('time_step', 0))
 
     __repr__ = Measure.__repr__
 
@@ -421,16 +387,6 @@ class QuantumGate(Box):
     def setoid(self):
         """ Avoid checking for equality of matrices when comparing gates. """
         return (repr(self), )
-
-    def __repr__(self):
-        """
-        The representation of a gate, ``is_dagger=None`` if it is self-adjoint.
-
-        >>> from discopy import quantum
-        >>> assert eval(repr(Y)) == Y and eval(repr(Y)).dagger() == Y
-        """
-        self_adjoint = ", is_dagger=None" if self.is_dagger is None else ""
-        return super().__repr__()[:-1] + self_adjoint + ")"
 
     def to_tree(self) -> dict:
         """
@@ -509,14 +465,6 @@ class Copy(ClassicalGate):
         """
         return type(self)(self.time_step + n_steps)
 
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree.get('time_step', 0))
-
-    def __repr__(self):
-        time_step = f"time_step={self.time_step}" if self.time_step else ""
-        return f"{factory_name(type(self))}({time_step})"
-
     def __str__(self):
         """
         A copy prints as its constructor, which reads back.
@@ -547,8 +495,7 @@ class Match(ClassicalGate):
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay, __repr__, __str__ = Copy.delay, Copy.__repr__, Copy.__str__
-    from_tree = classmethod(Copy.from_tree.__func__)
+    delay, __str__ = Copy.delay, Copy.__str__
 
     def dagger(self):
         return Copy(self.time_step)
@@ -604,15 +551,6 @@ class Digits(ClassicalGate):
     def delay(self, n_steps=1):
         return Digits(*self.digits, dim=self.dim, is_dagger=self.is_dagger,
                       time_step=self.time_step + n_steps)
-
-    def to_tree(self) -> dict:
-        return dict(digits=self.digits, dim=self.dim, **super().to_tree())
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['digits'], dim=tree['dim'],
-                   is_dagger=tree.get('is_dagger', False),
-                   time_step=tree.get('time_step', 0))
 
     @property
     def dim(self):
@@ -687,19 +625,6 @@ class Ket(SelfConjugate, QuantumGate):
         """
         return type(self)(*self.bitstring, time_step=self.time_step + n_steps)
 
-    def to_tree(self) -> dict:
-        return dict(bitstring=self.bitstring, **SelfConjugate.to_tree(self))
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['bitstring'], time_step=tree.get('time_step', 0))
-
-    def __repr__(self):
-        args = ', '.join(map(repr, self.bitstring))
-        time_step = f"time_step={self.time_step}" if self.time_step else ""
-        args = ", ".join(arg for arg in (args, time_step) if arg)
-        return f"{factory_name(type(self))}({args})"
-
     @property
     def bitstring(self):
         """ The bitstring of a Ket. """
@@ -750,8 +675,6 @@ class Bra(SelfConjugate, QuantumGate):
         self.affine = False
 
     delay, to_tree, rotate = Ket.delay, Ket.to_tree, Ket.rotate
-    __repr__ = Ket.__repr__
-    from_tree = classmethod(Ket.from_tree.__func__)
 
     @property
     def bitstring(self):
@@ -766,7 +689,7 @@ class Bra(SelfConjugate, QuantumGate):
             Bra(b, time_step=self.time_step) for b in self.bitstring])
 
 
-class Controlled(QuantumGate):
+class Controlled(Structural, QuantumGate):
     """
     Abstract class for controled quantum gates.
 
@@ -789,6 +712,10 @@ class Controlled(QuantumGate):
 
     .. image:: /_static/quantum/long-controlled.svg
         :align: center
+
+    A controlled gate is at the time step of the gate it controls.
+
+    >>> assert CX.delay() == Controlled(X.delay())
     """
     serialised_attrs = ("controlled", "distance")
     draw_as_controlled = True
@@ -804,15 +731,6 @@ class Controlled(QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, data=controlled.data,
                              time_step=time_step)
-
-    def __getnewargs__(self):
-        """
-        The arguments of the constructor, which a delay reads: a controlled
-        gate is at the time step of the gate it controls.
-
-        >>> assert CX.delay() == Controlled(X.delay())
-        """
-        return self.controlled, self.distance
 
     time_step = property(lambda self: self.controlled.time_step)
 
@@ -880,24 +798,6 @@ class Controlled(QuantumGate):
     def __str__(self):
         return self.name + str_delayed(self.time_step) if self.distance == 1\
             else f'Controlled({self.controlled}, distance={self.distance})'
-
-    def to_tree(self) -> dict:
-        return dict(controlled=self.controlled.to_tree(),
-                    distance=self.distance, **super().to_tree())
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """
-        Reads back through :class:`Controlled` rather than through ``cls``: a
-        subclass such as :class:`CRz` takes the phase of the rotation it
-        controls where :class:`Controlled` takes the gate itself, and
-        :meth:`setoid` compares the gate and the distance rather than the
-        class, so the two are equal.
-
-        >>> assert from_tree(CRz(.25).to_tree()) == CRz(.25)
-        """
-        return Controlled(
-            from_tree(tree['controlled']), distance=tree['distance'])
 
     @property
     def phase(self):
@@ -1056,10 +956,6 @@ class Rotation(Parametrized, QuantumGate):
         QuantumGate.__init__(self, name, dom, cod, z=z, time_step=time_step)
         Parametrized.__init__(self, name, dom, cod, is_mixed=False, data=phase,
                               time_step=time_step)
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'], tree.get('z', 0), tree.get('time_step', 0))
 
     @property
     def phase(self):
@@ -1317,14 +1213,6 @@ class Scalar(Parametrized):
         return lambda *xs: type(self)(
             function(*xs).data, self.name, self.is_mixed, self.time_step)
 
-    def to_tree(self) -> dict:
-        return dict(is_mixed=self.is_mixed, **super().to_tree())
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'], tree['name'], tree['is_mixed'],
-                   tree.get('time_step', 0))
-
 
 class MixedScalar(Scalar):
     """ Mixed scalar, i.e. where the Born rule has already been applied. """
@@ -1332,10 +1220,6 @@ class MixedScalar(Scalar):
 
     def __init__(self, data, time_step=0):
         super().__init__(data, is_mixed=True, time_step=time_step)
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'], tree.get('time_step', 0))
 
     def __repr__(self):
         time_step = f", time_step={self.time_step}" if self.time_step else ""
@@ -1371,18 +1255,6 @@ class Sqrt(Scalar):
             raise ValueError(messages.REAL_SQRT_IS_SELF_ADJOINT)
         self.is_dagger = is_dagger
         self.drawing_name = f"sqrt({format_number(data)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """
-        Reads the dagger flag a box's tree keeps, so that the square root of
-        a negative number comes back conjugated when it was.
-
-        >>> root = Sqrt(-1).dagger()
-        >>> assert from_tree(root.to_tree()) == root
-        """
-        return cls(tree['data'], tree.get('is_dagger', False),
-                   tree.get('time_step', 0))
 
     def __setstate__(self, state):
         super().__setstate__(state)

@@ -227,6 +227,77 @@ def keywords(function: Callable) -> frozenset[str] | None:
         param.POSITIONAL_OR_KEYWORD, param.KEYWORD_ONLY))
 
 
+def same(left, right) -> bool:
+    """
+    Whether two values are the same, i.e. one object or equal, and not when
+    their equality has no truth value, e.g. that of two arrays.
+
+    >>> import numpy as np
+    >>> assert same(1, 1) and not same(np.zeros(2), np.zeros(2))
+    """
+    if left is right:
+        return True
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        return False
+
+
+def field_tree(value):
+    """
+    A field of a box as a tree, see :meth:`~discopy.cat.Box.to_tree`: its
+    :code:`to_tree` when it has one, a list of those when it is a sequence
+    holding any, a sorted list when it is a set, else the value itself.
+
+    >>> from discopy.cat import Ob
+    >>> field_tree((Ob('x'), ))
+    [{'factory': 'cat.Ob', 'name': 'x'}]
+    >>> assert field_tree([42]) == [42]
+    >>> field_tree(frozenset({'mem', 'io'}))
+    ['io', 'mem']
+    """
+    if hasattr(value, "to_tree") and not isinstance(value, type):
+        return value.to_tree()
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    if isinstance(value, (tuple, list)) and any(
+            hasattr(x, "to_tree") and not isinstance(x, type) for x in value):
+        return [field_tree(x) for x in value]
+    return value
+
+
+def field_repr(value) -> str:
+    """
+    A field of a box as it reads in the :code:`repr` of the box: a set is
+    written sorted, so that the :code:`repr` does not depend on hashing.
+
+    >>> field_repr(frozenset({'mem', 'io'}))
+    "{'io', 'mem'}"
+    >>> field_repr(42)
+    '42'
+    """
+    if isinstance(value, (set, frozenset)) and value:
+        return "{" + ", ".join(map(repr, sorted(value))) + "}"
+    return repr(value)
+
+
+def field_value(tree):
+    """
+    The value of a tree, the inverse of :func:`field_tree`: a tree with a
+    :code:`factory` is decoded by :func:`from_tree`, a list holding one is a
+    tuple of values, and anything else is itself.
+
+    >>> from discopy.cat import Ob
+    >>> assert field_value(field_tree((Ob('x'), ))) == (Ob('x'), )
+    """
+    if isinstance(tree, dict) and "factory" in tree:
+        return from_tree(tree)
+    if isinstance(tree, list) and any(
+            isinstance(x, dict) and "factory" in x for x in tree):
+        return tuple(map(field_value, tree))
+    return tree
+
+
 def rebuild_named_generic(func, origin, values, args):
     """
     Unpickle a member of a subscripted :class:`NamedGeneric` by calling the
@@ -311,7 +382,7 @@ class NamedGeneric:
     >>> @factory
     ... class C[dtype](Category, TestableGeneric):
     ...     checked_params = classmethod(lambda cls: ())
-    >>> assert C[int].factory is C[int] is C[int].ar
+    >>> assert C[int].ar is C[int]
 
     A DisCoPy class is named by its module, since every level of the
     hierarchy has a ``Diagram`` of its own:
@@ -320,7 +391,7 @@ class NamedGeneric:
     >>> frobenius.Hypergraph.__name__
     'Hypergraph[frobenius.Diagram]'
 
-    A class with a ``subscript_bases`` classmethod also subclasses the
+    A class with a ``levels`` classmethod also subclasses the
     bases it returns for the values, e.g. an interchanger of monoidal
     diagrams is a rewrite of them:
 
@@ -336,7 +407,7 @@ class NamedGeneric:
         base: ClassVar[Any]
         natural: ClassVar[Any]
         algebra: ClassVar[Any]
-        generator_factory: ClassVar[Any]
+        Atom: ClassVar[Any]
 
     _cache = dict()
 
@@ -345,6 +416,18 @@ class NamedGeneric:
         for param in cls.__type_params__:
             if not hasattr(cls, param.__name__):
                 setattr(cls, param.__name__, None)
+
+    @classmethod
+    def levels(cls, *values) -> tuple[type, ...]:
+        """
+        The levels of the hierarchy the class subscripted with ``values``
+        inherits from besides ``cls``, none by default, e.g. those of the
+        category of :class:`~discopy.hypergraph.Hypergraph`.
+
+        >>> from discopy.tensor import Tensor
+        >>> assert Tensor.levels(int) == ()
+        """
+        return ()
 
     def __class_getitem__(cls, values):
         """
@@ -369,10 +452,8 @@ class NamedGeneric:
             NamedGeneric._cache[cls] = {cls_values: cls}
         if values not in NamedGeneric._cache[cls]:
             origin = get_origin(cls)
-            bases = origin.subscript_bases(*values)\
-                if hasattr(origin, "subscript_bases") else ()
 
-            class C(origin, *bases):
+            class C(origin, *origin.levels(*values)):
                 __is_named_generic__ = True
 
                 def __reduce__(self):
@@ -409,8 +490,8 @@ class NamedGeneric:
             C.__origin__, C.__values__ = cls, values
             for attr, value in zip(attributes, values):
                 setattr(C, attr, value)
-            if getattr(origin, "factory", None) is origin:
-                C.factory = C
+            if is_level(origin):
+                C.ar = C
             NamedGeneric._cache[cls][values] = C
         return NamedGeneric._cache[cls][values]
 
@@ -473,9 +554,111 @@ def deprecated_alias(module_name: str, aliases: dict[str, str]):
                 f"use {new_module}.{new_name} instead.",
                 DeprecationWarning, stacklevel=2)
             return getattr(import_module(new_module), new_name)
+        return exports(module_name)(name)
+    return __getattr__
+
+
+def built(module_name: str) -> Iterator[type]:
+    """
+    The classes that the levels a module defines build for their factories,
+    those of a level they build included, e.g. the type of a level and its
+    wire, see :class:`~discopy.testable.Factory`.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import markov
+    >>> assert markov.Diagram.Swap in list(built("discopy.markov"))
+    """
+    from discopy.testable import factories
+    module = sys.modules[module_name]
+    queue = [level for level in list(vars(module).values())
+             if is_level(level) and level.__module__ == module_name]
+    seen = set(queue)
+    while queue:
+        level = queue.pop(0)
+        for name, factory in factories(level).items():
+            value = getattr(level, name)
+            if not isinstance(value, type):
+                value = factory.__get__(None, level)
+            if not isinstance(value, type) or value.__module__ != module_name:
+                continue
+            yield value
+            if is_level(value) and value not in seen:
+                seen.add(value)
+                queue.append(value)
+
+
+def export(module_name: str) -> None:
+    """
+    Bind in a module, under its own name, each class the module builds, see
+    :func:`built`, e.g. ``markov.Swap`` for ``markov.Diagram.Swap``, unless
+    the module binds that name already. A module defining levels calls it
+    once, last, so that its doctests, a star import and the code it runs find
+    each class by name, as :mod:`pickle` and :func:`from_tree` do through
+    :func:`exports`.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import symmetric
+    >>> assert vars(symmetric)["Swap"] is symmetric.Diagram.Swap
+    """
+    module = sys.modules[module_name]
+    for value in built(module_name):
+        if value.__name__ not in vars(module):
+            setattr(module, value.__name__, value)
+
+
+def exports(module_name: str) -> Callable[[str], type]:
+    """
+    The module-level ``__getattr__`` of a module defining levels of the
+    hierarchy, i.e. classes decorated with :func:`factory`, that finds a
+    class the module builds by its name, see :func:`built`, e.g.
+    ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
+    the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
+    pivotal diagram, made of cups and caps. A module writes none of them
+    out, and :mod:`pickle` and :func:`from_tree` find each one where its
+    :func:`factory_name` says. :func:`factory` installs it, and
+    :func:`deprecated_alias` falls back to it.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import markov, pivotal
+    >>> assert markov.Swap is markov.Diagram.Swap
+    >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
+    """
+    def __getattr__(name):
+        for value in built(module_name):
+            if value.__name__ == name:
+                return value
         raise AttributeError(
             f"module {module_name!r} has no attribute {name!r}")
     return __getattr__
+
+
+def is_level(cls) -> bool:
+    """
+    Whether a class is a level of the hierarchy, i.e. its own ``ar``, set by
+    :func:`factory`, by subscripting a level or computed by the class itself,
+    rather than read off the default of :class:`~discopy.abc.Category`, which
+    is every class that sets none.
+
+    >>> from discopy import abc, monoidal
+    >>> assert is_level(monoidal.Diagram) and is_level(monoidal.Ty)
+    >>> assert not is_level(monoidal.Box) and not is_level(abc.Category)
+    >>> assert abc.Category.ar is abc.Category
+    """
+    from discopy.abc import Category
+    return isinstance(cls, type) and getattr(cls, "ar", None) is cls\
+        and inspect.getattr_static(cls, "ar") is not vars(Category)["ar"]
 
 
 def is_discopy_class(value) -> bool:
@@ -1336,20 +1519,6 @@ class BinaryBoxConstructor:
             )
         super().__setstate__(state)
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({repr(self.left)}, {repr(self.right)})"
-
-    def to_tree(self) -> dict:
-        """ Serialise a binary box constructor. """
-        left, right = self.left.to_tree(), self.right.to_tree()
-        return dict(factory=factory_name(type(self)), left=left, right=right)
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> BinaryBoxConstructor:
-        """ Decode a serialised binary box constructor. """
-        return cls(*map(from_tree, (tree['left'], tree['right'])))
-
 
 @lru_cache(maxsize=1024)
 def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
@@ -1404,7 +1573,7 @@ def untuplify(stuff: tuple | list) -> Any:
 def factory(cls):
     """
     Allows the identity and composition of an :class:`Arrow` subclass to
-    remain within the subclass, by setting ``cls.factory = cls``.
+    remain within the subclass, by setting ``cls.ar = cls``.
 
     Parameters:
         cls : Some subclass of :class:`Arrow`.
@@ -1442,9 +1611,13 @@ def factory(cls):
     >>> assert isinstance(X >> X, Circuit)
     >>> assert isinstance(Circuit.id(), Circuit)
     >>> assert isinstance(Circuit.id().dom, Qubit)
-    >>> assert Circuit.factory is Circuit.ar is Circuit
+    >>> assert Circuit.ar is Circuit
     """
-    cls.factory = cls
+    cls.ar = cls
+    module = sys.modules.get(cls.__module__)
+    if module is not None and "__getattr__" not in vars(module):
+        module.__getattr__ = exports(  # ty: ignore[invalid-assignment]
+            cls.__module__)
     return cls
 
 

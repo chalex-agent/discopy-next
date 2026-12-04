@@ -83,7 +83,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from discopy.abc import Category
-from discopy.testable import Equation, TestableGeneric
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, TestableGeneric)
 from discopy.kleisli import channel
 from discopy.kleisli.monad import Maybe, Monad, Powerset, Seed, Subdistribution
 from discopy.python import function
@@ -206,12 +207,20 @@ class Channel[monad](Category, TestableGeneric):
     monad: Monad
 
     @classmethod
-    def equation_factory(cls, *terms: Channel) -> Equation:
+    def Equation(cls, *terms: Channel) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
         :meth:`~discopy.python.multiplicative.Function.arguments`, so that
         the unit and associativity of composition are those of the monad.
+
+        Example
+        -------
+        >>> from discopy.kleisli.monad import Maybe
+        >>> Safe = Channel[Maybe]
+        >>> flip = Safe(lambda b: not b, bool, bool)
+        >>> assert Safe.Equation(flip >> flip, Safe.id(bool))
+        >>> assert not Safe.Equation(flip, Safe.id(bool))
         """
         return Equation(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
