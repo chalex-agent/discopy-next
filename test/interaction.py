@@ -664,7 +664,7 @@ def test_Int_acts_on_functors():
     assert Int(G).ob_map[X] == Int(G)(X) and Int(G).ar_map[f_] == Int(G)(f_)
     assert (Int(G) >> Int(H))(f_) == Int(H)(Int(G)(f_))
     assert Functor.id(Int(D))(f_) == f_
-    R, S = ribbon.Ty("R"), ribbon.Ty("s")
+    R, S = ribbon.Ty("R"), ribbon.Ty("S")
     b = ribbon.Box("b", R @ R, S @ S)
     J = ribbon.Functor({R: S, S: R}, {b: ribbon.Box("c", S @ S, R @ R)},
                        cod=ribbon.Diagram)

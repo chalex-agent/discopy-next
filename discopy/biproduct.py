@@ -837,6 +837,27 @@ class Equation(symmetric.Equation):
 
 
 TermBase = kappa_calculus(Diagram)
+
+
+def rewire(cls, box: Diagram.Box, arguments: list) -> list:
+    """
+    A matrix with one path into each output, i.e. the matrix of a
+    cofunction, see :meth:`Diagram.from_cofunction`, is read as its inputs,
+    copied and discarded, as a cofunction is in :mod:`~discopy.markov`.
+
+    >>> x = Ty('x')
+    >>> term = (Copy(x) >> Box('f', x @ x, x)).to_term()
+    >>> print(term)
+    x(lambda x0: f(x0, x0))
+    """
+    if isinstance(box, Matrix):
+        columns = [[row[j] for row in box.rows] for j in range(len(box.cod))]
+        if all(sum(column) == 1 for column in columns):  # natural numbers
+            return [arguments[column.index(1)] for column in columns]
+    return markov.TermBase.rewire.__func__(cls, box, arguments)
+
+
+TermBase.rewire = classmethod(rewire)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
     | TermBase.Kappa | TermBase.Let
 

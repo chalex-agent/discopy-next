@@ -1004,9 +1004,9 @@ def test_Rewriter_interaction_combinators():
 def test_Rewriter_substitute_is_the_pushout():
     from discopy import symmetric
     for module in (symmetric, None):
-        x = Ty("X") if module is None else module.Ty("X")
+        X = Ty("X") if module is None else module.Ty("X")
         box = Box if module is None else module.Box
-        f, g, m = box("f", x, x), box("g", x, x), box("m", x @ x, x)
+        f, g, m = box("f", X, X), box("g", X, X), box("m", X @ X, X)
         host = (f @ g >> m >> f >> g).to_hypergraph()
         left, right = (f >> g).to_hypergraph(), (g >> f).to_hypergraph()
         for match in host.match(left):

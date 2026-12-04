@@ -506,21 +506,30 @@ which to_drawing recomputes.
             Node("cod", i=i, x=x) for i, x in enumerate(self.cod)]
         assert self.box_nodes == [
             Node("box", j=j, box=box) for j, box in enumerate(self.boxes)]
+        is_bubble = [any(getattr(box, attr, False) for attr in (
+            "bubble_opening", "bubble_closing")) for box in self.boxes]
         for j, box in enumerate(self.boxes):
             box_node = self.box_nodes[j]
             box_dom_nodes, box_cod_nodes = ([
                 Node(f"box_{kind}", i=i, j=j, x=x)
                 for i, x in enumerate(xs)] for kind, xs in [
                     ("dom", box.dom), ("cod", box.cod)])
-            assert sorted(self.graph.predecessors(box_node),
-                          key=lambda node: node.index) == box_dom_nodes
-            assert sorted(self.graph.successors(box_node),
-                          key=lambda node: node.index) == box_cod_nodes
+            dom_nodes, cod_nodes = (sorted(
+                nodes, key=lambda node: node.index) for nodes in (
+                    self.graph.predecessors(box_node),
+                    self.graph.successors(box_node)))
+            if is_bubble[j]:  # its wires may go straight through
+                assert set(dom_nodes) <= set(box_dom_nodes)
+                assert set(cod_nodes) <= set(box_cod_nodes)
+            else:
+                assert dom_nodes == box_dom_nodes
+                assert cod_nodes == box_cod_nodes
         for source, target in self.edges:
             if source.kind == "box":
                 assert target.kind == "box_cod"
             elif source.kind == "box_dom":
-                assert target.kind == "box"
+                assert target.kind == "box" or target.kind == "box_cod"\
+                    and target.j == source.j and is_bubble[source.j]
             elif source.kind in ("dom", "box_cod"):
                 assert target.kind in ("cod", "box_dom")
             else:
@@ -934,16 +943,25 @@ which to_drawing recomputes.
         labels = [{node: key(node, k) for node in drawing.nodes
                    if node.data.get("j") not in moving[k]}
                   for k, drawing in enumerate(ends)]
-        touched = {
-            labels[k][v].data.get("j") for k, drawing in enumerate(ends)
-            for edge in drawing.edges for u, v in (edge, edge[::-1])
-            if u.data.get("j") in moving[k] and v in labels[k]} - {None}
+        wirings = [{
+            labels[k][v] for u in group
+            for v in nx.all_neighbors(drawing.graph, u) if v in labels[k]}
+            for k, drawing in enumerate(ends)
+            for group in nx.connected_components(drawing.graph.subgraph(
+                node for node in drawing.nodes
+                if node.data.get("j") in moving[k]).to_undirected())]
+        touched = {node.data.get("j") for nodes in wirings
+                   for node in nodes} - {None}
+        wired = set().union(*(
+            nodes for nodes in wirings
+            if any(node.data.get("j") in touched for node in nodes)))
         kept = [{(labels[k][a], labels[k][b]) for a, b in drawing.edges
                  if a in labels[k] and b in labels[k]}
                 for k, drawing in enumerate(ends)]
         if len(touched) != 1 or set(labels[0].values()) != set(
                 labels[1].values()) or not all(
-                    any(node.data.get("j") in touched for node in edge)
+                    set(edge) <= wired
+                    or any(node.data.get("j") in touched for node in edge)
                     for edge in kept[0] ^ kept[1]):
             raise ValueError(messages.NO_INTERPOLATION)
         middle = {

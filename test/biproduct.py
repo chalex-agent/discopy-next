@@ -71,3 +71,16 @@ def test_Functor_matrix_into_copies_and_merges():
         == H.copy(X, 3) >> X @ H.merge(X)
     assert (Discard(X) >> Noise(X)).to_hypergraph()\
         == H.discard(X) >> H.noise(X)
+
+
+def test_TermBase_reads_a_copy_as_wiring():
+    """ A term that uses a variable twice evaluates to a copy, which reads
+    back as wiring, so that the reading is the canonical form (next#938). """
+    A = Ty("A")
+    term = TermBase.generate(A, [1, 0, 0, 0, 1], [A], [None])
+    assert str(term) == "A(lambda x0: c0(x0, x0))"
+    assert TermBase.reading(term)
+    h = Box("h", Y @ X @ X, X)
+    assert str((Diagram.from_cofunction([1, 0, 0], X @ Y) >> h).to_term())\
+        == "(X @ Y)(lambda x0, x1: h(x1, x0, x0))"
+    assert "Merge(X)" in str((Merge(X) >> f).to_term())
