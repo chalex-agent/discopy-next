@@ -20,10 +20,10 @@ Example
 >>> import torch  # doctest: +EXTRA
 >>> from discopy.neural.network import Box, Dim, Dims, Network
 >>> x, h = Dims(4), Dims(8)
->>> layer = Box('layer', x, h, module=torch.nn.Linear(4, 8))
->>> relu = Box('relu', h, h, module=torch.nn.ReLU())
->>> head = Box('head', h, x, module=torch.nn.Linear(8, 4))
->>> add = Box('add', x @ x, x, module=torch.add)
+>>> layer = Box("layer", x, h, module=torch.nn.Linear(4, 8))
+>>> relu = Box("relu", h, h, module=torch.nn.ReLU())
+>>> head = Box("head", h, x, module=torch.nn.Linear(8, 4))
+>>> add = Box("add", x @ x, x, module=torch.add)
 >>> residual = Network.copy(x) >> (layer >> relu >> head) @ x >> add
 >>> module = Module(residual)
 >>> module(torch.ones(5, 4)).shape
@@ -38,7 +38,7 @@ one parameter:
 >>> from discopy import para
 >>> w = Dims(Dim(4, 4))
 >>> cell = para.Markov[Network](x, x, param=w, inside=Box(
-...     'cell', x @ w, x, module=lambda v, W: torch.tanh(v @ W)))
+...     "cell", x @ w, x, module=lambda v, W: torch.tanh(v @ W)))
 >>> tied = (cell >> cell).reparam(Network.copy(w))
 >>> module = Module(tied, torch.eye(4))
 >>> module(torch.ones(5, 4)).shape
@@ -98,7 +98,7 @@ class Module(torch.nn.Module):
 
     def __getstate__(self):
         state = super().__getstate__()
-        state.pop('function')
+        state.pop("function")
         return state
 
     def __setstate__(self, state):
@@ -134,13 +134,13 @@ class Law(torch.nn.Module):
 
     >>> from discopy import cat
     >>> from discopy.neural.network import Box, Dims
-    >>> A, B = cat.Ob('A'), cat.Ob('B')
-    >>> G, F = cat.Box('G', A, B), cat.Box('F', B, A)
+    >>> A, B = cat.Ob("A"), cat.Ob("B")
+    >>> G, F = cat.Box("G", A, B), cat.Box("F", B, A)
     >>> g, f = torch.nn.Linear(2, 2), torch.nn.Linear(2, 2)
     >>> x = Dims(2)
     >>> H = cat.Functor(
     ...     ob_map={A: x, B: x},
-    ...     ar_map={G: Box('G', x, x, module=g), F: Box('F', x, x, module=f)},
+    ...     ar_map={G: Box("G", x, x, module=g), F: Box("F", x, x, module=f)},
     ...     cod=Network)
     >>> law = Law(cat.Equation(G >> F, cat.Id(A), name="cycle_A"), H)
     >>> sorted(name for name, _ in law.named_parameters())
@@ -165,7 +165,7 @@ class Law(torch.nn.Module):
 
     Terms that do not share their domain and codomain are no equation:
 
-    >>> Law(cat.Equation(Box('h', x, Dims(3)), Network.id(x)))
+    >>> Law(cat.Equation(Box("h", x, Dims(3)), Network.id(x)))
     Traceback (most recent call last):
     ...
     ValueError: Expected terms with one domain and codomain, got \

@@ -37,35 +37,35 @@ noise = Model(bell, [[1 / 4] * 4] * 4)
 
 
 def test_Scenario():
-    scenario = Scenario([('x', 'y'), ('y', 'z')], outcomes=3)
-    assert scenario.measurements == ('x', 'y', 'z')
+    scenario = Scenario([("x", "y"), ("y", "z")], outcomes=3)
+    assert scenario.measurements == ("x", "y", "z")
     assert len(scenario.assignments) == 3 ** 3
     assert scenario.incidence().shape == (2 * 3 ** 2, 3 ** 3)
     assert (scenario.incidence().sum(axis=0) == 2).all()
     assert eval(repr(scenario)) == scenario
-    assert bell.measurements == ('a1', 'b1', 'b2', 'a2')
+    assert bell.measurements == ("a1", "b1", "b2", "a2")
     assert Scenario.bell(2, settings=(3, 1)).measurements == (
-        'a1', 'b1', 'a2', 'a3')
+        "a1", "b1", "a2", "a3")
     assert Scenario.bell(3, settings=3).contexts[:2] == (
-        ('a1', 'b1', 'c1'), ('a1', 'b1', 'c2'))
+        ("a1", "b1", "c1"), ("a1", "b1", "c2"))
 
 
 def test_Scenario_errors():
     with raises(ValueError):
-        bell.relabel({'a1': 'a2'})
+        bell.relabel({"a1": "a2"})
     with raises(ValueError):
         bell & bell
     with raises(ValueError):
-        bell @ Scenario([('x', )], outcomes=3)
+        bell @ Scenario([("x", )], outcomes=3)
     with raises(ValueError):
         Model(bell, [[1, 0, 0, 0]] * 3)
     with raises(ValueError):
-        PR.mix(Model(Scenario([('x', 'y')]), [[1, 0, 0, 0]]), 1 / 2)
+        PR.mix(Model(Scenario([("x", "y")]), [[1, 0, 0, 0]]), 1 / 2)
     with raises(ValueError):
         Scenario.bell(2, settings=(2, 2, 2))
     with raises(ValueError):
         Inequality(bell, [[1, 0, 0, 0]] * 4)(Model(
-            Scenario([('x', 'y')] * 4), [[1, 0, 0, 0]] * 4))
+            Scenario([("x", "y")] * 4), [[1, 0, 0, 0]] * 4))
     with raises(ValueError):
         PR.mix(noise, 3 / 2)
     with raises(ValueError):
@@ -78,9 +78,9 @@ def test_Scenario_errors():
 
 
 def test_Model_is_compatible():
-    model = Model(Scenario([('x', 'y')]), [[.1, .2, .3, .4]])
-    assert np.allclose(model.marginal(0, ('y', 'x')), [.1, .3, .2, .4])
-    assert np.allclose(model.marginal(0, ('x', )), [.3, .7])
+    model = Model(Scenario([("x", "y")]), [[.1, .2, .3, .4]])
+    assert np.allclose(model.marginal(0, ("y", "x")), [.1, .3, .2, .4])
+    assert np.allclose(model.marginal(0, ("x", )), [.3, .7])
     assert np.allclose(model.marginal(0, ()), [1])
     for model in [PR, CHSH, noise, equatorial(3, 1, 2)]:
         assert model.is_compatible()
@@ -185,7 +185,7 @@ def test_theorem_2():
     assert weight == approx(1) and NC.is_close(local) and SC is None
     weight, NC, SC = PR.mix(noise, 1 / 2 + 1e-6).decompose()
     assert NC.mix(SC, weight).is_close(PR.mix(noise, 1 / 2 + 1e-6))
-    cd = {'a1': 'c1', 'a2': 'c2', 'b1': 'd1', 'b2': 'd2'}
+    cd = {"a1": "c1", "a2": "c2", "b1": "d1", "b2": "d2"}
     e, f, weight = CHSH.mix(local, 1 / 2), PR.relabel(cd), 1 / 3
     CF = Model.contextual_fraction
     assert CF(f) == approx(CF(PR))
@@ -196,7 +196,7 @@ def test_theorem_2():
     assert CF(CHSH @ CHSH.relabel(cd)) == approx(7 / 16)
 
 
-triangle = Scenario([('x', 'y'), ('y', 'z'), ('z', 'x')])
+triangle = Scenario([("x", "y"), ("y", "z"), ("z", "x")])
 specker = Model(triangle, [[0, 1 / 2, 1 / 2, 0]] * 3)
 
 

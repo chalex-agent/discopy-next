@@ -42,64 +42,32 @@ Example
 -------
 The translation of ``lambda x, y: (y, x)`` with ``x`` banged swaps it.
 
->>> x, y = Ty('x'), Ty('y')
->>> assert Diagram.wiring([1, 0], x.bang() @ y) == Swap(x.bang(), y)
->>> assert Diagram.exchange(x, y, is_dagger=True) == Swap(y, x.bang())
+>>> X, Y = map(Ty, "XY")
+>>> assert Diagram.wiring([1, 0], X.bang() @ Y) == Swap(X.bang(), Y)
+>>> assert Diagram.exchange(X, Y, is_dagger=True) == Swap(Y, X.bang())
 
 A category overriding :meth:`Diagram.exchange` keeps its own, e.g. the free
 one with an :class:`Exchange` box of its own, which a functor sends to the
 swap of its codomain.
 
->>> f = Box('f', x, y)
->>> F = Functor({x: x, y: y}, {f: f})
->>> assert F(Exchange(x, y)) == Swap(x.bang(), y)
+>>> f = Box("f", X, Y)
+>>> F = Functor({X: X, Y: Y}, {f: f})
+>>> assert F(Exchange(X, Y)) == Swap(X.bang(), Y)
 """
 
 from __future__ import annotations
 
-from discopy.utils import BinaryBoxConstructor
 from discopy import messages, symmetric
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.linear import monoidal as planar
-# pylint: disable-next=unused-import
-from discopy.linear.monoidal import BangOb  # noqa: F401
-
-
-@factory
-class Ty(planar.Ty, symmetric.Ty):
-    """
-    A symmetric linear type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: f(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, Ty):
-    """
-    A natural number ``n`` seen as a symmetric linear type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+from discopy.utils import export
 
 
 class Layer(symmetric.Layer):
     """ A symmetric linear layer, with permutations as plumbing. """
 
 
-@factory
+@category
 class Diagram(planar.Diagram, symmetric.Diagram):
     """
     A symmetric linear diagram is a linear diagram and a symmetric diagram,
@@ -110,11 +78,12 @@ class Diagram(planar.Diagram, symmetric.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
-    layer_factory = Layer
+    Layer = Layer
 
     @classmethod
-    def exchange(cls, x: Ty, y: Ty, is_dagger: bool = False) -> Diagram:
+    def exchange(
+            cls, x: symmetric.Ty, y: symmetric.Ty, is_dagger: bool = False
+    ) -> Diagram:
         """
         The exchange ``!x @ y -> y @ !x`` is the swap, and its dagger the
         swap back.
@@ -127,110 +96,20 @@ class Diagram(planar.Diagram, symmetric.Diagram):
         return cls.swap(y, x.bang()) if is_dagger else cls.swap(x.bang(), y)
 
     @classmethod
-    def crossing(cls, left: Ty, right: Ty) -> Diagram:
+    def crossing(cls, left: symmetric.Ty, right: symmetric.Ty) -> Diagram:
         """
         Any two wires cross by the swap, so that :meth:`wiring` permutes
         wires that are not banged too, and copies and discards only the
         banged ones.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.wiring([1, 0], x @ y) == Swap(x, y)
-        >>> Diagram.wiring([0, 0], x @ y)
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.wiring([1, 0], X @ Y) == Swap(X, Y)
+        >>> Diagram.wiring([0, 0], X @ Y)
         Traceback (most recent call last):
         ...
-        discopy.utils.AxiomError: x @ y is not banged: ...
+        discopy.utils.AxiomError: X @ Y is not banged: ...
         """
         return cls.swap(left, right)
-
-
-class Box(planar.Box, symmetric.Box, Diagram):
-    """
-    A symmetric linear box is a linear box and a symmetric box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class Permutation(symmetric.Permutation, Box):
-    """ A permutation in a symmetric linear diagram. """
-
-
-class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
-    """ A swap in a symmetric linear diagram. """
-
-
-class Sum(planar.Sum, symmetric.Sum, Box):
-    """ A sum of symmetric linear diagrams. """
-
-
-class Bang(planar.Bang, Box):
-    """
-    The bang of a symmetric linear diagram, see
-    :class:`~discopy.linear.monoidal.Bang`.
-    """
-
-
-class Structural(planar.Structural, Box):
-    """ A structural box of a symmetric linear category. """
-
-
-class Dereliction(planar.Dereliction, Structural):
-    """
-    The dereliction ``!x -> x``, see
-    :class:`~discopy.linear.monoidal.Dereliction`.
-    """
-
-
-class Digging(planar.Digging, Structural):
-    """
-    The digging ``!x -> !!x``, see
-    :class:`~discopy.linear.monoidal.Digging`.
-    """
-
-
-class Contraction(planar.Contraction, Structural):
-    """
-    The contraction ``!x -> !x @ !x``, see
-    :class:`~discopy.linear.monoidal.Contraction`.
-    """
-
-
-class Weakening(planar.Weakening, Structural):
-    """
-    The weakening ``!x -> 1``, see
-    :class:`~discopy.linear.monoidal.Weakening`.
-    """
-
-
-class Exchange(planar.Exchange, Structural):
-    """
-    The exchange ``!x @ y -> y @ !x`` as a box, see
-    :class:`~discopy.linear.monoidal.Exchange`: :meth:`Diagram.exchange` is
-    the swap rather than this box.
-    """
-
-
-class Laxator(planar.Laxator, Structural):
-    """
-    The laxator ``!x @ !y -> !(x @ y)``, see
-    :class:`~discopy.linear.monoidal.Laxator`.
-    """
-
-
-class Functor(planar.Functor, symmetric.Functor):
-    """
-    A symmetric linear functor is a linear functor and a symmetric functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
 
 
 class TermBase(planar.TermBase, symmetric.TermBase):
@@ -244,56 +123,36 @@ class TermBase(planar.TermBase, symmetric.TermBase):
 
     Example
     -------
-    >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', y @ x, z)
-    >>> assert (x @ y)(lambda a, b: f(b, a)).eval() == Swap(x, y) >> f
-    >>> g = Box('g', x.bang() @ y @ x.bang(), z)
-    >>> assert (y @ x.bang())(lambda b, a: g(a, b, a)).eval()\\
-    ...     == Swap(y, x.bang()) >> Contraction(x) @ y\\
-    ...     >> x.bang() @ Swap(x.bang(), y) >> g
-    >>> (x @ y)(lambda a, b: Box('h', y @ x @ y, z)(b, a, b))
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> f = Box("f", Y @ X, Z)
+    >>> assert (X @ Y)(lambda a, b: f(b, a)).eval() == Swap(X, Y) >> f
+    >>> g = Box("g", X.bang() @ Y @ X.bang(), Z)
+    >>> assert (Y @ X.bang())(lambda b, a: g(a, b, a)).eval()\\
+    ...     == Swap(Y, X.bang()) >> Contraction(X) @ Y\\
+    ...     >> X.bang() @ Swap(X.bang(), Y) >> g
+    >>> (X @ Y)(lambda a, b: Box("h", Y @ X @ Y, Z)(b, a, b))
     Traceback (most recent call last):
     ...
     ValueError: Expected banged variables to share, got b.
-    >>> (x @ y)(lambda a, b: Box('h', y, z)(b))
+    >>> (X @ Y)(lambda a, b: Box("h", Y, Z)(b))
     Traceback (most recent call last):
     ...
     ValueError: Expected distinct variables to bind in h(b), each free in it \
 or banged, got a, b.
+
+    A statement may use its variables in any order:
+
+    >>> from discopy.monoidal import let
+    >>> k, h = Box("k", X, Y @ X), Box("h", X @ Y, X)
+    >>> term = let(k(Variable("a", X)), lambda b, c: h(c, b))
+    >>> assert isinstance(term, Let) and term.eval() == k >> Swap(Y, X) >> h
     """
+    arrow = Diagram
 
 
-class Variable(TermBase, planar.Variable, symmetric.Variable):
-    """
-    A variable with a name and a type of one wire, an identity diagram.
-
-    Parameters:
-        name : The name of the variable.
-        cod : The type of the variable.
-    """
-
-
-class Constant(TermBase, planar.Constant, symmetric.Constant):
-    """
-    A box as a term, with its domain as stack.
-
-    Parameters:
-        box : The box.
-    """
-
-
-class Application(TermBase, planar.Application, symmetric.Application):
-    """
-    The application of a term to an argument with no stack, which shares
-    their banged variables, see :class:`~discopy.linear.monoidal.Application`.
-
-    Parameters:
-        func : The term that is applied.
-        arg : The argument, a term with no stack.
-    """
-
-
-class Kappa(TermBase, symmetric.Kappa, planar.Kappa):
+@TermBase.extend
+class Kappa(  # ty: ignore[inconsistent-mro]
+        TermBase, symmetric.Kappa, planar.Kappa):
     """
     The abstraction of some ``variables`` of the ``body``, in any order and
     from anywhere in its context, as in a symmetric category, where a
@@ -310,44 +169,10 @@ class Kappa(TermBase, symmetric.Kappa, planar.Kappa):
     above, unbound = None, messages.NOT_FREE_OR_BANGED
 
 
-class Let(Application, planar.Let, symmetric.Let):
-    """
-    The statement ``let x = c in e`` of a symmetric linear category, see
-    :class:`~discopy.linear.monoidal.Let`.
-
-    Parameters:
-        func : The kappa of the variables over the body.
-        arg : The expression.
-
-    Example
-    -------
-    >>> from discopy.monoidal import let
-    >>> x, y = Ty('x'), Ty('y')
-    >>> k, h = Box('k', x, y @ x), Box('h', x @ y, x)
-    >>> term = let(Constant(k)(Variable('a', x)),
-    ...            lambda b, c: Constant(h)(c, b))
-    >>> assert isinstance(term, Let)
-    >>> assert term.eval() == k >> Swap(y, x) >> h
-    """
-
-
 Id = Diagram.id
-Diagram.box_factory = Box
-Diagram.sum_factory = Sum
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.bang_factory = Bang
-Diagram.dereliction_factory = Dereliction
-Diagram.digging_factory = Digging
-Diagram.contraction_factory = Contraction
-Diagram.weakening_factory = Weakening
-Diagram.exchange_factory = Exchange
-Diagram.laxator_factory = Laxator
-Diagram.functor_factory = Functor
-TermBase.functor = Functor.id(Diagram)
-TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
-TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
-TermBase.let_factory = Let
-Diagram.term_factory = Ty.term_factory = TermBase
+Diagram.TermBase = Diagram.ob.TermBase = TermBase
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+
+export(__name__)

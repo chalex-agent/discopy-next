@@ -532,8 +532,8 @@ def test_additive_Channel_tensor_is_nary():
     assert half.tensor(increment, half)(4, 2) == Tagged(2, 2)
 
     # A functor maps a layer with one n-ary tensor.
-    x = T('x')
-    f = Box('f', x, x)
+    x = T("x")
+    f = Box("f", x, x)
     F = Functor({x: int}, {f: increment}, cod=Safe)
     assert [F(Layer(f, x, f))(1, tag) for tag in range(3)]\
         == [Tagged(2, 0), Tagged(1, 1), Tagged(2, 2)]

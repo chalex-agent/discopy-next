@@ -42,8 +42,8 @@ def jpeg(image):
 
 def test_from_picture_reads_a_picture_back():
     from discopy.symmetric import Ty, Box, Swap
-    x, y = Ty('a'), Ty('b')
-    diagram = Box('f', x, x @ y, shape="triangle") >> Swap(x, y)
+    x, y = Ty("a"), Ty("b")
+    diagram = Box("f", x, x @ y, shape="triangle") >> Swap(x, y)
     image, mask = picture.render(diagram, 160), picture.render(
         diagram, 160, mask=True)
     classes = picture.coarsen(mask)
@@ -86,7 +86,7 @@ def test_train_ocr_lowers_its_loss():
 
 def test_flood_is_background_box_and_wire():
     from discopy.monoidal import Ty, Box
-    image = picture.render(Box('f', Ty('a'), Ty('a')), 64)
+    image = picture.render(Box("f", Ty("a"), Ty("a")), 64)
     classes = vision.flood(image)
     assert {picture.COARSE[c] for c in np.unique(classes)} == {
         "background", "wire", "box"}
@@ -109,7 +109,7 @@ def test_evaluate_on_one_module():
 
 def test_from_picture_takes_a_path_to_weights(tmp_path, monkeypatch):
     from discopy.monoidal import Ty, Box
-    diagram = Box('f', Ty('a'), Ty('a'))
+    diagram = Box("f", Ty("a"), Ty("a"))
     image, mask = picture.render(diagram, 160), picture.render(
         diagram, 160, mask=True)
     path, loaded = tmp_path / "weights.pt", []
@@ -122,7 +122,7 @@ def test_from_picture_takes_a_path_to_weights(tmp_path, monkeypatch):
 def test_from_picture_keeps_to_its_module():
     from discopy import frobenius
     from discopy.utils import AxiomError
-    x = frobenius.Ty('a')
+    x = frobenius.Ty("a")
     diagram = frobenius.Cup(x, x)
     image, mask = picture.render(diagram, 160), picture.render(
         diagram, 160, mask=True)
@@ -167,7 +167,7 @@ def test_train_rejects_a_batch_larger_than_the_data():
 
 def test_decode_least_rejects_an_empty_range():
     mask = picture.render(picture.load("monoidal").Box(
-        'f', picture.load("monoidal").Ty('a'),
-        picture.load("monoidal").Ty('a')), 96, mask=True)
+        "f", picture.load("monoidal").Ty("a"),
+        picture.load("monoidal").Ty("a")), 96, mask=True)
     with raises(ValueError):
         picture.decode_least(mask, "compact", "monoidal")

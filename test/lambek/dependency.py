@@ -13,8 +13,8 @@ class Token:
 
 
 def test_doc2tree():
-    me, him = Token('I', 'nsubj'), Token('him', 'dobj')
-    nsubj, dobj, root = Ty('nsubj'), Ty('dobj'), Ty('ROOT')
+    me, him = Token("I", "nsubj"), Token("him", "dobj")
+    nsubj, dobj, root = Ty("nsubj"), Ty("dobj"), Ty("ROOT")
     assert isinstance(doc2tree(me), Word)
-    assert doc2tree(Token('saw', 'ROOT', me, him)) == Rule(
-        nsubj @ dobj, root, name='saw')(Word('I', nsubj), Word('him', dobj))
+    assert doc2tree(Token("saw", "ROOT", me, him)) == Rule(
+        nsubj @ dobj, root, name="saw")(Word("I", nsubj), Word("him", dobj))

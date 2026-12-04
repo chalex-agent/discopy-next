@@ -32,7 +32,7 @@ def from_spacy(doc):
 
 def find_root(doc):
     for token in doc:
-        if token.dep_ == 'ROOT':
+        if token.dep_ == "ROOT":
             return token
 
 

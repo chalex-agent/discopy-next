@@ -10,7 +10,7 @@ from discopy import compact, pivotal, ribbon
 
 def loops(module):
     """ Loops of ``module``, in the order: plain, reversed, nested, beside. """
-    x, y = module.Ty('x'), module.Ty('y')
+    x, y = module.Ty("x"), module.Ty("y")
     cup, cap = module.Cup, module.Cap
     loop = lambda w: cap(w, w.r) >> cup(w, w.r)
     nested = cap(x, x.r) >> x @ loop(y) @ x.r >> cup(x, x.r)
