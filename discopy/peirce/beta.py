@@ -117,13 +117,16 @@ class Ty(frobenius.Ty):
 
     >>> assert Ty("x", "y") == Ty(Wire("x"), Wire("y"))
     >>> assert Ty().dom == Ty().cod == white
+    >>> from discopy.peirce.alpha import black
+    >>> assert Ty(dom=black).cod == black == Ty(cod=black).dom
     """
     Atom = Wire
     typeparams = classmethod(alpha.Ty.typeparams.__func__)
 
     def __init__(self, *inside, dom=None, cod=None, **params):
-        if not inside and not params.get("inside") and dom is None:
-            dom = cod = white if cod is None else cod
+        if not inside and not params.get("inside"):
+            dom = (white if cod is None else cod) if dom is None else dom
+            cod = dom if cod is None else cod
         super().__init__(*inside, dom=dom, cod=cod, **params)
 
 

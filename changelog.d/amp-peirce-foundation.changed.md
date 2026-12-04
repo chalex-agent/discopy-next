@@ -1,4 +1,4 @@
-`peirce.Cut` is a factory of `alpha.Diagram`, so that a subclass of
+`alpha.Cut` is a factory of `alpha.Diagram`, so that a subclass of
 `beta.Diagram` cuts its own diagrams; `str(~p)` is `~p`, which reads back; a
 cut is its own dagger up to its argument's (`(~R)[::-1] == ~R[::-1]`) and its
 tree holds its `arg` once; `alpha.Ty` holds only the empty type of a region and
