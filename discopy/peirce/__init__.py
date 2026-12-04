@@ -14,8 +14,9 @@ Summary
 
     alpha
     beta
+    formula
 """
 
-from discopy.peirce import alpha, beta
+from discopy.peirce import alpha, beta, formula
 
-__all__ = ["alpha", "beta"]
+__all__ = ["alpha", "beta", "formula"]

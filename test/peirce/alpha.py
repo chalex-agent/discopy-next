@@ -156,7 +156,7 @@ def test_formula_diagrams():
     assert (P <= Q).to_diagram() == ~(p @ ~q)
     assert (P | Q).to_diagram() == ~(~p @ ~q) and Top.to_diagram() == Id()
     with raises(TypeError):
-        Prop(lambda r: r).nested().to_diagram()
+        Not.to_diagram()
 
 
 def test_formula_agrees_with_its_diagram():

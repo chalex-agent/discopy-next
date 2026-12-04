@@ -27,29 +27,11 @@ Summary
     Cut
     Functor
     Model
-    Sort
-    Exp
-    Syntax
-    Formula
-    Constant
-    Variable
-    Application
-    Lambda
-    Kappa
 
-.. admonition:: Functions
-
-    .. autosummary::
-        :template: function.rst
-        :nosignatures:
-        :toctree:
-
-        Forall
-        Exists
-        Eq
-        quantifier
-
-.. autodata:: Prop
+The quantifiers :func:`~discopy.peirce.formula.Forall`,
+:func:`~discopy.peirce.formula.Exists` and equality
+:func:`~discopy.peirce.formula.Eq` of :mod:`~discopy.peirce.formula` are
+imported here, with the connectives.
 
 Example
 -------
@@ -110,12 +92,15 @@ axioms of the paper quantify over, at the types ``n = m = 1``.
 
 from __future__ import annotations
 
-from inspect import signature
-from typing import Callable, Self
+from typing import Self
 
 from discopy import frobenius, hypergraph, monoidal, testable
 from discopy.peirce import alpha
 from discopy.peirce.alpha import white
+# pylint: disable-next=unused-import  # re-exported
+from discopy.peirce.formula import (  # noqa: F401
+    Sort, Formula, Variable, Lambda, Prop, Top, Bottom, Not, And, Or,
+    Implies, Iff, Forall, Exists, Eq)
 from discopy.tensor import Tensor
 from discopy.testable import Equation, Inequation, Testable, axiom
 from discopy.utils import category, export
@@ -679,187 +664,5 @@ class Model(alpha.Model, Testable):
     def cut_complement(cls, model: Self) -> Equation[Tensor]:
         return Equation(model(~c), model(c.negative()))
 
-
-@category
-class Sort(alpha.Sort):
-    """
-    A beta sort is an :class:`alpha.Sort` whose terms are beta formulas,
-    with quantifiers and equality: ``T.forall(f)`` and ``T.exists(f)`` are
-    ``Forall(T)(f)`` and ``Exists(T)(f)``.
-
-    >>> X = Sort("X")
-    >>> P = (X >> Prop)("P")
-    >>> assert X.forall(lambda y: P(y)) == Forall(X)(lambda y: P(y))
-    >>> assert X.exists(lambda y: P(y)) == Exists(X)(lambda y: P(y))
-    """
-    def forall(self, function: Callable) -> Formula:
-        """ The universal quantification of a function, ``Forall(T)(f)``. """
-        return Forall(self)(function)
-
-    def exists(self, function: Callable) -> Formula:
-        """ The existential quantification of a function, ``Exists(T)(f)``. """
-        return Exists(self)(function)
-
-
-class Exp(alpha.Exp):
-    """ The exponential of two beta sorts, ``X >> Y``. """
-    ob = Sort
-
-
-@category
-class Syntax(alpha.Syntax):
-    """
-    The closed Markov diagrams of beta sorts, see :class:`alpha.Syntax`.
-
-    >>> assert isinstance(Prop("p").eval(), Syntax)
-    """
-    ob = Sort
-
-
-Sort.Under = Sort.Over = staticmethod(Exp)
-
-
-class Formula(alpha.Formula):
-    """
-    A beta formula is an :class:`alpha.Formula` with the quantifiers
-    ``Forall(T)`` and ``Exists(T)`` of type ``(T >> Prop) >> Prop`` and
-    equality ``Eq(T)`` of type ``T >> (T >> Prop)``, for any sort ``T``: a
-    sort of individuals for first-order logic, ``X >> Prop`` and above for
-    higher-order logic, evaluated on all the subsets.
-
-    >>> X = Sort("X")
-    >>> R, S = (X >> (X >> Prop))("R"), (X >> Prop)("S")
-    >>> formula = Forall(X)(lambda y: R(y, y) & ~S(y))
-    >>> print(formula)
-    Forall(X)(lambda y: R(y, y) & ~S(y))
-    >>> print(formula.to_latex())
-    \\forall y.\\, R(y, y) \\wedge \\neg S(y)
-    >>> M = Model(ob={"X": 2}, ar={"R": [1, 0, 0, 1], "S": [0, 0]})
-    >>> assert formula.eval(M) == M(formula.to_diagram())
-    >>> assert formula.eval(M).array.all()
-
-    Higher order is the same syntax, here comprehension on a set of two:
-
-    >>> P = Variable("P", X >> Prop)
-    >>> comprehension = Forall(X >> Prop)(lambda P: Exists(X >> Prop)(
-    ...     lambda Q: Forall(X)(lambda y: Iff(Q(y), ~P(y)))))
-    >>> M = Model(ob={"X": 2})
-    >>> assert comprehension.eval(M).array.all()
-    >>> assert M(comprehension.to_diagram()).array.all()
-
-    A diagram reads back as a formula, see :meth:`Diagram.to_formula`:
-
-    >>> x = Ty("X")
-    >>> d = Box("R", x, x) & Box("R", x, x)[::-1]
-    >>> print(d.to_formula())
-    X(lambda x0: X(lambda x1: R(x0, x1) & R(x1, x0)))
-    """
-    functor, ob = Syntax.Functor.id(Syntax), Sort
-
-
-@Sort.extend
-class Constant(Formula, alpha.Constant):
-    """ A constant of a beta formula, e.g. a predicate or a quantifier. """
-
-
-@Sort.extend
-class Variable(Formula, alpha.Variable):
-    """ A variable of a beta formula. """
-
-
-@Sort.extend
-class Application(Formula, alpha.Application):
-    """ The application of a beta formula to another. """
-
-
-@Sort.extend
-class Lambda(Formula, alpha.Lambda):
-    """
-    The abstraction of a variable in a beta formula.
-
-    >>> assert isinstance(Sort()(lambda: Prop(lambda p: ~p)), Lambda)
-    """
-
-
-@Sort.extend
-class Kappa(Formula):
-    """
-    The outermost abstraction of a variable in a beta formula.
-
-    >>> assert isinstance(Prop(lambda p: ~p), Kappa)
-    """
-
-
-Prop = Sort("Prop")
-""" The sort of truth values. """
-
-Top, Bottom, Not, And, Or, Implies, Iff = map(
-    Formula.logical, alpha.CONNECTIVES)
-
-
-def quantifier(name: str, *types: Sort) -> Formula | Callable:
-    """
-    The quantifier ``name`` of a sort, or of several sorts the function that
-    binds one variable of each, the first one outermost.
-
-    >>> X, Y = Sort("X"), Sort("Y")
-    >>> R = (X >> (Y >> Prop))("R")
-    >>> assert quantifier("Forall", X, Y)(lambda x, y: R(x, y))\\
-    ...     == Forall(X)(lambda x: Forall(Y)(lambda y: R(x, y)))
-    """
-    if len(types) == 1:
-        return Formula.logical(name, types[0])
-
-    def bind(function):
-        names = list(signature(function).parameters)
-        if len(names) != len(types):
-            raise TypeError(
-                f"Expected a function of {len(types)} variables.")
-        variables = [Variable(n, typ) for n, typ in zip(names, types)]
-        result = function(*variables)
-        for var in reversed(variables):
-            result = Formula.logical(name, var.cod)(Lambda(var, result))
-        return result
-    return bind
-
-
-def Forall(*types: Sort) -> Formula | Callable:  # noqa: N802
-    """
-    The universal quantifier of a sort ``T``, a constant of type
-    ``(T >> Prop) >> Prop``, or of several sorts, see :func:`quantifier`.
-
-    >>> X = Sort("X")
-    >>> assert Forall(X).cod == (X >> Prop) >> Prop
-    """
-    return quantifier("Forall", *types)
-
-
-def Exists(*types: Sort) -> Formula | Callable:  # noqa: N802
-    """
-    The existential quantifier of a sort ``T``, a constant of type
-    ``(T >> Prop) >> Prop``, or of several sorts, see :func:`quantifier`.
-
-    >>> X, Y = Sort("X"), Sort("Y")
-    >>> print(Exists(X, Y)(lambda u, v: Eq(u, u)))
-    Exists(X)(lambda u: Exists(Y)(lambda v: Eq(u, u)))
-    """
-    return quantifier("Exists", *types)
-
-
-def Eq(*args: Sort | Formula) -> Formula:  # noqa: N802
-    """
-    Equality of a sort ``T``, a constant of type ``T >> (T >> Prop)``, or of
-    two terms ``Eq(x, y)``, which is ``Eq(x.cod)(x)(y)``.
-
-    >>> X = Sort("X")
-    >>> u, v = Variable("u", X), Variable("v", X)
-    >>> assert Eq(u, v) == Eq(X)(u)(v) and Eq(X).cod == X >> (X >> Prop)
-    """
-    if len(args) == 1 and isinstance(args[0], Sort):
-        return Formula.logical("Eq", args[0])
-    return Formula.logical("Eq", args[0].cod)(*args)
-
-
-Formula.diagram, Diagram.formula = Diagram, Formula
 
 export(__name__)
