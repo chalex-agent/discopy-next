@@ -55,7 +55,7 @@ import numpy as np
 
 from discopy import symmetric
 from discopy.closed.markov import (
-    Abstraction, Application, Constant, Ty, Unitype, Variable)
+    Lambda, Application, Constant, Ty, Unitype, Variable)
 from discopy.python.finset import Permutation
 
 o = Ty(Unitype())
@@ -145,7 +145,7 @@ def to_map(term):
             wires.append(((index, 2), target))
             return wire(term.function, (index, 0))\
                 + wire(term.argument, (index, 1))
-        if isinstance(term, Abstraction):
+        if isinstance(term, Lambda):
             index = node("λ", x, x @ x)
             wires.append(((index, 1), target))
             occurrences = wire(term.body, (index, 0))
@@ -438,7 +438,7 @@ for _trial in range(100):
     _xs = [Variable(f"x{_i}", o) for _i in range(_n_vars)]
     _term = to_term(_expr, _xs)
     for _x in reversed(_xs):
-        _term = Abstraction(_x, _term)
+        _term = Lambda(_x, _term)
     for _v in _values:
         _term = _term(church(_v))
     assert exact(_term), (_trial, _expr, _values)

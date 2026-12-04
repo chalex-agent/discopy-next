@@ -29,7 +29,8 @@ from discopy.python import finset, function
 from discopy.python.function import Ty
 
 
-class Function(function.Function, ComarkovCategory, TracedCategory):
+class Function(
+        function.Function, ComarkovCategory, TracedCategory):
     """
     Python functions with disjoint union as tensor: a comarkov category,
     whose merge is the codiagonal and whose noise is the empty function.

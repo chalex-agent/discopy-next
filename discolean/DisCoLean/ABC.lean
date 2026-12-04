@@ -8,24 +8,26 @@ typing law and each axiom a `def`, all of them in its `Laws`. The classes it
 does not compile yet:
 
 - `TracedCategory`: it takes the length of a symbol
+- `SpacialTracedCategory`: it extends TracedCategory
 - `ClosedMonoidalCategory`: it takes the length of a symbol
 - `LinearCategory`: it slices a symbol
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `SymmetricCategory`: N is not an object
+- `BalancedCategory`: ob is not declared
+- `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
 - `RigCategory`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
 - `ComarkovCategory`: it extends SymmetricCategory
+- `BiproductCategory`: it extends MarkovCategory, ComarkovCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
-- `BalancedCategory`: ob is not declared
-- `BalancedTracedCategory`: it extends BalancedCategory, TracedCategory
+- `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory
 - `SymmetricFeedbackCategory`: it extends SymmetricCategory
 - `RibbonCategory`: it extends PivotalCategory, BalancedTracedCategory
 - `GoISituation`: it extends LinearCategory, TracedCategory, SymmetricCategory
 - `CompactCategory`: it extends RibbonCategory, ClosedSymmetricCategory
-- `HypergraphCategory`: it extends CompactCategory, MarkovCategory, ComarkovCategory
+- `HypergraphCategory`: it extends ClosedMarkovCategory, CompactCategory, ComarkovCategory
 -/
 
 namespace DisCoLean.ABC
@@ -92,8 +94,13 @@ structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCat
 structure ColouredMonoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   tensor : Hom → Hom → Hom
 
+/-- Sequential composition is the monoid product. -/
+def ColouredMonoid.then_is_tensor (cat : ColouredMonoid Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.comp f g = cat.tensor f g
+
 /-- The laws of `ColouredMonoid`. -/
-structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory
+structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  then_is_tensor : cat.then_is_tensor
 
 /-- A functor of `ColouredMonoid`: it preserves each of its operations. -/
 structure ColouredMonoid.Functor (cat : ColouredMonoid Ob Hom) (cat' : ColouredMonoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where

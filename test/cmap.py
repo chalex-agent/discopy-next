@@ -157,9 +157,10 @@ def test_symmetric_diagram_to_map_encodes_swap_as_wiring():
     assert cm.boxes == ()
     assert cm.edges == (3, 2, 1, 0)
 
-    x = symmetric.Ty("x")
     with raises(AxiomError):
+        x = monoidal.Ty("x")
         monoidal.CMap(x @ x, x @ x, (), (3, 2, 1, 0)).to_diagram()
+    x = symmetric.Ty("x")
     assert symmetric.CMap(x @ x, x @ x, (), (3, 2, 1, 0))\
         == symmetric.CMap.swap(x, x)
 
@@ -411,7 +412,8 @@ def test_explicit_trace_on_a_subclass():
 
     @factory
     class Recipe(sym.Diagram):
-        """ A user subclass of a symmetric category. """
+        """ A user subclass of a symmetric category, on its types. """
+        ob = sym.Ty
 
     class Step(sym.Box, Recipe):
         """ A box in a recipe. """
@@ -419,7 +421,7 @@ def test_explicit_trace_on_a_subclass():
     class Reduce(sym.Trace, Step):
         """ A recipe knows how to feed one of its outputs back. """
 
-    Recipe.trace_factory = Reduce
+    Recipe.Trace = Reduce
     x = sym.Ty("x")
     f = Step("f", x, x)
 
@@ -427,7 +429,7 @@ def test_explicit_trace_on_a_subclass():
     assert traced.to_diagram() == Reduce(f, False)
     assert f.to_hypergraph().trace().to_diagram() == Reduce(f, False)
 
-    Recipe.trace_factory = sym.Trace
+    Recipe.Trace = sym.Trace
     with raises(TypeError, match="Expected .*Recipe, got feedback.symmetric.Trace"):
         cmap.CMap[Recipe].from_box(f).trace().to_diagram()
 
@@ -486,13 +488,13 @@ def test_curry_uncurry_roundtrip(module):
     right = cmap.curry(left=False)
     assert right.dom == y
     assert right.cod == x >> z
-    assert right.boxes == (module.Diagram.curry_factory(f, 1, False), )
+    assert right.boxes == (module.Diagram.Curry(f, 1, False), )
     assert f.curry(left=False).to_map() == right
 
     left = cmap.curry(left=True)
     assert left.dom == x
     assert left.cod == z << y
-    assert left.boxes == (module.Diagram.curry_factory(f, 1, True), )
+    assert left.boxes == (module.Diagram.Curry(f, 1, True), )
     assert f.curry(left=True).to_map() == left
     assert cmap.curry() == left, "curry defaults to the left, see #560"
 
@@ -501,7 +503,7 @@ def test_curry_uncurry_roundtrip(module):
     assert uncurried.dom == x @ y
     assert uncurried.cod == z
     assert uncurried.boxes == (
-        h, module.Diagram.eval_factory(x >> z, left=False))
+        h, module.Diagram.Eval(x >> z, left=False))
     assert h.uncurry(left=False).to_map() == uncurried
 
     w = module.Ty("w")
@@ -510,16 +512,16 @@ def test_curry_uncurry_roundtrip(module):
     assert right_two.dom == x @ y @ z
     assert right_two.cod == w
     assert right_two.boxes == (
-        module.Diagram.curry_factory(k, 2, False),
-        module.Diagram.eval_factory(x @ y >> w, left=False))
+        module.Diagram.Curry(k, 2, False),
+        module.Diagram.Eval(x @ y >> w, left=False))
 
     left_two = k.to_map().curry(n=2, left=True).uncurry(
         n=2, left=True)
     assert left_two.dom == x @ y @ z
     assert left_two.cod == w
     assert left_two.boxes == (
-        module.Diagram.curry_factory(k, 2, True),
-        module.Diagram.eval_factory(w << y @ z, left=True))
+        module.Diagram.Curry(k, 2, True),
+        module.Diagram.Eval(w << y @ z, left=True))
 
     right_nested = k.to_map().curry(left=False).curry(
         left=False).uncurry(n=2, left=False)
@@ -621,7 +623,7 @@ def test_zipping_cups_and_caps():
 
     from discopy.compact import Ty, Diagram as D, CMap as M
 
-    x, y = map(Ty, 'xy')
+    x, y = map(Ty, "xy")
 
     def zipping_expr(c, z):
         id, cup, cap = c.id(z), c.cups(z, z.r), c.caps(z.r, z)
@@ -917,7 +919,7 @@ def test_curry_is_wiring_only_when_the_category_is_compact():
         x, y, z = map(module.Ty, "xyz")
         f = module.Box("f", x @ y, z)
         curried = f.to_map().curry(left=False)
-        assert curried.boxes == (module.Diagram.curry_factory(f, 1, False), )
+        assert curried.boxes == (module.Diagram.Curry(f, 1, False), )
         assert curried.uncurry(left=False) != f.to_map()
 
     x, y, z = map(compact.Ty, "xyz")
@@ -1056,7 +1058,7 @@ def test_to_diagram_routes_with_one_permutation():
 
     x, y, z, w = map(symmetric.Ty, "xyzw")
     perm = symmetric.Permutation(x @ y @ z, [2, 0, 1])
-    g = symmetric.Box('g', z @ x @ y, w)
+    g = symmetric.Box("g", z @ x @ y, w)
     assert perm.to_swaps().to_map().to_diagram() == perm
     assert (perm.to_swaps() >> g).to_map().to_diagram() == perm >> g
 
@@ -1106,8 +1108,8 @@ def test_permutation_is_one_involution():
         assert direct >> inverse == M.id(direct.dom)
     assert M.permutation(range(3), x @ y @ z) == M.id(x @ y @ z)
     dims = [Dim(2), Dim(3), Dim(4)]
-    assert TM.permutation([2, 0, 1], dims).eval()\
-        == T.permutation([2, 0, 1], dims).eval()
+    assert TM.permutation([2, 0, 1], dims).eval(dtype=float)\
+        == T.permutation([2, 0, 1], dims).eval(dtype=float)
     with raises(ValueError):
         M.permutation([0, 0], [x, y])
 
@@ -1122,7 +1124,7 @@ def test_from_diagram_reads_the_perm_of_a_permutation(monkeypatch):
         ob_map=lambda typ: typ, ar_map=M.from_box, dom=Diagram, cod=M)
     perm = Permutation(x.r @ y @ z, [2, 0, 1])
     diagrams = [
-        perm, x @ perm @ y, perm >> Box('f', z @ x.r, y) @ y,
+        perm, x @ perm @ y, perm >> Box("f", z @ x.r, y) @ y,
         perm.to_swaps(), Swap(x, y.r), perm >> perm.dagger()]
     images = list(map(functor, diagrams))
 
@@ -1139,13 +1141,13 @@ def test_from_diagram_reads_the_perm_of_a_permutation(monkeypatch):
 
 def test_CMap_to_tree():
     from discopy.utils import dumps, loads
-    x = compact.Ty('x')
-    f = compact.Box('f', x, x @ x)
+    x = compact.Ty("x")
+    f = compact.Box("f", x, x @ x)
     cmaps = [
         compact.CMap.caps(x, x.r) >> f.to_map() @ x.r,
         compact.CMap.id(x).trace(), f.to_map().trace(),
         symmetric.Swap(*map(symmetric.Ty, "xy")).to_map(),
-        closed.markov.Box('f', closed.markov.Ty('x'), closed.markov.Ty('y')).to_map().curry()]
+        closed.markov.Box("f", closed.markov.Ty("x"), closed.markov.Ty("y")).to_map().curry()]
     for cmap in cmaps:
         loaded = loads(dumps(cmap))
         assert loaded == cmap and type(loaded) is type(cmap)
@@ -1176,7 +1178,7 @@ def test_trace_takes_the_keyword_form():
 
 def random_planar(rng, size):
     from discopy.monoidal import Ty, Box, Diagram
-    x = Ty('x')
+    x = Ty("x")
     diagram = Diagram.id(x ** rng.randint(0, 2))
     for i in range(size):
         width, arity = len(diagram.cod), rng.randint(0, 2)
@@ -1251,9 +1253,9 @@ def test_sweep_meets_a_map_iff_some_layering_does():
 
 def test_states_go_in_the_right_gap():
     from discopy.monoidal import Ty, Box
-    x, y = Ty('x'), Ty('y')
-    cap, u = Box('cap', Ty(), x @ x), Box('u', Ty(), y)
-    g = Box('g', x @ y @ x, Ty())
+    x, y = Ty("x"), Ty("y")
+    cap, u = Box("cap", Ty(), x @ x), Box("u", Ty(), y)
+    g = Box("g", x @ y @ x, Ty())
     for diagram in [u @ x, x @ u, cap >> x @ u @ x >> g,
                     u @ cap >> y @ x @ u @ x >> y @ g]:
         assert diagram.to_map().to_diagram() == diagram
@@ -1262,7 +1264,7 @@ def test_states_go_in_the_right_gap():
 def spiral_rules(reverse=False):
     from discopy.drawing import spiral
     from discopy.monoidal import Ty, Id
-    x = Ty('x')
+    x = Ty("x")
     unit, cap, counit, cup = spiral(1).boxes
     rules = [((cap >> x @ counit).to_map(), unit.to_map()),
              ((unit @ x >> cup).to_map(), counit.to_map()),
@@ -1287,8 +1289,8 @@ def test_spiral_unwinds():
 
 def test_a_match_does_not_cross_wires():
     from discopy.monoidal import Ty, Box
-    x, y = Ty('x'), Ty('y')
-    f, g, h = Box('f', x, x), Box('g', y, y), Box('h', x, x)
+    x, y = Ty("x"), Ty("y")
+    f, g, h = Box("f", x, x), Box("g", y, y), Box("h", x, x)
     for host, pattern, n_matches in [
             (f @ g, f @ g, 1), (g @ f, f @ g, 0),
             (f >> h >> f, f @ f, 0), (f >> h >> f, f >> h, 1),
@@ -1304,7 +1306,7 @@ def test_a_match_does_not_cross_wires():
 def test_match_sends_straight_wires_beside_the_image(monkeypatch):
     from discopy import cmap
     from discopy.monoidal import Ty, Box
-    x = Ty('x')
+    x = Ty("x")
     f, g, h, k = (Box(name, x, x) for name in "fghk")
     calls, complement = [], cmap.CMap.complement
 
@@ -1325,31 +1327,31 @@ def test_match_sends_straight_wires_beside_the_image(monkeypatch):
 
 def test_match_needs_a_connected_map():
     from discopy.monoidal import Ty, Box
-    x = Ty('x')
-    f, s = Box('f', x, x), Box('s', Ty(), Ty())
+    x = Ty("x")
+    f, s = Box("f", x, x), Box("s", Ty(), Ty())
     with raises(AxiomError):
         next((f @ s).to_map().match(f.to_map()))
     with raises(AxiomError):
         next(f.to_map().rewrite((f.to_map(), s.to_map())))
     with raises(AxiomError):
-        compact.CMap.cups(compact.Ty('x'), compact.Ty('x').r).wiring()
+        compact.CMap.cups(compact.Ty("x"), compact.Ty("x").r).wiring()
 
 
 def test_CMap_explicit_trace_of_n_wires_is_the_n_nested_ones():
     """
     The ``n``-wire trace is the nest of ``n`` one-wire traces, on both kinds
-    of ``trace_factory``: a class, where the whole nest is one trace box on
+    of ``Trace``: a class, where the whole nest is one trace box on
     the diagram, and a class method, where the cups and caps of a pivotal
     category are atomic and the nest is the onion of ``n`` pairs. So taking
     them in one pass is the same map, not just the same morphism.
     """
     from discopy import feedback
     for module in (feedback, compact):
-        x, a = module.Ty('x'), module.Ty('a')
+        x, a = module.Ty("x"), module.Ty("a")
         for n in (1, 2, 3):
             for left in (False, True):
                 typ = x ** n @ a if left else a @ x ** n
-                cmap = module.Box('f', typ, typ).to_map()
+                cmap = module.Box("f", typ, typ).to_map()
                 nested = cmap
                 for _ in range(n):
                     nested = nested.explicit_trace(1, left)
@@ -1363,8 +1365,8 @@ def test_CMap_explicit_trace_checks_the_count():
     the wires there are: before it took one, a negative count fell through
     an empty ``range`` and returned the map untraced.
     """
-    x = compact.Ty('x')
-    cmap = compact.Box('f', x @ x, x @ x).to_map()
+    x = compact.Ty("x")
+    cmap = compact.Box("f", x @ x, x @ x).to_map()
     assert cmap.explicit_trace(0) == cmap
     with raises(ValueError, match="Cannot split -1 atoms"):
         cmap.explicit_trace(-1)
@@ -1380,8 +1382,8 @@ def test_CMap_explicit_trace_converts_once(monkeypatch):
     ``trace`` and ``make_causal`` quadratic in them (#537).
     """
     from discopy import feedback
-    x = feedback.Ty('x')
-    cmap = feedback.Box('f', x ** 8, x ** 8).to_map()
+    x = feedback.Ty("x")
+    cmap = feedback.Box("f", x ** 8, x ** 8).to_map()
     to_diagram, calls = feedback.CMap.to_diagram, []
 
     def counted(self, *args, **kwargs):
@@ -1409,7 +1411,7 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
     from discopy import frobenius
     for module in (compact, frobenius):
         cmap = module.Box(
-            'f', module.Ty('x') ** 8, module.Ty('x') ** 8).to_map()
+            "f", module.Ty("x") ** 8, module.Ty("x") ** 8).to_map()
         for left in (False, True):
             calls, init = [], module.CMap.__init__
 
@@ -1430,15 +1432,15 @@ def test_CMap_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
 def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
     """
     The onion in one call *is* the pivotal trace, so it is built only when
-    ``trace_factory`` is pivotal's own ``Trace`` box: a category overriding it
+    ``Trace`` is pivotal's own ``Trace`` box: a category overriding it
     with a class method gets the nest its own factory builds, one wire at a
     time, rather than the cups and caps it never asked for.
     """
     from discopy import frobenius, pivotal
     pivotal_trace = pivotal.Diagram.dual_trace.__func__
     for module in (compact, frobenius):
-        x = module.Ty('x')
-        cmap = module.Box('f', x ** 8, x ** 8).to_map()
+        x = module.Ty("x")
+        cmap = module.Box("f", x ** 8, x ** 8).to_map()
         for left in (False, True):
             calls = []
 
@@ -1448,7 +1450,7 @@ def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
 
             onion = cmap.explicit_trace(4, left)
             monkeypatch.setattr(
-                module.Diagram, "trace_factory", classmethod(overridden))
+                module.Diagram, "Trace", classmethod(overridden))
             assert cmap.explicit_trace(4, left) == onion
             monkeypatch.undo()
             assert calls == 4 * [left], (module.__name__, left, calls)

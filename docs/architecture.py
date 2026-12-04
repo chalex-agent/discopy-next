@@ -15,20 +15,20 @@ from discopy.drawing import Drawing
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
 
-HEAD = [("plain", None), ("feedback", "feedback"), ("closed", "closed"),
+HEAD = [("progressive", None), ("feedback", "feedback"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
     [["cat"], ["feedback.cat"], [], []],
     [["monoidal"], ["feedback"], ["closed.monoidal"], ["rigid", "pivotal"]],
-    [["spacial"], [], [], []],
+    [["spacial"], ["feedback.spacial"], [], []],
     [["braided"], [], [], []],
     [["balanced"], ["feedback.balanced"], [], ["ribbon"]],
     [["symmetric"], ["feedback.symmetric"], ["closed.symmetric"],
      ["compact"]],
     [["markov", "comarkov"], ["feedback.markov", "feedback.comarkov"],
      ["closed.markov"], ["frobenius"]],
+    [["biproduct"], ["feedback.biproduct"], [], []],
 ]
-LABELS = {"<<": "ev", ">>": "ev", "**": "ev", "__call__": "ev"}
 
 
 def picture(name):
@@ -36,7 +36,10 @@ def picture(name):
     ``cat`` is put together from drawings, with the identity a longer wire,
     since composing with the identity diagram draws nothing, and the left of
     ``balanced`` turns two ribbons over as one band, which the right braids
-    and twists one by one. """
+    and twists one by one. The picture is a law of the category, which its
+    module need not decide: ``feedback.biproduct`` unfolds a loop of copy
+    and merge once, both sides being the series of ``f`` repeated at least
+    once, while its trace is an opaque box. """
     m = importlib.import_module("discopy." + {
         "cat": "monoidal", "feedback.cat": "feedback"}.get(name, name))
     eq = getattr(m, "Equation", monoidal.Equation)
@@ -66,6 +69,10 @@ def picture(name):
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
     if name == "comarkov":
         return eq(x @ m.Merge(x, 0) >> m.Merge(x), m.Id(x))
+    if name == "biproduct":
+        copy, merge = m.Copy(x), m.Merge(x)
+        return eq(merge >> copy,
+                  copy @ copy >> x @ m.Swap(x, x) @ x >> merge @ merge)
     if name == "feedback.cat":
         f = m.Box("f", x, y)
         return eq(f >> m.Wait(y), m.Wait(x) >> f.delay())
@@ -73,17 +80,22 @@ def picture(name):
         f = m.Box("f", x @ x.delay(), x @ x)
         return eq(
             (f >> x @ g).feedback(), (x @ g.delay() >> f).feedback())
+    if name == "feedback.spacial":
+        return eq(f.trace(left=True), f.trace())
     if name == "feedback.balanced":
         return eq(*(d.to_braided() for d in (
             m.Braid(x, x).trace(), m.Twist(x))))
     if name == "feedback.symmetric":
-        return eq(m.Wait(x), m.Swap(x, x.delay()).feedback())
+        return eq(m.Swap(x, x.delay()).feedback(), m.Wait(x))
     if name == "feedback.markov":
         fix = (f >> m.Copy(x)).trace()
         return eq(fix, fix >> f)
     if name == "feedback.comarkov":
         cofix = (m.Merge(x) >> f).trace()
         return eq(cofix, f >> cofix)
+    if name == "feedback.biproduct":
+        loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
+        return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))
     if name.startswith("closed."):
         z = m.Ty("z")
         f = m.Box("f", x @ y, z)
@@ -115,12 +127,8 @@ def picture(name):
 
 
 def draw(name):
-    """ Draw the picture of a module, with ``ev`` as label. """
+    """ Draw the picture of a module. """
     drawing = picture(name).to_drawing()
-    for node in drawing.nodes:
-        if node.kind == "box":
-            node.box.drawing_name = LABELS.get(
-                node.box.drawing_name, node.box.drawing_name)
     # Drawn to scale, at one unit per 0.4 inch and at least three units high:
     # the images share a height in the table, so they share a scale up to it.
     drawing.draw(path=str(PICTURES / f"{name}.svg"), margins=(.1, .1),

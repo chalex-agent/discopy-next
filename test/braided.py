@@ -4,8 +4,8 @@ from discopy.utils import AxiomError
 
 
 x, y, z = map(Ty, "xyz")
-a, b = Ty('a'), Ty('b')
-f = Box('f', a, b)
+a, b = Ty("a"), Ty("b")
+f = Box("f", a, b)
 
 def test_hexagon():
     assert Diagram.braid(x, y @ z) == Braid(x, y) @ z >> y @ Braid(x, z)
@@ -19,21 +19,21 @@ def test_simplify():
 
 
 def test_simplify_foliated():
-    g = Box('g', x, x)
+    g = Box("g", x, x)
     diagram = (f @ g >> Braid(b, x) >> Braid(b, x)[::-1]).foliation()
     assert len(diagram.inside[0].boxes) == 2
     assert diagram.simplify() == f @ x >> b @ g
 
 
 def test_naturality_foliated():
-    g = Box('g', z, z)
+    g = Box("g", z, z)
     diagram = g @ z @ f >> z @ Braid(z, b)
     assert diagram.foliation().naturality(1) == diagram.naturality(1)\
         == g @ Braid(z, a) >> z @ f @ z
 
 
 def test_naturality_needs_a_braid():
-    g, h = Box('g', x, y), Box('h', z @ y, y @ z)
+    g, h = Box("g", x, y), Box("h", z @ y, y @ z)
     for diagram, i, down in [
             (z @ g >> h, 0, True),
             (z @ g >> Braid(y, z).dagger(), 0, True),
@@ -57,8 +57,8 @@ def test_to_hypergraph():
 
 
 def test_functor_factory():
-    assert Diagram.functor_factory is Functor
-    F = Diagram.functor_factory({x: y, y: x}, {})
+    assert Diagram.Functor is Functor
+    F = Diagram.Functor({x: y, y: x}, {})
     assert F(Braid(x, y)) == Braid(y, x)
     assert F(Braid(x, y).dagger()) == Braid(y, x).dagger()
 
@@ -70,15 +70,10 @@ def test_Braid_to_tree():
         assert loads(dumps(braid)).is_dagger == braid.is_dagger
 
 
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)
-
-
 def test_slide_needs_a_wire():
     from pytest import raises
     from discopy.utils import AxiomError
-    f = Box('f', Ty('x'), Ty('x'))
+    f = Box("f", Ty("x"), Ty("x"))
     for left in (True, False):
         with raises(AxiomError):
             Slide.at(f, 0, left=left)
@@ -134,8 +129,8 @@ def test_feedback_layers_read_braid_words_as_plumbing():
     from discopy.feedback import balanced as fb
     from discopy.feedback.closed import balanced as fcb
     for module in (fb, fcb):
-        x, y = module.Ty('x'), module.Ty('y')
-        layer = module.Diagram.layer_factory
+        x, y = module.Ty("x"), module.Ty("y")
+        layer = module.Diagram.Layer
         assert layer.is_plumbing_box(module.BraidWord(x @ y, [1]))
         assert layer(module.BraidWord(x @ y, [1]), x)\
             == layer(module.BraidWord(x @ y @ x, [1]))

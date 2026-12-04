@@ -28,13 +28,13 @@ We can construct a controlled gate acting on a quantum mode:
 
 >>> f = lambda x: [x * 0.1, x * 0.2]
 >>> box = ControlledPhaseShift(f, n_modes=2)
->>> box.draw(doctest='docs/_static/optyx/controlled_phase.svg')
+>>> box.draw(doctest="docs/_static/optyx/controlled_phase.svg")
 
 A bit-controlled gate can be composed as:
 
 >>> from discopy.optyx.core.zw import ZBox
 >>> control = BitControlledBox(ZBox(1, 1, lambda x: x))
->>> control.draw(doctest='docs/_static/optyx/binary_control.svg')
+>>> control.draw(doctest="docs/_static/optyx/binary_control.svg")
 """
 
 from functools import partial
@@ -424,6 +424,17 @@ class Weight(ClassicalBox):
                  dom: diagram.Ty):
         super().__init__("Weight", dom, diagram.Ty())
         self.function = function
+
+    def dagger(self):
+        """
+        A weight has no dagger, see above.
+
+        >>> Weight(lambda n: 1, diagram.Mode(1)).dagger()
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: Weight does not support dagger
+        """
+        raise NotImplementedError("Weight does not support dagger")
 
     def truncation_specification(
         self,

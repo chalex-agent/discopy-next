@@ -51,7 +51,7 @@ is an argument of the step, since both interchangers of two scalars have the
 same domain and codomain.
 
 >>> from discopy.monoidal import Box, Interchange, Ty
->>> s0, s1 = Box('s0', Ty(), Ty()), Box('s1', Ty(), Ty())
+>>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
 >>> loop = Interchange(s0, s1, left=True) >> Interchange(s1, s0, left=True)
 >>> print(loop)
 Interchange(s0, s1, left=True) >> Interchange(s1, s0, left=True)
@@ -66,8 +66,8 @@ Interchange(s0, s1, left=True) >> Interchange(s1, s0, left=True)
 The steps that normalise a diagram are a rewrite, and so is the way from one
 diagram to another through their normal form:
 
->>> x = Ty('x')
->>> f, g, h = Box('f', x, x), Box('g', x @ x, x), Box('h', x, x @ x)
+>>> x = Ty("x")
+>>> f, g, h = Box("f", x, x), Box("g", x @ x, x), Box("h", x, x @ x)
 >>> source = f @ x @ x >> x @ g >> x @ h
 >>> target = x @ g >> x @ h >> f @ x @ x
 >>> rewrite = source.normalization() >> target.normalization().dagger()
@@ -109,8 +109,8 @@ class Layer[category](cat.Box, TestableGeneric):
     Example
     -------
     >>> from discopy.monoidal import Box, Diagram, Interchange, Ty
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> step = Interchange(f, g)
     >>> layer = Layer(f @ x >> step.hole)
     >>> assert type(layer) is Layer[Diagram]
@@ -124,7 +124,7 @@ class Layer[category](cat.Box, TestableGeneric):
 
     def __new__(cls, context: monoidal.Diagram):
         return object.__new__(
-            cls if cls.category is not None else cls[context.factory])
+            cls if cls.category is not None else cls[context.ar])
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -152,8 +152,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Parameters:
             side : The function from a step to the diagram in its hole.
         """
-        factory_ = self.context.factory
-        return self.context.functor_factory(
+        factory_ = self.context.ar
+        return self.context.Functor(
             ob_map=lambda x: x, ar_map=lambda box: side(box.data)
             if isinstance(box.data, Step) else box,
             dom=factory_, cod=factory_)(self.context)
@@ -172,7 +172,7 @@ class Layer[category](cat.Box, TestableGeneric):
             ob_map=lambda x: x.to_drawing(),
             ar_map=lambda box: box.data.frame(t)
             if isinstance(box.data, Step) else box.to_drawing(),
-            dom=self.context.factory, cod=Drawing)(self.context)
+            dom=self.context.ar, cod=Drawing)(self.context)
 
     def to_tree(self) -> dict:
         """
@@ -181,8 +181,8 @@ class Layer[category](cat.Box, TestableGeneric):
         that none is written that does not decode.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> Interchange(Box('f', x, x), Box('g', x, x)).to_tree()
+        >>> x = Ty("x")
+        >>> Interchange(Box("f", x, x), Box("g", x, x)).to_tree()
         Traceback (most recent call last):
         ...
         NotImplementedError: Interchange[monoidal.Diagram] has no tree yet.
@@ -210,8 +210,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> step = Interchange(f, g).whisker(above=f @ x, below=f @ x)
         >>> layer, = step.inside
         >>> print(layer)
@@ -253,8 +253,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
         >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
         >>> k, q, step = first.inside[0].position(then.inside[0])
@@ -284,8 +284,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
         >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
         >>> before, after = first.inside[0].commute(then.inside[0])
@@ -318,8 +318,8 @@ class Layer[category](cat.Box, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> first = Interchange(f, g).whisker(below=f @ x >> x @ g)
         >>> then = Interchange(f, g, left=True).whisker(above=first.cod[:2])
         >>> both = first.inside[0].merge(then.inside[0])
@@ -346,8 +346,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     """
     A rewrite of diagrams of the ``category`` is a sequence of composable
     :class:`Layer` from a diagram ``dom`` to a diagram ``cod``. Each level
-    of the hierarchy has its own, its :attr:`Diagram.rewrite_factory
-    <discopy.monoidal.Diagram.rewrite_factory>`, with the steps of its
+    of the hierarchy has its own, its :attr:`Diagram.Rewrite
+    <discopy.monoidal.Diagram.Rewrite>`, with the steps of its
     axioms, e.g. :class:`~discopy.monoidal.Interchange` from
     :mod:`~discopy.monoidal` up and :class:`~discopy.braided.Slide` from
     :mod:`~discopy.braided` up.
@@ -360,8 +360,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     Example
     -------
     >>> from discopy import braided, monoidal
-    >>> x = monoidal.Ty('x')
-    >>> f = monoidal.Box('f', x, x)
+    >>> x = monoidal.Ty("x")
+    >>> f = monoidal.Box("f", x, x)
     >>> assert monoidal.Rewrite is Rewrite[monoidal.Diagram]
     >>> assert type(monoidal.Interchange(f, f)).ar is monoidal.Rewrite
     >>> braided.Rewrite.id(f)
@@ -370,8 +370,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
     TypeError: Expected braided.Diagram, got monoidal.Box instead.
     """
     ob = classproperty(lambda cls: cls.category)
-    generator_factory = classproperty(lambda cls: Layer[cls.category])
-    box_factory = classproperty(lambda cls: Step[cls.category])
+    Layer = classproperty(lambda cls: Layer[cls.category])
+    Box = classproperty(lambda cls: Step[cls.category])
 
     @classmethod
     def cast_ob(cls, x):
@@ -406,8 +406,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> step = Interchange(f, g).whisker(above=f @ x @ x, right=x)
         >>> print(step)
         f @ x @ x >> Interchange(f, g) @ x
@@ -420,7 +420,7 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             diagram = diagram if above is None else above >> diagram
             return diagram if below is None else diagram >> below
         return self.ar(
-            tuple(self.generator_factory(around(layer.context))
+            tuple(self.Layer(around(layer.context))
                   for layer in self.inside),
             around(self.dom), around(self.cod))
 
@@ -437,8 +437,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> both = Interchange(f, g, left=True) @ Interchange(g, f, left=True)
         >>> layer, = both.inside
         >>> assert len(layer.steps) == 2
@@ -450,10 +450,10 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         length = max(len(self.inside), len(other.inside))
 
         def padded(rewrite):
-            return rewrite.inside + (self.generator_factory(rewrite.cod), )\
+            return rewrite.inside + (self.Layer(rewrite.cod), )\
                 * (length - len(rewrite.inside))
         return self.ar(tuple(
-            self.generator_factory(this.context @ that.context)
+            self.Layer(this.context @ that.context)
             for this, that in zip(padded(self), padded(other))),
             self.dom @ other.dom, self.cod @ other.cod)
 
@@ -471,8 +471,8 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Ty
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> source = (f @ x @ x @ x >> x @ g @ x @ x
         ...     >> x @ x @ f @ x >> x @ x @ x @ g)
         >>> target = (x @ g @ x @ x >> f @ x @ x @ x
@@ -517,9 +517,9 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         Example
         -------
         >>> from discopy.monoidal import Box, Interchange, Rewrite, Ty
-        >>> x = Ty('x')
-        >>> e, s = Box('e', x, Ty()), Box('s', Ty(), x @ x @ x)
-        >>> m = Box('m', x @ x, x)
+        >>> x = Ty("x")
+        >>> e, s = Box("e", x, Ty()), Box("s", Ty(), x @ x @ x)
+        >>> m = Box("m", x @ x, x)
         >>> rewrite = Interchange(e, s, left=True).whisker(above=m)
         >>> layer, = rewrite.inside
         >>> assert layer.frame(0) != rewrite.dom.to_drawing()
@@ -588,27 +588,32 @@ class Step[category](cat.Box, Rewrite):
     Example
     -------
     >>> from discopy.monoidal import Box, Diagram, Rewrite, Ty
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
-    >>> step = Step('commute', f >> g, g >> f)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
+    >>> step = Step("commute", f >> g, g >> f)
     >>> assert isinstance(step, Rewrite) and type(step) is Step[Diagram]
     >>> print(step.dagger(), "|", step.dagger().dom)
     commute[::-1] | g >> f
-    >>> Step('wrong', f, Box('h', x, x @ x))
+    >>> Step("wrong", f, Box("h", x, x @ x))
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Expected parallel arrows, got f: x -> x and \
 h: x -> x @ x instead.
     """
     @classmethod
-    def subscript_bases(cls, category) -> tuple[type, ...]:
-        """ The rewrites of the category, of which a step is one. """
+    def levels(cls, category) -> tuple[type, ...]:
+        """
+        The rewrites of the category, of which a step is one.
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Step.levels(Diagram) == (Rewrite[Diagram], )
+        """
         return (Rewrite[category], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
         """ The category of the diagram ``dom``, the second argument. """
-        return (args[1] if len(args) > 1 else kwargs["dom"]).factory
+        return (args[1] if len(args) > 1 else kwargs["dom"]).ar
 
     def __new__(cls, *args, **kwargs):
         return object.__new__(cls if cls.category is not None
@@ -623,7 +628,7 @@ h: x -> x @ x instead.
         if (self.dom.dom, self.dom.cod) != (self.cod.dom, self.cod.cod):
             raise AxiomError(messages.NOT_PARALLEL.format(*(
                 f"{d}: {d.dom} -> {d.cod}" for d in (self.dom, self.cod))))
-        self.hole = self.dom.factory.box_factory(
+        self.hole = self.dom.ar.Box(
             str(self), self.dom.dom, self.dom.cod, data=self)
         Rewrite.__init__(self, (Layer[self.category](self.hole), ),
                          self.dom, self.cod, _scan=False)

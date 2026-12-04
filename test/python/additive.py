@@ -2,7 +2,7 @@
 
 
 def test_additive_Function():
-    from discopy.interaction import Ty, Diagram
+    from discopy.interaction import Ty, Int
     from discopy.python.additive import Function, Id, Swap, Merge, Noise
 
     X, xs = Function.ob(int), []
@@ -33,7 +33,7 @@ def test_additive_Function():
     assert eq((g @ X >> f).trace(), g >> f.trace())  # Left-naturality
     assert eq((f >> g @ X).trace(), f.trace() >> g)  # Right-naturality
 
-    IntTy, D = Ty[Function.ob], Diagram[Function]
+    IntTy, D = Ty[Function.ob], Int(Function)
     assert eq(D.id(IntTy(X, X)).transpose().inside, Id(X @ X))
 
 
@@ -96,8 +96,8 @@ def test_Hypergraph_pass_token():
     from discopy.python.additive import Function
     from discopy.utils import AxiomError
 
-    x, X = Ty('x'), Function.ob(int)
-    f, g = Box('f', x @ x, x @ x), Box('g', x, x)
+    x, X = Ty("x"), Function.ob(int)
+    f, g = Box("f", x @ x, x @ x), Box("g", x, x)
     seen = []
 
     def step(n, tag):

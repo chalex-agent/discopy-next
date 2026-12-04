@@ -190,13 +190,13 @@ def test_discard_qubits():
 def test_bit_flip_error():
     prob = 0.43
     a = (qubits.Z(0, 1) >> qubits.BitFlipError(prob)).eval().tensor.array
-    assert np.allclose(a, np.array([[-.14, -0.14], [-0.14, -0.14]]))
+    assert np.allclose(a, np.array([[1, 1], [1, 1]]))
 
 
 def test_dephasingerror():
     prob = 0.43
     a = (qubits.Z(0, 1) >> qubits.DephasingError(prob)).eval().tensor.array
-    assert np.allclose(a, np.array([[-.14, 1.], [1, -0.14]]))
+    assert np.allclose(a, np.array([[1, -.14], [-.14, 1]]))
 
 
 def test_ket():
@@ -392,6 +392,20 @@ def test_pauli_errors_are_self_adjoint(error):
     superoperator = error(.1).double().to_tensor().eval().array.reshape(4, 4)
     assert np.allclose(superoperator, superoperator.conjugate().T)
     assert error(.1).dagger() == error(.1)
+
+
+@pytest.mark.parametrize("prob", [0, .3, .8, 1])
+@pytest.mark.parametrize("error, unitary, flipped", [
+    (qubits.BitFlipError, [[0, 1], [1, 0]], [[0, 0], [0, 1]]),
+    (qubits.DephasingError, [[1, 0], [0, -1]], [[1, 0], [0, 0]])])
+def test_pauli_errors_are_positive_mixtures(error, unitary, flipped, prob):
+    superoperator = error(prob).double().to_tensor().eval().array
+    assert np.allclose(superoperator.reshape(4, 4), prob * np.eye(4)
+                       + (1 - prob) * np.kron(unitary, unitary))
+    rho = (qubits.Ket(0) >> error(prob)).eval().tensor.array
+    assert np.all(np.linalg.eigvalsh(rho) >= -1e-12)
+    if prob == 0:
+        assert np.allclose(rho, flipped)
 
 
 @pytest.mark.parametrize("box", [

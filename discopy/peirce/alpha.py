@@ -28,8 +28,8 @@ Summary
 
 Example
 -------
->>> p, q = Box('p'), Box('q')
->>> M = Model(ar={'p': True, 'q': False})
+>>> p, q = Box("p"), Box("q")
+>>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
 >>> assert M(p | q).array.all() and not M(~p).array.any()
 
@@ -37,7 +37,7 @@ The double cut is the identity in every model:
 
 >>> from itertools import product
 >>> for P, Q in product((False, True), repeat=2):
-...     M = Model(ar={'p': P, 'q': Q})
+...     M = Model(ar={"p": P, "q": Q})
 ...     assert M(~~(p & ~q)) == M(p & ~q)
 """
 
@@ -49,11 +49,11 @@ from copy import copy
 import numpy
 
 from discopy import monoidal
-from discopy.matrix import Matrix
+from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import no_strategy
-from discopy.utils import AxiomError, factory, factory_name, from_tree
+from discopy.utils import export, AxiomError, factory, factory_name
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -66,7 +66,7 @@ def negative_wire(wire: monoidal.Wire) -> monoidal.Wire:
     """
     The wire with the colour on each side swapped, all else kept.
 
-    >>> wire = monoidal.Wire('x', dom=white, cod=white)
+    >>> wire = monoidal.Wire("x", dom=white, cod=white)
     >>> assert negative_wire(wire).dom == black == negative_wire(wire).cod
     """
     result = copy(wire)
@@ -81,7 +81,7 @@ class Diagram(monoidal.Diagram):
     An alpha diagram is a monoidal diagram on regions coloured :data:`white`
     or :data:`black`, the dunders its connectives.
 
-    >>> p, q = Box('p'), Box('q')
+    >>> p, q = Box("p"), Box("q")
     >>> assert p & q == p @ q
     >>> assert p | q == ~(~p & ~q)
     >>> assert (~p).colour == p.colour == white and (~p).arg.colour == black
@@ -108,15 +108,15 @@ class Diagram(monoidal.Diagram):
         The functor that swaps the colours of every region, from ``cls`` to
         itself, the category of diagrams ``cls`` is a box of.
         """
-        diagram = cls.factory
+        diagram = cls.ar
 
         def ob_map(typ):
-            return typ.factory(*map(negative_wire, typ.inside))
+            return typ.ar(*map(negative_wire, typ.inside))
 
         def ar_map(box):
             negative = diagram.negative_functor()
             return box.rebuild(dom=negative(box.dom), cod=negative(box.cod))
-        return diagram.functor_factory(
+        return diagram.Functor(
             ob_map, ar_map, dom=diagram, cod=diagram, colour_map=NEGATIVE)
 
     def negative(self) -> Diagram:
@@ -124,7 +124,7 @@ class Diagram(monoidal.Diagram):
         The photographic negative: the same diagram with the colour of every
         region swapped, which denotes its complement.
 
-        >>> p = Box('p')
+        >>> p = Box("p")
         >>> assert p.negative().colour == black
         >>> assert p.negative().negative() == p
         """
@@ -139,7 +139,7 @@ class Diagram(monoidal.Diagram):
         The complement ``~d``, the cut of the :meth:`negative` of ``d`` with
         the boundary of ``d``.
 
-        >>> p = Box('p')
+        >>> p = Box("p")
         >>> assert ~p == Cut(p.negative()) and (~p).colour == white
         """
         return self.negative().bubble(dom=self.dom, cod=self.cod)
@@ -154,8 +154,8 @@ class Diagram(monoidal.Diagram):
         negative of the disjunction of the negatives in the black one, so
         that a model reads it as ∧ in either.
 
-        >>> p, q = Box('p').negative(), Box('q').negative()
-        >>> M = Model(ar={'p': True, 'q': False})
+        >>> p, q = Box("p").negative(), Box("q").negative()
+        >>> M = Model(ar={"p": True, "q": False})
         >>> assert M(p & q) == M(p) @ M(q) and M(q).array.all()
         """
         if self.colour == black:
@@ -187,12 +187,13 @@ class Diagram(monoidal.Diagram):
         return ~(~self @ ~other)
 
 
+@Diagram.extend
 class Box(monoidal.Box, Diagram):
     """
     An alpha box is a proposition, a box on the unit type of its region,
     :data:`white` by default.
 
-    >>> assert Box('p').dom == Box('p').cod == Diagram.ob.id(white)
+    >>> assert Box("p").dom == Box("p").cod == Diagram.ob.id(white)
     """
     def __init__(self, name: str, dom=None, cod=None, **params):
         dom = self.ob.id(white) if dom is None else dom
@@ -205,9 +206,9 @@ class Cut(Box):
     A cut is a bubble around a diagram of the other colour, its boundary the
     :meth:`Diagram.negative` of that of the diagram by default.
 
-    >>> p = Box('p').negative()
+    >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
-    >>> Cut(Box('p'), dom=Box('p').dom)
+    >>> Cut(Box("p"), dom=Box("p").dom)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: A cut changes the colour of its region, \
@@ -229,56 +230,18 @@ got white inside white.
             raise ValueError("A cut is a bubble, its method is 'bubble'.")
         super().__init__(name, dom, cod, args=(arg, ), **params)
 
-    def __repr__(self):
-        kwargs = "" if self.is_id_on_objects else (
-            f", dom={self.dom!r}, cod={self.cod!r}")
-        kwargs += f", name={self.name!r}" if self.name else ""
-        kwargs += "" if self.data is None else f", data={self.data!r}"
-        kwargs += ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.arg!r}{kwargs})"
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Cut:
-        """
-        Decode a serialised cut from its arg and boundary.
-
-        >>> from discopy.utils import dumps, loads
-        >>> assert loads(dumps(~Box('p'))) == ~Box('p')
-        """
-        kwargs = {
-            k: tree[k] for k in ("name", "data", "is_dagger") if k in tree}
-        arg, dom, cod = map(
-            from_tree, (tree.get('args', [tree.get('arg')])[0], tree['dom'],
-                        tree['cod']))
-        return cls(arg, dom=dom, cod=cod, **kwargs)
-
-
-class Sum(monoidal.Sum, Box):
-    """
-    A formal sum of alpha diagrams with the same boundary, which a model
-    reads as the union of their relations in the white region. Like every
-    structure of the black region, a black sum is the white one conjugated
-    by ¬, i.e. the intersection, so that the negative of a sum is still
-    its complement.
-
-    >>> p, q = Box('p'), Box('q')
-    >>> M = Model(ar={'p': True, 'q': False})
-    >>> assert isinstance(p + q, Sum) and M(p + q) == M(p) + M(q)
-    >>> assert M((p + q).negative()) == M(~(p + q))
-    >>> assert not M((p + q).negative()).array.any()
-    """
-
-
+@Diagram.extend
 class Functor(monoidal.Functor):
     """
     An alpha functor is a monoidal functor that sends a :class:`Cut` to the
     cut of its image, or to its elementwise negation in a category of
-    matrices, e.g. :class:`~discopy.tensor.Tensor` of ``bool``.
+    arrays, e.g. :class:`~discopy.tensor.Tensor` of ``bool``.
     """
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Cut) and issubclass(self.cod, Matrix):
+        if isinstance(other, Cut) and issubclass(self.cod, Array):
             result = self(other.arg).map(operator.not_, dtype=bool)
             for _ in range(abs(getattr(other, "z", 0))):
                 result = result.r if other.z > 0 else result.l
@@ -300,8 +263,8 @@ class Model:
         ob : The size of the set of each wire, by name.
         ar : The truth values of each box, by name.
 
-    >>> p = Box('p')
-    >>> M = Model(ar={'p': True})
+    >>> p = Box("p")
+    >>> M = Model(ar={"p": True})
     >>> assert M(p).array.all() and not M(p.negative()).array.any()
     >>> from discopy import peirce
     >>> assert eval(repr(M)) == M
@@ -314,8 +277,8 @@ class Model:
         Two models are equal when they send each name to the same size and
         the same truth values, in whatever order they were given.
 
-        >>> assert Model(ar={'p': 1, 'q': 0}) == Model(ar={'q': 0, 'p': 1})
-        >>> assert Model(ar={'p': [1]}) == Model(ar={'p': 1})
+        >>> assert Model(ar={"p": 1, "q": 0}) == Model(ar={"q": 0, "p": 1})
+        >>> assert Model(ar={"p": [1]}) == Model(ar={"p": 1})
         """
         def values(mapping):
             return sorted(
@@ -347,20 +310,19 @@ class Model:
             return Tensor[bool](self.ar[box.name], *map(
                 functor, (box.dom, box.cod)))
 
-        functor = dom.functor_factory(
+        functor = dom.Functor(
             ob_map, ar_map, dom=dom, cod=Tensor[bool],
             colour_map=lambda _: None)
         return functor
 
     def __call__(self, diagram: Diagram) -> Tensor:
         result = self.functor(
-            diagram.factory)(diagram)  # ty: ignore[invalid-argument-type]
+            diagram.ar)(diagram)  # ty: ignore[invalid-argument-type]
         return result if diagram.colour == white\
             else result.map(operator.not_, dtype=bool)
 
 
-Diagram.box_factory = Box
-Diagram.sum_factory = Sum
-Diagram.functor_factory = Functor
 Model.diagram = Diagram
 Id = Diagram.id
+
+export(__name__)

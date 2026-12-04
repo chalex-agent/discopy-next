@@ -23,8 +23,8 @@ Summary
 
 Example
 -------
->>> x, y, z = Ob('x'), Ob('y'), Ob('z')
->>> f, g = Box('f', x, y), Box('g', y, z)
+>>> x, y, z = Ob("x"), Ob("y"), Ob("z")
+>>> f, g = Box("f", x, y), Box("g", y, z)
 >>> assert (f >> g).delay() == f.delay() >> g.delay()
 >>> assert Arrow.id(x).delay() == Arrow.id(x.delay())
 >>> assert f.delay(2) == f.delay().delay() != f
@@ -49,7 +49,7 @@ from typing import ClassVar
 from discopy import cat, messages
 from discopy.abc import DaggerCategory, DelayCategory
 from discopy.cat import factory
-from discopy.utils import assert_isinstance, factory_name, from_tree
+from discopy.utils import export, assert_isinstance
 
 
 def str_delayed(time_step: int) -> str:
@@ -68,11 +68,13 @@ class Ob(cat.Ob):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ob('x')
-    >>> assert x.delay(2) == Ob('x', time_step=2) != x
-    >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == 'x.d'
+    >>> x = Ob("x")
+    >>> assert x.delay(2) == Ob("x", time_step=2) != x
+    >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == "x.d"
     >>> assert x.delay(2).reset() == x
     """
+    serialised_attrs = ("name", "time_step")
+
     def __init__(self, name: str = "", time_step: int = 0):
         assert_isinstance(time_step, int)
         if time_step < 0:
@@ -110,12 +112,12 @@ class Ob(cat.Ob):
     def to_tree(self) -> dict:
         tree = super().to_tree()
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ob:
-        return cls(tree['name'], tree.get('time_step', 0))
+        return cls(tree["name"], tree.get("time_step", 0))
 
 
 @factory
@@ -129,9 +131,9 @@ class Arrow(cat.Arrow, DelayCategory):
         dom (Ob) : The domain of the arrow, i.e. its input.
         cod (Ob) : The codomain of the arrow, i.e. its output.
     """
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    wait_factory: ClassVar[type["Wait"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Wait: ClassVar[type["Wait"]]
     ob = Ob
     wait_naturality = DelayCategory.wait_naturality.failing(
         messages.FREE_WAIT)
@@ -147,7 +149,7 @@ class Arrow(cat.Arrow, DelayCategory):
     @classmethod
     def wait(cls, dom: Ob) -> Arrow:
         """ The primitive :class:`Wait` on an object. """
-        return cls.wait_factory(dom)
+        return cls.Wait(dom)
 
 
 class Box(cat.Box, Arrow):
@@ -163,17 +165,17 @@ class Box(cat.Box, Arrow):
     Example
     -------
     >>> from discopy import feedback
-    >>> f = Box('f', Ob('x'), Ob('y')).delay()
-    >>> assert f.time_step == 1 and f.dom == Ob('x').delay()
-    >>> assert eval(repr(f)) == f and f.reset() == Box('f', Ob('x'), Ob('y'))
+    >>> f = Box("f", Ob("x"), Ob("y")).delay()
+    >>> assert f.time_step == 1 and f.dom == Ob("x").delay()
+    >>> assert eval(repr(f)) == f and f.reset() == Box("f", Ob("x"), Ob("y"))
     >>> assert f.dagger().dagger() == f and f.dagger().time_step == 1
 
     A boundary below the box's ``time_step`` is read as the boundary of the
     box at time step zero, so it is delayed, as in :meth:`from_args`:
 
-    >>> g = Box('f', Ob('x'), Ob('y'), time_step=1)
-    >>> assert g == f and g.reset() == Box('f', Ob('x'), Ob('y'))
-    >>> assert Box('f', 'x', 'y', time_step=1) == f
+    >>> g = Box("f", Ob("x"), Ob("y"), time_step=1)
+    >>> assert g == f and g.reset() == Box("f", Ob("x"), Ob("y"))
+    >>> assert Box("f", "x", "y", time_step=1) == f
     """
     serialised_attrs = cat.Box.serialised_attrs + ("time_step", )
 
@@ -200,9 +202,9 @@ class Box(cat.Box, Arrow):
 
         Example
         -------
-        >>> g = Box('g', Ob('x'), Ob('y'))
+        >>> g = Box("g", Ob("x"), Ob("y"))
         >>> assert g.bubble(time_step=1) == g.bubble().delay()
-        >>> assert g.bubble(time_step=1).dom == Ob('x').delay()
+        >>> assert g.bubble(time_step=1).dom == Ob("x").delay()
         """
         boundary = [
             given if given is not None
@@ -229,29 +231,13 @@ class Box(cat.Box, Arrow):
     def setoid(self):
         return (super().setoid(), self.time_step)
 
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return super().__repr__()[:-1] + time_step + ")"
-
     def __str__(self):
         if self.args and self.time_step:
             return str(self.reset()) + str_delayed(self.time_step)
         return super().__str__() + str_delayed(self.time_step)
 
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
 
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return super().from_tree(tree).rebuild(
-            time_step=tree.get('time_step', 0))
-
-
+@Arrow.factory
 class Wait(Box):
     """
     The wait on an object ``x``, from ``x`` to ``x.d``: the component at
@@ -263,7 +249,7 @@ class Wait(Box):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert Wait(x).delay() == Wait(x.d) and eval(repr(Wait(x))) == Wait(x)
     """
     serialised_attrs = ("arg", "is_dagger")
@@ -283,24 +269,11 @@ class Wait(Box):
     def dagger(self) -> Wait:
         return type(self)(self.arg, not self.is_dagger)
 
-    def __repr__(self):
-        is_dagger = ", is_dagger=True" if self.is_dagger else ""
-        return factory_name(type(self)) + f"({self.arg!r}{is_dagger})"
-
     def __str__(self):
         return self.name + (".dagger()" if self.is_dagger else "")
 
-    def to_tree(self) -> dict:
-        tree = {'factory': factory_name(type(self)), 'arg': self.arg.to_tree()}
-        if self.is_dagger:
-            tree['is_dagger'] = True
-        return tree
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Wait:
-        return cls(from_tree(tree['arg']), tree.get('is_dagger', False))
-
-
+@Arrow.extend
 class Functor(cat.Functor):
     """
     A delay functor is a functor that preserves the delay: an object or a box
@@ -314,8 +287,8 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, y)
     >>> F = Functor({x: y, y: x}, {f: f[::-1]})
     >>> assert F(f.delay(2)) == F(f).delay(2) == f[::-1].delay(2)
 
@@ -343,7 +316,7 @@ class Functor(cat.Functor):
         return super().__call__(other)
 
 
-Arrow.generator_factory = Arrow.box_factory = Box
-Arrow.functor_factory = Functor
-Arrow.wait_factory = Wait
+Arrow.Atom = Arrow.Box = Box
 Id = Arrow.id
+
+export(__name__)

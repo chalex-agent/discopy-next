@@ -29,7 +29,7 @@ def IQPansatz(n_qubits, params) -> Circuit:
     """
     Build an IQP ansatz on n qubits, if n = 1 returns an Euler decomposition.
 
-    >>> pprint = lambda c: print(str(c.foliation()).replace(' >>', '\\n  >>'))
+    >>> pprint = lambda c: print(str(c.foliation()).replace(" >>", "\\n  >>"))
     >>> pprint(IQPansatz(3, [[0.1, 0.2], [0.3, 0.4]]))
     H @ H @ H
       >> CRz(0.1) @ qubit
@@ -70,7 +70,7 @@ def Sim14ansatz(n_qubits, params) -> Circuit:
     Replaces circuit-block construction with two rings of CRx gates, in
     opposite orientation.
 
-    >>> pprint = lambda c: print(str(c.foliation()).replace(' >>', '\\n  >>'))
+    >>> pprint = lambda c: print(str(c.foliation()).replace(" >>", "\\n  >>"))
     >>> pprint(Sim14ansatz(3, [[i/10 for i in range(12)]]))
     Ry(0) @ Ry(0.1) @ Ry(0.2)
       >> Controlled(Rx(0.3), distance=2)
@@ -178,7 +178,7 @@ def Rydberg(positions, duration, omega, delta, phase=0, steps=1,
     Example
     -------
     >>> from math import pi
-    >>> pprint = lambda c: print(str(c.foliation()).replace(' >>', '\\n  >>'))
+    >>> pprint = lambda c: print(str(c.foliation()).replace(" >>", "\\n  >>"))
     >>> pprint(Rydberg([(0, 0), (0, .5), (0, 1)], duration=2 * pi,
     ...                omega=1, delta=1))
     Rx(1) @ Rx(1) @ Rx(1)
@@ -259,7 +259,7 @@ def Sim15ansatz(n_qubits, params) -> Circuit:
     Replaces circuit-block construction with two rings of CNOT gates, in
     opposite orientation.
 
-    >>> pprint = lambda c: print(str(c.foliation()).replace(' >>', '\\n  >>'))
+    >>> pprint = lambda c: print(str(c.foliation()).replace(" >>", "\\n  >>"))
     >>> pprint(Sim15ansatz(3, [[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]]))
     Ry(0.1) @ Ry(0.2) @ Ry(0.3)
       >> Controlled(X, distance=2)

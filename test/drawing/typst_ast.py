@@ -36,7 +36,7 @@ def test_every_latex_function_has_its_typst(command):
     ("\\left( x \\right.", "\\( x"),
     ("\\left. x \\right .", "x"),
     ("\\operatorname{Tr}(f)", 'op("Tr") \\( f \\)'),
-    ("\\text{a \"b\"}", '"a \\"b\\""'),
+    ('\\text{a "b"}', '"a \\"b\\""'),
     ("f''", "f''"),
     ("^2", '""^(2)'),
     ("2.5x", "2.5 x"),
@@ -87,6 +87,6 @@ def test_typst_import_quotes_its_path():
 
 def test_typst_strings_and_imports():
     from discopy.drawing.typst_ast import Import, Str
-    assert Str("a\nb\tc").render() == '"a' + chr(92) + 'nb' + chr(92) + 'tc"'
+    assert Str("a\nb\tc").render() == '"a' + chr(92) + "nb" + chr(92) + 'tc"'
     with pytest.raises(ValueError):
         Import("x", members=["a"], alias="y").render()

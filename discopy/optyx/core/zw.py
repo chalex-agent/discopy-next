@@ -148,7 +148,7 @@ or using :code:`quimb` (with :code:`tensor.to_quimb()`).
 from typing import List, Union, Tuple, Iterable
 import numpy as np
 from discopy.frobenius import Dim
-from discopy.matrix import backend
+from discopy.matrix import backend, repr_nonfinite
 from discopy import tensor
 from discopy.utils import factory_key, factory_name
 from discopy.quantum.gates import format_number
@@ -186,6 +186,19 @@ class IndexableAmplitudes:
     >>> f = lambda i: i
     >>> amplitudes = IndexableAmplitudes(f)
     >>> assert amplitudes[0] == 0
+
+    Note
+    ----
+    Equality is **intensional**, as on a :class:`~discopy.stream.Ty`: two
+    amplitudes are equal when they hold the same function, conjugated or
+    not, since equality of functions is undecidable. Two lambdas are never
+    equal, however alike their code, and the amplitudes are unhashable, as
+    a stream is, since the only hash that agrees with identity is the
+    address of the function, which the determinism of `STYLE.md` rules out.
+
+    >>> assert IndexableAmplitudes(f) == IndexableAmplitudes(f)
+    >>> assert IndexableAmplitudes(f) != IndexableAmplitudes(lambda i: i)
+    >>> assert IndexableAmplitudes(f) != IndexableAmplitudes(f).conjugate()
     """
 
     def __init__(self, func, conj=False, name="Z(func)"):
@@ -208,10 +221,20 @@ class IndexableAmplitudes:
     def __eq__(self, other: "IndexableAmplitudes") -> bool:
         if not isinstance(other, IndexableAmplitudes):
             return False  # pragma: no cover
-        return self.func.__code__.co_code == other.func.__code__.co_code
+        return self.func is other.func and self.conj == other.conj
 
-    def __hash__(self) -> int:
-        return hash(self.func.__code__.co_code)
+    __hash__ = None
+
+
+def occupation(n: int) -> int:
+    """
+    The default amplitudes of a :class:`ZBox`, i.e. ``n`` on ``n`` photons:
+    a function of the module rather than a lambda, so that two boxes built
+    with the default are equal.
+
+    >>> assert ZBox(1, 2) == ZBox(1, 2, occupation)
+    """
+    return n
 
 
 class W(ZWBox):
@@ -268,6 +291,8 @@ class W(ZWBox):
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n_legs}{dagger})"
 
+    __str__ = diagram.unqualified_repr
+
 
 class ZBox(diagram.Spider, ZWBox):
     """
@@ -294,7 +319,7 @@ class ZBox(diagram.Spider, ZWBox):
         legs_out: int = 1,
         amplitudes: Union[
             np.ndarray, list, callable, IndexableAmplitudes
-        ] = lambda i: i,
+        ] = occupation,
     ):
         # if amplitudes are a function then make it indexable, "conjugable"
         if callable(amplitudes):
@@ -391,13 +416,28 @@ class ZBox(diagram.Spider, ZWBox):
         return [dim for _ in range(len(self.cod))]
 
     def __repr__(self):
-        if isinstance(self.amplitudes, IndexableAmplitudes):
-            s = ", ".join(str(self.amplitudes[i]) for i in range(2)) + ", ..."
-        else:
-            s = ", ".join(str(a) for a in self.amplitudes)
-        return f"Z({s})"
+        """
+        The representation of a box with a list of amplitudes, which reads
+        back, and its string otherwise: no string of a function does.
 
-    __str__ = __repr__
+        >>> ZBox(1, 2, [1, 1j])
+        optyx.core.zw.ZBox(1, 2, [(1+0j), 1j])
+        >>> print(ZBox(1, 2, [1, 1j]))
+        ZBox(1, 2, [(1+0j), 1j])
+        >>> print(ZBox(1, 2))
+        Z(0, 1, ...)
+        """
+        if isinstance(self.amplitudes, IndexableAmplitudes):
+            return str(self)
+        amplitudes = repr_nonfinite(np.asarray(self.amplitudes).tolist())
+        return f"{factory_name(type(self))}"\
+            f"({self.legs_in}, {self.legs_out}, {amplitudes})"
+
+    def __str__(self):
+        if not isinstance(self.amplitudes, IndexableAmplitudes):
+            return diagram.unqualified_repr(self)
+        amplitudes = ", ".join(str(self.amplitudes[i]) for i in range(2))
+        return f"Z({amplitudes}, ...)"
 
     def setoid(self):
         """
@@ -461,11 +501,16 @@ class Create(ZWBox):
 
     draw_as_spider = True
     color = "blue"
+    serialised_attrs = (
+        "*photons", "internal_states", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self,
                  *photons: int,
                  internal_states: tuple[list[int]] = None):
         self.photons = photons or (1,)
+        if isinstance(internal_states, list) and internal_states\
+                and isinstance(internal_states[0], list):
+            internal_states = tuple(internal_states)  # read from a tree
 
         if internal_states is not None:
             # we define an internal state for each photon
@@ -506,8 +551,10 @@ class Create(ZWBox):
     def __repr__(self):
         args = ", ".join(map(repr, self.photons))
         if self.internal_states is not None:
-            args += f", internal_states={listed(self.internal_states)}"
+            args += f", internal_states={listed(self.internal_states)!r}"
         return f"{factory_name(type(self))}({args})"
+
+    __str__ = diagram.unqualified_repr
 
     def conjugate(self):
         return self
@@ -617,7 +664,7 @@ class Select(ZWBox):
     def photon_number_transform(self, dims_in, dims_out):
         return super().photon_number_transform(dims_in, dims_out)
 
-    __repr__ = Create.__repr__
+    __repr__, __str__ = Create.__repr__, Create.__str__
 
     def setoid(self):
         """ The internal states of the photons, as for a :class:`Create`. """
@@ -718,7 +765,7 @@ class Endo(ZWBox):
     def grad(self, var):
         """Compute the gradient of the scalar with respect to a variable."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         s = self.scalar.diff(var) / self.scalar
         num_op = Split(2) >> Id(1) @ (Select() >> Create()) >> Merge(2)
         d = diagram.Scalar(s) @ (self >> num_op)
@@ -788,6 +835,8 @@ class Add(ZWBox):
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n}{dagger})"
 
+    __str__ = diagram.unqualified_repr
+
     def conjugate(self):
         return self
 
@@ -839,6 +888,8 @@ class Multiply(ZWBox):
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 
+    __str__ = diagram.unqualified_repr
+
 
 class Divide(ZWBox):
     """
@@ -887,6 +938,8 @@ class Divide(ZWBox):
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
+
+    __str__ = diagram.unqualified_repr
 
 
 class Mod2(ZWBox):
@@ -944,6 +997,8 @@ class Mod2(ZWBox):
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
+
+    __str__ = diagram.unqualified_repr
 
 
 SWAP = diagram.Swap(diagram.Mode(1), diagram.Mode(1))

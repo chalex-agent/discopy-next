@@ -48,7 +48,7 @@ A list of arrows composes as a sum does:
 >>> from discopy import cat, messages
 >>> from discopy.kleisli.monad import List
 >>> x, y, z = map(cat.Ob, "xyz")
->>> f, g, h = cat.Box('f', x, y), cat.Box('g', x, y), cat.Box('h', y, z)
+>>> f, g, h = cat.Box("f", x, y), cat.Box("g", x, y), cat.Box("h", y, z)
 >>> m = Arrow[cat.Arrow, List]([f, g], x, y)
 >>> n = Arrow[cat.Arrow, List]([h], y, z)
 >>> assert (m >> n).inside == [f >> h, g >> h]
@@ -165,7 +165,7 @@ class Arrow[category, monad](Category, TestableGeneric):
         -------
         >>> from discopy import cat
         >>> from discopy.kleisli.monad import List
-        >>> x = cat.Ob('x')
+        >>> x = cat.Ob("x")
         >>> f, g, h = (cat.Box(name, x, x) for name in "fgh")
         >>> Arrow[cat.Arrow, List]([f, g], x, x).pairs(
         ...     Arrow[cat.Arrow, List]([h], x, x))
@@ -229,8 +229,8 @@ cat.Box('h', cat.Ob('x'), cat.Ob('x')))]
         -------
         >>> from discopy.monoidal import Ty, Box, Diagram
         >>> from discopy.kleisli.monad import List
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g, h = Box('f', x, y), Box('g', x, y), Box('h', y, x)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g, h = Box("f", x, y), Box("g", x, y), Box("h", y, x)
         >>> m = Arrow[Diagram, List]([f, g], x, y)
         >>> assert (m @ Arrow[Diagram, List]([h], y, x)).inside\\
         ...     == [f @ h, g @ h]
@@ -304,7 +304,7 @@ class Functor(cat.Functor):
     monad ``M``, when the homs of ``D`` are algebras of ``M``: an arrow
     ``m`` from ``A`` to ``B`` goes to the structure of
     ``D.algebra(M, F(A), F(B))`` applied to ``M(F)(m)``, where ``F`` is the
-    ``functor_factory`` of ``C``, e.g. :class:`~discopy.monoidal.Functor`
+    ``Functor`` of ``C``, e.g. :class:`~discopy.monoidal.Functor`
     for :class:`~discopy.monoidal.Diagram`.
 
     Parameters:
@@ -322,8 +322,8 @@ class Functor(cat.Functor):
     >>> from discopy import cat
     >>> from discopy.matrix import Matrix
     >>> from discopy.kleisli.monad import List
-    >>> x = cat.Ob('x')
-    >>> f, g = cat.Box('f', x, x), cat.Box('g', x, x)
+    >>> x = cat.Ob("x")
+    >>> f, g = cat.Box("f", x, x), cat.Box("g", x, x)
     >>> F = Functor(
     ...     ob_map={x: 2}, ar_map={f: [0, 1, 1, 0], g: [1, 1, 0, 1]},
     ...     dom=Arrow[cat.Arrow, List], cod=Matrix[int])
@@ -334,11 +334,11 @@ class Functor(cat.Functor):
     def base(self) -> cat.Functor:
         """
         The functor ``F: C -> D`` that is extended, i.e. the
-        ``functor_factory`` of ``C`` with the same maps, which evaluates the
+        ``Functor`` of ``C`` with the same maps, which evaluates the
         objects and the arrows inside.
         """
         C = self.dom.category
-        return C.functor_factory(self.ob_map, self.ar_map, dom=C, cod=self.cod)
+        return C.Functor(self.ob_map, self.ar_map, dom=C, cod=self.cod)
 
     def __call__(self, other):
         base = self.base

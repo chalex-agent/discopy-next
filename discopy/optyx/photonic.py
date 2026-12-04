@@ -101,7 +101,7 @@ Let's use the beam-splitter to experiment with the Hong-Ou-Mandel effect.
 Beam-splitter is just a box in the diagram, which we can draw:
 
 >>> BS = BBS(0)
->>> BS.draw(doctest='docs/_static/optyx/BS.png')
+>>> BS.draw(doctest="docs/_static/optyx/BS.png")
 
 .. image:: /_static/optyx/BS.png
     :align: center
@@ -130,7 +130,7 @@ photons on two output modes using postselection.
 >>> from discopy.optyx.photonic import Select
 >>> diagram_qpath = Create(1, 1) >> BS >> Select(1, 1)
 >>> diagram_qpath.draw(
-...     doctest='docs/_static/optyx/BS_hom_2.png', figsize=(3, 3))
+...     doctest="docs/_static/optyx/BS_hom_2.png", figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_hom_2.png
     :align: center
@@ -170,7 +170,7 @@ probability.
 ...     Select(1, 0)
 ... )
 >>> diagram_qpath.draw(
-...     doctest='docs/_static/optyx/BS_loss.png', figsize=(3, 3))
+...     doctest="docs/_static/optyx/BS_loss.png", figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_loss.png
     :align: center
@@ -214,7 +214,7 @@ The two internal states are random:
 ...     BS >> NumberResolvingMeasurement(2)
 ... )
 
->>> channel_HOM.draw(doctest='docs/_static/optyx/BS_hom_distinguishable.png',
+>>> channel_HOM.draw(doctest="docs/_static/optyx/BS_hom_distinguishable.png",
 ... figsize=(3, 3))
 
 .. image:: /_static/optyx/BS_hom_distinguishable.png
@@ -289,23 +289,14 @@ class Select(Channel):
     -------
     >>> assert Select() == Select(1)
     """
+    serialised_attrs = ("*photons", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, *photons: int):
         self.photons = photons or (1,)
         super().__init__(
             f"Select({self.photons})",
             zw.Select(*self.photons)
         )
-
-    def __repr__(self):
-        args = ", ".join(map(repr, self.photons))
-        return f"{factory_name(type(self))}({args})"
-
-    def to_tree(self) -> dict:
-        return {**super().to_tree(), 'photons': list(self.photons)}
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['photons'])
 
     def to_path(self, dtype=complex) -> path.Matrix:
         array = np.eye(len(self.photons))
@@ -318,7 +309,10 @@ class Scalar(Channel):
     """
     Scalar with a complex value.
     """
+    serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, value):
+        self.value = value
         if not getattr(value, "free_symbols", None):
             value = complex(value)
         self.scalar = value
@@ -328,13 +322,6 @@ class Scalar(Channel):
         )
         self.data = value
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.scalar!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'])
-
     def subs(self, *args):
         data = rsubs(self.scalar, *args)
         return Scalar(data)
@@ -343,7 +330,7 @@ class Scalar(Channel):
     def grad(self, var, **params):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         return Scalar(self.scalar.diff(var))
 
     def lambdify(self, *symbols, **kwargs):
@@ -356,16 +343,11 @@ class Encode(EncodeChannel):
     """
     Encode :math:`n` modes into :math:`n` qmodes.
     """
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(mode**n)  # pragma: no cover
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
 
 
 class Discard(DiscardChannel):
@@ -373,16 +355,11 @@ class Discard(DiscardChannel):
     Discard :math:`n` qmodes.
     """
 
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(qmode**n)  # pragma: no cover
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
 
 
 class PhotonThresholdMeasurement(Channel):
@@ -392,21 +369,15 @@ class PhotonThresholdMeasurement(Channel):
     Detects whether one or more photons are present.
     """
 
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n=1):
+        self.n = n
         super().__init__(
             "PhotonThresholdMeasurement",
             diagram.PhotonThresholdDetector()**n,
             cod=bit**n
         )
-
-    def __repr__(self):
-        n = "" if len(self.cod) == 1 else repr(len(self.cod))
-        return f"{factory_name(type(self))}({n})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
 
 
 class NumberResolvingMeasurement(Measure):
@@ -414,16 +385,11 @@ class NumberResolvingMeasurement(Measure):
     Number-resolving measurement of :math:`n` photons.
     """
 
+    serialised_attrs = ("n", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n):
+        self.n = n
         super().__init__(qmode**n)  # pragma: no cover
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({len(self.dom)})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of the length of its domain. """
-        return cls(len(from_tree(tree['dom'])))
 
 
 class Create(Channel):
@@ -434,9 +400,16 @@ class Create(Channel):
     -------
     >>> assert Create() == Create(1)
     """
+    serialised_attrs = (
+        "*photons", "internal_states", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, *photons: int,
                  internal_states: tuple[list[int]] = None):
         self.photons = photons or (1,)
+        if isinstance(internal_states, tuple):
+            internal_states = listed(internal_states)
+        elif internal_states is not None:  # the state of a single photon
+            internal_states = np.asarray(internal_states).tolist()
         self.internal_states = internal_states
         super().__init__(
             f"Create({self.photons})",
@@ -445,34 +418,12 @@ class Create(Channel):
 
     semantic_attrs = ("internal_states", )
 
-    def __repr__(self):
-        args = ", ".join(map(repr, self.photons))
-        if self.internal_states is not None:
-            args += f", internal_states={listed(self.internal_states)}"
-        return f"{factory_name(type(self))}({args})"
-
-    def to_tree(self) -> dict:
-        tree = {**super().to_tree(), 'photons': list(self.photons)}
-        states = self.internal_states
-        if isinstance(states, tuple):
-            tree['internal_states'] = [
-                np.asarray(state).tolist() for state in states]
-        elif states is not None:  # the state of a single photon
-            tree['internal_states'] = np.asarray(states).tolist()
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
-        if states and isinstance(states[0], list):
-            states = tuple(states)
-        return cls(*tree['photons'], internal_states=states)
-
 
 class AbstractGate(Channel, ABC):
     """
     Abstract class for linear optical gates.
     """
+
     def __init__(
         self,
         dom: int,
@@ -500,22 +451,6 @@ class AbstractGate(Channel, ABC):
     def _normal_form(self, dom, cod):
         return matrix_to_zw(self.array.reshape(dom, cod),
                             dense=self.backend != "numpy")
-
-    def to_tree(self) -> dict:
-        """
-        The tree of a gate: its parameters are its data, and the flags
-        :code:`is_gate_dagger` and :code:`is_conj` are written when set.
-
-        >>> from discopy.utils import dumps, loads
-        >>> for gate in (Phase(.2), BBS(.1, is_conj=True),
-        ...              TBS(.3, is_gate_dagger=True), MZI(.1, .2)):
-        ...     assert loads(dumps(gate)) == gate
-        """
-        tree = super().to_tree()
-        for flag in ("is_gate_dagger", "is_conj"):
-            if getattr(self, flag, False):
-                tree[flag] = True
-        return tree
 
     @cached_property
     def array(self):
@@ -629,16 +564,16 @@ class Gate(AbstractGate):
             f"{len(self.dom)}, {len(self.cod)}, {self.name!r}{data})"
 
     def to_tree(self) -> dict:
-        return {**super().to_tree(), 'array': self.array.tolist()}
+        return {**super().to_tree(), "array": self.array.tolist()}
 
     @classmethod
     def from_tree(cls, tree: dict):
         return cls(
-            tree['array'],
-            len(from_tree(tree['dom'])),
-            len(from_tree(tree['cod'])),
-            tree['name'],
-            data=tree.get('data'),
+            tree["array"],
+            len(from_tree(tree["dom"])),
+            len(from_tree(tree["cod"])),
+            tree["name"],
+            data=tree.get("data"),
         )
 
     def lambdify(self, *symbols, **kwargs):
@@ -689,6 +624,8 @@ class Phase(AbstractGate):
     >>> assert np.allclose(derivative, 4 * np.pi * 1j)
     """
 
+    serialised_attrs = ("angle", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, angle: float):
         self.angle = angle
         super().__init__(
@@ -697,13 +634,6 @@ class Phase(AbstractGate):
             data=angle
         )
 
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.angle!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'])
-
     def _compute_array(self):
         module = self.module
         return [module.exp(2 * np.pi * 1j * self.angle)]
@@ -711,7 +641,7 @@ class Phase(AbstractGate):
     def grad(self, var):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         s = 2j * np.pi * self.angle.diff(var)
         d = Scalar(s) @ (self >> NumOp())
         return d
@@ -735,6 +665,8 @@ class NumOp(Channel):
     """
     Number operator.
     """
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self):
         super().__init__(
             "NumOp",
@@ -744,14 +676,6 @@ class NumOp(Channel):
                 zw.Merge(2)
             )
         )
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}()"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        del tree
-        return cls()
 
 
 class BBS(AbstractGate):
@@ -806,6 +730,9 @@ class BBS(AbstractGate):
 
     """
 
+    serialised_attrs = (
+        "bias", "is_conj", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, bias, is_conj=False):
         self.bias = bias
         self.is_conj = is_conj
@@ -814,14 +741,6 @@ class BBS(AbstractGate):
             f"BBS({bias})",
             data=bias
         )
-
-    def __repr__(self):
-        is_conj = ", is_conj=True" if self.is_conj else ""
-        return f"{factory_name(type(self))}({self.bias!r}{is_conj})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'], tree.get('is_conj', False))
 
     def _compute_array(self):
         module = self.module
@@ -883,6 +802,10 @@ class TBS(AbstractGate):
 
     """
 
+    serialised_attrs = (
+        "theta", "is_gate_dagger", "is_conj", "dom", "cod", "is_dagger",
+        "time_step")
+
     def __init__(self,
                  theta,
                  is_gate_dagger=False,
@@ -895,17 +818,6 @@ class TBS(AbstractGate):
             f"TBS({theta})",
             data=theta
         )
-
-    def __repr__(self):
-        flags = "".join(f", {flag}=True" for flag, value in [
-            ("is_gate_dagger", self.is_gate_dagger),
-            ("is_conj", self.is_conj)] if value)
-        return f"{factory_name(type(self))}({self.theta!r}{flags})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'], *(
-            tree.get(flag, False) for flag in ("is_gate_dagger", "is_conj")))
 
     @cached_property
     def global_phase(self):
@@ -947,7 +859,7 @@ class TBS(AbstractGate):
     def grad(self, var):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         return self.decomp().grad(var)
 
     def conjugate(self):
@@ -1002,6 +914,10 @@ class MZI(AbstractGate):
 
     """
 
+    serialised_attrs = (
+        "theta", "phi", "is_gate_dagger", "is_conj", "dom", "cod", "is_dagger",
+        "time_step")
+
     def __init__(self,
                  theta,
                  phi,
@@ -1015,18 +931,6 @@ class MZI(AbstractGate):
             f"MZI({theta}, {phi})",
             data=(theta, phi)
         )
-
-    def __repr__(self):
-        flags = "".join(f", {flag}=True" for flag, value in [
-            ("is_gate_dagger", self.is_gate_dagger),
-            ("is_conj", self.is_conj)] if value)
-        return f"{factory_name(type(self))}"\
-            f"({self.theta!r}, {self.phi!r}{flags})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(*tree['data'], *(
-            tree.get(flag, False) for flag in ("is_gate_dagger", "is_conj")))
 
     @cached_property
     def global_phase(self):
@@ -1071,7 +975,7 @@ class MZI(AbstractGate):
     def grad(self, var):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         return self.decomp().grad(var)
 
     def dagger(self):
@@ -1100,8 +1004,8 @@ def ansatz(width, depth):
 
     Example
     -------
-    >>> ansatz(6, 4).draw(doctest='docs/_static/optyx/ansatz6_4.png')
-    >>> ansatz(5, 4).draw(doctest='docs/_static/optyx/ansatz5_4.png')
+    >>> ansatz(6, 4).draw(doctest="docs/_static/optyx/ansatz6_4.png")
+    >>> ansatz(5, 4).draw(doctest="docs/_static/optyx/ansatz5_4.png")
 
     .. image:: /_static/optyx/ansatz6_4.png
         :align: center
@@ -1132,6 +1036,7 @@ class HadamardBS(Gate):
     which implements a Hadamard gate in dual rail
     encoding.
     """
+
     def __init__(self):
         matrix = np.sqrt(1 / 2) * np.array([[1, 1], [1, -1]])
         super().__init__(
@@ -1152,8 +1057,13 @@ class DualRail(Channel):
     Represents a dual-rail quantum channel
     encoding a specified number of qubit registers.
     """
+    serialised_attrs = (
+        "n_qubits", "internal_states", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, n_qubits, internal_states=None):
-        self.internal_states = internal_states
+        self.n_qubits = n_qubits
+        self.internal_states = internal_states = None\
+            if internal_states is None else listed(internal_states)
         super().__init__(
             f"DualRail({n_qubits})",
             diagram.dual_rail(n_qubits, internal_states=internal_states)
@@ -1161,30 +1071,13 @@ class DualRail(Channel):
 
     semantic_attrs = ("internal_states", )
 
-    def __repr__(self):
-        args = str(len(self.dom))
-        if self.internal_states is not None:
-            args += f", internal_states={listed(self.internal_states)}"
-        return f"{factory_name(type(self))}({args})"
-
-    def to_tree(self) -> dict:
-        tree = super().to_tree()
-        if self.internal_states is not None:
-            tree['internal_states'] = [
-                np.asarray(state).tolist() for state in self.internal_states]
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
-        return cls(len(from_tree(tree['dom'])),
-                   None if states is None else tuple(states))
-
 
 class PhaseShiftDR(Channel):
     """
     Represents a phase shift operation in dual-rail encoding.
     """
+
+    serialised_attrs = ("phase", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, phase):
         self.phase = phase
@@ -1193,13 +1086,6 @@ class PhaseShiftDR(Channel):
             diagram.Mode(1) @ Phase(phase).get_kraus()
         )
         self.data = phase
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.phase!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -1336,6 +1222,7 @@ class Swap(channel.Permutation):
     >>> assert Swap(2, 1).cod == Swap(1, 2).dom == qmode ** 3
     >>> assert Swap(2, 1) >> Swap(1, 2) == Swap(2, 1) >> Swap(2, 1).dagger()
     """
+
     def __init__(self, left=1, right=1):
         self.left, self.right = qmode**left, qmode**right
         super().__init__(self.left @ self.right, [
@@ -1345,12 +1232,12 @@ class Swap(channel.Permutation):
         return len(self.left), len(self.right)
 
     def to_tree(self) -> dict:
-        return {'factory': factory_name(type(self)),
-                'left': len(self.left), 'right': len(self.right)}
+        return {"factory": factory_name(type(self)),
+                "left": len(self.left), "right": len(self.right)}
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(tree['left'], tree['right'])
+        return cls(tree["left"], tree["right"])
 
     def dagger(self):
         return type(self)(len(self.right), len(self.left))
@@ -1393,6 +1280,8 @@ class PhotonLoss(Channel):
     ... )
     """
 
+    serialised_attrs = ("p_survive", "dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, p_survive):
         self.p_survive = p_survive
         kraus = (
@@ -1407,13 +1296,6 @@ class PhotonLoss(Channel):
             env=qmode.single()
         )
         self.data = p_survive
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.p_survive!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        return cls(tree['data'])
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(

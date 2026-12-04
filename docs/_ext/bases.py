@@ -40,7 +40,7 @@ def setup(app):
     app.connect("autodoc-process-bases", process_bases)
 
     return {
-        'version': '0.2',
-        'parallel_read_safe': True,
-        'parallel_write_safe': True,
+        "version": "0.2",
+        "parallel_read_safe": True,
+        "parallel_write_safe": True,
     }

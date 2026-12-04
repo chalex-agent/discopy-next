@@ -61,8 +61,10 @@ from discopy import cat, hypergraph, messages
 from discopy.abc import (
     BalancedCategory,
     BraidedCategory,
+    ComarkovCategory,
     CompactCategory,
     DaggerMonoidalCategory,
+    HypergraphCategory,
     MarkovCategory,
     PivotalCategory,
     Pregroup,
@@ -71,7 +73,9 @@ from discopy.abc import (
     SymmetricCategory,
     TracedCategory,
 )
-from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, Serialisable, TestableGeneric,
+    axiom)
 from discopy.cat import Ob, Sum
 from discopy.python.finset import Permutation
 from discopy.utils import (
@@ -175,7 +179,7 @@ class CMap[category](
 
     Following :class:`Hypergraph`, the map is parametrised by a category.
     The functor used by :meth:`from_diagram` is read from
-    ``category.functor_factory``; :meth:`Diagram.to_map` parameterises
+    ``category.Functor``; :meth:`Diagram.to_map` parameterises
     ``CMap`` with the concrete diagram category automatically.
     A map is always compact, whatever the category that hosts it, so that
     every compact operation is available when manipulating maps. It is
@@ -253,7 +257,7 @@ class CMap[category](
         from discopy import compact, symmetric
         return (symmetric.Diagram, compact.Diagram)
 
-    functor = classproperty(lambda cls: cls.category.functor_factory)
+    functor = classproperty(lambda cls: cls.category.Functor)
     ob = classproperty(lambda cls: cls.category.ob)
 
     dom: "Ty"
@@ -262,12 +266,12 @@ class CMap[category](
     edges: Permutation
 
     @axiom
-    def cmap_roundtrip(cls, term: Self) -> Equation[Self]:
+    def cmap_roundtrip(cls, term: Self) -> AbstractEquation[Self]:
         """
         A map reads back from the diagram it decodes to, up to the order of
-        its boxes, i.e. as a hypergraph, see :meth:`equation_factory`.
+        its boxes, i.e. as a hypergraph, see :meth:`Equation`.
         """
-        return cls.equation_factory(term.to_diagram().to_map(), term)
+        return cls.Equation(term.to_diagram().to_map(), term)
 
     def __init__(
             self, dom: "Ty", cod: "Ty", boxes: "tuple[Box, ...]",
@@ -464,7 +468,7 @@ class CMap[category](
         >>> from discopy.compact import Ty, Box, CMap
         >>> from discopy.python.finset import Permutation
         >>> x, y, z = map(Ty, "xyz")
-        >>> f, g = Box('f', x @ y, x @ z), Box('g', z @ z, z)
+        >>> f, g = Box("f", x @ y, x @ z), Box("g", z @ z, z)
         >>> cm = (f @ z >> x @ g).to_map()
         >>> assert cm.orientation == Permutation.from_cycles([
         ...     (2, 1, 0, 10, 11), # boundary
@@ -641,7 +645,7 @@ class CMap[category](
         right end.
 
         >>> from discopy.rigid import Ty, Diagram
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> print(CMap[Diagram](Ty(), x @ x.l, (), (1, 0)).to_diagram())
         Cap(x, x.l)
         >>> CMap[Diagram](Ty(), x.l @ x, (), (1, 0))
@@ -854,40 +858,40 @@ class CMap[category](
 
         >>> from discopy.utils import dumps, loads
         >>> from discopy.compact import Ty, Box, CMap
-        >>> x = Ty('x')
-        >>> cmap = CMap.caps(x, x.r) >> Box('f', x, x).to_map() @ x.r
+        >>> x = Ty("x")
+        >>> cmap = CMap.caps(x, x.r) >> Box("f", x, x).to_map() @ x.r
         >>> assert loads(dumps(cmap)) == cmap
         """
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'category': factory_name(self.category),
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree(),
-            'boxes': [box.to_tree() for box in self.boxes],
-            'edges': [int(i) for i in self.edges],
-            'loops': [loop.to_tree() for loop in self.loops]}
+            "factory": factory_name(get_origin(type(self))),
+            "category": factory_name(self.category),
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree(),
+            "boxes": [box.to_tree() for box in self.boxes],
+            "edges": [int(i) for i in self.edges],
+            "loops": [loop.to_tree() for loop in self.loops]}
 
     @classmethod
     def from_tree(cls, tree: dict) -> "CMap":
         """ Decode a serialised map, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['category'])]
+        factory = cls[resolve_factory(tree["category"])]
         return factory(
-            from_tree(tree['dom']), from_tree(tree['cod']),
-            tuple(map(from_tree, tree['boxes'])), tree['edges'],
-            loops=tuple(map(from_tree, tree['loops'])))
+            from_tree(tree["dom"]), from_tree(tree["cod"]),
+            tuple(map(from_tree, tree["boxes"])), tree["edges"],
+            loops=tuple(map(from_tree, tree["loops"])))
 
     @classmethod
-    def equation_factory(cls, *terms: "CMap") -> Equation:
+    def Equation(cls, *terms: "CMap") -> AbstractEquation:
         """
         The equation of a law, compared up to isomorphism by the hypergraphs
         of its terms: equality of maps compares their boxes and loops in the
         order they are listed, which composition and tensor permute.
 
         >>> from discopy.symmetric import Ty, Box, CMap
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g = (Box(name, Ty(), x).to_map() for name in "fg")
         >>> assert f @ g != g @ f >> CMap.swap(x, x)
-        >>> assert CMap.equation_factory(f @ g, g @ f >> CMap.swap(x, x))
+        >>> assert CMap.Equation(f @ g, g @ f >> CMap.swap(x, x))
         """
         return Equation(*terms, up_to=cls.to_hypergraph)
 
@@ -931,7 +935,7 @@ class CMap[category](
         -------
         >>> from hypothesis import find
         >>> from discopy.compact import Ty, Diagram
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> cmap = find(
         ...     CMap[Diagram].strategy(dom=x, cod=x),
         ...     lambda m: not m.is_monogamous)
@@ -945,6 +949,8 @@ class CMap[category](
         graphs = hypergraph.Hypergraph[cls.category].strategy(
             types=types, dom=dom, cod=cod, min_leaves=min_leaves,
             max_leaves=max_leaves, max_scalars=max_loops)
+        # a strategy, which pylint infers as a hypergraph
+        # pylint: disable-next=no-member
         return graphs.map(lambda graph: graph.to_map())
 
     @classmethod
@@ -1062,8 +1068,8 @@ class CMap[category](
         Example
         -------
         >>> from discopy.symmetric import Ty, Box, CMap
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x @ x), Box('g', x @ x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x @ x), Box("g", x @ x, x)
         >>> cm = CMap.from_wiring((f, g), [
         ...     ((0, 0), (1, 2)), ((0, 1), (1, 0)), ((0, 2), (1, 1))])
         >>> assert cm.edges.is_fixpoint_free_involution()
@@ -1138,13 +1144,13 @@ class CMap[category](
         factory = cls if cls.category is category else cls[category]
         if any(isinstance(box, Sum) for box in old.boxes):
             raise AxiomError(messages.NO_SUMS.format(factory_name(factory)))
-        functor = (factory.functor if cls.category is None else cls.functor)(
-            ob_map=lambda typ: typ, ar_map=factory.from_box,
-            dom=category, cod=factory)
-        trace = getattr(category, "trace_factory", ())
+        functor = (factory.functor if cls.category is None else cls.functor)\
+            .below(factory)(ob_map=lambda typ: typ, ar_map=factory.from_box,
+                            dom=category, cod=factory)
+        trace = getattr(category, "Trace", ())
         if not isclass(trace) or issubclass(category, SymmetricCategory):
             trace = ()
-        permutation = getattr(category, "permutation_factory", ())
+        permutation = getattr(category, "Permutation", ())
         if not issubclass(cls.category or category, SymmetricCategory):
             permutation = ()
 
@@ -1168,7 +1174,7 @@ class CMap[category](
         The swap of a symmetric category, absorbed into the edges.
 
         >>> from discopy import braided
-        >>> x, y = braided.Ty('x'), braided.Ty('y')
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
         >>> CMap[braided.Diagram].swap(x, y)
         Traceback (most recent call last):
         ...
@@ -1195,7 +1201,7 @@ class CMap[category](
         and boxes otherwise, a braid being no swap.
 
         >>> from discopy import braided
-        >>> x, y = braided.Ty('x'), braided.Ty('y')
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
         >>> braid = CMap[braided.Diagram].braid(x, y)
         >>> assert braid.boxes == (braided.Braid(x, y), )
         """
@@ -1205,7 +1211,7 @@ class CMap[category](
         if issubclass(cls.category, SymmetricCategory):
             return cls.swap(left, right)
         if len(left) == len(right) == 1:
-            return cls.from_box(cls.category.braid_factory(left, right))
+            return cls.from_box(cls.category.Braid(left, right))
         return cls.from_diagram(cls.category.braid(left, right))
 
     @classmethod
@@ -1215,7 +1221,7 @@ class CMap[category](
         and boxes otherwise, a twist being no identity.
 
         >>> from discopy import balanced
-        >>> x = balanced.Ty('x')
+        >>> x = balanced.Ty("x")
         >>> twist = CMap[balanced.Diagram].twist(x)
         >>> assert twist.boxes == (balanced.Twist(x), )
         """
@@ -1225,7 +1231,7 @@ class CMap[category](
             raise AxiomError(messages.NO_TWIST.format(
                 factory_name(cls.category)))
         if len(dom) == 1:
-            return cls.from_box(cls.category.twist_factory(dom))
+            return cls.from_box(cls.category.Twist(dom))
         return cls.from_diagram(cls.category.twist(dom))
 
     @classmethod
@@ -1246,7 +1252,7 @@ class CMap[category](
         Example
         -------
         >>> from discopy.symmetric import Ty, CMap
-        >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
+        >>> x, y, z = Ty("x"), Ty("y"), Ty("z")
         >>> permutation = CMap.permutation([2, 0, 1], [x, y, z])
         >>> assert permutation.boxes == () and permutation.cod == z @ x @ y
         >>> assert permutation == CMap.swap(x @ y, z)
@@ -1265,10 +1271,10 @@ class CMap[category](
         return cls(
             dom, cod, (), edge, check=False)
 
-    cup_factory = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.cup_factory(left, right)))
-    cap_factory = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.cap_factory(left, right)))
+    Cup = classmethod(lambda cls, left, right: cls.from_box(
+        cls.category.Cup(left, right)))
+    Cap = classmethod(lambda cls, left, right: cls.from_box(
+        cls.category.Cap(left, right)))
 
     @classmethod
     def cups(cls, left: "Ty", right: "Ty") -> "CMap":
@@ -1279,13 +1285,13 @@ class CMap[category](
         compact whatever hosts it.
 
         >>> from discopy import rigid, compact
-        >>> x = rigid.Ty('x')
+        >>> x = rigid.Ty("x")
         >>> assert rigid.Cup(x, x.r).to_map().boxes == (rigid.Cup(x, x.r), )
-        >>> x = compact.Ty('x')
+        >>> x = compact.Ty("x")
         >>> assert compact.Cup(x, x.r).to_map().boxes == ()
         """
         if cls.is_planar_rigid():
-            return cls.cup_factory(left, right) if len(left) == 1\
+            return cls.Cup(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.cups(left, right))
         assert_isinstance(left, Pregroup)
         assert_isinstance(right, Pregroup)
@@ -1300,7 +1306,7 @@ class CMap[category](
     def caps(cls, left: "Ty", right: "Ty") -> "CMap":
         """ A cap between a type and its left adjoint, see :meth:`cups`. """
         if cls.is_planar_rigid():
-            return cls.cap_factory(left, right) if len(left) == 1\
+            return cls.Cap(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.caps(left, right))
         assert_isinstance(left, Pregroup)
         assert_isinstance(right, Pregroup)
@@ -1310,6 +1316,27 @@ class CMap[category](
             ((i, size + size - 1 - i) for i in range(size)),
             2 * size)
         return cls(cls.ob(), left @ right, (), edge, check=False)
+
+    @classmethod
+    def levels(cls, category=None) -> tuple[type, ...]:
+        """
+        The levels of ``category`` that a map over it is a category of
+        besides compact ones: hypergraph, Markov and comarkov categories when
+        it is one, whose spiders, copies and merges the map keeps as boxes,
+        see :meth:`spiders`, :meth:`copy` and :meth:`merge`.
+
+        >>> from discopy import abc, comarkov, frobenius, markov, symmetric
+        >>> assert issubclass(CMap[frobenius.Diagram], abc.HypergraphCategory)
+        >>> assert issubclass(CMap[markov.Diagram], abc.MarkovCategory)
+        >>> assert issubclass(CMap[comarkov.Diagram], abc.ComarkovCategory)
+        >>> assert not issubclass(CMap[symmetric.Diagram], abc.MarkovCategory)
+        """
+        if not isinstance(category, type):
+            return ()
+        if issubclass(category, HypergraphCategory):
+            return (HypergraphCategory, )
+        return tuple(level for level in (MarkovCategory, ComarkovCategory)
+                     if issubclass(category, level))
 
     @classmethod
     def is_planar_rigid(cls) -> bool:
@@ -1384,7 +1411,7 @@ class CMap[category](
             raise ValueError(messages.NOT_SPLITTABLE.format(n, self.dom))
         if not n:
             return self
-        return self.from_box(self.category.curry_factory(
+        return self.from_box(self.category.Curry(
             self.to_diagram(), n, left))
 
     def base_and_exponent(self, n: int, left: bool) -> "tuple[Ty, Ty]":
@@ -1412,7 +1439,7 @@ class CMap[category](
 
         >>> from discopy.compact import Ty, Box
         >>> x, y = map(Ty, "xy")
-        >>> f, g = Box('f', x, y @ y), Box('g', y @ y, x)
+        >>> f, g = Box("f", x, y @ y), Box("g", y @ y, x)
         >>> assert (f >> g).dagger().to_map() == (f >> g).to_map().dagger()
         >>> assert (f >> g).to_map().dagger().dagger() == (f >> g).to_map()
         """
@@ -1488,7 +1515,7 @@ class CMap[category](
             left : Whether to trace the leftmost rather than rightmost wires.
 
         >>> from discopy import feedback
-        >>> f = feedback.Box('f', feedback.Ty('x'), feedback.Ty('x'))
+        >>> f = feedback.Box("f", feedback.Ty("x"), feedback.Ty("x"))
         >>> assert f.to_map().trace().boxes == (f.trace(), )
         """
         if n < 0:
@@ -1528,7 +1555,7 @@ class CMap[category](
         factors read back in that order.
 
         >>> from discopy.compact import Ty, Box
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> f, g, h = (Box(name, x, x).to_map() for name in "fgh")
         >>> assert f.tensor(g, h) == f @ g @ h
         """
@@ -1661,7 +1688,7 @@ class CMap[category](
 
         Note
         ----
-        When ``category.trace_factory`` is a class and the category has no
+        When ``category.Trace`` is a class and the category has no
         duals, e.g. for a planar traced category, then the result is just one
         big trace box wrapped up as a map, whatever ``n``, since the trace of
         ``n`` wires of a diagram is its ``n`` one-wire traces nested: nesting
@@ -1672,17 +1699,17 @@ class CMap[category](
         :meth:`~discopy.pivotal.Diagram.dual_trace`, so we introduce cup and
         cap boxes, one pair per wire: the whole onion of ``n`` pairs goes to
         one constructor call rather than being composed pair by pair. So does a
-        category whose ``trace_factory`` is ``dual_trace`` itself, e.g.
+        category whose ``Trace`` is ``dual_trace`` itself, e.g.
         :class:`~discopy.tensor.Diagram`; one overriding it with another class
         method gets the nest its own factory builds, like
         :meth:`Hypergraph.explicit_trace`.
 
         >>> from discopy import compact, feedback
-        >>> x = feedback.Ty('x')
-        >>> f = feedback.Box('f', x @ x @ x, x @ x @ x).to_map()
+        >>> x = feedback.Ty("x")
+        >>> f = feedback.Box("f", x @ x @ x, x @ x @ x).to_map()
         >>> assert f.explicit_trace(2) == f.explicit_trace().explicit_trace()
-        >>> y = compact.Ty('y')
-        >>> g = compact.Box('g', y @ y @ y, y @ y @ y).to_map()
+        >>> y = compact.Ty("y")
+        >>> g = compact.Box("g", y @ y @ y, y @ y @ y).to_map()
         >>> assert g.explicit_trace(2) == g.explicit_trace().explicit_trace()
 
         Tracing no wire is the identity, whatever the category, so a map with
@@ -1698,7 +1725,7 @@ class CMap[category](
             return self
         type(self).assert_istraced()
         assert_istraceable(self, n, left)
-        factory = self.category.trace_factory
+        factory = self.category.Trace
         if isclass(factory) and not issubclass(
                 self.category, PivotalCategory):
             return self.from_box(self.to_diagram().trace(n, left))
@@ -1710,14 +1737,8 @@ class CMap[category](
             for _ in range(n):
                 result = factory.__func__(type(self), result, left)
             return result
-        dom, cod, traced = (self.dom[n:], self.cod[n:], self.dom[:n]) if left\
-            else (self.dom[:-n], self.cod[:-n], self.dom[-n:])
-        legs = [(traced[i:i + 1].r, traced[i:i + 1]) if left
-                else (traced[i:i + 1], traced[i:i + 1].r) for i in range(n)]
-        order = tuple(reversed(range(n))) if left else tuple(range(n))
-        boxes = tuple(self.category.cap_factory(*legs[i]) for i in order)\
-            + self.boxes + tuple(
-                self.category.cup_factory(*legs[i]) for i in order[::-1])
+        dom, cod, _, _, boxes = self.category.trace_boundary(
+            self.dom, self.cod, self.boxes, n, left)
         inside = self.n_ports - len(self.dom) - len(self.cod)
         caps = len(dom)
         cups = caps + 2 * n + inside
@@ -1757,8 +1778,8 @@ class CMap[category](
             legs : The indices of the ports, in :attr:`ports`.
 
         >>> from discopy.compact import Ty, Box, Cap
-        >>> x = Ty('x')
-        >>> cmap = (Cap(x.r, x) >> x.r @ Box('g', x, x)).to_map()
+        >>> x = Ty("x")
+        >>> cmap = (Cap(x.r, x) >> x.r @ Box("g", x, x)).to_map()
         >>> [cmap.ports[i].kind for i in cmap.leg_order(0, 2)]
         [<PortKind.OUTPUT: 'output'>, <PortKind.DOM: 'dom'>]
         >>> print(cmap.to_diagram())
@@ -1782,8 +1803,8 @@ class CMap[category](
         i.e. so that every wire connects a positive and a negative port,
         their legs in the order of :meth:`leg_order`.
 
-        The boxes come from ``category.cup_factory`` and
-        ``category.cap_factory``, so this needs a rigid category.
+        The boxes come from ``category.Cup`` and
+        ``category.Cap``, so this needs a rigid category.
 
         Example
         -------
@@ -1803,12 +1824,12 @@ class CMap[category](
             i, j = self.leg_order(i, j)
             source, target = ports[i].obj, ports[j].obj
             if ports[i].kind.is_positive:
-                box = self.category.cup_factory(source, target)
+                box = self.category.Cup(source, target)
                 boxes = self.boxes + (box, )
                 insert = self.n_ports - len(self.cod)
                 box_wires = [(insert, i), (insert + 1, j)]
             else:
-                box = self.category.cap_factory(source, target)
+                box = self.category.Cap(source, target)
                 boxes = (box, ) + self.boxes
                 insert = len(self.dom)
                 box_wires = [(insert + 1, i), (insert, j)]
@@ -1942,8 +1963,8 @@ cycles of this map.
         open wires when nothing says where, e.g. when the map is not planar.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x, y = Ty('x'), Ty('y')
-        >>> s, e = Box('s', Ty(), y), Box('e', y @ x, Ty())
+        >>> x, y = Ty("x"), Ty("y")
+        >>> s, e = Box("s", Ty(), y), Box("e", y @ x, Ty())
         >>> print((s @ x).to_map().to_diagram())
         s @ x
         >>> print((s @ x >> e).to_map().to_diagram())
@@ -1977,7 +1998,7 @@ cycles of this map.
         outputs = [edge_wire[i] for i in range(first_output, self.n_ports)]
         placed, waiting = set(), []
         symmetric = issubclass(self.category, SymmetricCategory)
-        caps = getattr(self.category, "cap_factory", None)
+        caps = getattr(self.category, "Cap", None)
         caps = caps if isclass(caps) else ()
 
         def turn(port):
@@ -2101,8 +2122,8 @@ cycles of this map.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x @ x).to_map()
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x @ x).to_map()
         >>> f.wiring()
         ((0,), [((0,), (3, 2))], (3, 2))
         """
@@ -2277,8 +2298,8 @@ cycles of this map.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> u, f = Box('u', Ty(), x), Box('f', x @ x, x)
+        >>> x = Ty("x")
+        >>> u, f = Box("u", Ty(), x), Box("f", x @ x, x)
         >>> dom, boxes_and_offsets = (x @ u >> f).to_map().encode()
         >>> assert boxes_and_offsets == [(u, 1), (f, 0)]
         """
@@ -2298,8 +2319,8 @@ cycles of this map.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box, CMap
-        >>> x = Ty('x')
-        >>> cap, cup = Box('cap', Ty(), x @ x), Box('cup', x @ x, Ty())
+        >>> x = Ty("x")
+        >>> cap, cup = Box("cap", Ty(), x @ x), Box("cup", x @ x, Ty())
         >>> circle = CMap(Ty(), Ty(), (cap, cup), [3, 2, 1, 0])
         >>> crossed = CMap(Ty(), Ty(), (cap, cup), [2, 3, 0, 1])
         >>> assert circle.is_planar and crossed.is_planar
@@ -2388,8 +2409,8 @@ cycles of this map.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
         >>> assert list((f >> f).to_map().homomorphisms(f.to_map())) == [
         ...     ((0, ), ()), ((1, ), ())]
         """
@@ -2596,8 +2617,8 @@ cycles of this map.
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> rule = ((f >> g).to_map(), (g >> f).to_map())
         >>> rewrite, = (f >> g >> f).to_map().rewrite(rule)
         >>> print(rewrite.to_diagram())
@@ -2629,7 +2650,7 @@ cycles of this map.
 
         >>> from discopy.drawing import spiral
         >>> from discopy.monoidal import Ty, Id
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> unit, cap, counit, cup = (spiral(1).boxes[i] for i in range(4))
         >>> rules = [((cap >> x @ counit).to_map(), unit.to_map()),
         ...          ((unit @ x >> cup).to_map(), counit.to_map()),
@@ -2711,7 +2732,7 @@ cycles of this map.
 
         def attr_string(attributes):
             return ", ".join(
-                f'{key}=<{value.value}>' if isinstance(value, Html)
+                f"{key}=<{value.value}>" if isinstance(value, Html)
                 else f'{key}="{escape(value)}"'
                 for key, value in sorted(attributes.items()))
 
@@ -2851,8 +2872,8 @@ cycles of this map.
                 attributes = {
                     "len": "0.85", "labeldistance": "1.6"} | edge_labels(i, j)
                 lines.append(
-                    f'  {node_name(i)} -- {node_name(j)} '
-                    f'[{attr_string(attributes)}];')
+                    f"  {node_name(i)} -- {node_name(j)} "
+                    f"[{attr_string(attributes)}];")
         lines.append("}")
         return "\n".join(lines) + "\n"
 

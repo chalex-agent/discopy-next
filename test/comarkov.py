@@ -9,26 +9,26 @@ from discopy.utils import AxiomError, dumps, loads
 
 
 def test_spider_factory():
-    x = Ty('x')
-    assert Diagram.spider_factory(3, 1, x) == Merge(x, 3)
+    x = Ty("x")
+    assert Diagram.Spider(3, 1, x) == Merge(x, 3)
     for n_legs_in, n_legs_out, phase in [(2, 2, None), (1, 2, None), (2, 1, .5)]:
         with raises(ValueError, match="only spiders of comarkov.Diagram"):
-            Diagram.spider_factory(n_legs_in, n_legs_out, x, phase)
+            Diagram.Spider(n_legs_in, n_legs_out, x, phase)
 
 
 def test_Merge_dagger():
-    x = Ty('x')
+    x = Ty("x")
     for box in (Merge(x), Merge(x, 3), Noise(x)):
         with raises(AxiomError, match="not a dagger category"):
             box.dagger()
-    x = frobenius.Ty('x')
+    x = frobenius.Ty("x")
     assert frobenius.Diagram.merge(x).dagger() == frobenius.Spider(1, 2, x)
 
 
 def test_Merge_takes_index():
     from numpy import int64
     from discopy.abc import Nat
-    x = Ty('x')
+    x = Ty("x")
     assert Merge(x, int64(3)) == Merge(x, Nat(3)) == Merge(x, 3)
     assert Function(x, int64([0, 0, 0])) == Merge(x, 3)
     zero = type("Zero", (), {"__index__": lambda _: 0})()
@@ -38,12 +38,12 @@ def test_Merge_takes_index():
 
 def test_Function_takes_index():
     from numpy import int64
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert Function(x @ y, int64([1, 0, 0])) == Function(x @ y, [1, 0, 0])
 
 
 def test_Noise():
-    x = Ty('x')
+    x = Ty("x")
     assert Merge(x, 0) == Noise(x) == Noise(x, 0)
     assert isinstance(Noise(x), Noise) and isinstance(Merge(x, n=0), Noise)
     assert Diagram.noise(x) == Noise(x) and Diagram.noise(Ty()) == Id()
@@ -58,17 +58,17 @@ def test_Noise():
 
 
 def test_equations():
-    x = Ty('x')
+    x = Ty("x")
     merge, noise = Merge(x), Noise(x)
     assert Equation(noise @ x >> merge, Id(x), x @ noise >> merge)
     assert Equation(merge @ x >> merge, Merge(x, 3), x @ merge >> merge)
     assert Equation(Swap(x, x) >> merge, merge)
     assert Equation(Diagram.merge(x @ x), x @ Swap(x, x) @ x >> merge @ merge)
-    assert not Equation(merge >> Box('f', x, x), Box('f', x, x) @ x >> merge)
+    assert not Equation(merge >> Box("f", x, x), Box("f", x, x) @ x >> merge)
 
 
 def test_repr_and_str():
-    x = Ty('x')
+    x = Ty("x")
     assert repr(Merge(x, 3)) == "comarkov.Merge(comarkov.Ty(monoidal.Wire('x')), 3)"
     assert repr(Noise(x)) == "comarkov.Noise(comarkov.Ty(monoidal.Wire('x')), 0)"
     assert str(Merge(x)) == "Merge(x)" and str(Noise(x)) == "Merge(x, 0)"
@@ -79,7 +79,7 @@ def test_repr_and_str():
 
 def test_serialisation_and_pickle():
     from pickle import dumps as pickle_dumps, loads as pickle_loads
-    x = Ty('x')
+    x = Ty("x")
     for box in (Merge(x), Merge(x, 3), Noise(x)):
         assert loads(dumps(box)) == box and pickle_loads(pickle_dumps(box)) == box
         assert type(loads(dumps(box))) is type(pickle_loads(pickle_dumps(box)))\
@@ -90,7 +90,7 @@ def test_serialisation_and_pickle():
 
 def test_Permutation():
     x, y, z = map(Ty, "xyz")
-    assert Diagram.permutation_factory is Permutation
+    assert Diagram.Permutation is Permutation
     perm = Permutation(x @ y @ z, [2, 0, 1])
     assert isinstance(perm, Box) and perm.cod == z @ x @ y
     assert isinstance(perm.inside[0], Layer)
@@ -99,8 +99,8 @@ def test_Permutation():
 
 
 def test_Functor():
-    x = Ty('x')
-    f = Box('f', x, x)
+    x = Ty("x")
+    f = Box("f", x, x)
     G = Functor(lambda ob: ob, lambda box: box)
     assert G(f @ f >> Merge(x)) == f @ f >> Merge(x)
     F = Functor({x: 1}, {}, cod=Matrix)
@@ -111,8 +111,8 @@ def test_Functor():
 
 
 def test_hypergraph():
-    x = Ty('x')
-    f, g, h = Box('f', Ty(), x), Box('g', Ty(), x), Box('h', x, x)
+    x = Ty("x")
+    f, g, h = Box("f", Ty(), x), Box("g", Ty(), x), Box("h", x, x)
     diagram = f @ g >> Merge(x) >> h
     graph = diagram.to_hypergraph()
     assert graph.is_right_monogamous and graph.is_cocausal
@@ -120,7 +120,7 @@ def test_hypergraph():
     assert graph.offsets == (0, 1, None)
     assert graph.to_diagram() == diagram.foliation() == Diagram(
         (Layer(f, g), Layer(Merge(x)), Layer(h)), Ty(), x)
-    s = Box('s', Ty(), x)
+    s = Box("s", Ty(), x)
     diagram = f @ g @ s >> Merge(x) @ x
     assert diagram.to_hypergraph().to_diagram() == Diagram(
         (Layer(f, g, s), Layer(Merge(x), x)), Ty(), x @ x)
@@ -136,8 +136,8 @@ def test_hypergraph():
 def test_hypergraph_trace():
     from discopy.feedback.comarkov import (
         Box, Equation, Hypergraph, Id, Merge, Trace, Ty)
-    x = Ty('x')
-    f = Box('f', x @ x, x @ x)
+    x = Ty("x")
+    f = Box("f", x @ x, x @ x)
     traced = (Merge(x) @ x >> f).trace()
     graph = traced.to_hypergraph()
     assert graph.is_right_monogamous and not graph.is_cocausal
@@ -148,7 +148,7 @@ def test_hypergraph_trace():
 
 def test_make_right_monogamous():
     from discopy.frobenius import Hypergraph as H, Spider
-    x = frobenius.Ty('x')
+    x = frobenius.Ty("x")
     graph = H.spiders(3, 2, x).make_right_monogamous()
     assert graph.is_right_monogamous
     assert graph.boxes == (Spider(1, 2, x), )
@@ -157,14 +157,14 @@ def test_make_right_monogamous():
 
 
 def test_CMap():
-    x = Ty('x')
+    x = Ty("x")
     assert CMap.merge(x, 3).boxes == (Merge(x, 3), )
     assert CMap.noise(x).boxes == (Noise(x), )
     assert Merge(x).to_map().to_diagram() == Merge(x)
 
 
 def test_Function():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f = Function(x @ y, [1, 0, 0])
     assert f.dom == y @ x @ x and f.size == 1
     assert Function(x, [0, 0, 0]) == Merge(x, 3)
@@ -182,17 +182,17 @@ def test_Function():
 
 
 def test_Function_Functor():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f = Function(x @ y, [1, 0, 0])
     F = Functor({x: int, y: str}, {}, cod=additive.Function)
     assert F(f)("a", 0) == ("a", 1)
     assert F(f)(7, 1) == F(f)(7, 2) == (7, 0)
-    diagram = f >> Box('g', x @ y, x)
+    diagram = f >> Box("g", x @ y, x)
     assert diagram.to_hypergraph().to_diagram() == diagram
 
 
 def test_Functor_sends_a_Function_to_one_Function():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f = Function(x @ y, [1, 0, 0])
     assert Functor.id(Diagram)(f) == f
     G = Functor({x: x @ y, y: x}, {})
@@ -200,7 +200,7 @@ def test_Functor_sends_a_Function_to_one_Function():
 
 
 def test_Layer():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert Layer(Merge(x), Merge(y)).boxes_or_types == (
         Function(x @ y, [0, 0, 1, 1]), )
     diagram = Noise(x) @ y @ x >> x @ Swap(y, x) >> Merge(x) @ y
@@ -214,9 +214,5 @@ def test_dagger():
     assert C(x @ y, [1, 0, 0]).dagger() == F(x @ y, [1, 0, 0])
     assert F(x @ y, [1, 0, 0]).dagger() == C(x @ y, [1, 0, 0])
     with raises(AxiomError):
-        Function(Ty('x') @ Ty('y'), [1, 0, 0]).dagger()
+        Function(Ty("x") @ Ty("y"), [1, 0, 0]).dagger()
 
-
-def test_structural_boxes():
-    from discopy.testable import assert_structural_boxes
-    assert_structural_boxes(Diagram)

@@ -16,6 +16,7 @@ return.
 """
 
 import importlib
+import os
 import pathlib
 import subprocess
 import sys
@@ -29,7 +30,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 UNIMPORTABLE = (
     "discopy/quantum/pennylane.py", "discopy/quantum/tk.py",
     "discopy/lambek/abstract/neural.py",
-    "discopy/lambek/categorial/bobcat.py", "discopy/neural/torch.py",
+    "discopy/lambek/spindle.py",
+    "discopy/lambek/bobcat.py", "discopy/neural/torch.py",
     "discopy/neural/geometric.py",
     "discopy/neural/kernels.py",
     "discopy/neural/cell.py", "discopy/neural/recursion.py",
@@ -108,6 +110,10 @@ def pytest_sessionfinish(session):
     when it exits: the controller kills a worker still alive ten seconds
     after it asked it to exit, and coverage saves at exit after every other
     exit handler, so a worker slow to shut down lost its data (#655, #799).
+
+    With ``COVERAGE_WORKERS`` naming a file, each worker appends a line to it,
+    its id, the number of workers and whether it measured anything, so that
+    the Coverage step of CI names a worker whose data is empty (#799).
     """
     if not hasattr(session.config, "workerinput"):
         return
@@ -118,6 +124,13 @@ def pytest_sessionfinish(session):
     if (current := coverage.Coverage.current()) is not None:
         current.stop()
         current.save()
+    if log := os.environ.get("COVERAGE_WORKERS"):
+        worker = session.config.workerinput
+        measured = current is not None and bool(
+            current.get_data().measured_files())
+        with open(log, "a", encoding="utf-8") as file:
+            file.write(f"{worker['workerid']} {worker['workercount']} "
+                       f"{'measured' if measured else 'empty'}\n")
 
 
 def test_xdist_worker_saves_coverage_before_it_is_killed(tmp_path):
@@ -136,11 +149,13 @@ def test_xdist_worker_saves_coverage_before_it_is_killed(tmp_path):
         "    atexit.register(time.sleep, 3)\n")
     (tmp_path / ".coveragerc").write_text(
         "[run]\npatch = subprocess\nsource = measured\n")
-    env = {"PYTHONPATH": str(ROOT / "test")}
+    workers = tmp_path / "coverage-workers"
+    env = {"PYTHONPATH": str(ROOT / "test"), "COVERAGE_WORKERS": str(workers)}
     subprocess.run([
         sys.executable, "-m", "coverage", "run", "-m", "pytest", "-n", "1",
         "-p", "plugin", "-p", "no:cacheprovider", "-q", "test_measured.py"],
         cwd=tmp_path, env=env, check=True)
+    assert workers.read_text() == "gw0 1 measured\n"
     subprocess.run([sys.executable, "-m", "coverage", "combine"],
                    cwd=tmp_path, check=True)
     result = subprocess.run(

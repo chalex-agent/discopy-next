@@ -7,7 +7,7 @@ feedback, whose wires carry a time step, see :mod:`~discopy.feedback`.
 An exponential and a product are wires of their own, delayed as a whole,
 leaving their factors alone: the delay is not a closed functor.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert (x << y).delay() != x.delay() << y.delay()
 >>> assert (x * y).delay() != x.delay() * y.delay()
 
@@ -57,7 +57,7 @@ from discopy.closed.markov import Equation  # noqa: F401
 from discopy.drawing import Drawing
 from discopy.feedback import markov
 from discopy.feedback.closed import symmetric
-from discopy.utils import BinaryBoxConstructor, factory_name, from_tree
+from discopy.utils import export, factory_name, from_tree
 
 
 class Wire(symmetric.Wire, closed.markov.Wire):
@@ -65,13 +65,15 @@ class Wire(symmetric.Wire, closed.markov.Wire):
 
 
 @factory
-class Ty(closed.markov.Ty, markov.Ty, symmetric.Ty):
+class Ty(  # ty: ignore[inconsistent-mro]
+        closed.markov.Ty, markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
-    generator_factory = Wire
+    Atom = Wire
 
 
 class Exp(Wire, closed.markov.Exp, symmetric.Exp):
     """ An exponential object with a time step, delayed as a whole. """
+    serialised_attrs = ("base", "exponent", "*", "time_step")
     ob = Ty
 
     @cached_property
@@ -93,6 +95,7 @@ class Exp(Wire, closed.markov.Exp, symmetric.Exp):
             + f"({self.base!r}, {self.exponent!r}{self.repr_time_step()})"
 
 
+@Ty.extend
 class Product(closed.markov.Product, Wire):
     """
     The product of a tuple of types with a time step, delayed as a whole.
@@ -100,6 +103,7 @@ class Product(closed.markov.Product, Wire):
     >>> X, Y = Ty("X"), Ty("Y")
     >>> assert eval(repr((X * Y).delay())) == (X * Y).delay()
     """
+    serialised_attrs = ("*factors", "time_step")
     ob = Ty
 
     @cached_property
@@ -119,17 +123,17 @@ class Product(closed.markov.Product, Wire):
             + feedback.str_delayed(self.time_step)
 
     def __repr__(self):
-        args = ', '.join(map(repr, self.factors)) + self.repr_time_step()
+        args = ", ".join(map(repr, self.factors)) + self.repr_time_step()
         return factory_name(type(self)) + f"({args.removeprefix(', ')})"
 
     def to_tree(self):
         return feedback.Wire.to_tree(self) | {
-            'factors': [typ.to_tree() for typ in self.factors]}
+            "factors": [typ.to_tree() for typ in self.factors]}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['factors']),
-                   time_step=tree.get('time_step', 0))
+        return cls(*map(from_tree, tree["factors"]),
+                   time_step=tree.get("time_step", 0))
 
 
 class Unitype(closed.markov.Unitype, Exp):
@@ -146,6 +150,8 @@ class Unitype(closed.markov.Unitype, Exp):
     >>> assert U == U >> U
     >>> assert U.delay() == (U >> U).delay() != U.delay() >> U.delay()
     """
+    serialised_attrs = ("time_step", )
+
     def __init__(self, time_step: int = 0):
         monoidal.Wire.__init__(self, "U")
         self.time_step = time_step
@@ -174,12 +180,12 @@ class Unitype(closed.markov.Unitype, Exp):
             f"{self.repr_time_step().removeprefix(', ')})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'time_step': self.time_step}
+        return {"factory": factory_name(type(self)),
+                "time_step": self.time_step}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree.get('time_step', 0))
+        return cls(tree.get("time_step", 0))
 
 
 @factory
@@ -188,13 +194,14 @@ class Diagram(closed.markov.Diagram, markov.Diagram, symmetric.Diagram):
     A closed feedback diagram is a closed diagram and a Markov feedback
     diagram.
     """
-    trace_factory: ClassVar[type["Trace"]]  # ty: ignore[invalid-type-form]
+    Trace: ClassVar[type["feedback.Trace"]]  # ty: ignore[invalid-type-form]
     ob = Ty
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=Functor)
 
 
+@Diagram.extend
 class Box(closed.markov.Box, markov.Box, symmetric.Box, Diagram):
     """ A closed feedback box is a closed and a Markov feedback box. """
     serialised_attrs = markov.Box.serialised_attrs
@@ -215,7 +222,7 @@ class Timed(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> ev = Eval(x << y, left=True).delay()
     >>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
     >>> assert ev.x == x << y and ev == Eval(x << y, True, time_step=1)
@@ -237,43 +244,42 @@ class Timed(Box):
     def dagger(self):
         return super().dagger().delay(self.time_step)
 
-    def repr_time_step(self) -> str:
-        """ The keyword of the time step, as :meth:`__repr__` reads it. """
-        return f", time_step={self.time_step}" if self.time_step else ""
+    @property
+    def rule(self):
+        """
+        The rule the box concludes when it is not delayed: a functor sends a
+        delayed box as any other, the delay being no closed functor.
 
-    def __repr__(self):
-        return super().__repr__()[:-1] + self.repr_time_step() + ")"
+        Example
+        -------
+        >>> ev = Eval(Ty("x") << Ty("y"))
+        >>> assert ev.rule is not None and ev.delay().rule is None
+        """
+        return None if self.time_step else super().rule
 
     def __str__(self):
         return super().__str__() + feedback.str_delayed(self.time_step)
 
-    def to_tree(self):
-        tree = super().to_tree()
-        if self.time_step:
-            tree['time_step'] = self.time_step
-        return tree
 
-    @classmethod
-    def from_tree(cls, tree):
-        return super().from_tree(tree).delay(tree.get('time_step', 0))
-
-
+@Diagram.extend
 class Eval(Timed, closed.markov.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> print(Eval(x << y, left=False).delay())
     Eval(y >> x, left=False).d
     """
     serialised_attrs = closed.markov.Eval.serialised_attrs + ("time_step", )
 
 
+@Diagram.extend
 class Curry(Timed, closed.markov.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.markov.Curry.serialised_attrs + ("time_step", )
 
 
+@Diagram.extend
 class Pack(Timed, closed.markov.Pack):
     """
     The packing of a product type, with a time step.
@@ -281,6 +287,8 @@ class Pack(Timed, closed.markov.Pack):
     >>> X, Y = Ty("X"), Ty("Y")
     >>> assert Pack(X * Y).delay().dagger() == Unpack(X * Y, time_step=1)
     """
+    serialised_attrs = closed.markov.Pack.serialised_attrs + ("time_step", )
+
     def __init__(self, typ: Ty, time_step: int = 0):
         Timed.__init__(self, typ, time_step=time_step)
 
@@ -289,73 +297,29 @@ class Pack(Timed, closed.markov.Pack):
         return (getattr(self, self.side).delay(-self.time_step), )
 
     def dagger(self):
-        return Unpack(*self.__getnewargs__(), time_step=self.time_step)
-
-    def __repr__(self):
-        product, = self.__getnewargs__()
-        return factory_name(type(self))\
-            + f"({product!r}{self.repr_time_step()})"
+        return self.ar.Unpack(*self.__getnewargs__(), time_step=self.time_step)
 
     __str__ = closed.markov.Box.__str__
 
-    def to_tree(self):
-        return closed.markov.Pack.to_tree(self) | (
-            {'time_step': self.time_step} if self.time_step else {})
 
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree[cls.side]), time_step=tree.get(
-            'time_step', 0))
-
-
+@Diagram.extend
 class Unpack(Timed, closed.markov.Unpack):
     """ The unpacking of a product type, with a time step. """
+    serialised_attrs = closed.markov.Unpack.serialised_attrs + ("time_step", )
     __init__ = Pack.__init__
 
     def dagger(self):
-        return Pack(*self.__getnewargs__(), time_step=self.time_step)
+        return self.ar.Pack(*self.__getnewargs__(), time_step=self.time_step)
 
-    __getnewargs__, __repr__, __str__ = (
-        Pack.__getnewargs__, Pack.__repr__, Pack.__str__)
-    to_tree, from_tree = Pack.to_tree, classmethod(Pack.from_tree.__func__)
+    __getnewargs__, __str__ = Pack.__getnewargs__, Pack.__str__
 
 
-class Cofunction(closed.markov.Cofunction, markov.Cofunction, Box):
-    """
-    A cofunction in a closed feedback diagram.
-
-    >>> x = Ty('x')
-    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
-    """
+Diagram.Cofunction.register(Diagram.Permutation)
 
 
-class Permutation(
-        closed.markov.Permutation, markov.Permutation, symmetric.Permutation,
-        Box):
-    """ A permutation in a closed feedback diagram. """
-
-
-Cofunction.register(Permutation)
-
-
-class Swap(Permutation, closed.markov.Swap, markov.Swap, symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    """ A swap in a closed feedback diagram. """
-
-
-class Copy(closed.markov.Copy, markov.Copy, Cofunction):
-    """ A copy in a closed feedback diagram. """
-
-
-class Discard(closed.markov.Discard, markov.Discard, Copy):
-    """ A discard in a closed feedback diagram. """
-
-
-class Sum(closed.markov.Sum, markov.Sum, symmetric.Sum, Box):
-    """ A closed feedback sum is a closed and a feedback sum. """
-
-
-class Functor(closed.markov.Functor, markov.Functor, symmetric.Functor):
+@Diagram.extend
+class Functor(  # ty: ignore[inconsistent-mro]
+        closed.markov.Functor, markov.Functor, symmetric.Functor):
     """
     A closed feedback functor is a closed and a feedback functor: a delayed
     wire or box goes through the delay of the codomain.
@@ -375,31 +339,44 @@ class Functor(closed.markov.Functor, markov.Functor, symmetric.Functor):
         return super().__call__(other)
 
 
-Diagram.functor_factory = Functor
+@Diagram.extend
+class Feedback:
+    """
+    A feedback is linear when its argument is.
+
+    Example
+    -------
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x @ y.delay(), x @ y)
+    >>> assert issubclass(Diagram.Feedback, Feedback)
+    >>> assert f.feedback().is_linear
+    """
+    is_linear = property(lambda self: self.arg.is_linear)
+
+
+@Diagram.extend
+class Feedforward:
+    """
+    A feedforward is linear when its argument is.
+
+    Example
+    -------
+    >>> assert issubclass(Diagram.Feedforward, Feedforward)
+    >>> assert Diagram.Feedforward.is_linear is Feedback.is_linear
+    """
+    is_linear = Feedback.is_linear
+
+
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
         messages.CURRY_HAS_NO_DAGGER))
-Diagram.copy_factory = Copy
-Diagram.cofunction_factory = Cofunction
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-for structural in (Feedback, Feedforward):
-    structural.is_linear = property(lambda self: self.arg.is_linear)
-Diagram.box_factory = Box
-Diagram.pack_factory = Pack
-Diagram.unpack_factory = Unpack
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
-Ty.under_factory = Ty.over_factory = staticmethod(Exp)
-Ty.product_factory = Product
+Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id
 
-
 Bubble = Box.from_args
+
+export(__name__)

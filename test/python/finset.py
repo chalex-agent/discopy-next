@@ -71,7 +71,7 @@ def test_FinSet():
     assert permutation != [1, 0] and hash(permutation) == hash((1, 0))
     assert permutation.embed([2, 0], 3) == (2, 1, 0)
 
-    x = Ty('x')
+    x = Ty("x")
     copy, discard, swap = Diagram.copy(x), Diagram.copy(x, 0), Diagram.swap(x, x)
     F = Functor({x: 1}, {}, cod=finset.Cofunction)
 
@@ -189,8 +189,8 @@ def test_Functor_into_Cospan_takes_its_dagger():
     from discopy.abc import DaggerCategory, Nat
     from discopy.python.finset import Cospan
     assert issubclass(Cospan, DaggerCategory)
-    x = monoidal.Ty('x')
-    f = monoidal.Box('f', x, x @ x)
+    x = monoidal.Ty("x")
+    f = monoidal.Box("f", x, x @ x)
     F = monoidal.Functor({x: Nat(1)}, {f: Cospan.copy(1)}, cod=Cospan)
     assert F(f.dagger()) == Cospan.copy(1).dagger() == Cospan.merge(1)
 

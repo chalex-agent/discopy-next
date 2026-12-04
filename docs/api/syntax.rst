@@ -40,6 +40,7 @@ table.
     symmetric
     markov
     comarkov
+    biproduct
     closed
     linear
     rigid
@@ -50,7 +51,6 @@ table.
     hypergraph
     cmap
     rewrite
-    inet
 
 Utilities shared by every module: serialisation, factories and configuration.
 

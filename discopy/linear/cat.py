@@ -32,8 +32,8 @@ The promotion of an arrow ``!x -> y`` to ``!x -> !y`` is the digging then
 the bang, and derelicting it is the arrow up to the comonad laws, which the
 free category does not quotient by.
 
->>> x, y = Ob('x'), Ob('y')
->>> g = Box('g', x.bang(), y)
+>>> x, y = Ob("x"), Ob("y")
+>>> g = Box("g", x.bang(), y)
 >>> promotion = Digging(x) >> g.bang()
 >>> assert (promotion.dom, promotion.cod) == (x.bang(), y.bang())
 >>> assert promotion >> Dereliction(y) != g
@@ -50,6 +50,7 @@ from discopy import cat, messages
 from discopy.abc import Category, ComonadCategory, DaggerCategory
 from discopy.cat import factory
 from discopy.utils import (
+    export,
     AxiomError, assert_isinstance, factory_name, from_tree, get_origin)
 
 
@@ -57,7 +58,7 @@ class Ob(cat.Ob):
     """
     An object with a bang, a :class:`~discopy.cat.Ob` that may be banged.
     """
-    bang_factory: ClassVar[type[BangOb]]
+    Bang: ClassVar[type[BangOb]]
 
     def bang(self) -> Ob:
         """
@@ -65,11 +66,11 @@ class Ob(cat.Ob):
 
         Example
         -------
-        >>> x = Ob('x')
+        >>> x = Ob("x")
         >>> assert x.bang() == BangOb(x) != x
         >>> assert eval(str(x.bang().bang())) == x.bang().bang()
         """
-        return self.bang_factory(self)
+        return self.Bang(self)
 
 
 class BangOb(Ob):
@@ -82,10 +83,11 @@ class BangOb(Ob):
     Example
     -------
     >>> from discopy import linear
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert eval(repr(BangOb(x))) == BangOb(x)
     >>> assert str(BangOb(x)) == "x.bang()"
     """
+    serialised_attrs = ("arg", )
     ob = Ob
 
     def __init__(self, arg: Ob):
@@ -112,15 +114,15 @@ class BangOb(Ob):
         return factory_name(type(self)) + f"({self.arg!r})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree()}
+        return {"factory": factory_name(type(self)),
+                "arg": self.arg.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']))
+        return cls(from_tree(tree["arg"]))
 
 
-Ob.bang_factory = BangOb
+Ob.Bang = BangOb
 
 
 @factory
@@ -135,11 +137,11 @@ class Arrow(cat.Arrow, ComonadCategory):
         dom (Ob) : The domain of the arrow, i.e. its input.
         cod (Ob) : The codomain of the arrow, i.e. its output.
     """
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    bang_factory: ClassVar[type["Bang"]]
-    dereliction_factory: ClassVar[type["Dereliction"]]
-    digging_factory: ClassVar[type["Digging"]]
+    Box: ClassVar[type["cat.Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Bang: ClassVar[type["Bang"]]
+    Dereliction: ClassVar[type["Dereliction"]]
+    Digging: ClassVar[type["Digging"]]
 
     ob = Ob
     dagger_involution = DaggerCategory.dagger_involution.failing(
@@ -155,29 +157,26 @@ class Arrow(cat.Arrow, ComonadCategory):
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, y)
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f = Box("f", x, y)
         >>> assert f.bang() == Bang(f) and f.bang().dom == x.bang()
         >>> assert Arrow.id(x).bang() != Arrow.id(x.bang())
         """
-        return self.bang_factory(self)
+        return self.Bang(self)
 
     @classmethod
-    def dereliction(cls, x: Ob) -> Dereliction:
+    def dereliction(cls, x: Ob) -> "Dereliction":
         """ Wrapper around :class:`Dereliction`. """
-        return cls.dereliction_factory(x)
+        return cls.Dereliction(x)
 
     @classmethod
-    def digging(cls, x: Ob) -> Digging:
+    def digging(cls, x: Ob) -> "Digging":
         """ Wrapper around :class:`Digging`. """
-        return cls.digging_factory(x)
+        return cls.Digging(x)
 
 
-class Box(cat.Box, Arrow):
-    """ A box in the free comonad category. """
-
-
-class Bang(Box):
+@Arrow.factory
+class Bang(Arrow.Box):
     """
     The bang ``!f : !x -> !y`` of an arrow ``f : x -> y``, a box with ``f``
     as its arg.
@@ -188,8 +187,8 @@ class Bang(Box):
     Example
     -------
     >>> from discopy import linear
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, y)
     >>> assert Bang(f).dom == x.bang() and Bang(f).cod == y.bang()
     >>> assert eval(repr(Bang(f))) == Bang(f) and eval(str(Bang(f))) == Bang(f)
     >>> print(Bang(f >> f[::-1]))
@@ -199,61 +198,30 @@ class Bang(Box):
 
     def __init__(self, arg: Arrow):
         dom, cod = arg.dom.bang(), arg.cod.bang()
-        Box.__init__(self, f"({arg}).bang()", dom, cod, args=(arg, ))
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.arg!r})"
+        Arrow.Box.__init__(self, f"({arg}).bang()", dom, cod, args=(arg, ))
 
     def __str__(self):
         return self.name
-
-    def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']))
 
     def dagger(self) -> Bang:
         """ The dagger of a bang is the bang of the dagger. """
         return type(self)(self.arg.dagger())
 
 
-class Structural(Box):
+@Arrow.factory
+class Structural(cat.Structural, Arrow.Box):
     """
-    A structural box of a comonad category, built from the objects of its
-    :attr:`serialised_attrs` rather than a name and a boundary: its name is
-    the call on them, which is its string.
+    A structural box of a comonad category, built from objects rather than a
+    name and a boundary, see :class:`cat.Structural
+    <discopy.cat.Structural>`: its name is the call on them, which is its
+    string.
     """
-    def __getnewargs__(self):
-        """ The arguments of the constructor. """
-        return tuple(getattr(self, attr) for attr in self.serialised_attrs)
-
-    def __repr__(self):
-        arguments = (
-            repr(value) for value in self.__getnewargs__()
-            if value is not None)
-        return f"{factory_name(type(self))}({', '.join(arguments)})"
-
-    def to_tree(self):
-        return {'factory': factory_name(type(self))} | {
-            attr: value.to_tree() if isinstance(value, cat.Ob) else value
-            for attr, value in zip(
-                self.serialised_attrs, self.__getnewargs__())}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(**{
-            attr: from_tree(value) if isinstance(value, dict) else value
-            for attr, value in tree.items() if attr != "factory"})
-
     def dagger(self):
         """
         A structural box has no dagger, but for the exchange of
         :mod:`linear.monoidal <discopy.linear.monoidal>`.
 
-        >>> Dereliction(Ob('x')).dagger()
+        >>> Dereliction(Ob("x")).dagger()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Dereliction(x) has no dagger: ...
@@ -261,6 +229,7 @@ class Structural(Box):
         raise AxiomError(messages.BANG_HAS_NO_DAGGER.format(self))
 
 
+@Arrow.factory
 class Dereliction(Structural):
     """
     The dereliction ``!x -> x``, the counit of the bang and the rule of !L*
@@ -271,7 +240,7 @@ class Dereliction(Structural):
 
     Example
     -------
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert Dereliction(x).dom == x.bang() and Dereliction(x).cod == x
     """
     serialised_attrs = ("x", )
@@ -282,6 +251,7 @@ class Dereliction(Structural):
         super().__init__(f"Dereliction({x})", x.bang(), x)
 
 
+@Arrow.factory
 class Digging(Structural):
     """
     The digging ``!x -> !!x``, the comultiplication of the bang.
@@ -291,7 +261,7 @@ class Digging(Structural):
 
     Example
     -------
-    >>> x = Ob('x')
+    >>> x = Ob("x")
     >>> assert Digging(x).cod == x.bang().bang()
     """
     serialised_attrs = ("x", )
@@ -303,15 +273,12 @@ class Digging(Structural):
 
 
 Id = Arrow.id
-Arrow.box_factory = Box
-Arrow.bang_factory = Bang
-Arrow.dereliction_factory = Dereliction
-Arrow.digging_factory = Digging
 for law in sorted(set(ComonadCategory.axioms) - set(Category.axioms)):
     setattr(Arrow, law, getattr(ComonadCategory, law).failing(
         messages.FREE_BANG))
 
 
+@Arrow.extend
 class Functor(cat.Functor):
     """
     A functor from the free comonad category: into a comonad category it
@@ -321,8 +288,8 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> x, y = Ob('x'), Ob('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ob("x"), Ob("y")
+    >>> f = Box("f", x, y)
     >>> F = Functor({x: y, y: x}, {f: f[::-1]})
     >>> assert F(Digging(x) >> f.bang().bang() >> Dereliction(y).bang())\\
     ...     == Digging(y) >> f[::-1].bang().bang() >> Dereliction(x).bang()
@@ -361,4 +328,4 @@ class Functor(cat.Functor):
         return super().__call__(other)
 
 
-Arrow.functor_factory = Functor
+export(__name__)

@@ -77,7 +77,8 @@ from discopy import (
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
     ComarkovCategory, MarkovCategory, SymmetricCategory, TracedCategory)
-from discopy.testable import Equation, TestableGeneric, quotient
+from discopy.testable import (
+    Equation, Equation as AbstractEquation, TestableGeneric, quotient)
 from discopy.utils import (
     AxiomError, assert_iscomposable, assert_isinstance, classproperty,
     factory_name, get_origin, unbiased)
@@ -172,15 +173,25 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     cod: ob  # ty: ignore[invalid-type-form]
     forward: category
     backward: category
-    residual: category.ob = None  # ty: ignore[invalid-assignment]
+    residual: category.ob = None  # ty: ignore[invalid-type-form]
 
     @classmethod
-    def equation_factory(cls, *terms: Symmetric) -> Equation:
+    def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and the
         inside of their :meth:`to_int` up to the equation of the underlying
         category, e.g. its hypergraph, so that two lenses are equal when they
         wire the same legs, whatever their residual.
+
+        Example
+        -------
+        >>> from discopy.python import Function
+        >>> A = Ty[Function.ob]((int, ), (int, ))
+        >>> lens = Markov[Function](A, A,
+        ...     Function(lambda a: a, (int, ), (int, )),
+        ...     Function(lambda a, a_: a_, (int, int), (int, )))
+        >>> M = Markov[Function]
+        >>> assert M.Equation(lens, lens >> M.id(A))
         """
         return Equation(*terms, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.to_int().inside)))
@@ -262,7 +273,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         Example
         -------
         >>> from discopy.symmetric import Ty as T, Diagram
-        >>> x, x_ = T('x'), T("x'")
+        >>> x, x_ = T("x"), T("x'")
         >>> X = Ty(x, x_)
         >>> assert Symmetric.id(X)\\
         ...     == Symmetric.lift(Diagram.id(x), Diagram.id(x_))
@@ -289,8 +300,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
         >>> m, n = map(T, "mn")
         >>> X, Y, Z = Ty(x, x_), Ty(y, y_), Ty(z, z_)
-        >>> f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> g = Symmetric(Y, Z, Box('g', y, z @ n), Box("g'", n @ z_, y_), n)
+        >>> f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> g = Symmetric(Y, Z, Box("g", y, z @ n), Box("g'", n @ z_, y_), n)
         >>> assert (f >> g).residual == m @ n
         >>> assert (f >> g).forward\\
         ...     == f.forward >> g.forward @ m >> z @ Diagram.swap(n, m)
@@ -327,8 +338,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         ...     T, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"])
         >>> m, k = map(T, "mk")
         >>> X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
-        >>> f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> h = Symmetric(Z, W, Box('h', z, w @ k), Box("h'", k @ w_, z_), k)
+        >>> f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> h = Symmetric(Z, W, Box("h", z, w @ k), Box("h'", k @ w_, z_), k)
         >>> assert (f @ h).residual == m @ k
         >>> assert (f @ h).dom == X @ Z and (f @ h).cod == Y @ W
         >>> assert (f @ h).forward\\
@@ -374,7 +385,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         return cls.lift(cls.category.swap(left.positive, right.positive),
                         cls.category.swap(right.negative, left.negative))
 
-    def to_int(self) -> interaction.Diagram:
+    def to_int(self) -> interaction.Compact:
         """
         The integer diagram `dom.positive @ cod.negative -> cod.positive @
         dom.negative` of a lens over a traced category: the two legs side
@@ -387,7 +398,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> from discopy.symmetric import Ty as T, Box
         >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
         >>> f = Symmetric(Ty(x, x_), Ty(y, y_),
-        ...           Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
+        ...           Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
         >>> f.to_int().draw(doctest="docs/_static/lens/to-int.svg")
 
         .. image:: /_static/lens/to-int.svg
@@ -396,8 +407,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         inside = self.forward @ self.cod.negative\
             >> self.cod.positive @ self.backward
         ob = interaction.Ty[self.ob.natural]
-        diagram = interaction.Diagram[
-            self.category]  # ty: ignore[invalid-type-form]
+        diagram = interaction.Compact[self.category]
         return diagram(inside, ob(*self.dom), ob(*self.cod))
 
     def to_markov(self) -> Markov:
@@ -431,7 +441,7 @@ class Traced(Symmetric, TracedCategory):
     >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram
     >>> x, x_, u, u_, m = map(T, ["x", "x'", "u", "u'", "m"])
     >>> X, U = Ty[T](x, x_), Ty[T](u, u_)
-    >>> f = Traced(X @ U, X @ U, Box('f', x @ u, x @ u @ m),
+    >>> f = Traced(X @ U, X @ U, Box("f", x @ u, x @ u @ m),
     ...            Box("f'", m @ x_ @ u_, x_ @ u_), m)
     >>> assert f.trace().dom == X == f.trace().cod
     >>> assert f.trace().forward\\
@@ -491,8 +501,8 @@ class Traced(Symmetric, TracedCategory):
         return type(self)(x, y, forward.trace(len(u)),
                           self.backward.trace(len(u_)), self.residual)
 
-    split_memory = interaction.Diagram.split_memory
-    memory_size = interaction.Diagram.memory_size
+    split_memory = interaction.Ribbon.split_memory
+    memory_size = interaction.Ribbon.memory_size
 
 
 class Markov(Symmetric):
@@ -515,7 +525,7 @@ class Markov(Symmetric):
     >>> from discopy.markov import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Markov(Ty(x, x_), Ty(y, y_),
-    ...            Box('get', x, y), Box('put', x @ y_, x_))
+    ...            Box("get", x, y), Box("put", x @ y_, x_))
     >>> assert f.residual == x and f.backward == f.put
     >>> assert f.forward == Diagram.copy(x) >> f.get @ x
     >>> f.to_int().draw(doctest="docs/_static/lens/markov.svg")
@@ -559,6 +569,8 @@ class Markov(Symmetric):
     put = property(lambda self: self.backward)
 
     unitality = Symmetric.unitality.failing(messages.LENS_NATURALITY)
+    twist_naturality = Symmetric.twist_naturality.failing(
+        messages.LENS_NATURALITY)
     associativity = Symmetric.associativity.failing(messages.LENS_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
         messages.LENS_NATURALITY)
@@ -694,7 +706,7 @@ class Comarkov(Markov, MarkovCategory):
     Example
     -------
     >>> from discopy.frobenius import Ty as T, Diagram
-    >>> x, x_ = T('x'), T("x'")
+    >>> x, x_ = T("x"), T("x'")
     >>> X = Ty[T](x, x_)
     >>> copy = Comarkov.copy(X)
     >>> assert copy.dom == X and copy.cod == X @ X
@@ -803,7 +815,7 @@ class Prism(Symmetric):
     >>> from discopy.comarkov import Ty as T, Box, Diagram
     >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
     >>> f = Prism(Ty(x, x_), Ty(y, y_),
-    ...           Box('match', x, x_ @ y), Box('build', y_, x_))
+    ...           Box("match", x, x_ @ y), Box("build", y_, x_))
     >>> assert f.residual == x_
     >>> assert f.backward == x_ @ f.build >> Diagram.merge(x_)
     >>> f.to_int().draw(doctest="docs/_static/lens/prism.svg")
@@ -844,6 +856,8 @@ class Prism(Symmetric):
         super().__init__(dom, cod, forward, backward, negative)
 
     unitality = Symmetric.unitality.failing(messages.PRISM_NATURALITY)
+    twist_naturality = Symmetric.twist_naturality.failing(
+        messages.PRISM_NATURALITY)
     associativity = Symmetric.associativity.failing(
         messages.PRISM_NATURALITY)
     tensor_whiskering = Symmetric.tensor_whiskering.failing(
@@ -872,7 +886,7 @@ class Prism(Symmetric):
         >>> from discopy.comarkov import Ty as T, Box
         >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
         >>> f = Prism(Ty(x, x_), Ty(y, y_),
-        ...           Box('match', x, x_ @ y), Box('build', y_, x_))
+        ...           Box("match", x, x_ @ y), Box("build", y_, x_))
         >>> assert f.to_lens().dom == Ty(x_, x)
         >>> assert f.to_lens().get.inside == f.build
         >>> assert f.to_lens().put.inside == f.match
@@ -949,9 +963,9 @@ class Prism(Symmetric):
         >>> from discopy.comarkov import Ty as T, Box, Diagram
         >>> x, x_, y, y_, z, z_ = map(T, ["x", "x'", "y", "y'", "z", "z'"])
         >>> f = Prism(Ty(x, x_), Ty(y, y_),
-        ...           Box('f', x, x_ @ y), Box("f'", y_, x_))
+        ...           Box("f", x, x_ @ y), Box("f'", y_, x_))
         >>> g = Prism(Ty(y, y_), Ty(z, z_),
-        ...           Box('g', y, y_ @ z), Box("g'", z_, y_))
+        ...           Box("g", y, y_ @ z), Box("g'", z_, y_))
         >>> assert (f >> g).build == g.build >> f.build
         >>> assert (f >> g).match == f.match >> x_ @ g.match\\
         ...     >> x_ @ f.build @ z >> Diagram.merge(x_) @ z

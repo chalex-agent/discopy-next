@@ -61,7 +61,7 @@ def test_conjugation_ZX(box):
 def test_conjugation_ZW():
     diagram = photonic.TBS(0.24, 0.86).get_kraus()
     lhs = Discard(qmode ** 2)
-    rhs = Channel('diagram', diagram) >> Discard(qmode ** 2)
+    rhs = Channel("diagram", diagram) >> Discard(qmode ** 2)
     lhs_tensor = lhs.double().to_tensor().eval().array
     rhs_tensor = rhs.double().to_tensor().eval().array
     assert np.allclose(lhs_tensor, rhs_tensor)

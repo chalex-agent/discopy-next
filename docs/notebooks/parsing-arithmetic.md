@@ -11,8 +11,8 @@ import marimo as mo
 
 The sequence `a + b * c` has two readings, `a + (b * c)` and `(a + b) * c`, and the convention that `*` binds tighter than `+` picks the first one.
 In this notebook we teach a neural network that convention from examples, with nothing but the modules
-[`lambek.abstract.proofnet`](../../_api/discopy.lambek.abstract.proofnet.html) and
-[`lambek.abstract.neural`](../../_api/discopy.lambek.abstract.neural.html):
+[`lambek.abstract.proofnet`](../_api/discopy.lambek.abstract.proofnet.html) and
+[`lambek.abstract.neural`](../_api/discopy.lambek.abstract.neural.html):
 the network never sees a bracket, it learns to link the operands of each operator.
 
 ## Formulae are terms
