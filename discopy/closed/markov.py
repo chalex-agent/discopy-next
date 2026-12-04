@@ -65,8 +65,8 @@ Axioms
 :meth:`~discopy.closed.monoidal.Diagram.curry` and
 :meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
 
->>> x, y, z = map(Ty, "xyz")
->>> f, g = Box("f", x, z << y), Box("g", x @ y, z)
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> f, g = Box("f", X, Z << Y), Box("g", X @ Y, Z)
 
 >>> Equation(f.uncurry().curry(), f).draw(
 ...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
@@ -113,7 +113,7 @@ class Ty(  # ty: ignore[inconsistent-mro]
 
     Applying a closed type to a function yields its :class:`Kappa`, e.g.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> t = X(lambda x: (X >> Y)(lambda f: f(x)))
     >>> t.draw(
     ...     doctest="docs/_static/closed/diagram.svg",
@@ -144,8 +144,8 @@ class Ty(  # ty: ignore[inconsistent-mro]
 
         Example
         -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert (x * y).is_product and (x * y @ Ty()).is_product
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X * Y).is_product and (X * Y @ Ty()).is_product
         """
         return len(self) == 1 and isinstance(self.inside[0], Product)
 
@@ -166,8 +166,8 @@ class Ty(  # ty: ignore[inconsistent-mro]
 
         Example
         -------
-        >>> x, y = closed.monoidal.Ty("x"), closed.monoidal.Ty("y")
-        >>> assert Ty.from_biclosed(x << y) == Ty.from_biclosed(y >> x)
+        >>> X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
+        >>> assert Ty.from_biclosed(X << Y) == Ty.from_biclosed(Y >> X)
         """
         return closed.monoidal.Functor(
             ob_map=lambda x: cls(x.inside[0].name),
@@ -193,7 +193,7 @@ class Product(Wire):
 
     Example
     -------
-    >>> X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    >>> X, Y, Z = map(Ty, "XYZ")
     >>> assert X * Y == Ty(Product(X, Y))
     >>> assert (X * Y) * Z != X * (Y * Z) != X.product(Y, Z)
 
@@ -343,7 +343,7 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, Y @ Y), Box("g", Y @ Y, Y)
         >>> diagram = Diagram.copy(X) >> f @ Diagram.discard(X) >> g
         >>> print(diagram.to_term())
@@ -419,7 +419,7 @@ class Pack(Structural, Box):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> assert Pack(X * Y).dom == X @ Y and Pack(X * Y).cod == X * Y
     >>> assert Pack(X * Y).dagger() == Unpack(X * Y)
     """
@@ -446,7 +446,7 @@ class Unpack(Structural, Box):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> assert Unpack(X * Y).dom == X * Y and Unpack(X * Y).cod == X @ Y
     >>> assert Unpack(X * Y).dagger() == Pack(X * Y)
     """
@@ -467,8 +467,8 @@ class Cofunction(markov.Cofunction, Box):
     """
     A Markov cofunction in a closed diagram, which copies or discards.
 
-    >>> x = Ty("x")
-    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    >>> X = Ty("X")
+    >>> assert Cofunction(X, [0, 0]) == Diagram.copy(X)
     """
 
     is_linear = False
@@ -564,7 +564,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
     ``x(f, left=True)`` is ``f(x)`` and an abstraction on the left is one on
     the right.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x = (X >> Y)("f"), X("x")
     >>> assert x(f, left=True) == f(x)
     """
@@ -621,7 +621,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> x, y = Variable("x", X), Variable("y", Y)
         >>> assert x.weaken(x.functor, [y, x])\\
         ...     == Diagram.swap(Y, X) >> X @ Diagram.discard(Y)
@@ -654,7 +654,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> x, y = Variable("x", X), Variable("y", Y)
         >>> term = Tuple(x, y, x)
         >>> assert term.share(term.functor, [x], [y], [x])\\
@@ -758,7 +758,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> choices = [4, 2, 0, 2, 0, 0, 2, 2]
         >>> print(TermBase.generate(Y << X, choices, [X], "x"))
         Ty()(lambda: X(lambda x0: c0(x0)(x0)))
@@ -937,7 +937,7 @@ class Lambda(TermBase):
     The abstraction ``var.cod(lambda var: body)`` of a variable in a term,
     which need not occur in it or may occur several times.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> term = Ty()(lambda: X(lambda x: Tuple(x, x)))
     >>> assert isinstance(term, Lambda) and term.cod == X >> X * X
     """
@@ -1049,7 +1049,7 @@ class Tuple(Compound):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> x, y = Variable("x", X), Variable("y", Y)
     >>> assert Tuple(x, y).cod == X * Y
     >>> assert Tuple(x, Tuple(y, x)).cod == X * (Y * X)
@@ -1149,7 +1149,7 @@ class Projection(Compound):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> x, y = Variable("x", X), Variable("y", Y)
     >>> assert Projection(Tuple(x, y), 1).cod == Y
     """
@@ -1243,7 +1243,7 @@ class Let(Compound):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x, y = (X >> Y)("f"), Variable("x", X), Variable("y", Y)
     >>> term = Let(f(x), (y, ), Tuple(y, y))
     >>> print(term)
@@ -1438,7 +1438,7 @@ class Substitution:
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x, y = (X >> Y)("f"), Variable("x", X), Variable("y", X)
     >>> assert Substitution({x: y})(X(lambda y: f(x))) == X(lambda y_: f(y))
     """

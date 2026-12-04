@@ -3,12 +3,12 @@ from discopy.drawing.nicer import (
     WEIGHTS, features, hand_score, make_nicer, rectangles, wires)
 
 
-x = Ty("x")
-f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x @ x, x)
-s, e = Box("s", Ty(), x), Box("e", x, Ty())
+X = Ty("X")
+f, g, h = Box("f", X, X), Box("g", X, X), Box("h", X @ X, X)
+s, e = Box("s", Ty(), X), Box("e", X, Ty())
 diagrams = [
-    f @ g, f @ x @ x >> x @ g @ x >> x @ x @ f >> h @ x >> h,
-    f @ f @ f >> f @ f @ f, s @ s >> f @ x >> e @ e, Box("long_name", x, x)]
+    f @ g, f @ X @ X >> X @ g @ X >> X @ X @ f >> h @ X >> h,
+    f @ f @ f >> f @ f @ f, s @ s >> f @ X >> e @ e, Box("long_name", X, X)]
 
 
 def test_features_are_finite_costs():
@@ -23,11 +23,11 @@ def test_wires_and_rectangles():
     assert len(wires(drawing)) == 4
     (l0, b0, r0, t0), (l1, b1, r1, t1) = rectangles(drawing)
     assert b0 == b1 and t0 == t1 and r0 <= l1
-    long = Box("a" * 40, x, x, min_width=0)
+    long = Box("a" * 40, X, X, min_width=0)
     assert features((long @ long).foliation().to_drawing())[
         "label_overlap"] == 1
     assert features((f @ g).foliation().to_drawing())["label_overlap"] == 0
-    assert features((Box("f", x, x, height=3) @ long).foliation(
+    assert features((Box("f", X, X, height=3) @ long).foliation(
     ).to_drawing())["label_overlap"] == 1
 
 
@@ -52,14 +52,14 @@ def test_make_nicer_takes_a_score():
 
 
 def test_rectangles_follow_height_and_label():
-    tall = Box("f", x, x, height=3).to_drawing()
+    tall = Box("f", X, X, height=3).to_drawing()
     (_, bottom, _, top), = rectangles(tall)
     assert (bottom, top) == (0.25, 2.75)
-    short = Box("a" * 40, x, x, drawing_name="f").to_drawing()
+    short = Box("a" * 40, X, X, drawing_name="f").to_drawing()
     (left, _, right, _), = rectangles(short)
     assert right - left == 0.5
 
-    latex = Box("$\\mathrm{f}$", x, x).to_drawing()
+    latex = Box("$\\mathrm{f}$", X, X).to_drawing()
     (left, _, right, _), = rectangles(latex)
     assert right - left == 0.5
 
@@ -68,7 +68,7 @@ def test_wires_and_misalignment_as_drawn():
     from discopy.rigid import Ty as T, Cup
     cup = Cup(T("x"), T("x").r).to_drawing()
     assert len(wires(cup)) == 2 and features(cup)["wire_length"] > 0
-    box = Box("f", x @ x, x).to_drawing()
+    box = Box("f", X @ X, X).to_drawing()
     assert features(box)["misalignment"] == 0
     assert features(box.make_space(2, .5, .75, 1., copy=True))[
         "misalignment"] == 2
@@ -113,7 +113,7 @@ def test_features_of_a_relayout_and_of_spiders():
 def test_stretch_and_nicer_layout():
     from pytest import raises
     from discopy.drawing.nicer import stretch, knots, clearance, nicer_layout
-    drawing = (f @ x @ x >> x @ g @ x >> x @ x @ f >> h @ x >> h).foliation(
+    drawing = (f @ X @ X >> X @ g @ X >> X @ X @ f >> h @ X >> h).foliation(
     ).to_drawing()
     xs, ys = knots(drawing)
     n = len(drawing.boxes)
@@ -121,15 +121,15 @@ def test_stretch_and_nicer_layout():
     assert stretch(drawing, *ones).layout() == drawing.layout()
     with raises(ValueError):
         stretch(drawing, ones[0], ones[1], [9] * n, ones[3])
-    labelled = Box("a_long_label", x, x).to_drawing()
+    labelled = Box("a_long_label", X, X).to_drawing()
     xs, ys = knots(labelled)
     (low, high), = stretch(labelled, [1] * (len(xs) - 1), [1] * (len(ys) - 1),
                            [.1], [1]).rectangles()
     assert high.x - low.x >= labelled.boxes[0].min_width
     with raises(ValueError, match="each gap"):
         stretch(drawing, [], [], [], [])
-    off_centre = Box("e", x @ x, x) @ x >> Box("t", x @ x, x @ x)\
-        >> Box("r", x, Ty()) @ x
+    off_centre = Box("e", X @ X, X) @ X >> Box("t", X @ X, X @ X)\
+        >> Box("r", X, Ty()) @ X
     moved = off_centre.to_drawing()
     assert len(knots(moved)[0]) > len({p.x for p in moved.positions.values()})
     assert nicer_layout(moved).is_feasible(moved)
@@ -142,6 +142,6 @@ def test_stretch_and_nicer_layout():
 def test_clearance_and_shape_at_the_edges():
     from discopy.drawing import Drawing
     from discopy.drawing.nicer import clearance, shape
-    state = Box("s", Ty(), x).to_drawing()
+    state = Box("s", Ty(), X).to_drawing()
     assert clearance(state) > 0
     assert shape(Drawing.id(Ty())) == [0, 0, 0, 0]

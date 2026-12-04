@@ -137,7 +137,7 @@ def to_typst(diagram, **params):
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> f = Box("f", Ty("X"), Ty("Y"))
     >>> doc = to_typst(f)
     >>> source = doc.render()
     >>> assert 'import "@preview/cetz' in source
@@ -242,9 +242,9 @@ def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty("x")
-    >>> f, g = Box("f", x, x), Box("g", x, x)
-    >>> steps = [d.to_drawing() for d in (f @ x >> x @ g, x @ g >> f @ x)]
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> steps = [d.to_drawing() for d in (f @ X >> X @ g, X @ g >> f @ X)]
     >>> assert len(tweened(steps, 4)) == 1 + 4
     >>> assert len(tweened(steps + [f.to_drawing()], 1)) == 3
     >>> tweened(steps, 0)

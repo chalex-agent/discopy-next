@@ -7,9 +7,9 @@ feedback, whose wires carry a time step, see :mod:`~discopy.feedback`.
 An exponential and a product are wires of their own, delayed as a whole,
 leaving their factors alone: the delay is not a closed functor.
 
->>> x, y = Ty("x"), Ty("y")
->>> assert (x << y).delay() != x.delay() << y.delay()
->>> assert (x * y).delay() != x.delay() * y.delay()
+>>> X, Y = map(Ty, "XY")
+>>> assert (X << Y).delay() != X.delay() << Y.delay()
+>>> assert (X * Y).delay() != X.delay() * Y.delay()
 
 Summary
 -------
@@ -99,7 +99,7 @@ class Product(closed.markov.Product, Wire):
     """
     The product of a tuple of types with a time step, delayed as a whole.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> assert eval(repr((X * Y).delay())) == (X * Y).delay()
     """
     serialised_attrs = ("*factors", "time_step")
@@ -221,10 +221,10 @@ class Timed(Box):
 
     Example
     -------
-    >>> x, y = Ty("x"), Ty("y")
-    >>> ev = Eval(x << y, left=True).delay()
-    >>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
-    >>> assert ev.x == x << y and ev == Eval(x << y, True, time_step=1)
+    >>> X, Y = map(Ty, "XY")
+    >>> ev = Eval(X << Y, left=True).delay()
+    >>> assert ev.dom == (X << Y).delay() @ Y.delay() and ev.cod == X.d
+    >>> assert ev.x == X << Y and ev == Eval(X << Y, True, time_step=1)
     """
     def __init__(self, *args, time_step: int = 0, **params):
         super().__init__(*args, **params)
@@ -251,7 +251,7 @@ class Timed(Box):
 
         Example
         -------
-        >>> ev = Eval(Ty("x") << Ty("y"))
+        >>> ev = Eval(Ty("X") << Ty("Y"))
         >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
@@ -265,9 +265,9 @@ class Eval(Timed, closed.markov.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
-    >>> x, y = Ty("x"), Ty("y")
-    >>> print(Eval(x << y, left=False).delay())
-    Eval(y >> x, left=False).d
+    >>> X, Y = map(Ty, "XY")
+    >>> print(Eval(X << Y, left=False).delay())
+    Eval(Y >> X, left=False).d
     """
     serialised_attrs = closed.markov.Eval.serialised_attrs + ("time_step", )
 
@@ -283,7 +283,7 @@ class Pack(Timed, closed.markov.Pack):
     """
     The packing of a product type, with a time step.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> assert Pack(X * Y).delay().dagger() == Unpack(X * Y, time_step=1)
     """
     serialised_attrs = closed.markov.Pack.serialised_attrs + ("time_step", )
@@ -344,8 +344,8 @@ class Feedback:
 
     Example
     -------
-    >>> x, y = Ty("x"), Ty("y")
-    >>> f = Box("f", x @ y.delay(), x @ y)
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X @ Y.delay(), X @ Y)
     >>> assert issubclass(Diagram.Feedback, Feedback)
     >>> assert f.feedback().is_linear
     """

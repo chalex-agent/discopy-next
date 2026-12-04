@@ -326,8 +326,8 @@ class Wire(cat.Ob):
         """
         The wire, undaggered if its string reverses it with ``[::-1]``.
 
-        >>> x = Wire('x', Colour('red'), Colour('green'))
-        >>> assert x.dagger().atoms() == x.atoms() == [x]
+        >>> X = Wire("X", Colour("red"), Colour("green"))
+        >>> assert X.dagger().atoms() == X.atoms() == [X]
         """
         return [self.dagger() if self.is_dagger else self]
 

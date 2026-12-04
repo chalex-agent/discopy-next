@@ -53,11 +53,11 @@ def test_sequence_of_a_name_is_one_wire():
 
 
 def test_feedback_errors():
-    x = Ty.sequence(symmetric.Ty("x"))
+    X = Ty.sequence(symmetric.Ty("X"))
     with raises(ValueError):  # A constant stream needs constant types.
-        Stream(symmetric.Box("g", x.now, x.now), dom=x, cod=x)
-    assert Stream.permutation([0, 1], [x, x]).now\
-        == symmetric.Id(x.now @ x.now)
+        Stream(symmetric.Box("g", X.now, X.now), dom=X, cod=X)
+    assert Stream.permutation([0, 1], [X, X]).now\
+        == symmetric.Id(X.now @ X.now)
 
 
 def test_feedback_forms():
@@ -80,31 +80,31 @@ def test_feedback_forms():
 def test_feedback_of_no_memory():
     from pytest import raises
     from discopy.utils import AxiomError
-    x, y = symmetric.Ty("x"), symmetric.Ty("y")
-    constant = Stream(symmetric.Box("f", x, x))
+    X, Y = symmetric.Ty("X"), symmetric.Ty("Y")
+    constant = Stream(symmetric.Box("f", X, X))
     assert constant.feedback(0) == constant == constant.feedback(mem=Ty())
     with raises(AxiomError):
-        constant.feedback(dom=Ty(y), cod=Ty(y), mem=Ty())
+        constant.feedback(dom=Ty(Y), cod=Ty(Y), mem=Ty())
     with raises(AxiomError):
-        Stream(symmetric.Box("g", x @ y, x @ y)).feedback(
-            dom=Ty(y), cod=Ty(x), mem=Ty(y))
-    f = Stream.sequence("f", *map(Ty.sequence, "xy"))
+        Stream(symmetric.Box("g", X @ Y, X @ Y)).feedback(
+            dom=Ty(Y), cod=Ty(X), mem=Ty(Y))
+    f = Stream.sequence("f", *map(Ty.sequence, "XY"))
     assert f.feedback(0) is f and f.feedback(mem=Ty()) is f
 
 
 def test_last_and_without():
     from pytest import raises
-    X, Y = map(Ty.sequence, "xy")
+    X, Y = map(Ty.sequence, "XY")
     XY = X @ Y
     assert [XY.last(1).later.now, XY.without(Y).later.now] == [
-        symmetric.Ty("y1"), symmetric.Ty("x1")]
+        symmetric.Ty("Y1"), symmetric.Ty("X1")]
     with raises(ValueError):
         XY.without(X)
 
 
 def test_power_of_a_stream_type():
-    X = Ty.sequence("x")
-    assert X ** 0 == Ty() and (X ** 3).later.now == symmetric.Ty(*3 * ["x1"])
+    X = Ty.sequence("X")
+    assert X ** 0 == Ty() and (X ** 3).later.now == symmetric.Ty(*3 * ["X1"])
 
 
 def test_feedback_laws():
@@ -131,9 +131,9 @@ def test_feedback_laws():
 
 def test_no_tree():
     from discopy.utils import dumps
-    x = Ty(symmetric.Ty("x"))
-    for stream in (Stream.sequence("f", x, x),
-                   Stream(symmetric.Box("f", x.now, x.now))):
+    X = Ty(symmetric.Ty("X"))
+    for stream in (Stream.sequence("f", X, X),
+                   Stream(symmetric.Box("f", X.now, X.now))):
         with raises(TypeError, match="A stream has no tree"):
             dumps(stream)
     assert "serialisation" not in Stream.axioms
@@ -147,20 +147,20 @@ def test_singleton_equality_compares_the_callee():
     factory closing over its arguments does not. Why `_later` is compared at
     all is the intensional equality of :class:`discopy.stream.Ty`, whose
     doctests state it. """
-    x, y = symmetric.Ty("x"), symmetric.Ty("y")
-    assert Ty.singleton(x) == Ty.singleton(x)
-    assert Ty.singleton(x) != Ty.singleton(y)
-    f = Stream.singleton(symmetric.Box("f", x, y))
-    assert f == Stream.singleton(symmetric.Box("f", x, y))
-    assert f.later == Stream.id() and f.now == symmetric.Box("f", x, y)
+    X, Y = symmetric.Ty("X"), symmetric.Ty("Y")
+    assert Ty.singleton(X) == Ty.singleton(X)
+    assert Ty.singleton(X) != Ty.singleton(Y)
+    f = Stream.singleton(symmetric.Box("f", X, Y))
+    assert f == Stream.singleton(symmetric.Box("f", X, Y))
+    assert f.later == Stream.id() and f.now == symmetric.Box("f", X, Y)
 
 
 def test_no_hash():
     """ Streams and their types stay unhashable, with the ``__hash__ = None``
     a dataclass gives whatever it compares, see
     :class:`discopy.stream.Ty` for the equality it goes with. """
-    x = Ty(symmetric.Ty("x"))
-    for unhashable in (Stream.sequence("f", x, x), x):
+    X = Ty(symmetric.Ty("X"))
+    for unhashable in (Stream.sequence("f", X, X), X):
         with raises(TypeError, match="unhashable"):
             hash(unhashable)
 
@@ -189,8 +189,8 @@ def test_up_to_memory_over_functions():
 
 def test_up_to_memory_is_no_box_named_memory():
     """ A user box named like the memory does not close it. """
-    x, m = map(Ty.sequence, "xm")
-    f = Stream.sequence("f", x, x, m)
+    X, M = map(Ty.sequence, "XM")
+    f = Stream.sequence("f", X, X, M)
     now = f.unroll(STEPS).now
     state = symmetric.Box(MEMORY, symmetric.Ty(), now.dom[-1:])
     effect = symmetric.Box(MEMORY, now.cod[-1:], symmetric.Ty())
@@ -200,11 +200,11 @@ def test_up_to_memory_is_no_box_named_memory():
 
 def test_up_to_memory_closes_the_memory_not_an_input():
     """ The memory of an unrolled stream is the suffix of its boundary. """
-    x, y, m = map(Ty.sequence, "xym")
-    unrolled = Stream.sequence("f", x, y, m).unroll(STEPS)
+    X, Y, M = map(Ty.sequence, "XYM")
+    unrolled = Stream.sequence("f", X, Y, M).unroll(STEPS)
     assert unrolled.now.dom == unrolled.dom.now @ unrolled.mem_dom
     assert unrolled.now.cod == unrolled.cod.now @ unrolled.mem_cod
-    closed = up_to_memory(Stream.sequence("f", x, y, m))
+    closed = up_to_memory(Stream.sequence("f", X, Y, M))
     assert (closed.dom, closed.cod) == (unrolled.dom.now, unrolled.cod.now)
     memory = [box for box in closed.boxes
               if isinstance(box, Memory[symmetric.Box])]

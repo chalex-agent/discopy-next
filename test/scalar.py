@@ -27,7 +27,7 @@ def test_tropical_shortest_path():
 @mark.parametrize("scalar, value", [
     (Boolean, 2), (Natural, -1), (Natural, .5), (Tropical, -inf),
     (Tropical, nan), (Viterbi, -1), (Viterbi, 2), (Viterbi, nan),
-    (Integer, 1.5), (Integer, 'a'), (Real, 1j), (Real, 'a'), (Complex, 'a')])
+    (Integer, 1.5), (Integer, "a"), (Real, 1j), (Real, "a"), (Complex, "a")])
 def test_values_outside_the_carrier_are_refused(scalar, value):
     with raises((ValueError, TypeError)):
         scalar(value)
