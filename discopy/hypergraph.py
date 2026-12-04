@@ -1032,7 +1032,7 @@ class Hypergraph[category](
         >>> X = symmetric.Ty("X")
         >>> f = symmetric.Box("f", X @ X, X @ X).to_hypergraph()
         >>> assert f.trace().cod == f.trace(left=True).cod == X
-        >>> Y = feedback.Ty("X")
+        >>> Y = feedback.Ty("Y")
         >>> g = feedback.Box("g", Y @ Y, Y @ Y)
         >>> assert g.to_hypergraph().trace().boxes == (g.trace(), )
         """

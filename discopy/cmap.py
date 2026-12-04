@@ -1135,7 +1135,7 @@ class CMap[category](
         >>> CMap.from_diagram(Braid(X, Y)).boxes == (Braid(X, Y),)
         True
         >>> from discopy.symmetric import Ty as STy, Swap
-        >>> X, Y = map(STy, "xy")
+        >>> X, Y = map(STy, "XY")
         >>> Swap(X, Y).to_map().boxes
         ()
         """
