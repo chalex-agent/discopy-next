@@ -4,6 +4,6 @@
 - [x] The terms and the equations of the free compact semicategory on a feedback category
 - [x] The geometry of delayed interaction: a term runs on the morphisms of the feedback category, and equal terms run the same
 - [x] The inclusion of the feedback category is faithful and full
-- [ ] Compact semicategories as a structure: the term model is one, and it is the free one
+- [x] Compact semicategories as a structure: the term model is one, and it is the free one, filed as #973
 - [x] Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
 - [ ] A theorem linking StrictFeedback to the compiled DisCoLean.ABC.FeedbackCategory
