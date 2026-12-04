@@ -33,8 +33,8 @@ Example
 -------
 A running sum feeds its output back, delayed, into its second input.
 
->>> x = Ty('x')
->>> plus = Box('+', x @ x.delay(), x)
+>>> x = Ty("x")
+>>> plus = Box("+", x @ x.delay(), x)
 >>> running_sum = (plus >> Copy(x)).feedback()
 >>> assert (running_sum.dom, running_sum.cod) == (x, x)
 
@@ -64,8 +64,8 @@ class Ty(markov.Ty, symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> term = x(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
@@ -82,14 +82,14 @@ class Ty(markov.Ty, symmetric.Ty):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Constant(Box('f', x.d, x))
+        >>> x = Ty("x")
+        >>> f = Constant(Box("f", x.d, x))
         >>> term = x.fix(lambda a: f(a))
         >>> print(term)
         x.fix(lambda a: f(a))
         >>> print(term.body)
         let(f(a), lambda y: (y, y))
-        >>> Ty().fix(lambda: Constant(Box('g', Ty(), x)))
+        >>> Ty().fix(lambda: Constant(Box("g", Ty(), x)))
         Traceback (most recent call last):
             ...
         ValueError: Expected the expression of the fixpoint of Ty() to be of \
@@ -138,7 +138,7 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         in, and the traces of copies, with none, i.e. what tracing a copy back
         into its own input encodes to as a hypergraph.
 
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert Diagram.Spider(0, 1, x) == Copy(x).trace(left=True)
         """
         if not n_legs_in and phase is None:

@@ -41,7 +41,7 @@ and embeds faithfully into the free balanced traced category.
 The trace of a braid is not its twist on the nose, and a braid delays as
 its wires do.
 
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> assert Braid(x, x).trace() != Twist(x) and Braid(x, x).trace().dom == x
 >>> assert Braid(x, x).delay() == Braid(x.d, x.d)
 """
@@ -104,10 +104,10 @@ class DualRail(balanced.DualRail, Diagram.Functor):
     The dual rail encoding of a balanced feedback diagram, which lands in
     balanced feedback diagrams, so that a trace has somewhere to go.
 
-    >>> z = Ty('z')
-    >>> g = Box('g', z @ z, z @ z)
+    >>> z = Ty("z")
+    >>> g = Box("g", z @ z, z @ z)
     >>> rails = balanced.double_rail(z @ z)
-    >>> assert g.trace().to_braided() == Box('g', rails, rails).trace(n=2)
+    >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
     """
     cod = Diagram
     DualRailTwist = DualRailTwist

@@ -41,15 +41,15 @@ def test_samples_are_of_their_module(module):
 
 
 def test_mask_labels_what_is_drawn():
-    x = compact.Ty('a')
-    diagram = compact.Box('f', x, x @ x) >> compact.Swap(x, x)
+    x = compact.Ty("a")
+    diagram = compact.Box("f", x, x @ x) >> compact.Swap(x, x)
     labels = {LABELS[i] for i in np.unique(render(diagram, 96, mask=True))}
     assert labels == {"background", "a", "f", "swap", "label a"}
 
 
 def test_augment_moves_image_and_mask_together():
-    x = compact.Ty('a')
-    diagram = compact.Box('f', x, x)
+    x = compact.Ty("a")
+    diagram = compact.Box("f", x, x)
     image, mask = render(diagram, 64), render(diagram, 64, mask=True)
     flags = dict.fromkeys(picture.AUGMENTATIONS, True)
     flags.pop("whiteboard")
@@ -66,8 +66,8 @@ def test_augment_moves_image_and_mask_together():
 
 @mark.parametrize("flag", ["chalk", "whiteboard", "xkcd"])
 def test_every_style_draws(flag):
-    x = compact.Ty('a')
-    diagram = compact.Box('f', x, x @ x) >> compact.Swap(x, x)
+    x = compact.Ty("a")
+    diagram = compact.Box("f", x, x @ x) >> compact.Swap(x, x)
     plain = render(diagram, 64)
     image, _ = augment(plain, render(diagram, 64, mask=True),
                        np.random.default_rng(0), **{flag: True})\
@@ -99,8 +99,8 @@ def test_read_true_masks(module):
 
 
 def test_wire_labels_are_read_from_the_mask():
-    x, y = compact.Ty('b'), compact.Ty('c')
-    mask = render(compact.Box('f', x, y), 96, mask=True)
+    x, y = compact.Ty("b"), compact.Ty("c")
+    mask = render(compact.Box("f", x, y), 96, mask=True)
     labels = {LABELS[i] for i in np.unique(mask)}
     assert {"label b", "label c"} <= labels
     classes = coarsen(mask)
@@ -117,7 +117,7 @@ def test_decode_raises_on_what_is_not_a_picture():
 
 
 def test_an_adjoint_type_reads_compact():
-    x = compact.Ty('a')
+    x = compact.Ty("a")
     diagram = compact.Swap(x.r, x)
     mask = render(diagram, 96, mask=True)
     assert scan(coarsen(mask)) == "symmetric"
@@ -126,8 +126,8 @@ def test_an_adjoint_type_reads_compact():
 
 def test_decode_joins_a_box_a_label_cuts():
     from discopy import symmetric
-    x, y = symmetric.Ty('a'), symmetric.Ty('b')
-    diagram = symmetric.Box('f', x, x @ y) >> symmetric.Swap(x, y)
+    x, y = symmetric.Ty("a"), symmetric.Ty("b")
+    diagram = symmetric.Box("f", x, x @ y) >> symmetric.Swap(x, y)
     mask = render(diagram, 96, mask=True)
     rows, cols = np.nonzero(mask == LABELS.index("f"))
     middle = (cols.min() + cols.max()) // 2
@@ -137,14 +137,14 @@ def test_decode_joins_a_box_a_label_cuts():
 
 
 def test_decode_types_both_legs_of_an_unlabelled_cup():
-    x = compact.Ty('a')
+    x = compact.Ty("a")
     diagram = compact.Cup(x, x.r)
     mask = render(diagram, 96, mask=True, wire_labels=False)
     assert equal(read_true_mask(mask, None), diagram, "compact")
 
 
 def test_read_a_self_dual_cup_in_frobenius():
-    x = frobenius.Ty('a')
+    x = frobenius.Ty("a")
     diagram = frobenius.Cup(x, x)
     mask = render(diagram, 96, mask=True)
     assert scan(coarsen(mask)) == "compact"
@@ -152,7 +152,7 @@ def test_read_a_self_dual_cup_in_frobenius():
 
 
 def test_decode_raises_on_a_primitive_outside_its_module():
-    x = compact.Ty('a')
+    x = compact.Ty("a")
     mask = render(compact.Cup(x, x.r), 96, mask=True)
     with raises(ValueError):
         decode(mask, "symmetric")
@@ -165,7 +165,7 @@ def test_scan_ignores_scattered_pixels():
 
 
 def test_decode_raises_on_a_self_dual_cup_in_monoidal():
-    x = frobenius.Ty('a')
+    x = frobenius.Ty("a")
     mask = render(frobenius.Cup(x, x), 96, mask=True)
     with raises(ValueError):
         decode(mask, "monoidal")
@@ -181,7 +181,7 @@ def test_crop_owns_its_pixels():
 
 def test_decode_least_moves_up_past_a_primitive():
     from discopy.drawing.picture import decode_least
-    x = compact.Ty('a')
+    x = compact.Ty("a")
     diagram = compact.Cup(x, x.r)
     mask = render(diagram, 96, mask=True)
     assert equal(decode_least(mask, "monoidal"), diagram, "compact")
@@ -194,9 +194,9 @@ needs_graphviz = mark.skipif(
 @needs_graphviz
 def test_graphviz_keeps_the_port_order():
     x, y, z = map(frobenius.Ty, "abc")
-    diagram = frobenius.Box('g', frobenius.Ty(), x)\
-        @ frobenius.Box('h', frobenius.Ty(), y)\
-        >> frobenius.Box('f', x @ y, z @ z) >> frobenius.Spider(2, 1, z)
+    diagram = frobenius.Box("g", frobenius.Ty(), x)\
+        @ frobenius.Box("h", frobenius.Ty(), y)\
+        >> frobenius.Box("f", x @ y, z @ z) >> frobenius.Spider(2, 1, z)
     mask = render(diagram, 160, mask=True, graphviz=True)
     assert equal(decode(mask, "frobenius"), diagram, "frobenius")
 
@@ -211,10 +211,10 @@ def test_graphviz_pictures_of_graphs_read_back():
 
 @needs_graphviz
 def test_graphviz_lays_out_names_with_quotes_and_brackets():
-    x = frobenius.Ty('a')
+    x = frobenius.Ty("a")
     names = {node.get("tooltip") for node in picture.layout(
         frobenius.Box('f"<g>&', x, x))["objects"]}
-    assert 'f&quot;&lt;g&gt;&amp;' in names
+    assert "f&quot;&lt;g&gt;&amp;" in names
 
 
 @needs_graphviz

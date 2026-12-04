@@ -4,8 +4,8 @@ from discopy import matrix
 from discopy.biproduct import *
 from discopy.utils import AxiomError
 
-x, y = Ty('x'), Ty('y')
-f, g = Box('f', x, x), Box('g', x, x)
+x, y = Ty("x"), Ty("y")
+f, g = Box("f", x, x), Box("g", x, x)
 
 
 def test_Equation_counts_and_orders_paths():
@@ -25,11 +25,11 @@ def test_Equation_whatever_the_backend():
 
 
 def test_Equation_reads_components():
-    h = Box('h', x @ y, x @ y)
+    h = Box("h", x @ y, x @ y)
     left, right = x @ Noise(y) >> h, Noise(x) @ y >> h
     assert Equation(h, left @ right >> Diagram.merge(x @ y))
     assert not Equation(h, left @ right >> Diagram.merge(x @ y) >> h)
-    assert not Equation(left >> x @ Discard(y), Box('k', x, x))
+    assert not Equation(left >> x @ Discard(y), Box("k", x, x))
     assert not Equation(Id(x), Id(y))
 
 

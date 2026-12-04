@@ -83,7 +83,7 @@ A feedback category is a monoidal category with a monoidal endofunctor
 of the following shape:
 
 >>> x, y, m = map(Ty, "xym")
->>> f = Box('f', x @ m.delay(), y @ m)
+>>> f = Box("f", x @ m.delay(), y @ m)
 >>> Equation(f, f.feedback(), symbol="$\\\\mapsto$").draw(
 ...     doctest="docs/_static/feedback/feedback-operator.svg")
 
@@ -92,12 +92,12 @@ of the following shape:
 
 The :class:`Trace` is a right trace by default:
 
->>> z = Ty('z')
+>>> z = Ty("z")
 >>> g = Box("g", x @ z, y @ z)
 >>> assert g.trace() == g.feedback() == g.feedback(mem=z) == Trace(g)
 >>> assert str(g.trace()) == "Trace(g)"
 >>> Equation(g, g.trace(), symbol="$\\\\mapsto$").draw(
-...     doctest='docs/_static/traced/right-trace.svg')
+...     doctest="docs/_static/traced/right-trace.svg")
 
 .. image:: /_static/traced/right-trace.svg
     :align: center
@@ -106,7 +106,7 @@ and a left trace with ``left=True``:
 
 >>> h = Box("h", z @ x, z @ y)
 >>> Equation(h, h.trace(left=True), symbol="$\\\\mapsto$").draw(
-...     doctest='docs/_static/traced/left-trace.svg')
+...     doctest="docs/_static/traced/left-trace.svg")
 
 .. image:: /_static/traced/left-trace.svg
     :align: center
@@ -130,21 +130,21 @@ isomorphism: equality of planar traced diagrams is not implemented.
 >>> all_eq = lambda xs: len(set(xs)) == 1
 >>> eq_up_to_F = lambda *fs, n=2: all_eq(F(f).unroll(n).now for f in fs)
 
->>> s = symmetric.Ty('s')
->>> t, k = symmetric.Box('t', s @ s, s @ s), symmetric.Box('k', s, s)
+>>> s = symmetric.Ty("s")
+>>> t, k = symmetric.Box("t", s @ s, s @ s), symmetric.Box("k", s, s)
 
 Vanishing
 =========
 Feeding back the unit does nothing.
 
->>> assert Box('f', x, y).feedback(mem=Ty()) == Box('f', x, y)
+>>> assert Box("f", x, y).feedback(mem=Ty()) == Box("f", x, y)
 >>> assert t.trace(n=0) == t == t.trace(n=0, left=True)
 
 Joining
 =======
 Feeding back a tensor is feeding back its factors in turn.
 
->>> f = Box('f', x @ (m @ m).delay(), y @ m @ m)
+>>> f = Box("f", x @ (m @ m).delay(), y @ m @ m)
 >>> assert f.feedback(mem=m @ m) == f.feedback().feedback()
 >>> assert t.trace(n=2) == t.trace().trace()
 >>> assert t.trace(n=2, left=True) == t.trace(left=True).trace(left=True)
@@ -154,11 +154,11 @@ Strength
 Feedback commutes with tensoring a morphism on the side, also called
 superposing.
 
->>> f, g = Box('f', x @ m.delay(), y @ m), Box('g', x, y)
+>>> f, g = Box("f", x @ m.delay(), y @ m), Box("g", x, y)
 >>> strength = Equation(g @ f.feedback(), (g @ f).feedback())
 >>> assert eq_up_to_F(*strength.terms)
 >>> strength.draw(
-...     doctest='docs/_static/feedback/strength.svg', wire_labels=False)
+...     doctest="docs/_static/feedback/strength.svg", wire_labels=False)
 
 .. image:: /_static/feedback/strength.svg
     :align: center
@@ -175,7 +175,7 @@ Feedback is natural in its domain and its codomain.
 ...     (s @ k >> t >> s @ k).trace(left=True),
 ...     k >> t.trace(left=True) >> k)
 >>> tightening_left.draw(
-...     doctest='docs/_static/traced/tightening-left.svg', wire_labels=False)
+...     doctest="docs/_static/traced/tightening-left.svg", wire_labels=False)
 
 .. image:: /_static/traced/tightening-left.svg
     :align: center
@@ -184,7 +184,7 @@ Feedback is natural in its domain and its codomain.
 ...     (k @ s >> t >> k @ s).trace(),
 ...     k >> t.trace() >> k)
 >>> tightening_right.draw(
-...     doctest='docs/_static/traced/tightening-right.svg',
+...     doctest="docs/_static/traced/tightening-right.svg",
 ...     wire_labels=False)
 
 .. image:: /_static/traced/tightening-right.svg
@@ -198,11 +198,11 @@ A morphism on the memory slides along the feedback, delayed. For feedback,
 this can only be checked up to extensional equivalence of streams.
 
 >>> n = Ty("n")
->>> h = Box('h', m, n)  # assume h is an isomorphism
->>> f = Box('f', x @ n.d, y @ m)
+>>> h = Box("h", m, n)  # assume h is an isomorphism
+>>> f = Box("f", x @ n.d, y @ m)
 >>> sliding = Equation((f >> y @ h).feedback(), (x @ h.d >> f).feedback())
 >>> sliding.draw(
-...     doctest='docs/_static/feedback/sliding.svg', wire_labels=False)
+...     doctest="docs/_static/feedback/sliding.svg", wire_labels=False)
 
 .. image:: /_static/feedback/sliding.svg
     :align: center
@@ -211,7 +211,7 @@ this can only be checked up to extensional equivalence of streams.
 >>> assert F(LHS).unroll(2).now.dom == stream.symmetric.Ty("x0", "x1", "x2")
 >>> eq = Equation(*map(lambda f: F(f).unroll(2).now, sliding.terms),
 ...     symbol="$\\\\sim$").draw(
-...         doctest='docs/_static/feedback/slide-unroll.svg')
+...         doctest="docs/_static/feedback/slide-unroll.svg")
 >>> assert symmetric.Equation(
 ...     F(LHS).unroll(2).now,
 ...     F(RHS).unroll(2).now
@@ -228,7 +228,7 @@ delay, up to the hypergraph isomorphism of
 ...     (t >> k @ s).trace(left=True),
 ...     (k @ s >> t).trace(left=True))
 >>> sliding_left.draw(
-...     doctest='docs/_static/traced/sliding-left.svg', wire_labels=False)
+...     doctest="docs/_static/traced/sliding-left.svg", wire_labels=False)
 
 .. image:: /_static/traced/sliding-left.svg
     :align: center
@@ -237,7 +237,7 @@ delay, up to the hypergraph isomorphism of
 ...     (t >> s @ k).trace(),
 ...     (s @ k >> t).trace())
 >>> sliding_right.draw(
-...     doctest='docs/_static/traced/sliding-right.svg', wire_labels=False)
+...     doctest="docs/_static/traced/sliding-right.svg", wire_labels=False)
 
 .. image:: /_static/traced/sliding-right.svg
     :align: center
@@ -254,7 +254,7 @@ of an object with itself is its identity.
 ...     symmetric.Id(s),
 ...     symmetric.Swap(s, s).trace())
 >>> yanking.draw(
-...     doctest='docs/_static/traced/yanking.svg',
+...     doctest="docs/_static/traced/yanking.svg",
 ...     wire_labels=False, figsize=(4, 1))
 
 .. image:: /_static/traced/yanking.svg
@@ -307,7 +307,7 @@ class Wire(monoidal.Wire):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Wire('x')
+    >>> x = Wire("x")
     >>> assert x.delay().time_step == 1 and x.delay().reset() == x
     >>> assert eval(repr(x.delay(2))) == x.delay(2)
     """
@@ -322,7 +322,7 @@ class Wire(monoidal.Wire):
         self.time_step = time_step
 
     def __setstate__(self, state):
-        state.setdefault('time_step', 0)
+        state.setdefault("time_step", 0)
         super().__setstate__(state)
 
     def delay(self, n_steps=1) -> Wire:
@@ -362,13 +362,13 @@ class Wire(monoidal.Wire):
     def to_tree(self):
         tree = super().to_tree()
         if self.time_step:
-            tree['time_step'] = self.time_step
+            tree["time_step"] = self.time_step
         return tree
 
     @classmethod
     def from_tree(cls, tree):
         result = super().from_tree(tree)
-        result.time_step = tree.get('time_step', 0)
+        result.time_step = tree.get("time_step", 0)
         return result
 
     @property
@@ -399,8 +399,8 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, u = Ty('x'), Ty('u')
-        >>> f = Constant(Box('f', x @ u, x @ u))
+        >>> x, u = Ty("x"), Ty("u")
+        >>> f = Constant(Box("f", x @ u, x @ u))
         >>> term = x(lambda a: u.trace(lambda w: f(a, w)))
         >>> print(term)
         x(lambda a: u.trace(lambda w: f(a, w)))
@@ -421,8 +421,8 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, s = Ty('x'), Ty('s')
-        >>> f = Constant(Box('f', x @ s.d, x @ s))
+        >>> x, s = Ty("x"), Ty("s")
+        >>> f = Constant(Box("f", x @ s.d, x @ s))
         >>> term = x(lambda a: s.feedback(lambda b, t: f(b, t))(a))
         >>> print(term)
         x(lambda a: s.feedback(lambda b, t: f(b, t), dom=x)(a))
@@ -492,8 +492,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
         positional ``n`` its fallback, see
         :meth:`~discopy.abc.FeedbackCategory.split_memory`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ (x @ y).delay(), x @ x @ y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x @ (x @ y).delay(), x @ x @ y)
         >>> fb = f.feedback(dom=x, cod=x, mem=x @ y)
         >>> assert fb == f.feedback(mem=y).feedback(mem=x) == f.feedback(2)
         >>> assert (fb.dom, fb.cod) == (x, x)
@@ -534,8 +534,8 @@ class Diagram(monoidal.Diagram, TracedCategory):
         Example
         -------
         >>> from discopy.monoidal import Equation as Eq
-        >>> x = Ty('x')
-        >>> f = Box('f', x @ x, x @ x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x @ x, x @ x)
         >>> LHS, RHS = f.trace(left=True), f.trace(left=False)
         >>> Eq(Eq(LHS, f, symbol="$\\\\mapsfrom$"),
         ...     RHS, symbol="$\\\\mapsto$").draw(
@@ -560,7 +560,7 @@ class Diagram(monoidal.Diagram, TracedCategory):
 
         Example
         -------
-        >>> f = Box('f', 'x', 'y')
+        >>> f = Box("f", "x", "y")
         >>> assert f.delay(42).time_step == 42
         """
         if len(self) != 1 or self != self.boxes[0]:
@@ -630,10 +630,10 @@ class Box(monoidal.Box, Diagram):
     boundary of the box at time step zero, so it is delayed, as in
     :meth:`from_args`, given by position, by keyword or as a string:
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y, time_step=1)
-    >>> assert f == Box('f', x, y).delay() and f.reset() == Box('f', x, y)
-    >>> assert Box('f', dom=x, cod=y, time_step=1) == f
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y, time_step=1)
+    >>> assert f == Box("f", x, y).delay() and f.reset() == Box("f", x, y)
+    >>> assert Box("f", dom=x, cod=y, time_step=1) == f
     """
     serialised_attrs = monoidal.Box.serialised_attrs + ("time_step", )
 
@@ -648,8 +648,8 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> x = markov.Ty('x')
-        >>> assert markov.Box('f', x, x).delay(42).time_step == 42
+        >>> x = markov.Ty("x")
+        >>> assert markov.Box("f", x, x).delay(42).time_step == 42
         >>> copy = markov.Copy(x).delay(42)
         >>> assert copy.time_step is None and copy.dom == x.delay(42)
         """
@@ -718,8 +718,8 @@ class Box(monoidal.Box, Diagram):
         Example
         -------
         >>> from discopy.feedback.markov import Box, Copy, Ty
-        >>> x = Ty('x')
-        >>> assert Box('f', x, x).delay(3).reset() == Box('f', x, x)
+        >>> x = Ty("x")
+        >>> assert Box("f", x, x).delay(3).reset() == Box("f", x, x)
         >>> assert Copy(x).delay(3).reset() == Copy(x.delay(3))
         """
         if self.time_step is None:
@@ -731,8 +731,8 @@ class Box(monoidal.Box, Diagram):
         The atoms of a box, each at time step zero, which the string of a
         delayed box delays, e.g. ``f.d``.
 
-        >>> x = Ty('x')
-        >>> assert Box('f', x, x).delay().atoms() == [Box('f', x, x), x, x]
+        >>> x = Ty("x")
+        >>> assert Box("f", x, x).delay().atoms() == [Box("f", x, x), x, x]
         """
         return [atom.reset() if isinstance(atom, Box) and atom.time_step
                 else atom for atom in super().atoms()]
@@ -748,8 +748,8 @@ class Box(monoidal.Box, Diagram):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x, y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x, y)
         >>> bubble = f.bubble().delay()
         >>> assert bubble.args == (f, )
         >>> assert (bubble.dom, bubble.cod) == (x.d, y.d)
@@ -793,7 +793,7 @@ class Feedback(Box):
     Examples
     --------
     >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', x @ y.delay(), z @ y)
+    >>> f = Box("f", x @ y.delay(), z @ y)
     >>> fb = f.feedback()
     >>> Equation(f, fb, symbol="$\\\\mapsto$").draw(
     ...     doctest="docs/_static/feedback/feedback-bubble.svg")
@@ -877,8 +877,8 @@ class Feedback(Box):
         The dagger of a feedback is the :class:`Feedforward` of the dagger of
         its argument, which goes from ``cod @ mem`` to ``dom @ mem.delay()``.
 
-        >>> x = Ty('x')
-        >>> fb = Box('f', x @ x.delay(), x @ x).feedback()
+        >>> x = Ty("x")
+        >>> fb = Box("f", x @ x.delay(), x @ x).feedback()
         >>> assert isinstance(fb.dagger(), Feedforward)
         >>> assert fb.dagger().dagger() == fb
         """
@@ -916,7 +916,7 @@ class Feedforward(Box):
     -------
     >>> from discopy import feedback
     >>> x, y, z = map(Ty, "xyz")
-    >>> f = Box('f', z @ y, x @ y.delay())
+    >>> f = Box("f", z @ y, x @ y.delay())
     >>> ff = Feedforward(f)
     >>> assert (ff.dom, ff.cod, ff.mem) == (z, x, y)
     >>> assert str(ff) == "Feedforward(f)" and eval(repr(ff)) == ff
@@ -982,10 +982,10 @@ class Trace(Feedback, Feedforward):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ty('x')
-    >>> trace = Box('f', x @ x, x @ x).trace()
+    >>> x = Ty("x")
+    >>> trace = Box("f", x @ x, x @ x).trace()
     >>> assert eval(repr(trace)) == trace
-    >>> assert trace.delay() == Box('f', x @ x, x @ x).delay().trace()
+    >>> assert trace.delay() == Box("f", x @ x, x @ x).delay().trace()
     """
     def __init__(self, arg: Diagram, left=False, *, dom=None, cod=None,
                  mem=None):
@@ -1008,14 +1008,14 @@ class Trace(Feedback, Feedforward):
         the other side: a left trace rotates to a right trace and back.
 
         >>> from discopy import pivotal
-        >>> x = pivotal.Ty('x')
-        >>> f = pivotal.Box('f', x @ x, x @ x)
+        >>> x = pivotal.Ty("x")
+        >>> f = pivotal.Box("f", x @ x, x @ x)
         >>> assert pivotal.Trace(f).rotate() == f.rotate().trace(left=True)
 
         A trace in a category with no rotation has none either:
 
-        >>> x = Ty('x')
-        >>> Box('f', x @ x, x @ x).trace().rotate()
+        >>> x = Ty("x")
+        >>> Box("f", x @ x, x @ x).trace().rotate()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: A trace rotates only in a pivotal category...
@@ -1045,8 +1045,8 @@ class Wait(Structural, Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x, y)
     >>> assert Wait(x).cod == x.d and Wait(x).delay() == Wait(x.d)
     >>> Equation(f >> Wait(y), Wait(x) >> f.d).draw(
     ...     doctest="docs/_static/feedback/wait-naturality.svg")
@@ -1080,7 +1080,7 @@ class Wait(Structural, Box):
         """
         The dagger of a wait, from ``x.d`` back to ``x``.
 
-        >>> wait = Wait(Ty('x'))
+        >>> wait = Wait(Ty("x"))
         >>> assert wait.dagger().dom == wait.cod and wait[::-1][::-1] == wait
         """
         return type(self)(self.arg, not self.is_dagger)
@@ -1091,7 +1091,7 @@ class Wait(Structural, Box):
         none: its half-turn would feed its memory forward in time.
 
         >>> from discopy import pivotal
-        >>> pivotal.Wait(pivotal.Ty('x')).r
+        >>> pivotal.Wait(pivotal.Ty("x")).r
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: ...
@@ -1115,8 +1115,8 @@ class Sum(monoidal.Sum, Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g, h = Box('f', x, y), Box('g', x, y), Box('h', y, y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g, h = Box("f", x, y), Box("g", x, y), Box("h", y, y)
     >>> assert (f + g).delay() == f.delay() + g.delay()
     >>> assert ((f + g) >> h).delay() == (f + g).delay() >> h.delay()
     """
@@ -1150,8 +1150,8 @@ class Functor(monoidal.Functor):
     Example
     -------
     >>> x, y, m = map(Ty, "xym")
-    >>> f = Box('f', x @ m.d, y @ m)
-    >>> g = Box('g', y.d @ m.d.d, x.d @ m.d)
+    >>> f = Box("f", x @ m.d, y @ m)
+    >>> g = Box("g", y.d @ m.d.d, x.d @ m.d)
     >>> F = Functor({x: y.d, y: x.d, m: m.d}, {f: g})
 
     >>> assert F(f.delay()) == F(f).delay()
@@ -1164,9 +1164,9 @@ class Functor(monoidal.Functor):
 
     >>> from math import sqrt
     >>> from discopy import python
-    >>> x = Ty('$\\\\mathbb{R}$')
-    >>> f = Box('$\\\\lambda x . (x, \\\\sqrt{1 + x})$', x, x @ x)
-    >>> g = Box('$\\\\frac{1 + \\\\sqrt{5}}{2}$', Ty(), x)
+    >>> x = Ty("$\\\\mathbb{R}$")
+    >>> f = Box("$\\\\lambda x . (x, \\\\sqrt{1 + x})$", x, x @ x)
+    >>> g = Box("$\\\\frac{1 + \\\\sqrt{5}}{2}$", Ty(), x)
     >>> F = Functor(
     ...     ob_map={x: float},
     ...     ar_map={
@@ -1270,8 +1270,8 @@ class Constant:
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f, a = Constant(Box('f', x, x)), Variable('a', x.d)
+    >>> x = Ty("x")
+    >>> f, a = Constant(Box("f", x, x)), Variable("a", x.d)
     >>> print(f.d(a))
     f.d(a)
     >>> assert f.d(a).eval() == f.box.d and f.d == Constant(f.box.d)
@@ -1288,9 +1288,9 @@ class Constant:
         its string to name, and none for one printed as a ``term_name``.
 
         >>> from discopy.feedback.markov import Copy
-        >>> x = Ty('x')
-        >>> assert Constant(Box('f', x, x)).delay().atoms() == [
-        ...     Constant(Box('f', x, x))]
+        >>> x = Ty("x")
+        >>> assert Constant(Box("f", x, x)).delay().atoms() == [
+        ...     Constant(Box("f", x, x))]
         >>> copy = Constant(Copy(x))
         >>> assert copy.atoms() == [copy]
         """
@@ -1317,7 +1317,7 @@ def wait(term: monoidal.TermBase) -> monoidal.TermBase:
 
     Example
     -------
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> term = x(lambda a: wait(a))
     >>> print(term)
     x(lambda a: wait(a))
@@ -1340,8 +1340,8 @@ class Tuple(TermBase):  # ty: ignore[unsupported-base]
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> a, b = Variable('a', x), Variable('b', y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> a, b = Variable("a", x), Variable("b", y)
     >>> term = (x @ y)(lambda a, b: (b, a))
     Traceback (most recent call last):
         ...
@@ -1392,9 +1392,9 @@ class Let:
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> k, g = Constant(Box('k', x, x @ x)), Constant(Box('g', x, x))
-    >>> a, b = Variable('a', x), Variable('b', x)
+    >>> x = Ty("x")
+    >>> k, g = Constant(Box("k", x, x @ x)), Constant(Box("g", x, x))
+    >>> a, b = Variable("a", x), Variable("b", x)
     >>> term = let(k(b), lambda c, d: (g(a), c, d))
     >>> print(term.canonical_form())
     (g(a), k(b))
@@ -1435,9 +1435,9 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
 
     Example
     -------
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f = Box('f', x @ u, x @ u)
-    >>> a, w = Variable('a', x), Variable('w', u)
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f = Box("f", x @ u, x @ u)
+    >>> a, w = Variable("a", x), Variable("w", u)
     >>> term = TraceTerm((w, ), Constant(f)(a, w))
     >>> assert term.freevars == [a] and term.cod == x
     >>> assert term.eval() == f.trace()
@@ -1445,7 +1445,7 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
     Traceback (most recent call last):
         ...
     ValueError: Expected the outputs of a to be fed back into w.
-    >>> g = Box('g', x @ u.delay(), x @ u)
+    >>> g = Box("g", x @ u.delay(), x @ u)
     >>> u.delay().trace(lambda v: Constant(g)(a, v))
     Traceback (most recent call last):
         ...
@@ -1559,7 +1559,7 @@ class FeedbackTerm(TermBase):  # ty: ignore[unsupported-base]
     Example
     -------
     >>> x, y, s = map(Ty, "xys")
-    >>> f = Constant(Box('f', x @ s.d, y @ s))
+    >>> f = Constant(Box("f", x @ s.d, y @ s))
     >>> term = s.feedback(lambda a, t: f(a, t), dom=x)
     >>> print(term)
     s.feedback(lambda a, t: f(a, t), dom=x)
@@ -1568,14 +1568,14 @@ class FeedbackTerm(TermBase):  # ty: ignore[unsupported-base]
 
     Without ``dom``, the types of the inputs are those of the arguments:
 
-    >>> b = Variable('b', x)
+    >>> b = Variable("b", x)
     >>> assert s.feedback(lambda a, t: f(a, t))(b) == term(b)
     >>> assert x(lambda b: s.feedback(lambda t: f(b, t))).eval()\\
     ...     == f.box.feedback()
 
     The state is delayed:
 
-    >>> FeedbackTerm((b, ), (Variable('t', s), ), f(b, Variable('t', s.d)))
+    >>> FeedbackTerm((b, ), (Variable("t", s), ), f(b, Variable("t", s.d)))
     Traceback (most recent call last):
         ...
     ValueError: Expected the last inputs of the binder of f(b, t) to be the \
@@ -1627,10 +1627,10 @@ state t delayed, and its body to output the state last.
         outputs ``y`` twice, once as the next state.
 
         >>> from discopy.feedback import markov
-        >>> x = markov.Ty('x')
-        >>> f = markov.Constant(markov.Box('f', x.d, x))
-        >>> assert x.fix(lambda a: f(a)).fixed == f(markov.Variable('a', x.d))
-        >>> e = markov.Constant(markov.Box('e', markov.Ty(), x))()
+        >>> x = markov.Ty("x")
+        >>> f = markov.Constant(markov.Box("f", x.d, x))
+        >>> assert x.fix(lambda a: f(a)).fixed == f(markov.Variable("a", x.d))
+        >>> e = markov.Constant(markov.Box("e", markov.Ty(), x))()
         >>> stateless = markov.FeedbackTerm(
         ...     (), (), monoidal.let(e, lambda y: Tuple.of(y, y)))
         >>> assert stateless.fixed is None
@@ -1666,8 +1666,8 @@ state t delayed, and its body to output the state last.
 
         Example
         -------
-        >>> x, s = Ty('x'), Ty('s')
-        >>> f = Constant(Box('f', x @ s.d, x @ s))
+        >>> x, s = Ty("x"), Ty("s")
+        >>> f = Constant(Box("f", x @ s.d, x @ s))
         >>> term = x(lambda a: s.feedback(lambda t: f(a, t)))
         >>> print(term.body.close())
         s.feedback(lambda a, t: f(a, t), dom=x)(a)
@@ -1706,12 +1706,12 @@ state t delayed, and its body to output the state last.
         Example
         -------
         >>> x, s, u = map(Ty, "xsu")
-        >>> f = Constant(Box('f', x @ s.d @ u.d, x @ s @ u))
+        >>> f = Constant(Box("f", x @ s.d @ u.d, x @ s @ u))
         >>> term = s.feedback(lambda a, b: u.feedback(lambda c: f(a, b, c)))
-        >>> print(term(Variable('a', x)).canonical_form())
+        >>> print(term(Variable("a", x)).canonical_form())
         (s @ u).feedback(lambda a, b, c: f(a, b, c), dom=x)(a)
-        >>> f = Constant(Box('f', x, x))
-        >>> print(Ty().feedback(lambda: f(Variable('a', x))).canonical_form())
+        >>> f = Constant(Box("f", x, x))
+        >>> print(Ty().feedback(lambda: f(Variable("a", x))).canonical_form())
         f(a)
         """
         return self.rewrite(self.body.canonical_form())
@@ -1745,10 +1745,10 @@ state t delayed, and its body to output the state last.
 
         Example
         -------
-        >>> x, s = Ty('x'), Ty('s')
-        >>> f, g = Constant(Box('f', x @ s.d, x @ s)), Constant(Box('g', x, x))
+        >>> x, s = Ty("x"), Ty("s")
+        >>> f, g = Constant(Box("f", x @ s.d, x @ s)), Constant(Box("g", x, x))
         >>> term = s.feedback(lambda b, t: f(b, t), dom=x)
-        >>> print(term.tighten(g(Variable('a', x))))
+        >>> print(term.tighten(g(Variable("a", x))))
         s.feedback(lambda t: f(g(a), t))
         """
         kappa = self.bind(self.inputs + self.state, self.body)
@@ -1766,9 +1766,9 @@ state t delayed, and its body to output the state last.
 
         Example
         -------
-        >>> x, s = Ty('x'), Ty('s')
-        >>> f, g = Constant(Box('f', x @ s.d, x @ s)), Constant(Box('g', x, x))
-        >>> a, b = Variable('a', x), Variable('b', x)
+        >>> x, s = Ty("x"), Ty("s")
+        >>> f, g = Constant(Box("f", x @ s.d, x @ s)), Constant(Box("g", x, x))
+        >>> a, b = Variable("a", x), Variable("b", x)
         >>> term = s.feedback(lambda t: (g(a), f(b, t)))
         >>> print(term.strengthen())
         (g(a), s.feedback(lambda t: f(b, t)))
@@ -1803,10 +1803,10 @@ state t delayed, and its body to output the state last.
         -------
         >>> from discopy.feedback import symmetric
         >>> x, s, u = map(symmetric.Ty, "xsu")
-        >>> f = symmetric.Constant(symmetric.Box('f', s.d @ u.d, x))
-        >>> h = symmetric.Constant(symmetric.Box('h', x, s))
-        >>> k = symmetric.Constant(symmetric.Box('k', x, u))
-        >>> a, b = symmetric.Variable('a', x), symmetric.Variable('b', x)
+        >>> f = symmetric.Constant(symmetric.Box("f", s.d @ u.d, x))
+        >>> h = symmetric.Constant(symmetric.Box("h", x, s))
+        >>> k = symmetric.Constant(symmetric.Box("k", x, u))
+        >>> a, b = symmetric.Variable("a", x), symmetric.Variable("b", x)
         >>> term = (s @ u).feedback(lambda c, d: (f(c, d), h(a), k(b)))
         >>> print(term.slide([1, 0]))
         (u @ s).feedback(lambda d, c: (f(c, d), k(b), h(a)))
@@ -1886,11 +1886,11 @@ state t delayed, and its body to output the state last.
 
         Example
         -------
-        >>> x, s = Ty('x'), Ty('s')
-        >>> f = Box('f', x @ s.d, x @ s)
+        >>> x, s = Ty("x"), Ty("s")
+        >>> f = Box("f", x @ s.d, x @ s)
         >>> print(f.feedback().to_term())
         x(lambda x0: s.feedback(lambda x0, x1: f(x0, x1), dom=x)(x0))
-        >>> print((Box('g', x, x) >> f.feedback()).to_term())
+        >>> print((Box("g", x, x) >> f.feedback()).to_term())
         x(lambda x0: s.feedback(lambda x0, x1: f(x0, x1), dom=x)(g(x0)))
         """
         kappa = cls.from_diagram(box.arg)
@@ -1904,8 +1904,8 @@ def read(cls, box: Box) -> monoidal.TermBase:
     The term a box reads as: a feedback on the right, but for a trace, as a
     :class:`FeedbackTerm`, any other box as its constant.
 
-    >>> x, s = Ty('x'), Ty('s')
-    >>> f = Box('f', x @ s.d, x @ s)
+    >>> x, s = Ty("x"), Ty("s")
+    >>> f = Box("f", x @ s.d, x @ s)
     >>> print(TermBase.read(f.feedback()))
     s.feedback(lambda x0, x1: f(x0, x1), dom=x)
     >>> assert TermBase.read(f) == Constant(f)

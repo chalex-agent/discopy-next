@@ -66,16 +66,16 @@ Axioms
 :meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
 
 >>> x, y, z = map(Ty, "xyz")
->>> f, g = Box('f', x, z << y), Box('g', x @ y, z)
+>>> f, g = Box("f", x, z << y), Box("g", x @ y, z)
 
 >>> Equation(f.uncurry().curry(), f).draw(
-...     doctest='docs/_static/closed/curry-left.svg', margins=(0.1, 0.05))
+...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
 
 .. image:: /_static/closed/curry-left.svg
     :align: center
 
 >>> Equation(g.curry().uncurry(), g).draw(
-...     doctest='docs/_static/closed/uncurry.svg')
+...     doctest="docs/_static/closed/uncurry.svg")
 
 .. image:: /_static/closed/uncurry.svg
     :align: center
@@ -117,7 +117,7 @@ class Ty(  # ty: ignore[inconsistent-mro]
     >>> X, Y = Ty("X"), Ty("Y")
     >>> t = X(lambda x: (X >> Y)(lambda f: f(x)))
     >>> t.draw(
-    ...     doctest='docs/_static/closed/diagram.svg',
+    ...     doctest="docs/_static/closed/diagram.svg",
     ...     aspect="auto", figsize=(8, 8), margins=(0.2, 0))
 
     .. image:: /_static/closed/diagram.svg
@@ -145,7 +145,7 @@ class Ty(  # ty: ignore[inconsistent-mro]
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert (x * y).is_product and (x * y @ Ty()).is_product
         """
         return len(self) == 1 and isinstance(self.inside[0], Product)
@@ -244,12 +244,12 @@ class Product(Wire):
             + f"({', '.join(map(repr, self.factors))})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'factors': [typ.to_tree() for typ in self.factors]}
+        return {"factory": factory_name(type(self)),
+                "factors": [typ.to_tree() for typ in self.factors]}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['factors']))
+        return cls(*map(from_tree, tree["factors"]))
 
 
 class Unitype(Exp):
@@ -290,7 +290,7 @@ class Unitype(Exp):
         return f"{factory_name(type(self))}()"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self))}
+        return {"factory": factory_name(type(self))}
 
     @classmethod
     def from_tree(cls, tree):
@@ -468,7 +468,7 @@ class Cofunction(markov.Cofunction, Box):
     """
     A Markov cofunction in a closed diagram, which copies or discards.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
     """
 
@@ -788,8 +788,8 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X = Ty('X')
-        >>> f, x = Variable('f', X >> X), Variable('x', X)
+        >>> X = Ty("X")
+        >>> f, x = Variable("f", X >> X), Variable("x", X)
         >>> two = (X >> X)(lambda f: X(lambda x: f(f(x))))
         >>> tree = two.reduce()
         >>> assert tree.spine == (f(x), )
@@ -799,7 +799,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         The constants of the term are in scope after its free variables, each
         once, so that a constant can be the head of the tree.
 
-        >>> g, a = (X >> (X >> X))('g'), X('a')
+        >>> g, a = (X >> (X >> X))("g"), X("a")
         >>> assert g(a)(x).reduce().variables == (x, g, a)
         """
         constants = []
@@ -824,11 +824,11 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X = Ty('X')
-        >>> x = Variable('x', X)
+        >>> X = Ty("X")
+        >>> x = Variable("x", X)
         >>> term = X(lambda x: x)(x)
         >>> assert term.normal_form() == x == x.normal_form()
-        >>> g = (X >> X)('g')
+        >>> g = (X >> X)("g")
         >>> assert X(lambda x: g(x))(x).normal_form() == g(x)
         >>> term.normal_form(budget=0)
         Traceback (most recent call last):
@@ -1005,8 +1005,8 @@ class Kappa(TermBase):
         so it stays outermost, whereas :meth:`reduce` reads it as the
         :class:`Lambda` it is inside a term.
 
-        >>> X = Ty('X')
-        >>> f = (X >> X)('f')
+        >>> X = Ty("X")
+        >>> f = (X >> X)("f")
         >>> term = X(lambda x: X(lambda y: f(y))(x))
         >>> assert term.normal_form() == X(lambda x: f(x))
         """
@@ -1131,12 +1131,12 @@ class Tuple(Compound):
             + f"({', '.join(map(repr, self.terms))})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'terms': [term.to_tree() for term in self.terms]}
+        return {"factory": factory_name(type(self)),
+                "terms": [term.to_tree() for term in self.terms]}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['terms']))
+        return cls(*map(from_tree, tree["terms"]))
 
 
 class Projection(Compound):
@@ -1216,12 +1216,12 @@ class Projection(Compound):
         return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree(), 'index': self.index}
+        return {"factory": factory_name(type(self)),
+                "arg": self.arg.to_tree(), "index": self.index}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']), tree['index'])
+        return cls(from_tree(tree["arg"]), tree["index"])
 
 
 class Let(Compound):
@@ -1368,17 +1368,17 @@ class Let(Compound):
 
     def to_tree(self):
         return {
-            'factory': factory_name(type(self)),
-            'expression': self.expression.to_tree(),
-            'variables': [var.to_tree() for var in self.variables],
-            'body': self.body.to_tree()}
+            "factory": factory_name(type(self)),
+            "expression": self.expression.to_tree(),
+            "variables": [var.to_tree() for var in self.variables],
+            "body": self.body.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
         return cls(
-            from_tree(tree['expression']),
-            tuple(map(from_tree, tree['variables'])),
-            from_tree(tree['body']))
+            from_tree(tree["expression"]),
+            tuple(map(from_tree, tree["variables"])),
+            from_tree(tree["body"]))
 
 
 def let(expression: Term, body: Callable) -> Let:
@@ -1485,8 +1485,8 @@ class BohmTree:
     Example
     -------
     >>> from discopy import cat, closed
-    >>> X = Ty('X')
-    >>> f, x = Variable('f', X >> X), Variable('x', X)
+    >>> X = Ty("X")
+    >>> f, x = Variable("f", X >> X), Variable("x", X)
     >>> tree = (X >> X)(lambda f: X(lambda x: f(x))).reduce()
     >>> assert tree.spine == (x, )
     >>> assert tree[0] == BohmTree(X, (f, x), 1, tree.strategy, ())
@@ -1665,8 +1665,8 @@ class LeftmostOutermost(Strategy):
 
     Example
     -------
-    >>> X = Ty('X')
-    >>> f, x = Variable('f', X >> X), Variable('x', X)
+    >>> X = Ty("X")
+    >>> f, x = Variable("f", X >> X), Variable("x", X)
     >>> term = (X >> X)(lambda f: X(lambda x: f(X(lambda x: x)(x))))
     >>> tree = LeftmostOutermost(0)(term)
     >>> try:
@@ -1690,9 +1690,9 @@ class RightmostFirst(LeftmostOutermost):
 
     Example
     -------
-    >>> X = Ty('X')
-    >>> c, d = Variable('c', X), Variable('d', X)
-    >>> h = Variable('h', X >> (X >> X))
+    >>> X = Ty("X")
+    >>> c, d = Variable("c", X), Variable("d", X)
+    >>> h = Variable("h", X >> (X >> X))
     >>> term = h(X(lambda x: x)(c))(X(lambda x: x)(d))
     >>> tree = term.reduce(budget=1, strategy=RightmostFirst)
     >>> assert tree.strategy.order(tree.spine) == (1, 0)

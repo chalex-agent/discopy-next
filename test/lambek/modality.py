@@ -5,14 +5,14 @@ from discopy.monoidal import let
 from discopy.lambek.modality import (
     Ty, Box, Diagram, Eval, Dereliction, Contraction, Exchange, Functor)
 
-N, S = Ty('N'), Ty('S')
+N, S = Ty("N"), Ty("S")
 VP, H = N.bang() >> S, N.bang() >> N
-John, Bill = Box('John', Ty(), N.bang()), Box('Bill', Ty(), N.bang())
-code = Box('code', Ty(), N)
-likes = Box('likes', Ty(), (VP.bang() << N).bang())
-his = Box('his', Ty(), H.bang() << N)
-does_too = Box('does too', Ty(), VP.bang() >> VP)
-stop = Box('.', S @ S, S @ S)
+John, Bill = Box("John", Ty(), N.bang()), Box("Bill", Ty(), N.bang())
+code = Box("code", Ty(), N)
+likes = Box("likes", Ty(), (VP.bang() << N).bang())
+his = Box("his", Ty(), H.bang() << N)
+does_too = Box("does too", Ty(), VP.bang() >> VP)
+stop = Box(".", S @ S, S @ S)
 
 
 def fa(function, argument):

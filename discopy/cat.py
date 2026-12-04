@@ -1053,7 +1053,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("x"), Ob("y"), data=42)
         >>> assert f.fields(data=43)["data"] == 43
         """
         result = {name: getattr(self, name) for name in (
@@ -1090,7 +1090,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("x"), Ob("y"))
         >>> args, kwargs, rest = Box.arguments(f.fields() | {"z": 1})
         >>> assert Box(*args, **kwargs) == f and rest == {"z": 1}
         """
@@ -1140,7 +1140,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("x"), Ob("y"))
         >>> fields = f.fields(dom=f.cod, cod=f.dom, is_dagger=True)
         >>> assert Box.construct(fields) == f.dagger()
         """
@@ -1199,7 +1199,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         when they differ from it, or the dagger of the box that is not when
         it is a dagger.
 
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("x"), Ob("y"), data=42)
         >>> print(repr(f.dagger()))
         cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()
         """
@@ -1291,7 +1291,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         has one, but those equal to their default in the constructor of the
         box or of a base, the nearest first.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("x"), Ob("y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
          'dom': {'factory': 'cat.Ob', 'name': 'x'},
@@ -1341,9 +1341,9 @@ class Structural:
     Example
     -------
     >>> from discopy.symmetric import Ty, Swap
-    >>> swap = Swap(Ty('x'), Ty('y'))
+    >>> swap = Swap(Ty("x"), Ty("y"))
     >>> assert isinstance(swap, Structural)
-    >>> assert swap.__getnewargs__() == (Ty('x'), Ty('y'))
+    >>> assert swap.__getnewargs__() == (Ty("x"), Ty("y"))
     """
     def __getnewargs__(self) -> tuple:
         """ The arguments of the constructor, which a pickle reads. """
@@ -1796,8 +1796,8 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f, g = Box('f', x, x), Box('g', y, y)
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, x), Box("g", y, y)
         >>> F = Functor({x: y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
         """
@@ -1825,11 +1825,11 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, x, data=42)
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f = Box("f", x, x, data=42)
         >>> F = Functor({x: y}, {})
-        >>> assert F(f) == F.default(f) == Box('f', y, y, data=42)
-        >>> assert F(Ob('z')) == Ob('z')
+        >>> assert F(f) == F.default(f) == Box("f", y, y, data=42)
+        >>> assert F(Ob("z")) == Ob("z")
         >>> from discopy.matrix import Matrix
         >>> Functor({x: 1}, {}, cod=Matrix)(f)
         Traceback (most recent call last):

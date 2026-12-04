@@ -43,16 +43,16 @@ Examples
 >>> circuit = Ket(0, 0) >> CX >> Controlled(Rz(0.25)) >> Measure() @ Discard()
 >>> circuit.draw(
 ...     figsize=(3, 6),
-...     doctest='docs/_static/quantum/circuit-example.svg')
+...     doctest="docs/_static/quantum/circuit-example.svg")
 
 .. image:: /_static/quantum/circuit-example.svg
     :align: center
 
 >>> from discopy.lambek import pregroup
->>> s, n = pregroup.Ty('s'), pregroup.Ty('n')
->>> Alice = pregroup.Word('Alice', n)
->>> loves = pregroup.Word('loves', n.r @ s @ n.l)
->>> Bob = pregroup.Word('Bob', n)
+>>> s, n = pregroup.Ty("s"), pregroup.Ty("n")
+>>> Alice = pregroup.Word("Alice", n)
+>>> loves = pregroup.Word("loves", n.r @ s @ n.l)
+>>> Bob = pregroup.Word("Bob", n)
 >>> grammar = pregroup.Cup(n, n.r) @ s @ pregroup.Cup(n.l, n)
 >>> sentence = grammar << Alice @ loves @ Bob
 >>> ob = {s: Ty(), n: qubit}
@@ -64,8 +64,8 @@ Examples
 
 >>> from discopy.monoidal import Equation
 >>> Equation(
-...     sentence, F(sentence).foliation(), symbol='$\\\\mapsto$').draw(
-...         doctest='docs/_static/quantum/functor-example.svg')
+...     sentence, F(sentence).foliation(), symbol="$\\\\mapsto$").draw(
+...         doctest="docs/_static/quantum/functor-example.svg")
 
 .. image:: /_static/quantum/functor-example.svg
     :align: center
@@ -120,9 +120,9 @@ class Wire(frobenius.Wire):
 
     @classmethod
     def from_tree(cls, tree: dict) -> Wire:
-        dim, z = tree['dim'], tree.get('z', 0)
+        dim, z = tree["dim"], tree.get("z", 0)
         return cls(  # ty: ignore[missing-argument]
-            dim=dim, z=z, time_step=tree.get('time_step', 0))
+            dim=dim, z=z, time_step=tree.get("time_step", 0))
 
     def to_tree(self) -> dict:
         return dict(dim=self.dim, **super().to_tree())
@@ -418,7 +418,7 @@ class Circuit(tensor.Diagram[complex]):
             *circuits[1:], backend=backend, **params)
         for i, circuit in enumerate(circuits):
             n_bits = len(circuit.post_processing.dom)
-            with tensor.backend('numpy') as np:
+            with tensor.backend("numpy") as np:
                 array = np.zeros(n_bits * (2, ), dtype=float)
             for bitstring, count in counts[i].items():
                 array[bitstring] = count
@@ -558,7 +558,7 @@ class Circuit(tensor.Diagram[complex]):
         diag = Id(self.dom)
         last_i = 0
         for i, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
-            if hasattr(box, '_decompose'):
+            if hasattr(box, "_decompose"):
                 decomp = box._decompose()  # ty: ignore[call-non-callable]
                 diag >>= self[last_i:i]
                 dom = self.inside[i].dom
@@ -569,15 +569,15 @@ class Circuit(tensor.Diagram[complex]):
         self = diag
 
         c_nodes = [tn.CopyNode(
-            2, 2, f'c_input_{i}',
+            2, 2, f"c_input_{i}",
             dtype=complex)  # ty: ignore[invalid-argument-type]
             for i in range(self.dom.count(bit))]
         q_nodes1 = [tn.CopyNode(
-            2, 2, f'q1_input_{i}',
+            2, 2, f"q1_input_{i}",
             dtype=complex)  # ty: ignore[invalid-argument-type]
             for i in range(self.dom.count(qubit))]
         q_nodes2 = [tn.CopyNode(
-            2, 2, f'q2_input_{i}',
+            2, 2, f"q2_input_{i}",
             dtype=complex)  # ty: ignore[invalid-argument-type]
             for i in range(self.dom.count(qubit))]
 
@@ -620,7 +620,7 @@ class Circuit(tensor.Diagram[complex]):
                            if typ == qubit]
             elif isinstance(box, Discard) and box.dom == bit:
                 node = tn.CopyNode(
-                    1, 2, 'c_discard',
+                    1, 2, "c_discard",
                     dtype=complex)  # ty: ignore[invalid-argument-type]
                 tn.connect(c_scan[c_offset], node[0])
                 del c_scan[c_offset]
@@ -641,11 +641,11 @@ class Circuit(tensor.Diagram[complex]):
                     assert len(box.dom) == 1 or len(box.cod) == 1
                     rank = c_dom + 2 * q_dom + c_cod + 2 * q_cod
                     node = tn.CopyNode(
-                        rank, 2, 'cq_' + str(box),
+                        rank, 2, "cq_" + str(box),
                         dtype=complex)  # ty: ignore[invalid-argument-type]
                 else:
                     array = box.eval(mixed=True).array
-                    node = tn.Node(array + 0j, 'cq_' + str(box))
+                    node = tn.Node(array + 0j, "cq_" + str(box))
                 for i in range(c_dom):
                     tn.connect(c_scan[c_offset + i], node[i])
                 for i in range(q_dom):
@@ -662,9 +662,9 @@ class Circuit(tensor.Diagram[complex]):
             else:
                 q_offset = left.count(qubit)
                 utensor = box.eval().array
-                node1 = tn.Node(utensor + 0j, 'q1_' + str(box))
+                node1 = tn.Node(utensor + 0j, "q1_" + str(box))
                 with backend() as np:
-                    node2 = tn.Node(np.conj(utensor) + 0j, 'q2_' + str(box))
+                    node2 = tn.Node(np.conj(utensor) + 0j, "q2_" + str(box))
 
                 for i in range(len(box.dom)):
                     tn.connect(q_scan1[q_offset + i], node1[i])
@@ -741,7 +741,7 @@ class Circuit(tensor.Diagram[complex]):
         return to_tk(self)
 
     def to_pennylane(self, probabilities=False, backend_config=None,
-                     diff_method='best'):
+                     diff_method="best"):
         """
         Export DisCoPy circuit to PennylaneCircuit.
 
@@ -806,7 +806,7 @@ class Circuit(tensor.Diagram[complex]):
         >>> assert Circuit.from_tk(c.to_tk()) == c.init_and_discard()
 
         >>> tk_GHZ = tk.Circuit(3).H(1).CX(1, 2).CX(1, 0)
-        >>> pprint = lambda c: print(str(c).replace(' >>', '\\n  >>'))
+        >>> pprint = lambda c: print(str(c).replace(" >>", "\\n  >>"))
         >>> pprint(Circuit.from_tk(tk_GHZ))
         Ket(0)
           >> qubit @ Ket(0)
@@ -913,8 +913,8 @@ class Circuit(tensor.Diagram[complex]):
 
     def draw(self, **params):
         """ We draw the labels of a circuit whenever it's mixed. """
-        wire_labels = params.get('wire_labels') or self.is_mixed
-        params = dict({'wire_labels': wire_labels}, **params)
+        wire_labels = params.get("wire_labels") or self.is_mixed
+        params = dict({"wire_labels": wire_labels}, **params)
         return super().draw(**params)
 
     @classmethod
@@ -1083,7 +1083,7 @@ class Box(tensor.Box[complex], Circuit):
         The dagger of a box, pure when the box is, as its rotation and its
         delay are.
 
-        >>> f = Box('f', bit, bit, data=[1, 2, 3, 4], is_mixed=False)
+        >>> f = Box("f", bit, bit, data=[1, 2, 3, 4], is_mixed=False)
         >>> assert not f.dagger().is_mixed and not f.rotate().is_mixed
         >>> assert f.dagger().eval() == f.eval().dagger()
         """

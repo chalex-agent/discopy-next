@@ -31,7 +31,7 @@ Summary
 
 Example
 -------
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> assert Equation(Swap(x, x).trace(), Id(x))
 
 The wait, the small loop, is a primitive which a symmetric feedback category

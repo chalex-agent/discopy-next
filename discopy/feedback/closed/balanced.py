@@ -20,7 +20,7 @@ category, and balanced combinatory algebras with a trace combinator.
 There is no plain ``closed.balanced`` level: its braids and twists come from
 :mod:`~discopy.feedback.balanced`.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert Braid(x, x).trace().dom == x and Twist(x << y).dom == x << y
 
 Summary

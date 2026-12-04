@@ -18,9 +18,9 @@ x, x_, y, y_, z, z_, w, w_ = map(
     T, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"])
 m, n, k = map(T, "mnk")
 X, Y, Z, W = Ty(x, x_), Ty(y, y_), Ty(z, z_), Ty(w, w_)
-f = Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
-g = Symmetric(Y, Z, Box('g', y, z @ n), Box("g'", n @ z_, y_), n)
-h = Symmetric(Z, W, Box('h', z, w @ k), Box("h'", k @ w_, z_), k)
+f = Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+g = Symmetric(Y, Z, Box("g", y, z @ n), Box("g'", n @ z_, y_), n)
+h = Symmetric(Z, W, Box("h", z, w @ k), Box("h'", k @ w_, z_), k)
 MARKOV = tuple(map(markov.Ty, ["x", "x'", "y", "y'", "z", "z'", "w", "w'"]))
 MARKOV += tuple(Markov.ob(*MARKOV[i:i + 2]) for i in range(0, 8, 2))
 
@@ -35,7 +35,7 @@ def equal(left, right):
 def traced():
     from discopy.feedback.symmetric import Box, Ty as T
     x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
-    return Traced(lens.Ty[T](x, x_), lens.Ty[T](y, y_), Box('f', x, y @ m),
+    return Traced(lens.Ty[T](x, x_), lens.Ty[T](y, y_), Box("f", x, y @ m),
                   Box("f'", m @ y_, x_), m)
 
 
@@ -61,7 +61,7 @@ def test_ty():
 
 def test_errors():
     with raises(TypeError):
-        Symmetric(x, y, Box('f', x, y), Box("f'", y_, x_))
+        Symmetric(x, y, Box("f", x, y), Box("f'", y_, x_))
     with raises(TypeError):
         Symmetric(IntTy[T](x, x_), Y, f.forward, f.backward, m)
     with raises(TypeError):
@@ -73,17 +73,17 @@ def test_errors():
     with raises(TypeError):
         markov_lens() >> Symmetric.id(Y)
     with raises(TypeError):
-        Markov(X, Y, markov.Box('get', x, y), markov.Box('put', x @ y_, x_))
+        Markov(X, Y, markov.Box("get", x, y), markov.Box("put", x @ y_, x_))
     with raises(AxiomError):
-        Symmetric(X, Y, Box('f', x, y @ m), Box("f'", m @ y_, x_), n)
+        Symmetric(X, Y, Box("f", x, y @ m), Box("f'", m @ y_, x_), n)
     with raises(AxiomError):
-        Symmetric(X, Z, Box('f', x, y @ m), Box("f'", m @ y_, x_), m)
+        Symmetric(X, Z, Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
     with raises(AxiomError):
         g >> f
     mx, mx_, my, my_ = MARKOV[:4]
     with raises(AxiomError):
-        Markov(*MARKOV[8:10], markov.Box('get', mx, my),
-               markov.Box('put', mx @ my_, mx))
+        Markov(*MARKOV[8:10], markov.Box("get", mx, my),
+               markov.Box("put", mx @ my_, mx))
 
 
 def test_category_axioms():
@@ -101,13 +101,13 @@ def test_category_axioms():
 
 
 def test_lift():
-    forward, backward = Box('p', x, y), Box('q', y_, x_)
+    forward, backward = Box("p", x, y), Box("q", y_, x_)
     assert Symmetric.lift(forward, backward)\
         == Symmetric(X, Y, forward, backward)
     assert Symmetric.lift(forward) == Symmetric(
         Ty(x, T()), Ty(y, T()), forward, Diagram.id(T()))
     mx, mx_, my, my_ = MARKOV[:4]
-    get, put = markov.Box('p', mx, my), markov.Box('q', my_, mx_)
+    get, put = markov.Box("p", mx, my), markov.Box("q", my_, mx_)
     assert Markov.lift(get, put).put == markov.Diagram.discard(mx) @ put
 
 
@@ -132,8 +132,8 @@ def test_to_int():
     a, a_, b, b_, c, c_, r, q = map(
         FT, ["a", "a'", "b", "b'", "c", "c'", "r", "q"])
     A, B, C = (lens.Ty[FT](*pair) for pair in ((a, a_), (b, b_), (c, c_)))
-    first = Traced(A, B, FBox('f', a, b @ r), FBox("f'", r @ b_, a_), r)
-    second = Traced(B, C, FBox('g', b, c @ q), FBox("g'", q @ c_, b_), q)
+    first = Traced(A, B, FBox("f", a, b @ r), FBox("f'", r @ b_, a_), r)
+    second = Traced(B, C, FBox("g", b, c @ q), FBox("g'", q @ c_, b_), q)
     assert (first >> second).to_int().inside.to_hypergraph()\
         == (first.to_int() >> second.to_int()).inside.to_hypergraph()
     assert Symmetric.id(X).to_int().inside.to_hypergraph()\
@@ -224,8 +224,8 @@ def test_trace_axioms():
 
 def markov_lens():
     x, x_, y, y_, _, _, _, _, X, Y, _, _ = MARKOV
-    get = markov.Box('get', x, y)
-    put = markov.Box('put', x @ y_, x_)
+    get = markov.Box("get", x, y)
+    put = markov.Box("put", x @ y_, x_)
     return Markov(X, Y, get, put)
 
 
@@ -236,7 +236,7 @@ def test_markov_axioms():
     """
     x, x_, y, y_, z, z_, _, _, X, Y, Z, _ = MARKOV
     l = markov_lens()
-    l_ = Markov(Y, Z, markov.Box('get_', y, z), markov.Box('put_', y @ z_, y_))
+    l_ = Markov(Y, Z, markov.Box("get_", y, z), markov.Box("put_", y @ z_, y_))
     assert (Markov.id(X) >> l).get == l.get
     assert (Markov.id(X) >> l).put.to_hypergraph() == l.put.to_hypergraph()
     assert (l >> Markov.id(Y)).get == l.get
@@ -260,9 +260,9 @@ def test_markov_associativity():
     """
     x, _, y, y_, z, z_, w, w_, _, Y, Z, W = MARKOV
     l, copy = markov_lens(), markov.Diagram.copy
-    l_ = Markov(Y, Z, markov.Box('get_', y, z), markov.Box('put_', y @ z_, y_))
+    l_ = Markov(Y, Z, markov.Box("get_", y, z), markov.Box("put_", y @ z_, y_))
     l__ = Markov(
-        Z, W, markov.Box('get__', z, w), markov.Box('put__', z @ w_, z_))
+        Z, W, markov.Box("get__", z, w), markov.Box("put__", z @ w_, z_))
     left, right = (l >> l_) >> l__, l >> (l_ >> l__)
     assert left.get == right.get
     assert left.put.to_hypergraph() != right.put.to_hypergraph()
@@ -274,7 +274,7 @@ def test_markov_associativity():
 
 
 def test_markov_without_copy():
-    get, put = Box('get', x, y), Box('put', x @ y_, x_)
+    get, put = Box("get", x, y), Box("put", x @ y_, x_)
     for method in (lambda: Markov[Diagram](X, Y, get, put),
                    lambda: Markov[Diagram].lift(get), f.to_markov):
         with raises(AxiomError, match="no copy or discard"):
@@ -311,7 +311,7 @@ def test_comarkov_copy_merges_backward():
         assert law(A), law
     assert lenses.copy_coherence(A, Ty[Dims](b, b))
     assert lenses.discard_coherence(A, Ty[Dims](b, b))
-    layer = lenses(A, Ty[Dims](b, b), Layer('f', a, b), Layer("f'", a @ b, a))
+    layer = lenses(A, Ty[Dims](b, b), Layer("f", a, b), Layer("f'", a @ b, a))
     fan_out = copy >> layer @ layer @ lenses.id(A)
     assert fan_out.get == Network.copy(a, 3) >> layer.get @ layer.get @ a
     assert fan_out.put.cod == a and len(fan_out.put.dom) == 4
@@ -364,7 +364,7 @@ def test_trace_takes_the_keyword_form():
     Ty = lens.Ty[T]
     x, x_, u, u_, m = map(T, ["x", "x'", "u", "u'", "m"])
     X, U = Ty(x, x_), Ty(u, u_)
-    f = Traced(X @ U, X @ U, Box('f', x @ u, x @ u @ m),
+    f = Traced(X @ U, X @ U, Box("f", x @ u, x @ u @ m),
                Box("f'", m @ x_ @ u_, x_ @ u_), m)
     assert f.trace() == f.trace(mem=U) == f.trace(cod=X) == f.feedback()\
         == f.feedback(mem=U) == f.trace((1, 1))
@@ -380,11 +380,11 @@ def prisms():
     a, a_, b, b_, c, c_, d, d_ = map(
         comarkov.Ty, ["a", "a'", "b", "b'", "c", "c'", "d", "d'"])
     A, B, C, D = map(Prism.ob, (a, b, c, d), (a_, b_, c_, d_))
-    return (Prism(A, B, comarkov.Box('f', a, a_ @ b),
+    return (Prism(A, B, comarkov.Box("f", a, a_ @ b),
                   comarkov.Box("f'", b_, a_)),
-            Prism(B, C, comarkov.Box('g', b, b_ @ c),
+            Prism(B, C, comarkov.Box("g", b, b_ @ c),
                   comarkov.Box("g'", c_, b_)),
-            Prism(C, D, comarkov.Box('h', c, c_ @ d),
+            Prism(C, D, comarkov.Box("h", c, c_ @ d),
                   comarkov.Box("h'", d_, c_)))
 
 

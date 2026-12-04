@@ -7,7 +7,7 @@ feedback, whose wires carry a time step, see :mod:`~discopy.feedback`.
 An exponential and a product are wires of their own, delayed as a whole,
 leaving their factors alone: the delay is not a closed functor.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert (x << y).delay() != x.delay() << y.delay()
 >>> assert (x * y).delay() != x.delay() * y.delay()
 
@@ -123,17 +123,17 @@ class Product(closed.markov.Product, Wire):
             + feedback.str_delayed(self.time_step)
 
     def __repr__(self):
-        args = ', '.join(map(repr, self.factors)) + self.repr_time_step()
+        args = ", ".join(map(repr, self.factors)) + self.repr_time_step()
         return factory_name(type(self)) + f"({args.removeprefix(', ')})"
 
     def to_tree(self):
         return feedback.Wire.to_tree(self) | {
-            'factors': [typ.to_tree() for typ in self.factors]}
+            "factors": [typ.to_tree() for typ in self.factors]}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['factors']),
-                   time_step=tree.get('time_step', 0))
+        return cls(*map(from_tree, tree["factors"]),
+                   time_step=tree.get("time_step", 0))
 
 
 class Unitype(closed.markov.Unitype, Exp):
@@ -180,12 +180,12 @@ class Unitype(closed.markov.Unitype, Exp):
             f"{self.repr_time_step().removeprefix(', ')})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'time_step': self.time_step}
+        return {"factory": factory_name(type(self)),
+                "time_step": self.time_step}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree.get('time_step', 0))
+        return cls(tree.get("time_step", 0))
 
 
 @factory
@@ -222,7 +222,7 @@ class Timed(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> ev = Eval(x << y, left=True).delay()
     >>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
     >>> assert ev.x == x << y and ev == Eval(x << y, True, time_step=1)
@@ -252,7 +252,7 @@ class Timed(Box):
 
         Example
         -------
-        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> ev = Eval(Ty("x") << Ty("y"))
         >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
@@ -266,7 +266,7 @@ class Eval(Timed, closed.markov.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> print(Eval(x << y, left=False).delay())
     Eval(y >> x, left=False).d
     """
@@ -346,8 +346,8 @@ class Feedback:
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x @ y.delay(), x @ y)
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f = Box("f", x @ y.delay(), x @ y)
     >>> assert issubclass(Diagram.Feedback, Feedback)
     >>> assert f.feedback().is_linear
     """

@@ -11,21 +11,21 @@ from discopy.drawing import *
 from discopy import config, monoidal
 from fixtures.pyproject import EXTRAS, GROUPS, installs
 
-TIKZ_FOLDER = 'test/drawing/tikz/'
+TIKZ_FOLDER = "test/drawing/tikz/"
 
 
 def tikz_and_compare(file, folder=TIKZ_FOLDER, **params):
     def decorator(func):
         def wrapper():
             diagram = func()
-            draw = params.get('draw', type(diagram).draw)
+            draw = params.get("draw", type(diagram).draw)
             true_paths = [os.path.join(folder, file)]
-            test_paths = [os.path.join(folder, '_' + file)]
-            if params.get("use_tikzstyles", DRAWING_DEFAULT['use_tikzstyles']):
+            test_paths = [os.path.join(folder, "_" + file)]
+            if params.get("use_tikzstyles", DRAWING_DEFAULT["use_tikzstyles"]):
                 true_paths.append(
-                    true_paths[0].replace('.tikz', '.tikzstyles'))
+                    true_paths[0].replace(".tikz", ".tikzstyles"))
                 test_paths.append(
-                    test_paths[0].replace('.tikz', '.tikzstyles'))
+                    test_paths[0].replace(".tikz", ".tikzstyles"))
             draw(diagram, path=test_paths[0], **dict(params, to_tikz=True))
             for true_path, test_path in zip(true_paths, test_paths):
                 if not os.path.exists(true_path):
@@ -166,10 +166,10 @@ def test_draw_coloured_regions_and_frame():
     outer = monoidal.Ty(monoidal.Wire("u", blue, red))
     # A box fills its three wire regions, with the names in
     # discopy.config.COLORS resolved to their hexcodes as for boxes.
-    assert {'#e8a5a5', '#d8f8d8', '#776ff3'} <= region_hexes(box)
+    assert {"#e8a5a5", "#d8f8d8", "#776ff3"} <= region_hexes(box)
     # A frame additionally fills its frame background (lightgrey).
     frame = box.bubble(dom=outer, cod=outer, draw_as_frame=True)
-    assert {'#e8a5a5', '#d8f8d8', '#776ff3', '#d3d3d3'}\
+    assert {"#e8a5a5", "#d8f8d8", "#776ff3", "#d3d3d3"}\
         <= region_hexes(frame)
 
 
@@ -230,10 +230,10 @@ def test_draw_regions_uncoloured_shapes():
     # boxes; with no colours every region is transparent, i.e. the neutral
     # background, so nothing is painted at all, see issue #521.
     from discopy.frobenius import Spider, Ty as FTy
-    x = Ty('x')
+    x = Ty("x")
     shapes = [
         Cup(x, x.r), Cap(x.r, x), Swap(x, x),
-        Box('f', x @ x, x @ x @ x), Spider(2, 1, FTy('x')),
+        Box("f", x @ x, x @ x @ x), Spider(2, 1, FTy("x")),
         Cap(x.r, x) >> Swap(x.r, x) >> Cup(x, x.r)]
     for shape in shapes:
         assert region_hexes(shape) == set()
@@ -244,8 +244,8 @@ def test_draw_coloured_cups_and_caps():
     x = Ty(Wire("x", dom=red, cod=green))
     # A cup and a cap each separate the two boundary regions, with the
     # names in discopy.config.COLORS resolved to their hexcodes.
-    assert region_hexes(Cup(x, x.r)) == {'#e8a5a5', '#d8f8d8'}
-    assert region_hexes(Cap(x.r, x)) == {'#e8a5a5', '#d8f8d8'}
+    assert region_hexes(Cup(x, x.r)) == {"#e8a5a5", "#d8f8d8"}
+    assert region_hexes(Cap(x.r, x)) == {"#e8a5a5", "#d8f8d8"}
 
 
 def test_draw_coloured_crossings_are_monochrome():
@@ -255,9 +255,9 @@ def test_draw_coloured_crossings_are_monochrome():
     # on both sides, so their regions are a single colour.
     assert region_hexes(Swap(
         Ty(Wire("x", dom=red, cod=red)), Ty(Wire("y", dom=red, cod=red)))
-    ) == {'#e8a5a5'}
+    ) == {"#e8a5a5"}
     assert region_hexes(Spider(2, 1, FTy(FOb("x", dom=red, cod=red)))) == {
-        '#e8a5a5'}
+        "#e8a5a5"}
     # A swap of wires separating different regions is not globular.
     green = monoidal.Colour("green")
     with raises(AxiomError):
@@ -270,21 +270,21 @@ def test_draw_coloured_equation():
     equation = Equation(Box("f", x, x), Box("g", x, x))
     colours = region_hexes(equation)
     # Both term regions show; the transparent slots are not painted.
-    assert {'#e8a5a5', '#d8f8d8'} <= colours
-    assert '#ffffff' not in colours
+    assert {"#e8a5a5", "#d8f8d8"} <= colours
+    assert "#ffffff" not in colours
 
 
 def test_draw_white_regions_are_painted():
     # White is a colour like any other, see issue #751.
     white = monoidal.Colour("white")
     x = Ty(Wire("x", dom=white, cod=white))
-    assert region_hexes(Box("f", x, x)) == {'#ffffff'}
+    assert region_hexes(Box("f", x, x)) == {"#ffffff"}
 
 
 def test_draw_region_non_colors_string():
     # Colours need not be discopy COLORS keys: any Matplotlib colour string
     # (a CSS name or a hex code) is filled as given.
-    for name, hexcode in [("lightgrey", '#d3d3d3'), ("#abcdef", '#abcdef')]:
+    for name, hexcode in [("lightgrey", "#d3d3d3"), ("#abcdef", "#abcdef")]:
         c = monoidal.Colour(name)
         box = monoidal.Box("f", monoidal.Ty(monoidal.Wire("x", c, c)),
                            monoidal.Ty(monoidal.Wire("x", c, c)))
@@ -309,7 +309,7 @@ def test_draw_legend():
     # Each swatch is filled with its own colour, transparent is left out.
     swatches = {to_hex(handle.get_facecolor())
                 for handle in legend.legend_handles}
-    assert swatches == {'#e8a5a5', '#d8f8d8', '#776ff3'}
+    assert swatches == {"#e8a5a5", "#d8f8d8", "#776ff3"}
     plt.close(backend.axis.figure)
 
 
@@ -340,7 +340,7 @@ def test_draw_legend_uses_colour_label():
     assert [text.get_text() for text in legend.get_texts()] == [
         "Function", "Morphism"]
     assert sorted(to_hex(handle.get_facecolor())
-                  for handle in legend.legend_handles) == ['#6495ed', '#98fb98']
+                  for handle in legend.legend_handles) == ["#6495ed", "#98fb98"]
     plt.close(backend.axis.figure)
 
 
@@ -415,7 +415,7 @@ def test_region_transparent_cells_erase_to_the_background():
     u = monoidal.Ty(monoidal.Wire("u"))
     frame = monoidal.Box("f", u, u).bubble(dom=u, cod=u, draw_as_frame=True)
     colours = region_hexes(frame)
-    assert '#d3d3d3' in colours and '#ffffff' not in colours
+    assert "#d3d3d3" in colours and "#ffffff" not in colours
 
 
 def test_region_cells_follow_the_strands_of_a_crossing():
@@ -509,10 +509,10 @@ def test_draw_permutation():
     plt.close(matplotlib.axis.figure)
 
     custom = Box(
-        'custom', x @ y, y @ x, draw_as_wires=True,
+        "custom", x @ y, y @ x, draw_as_wires=True,
         draw_as_permutation=True, permutation_indices=(1, 0)).to_drawing()
     assert custom.dagger().dagger() == custom
-    assert custom.dagger().dagger().box.name == 'custom'
+    assert custom.dagger().dagger().box.name == "custom"
 
 
 def test_draw_permutation_in_diagram(tmp_path):
@@ -542,9 +542,9 @@ def test_Drawing_permutation_of_blocks():
 
 
 def test_wires_between_boxes_stay_vertical():
-    x, y = monoidal.Ty('x'), monoidal.Ty('a_long_label')
-    u, f = monoidal.Box('u', x, x @ y), monoidal.Box('f', x @ y, y @ x)
-    g, h = monoidal.Box('g', y, y), monoidal.Box('h', x, x)
+    x, y = monoidal.Ty("x"), monoidal.Ty("a_long_label")
+    u, f = monoidal.Box("u", x, x @ y), monoidal.Box("f", x @ y, y @ x)
+    g, h = monoidal.Box("g", y, y), monoidal.Box("h", x, x)
     drawing = (u >> f >> g @ h).to_drawing()
     wires = [(s, t) for s, t in drawing.edges
              if s.kind == "box_cod" and t.kind == "box_dom"]
@@ -632,7 +632,7 @@ def test_spiral_to_tikz():
 @tikz_and_compare("copy.tikz", use_tikzstyles=True)
 def test_copy_to_tikz():
     x, y = map(Ty, ("$x$", "$y$"))
-    copy_x, copy_y = Box('COPY', x, x @ x), Box('COPY', y, y @ y)
+    copy_x, copy_y = Box("COPY", x, x @ x), Box("COPY", y, y @ y)
     copy_x.draw_as_spider, copy_y.draw_as_spider = True, True
     copy_x.drawing_name, copy_y.drawing_name = "", ""
     copy_x.color, copy_y.color = "black", "black"
@@ -642,13 +642,13 @@ def test_copy_to_tikz():
 @tikz_and_compare("snake-equation.tikz", textpad=(.2, .2), textpad_words=(0, .25))
 def test_snake_equation_to_tikz():
     from discopy.rigid import Ty, Id
-    x = Ty('x')
+    x = Ty("x")
     return Equation(Id(x.r).transpose(left=True), Id(x), Id(x.l).transpose())
 
 
 @tikz_and_compare("triangle.tikz")
 def test_triangle_to_tikz():
-    x = Ty('x')
+    x = Ty("x")
     merge = Box("t", x ** 2, x, shape="triangle")
     return merge >> merge[::-1]
 
@@ -656,16 +656,16 @@ def test_triangle_to_tikz():
 @tikz_and_compare("who-ansatz.tikz")
 def test_who_ansatz_to_tikz():
     from discopy.lambek.pregroup import Ty, Cap, Word, Id, Box
-    s, n = Ty('s'), Ty('n')
-    who = Word('who', n.r @ n @ s.l @ n)
+    s, n = Ty("s"), Ty("n")
+    who = Word("who", n.r @ n @ s.l @ n)
     who_ansatz = Cap(n.r, n)\
-        >> Id(n.r) @ Box('copy', n, n @ n)\
+        >> Id(n.r) @ Box("copy", n, n @ n)\
         >> Id(n.r @ n) @ Cap(s, s.l) @ Id(n)\
-        >> Id(n.r) @ Box('update', n @ s, n) @ Id(s.l @ n)
+        >> Id(n.r) @ Box("update", n @ s, n) @ Id(s.l @ n)
     return Equation(who, who_ansatz, symbol="$\\mapsto$")
 
 
-@tikz_and_compare('bialgebra.tikz', use_tikzstyles=True)
+@tikz_and_compare("bialgebra.tikz", use_tikzstyles=True)
 def test_tikz_bialgebra_law():
     from discopy.quantum.zx import Z, X, Id, SWAP
     source = X(2, 1) >> Z(1, 2)
@@ -673,7 +673,7 @@ def test_tikz_bialgebra_law():
     return Equation(source, target)
 
 
-@tikz_and_compare('bell-state.tikz', aspect='equal', use_tikzstyles=True)
+@tikz_and_compare("bell-state.tikz", aspect="equal", use_tikzstyles=True)
 def test_tikz_bell_state():
     from discopy.quantum import qubit, H, sqrt, Bra, Ket, CX, QuantumGate
     H = QuantumGate(H.name, H.dom, H.cod, H.data,
@@ -688,20 +688,20 @@ def test_tikz_bell_state_keeps_the_gate():
         assert not hasattr(H, attr)
 
 
-@tikz_and_compare('crack-eggs.tikz')
+@tikz_and_compare("crack-eggs.tikz")
 def test_tikz_eggs():
     def merge(x):
-        box = Box('merge', x @ x, x, draw_as_spider=True)
+        box = Box("merge", x @ x, x, draw_as_spider=True)
         return box
 
-    egg, white, yolk = Ty('egg'), Ty('white'), Ty('yolk')
-    crack = Box('crack', egg, white @ yolk)
+    egg, white, yolk = Ty("egg"), Ty("white"), Ty("yolk")
+    crack = Box("crack", egg, white @ yolk)
     return crack @ crack\
         >> Id(white) @ Swap(yolk, white) @ Id(yolk)\
         >> merge(white) @ merge(yolk)
 
 
-@tikz_and_compare('long-controlled.tikz', wire_labels=False)
+@tikz_and_compare("long-controlled.tikz", wire_labels=False)
 def test_tikz_long_controlled():
     from discopy.quantum import Controlled, CZ, CX
     return (Controlled(CX.l, distance=3) >> Controlled(
@@ -726,7 +726,7 @@ def classical_controlled():
 # doctest in the Gallery section of discopy/drawing/planegraph.py, alongside
 # long-controlled; this only checks the TikZ backend, whose bending is
 # computed differently from Matplotlib.
-@tikz_and_compare('controlled-classical.tikz')
+@tikz_and_compare("controlled-classical.tikz")
 def test_tikz_controlled_classical():
     return classical_controlled()
 
@@ -736,7 +736,7 @@ def test_tikz_controlled_node_ids():
     # to make TikZ output duplicate node ids and misdirected control wires.
     import re
     from discopy.quantum import Controlled, X
-    path = os.path.join(TIKZ_FOLDER, '_ccx-node-ids.tikz')
+    path = os.path.join(TIKZ_FOLDER, "_ccx-node-ids.tikz")
     Controlled(Controlled(X)).draw(path=path, to_tikz=True)
     with open(path, "r") as file:
         lines = file.read().splitlines()
@@ -754,21 +754,21 @@ def test_rich_display():
     import matplotlib.pyplot as plt
     from discopy.monoidal import Ty, Box
 
-    f = Box('f', Ty('x'), Ty('y'))
+    f = Box("f", Ty("x"), Ty("y"))
     diagram, drawing, equation = f, f.to_drawing(), Equation(f, f)
-    plt.close('all')
+    plt.close("all")
 
     for obj in (diagram, drawing, equation):
         svg, png = obj._repr_svg_(), obj.to_png()
-        assert svg.startswith('<?xml') and '</svg>\n' in svg
-        assert png.startswith(b'\x89PNG')
+        assert svg.startswith("<?xml") and "</svg>\n" in svg
+        assert png.startswith(b"\x89PNG")
         assert obj._repr_mimebundle_() == {
-            'image/svg+xml': svg, 'image/png': png}
-        assert obj._repr_mimebundle_(include=['image/svg+xml']) == {
-            'image/svg+xml': svg}
-        assert obj._repr_mimebundle_(exclude=['image/svg+xml']) == {
-            'image/png': png}
-        assert obj._repr_mimebundle_(include=['text/html']) == {}
+            "image/svg+xml": svg, "image/png": png}
+        assert obj._repr_mimebundle_(include=["image/svg+xml"]) == {
+            "image/svg+xml": svg}
+        assert obj._repr_mimebundle_(exclude=["image/svg+xml"]) == {
+            "image/png": png}
+        assert obj._repr_mimebundle_(include=["text/html"]) == {}
 
     assert plt.get_fignums() == []
 
@@ -778,7 +778,7 @@ def test_rich_display():
 
     # The format parameter of draw allows rendering to an in-memory buffer.
     buffer = StringIO()
-    diagram.draw(path=buffer, format='svg', show=False)
+    diagram.draw(path=buffer, format="svg", show=False)
     assert buffer.getvalue() == diagram.to_svg()
 
     import subprocess
@@ -807,10 +807,10 @@ def test_widget():
     from discopy.monoidal import Ty, Box
     from discopy.drawing.widget import DiagramWidget
 
-    f = Box('f', Ty('x'), Ty('y'))
+    f = Box("f", Ty("x"), Ty("y"))
     widget = f.to_widget()
     assert isinstance(widget, DiagramWidget) and widget.svg == f.to_svg()
-    assert set(f._repr_mimebundle_()) == {'image/svg+xml', 'image/png'}
+    assert set(f._repr_mimebundle_()) == {"image/svg+xml", "image/png"}
     assert pickle.loads(pickle.dumps(f)) == f
 
 
@@ -853,17 +853,17 @@ def test_draw_ribbon_colors():
     # drawing of a ribbon diagram, covering the straight rails, the cups, caps
     # and braids, with the colour and width preserved across the adjoint.
     from discopy.ribbon import Ty, Braid
-    x = Ty('x')
+    x = Ty("x")
     diagram = Braid(x, x).trace(left=False)
     diagram.to_ribbons(colour=auto_colour_ribbons(diagram)).draw(
-        wire_labels=False, aspect='equal', show=False,
+        wire_labels=False, aspect="equal", show=False,
         doctest="docs/_static/ribbon/ribbon-colors.svg")
 
 
-@tikz_and_compare('ribbon-colors.tikz', wire_labels=False)
+@tikz_and_compare("ribbon-colors.tikz", wire_labels=False)
 def test_tikz_ribbon_colors():
     from discopy.ribbon import Ty, Braid
-    x = Ty('x')
+    x = Ty("x")
     diagram = Braid(x, x).trace(left=False)
     return diagram.to_ribbons(colour=auto_colour_ribbons(diagram))
 
@@ -872,16 +872,16 @@ def test_draw_twist_colors():
     # The back of a twisting ribbon, where it turns over, is filled with a
     # darker shade of the colour filling its front.
     from discopy.ribbon import Ty, Diagram
-    x = Ty('x')
+    x = Ty("x")
     Diagram.twist(x).to_ribbons().draw(
-        wire_labels=False, aspect='equal', show=False,
+        wire_labels=False, aspect="equal", show=False,
         doctest="docs/_static/ribbon/twist-colors.svg")
 
 
-@tikz_and_compare('twist-colors.tikz', wire_labels=False)
+@tikz_and_compare("twist-colors.tikz", wire_labels=False)
 def test_tikz_twist_colors():
     from discopy.ribbon import Ty, Diagram
-    x = Ty('x')
+    x = Ty("x")
     return Diagram.twist(x).to_ribbons()
 
 
@@ -893,7 +893,7 @@ def test_twist_of_transparent_ribbons_breaks_the_rails_behind(tmp_path):
 
     def rails(colour):
         path = tmp_path / "twist.tikz"
-        DualRailTwist(double_rail(Ty('x', 'y'), colour=colour)).draw(
+        DualRailTwist(double_rail(Ty("x", "y"), colour=colour)).draw(
             path=str(path), to_tikz=True, wire_labels=False)
         return [line for line in path.read_text().splitlines()
                 if "controls" in line and "fill" not in line]
@@ -922,25 +922,25 @@ def test_draw_nested_ribbons():
     # Nested cups and caps stay folds of constant (ribbon) width, i.e. the
     # inner ribbon is squeezed just like the outer one.
     from discopy.ribbon import Ty, Diagram
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     (Diagram.caps(x @ y, (x @ y).r)
         >> Diagram.cups(x @ y, (x @ y).r)).to_ribbons().draw(
-        wire_labels=False, aspect='equal', show=False,
+        wire_labels=False, aspect="equal", show=False,
         doctest="docs/_static/ribbon/nested-ribbons.svg")
 
 
 def test_Drawing_validate_attributes():
-    x, y = Ty('x'), Ty('y')
-    drawing = (Box('f', x, y) >> Box('g', y, x)).to_drawing()
+    x, y = Ty("x"), Ty("y")
+    drawing = (Box("f", x, y) >> Box("g", y, x)).to_drawing()
     drawing.validate_attributes()
     assert drawing == Drawing(
         drawing.inside, drawing.dom, drawing.cod, drawing.boxes,
         drawing.width, drawing.height) != 1
     with raises(ValueError):
         drawing.box  # Not a layer.
-    z = monoidal.Ty('z')
+    z = monoidal.Ty("z")
     assert Drawing.permutation([0, 1], [z, z]) == Drawing.id(z @ z)
-    h = Box('h', x @ x @ y, x @ x @ y).to_drawing()
+    h = Box("h", x @ x @ y, x @ x @ y).to_drawing()
     assert h.trace(2) == h.trace().trace()
     zero = Drawing.zero(x, y)
     assert h.add(zero) == h == zero.add(h)
@@ -951,14 +951,14 @@ def test_Drawing_dagger():
     stores them in, reflects a valid drawing to a valid one, and the empty
     drawing to itself. """
     from discopy import symmetric
-    x = monoidal.Ty('x')
-    f, g = monoidal.Box('f', x, x), monoidal.Box('g', x, x)
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
     drawing = (f >> g).to_drawing()
     assert [node.box for node in drawing.dagger().box_nodes]\
         == [g.dagger(), f.dagger()]
     assert drawing.dagger().dagger() == drawing
-    x, y = symmetric.Ty('x'), symmetric.Ty('y')
-    h = symmetric.Box('h', x, y)
+    x, y = symmetric.Ty("x"), symmetric.Ty("y")
+    h = symmetric.Box("h", x, y)
     for diagram in [f >> g, h @ x >> symmetric.Swap(y, x) >> x @ h[::-1]]:
         diagram.to_drawing().dagger().validate_attributes()
     empty = monoidal.Id(monoidal.Ty()).to_drawing()
@@ -978,25 +978,25 @@ def test_Drawing_dagger_laws():
     assert not Drawing.dagger_involution.broken
     assert Drawing.dagger_contravariance.broken
     assert Drawing.dagger_monoidality.broken
-    a, x, y = monoidal.Ty('a'), monoidal.Ty('x'), monoidal.Ty('y')
+    a, x, y = monoidal.Ty("a"), monoidal.Ty("x"), monoidal.Ty("y")
     wide = "a box with a long name"
     f = (monoidal.Box(wide, a, a) @ a >> a @ monoidal.Box(wide, a, a))\
         .to_drawing()
     g = monoidal.Box(wide, a @ a, a).to_drawing()
     with raises(AxiomFailure):
         Drawing.dagger_contravariance(f, g)
-    h, k = monoidal.Box('h', x, y).to_drawing(), monoidal.Box(
-        'k', x @ x, y).to_drawing()
+    h, k = monoidal.Box("h", x, y).to_drawing(), monoidal.Box(
+        "k", x @ x, y).to_drawing()
     with raises(AxiomFailure):
         Drawing.dagger_monoidality(h, k)
     assert Drawing.dagger_involution(f >> g)
 
 
 def test_Drawing_dagger_reflects_bubbles():
-    x = monoidal.Ty('x')
-    red, blue = monoidal.Colour('red'), monoidal.Colour('blue')
-    y = monoidal.Ty(monoidal.Wire('y', red, blue))
-    f, g = monoidal.Box('f', x, x), monoidal.Box('g', y, y)
+    x = monoidal.Ty("x")
+    red, blue = monoidal.Colour("red"), monoidal.Colour("blue")
+    y = monoidal.Ty(monoidal.Wire("y", red, blue))
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", y, y)
     for diagram in [
             f.bubble(), f.bubble(draw_as_frame=True), monoidal.Equation(g, g)]:
         drawing = diagram.to_drawing()
@@ -1005,8 +1005,8 @@ def test_Drawing_dagger_reflects_bubbles():
 
 def test_Drawing_dagger_is_mutable():
     from discopy.drawing import Node
-    x = monoidal.Ty('x')
-    f, g = monoidal.Box('f', x, x), monoidal.Box('g', x, x)
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
     drawing = (f >> g).to_drawing().dagger()
     drawing.add_box_corners()
     assert Node("box-corner-00", j=0) in drawing.graph
@@ -1015,31 +1015,31 @@ def test_Drawing_dagger_is_mutable():
 def test_draw_is_pure(tmp_path):
     from matplotlib import pyplot as plt
     from discopy import ribbon
-    x, y = monoidal.Ty('x'), monoidal.Ty('y')
-    f, g = monoidal.Box('f', x, y), monoidal.Box('g', y, x)
+    x, y = monoidal.Ty("x"), monoidal.Ty("y")
+    f, g = monoidal.Box("f", x, y), monoidal.Box("g", y, x)
     drawing = (f >> g).to_drawing()
     drawing.draw(path=tmp_path / "drawing.svg", show=False)
     assert drawing == (f >> g).to_drawing()
-    X = ribbon.Ty('x')
+    X = ribbon.Ty("x")
     dual_rail = ribbon.Braid(X, X).trace().to_ribbons().to_drawing()
     snapshot = dual_rail.relabel_nodes()
     assert dual_rail.to_svg() == dual_rail.to_svg()
     assert dual_rail == snapshot and dual_rail.height == snapshot.height
-    plt.close('all')
+    plt.close("all")
     f.draw(show=False)
     assert plt.get_fignums() == []
 
 
 def test_Drawing_then_and_tensor_return_new_drawings():
-    x = monoidal.Ty('x')
-    f = monoidal.Box('f', x, x).to_drawing()
+    x = monoidal.Ty("x")
+    f = monoidal.Box("f", x, x).to_drawing()
     for result in (Drawing.id(x) >> f, f >> Drawing.id(x),
                    Drawing.id() @ f, f @ Drawing.id()):
         assert result == f and result is not f
 
 
 def test_Drawing_then_step_by_step_is_a_list():
-    x = monoidal.Ty('x')
+    x = monoidal.Ty("x")
     f, g = (monoidal.Box(name, x, x).to_drawing() for name in "fg")
     assert len(f.then(g, draw_step_by_step=True)) == 2
     for top, bottom in [(Drawing.id(x), f), (f, Drawing.id(x))]:
@@ -1049,10 +1049,10 @@ def test_Drawing_then_step_by_step_is_a_list():
 def test_draw_any_colour_a_box_draws_in(tmp_path):
     from matplotlib.colors import to_hex
     from discopy import ribbon
-    x, X = monoidal.Ty('x'), ribbon.Ty('x')
-    front, back = 'lightgrey', config.darken(to_hex('lightgrey'))
-    spider = monoidal.Box('f', x, x, draw_as_spider=True, color='lightgrey')
-    cup, twist = (diagram.to_ribbons(colour='lightgrey') for diagram in (
+    x, X = monoidal.Ty("x"), ribbon.Ty("x")
+    front, back = "lightgrey", config.darken(to_hex("lightgrey"))
+    spider = monoidal.Box("f", x, x, draw_as_spider=True, color="lightgrey")
+    cup, twist = (diagram.to_ribbons(colour="lightgrey") for diagram in (
         ribbon.Diagram.cups(X, X.r), ribbon.Diagram.twist(X)))
     for name, diagram, fills in [
             ("spider", spider, [front]), ("cup", cup, [front]),
@@ -1066,29 +1066,29 @@ def test_draw_any_colour_a_box_draws_in(tmp_path):
             assert f"fill: {to_hex(fill)}" in svg.read_text()
             assert TikZ.format_color(fill) in tikz_code
     svg = tmp_path / "translucent.svg"
-    ribbon.Diagram.twist(X).to_ribbons(colour='#abcdef80').draw(
+    ribbon.Diagram.twist(X).to_ribbons(colour="#abcdef80").draw(
         path=svg, show=False)
     assert f"fill: {config.darken('#abcdef')}; fill-opacity: 0.5"\
         in svg.read_text()
     ribbon.Diagram.twist(X).to_ribbons(colour=config.TRANSPARENT).draw(
         path=svg, show=False)
     tikz = tmp_path / "hexcode.tikz"
-    for diagram in (monoidal.Box('f', x, x, color='#abc'), monoidal.Box(
-            'f', x, x, draw_as_spider=True, color='#abc')):
+    for diagram in (monoidal.Box("f", x, x, color="#abc"), monoidal.Box(
+            "f", x, x, draw_as_spider=True, color="#abc")):
         diagram.draw(path=str(tikz), to_tikz=True)
-        assert TikZ.format_color('#aabbcc') in tikz.read_text()
+        assert TikZ.format_color("#aabbcc") in tikz.read_text()
 
 
 def test_no_tree():
     from discopy.utils import dumps
     with raises(TypeError, match="A drawing has no tree"):
-        dumps(Box('f', Ty('x'), Ty('y')).to_drawing())
+        dumps(Box("f", Ty("x"), Ty("y")).to_drawing())
     assert "serialisation" not in Drawing.axioms
 
 
 def test_Drawing_bubble_of_plain_types_places_every_node():
     a, b, c, d = map(Ty, "abcd")
-    f = Box('f', a @ b, c @ d).to_drawing()
+    f = Box("f", a @ b, c @ d).to_drawing()
     for dom, cod in [(c @ d, a @ b), (c @ d, a), (c, a @ b)]:
         bubble = f.bubble(dom, cod, name="g")
         assert set(bubble.nodes) == set(bubble.positions)
@@ -1096,7 +1096,7 @@ def test_Drawing_bubble_of_plain_types_places_every_node():
 
 
 def test_Drawing_equality_compares_wires():
-    x = monoidal.Ty('x')
+    x = monoidal.Ty("x")
     wires = Drawing.id(x @ x)
     (a, b), (c, d) = wires.dom_nodes, wires.cod_nodes
     graph = wires.graph.copy()
@@ -1110,8 +1110,8 @@ def test_Drawing_equality_compares_wires():
 
 
 def test_box_height_spans_its_wires():
-    x = monoidal.Ty('x')
-    drawing = monoidal.Box('f', x, x, height=2).to_drawing()
+    x = monoidal.Ty("x")
+    drawing = monoidal.Box("f", x, x, height=2).to_drawing()
     drawing.add_box_corners()
     ys = {node.kind: y for node, (_, y) in drawing.positions.items()}
     assert ys["box-corner-00"] == ys["box_cod"] == 0.25
@@ -1121,16 +1121,16 @@ def test_box_height_spans_its_wires():
 def test_relayout_of_the_default_layout_draws_the_same():
     from discopy import symmetric
     from discopy.lambek.pregroup import Ty as PTy, Word, Cup as PCup
-    x, y = Ty('x'), Ty('y')
-    s, n = PTy('s'), PTy('n')
-    sentence = Word('Alice', n) @ Word('loves', n.r @ s @ n.l)\
-        @ Word('Bob', n) >> PCup(n, n.r) @ s @ PCup(n.l, n)
+    x, y = Ty("x"), Ty("y")
+    s, n = PTy("s"), PTy("n")
+    sentence = Word("Alice", n) @ Word("loves", n.r @ s @ n.l)\
+        @ Word("Bob", n) >> PCup(n, n.r) @ s @ PCup(n.l, n)
     gallery = [
-        Box('f', x, x @ y, height=2) >> Box('g', x @ y, x),
-        Box('f', x, x).bubble(),
+        Box("f", x, x @ y, height=2) >> Box("g", x @ y, x),
+        Box("f", x, x).bubble(),
         x @ Cap(x.r, x) >> Cup(x, x.r) @ x,
-        symmetric.Permutation(symmetric.Ty('x', 'y', 'z'), [2, 0, 1]),
-        Box('a_very_long_name', x, x, min_width=3) @ Box('g', y, y),
+        symmetric.Permutation(symmetric.Ty("x", "y", "z"), [2, 0, 1]),
+        Box("a_very_long_name", x, x, min_width=3) @ Box("g", y, y),
         sentence.foliation()]
     for diagram in gallery:
         drawing = diagram.to_drawing()
@@ -1140,8 +1140,8 @@ def test_relayout_of_the_default_layout_draws_the_same():
 
 
 def test_relayout_refuses_what_is_not_the_same_diagram():
-    x = Ty('x')
-    drawing = (Box('f', x, x @ x) >> Box('g', x @ x, x)).to_drawing()
+    x = Ty("x")
+    drawing = (Box("f", x, x @ x) >> Box("g", x @ x, x)).to_drawing()
     layout = drawing.layout()
     nodes = drawing.relabel_nodes()
     nodes.add_box_corners()
@@ -1166,10 +1166,10 @@ def test_relayout_refuses_what_is_not_the_same_diagram():
 
 def test_relayout_review_round():
     import numpy as np
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     assert Drawing.id().relayout(()) == Drawing.id().relayout(
         Drawing.id().layout())
-    drawing = (Box('f', x, x) >> Box('g', x, x)).to_drawing()
+    drawing = (Box("f", x, x) >> Box("g", x, x)).to_drawing()
     assert drawing.relayout(np.array(drawing.layout())).layout()\
         == drawing.layout()
     relaid = drawing.relayout(drawing.layout())
@@ -1190,7 +1190,7 @@ def test_relayout_review_round():
                    moved(port, dy=0.1)]:
         with raises(ValueError, match="same diagram"):
             drawing.relayout(layout)
-    bypass = (Box('f', x, x) @ y).to_drawing()
+    bypass = (Box("f", x, x) @ y).to_drawing()
     nodes = bypass.relabel_nodes()
     nodes.add_box_corners()
     index = {node: 2 * k for k, node in enumerate(nodes.ordered_nodes())}
@@ -1203,7 +1203,7 @@ def test_relayout_review_round():
 
 
 def test_relayout_keeps_wires_apart():
-    drawing = Drawing.id(Ty('x', 'y'))
+    drawing = Drawing.id(Ty("x", "y"))
     layout = list(drawing.layout())
     collapsed = list(layout)
     nodes = drawing.ordered_nodes()
@@ -1217,7 +1217,7 @@ def test_relayout_keeps_wires_apart():
 
 
 def test_relayout_keeps_order_and_labels():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     drawing = Drawing.id(x @ y)
     nodes, layout = drawing.ordered_nodes(), list(drawing.layout())
     swapped = list(layout)
@@ -1227,7 +1227,7 @@ def test_relayout_keeps_order_and_labels():
         swapped[2 * k] = layout[2 * twin]
     with raises(ValueError, match="same diagram"):
         drawing.relayout(swapped)
-    boxes = (Box('f', x, x) @ Box('g', x, x)).to_drawing()
+    boxes = (Box("f", x, x) @ Box("g", x, x)).to_drawing()
     nodes = boxes.relabel_nodes()
     nodes.add_box_corners()
     ordered, layout = nodes.ordered_nodes(), list(boxes.layout())
@@ -1243,7 +1243,7 @@ def test_relayout_keeps_order_and_labels():
 
 
 def test_relayout_reads_wires_as_drawn():
-    drawing = (Box('f', Ty('x'), Ty('x')) @ Ty('y')).to_drawing()
+    drawing = (Box("f", Ty("x"), Ty("x")) @ Ty("y")).to_drawing()
     (_, dom), (_, cod) = drawing.dom_nodes, drawing.cod_nodes
     bent = drawing.relabel_nodes(positions={
         dom: Point(.6, 1), cod: Point(2, 0)})
@@ -1255,7 +1255,7 @@ def test_relayout_reads_wires_as_drawn():
 def test_tikz_fills_a_straight_ribbon(tmp_path):
     from discopy.ribbon import Ty, Diagram
     path = tmp_path / "ribbon.tikz"
-    Diagram.id(Ty('x')).to_ribbons().draw(
+    Diagram.id(Ty("x")).to_ribbons().draw(
         to_tikz=True, path=str(path), wire_labels=False)
     tikz = path.read_text()
     assert "x=0.6667in, y=0.6667in" in tikz
@@ -1268,7 +1268,7 @@ def test_tikz_fills_a_straight_ribbon(tmp_path):
 def test_a_dimension_is_drawn_as_its_numbers():
     from discopy.neural.network import Dims
     assert Dims(4, monoidal.Dim(4, 4)).to_drawing() == monoidal.Ty(
-        monoidal.Wire('4'), monoidal.Wire('4, 4'))
+        monoidal.Wire("4"), monoidal.Wire("4, 4"))
     assert str(Dims(4)) == "Dims(Dim(4))"
 
 
@@ -1282,9 +1282,9 @@ def test_tikz_writes_a_label_in_its_colour():
 
 
 def test_a_drawing_reads_back_from_its_repr():
-    x, y = monoidal.Ty('x'), monoidal.Ty('y')
-    f, g = monoidal.Box('f', x, y), monoidal.Box('g', y, x)
-    s = monoidal.Box('s', monoidal.Ty(), monoidal.Ty())
+    x, y = monoidal.Ty("x"), monoidal.Ty("y")
+    f, g = monoidal.Box("f", x, y), monoidal.Box("g", y, x)
+    s = monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
     drawings = [
         f.to_drawing(), Drawing.id(x), Drawing.id(), s.to_drawing(),
         (f >> g).to_drawing(), (f @ f).to_drawing(),
@@ -1300,7 +1300,7 @@ def test_a_coloured_drawing_reads_back_from_its_repr():
     x, y = (monoidal.Ty(monoidal.Wire("x", *colours))
             for colours in [(red, green), (green, red)])
     assert str(x) == str(y)
-    f, g = monoidal.Box('f', x, x), monoidal.Box('g', y, y)
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", y, y)
     drawing = (f @ g).to_drawing()
     assert eval(repr(drawing), {"nx": nx, "PlaneGraph": PlaneGraph,
                                 "Drawing": Drawing, "Node": Node,
@@ -1313,9 +1313,9 @@ def test_interpolate_keeps_boxes_apart():
     Across one interchanger no two boxes overlap, including the ones the
     straight line drew through each other: found by discopy-lean.
     """
-    x, unit = monoidal.Ty('x'), monoidal.Ty()
-    f, g = monoidal.Box('f', x, x ** 3), monoidal.Box('g', x ** 2, x)
-    e, s = monoidal.Box('e', x, unit), monoidal.Box('s', unit, x)
+    x, unit = monoidal.Ty("x"), monoidal.Ty()
+    f, g = monoidal.Box("f", x, x ** 3), monoidal.Box("g", x ** 2, x)
+    e, s = monoidal.Box("e", x, unit), monoidal.Box("s", unit, x)
     for source, target in [
             (f @ x @ x >> x @ x @ x @ g, x @ g >> f @ x),
             (e >> s, s @ x >> x @ e)]:
@@ -1333,11 +1333,11 @@ def test_interpolate_keeps_wires_out_of_boxes():
     wire that passes beside the box that moves, and a state under an effect
     that must go left of it: found by discopy-lean.
     """
-    x, unit = monoidal.Ty('x'), monoidal.Ty()
-    f0, f1 = monoidal.Box('f0', unit, x), monoidal.Box('f1', unit, x ** 3)
-    f2 = monoidal.Box('f2', unit, unit)
-    effect, state = monoidal.Box('e', x ** 2, unit), monoidal.Box('s', unit, x)
-    pair = monoidal.Box('p', unit, x ** 2)
+    x, unit = monoidal.Ty("x"), monoidal.Ty()
+    f0, f1 = monoidal.Box("f0", unit, x), monoidal.Box("f1", unit, x ** 3)
+    f2 = monoidal.Box("f2", unit, unit)
+    effect, state = monoidal.Box("e", x ** 2, unit), monoidal.Box("s", unit, x)
+    pair = monoidal.Box("p", unit, x ** 2)
     for source, i in [
             (f0 >> f1 @ x >> f2 @ x @ x @ x @ x, 1),
             (effect @ x >> state @ x >> pair @ x @ x >> x @ x @ pair @ x @ x,
@@ -1353,7 +1353,7 @@ def test_interpolate_keeps_wires_out_of_boxes():
 def test_slide_passes_behind_the_box():
     from discopy import braided
     x, y, z, w = map(braided.Ty, "xyzw")
-    f = braided.Box('f', x, y @ z)
+    f = braided.Box("f", x, y @ z)
     source = w @ f >> braided.Diagram.braid(w, y @ z)
     a, b = source.to_drawing(), source.naturality(0).to_drawing()
     assert a.slide(b, 0) == a and a.slide(b, 1) == b
@@ -1368,7 +1368,7 @@ def test_slide_passes_behind_the_box():
 def test_slide_through_a_spider_keeps_its_legs():
     from discopy import braided
     x, y, z, w = map(braided.Ty, "xyzw")
-    f = braided.Box('f', x, y @ z, draw_as_spider=True)
+    f = braided.Box("f", x, y @ z, draw_as_spider=True)
     source = w @ f >> braided.Diagram.braid(w, y @ z)
     a, b = source.to_drawing(), source.naturality(0).to_drawing()
 
@@ -1385,7 +1385,7 @@ def test_slide_through_a_spider_keeps_its_legs():
 def test_slide_through_a_spider_leaves_the_braid_behind():
     from discopy import braided
     x, y, z, w = map(braided.Ty, "xyzw")
-    f = braided.Box('f', x, y @ z, draw_as_spider=True)
+    f = braided.Box("f", x, y @ z, draw_as_spider=True)
     source = w @ f >> braided.Diagram.braid(w, y @ z)
     a, b = source.to_drawing(), source.naturality(0).to_drawing()
 

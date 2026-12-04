@@ -8,7 +8,7 @@ from pytest import raises
 from discopy import frobenius
 from discopy.csp import Language, instance, scopes, sudoku, queens, cnf, maze
 
-X, Y = frobenius.Ty('x'), frobenius.Ty('y')
+X, Y = frobenius.Ty("x"), frobenius.Ty("y")
 SIZES = {X: 2, Y: 3}
 
 
@@ -49,7 +49,7 @@ def test_instance_scopes_roundtrip():
 
 def test_scopes_of_a_hypergraph_with_inputs():
     with raises(ValueError):
-        scopes(frobenius.Box('f', X, X).to_hypergraph())
+        scopes(frobenius.Box("f", X, X).to_hypergraph())
 
 
 @settings(max_examples=60, deadline=None)

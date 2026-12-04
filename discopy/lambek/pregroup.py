@@ -59,7 +59,7 @@ class Ty(rigid.Ty):
 
     Example
     -------
-    >>> n = Ty('n')
+    >>> n = Ty("n")
     >>> n.assert_isadjoint(n.l)
     >>> n.assert_isadjoint(n.r)
     >>> assert Cup(n, n.l).dom == n @ n.l
@@ -96,9 +96,9 @@ class Diagram(frobenius.Diagram):
 
     Example
     -------
-    >>> s, n = Ty('s'), Ty('n')
-    >>> Alice, Bob = Word('Alice', n), Word('Bob', n)
-    >>> loves = Word('loves', n.r @ s @ n.l)
+    >>> s, n = Ty("s"), Ty("n")
+    >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
+    >>> loves = Word("loves", n.r @ s @ n.l)
     >>> grammar = Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
     >>> sentence = grammar << Alice @ loves @ Bob
     >>> print(sentence[:4])
@@ -126,9 +126,9 @@ class Diagram(frobenius.Diagram):
 
         Example
         -------
-        >>> s, n = Ty('s'), Ty('n')
-        >>> Alice, Bob = Word('Alice', n), Word('Bob', n)
-        >>> loves = Word('loves', n.r @ s @ n.l)
+        >>> s, n = Ty("s"), Ty("n")
+        >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
+        >>> loves = Word("loves", n.r @ s @ n.l)
         >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
         >>> assert sentence.foliation().normal_form() == sentence.normal_form()
         """
@@ -242,7 +242,7 @@ class Functor(frobenius.Functor):
     dom = cod = Diagram
 
 
-def eager_parse(*words, target=Ty('s')):
+def eager_parse(*words, target=Ty("s")):
     """
     Tries to parse a given list of words in an eager fashion.
     """
@@ -263,7 +263,7 @@ def eager_parse(*words, target=Ty('s')):
             raise NotImplementedError
 
 
-def brute_force(*vocab, target=Ty('s')):
+def brute_force(*vocab, target=Ty("s")):
     """
     Given a vocabulary, search for grammatical sentences.
     """

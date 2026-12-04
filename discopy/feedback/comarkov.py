@@ -31,7 +31,7 @@ Summary
 
 Example
 -------
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> assert Merge(x).delay() == Merge(x.d)
 >>> assert Swap(x, x).trace().dom == x
 """

@@ -38,16 +38,16 @@ Axioms
 :meth:`Diagram.curry` and :meth:`Diagram.uncurry` are inverses.
 
 >>> x, y, z = map(Ty, "xyz")
->>> f, g, h = Box('f', x, z << y), Box('g', x @ y, z), Box('h', y, x >> z)
+>>> f, g, h = Box("f", x, z << y), Box("g", x @ y, z), Box("h", y, x >> z)
 
 >>> Equation(f.uncurry(left=True).curry(left=True), f).draw(
-...     doctest='docs/_static/biclosed/curry-left.svg', margins=(0.1, 0.05))
+...     doctest="docs/_static/biclosed/curry-left.svg", margins=(0.1, 0.05))
 
 .. image:: /_static/biclosed/curry-left.svg
     :align: center
 
 >>> Equation(h.uncurry(left=False).curry(left=False), h).draw(
-...     doctest='docs/_static/biclosed/curry-right.svg', margins=(0.1, 0.05))
+...     doctest="docs/_static/biclosed/curry-right.svg", margins=(0.1, 0.05))
 
 .. image:: /_static/biclosed/curry-right.svg
     :align: center
@@ -55,7 +55,7 @@ Axioms
 >>> Equation(
 ...     g.curry(left=True).uncurry(left=True), g,
 ...     g.curry(left=False).uncurry(left=False)).draw(
-...         doctest='docs/_static/biclosed/uncurry.svg')
+...         doctest="docs/_static/biclosed/uncurry.svg")
 
 .. image:: /_static/biclosed/uncurry.svg
     :align: center
@@ -145,7 +145,7 @@ class Ty(monoidal.Ty):
         the default one of the two: the type itself when the exponent is the
         unit, as is any exponential of the unit.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert x ** y == x << y and str(x ** y) == "(x << y)"
         >>> assert x ** Ty() == x << Ty() == Ty() >> x == x
         """
@@ -213,8 +213,8 @@ class Ty(monoidal.Ty):
         another level, which raises. A pickled :class:`Exp` of no side
         becomes the ``over`` of its base.
 
-        >>> assert Ty(cat.Ob('x')) == Ty('x') == Ty(Wire('x'))
-        >>> Ty(monoidal.Wire('x'))
+        >>> assert Ty(cat.Ob("x")) == Ty("x") == Ty(Wire("x"))
+        >>> Ty(monoidal.Wire("x"))
         Traceback (most recent call last):
         ...
         TypeError: Expected closed.monoidal.Wire, got monoidal.Wire instead.
@@ -230,7 +230,7 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert (x ** y).is_exp and (x ** y @ Ty()).is_exp
         """
         return len(self) == 1 and isinstance(self.inside[0], Exp)
@@ -242,7 +242,7 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert (x << y).is_over and (x << y @ Ty()).is_over
         """
         return len(self) == 1 and isinstance(self.inside[0], Over)
@@ -254,7 +254,7 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert (x >> y).is_under and (x >> y @ Ty()).is_under
         """
         return len(self) == 1 and isinstance(self.inside[0], Under)
@@ -282,7 +282,7 @@ class Exp(Wire):
         base : The base type.
         exponent : The exponent type.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert Exp(x, y) == Over(x, y) and Ty(Exp(x, y)) == x ** y
     """
     serialised_attrs = ("base", "exponent")
@@ -339,13 +339,13 @@ class Exp(Wire):
 
     def to_tree(self):
         return {
-            'factory': factory_name(type(self)),
-            'base': self.base.to_tree(),
-            'exponent': self.exponent.to_tree()}
+            "factory": factory_name(type(self)),
+            "base": self.base.to_tree(),
+            "exponent": self.exponent.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['base'], tree['exponent'])))
+        return cls(*map(from_tree, (tree["base"], tree["exponent"])))
 
     @property
     def left(self):
@@ -413,7 +413,7 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         Currying no type is the identity, as an exponential of the unit is
         its base.
 
-        >>> f = Box('f', Ty('x'), Ty('y'))
+        >>> f = Box("f", Ty("x"), Ty("y"))
         >>> assert f.curry(0) == f
         """
         return self.Curry(self, n, left) if n else self
@@ -522,7 +522,7 @@ class Eval(Diagram.Box):
         An evaluation has no dagger, which would be a coevaluation: a closed
         category has none unless its exponentials are dual objects.
 
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> Eval(x << y).dagger()
         Traceback (most recent call last):
         ...
@@ -537,7 +537,7 @@ class Eval(Diagram.Box):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Eval(x << y).rule == Diagram.ev_left
         >>> assert Eval(y >> x, left=False).rule == Diagram.ev_right
         """
@@ -550,7 +550,7 @@ class Eval(Diagram.Box):
 
         Example
         -------
-        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> ev = Eval(Ty("x") << Ty("y"))
         >>> assert ev.rule(**ev.premises) == ev
         """
         return {"base": self.x.base, "exponent": self.x.exponent}
@@ -573,7 +573,7 @@ class Curry(Diagram.Box):
     Example
     -------
     >>> x, y, z = map(Ty, "xyz")
-    >>> print(Curry(Box('f', x @ y, z)))
+    >>> print(Curry(Box("f", x @ y, z)))
     Curry(f, 1, True)
     """
     serialised_attrs = ("*args", "n", "left")
@@ -599,8 +599,8 @@ class Curry(Diagram.Box):
         A curry has no dagger, which would uncurry an exponential in the
         domain of a diagram.
 
-        >>> x = Ty('x')
-        >>> Box('f', x @ x, x).curry().dagger()
+        >>> x = Ty("x")
+        >>> Box("f", x @ x, x).curry().dagger()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: A curry has no dagger.
@@ -837,7 +837,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     >>> N, S = Ty("N"), Ty("S")
     >>> Alice, loves, Bob = N("Alice"), ((N >> S) << N)("loves"), N("Bob")
     >>> Alice(loves(Bob), left=True).draw(
-    ...     doctest='docs/_static/biclosed/alice-loves-bob.svg',
+    ...     doctest="docs/_static/biclosed/alice-loves-bob.svg",
     ...     margins=(.3, 0), figsize=(5, 4))
     """
     dom: Ty
@@ -1112,8 +1112,8 @@ class Constant(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        kwargs = {k: tree[k] for k in ('data', 'is_dagger') if k in tree}
-        return cls(tree['name'], from_tree(tree['cod']), **kwargs)
+        kwargs = {k: tree[k] for k in ("data", "is_dagger") if k in tree}
+        return cls(tree["name"], from_tree(tree["cod"]), **kwargs)
 
     @property
     def constants(self):
@@ -1153,8 +1153,8 @@ class Constant(TermBase):
         as a functor sends a box missing from it to its namesake, see
         :meth:`cat.Functor.default`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Functor({x: y}, {})(x('c')) == y('c')
+        >>> x, y = Ty("x"), Ty("y")
+        >>> assert Functor({x: y}, {})(x("c")) == y("c")
         """
         if isinstance(functor.ar_map.mapping, Mapping)\
                 and self.box not in functor.ar_map.mapping:
@@ -1188,7 +1188,7 @@ class Variable(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(tree['name'], from_tree(tree['cod']))
+        return cls(tree["name"], from_tree(tree["cod"]))
 
     def eval(self, functor=None):
         functor = functor or self.functor
@@ -1273,12 +1273,12 @@ class Application(TermBase):
         spelled out.
         """
         return tuple(map(from_tree, (
-            tree.get('function', tree.get('func')),
-            tree.get('argument', tree.get('args')))))
+            tree.get("function", tree.get("func")),
+            tree.get("argument", tree.get("args")))))
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*cls.subtrees(tree), left=tree['left'])
+        return cls(*cls.subtrees(tree), left=tree["left"])
 
     def setoid(self):
         """
@@ -1442,8 +1442,8 @@ class Lambda(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, (tree['var'], tree['body'])),
-                   left=tree['left'])
+        return cls(*map(from_tree, (tree["var"], tree["body"])),
+                   left=tree["left"])
 
 
 @Ty.factory

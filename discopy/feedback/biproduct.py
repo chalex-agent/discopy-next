@@ -38,7 +38,7 @@ Example
 A running sum merges its input with its own output, delayed, then copies it
 out and back:
 
->>> x = Ty('x')
+>>> x = Ty("x")
 >>> running_sum = (Merge(x) >> Copy(x)).trace()
 >>> assert (running_sum.dom, running_sum.cod) == (x, x)
 >>> assert Matrix(x, x, [[2]]).delay() == Matrix(x.d, x.d, [[2]])
@@ -73,7 +73,7 @@ class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
     """
     A biproduct feedback layer is a biproduct layer that delays.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Layer(Copy(x), x).delay() == Layer(Copy(x.d), x.d)
     """
 
@@ -91,8 +91,8 @@ class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> loop = (Merge(x) >> f >> Copy(x)).trace()
     >>> assert Equation(loop >> Copy(x), Copy(x) >> loop @ loop)
     """
@@ -126,8 +126,8 @@ class Box:
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> assert Equation(f.delay() >> Copy(x.d), Copy(x.d) >> f.d @ f.d)
     """
     serialised_attrs = markov.Box.serialised_attrs
@@ -139,7 +139,7 @@ class Matrix:
     A matrix of paths in a biproduct feedback diagram, which delays as its
     wires do.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Matrix(x, x @ x, [[1, 1]]) == Diagram.copy(x)
     """
     serialised_attrs = biproduct.Matrix.serialised_attrs
@@ -156,7 +156,7 @@ class Copy(biproduct.Copy, Matrix):
     """
     A copy in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Copy(x).delay() == Copy(x.d)
     """
 
@@ -166,7 +166,7 @@ class Discard(biproduct.Discard, Copy):
     """
     A discard in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Discard(x).dagger() == Noise(x)
     """
 
@@ -176,7 +176,7 @@ class Merge(biproduct.Merge, Matrix):
     """
     A merge in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
+    >>> x = Ty("x")
     >>> assert Merge(x).delay() == Merge(x.d)
     """
 
@@ -186,8 +186,8 @@ class Noise(biproduct.Noise, Merge):
     """
     A noise in a biproduct feedback diagram.
 
-    >>> x = Ty('x')
-    >>> loop = Box('f', x @ x, x @ x).trace()
+    >>> x = Ty("x")
+    >>> loop = Box("f", x @ x, x @ x).trace()
     >>> assert Equation(Noise(x) >> loop, Noise(x))
     """
 

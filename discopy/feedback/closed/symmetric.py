@@ -12,7 +12,7 @@ of ``x`` is its dual: :cite:t:`HajgatoHasegawa13` show that a traced
 geometry of interaction, :cite:t:`AbramskyEtAl02`, where
 :func:`~discopy.interaction.Int` takes a traced category to a compact one.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert Swap(x, x).trace().dom == x
 
 Summary
@@ -72,7 +72,7 @@ class Exp(Wire, closed.symmetric.Exp):
     """
     An exponential object with a time step, delayed as a whole.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert eval(repr((x ** y).delay())) == (x ** y).delay()
     >>> assert str((x ** y).delay()) == "(y >> x).d"
     """
