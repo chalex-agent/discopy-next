@@ -123,7 +123,8 @@ from discopy.cat import factory, parameters
 from discopy.feedback.closed import markov as traced
 from discopy.testable import Rule
 from discopy.python import finset
-from discopy.testable import Equation as AbstractEquation, Serialisable, axiom
+from discopy.testable import (
+    Equation as AbstractEquation, Serialisable, Sortable, axiom)
 from discopy.utils import (
     export,
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
@@ -1251,7 +1252,7 @@ type Typing = dict[str, tuple[Ty, Ty]]
 """ The stack a term pops and the one it pushes, at each location. """
 
 
-class TermBase(Serialisable):
+class TermBase(Sortable, Serialisable):
     # pylint: disable=too-many-public-methods  # its laws are methods
     """
     A term of the relational machine calculus of :cite:t:`BarrettEtAl24`,

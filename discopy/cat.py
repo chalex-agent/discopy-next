@@ -134,7 +134,7 @@ from discopy import messages, utils
 from discopy.abc import Category, DaggerCategory, Nat
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
-    Serialisable, TestableGeneric, axiom)
+    Serialisable, Sortable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
     factory,
@@ -162,7 +162,7 @@ if TYPE_CHECKING:
 dumps, loads = utils.dumps, utils.loads
 
 
-class Ob(Serialisable["Ob"]):
+class Ob(Sortable, Serialisable["Ob"]):
     """
     An object with a string as :code:`name`.
 
@@ -418,7 +418,8 @@ class FreeCategory(Category):
 
 
 @factory
-class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
+class Arrow(
+        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -2354,7 +2355,7 @@ class AlphaEquivalence(Equivalence):
             first.alpha_eq(second), canonical[0] == canonical[1])
 
 
-class TermBase(Serialisable, AlphaEquivalence):
+class TermBase(Sortable, Serialisable, AlphaEquivalence):
     # pylint: disable=too-many-public-methods  # its laws are methods
     """
     A term of the kappa calculus of :cite:t:`Hasegawa95`, the first-order
