@@ -5,4 +5,4 @@
 - [WIP] @T-f7550135-2026-12-04 16:36 montague:736 ar_map callback returning None
 - [WIP] @T-f7550135-2026-12-04 16:36 montague:575 to_term on an open diagram
 - [WIP] @T-f7550135-2026-12-04 16:36 lexicon.py:94 importorskip torch
-- [ ] examples.py:108 wants loop
+- [WIP] @T-f7550135-2026-12-04 16:37 examples.py:108 wants loop
