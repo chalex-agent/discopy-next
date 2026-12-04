@@ -3461,7 +3461,20 @@ class Box(cat.Box, Diagram):
         """ The number of boxes in a box, counting its arguments. """
         return 1 + sum(arg.size for arg in self.args)
 
-    def to_drawing(self):
+    def to_drawing(self, args: list[Drawing] | None = None) -> Drawing:
+        """
+        The drawing of the box around the drawings ``args`` of its args,
+        theirs by default, e.g. the frames of a rewrite inside a bubble, see
+        :meth:`~discopy.rewrite.Layer.frame`.
+
+        Parameters:
+            args : The drawings of its args, if not theirs.
+
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> bubble = f.bubble()
+        >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
+        """
         if not self.args:
             result = Drawing.from_box(self)
             if not type(self).draw_left_to_right or "height" in vars(self)\
@@ -3474,15 +3487,19 @@ class Box(cat.Box, Diagram):
             if "min_width" not in vars(self):
                 box.min_width = 0
             return Drawing.from_box(box)
-        args = [arg.to_drawing() for arg in self.args]
+        given = args
+        args = [arg.to_drawing() for arg in self.args]\
+            if given is None else list(given)
         directions = {type(arg).draw_left_to_right for arg in self.args}
         if len(directions) > 1:
             raise ValueError(messages.MIXED_DIRECTIONS.format(self))
         if directions != {self.draw_left_to_right}:
             # The dagger of a box daggers its args, which its drawing does as
             # it reflects them with the box: draw them as they were.
-            framed = [(arg[::-1].to_drawing() if self.is_dagger else drawing)
-                      .framed() for arg, drawing in zip(self.args, args)]
+            framed = [(drawing if not self.is_dagger
+                       else arg[::-1].to_drawing() if given is None
+                       else drawing.dagger()).framed()
+                      for arg, drawing in zip(self.args, args)]
             height = max(arg.height for arg in framed)
             nested = tuple(
                 arg.stretch(height - arg.height) for arg in framed)
@@ -3791,7 +3808,9 @@ class Functor(cat.Functor):
             head = images[0] if len(images) == 1 else images[0] @ images[1]
             return head.tensor(*map(self.cod.ar.whisker, images[2:]))
         if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return other.to_drawing()
+            return other.to_drawing() if isinstance(
+                self.ar_map.mapping, Mapping)\
+                and other not in self.ar_map.mapping else self.ar_map[other]
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
             fields = other.fields()

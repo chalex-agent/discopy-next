@@ -331,8 +331,8 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         """ Whether the box is a conjugate, i.e. the transpose of a dagger. """
         return self.is_dagger and bool(self.z)
 
-    def to_drawing(self):
-        result = super().to_drawing()
+    def to_drawing(self, args=None):
+        result = super().to_drawing(args)
         if not self.args:
             result.is_conjugate = self.is_conjugate
         return result

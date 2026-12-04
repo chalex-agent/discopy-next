@@ -646,7 +646,8 @@ def test_Bubble_no_common_boundary():
         Bubble()
 
 
-ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized")
+ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized",
+            "Inference")
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
@@ -787,6 +788,14 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Step": 'c("s", M.Box("f", x, y), M.Box("g", x, y), data=v)',
     "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
+    "peirce.alpha.DoubleCut":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
+    "peirce.alpha.Iterate": 'c((A := sys.modules["discopy.peirce.alpha"])'
+    '.Box("p"), A.Box("q"), is_dagger=True)',
+    "peirce.alpha.Erase":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
+    "peirce.alpha.Insert":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
@@ -889,6 +898,8 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "peirce.alpha.{Erase,Insert}":
+        "an erasure or an insertion is not an equivalence",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
@@ -913,7 +924,8 @@ BROKEN = {
     "subs": {},
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake symmetric.Slide interaction.Interaction":
+        "rigid.Unsnake symmetric.Slide interaction.Interaction "
+        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate}":
         "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",

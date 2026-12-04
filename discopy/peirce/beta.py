@@ -28,6 +28,11 @@ Summary
     Functor
     Model
 
+The inferences :class:`~discopy.peirce.alpha.DoubleCut`,
+:class:`~discopy.peirce.alpha.Erase`, :class:`~discopy.peirce.alpha.Insert`
+and :class:`~discopy.peirce.alpha.Iterate` of :mod:`~discopy.peirce.alpha`
+are imported here, steps of :data:`Rewrite` on beta diagrams.
+
 The quantifiers :func:`~discopy.peirce.formula.Forall`,
 :func:`~discopy.peirce.formula.Exists` and equality
 :func:`~discopy.peirce.formula.Eq` of :mod:`~discopy.peirce.formula` are
@@ -82,18 +87,18 @@ relation of each:
 
 A formula of first-order logic is compiled to a beta graph, see
 :meth:`~discopy.peirce.formula.Formula.to_diagram`: ``Forall(X)(lambda x:
-P(x) <= Q(x))``, every ``P`` is ``Q``, is ``~Exists(X)(lambda x: ~...)``, a
-cut around a line of identity out of nothing into Peirce's scroll of ``P``
-and ``Q``. It reads back as that formula, see
-:meth:`~discopy.peirce.alpha.Diagram.to_formula`, equal in every model of
-two elements:
+P(x) <= Q(x))``, every ``P`` is ``Q``, is ``~Exists(X)(lambda x: P(x) &
+~Q(x))``, a cut around a line of identity out of nothing into ``P`` and the
+cut of ``Q``: Peirce's scroll, with no double cut. It reads back as that
+formula, see :meth:`~discopy.peirce.alpha.Diagram.to_formula`, equal in
+every model of two elements:
 
 >>> X = Sort("X")
 >>> P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
 >>> formula = Forall(X)(lambda x: P(x) <= Q(x))
 >>> diagram = formula.to_diagram()
 >>> print(diagram.to_formula())
-~X.exists(lambda x0: ~~(P(x0) & ~Q(x0)))
+~X.exists(lambda x0: P(x0) & ~Q(x0))
 >>> for p, q in product(product((0, 1), repeat=2), repeat=2):
 ...     M = Model(ob={"X": 2}, ar={"P": list(p), "Q": list(q)})
 ...     assert formula.eval(M) == M(diagram) == diagram.to_formula().eval(M)
@@ -102,6 +107,46 @@ two elements:
 
 .. image:: /_static/peirce/forall.svg
     :align: center
+
+Proofs
+------
+The inferences of :mod:`~discopy.peirce.alpha` are steps of :data:`Rewrite`
+on relations too, each line of identity shared by the graphs it joins. Modus
+ponens for two relations, ``R & (R <= S)`` entails ``S``: deiterate ``R``
+out of the scroll, eliminate the double cut around ``S``, erase ``R``, whose
+lines are left loose. Each step is sound in every model of one or two
+elements, and the last diagram is ``S`` in each:
+
+>>> R, S = Box("R", x, x), Box("S", x, x)
+>>> copy, merge = Spider(1, 2, x), Spider(2, 1, x)
+>>> proof = Iterate(R, ~S, is_dagger=True)\\
+...     >> DoubleCut(S).whisker(above=copy, left=R, below=merge)\\
+...     >> Erase(R).whisker(above=copy, right=S, below=merge)
+>>> assert proof.dom == R & ~(R & ~S)
+>>> for layer in proof.inside: print(layer)
+Iterate(R, ~S)[::-1]
+Spider(1, 2, x) >> R @ x >> x @ DoubleCut(S) >> Spider(2, 1, x)
+Spider(1, 2, x) >> Erase(R) @ x >> x @ S >> Spider(2, 1, x)
+>>> for n in (1, 2):
+...     for r, s in product(product((0, 1), repeat=n * n), repeat=2):
+...         M = Model(ob={"x": n}, ar={"R": r, "S": s})
+...         assert M(proof.cod) == M(S)
+...         for layer in proof.inside:
+...             assert (M(layer.dom).array <= M(layer.cod).array).all()
+>>> _ = proof.to_gif(timestep=800,
+...     doctest="docs/_static/peirce/relational-modus-ponens.gif")
+
+.. image:: /_static/peirce/relational-modus-ponens.gif
+    :align: center
+
+A double cut is eliminated wherever it is, e.g. inside the cut of a
+universal, see :meth:`~discopy.peirce.alpha.Diagram.eliminate_double_cuts`:
+
+>>> twice = Forall(X)(lambda x: ~~(P(x) <= Q(x))).to_diagram()
+>>> proof = twice.eliminate_double_cuts()
+>>> print(*proof.inside)
+~(Spider(0, 1, X) >> DoubleCut(Spider(1, 2, X) >> P @ X >> ~Q))
+>>> assert proof.cod == diagram
 
 Axioms
 ------
@@ -117,9 +162,11 @@ from __future__ import annotations
 
 from typing import Self
 
-from discopy import frobenius, hypergraph, monoidal, testable
+from discopy import frobenius, hypergraph, monoidal, rewrite, testable
 from discopy.peirce import alpha
-from discopy.peirce.alpha import white
+# pylint: disable-next=unused-import  # re-exported
+from discopy.peirce.alpha import (  # noqa: F401
+    white, Inference, DoubleCut, Erase, Insert, Iterate)
 # pylint: disable-next=unused-import  # re-exported
 from discopy.peirce.formula import (  # noqa: F401
     Sort, Formula, Variable, Lambda, Prop, Top, Bottom, Not, And, Or,
@@ -222,6 +269,24 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
             colour_map=lambda _: None)
         return functor(self)
 
+    @classmethod
+    def blank(cls, dom: Ty, cod: Ty) -> Diagram:
+        """
+        The blank graph of a region from ``dom`` to ``cod``: its lines of
+        identity loose, discarded and started, the full relation in the
+        white region and the empty one in the black, see :class:`Erase`.
+
+        Parameters:
+            dom : The domain.
+            cod : The codomain.
+
+        >>> x = Ty("x")
+        >>> M = Model(ob={"x": 2})
+        >>> assert M(Diagram.blank(x, x)).array.all()
+        >>> assert not M(Diagram.blank(x, x).negative()).array.any()
+        """
+        return cls.spiders(1, 0, dom) >> cls.spiders(0, 1, cod)
+
     def conjunction(self, other: Diagram) -> Diagram:
         """
         The juxtaposition of two parallel relations in their region: copy,
@@ -286,6 +351,7 @@ class Cut(alpha.Cut, Box):
 
 
 Id = Diagram.id
+Rewrite = rewrite.Rewrite[Diagram]
 
 x = Ty("x")
 """ The sort the axioms are stated on. """
