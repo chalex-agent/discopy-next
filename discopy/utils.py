@@ -427,6 +427,7 @@ class NamedGeneric:
         >>> from discopy.tensor import Tensor
         >>> assert Tensor.levels(int) == ()
         """
+        del values  # read by the classes that override it
         return ()
 
     def __class_getitem__(cls, values):
@@ -636,9 +637,10 @@ def exports(module_name: str) -> Callable[[str], type]:
     >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
     """
     def __getattr__(name):
-        for value in built(module_name):
-            if value.__name__ == name:
-                return value
+        if not (name.startswith("__") and name.endswith("__")):
+            for value in built(module_name):
+                if value.__name__ == name:
+                    return value
         raise AttributeError(
             f"module {module_name!r} has no attribute {name!r}")
     return __getattr__
