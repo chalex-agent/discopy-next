@@ -957,6 +957,11 @@ def test_Drawing_validate_attributes_of_a_bubble():
                     g.bubble(draw_as_square=True), g.bubble(d @ c @ c, b),
                     g.frame(g)):
         drawing.validate_attributes()
+    plain = f.to_drawing()
+    plain.add_edges([(Node("box_dom", i=0, j=0, x=a),
+                      Node("box_cod", i=0, j=0, x=a))])
+    with raises(AssertionError):
+        plain.validate_attributes()
 
 
 def test_Drawing_dagger():
