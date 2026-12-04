@@ -27,6 +27,9 @@ Summary
     Functor
     Model
 
+The connectives and :class:`~discopy.peirce.formula.Formula` are those of
+:mod:`~discopy.peirce.formula`, imported here.
+
 Example
 -------
 >>> p, q = Box("p"), Box("q")
@@ -46,10 +49,11 @@ from __future__ import annotations
 
 import operator
 from copy import copy
+from typing import Callable
 
 import numpy
 
-from discopy import monoidal
+from discopy import closed, monoidal
 from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
@@ -297,6 +301,17 @@ class Diagram(monoidal.Diagram):
             return self @ other
         return ~(~self @ ~other)
 
+    def to_formula(self) -> Formula:
+        """
+        The formula of a diagram, see :meth:`Formula.from_diagram`, which a
+        model reads as the diagram, see :meth:`Formula.to_diagram`.
+
+        >>> p, q = Box("p"), Box("q")
+        >>> print((p @ ~q).to_formula(), (~(p @ ~q)).to_formula())
+        p & ~q ~(p & ~q)
+        """
+        return self.formula.from_diagram(self)
+
 
 for law in ("hypergraph_identity", "hypergraph_composition",
             "hypergraph_tensor", "hypergraph_section", "map_agreement"):
@@ -492,16 +507,93 @@ class Model:
         dom = self.diagram if dom is None else dom
 
         def ob_map(typ):
-            return Dim(*(self.ob[wire.name] for wire in typ.inside))
+            return Dim(*(self.dim(wire.name) for wire in typ.inside))
 
         def ar_map(box):
-            return Tensor[bool](self.ar[box.name], *map(
+            return Tensor[bool](self.array(box), *map(
                 functor, (box.dom, box.cod)))
 
         functor = dom.Functor(
             ob_map, ar_map, dom=dom, cod=Tensor[bool],
             colour_map=lambda _: None)
         return functor
+
+    def dim(self, name: str) -> int:
+        """
+        The size of the set of a wire, by name: 2 for ``"Prop"``, the truth
+        values, else the one given in :attr:`ob`, and ``n ** m`` for the
+        name ``"(X >> Y)"`` of the functions from a set of size ``m`` to one
+        of size ``n``, e.g. the subsets of ``X`` for ``"(X >> Prop)"``, see
+        :meth:`Formula.to_diagram`.
+
+        >>> M = Model(ob={"X": 3})
+        >>> assert M.dim("X") == 3 and M.dim("((X >> Prop) >> Prop)") == 256
+        """
+        if name == "Prop":
+            return 2
+        if name in self.ob:
+            return self.ob[name]
+        depth = 0
+        for i, char in enumerate(name):
+            depth += {"(": 1, ")": -1}.get(char, 0)
+            if depth == 1 and name.startswith(" >> ", i):
+                exponent, base = name[1:i], name[i + 4:-1]
+                return self.dim(base) ** self.dim(exponent)
+        raise KeyError(name)
+
+    def tabulate(self, typ: closed.markov.Ty, function: Callable) -> int:
+        """
+        The value of a function of a sort ``typ = T >> U``, given as a
+        Python ``function`` on the values of ``T``: the number written
+        ``function(0) function(1) ...`` in base the size of ``U``, see
+        :meth:`apply`.
+
+        >>> M = Model(ob={"X": 3})
+        >>> X = Sort("X")
+        >>> assert M.tabulate(X >> Prop, lambda a: a != 1) == 0b101
+        """
+        size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
+        return sum(function(a) * base ** (size - 1 - a) for a in range(size))
+
+    def apply(self, value: int, argument: int, typ: closed.markov.Ty) -> int:
+        """
+        The value of a function of a sort ``typ = T >> U`` on an argument,
+        the digit of its value at that argument, see :meth:`tabulate`.
+
+        >>> M = Model(ob={"X": 3})
+        >>> X = Sort("X")
+        >>> assert [M.apply(5, a, X >> Prop) for a in range(3)] == [1, 0, 1]
+        """
+        size, base = (self.dim(str(t)) for t in (typ.exponent, typ.base))
+        return value // base ** (size - 1 - argument) % base
+
+    def array(self, box: Diagram) -> list | numpy.ndarray:
+        """
+        The truth values of a box, by name: the one given in :attr:`ar`,
+        else that of the box ``Ev`` from ``(X >> Y) @ X`` to ``Y``, which
+        evaluates a function, and of ``In`` from ``(X >> Prop) @ X`` to the
+        unit, which is membership, see :meth:`Formula.to_diagram`.
+
+        >>> from discopy.peirce import beta
+        >>> F, x = beta.Ty("(X >> Prop)"), beta.Ty("X")
+        >>> In = beta.Box("In", F @ x, beta.unit)
+        >>> M = Model(ob={"X": 2})
+        >>> numpy.asarray(M.array(In)).astype(int).tolist()
+        [[0, 0], [0, 1], [1, 0], [1, 1]]
+        """
+        if box.name in self.ar:
+            return self.ar[box.name]
+        if box.name not in ("Ev", "In"):
+            raise KeyError(box.name)
+        function, *argument = (self.dim(w.name) for w in box.dom.inside)
+        base = self.dim(box.cod.inside[0].name) if box.cod.inside else 2
+        size = argument[0] if argument else 1
+        digits = numpy.array([[
+            f // base ** (size - 1 - a) % base for a in range(size)]
+            for f in range(function)])
+        if box.name == "In":
+            return digits.reshape(function, *argument) == 1
+        return digits[:, :, None] == numpy.arange(base)
 
     def __call__(self, diagram: Diagram) -> Tensor:
         if diagram.colour not in NEGATIVE:
@@ -514,5 +606,11 @@ class Model:
 
 Model.diagram = Diagram
 Id = Diagram.id
+
+# pylint: disable-next=wrong-import-position,unused-import  # re-exported
+from discopy.peirce.formula import (  # noqa: E402,F401  # re-exported
+    Sort, Formula, Prop, Top, Bottom, Not, And, Or, Implies, Iff)
+
+Diagram.formula = Formula
 
 export(__name__)

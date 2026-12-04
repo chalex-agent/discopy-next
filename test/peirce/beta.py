@@ -1,9 +1,11 @@
+import operator
 from itertools import product
 
 from pytest import raises
 
 from discopy.peirce.alpha import black, white
 from discopy.peirce.beta import *
+from discopy.tensor import Dim
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -172,3 +174,194 @@ def test_cut_of_a_subclass():
     box = Gamma.Box("R", y, y)
     assert isinstance(~box, Gamma.Cut) and issubclass(Gamma.Cut, Cut)
     assert (~box).negative().arg == box
+
+
+X = Sort("X")
+Rel, Pred, k = (X >> (X >> Prop))("R"), (X >> Prop)("S"), X("k")
+
+
+def formulas(depth=3, variables=(), order=1):
+    """ Closed formulas on R, S and k, quantifying over sorts of order 1
+    and, for ``order`` above 1, over predicates of X. """
+    from hypothesis import strategies as st
+    individuals = [k, *(v for v in variables if v.cod == X)]
+    predicates = [Pred, *(v for v in variables if v.cod == X >> Prop)]
+    atoms = st.one_of(
+        st.builds(lambda f, u: f(u), st.sampled_from(predicates),
+                  st.sampled_from(individuals)),
+        st.builds(Rel, st.sampled_from(individuals),
+                  st.sampled_from(individuals)),
+        st.builds(Eq, st.sampled_from(individuals),
+                  st.sampled_from(individuals)),
+        st.sampled_from([Top, Bottom]))
+    if not depth:
+        return atoms
+    inner = formulas(depth - 1, variables, order)
+    sorts = [X] + [X >> Prop] * (order > 1)
+
+    def quantify(name, sort):
+        var = Variable(f"v{len(variables)}", sort)
+        return formulas(depth - 1, variables + (var, ), order).map(
+            lambda body: Formula.logical(name, sort)(Lambda(var, body)))
+    return st.one_of(
+        atoms, inner.map(operator.invert),
+        *(st.builds(f, inner, inner) for f in (
+            operator.and_, operator.or_, operator.le, operator.xor)),
+        st.sampled_from([(n, s) for n in ("Forall", "Exists")
+                         for s in sorts]).flatmap(lambda pair: quantify(*pair)))
+
+
+def models(sizes=(1, 2)):
+    from hypothesis import strategies as st
+
+    def model(n):
+        return st.builds(
+            lambda r, s, i: Model(ob={"X": n}, ar={
+                "R": r, "S": s, "k": [j == i for j in range(n)]}),
+            st.lists(st.booleans(), min_size=n * n, max_size=n * n),
+            st.lists(st.booleans(), min_size=n, max_size=n),
+            st.integers(0, n - 1))
+    return st.sampled_from(sizes).flatmap(model)
+
+
+def relations():
+    from hypothesis import strategies as st
+    leaves = [R, S, Id(x), black_id(x), Spider(1, 2, x) >> Spider(2, 1, x),
+              x @ Diagram.caps(x, x) >> Diagram.cups(x, x) @ x,
+              Spider(1, 0, x) >> Spider(0, 1, x),
+              R[::-1]]
+    return st.recursive(
+        st.sampled_from(leaves), lambda inner: st.one_of(
+            inner.map(operator.invert), inner.map(lambda d: d[::-1]),
+            *(st.builds(f, inner, inner) for f in (
+                operator.and_, operator.or_, operator.rshift,
+                Diagram.relative_sum))), max_leaves=4)
+
+
+def test_quantifiers_and_equality():
+    u, v = Variable("u", X), Variable("v", X)
+    assert Forall(X)(lambda u: Pred(u)) == Forall(X)(X(lambda u: Pred(u)))
+    assert X.forall(lambda u: Pred(u)) == Forall(X)(lambda u: Pred(u))
+    assert X.exists(lambda u: Pred(u)) == Exists(X)(lambda u: Pred(u))
+    assert Forall(X, X)(lambda u, v: Rel(u, v)) == Forall(X)(
+        lambda u: Forall(X)(lambda v: Rel(u, v)))
+    assert Eq(u, v) == Eq(X)(u)(v) and Eq(X).cod == X >> (X >> Prop)
+    assert Rel(u, v) == Rel(u)(v)
+    higher = Forall(X >> Prop)(lambda P: Exists(X)(lambda u: P(u)))
+    assert higher.cod == Prop and not higher.freevars
+    with raises(TypeError):
+        Forall(X, X)(lambda u: Pred(u))
+
+
+def test_formula_printing():
+    cases = {
+        Forall(X)(lambda u: Rel(u, u) & ~Pred(u)): (
+            "Forall(X)(lambda u: R(u, u) & ~S(u))",
+            r"\forall u.\, R(u, u) \wedge \neg S(u)"),
+        Exists(X)(lambda y: Pred(y) & Rel(y, k)): (
+            "Exists(X)(lambda y: S(y) & R(y, k))",
+            r"\exists y.\, S(y) \wedge R(y, k)"),
+        Eq(k, k) <= Pred(k): ("Eq(k, k) <= S(k)", r"k = k \to S(k)"),
+        Forall(X >> Prop)(lambda P: P(k)): (
+            "Forall(X >> Prop)(lambda P: P(k))", r"\forall P.\, P(k)"),
+        Exists(X)(Pred): ("Exists(X)(S)", r"\exists\, S"),
+        Eq(X): ("Eq(X)", r"\mathrm{Eq}")}
+    for formula, (string, latex) in cases.items():
+        assert str(formula) == string and formula.to_latex() == latex
+        assert eval(str(formula), Formula.str_environment(formula)) == formula
+        assert eval(repr(formula), Formula.environment()) == formula
+    mortal, Thetis = (X >> Prop)("mortal"), X("Thetis")
+    loves = (X >> (X >> Prop))("loves")
+    assert Exists(X)(lambda y: mortal(y) & loves(y, Thetis))._repr_latex_()\
+        == r"$\exists y.\, \mathrm{mortal}(y) \wedge "\
+        r"\mathrm{loves}(y, \mathrm{Thetis})$"
+
+
+def test_formula_normal_form():
+    every = (X >> Prop)(lambda P: (X >> Prop)(
+        lambda Q: Forall(X)(lambda u: P(u) <= Q(u))))
+    term = every.nested()(Pred)(X(lambda u: Rel(u, k)).nested())
+    assert term.normal_form() == Forall(X)(lambda u: Pred(u) <= Rel(u, k))
+
+
+def test_formula_to_diagram_splits():
+    formula = X(lambda u: X(lambda v: Rel(u, v)))
+    assert formula.to_diagram().dom == Ty("X", "X")
+    relation = formula.to_diagram(dom=Ty("X"), cod=Ty("X"))
+    model = Model(ob={"X": 2}, ar={"R": [1, 1, 0, 1]})
+    assert model(relation) == model(Box("R", Ty("X"), Ty("X")))
+    with raises(ValueError):
+        formula.to_diagram(dom=Ty("Y"))
+
+
+def test_first_order_agrees_with_its_diagram():
+    from hypothesis import given, settings
+
+    @settings(max_examples=60, deadline=None)
+    @given(formulas(), models())
+    def check(formula, model):
+        assert formula.eval(model) == model(formula.to_diagram())
+        assert eval(str(formula), Formula.str_environment(formula))\
+            == formula
+    check()
+
+
+def test_higher_order_agrees_with_its_diagram():
+    from hypothesis import given, settings
+
+    @settings(max_examples=30, deadline=None)
+    @given(formulas(depth=2, order=2), models())
+    def check(formula, model):
+        assert formula.eval(model) == model(formula.to_diagram())
+    check()
+
+
+def test_third_order():
+    Quantifier = (X >> Prop) >> Prop
+    nonempty = Forall(Quantifier)(lambda Q: Q(Pred) | ~Q(Pred))
+    some = Exists(Quantifier)(lambda Q: Forall(X >> Prop)(
+        lambda P: Iff(Q(P), Exists(X)(lambda u: P(u)))))
+    for n in (1, 2):
+        model = Model(ob={"X": n}, ar={"S": [1] * n})
+        assert nonempty.eval(model).array.all()
+        assert some.eval(model).array.all()
+    model = Model(ob={"X": 1}, ar={"S": [1]})
+    assert model(some.to_diagram()).array.all()
+
+
+def test_diagram_agrees_with_its_formula():
+    from hypothesis import given, settings, strategies as st
+
+    @settings(max_examples=60, deadline=None)
+    @given(relations(), models(), st.booleans())
+    def check(diagram, model, negative):
+        diagram = diagram.negative() if negative else diagram
+        model = Model(ob={"x": model.ob["X"]}, ar=model.ar | {
+            "S": model.ar["R"]})
+        formula = diagram.to_formula()
+        assert model(formula.to_diagram(dom=diagram.dom, cod=diagram.cod))\
+            == model(diagram)
+    check()
+
+
+def test_spiders_cups_and_caps_read_back():
+    u = Ty("X")
+    for diagram in (Spider(2, 3, u), Diagram.cups(u, u), Diagram.caps(u, u),
+                    Swap(u, u), Spider(0, 0, u), ~Id(u)):
+        formula = diagram.to_formula()
+        for n in (1, 2):
+            model = Model(ob={"X": n})
+            assert model(formula.to_diagram(
+                dom=diagram.dom, cod=diagram.cod)) == model(diagram)
+            assert formula.eval(model) == model(formula.to_diagram())
+    assert str(Diagram.cups(u, u).to_formula())\
+        == "X(lambda x0: X(lambda x1: Eq(x0, x1)))"
+
+
+def test_model_of_formulas():
+    assert Model(ob={"Prop": 3}).dim("Prop") == 2
+    u, v = Variable("u", X), Variable("v", X)
+    model = Model(ob={"X": 2}, ar={"S": [1, 0]})
+    tensor = Pred(u).eval(model, context=[v, u])
+    assert tensor.dom == Dim(2, 2)
+    assert tensor.array.reshape(2, 2).astype(int).tolist() == [[1, 0], [1, 0]]

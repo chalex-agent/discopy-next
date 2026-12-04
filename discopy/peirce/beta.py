@@ -28,6 +28,11 @@ Summary
     Functor
     Model
 
+The quantifiers :func:`~discopy.peirce.formula.Forall`,
+:func:`~discopy.peirce.formula.Exists` and equality
+:func:`~discopy.peirce.formula.Eq` of :mod:`~discopy.peirce.formula` are
+imported here, with the connectives.
+
 Example
 -------
 A relation ``R`` on a set of two elements, its complement, union and
@@ -92,6 +97,10 @@ from typing import Self
 from discopy import frobenius, hypergraph, monoidal, testable
 from discopy.peirce import alpha
 from discopy.peirce.alpha import white
+# pylint: disable-next=unused-import  # re-exported
+from discopy.peirce.formula import (  # noqa: F401
+    Sort, Formula, Variable, Lambda, Prop, Top, Bottom, Not, And, Or,
+    Implies, Iff, Forall, Exists, Eq)
 from discopy.tensor import Tensor
 from discopy.testable import Equation, Inequation, Testable, axiom
 from discopy.utils import category, export

@@ -1,3 +1,4 @@
+import operator
 from itertools import product
 
 from pytest import raises
@@ -81,3 +82,102 @@ def test_model_needs_a_region():
     from discopy import monoidal
     with raises(ValueError, match="white or black"):
         Model()(Box("p", Ty.id(monoidal.Colour("red"))))
+
+
+P, Q = Prop("p"), Prop("q")
+
+
+def formulas():
+    from hypothesis import strategies as st
+    return st.recursive(
+        st.sampled_from([P, Q, Prop("r"), Top, Bottom]),
+        lambda inner: st.one_of(
+            inner.map(operator.invert),
+            *(st.builds(f, inner, inner) for f in (
+                operator.and_, operator.or_, operator.xor,
+                operator.le, operator.ge, Iff))),
+        max_leaves=6)
+
+
+def diagrams():
+    from hypothesis import strategies as st
+    white_diagrams = st.recursive(
+        st.sampled_from([p, q, Id()]),
+        lambda inner: st.one_of(
+            inner.map(operator.invert),
+            st.builds(operator.and_, inner, inner),
+            st.builds(operator.or_, inner, inner)),
+        max_leaves=5)
+    return st.builds(
+        lambda d, negative: d.negative() if negative else d,
+        white_diagrams, st.booleans())
+
+
+def models():
+    from hypothesis import strategies as st
+    return st.builds(lambda *v: Model(ar=dict(zip("pqr", v))),
+                     *3 * [st.booleans()])
+
+
+def test_formula_dunders():
+    assert ~P == Not(P) and P & Q == And(P)(Q) and P | Q == Or(P)(Q)
+    assert P ^ Q == Not(Iff(P)(Q)) and (P <= Q) == Implies(P)(Q)
+    assert (P >= Q) == Implies(Q)(P) and Iff(P, Q) == Iff(P)(Q)
+    assert (P <= Q <= P) == (Q <= P)  # Python chains, as documented
+    assert P < Q and not Q < P and sorted([Q, P]) == [P, Q]
+    assert {P & Q: 1}[And(P)(Q)] == 1
+
+
+def test_formula_printing():
+    cases = {
+        P & ~Q: ("p & ~q", r"p \wedge \neg q"),
+        (P | Q) & P: ("(p | q) & p", r"(p \vee q) \wedge p"),
+        P <= (Q <= P): ("p <= (q <= p)", r"p \to q \to p"),
+        (P <= Q) <= P: ("(p <= q) <= p", r"(p \to q) \to p"),
+        P ^ Q: ("p ^ q", r"\neg (p \leftrightarrow q)"),
+        Iff(Top, Bottom): ("Iff(Top, Bottom)", r"\top \leftrightarrow \bot"),
+        ~(P & Q): ("~(p & q)", r"\neg (p \wedge q)"),
+        Prop(lambda r: r & P): ("Prop(lambda r: r & p)",
+                                r"\lambda r.\, r \wedge p")}
+    for formula, (string, latex) in cases.items():
+        assert str(formula) == string and formula.to_latex() == latex
+        assert formula._repr_latex_() == f"${latex}$"
+        assert eval(str(formula), Formula.str_environment(formula)) == formula
+        assert eval(repr(formula), Formula.environment()) == formula
+
+
+def test_formula_normal_form():
+    term = Prop(lambda r: r & P)(Q)
+    assert term.normal_form() == Q & P
+    assert term.eval(Model(ar={"p": 1, "q": 1})).array.all()
+
+
+def test_formula_diagrams():
+    assert (P <= Q).to_diagram() == ~(p @ ~q)
+    assert (P | Q).to_diagram() == ~(~p @ ~q) and Top.to_diagram() == Id()
+    with raises(TypeError):
+        Not.to_diagram()
+
+
+def test_formula_agrees_with_its_diagram():
+    from hypothesis import given, settings
+
+    @settings(max_examples=100, deadline=None)
+    @given(formulas(), models())
+    def check(formula, model):
+        assert formula.eval(model) == model(formula.to_diagram())
+        assert eval(str(formula), Formula.str_environment(formula))\
+            == formula
+    check()
+
+
+def test_diagram_agrees_with_its_formula():
+    from hypothesis import given, settings
+
+    @settings(max_examples=100, deadline=None)
+    @given(diagrams(), models())
+    def check(diagram, model):
+        formula = diagram.to_formula()
+        assert model(formula.to_diagram()) == model(diagram)
+        assert formula.eval(model) == model(diagram)
+    check()
