@@ -44,7 +44,7 @@
 >
 > Do the work yourself and do not create another thread. When finished, use `send_thread_message` to report the PR URL, merge status, exported API summary (exact class/function names so we can build `discopy.montague` cleanly on top of it), and any blockers to `T-2dac708e-9f80-4af8-8397-d5611c475d2e`.
 
-- [WIP] @T-46e82c73-2026-12-04 12:36 alpha: Sort, Prop, Formula (closed.markov.TermBase), Top, Bottom, Not, And, Or, Implies, Iff, the dunders, str and LaTeX
+- [x] alpha: Sort, Prop, Formula (closed.markov.TermBase), Top, Bottom, Not, And, Or, Implies, Iff, the dunders, str and LaTeX
 - [ ] beta: Forall(T), Exists(T) for any T, Eq(X), T.forall/T.exists, multi-variable quantifiers
 - [ ] eval(model): direct evaluation, finite higher order up to order 3
 - [ ] to_diagram: alpha, first-order beta, higher order through P(T) and In(T)
