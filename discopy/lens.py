@@ -179,7 +179,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     @classmethod
     def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
-        The equation of a law, compared by the boundary of its terms and the
+        The equation of a law, compared by the boundary of its terms and
         their :meth:`comb` up to the equation of the underlying
         category, e.g. its hypergraph, so that two lenses are equal when they
         wire the same legs, whatever their residual.
