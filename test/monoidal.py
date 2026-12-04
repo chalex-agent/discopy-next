@@ -899,19 +899,6 @@ def test_Functor_maps_a_layer_of_permutations_as_the_fold():
     assert F((x @ f @ g).foliation()) == swaps
 
 
-def test_Functor_folds_a_layer_into_a_Category():
-    from discopy.kleisli import multiplicative
-    from discopy.kleisli.monad import Maybe
-
-    Safe = multiplicative.Channel[Maybe]
-    X = Ty("X")
-    f, g = Box("f", X, X), Box("g", X, X)
-    F = Functor({X: int}, {
-        f: Safe(lambda n: n + 1, int, int),
-        g: Safe(lambda n: 2 * n, int, int)}, cod=Safe)
-    assert F(Layer(X, f, X, g))(1, 2, 3, 4) == (1, 3, 3, 8)
-
-
 def test_coloured_Functor():
     red, green, blue = map(Colour, ("red", "green", "blue"))
     pink, lime, cyan = map(Colour, ("pink", "lime", "cyan"))
@@ -948,9 +935,10 @@ def test_coloured_Functor():
 
 def test_Functor_then_unit():
     """ The identity of a subclass is a unit too (#142). """
-    from discopy import symmetric
+    class Subclass(Functor):
+        """ A subclass of monoidal functors. """
     F = Functor(lambda x: x, lambda f: f[::-1])
-    unit = symmetric.Functor.id(Diagram)
+    unit = Subclass.id(Diagram)
     assert unit >> F == F == F >> unit
 
 

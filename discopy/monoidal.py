@@ -3480,12 +3480,10 @@ class Functor(cat.Functor):
 
     Note
     ----
-    A :class:`Layer` maps to the tensor of its images. When ``cod`` is a
-    :class:`~discopy.abc.MonoidalCategory`, the first two are tensored with
-    ``@`` as in a fold, e.g. so that a type next to a
+    A :class:`Layer` maps to the tensor of its images: the first two are
+    tensored with ``@`` as in a fold, e.g. so that a type next to a
     :class:`~discopy.symmetric.Permutation` gives a wider permutation, and the
-    others are whiskered and tensored in one ``n``-ary call. Any other
-    ``cod`` folds ``@``, e.g. :class:`~discopy.kleisli.multiplicative.Channel`.
+    others are whiskered and tensored in one ``n``-ary call.
 
     Example
     -------
@@ -3506,6 +3504,7 @@ class Functor(cat.Functor):
     """
 
     dom = cod = Diagram
+    requires = MonoidalCategory
 
     def __init__(
             self, ob_map=None, ar_map=None,
@@ -3636,17 +3635,10 @@ class Functor(cat.Functor):
                     raise AxiomError(messages.NOT_GLOBULAR.format(
                         result.dom, result.cod, *expected))
             return result
-        if isinstance(other, Layer) and issubclass(
-                self.cod.ar, abc.MonoidalCategory):
+        if isinstance(other, Layer):
             images = list(map(self, other))
             head = images[0] if len(images) == 1 else images[0] @ images[1]
             return head.tensor(*map(self.cod.ar.whisker, images[2:]))
-        if isinstance(other, Layer):
-            head, *tail = other
-            result = self(head)
-            for box_or_typ in tail:
-                result = result @ self(box_or_typ)
-            return result
         if isinstance(other, Box) and other.args and self.cod is Drawing:
             return other.to_drawing()
         if isinstance(other, Box) and other.args\

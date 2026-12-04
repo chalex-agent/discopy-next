@@ -161,7 +161,7 @@ def test_self_dual_wire_str_reads_back():
     atom of the wire keeps its class, a daggered or delayed one is undone
     (next#901). """
     from discopy import frobenius
-    x = Ty(frobenius.Wire('x'))
+    x = Ty(frobenius.Wire("x"))
     d = Diagram.caps(x, x) >> Diagram.cups(x, x)
     assert Diagram.str_transparency(d)
     assert x.atoms() == [x]

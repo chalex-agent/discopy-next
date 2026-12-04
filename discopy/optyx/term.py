@@ -130,7 +130,9 @@ class Term(bang.Diagram):
     def to_channel(self) -> channel.Diagram:
         """
         Compile a term to an optical protocol, sending each box to its own
-        ``to_channel``.
+        ``to_channel``, a bang included: optyx channels are no linear
+        category, so the term is compiled layer by layer rather than by a
+        :class:`~discopy.linear.monoidal.Functor`.
 
         Example
         -------
@@ -139,9 +141,13 @@ class Term(bang.Diagram):
         >>> assert term.to_channel() == Contraction(qubit).to_channel()\\
         ...     >> U.bang().to_channel() @ Weakening(qubit).to_channel()
         """
-        return bang.Functor(
-            ob_map=Ty.to_channel, ar_map=lambda box: box.to_channel(),
-            dom=Term, cod=channel.Diagram)(self)
+        result = channel.Diagram.id(Ty.to_channel(self.dom))
+        for layer in self.inside:
+            head, *tail = (
+                channel.Diagram.id(Ty.to_channel(x))
+                if isinstance(x, bang.Ty) else x.to_channel() for x in layer)
+            result = result >> head.tensor(*tail)
+        return result
 
 
 @Term.extend

@@ -98,17 +98,17 @@ def test_Algebra():
     from discopy.lambek.cfg import Algebra, Operad
     y = Ty("y")
     g = Rule(y, x, name="g")
-    identity = Algebra(lambda ob: ob, lambda ar: ar, cod=Operad())
+    identity = Algebra(lambda ob: ob, lambda ar: ar, cod=Operad)
     assert identity(f(g, g)) == f(g, g)
     assert identity(Id(x)) == Id(x) and identity(f(w, Id(x))) == f(w, Id(x))
     with raises(TypeError):
         identity(42)
 
 
-def test_Algebra_no_tree():
+def test_Algebra_tree():
     from discopy.lambek.cfg import Algebra
-    with raises(TypeError, match="Object of type Operad is not JSON"):
-        dumps(Algebra({Ty("s"): Ty("s")}, {}))
+    algebra = Algebra({Ty("s"): Ty("s")}, {})
+    assert loads(dumps(algebra)) == algebra
 
 
 def test_to_tree():

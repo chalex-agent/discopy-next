@@ -615,6 +615,7 @@ class Functor(pivotal.Functor, traced.Functor):
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
+    requires = RibbonCategory
 
     def __call__(self, other):
         if isinstance(other, Tangle):

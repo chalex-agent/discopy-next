@@ -412,6 +412,7 @@ class Functor(traced.Functor, ribbon.Functor):
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
+    requires = CompactCategory
 
     def __call__(self, other):
         if isinstance(other, (symmetric.Swap, symmetric.Permutation)):

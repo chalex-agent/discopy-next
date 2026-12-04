@@ -79,7 +79,6 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable,
     Testable, TestableGeneric, axiom)
-from discopy.drawing import Drawing
 from discopy.cat import AlphaEquivalence, Renamed, factory
 # pylint: disable-next=unused-import  # still imported from this module
 from discopy.cat import Canonical  # noqa: F401
@@ -653,6 +652,7 @@ class Functor(monoidal.Functor):
     discopy.utils.AxiomError: Expected a term of type (B << A) for ...
     """
     dom = cod = Diagram
+    requires = ClosedMonoidalCategory
 
     def __call__(self, other):
         if isinstance(other, TermBase):
@@ -670,13 +670,9 @@ class Functor(monoidal.Functor):
                     return getattr(base, attr)(exponent)
                 if hasattr(self.cod, attr):
                     return getattr(self.cod, attr)(base, exponent)
-        if isinstance(other, Curry) and hasattr(self.cod, "curry"):
+        if isinstance(other, Curry):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
-        if self.cod is Drawing:
-            if isinstance(other, Ty) and other.inside == (other, ):
-                # Avoid infinite recursion when drawing.
-                return self.ob_map[other]
         return super().__call__(other)
 
     def map_variable(self, variable: Variable, context: dict) -> Variable:

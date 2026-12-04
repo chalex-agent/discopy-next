@@ -68,7 +68,6 @@ from typing import ClassVar, Self
 from discopy import monoidal, messages
 from discopy.abc import DaggerCategory, LinearCategory, MonoidalCategory
 from discopy.cat import factory
-from discopy.drawing import Drawing
 from discopy.linear import cat
 from discopy.testable import Factory
 from discopy.utils import (
@@ -567,11 +566,12 @@ for law in sorted(
 @Diagram.extend
 class Functor(monoidal.Functor, cat.Functor):
     """
-    A functor from the free linear category: into a linear category it
+    A functor from the free linear category into a linear category, which
     sends a :class:`BangOb`, a :class:`Bang` and the structural boxes
-    through the bang and the structure of its codomain, and into any other
-    category, e.g. :class:`~discopy.tensor.Diagram`, through its ``ob_map``
-    and ``ar_map``.
+    through the bang and the structure of its codomain. Into any other
+    category, e.g. :class:`~discopy.tensor.Diagram`, send the underlying
+    monoidal diagram with the functor :meth:`~discopy.cat.Functor.below` it,
+    which takes them through its ``ob_map`` and ``ar_map`` like generators.
 
     Example
     -------
@@ -582,11 +582,13 @@ class Functor(monoidal.Functor, cat.Functor):
     >>> assert F(Contraction(x) >> f.bang() @ Weakening(x)) == (
     ...     Contraction(y) >> f[::-1].bang() @ Weakening(y))
     >>> e = tensor.Box("e", tensor.Dim(3), tensor.Dim(2))
-    >>> G = Functor(ob_map={x: tensor.Dim(2), x.bang(): tensor.Dim(3)},
-    ...             ar_map={Dereliction(x): e}, cod=tensor.Diagram)
+    >>> G = Functor.below(tensor.Diagram)(
+    ...     ob_map={x: tensor.Dim(2), x.bang(): tensor.Dim(3)},
+    ...     ar_map={Dereliction(x): e}, dom=Diagram, cod=tensor.Diagram)
     >>> assert G(Dereliction(x)) == e
     """
     dom = cod = Diagram
+    requires = LinearCategory
 
     @property
     def has_bang(self) -> bool:
@@ -618,8 +620,7 @@ class Functor(monoidal.Functor, cat.Functor):
         return method(self(other.x))
 
     def __call__(self, other):
-        if isinstance(other, (BangOb, Bang, Diagram.Structural))\
-                and self.cod is not Drawing:
+        if isinstance(other, (BangOb, Bang, Diagram.Structural)):
             if self.has_bang:
                 return self.map_bang(other)
             if isinstance(other, Bang):

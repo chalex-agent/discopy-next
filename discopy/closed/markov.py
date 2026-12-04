@@ -92,7 +92,6 @@ from discopy.abc import (
     ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
 from discopy.testable import Serialisable
 from discopy.cat import factory, Structural
-from discopy.drawing import Drawing
 from discopy.utils import (
     export,
     AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
@@ -512,12 +511,11 @@ class Functor(markov.Functor, closed.symmetric.Functor):
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
+    requires = ClosedMarkovCategory
 
     def __call__(self, other):
         if isinstance(other, Unitype):
             return monoidal.Functor.__call__(self, other)
-        if self.cod is Drawing:
-            return super().__call__(other)
         if isinstance(other, Product):
             if hasattr(self.cod.ob, "product"):
                 return self.cod.ob(self.cod.ob.Product(
