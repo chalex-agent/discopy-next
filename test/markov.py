@@ -487,7 +487,7 @@ def test_term_substitute_under_a_kappa_of_no_variable():
     assert term.freevars == [] and term.eval() == Cofunction(
         X @ X, [0, 1, 0]) >> e.box @ X @ X >> k.box
     assert TermBase.reading(term) and TermBase.normal_form_soundness(term)
-    assert term.eval().to_term().alpha_eq(term)
+    assert term.eval().to_term() == term
     body = let(e(a), lambda: k(b, a), offset=0)
     assert body.context == ([a, b], Ty(), [])
     assert body.func.context == ([], Ty(), [b, a])

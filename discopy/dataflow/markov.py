@@ -111,20 +111,23 @@ functions gives the random walk:
 Fibonacci as a term
 -------------------
 The terms of dataflow diagrams write the Lucid program
-``fib = 0 fby (fib + (1 fby fib))`` as it reads: ``X.fix(lambda x: e)``
-defines a stream by its next value ``e``, from ``x : X.d``, its values so
-far, :func:`~discopy.dataflow.symmetric.fby` is followed-by and
+``fib = 0 fby (fib + (1 fby fib))`` as it reads: ``X.gfix(lambda x: e)``,
+the guarded fixpoint, defines a stream by its next value ``e``, from
+``x : X.d``, its values so far,
+:func:`~discopy.dataflow.symmetric.fby` is followed-by and
 :func:`~discopy.feedback.wait` delays a term, see
 :class:`~discopy.feedback.FeedbackTerm`.
 
 >>> from discopy.dataflow.markov import fby, wait
 >>> zero, one = (Constant(Box(n, Ty(), X.head)) for n in ("zero", "one"))
 >>> plus = Constant(Box("plus", X @ X, X))
->>> fib = X.fix(lambda x: fby(zero, plus.d(fby(one.d, wait(x)), x)))
+>>> fib = X.gfix(lambda x: fby(zero, plus.d(fby(one.d, wait(x)), x)))
 >>> print(fib)
-X.fix(lambda x: fby(zero, plus.d(fby(one.d, wait(x)), x)))
+X.gfix(lambda x: fby(zero, plus.d(fby(one.d, wait(x)), x)))
 
-It evaluates to the feedback of a diagram, which reads back as the term:
+It evaluates to the feedback of a diagram, whose wires that need a binding
+carry the names of their variables, ``x: X.d`` and ``y: X``, so that it
+reads back as the term itself:
 
 >>> fib.eval().draw(figsize=(5, 6),
 ...     doctest="docs/_static/dataflow/fibonacci-term.svg")
@@ -132,7 +135,7 @@ It evaluates to the feedback of a diagram, which reads back as the term:
 .. image:: /_static/dataflow/fibonacci-term.svg
     :align: center
 
->>> assert fib.eval().to_term().alpha_eq(fib)
+>>> assert fib.eval().to_term() == fib
 
 and its stream of Python functions gives the Fibonacci numbers:
 
@@ -143,6 +146,19 @@ and its stream of Python functions gives the Fibonacci numbers:
 ...         plus.box: lambda x, y: x + y}, cod=cod)
 >>> G(fib.eval()).unroll(9).now()[:10]
 (0, 1, 1, 2, 3, 5, 8, 13, 21, 34)
+
+The traced fixpoint ``X.fix(lambda x: e)`` binds ``x : X`` undelayed, the
+trace of the copy of ``e``: it has a diagram and no stream, as no trace has
+one.
+
+>>> loop = X.fix(lambda x: plus(x, x))
+>>> print(loop)
+X.fix(lambda x: plus(x, x))
+>>> assert loop.eval().to_term() == loop
+>>> G(loop.eval())
+Traceback (most recent call last):
+    ...
+discopy.utils.AxiomError: ... has no trace, ...
 """
 
 from __future__ import annotations
