@@ -9,5 +9,5 @@
 
 - [x] Rename utils.factory to utils.category, its docstring and the cat re-export, no alias
 - [x] Every import, @factory, docstring, test, notebook and doc reference in discopy/, test/, proptest/, benchmark/, docs/, README.md, CONTRIBUTING.md
-- [ ] changelog.d fragment
+- [x] changelog.d fragment
 - [ ] Checks of CONTRIBUTING.md's Run the unit tests
