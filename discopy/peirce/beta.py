@@ -379,7 +379,8 @@ class Model(alpha.Model, Testable):
 
     # Cocartesian bicategory, black (Fig. 3): the white laws through a cut,
     # the order reversed, the adjunctions named after their left adjoints.
-    # As in Fig. 2 and 3, speciality implies the unit of its adjunction.
+    # As in Fig. 2 and 3, redundant on purpose: speciality implies one side
+    # of its adjunction, copy_unit in white and black_merge_counit in black.
     @axiom
     def black_copy_associativity(cls, model: Self) -> Equation[Tensor]:
         return Equation(
