@@ -36,6 +36,7 @@ Summary
 from typing import ClassVar
 
 from discopy import rigid, frobenius, messages
+from discopy.abc import RigidCategory
 from discopy.testable import no_strategy
 from discopy.cat import factory
 from discopy.utils import export, AxiomError, deprecated_alias
@@ -240,6 +241,7 @@ class Word(thue.Word, Box):
 class Functor(frobenius.Functor):
     """ A pregroup functor is a frobenius functor with a pregroup domain. """
     dom = cod = Diagram
+    requires = RigidCategory
 
 
 def eager_parse(*words, target=Ty('s')):

@@ -83,10 +83,10 @@ from networkx.algorithms.isomorphism import is_isomorphic
 
 from discopy import cat, cmap, messages
 from discopy.abc import (
-    BalancedCategory, BraidedCategory, ColouredMonoid, ComarkovCategory,
-    CompactCategory, DaggerMonoidalCategory, DataflowCategory, DelayCategory,
-    HypergraphCategory, MarkovCategory, PivotalCategory,
-    RigidCategory, SymmetricCategory, TracedCategory)
+    BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
+    ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
+    DataflowCategory, DelayCategory, HypergraphCategory, MarkovCategory,
+    PivotalCategory, RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -3477,11 +3477,9 @@ class Hypergraph[category](
         factory = cls if cls.category is category else cls[category]
         if any(isinstance(box, cat.Sum) for box in old.boxes):
             raise AxiomError(messages.NO_SUMS.format(factory_name(factory)))
-        functor = next(
-            functor for functor in factory.functor.__mro__
-            if issubclass(factory, getattr(functor, "requires", object))
-        ).below(factory)(ob_map=lambda typ: typ, ar_map=factory.from_box,
-                         dom=category, cod=factory)
+        functor = factory.functor.below(factory)(
+            ob_map=lambda typ: typ, ar_map=factory.from_box,
+            dom=category, cod=factory)
         trace = getattr(category, "Trace", ())
         if not isclass(trace):
             trace = ()
@@ -3490,6 +3488,9 @@ class Hypergraph[category](
         wait = getattr(category, "Wait", ())
         if not isclass(wait):
             wait = ()
+        matrix = getattr(category, "Matrix", ())
+        if not isclass(matrix) or not issubclass(category, BiproductCategory):
+            matrix = ()
 
         def image(box):
             if isinstance(box, trace) and symmetric:
@@ -3502,6 +3503,9 @@ class Hypergraph[category](
                 wires = tuple(range(len(box.dom))), (), tuple(box.perm)
                 return factory(
                     box.dom, box.cod, (), wires, tuple(box.dom), _scan=False)
+            if isinstance(box, matrix):
+                return BiproductCategory.matrix.__func__(
+                    factory, box.rows, list(box.dom), list(box.cod))
             return functor(box)
         return factory.from_glued(old.dom, old.cod, [
             (image(box), offset)

@@ -972,6 +972,8 @@ class Functor:
     >>> matching = TemperleyLieb(x @ x.r, x @ x.r, [(0, 1), (2, 3)])
     >>> assert Functor.id(Diagram)(matching) == matching
     """
+    requires = PivotalCategory
+
     def __call__(self, other):
         if isinstance(other, TemperleyLieb):
             result = self(other.to_generators())

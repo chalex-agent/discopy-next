@@ -1514,10 +1514,10 @@ class Diagram(frobenius.Diagram):
         representation of a :class:`path` and :class:`photonic` diagrams."""
         assert self.is_pure, "Diagram must be pure to convert to path."
 
-        return frobenius.Functor(
+        return frobenius.Functor.below(path.Matrix[dtype])(
             ob_map=len,
             ar_map=lambda f: f.get_kraus().to_path(dtype),
-            cod=path.Matrix[dtype],
+            dom=Diagram, cod=path.Matrix[dtype],
         )(self)
 
     def decomp(self):

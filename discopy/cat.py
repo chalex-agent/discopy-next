@@ -1556,6 +1556,7 @@ class Functor(Category[type, "Functor"]):
     ob = type[Category]
     dom: type[Any] = Arrow
     cod: type[Any] = Arrow
+    requires: type[Category] = Category
     composes = True
 
     @classmethod
@@ -1631,6 +1632,10 @@ class Functor(Category[type, "Functor"]):
             ar_map: Mapping[Box, Arrow] | Callable[[Box], Arrow] | None = None,
             dom: type | None = None, cod: type | None = None):
         self.dom, self.cod = dom or type(self).dom, cod or type(self).cod
+        if not issubclass(self.cod, self.requires):
+            raise TypeError(messages.NOT_REQUIRED.format(
+                factory_name(type(self)), factory_name(self.requires),
+                factory_name(self.cod)))
         self.ob_map: MappingOrCallable[Ob, Ob] = MappingOrCallable(
             ob_map or {})
         if isinstance(mapping := getattr(ar_map, "mapping", ar_map), Mapping):
@@ -1731,7 +1736,8 @@ which JSON cannot hold.
         >>> assert closed.Functor.below(Drawing) is monoidal.Functor
         """
         return next(functor for functor in cls.__mro__
-                    if issubclass(functor, Functor) and all(
+                    if issubclass(functor, Functor)
+                    and issubclass(cod, functor.requires) and all(
                         issubclass(cod, getattr(functor.dom, name).level)
                         for klass in getattr(functor.dom, "__mro__", ())
                         for name, rule in vars(klass).items()

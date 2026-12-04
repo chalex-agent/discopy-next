@@ -653,6 +653,7 @@ class Functor(monoidal.Functor):
     discopy.utils.AxiomError: Expected a term of type (B << A) for ...
     """
     dom = cod = Diagram
+    requires = ClosedMonoidalCategory
 
     def __call__(self, other):
         if isinstance(other, TermBase):
@@ -670,7 +671,7 @@ class Functor(monoidal.Functor):
                     return getattr(base, attr)(exponent)
                 if hasattr(self.cod, attr):
                     return getattr(self.cod, attr)(base, exponent)
-        if isinstance(other, Curry) and hasattr(self.cod, "curry"):
+        if isinstance(other, Curry):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
         if self.cod is Drawing:

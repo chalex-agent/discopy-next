@@ -1098,6 +1098,7 @@ class Functor(closed.monoidal.Functor):
         :align: center
     """
     dom = cod = Diagram
+    requires = RigidCategory
 
     def __call__(self, other):
         if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:

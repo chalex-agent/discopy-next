@@ -670,10 +670,10 @@ def test_Int_acts_on_functors():
                        cod=ribbon.Diagram)
     r = Int(ribbon.Diagram)(b, Ty(R, S), Ty(S, R))
     assert Int(J)(r >> r.dagger()) == Int(J)(r) >> Int(J)(r.dagger())
-    K = F({x: int, y: int, z: int},
+    K = F.below(Function)({x: int, y: int, z: int},
           {f: Function(lambda a, b: (b, a + b), (int, int), (int, int)),
            g: Function(lambda a, b: (a * b, a), (int, int), (int, int))},
-          cod=Function)
+          dom=D, cod=Function)
     assert Int(K)(f_ >> g_).inside(2, 3)\
         == (Int(K)(f_) >> Int(K)(g_)).inside(2, 3)
     with raises(TypeError, match="not a balanced traced category"):

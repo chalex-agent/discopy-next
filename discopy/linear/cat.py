@@ -295,6 +295,7 @@ class Functor(cat.Functor):
     ...     == Digging(y) >> f[::-1].bang().bang() >> Dereliction(x).bang()
     """
     dom = cod = Arrow
+    requires = ComonadCategory
 
     @property
     def has_bang(self) -> bool:

@@ -760,6 +760,7 @@ class Functor(monoidal.Functor):
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
+    requires = BraidedCategory
 
     def __call__(self, other):
         if isinstance(other, BraidWord):

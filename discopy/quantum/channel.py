@@ -652,6 +652,7 @@ class Functor(tensor.Functor):
         dtype : The datatype for the codomain ``Channel[dtype]``.
     """
     dom, cod = frobenius.Diagram, Channel
+    requires = CompactCategory
 
     def __call__(self, other):
         if isinstance(other, Wire):

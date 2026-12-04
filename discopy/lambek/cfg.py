@@ -40,6 +40,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from discopy import messages, monoidal
+from discopy.abc import Category
 from discopy.cat import factory, Functor
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.lambek import thue
@@ -274,7 +275,7 @@ class Id(Rule):
         return monoidal.Id(self.dom)
 
 
-class Operad:
+class Operad(Category):
     """
     An operad is a category with a method ``__call__`` which constructs a tree
     from a root and a list of branches.
@@ -299,7 +300,7 @@ class Algebra(Functor):
             The mapping from domain to codomain operations.
         cod (Operad) : The codomain of the algebra.
     """
-    dom = cod = Operad()
+    dom = cod = Operad
 
     def __call__(self, other):
         if isinstance(other, Id):
