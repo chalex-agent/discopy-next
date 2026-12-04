@@ -743,24 +743,24 @@ def test_Sampler_nonlinear():
 
 
 def test_from_biclosed():
-    x, y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
+    BX, BY = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
     X, Y = map(Ty, "XY")
-    assert Ty.from_biclosed(x << y) == Ty.from_biclosed(y >> x) == Y >> X
-    assert Ty.from_biclosed(x @ (x >> y)) == X @ (X >> Y)
+    assert Ty.from_biclosed(BX << BY) == Ty.from_biclosed(BY >> BX) == Y >> X
+    assert Ty.from_biclosed(BX @ (BX >> BY)) == X @ (X >> Y)
 
-    g, a, h = (y << x)("g"), x("a"), (x >> y)("h")
+    g, a, h = (BY << BX)("g"), BX("a"), (BX >> BY)("h")
     assert TermBase.from_biclosed(g(a))\
         == Constant("g", X >> Y)(Constant("a", X))
     assert TermBase.from_biclosed(a(h, left=True))\
         == Constant("h", X >> Y)(Constant("a", X))
-    assert TermBase.from_biclosed(x(lambda v: g(v)))\
+    assert TermBase.from_biclosed(BX(lambda v: g(v)))\
         == X(lambda v: Constant("g", X >> Y)(v))
 
 
 def test_from_biclosed_keeps_the_data_of_constants():
-    x, y, X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y"), Ty("X"), Ty("Y")
-    g1, g2 = (closed.monoidal.Constant("g", y << x, data=d) for d in (1, 2))
-    a = x("a")
+    BX, BY, X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y"), Ty("X"), Ty("Y")
+    g1, g2 = (closed.monoidal.Constant("g", BY << BX, data=d) for d in (1, 2))
+    a = BX("a")
     closed_term = TermBase.from_biclosed
     assert closed_term(g1(a)) != closed_term(g2(a))
     assert closed_term(g1(a)) == Constant("g", X >> Y, data=1)(X("a"))

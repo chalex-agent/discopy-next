@@ -53,11 +53,11 @@ def test_sequence_of_a_name_is_one_wire():
 
 
 def test_feedback_errors():
-    x = Ty.sequence(symmetric.Ty("X"))
+    X = Ty.sequence(symmetric.Ty("X"))
     with raises(ValueError):  # A constant stream needs constant types.
-        Stream(symmetric.Box("g", x.now, x.now), dom=x, cod=x)
-    assert Stream.permutation([0, 1], [x, x]).now\
-        == symmetric.Id(x.now @ x.now)
+        Stream(symmetric.Box("g", X.now, X.now), dom=X, cod=X)
+    assert Stream.permutation([0, 1], [X, X]).now\
+        == symmetric.Id(X.now @ X.now)
 
 
 def test_feedback_forms():
@@ -131,9 +131,9 @@ def test_feedback_laws():
 
 def test_no_tree():
     from discopy.utils import dumps
-    x = Ty(symmetric.Ty("X"))
-    for stream in (Stream.sequence("f", x, x),
-                   Stream(symmetric.Box("f", x.now, x.now))):
+    X = Ty(symmetric.Ty("X"))
+    for stream in (Stream.sequence("f", X, X),
+                   Stream(symmetric.Box("f", X.now, X.now))):
         with raises(TypeError, match="A stream has no tree"):
             dumps(stream)
     assert "serialisation" not in Stream.axioms
@@ -159,8 +159,8 @@ def test_no_hash():
     """ Streams and their types stay unhashable, with the ``__hash__ = None``
     a dataclass gives whatever it compares, see
     :class:`discopy.stream.Ty` for the equality it goes with. """
-    x = Ty(symmetric.Ty("X"))
-    for unhashable in (Stream.sequence("f", x, x), x):
+    X = Ty(symmetric.Ty("X"))
+    for unhashable in (Stream.sequence("f", X, X), X):
         with raises(TypeError, match="unhashable"):
             hash(unhashable)
 

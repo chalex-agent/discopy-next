@@ -100,12 +100,12 @@ def test_weights_are_not_negative():
             qp.solve(**weights)
 
 
-px, py = pivotal.Ty("X"), pivotal.Ty("Y")
+PX, PY = pivotal.Ty("X"), pivotal.Ty("Y")
 
 
 def test_a_waypoint_on_an_end_draws_nothing(tmp_path):
     drawing = to_pivotal_drawing(
-        px @ pivotal.Cap(px.r, px) >> pivotal.Cup(px, px.r) @ px)
+        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX)
     curves = [(u, v) for u, v in drawing.edges if "wire" in (u.kind, v.kind)
               and drawing.positions[u] != drawing.positions[v]]
     drawing.draw(path=str(tmp_path / "out.tikz"), to_tikz=True)
@@ -115,13 +115,13 @@ def test_a_waypoint_on_an_end_draws_nothing(tmp_path):
 
 def test_snake_is_pulled_straight():
     drawing = to_pivotal_drawing(
-        px @ pivotal.Cap(px.r, px) >> pivotal.Cup(px, px.r) @ px)
+        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX)
     xs = [p.x for p in drawing.positions.values()]
     assert max(xs) - min(xs) < .05
 
 
 @pytest.mark.parametrize("box", [
-    pivotal.Box("f", px, py), pivotal.Box("g", px @ px, py)])
+    pivotal.Box("f", PX, PY), pivotal.Box("g", PX @ PX, PY)])
 def test_transpose_is_upside_down(box):
     drawing = to_pivotal_drawing(box.transpose())
     angle, = (b.angle for b in drawing.boxes if b.name == box.name)
@@ -143,7 +143,7 @@ def test_words_turn_to_the_verb():
 
 
 def test_crossing_wires_are_not_valid():
-    f = pivotal.Box("f", px @ px, px @ px)
+    f = pivotal.Box("f", PX @ PX, PX @ PX)
     planar = PlanarMap.from_drawing(to_drawing(f))
     assert planar.is_valid(planar.start)
     z, top = planar.start.copy(), planar.offset("top")
@@ -153,7 +153,7 @@ def test_crossing_wires_are_not_valid():
 
 def test_a_wire_crossing_itself_is_not_valid():
     snake = PlanarMap.from_drawing(to_drawing(
-        px @ pivotal.Cap(px.r, px) >> pivotal.Cup(px, px.r) @ px))
+        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX))
     z, points = snake.start.copy(), snake.offset("points")
     z[points: points + 2] = .3, .4
     assert not snake.is_valid(z)
@@ -161,18 +161,18 @@ def test_a_wire_crossing_itself_is_not_valid():
 
 def test_the_frame_holds_the_boxes():
     drawing = to_pivotal_drawing(
-        pivotal.Box("f", px @ px @ px, py).transpose())
+        pivotal.Box("f", PX @ PX @ PX, PY).transpose())
     corners = drawing.framed().positions.values()
     assert max(p.x for p in corners) <= drawing.width
     assert max(p.y for p in corners) <= drawing.height
 
 
 def test_wires_alone_have_height():
-    for diagram in [monoidal.Id(Ty("X", "Y")), pivotal.Id(px)]:
+    for diagram in [monoidal.Id(Ty("X", "Y")), pivotal.Id(PX)]:
         drawing = to_drawing(diagram)
         assert drawing.height == 1 == max(
             p.y for p in drawing.positions.values())
-    drawing = to_pivotal_drawing(pivotal.Id(px))
+    drawing = to_pivotal_drawing(pivotal.Id(PX))
     assert drawing.height == max(p.y for p in drawing.positions.values()) > .5
 
 
@@ -198,4 +198,4 @@ def test_what_it_does_not_draw():
         PlanarMap.from_drawing(to_drawing(symmetric.Swap(A, A)))
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
-            pivotal.Cap(px, px.l) >> pivotal.Cup(px, px.l)))
+            pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))

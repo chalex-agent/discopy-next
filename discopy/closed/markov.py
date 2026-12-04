@@ -167,8 +167,8 @@ class Ty(  # ty: ignore[inconsistent-mro]
 
         Example
         -------
-        >>> x, y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
-        >>> assert Ty.from_biclosed(x << y) == Ty.from_biclosed(y >> x)
+        >>> X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
+        >>> assert Ty.from_biclosed(X << Y) == Ty.from_biclosed(Y >> X)
         """
         return closed.monoidal.Functor(
             ob_map=lambda x: cls(x.inside[0].name),

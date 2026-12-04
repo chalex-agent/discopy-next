@@ -1569,24 +1569,24 @@ class FeedbackTerm(TermBase):  # ty: ignore[unsupported-base]
 
     Example
     -------
-    >>> X, Y, s = map(Ty, "XYS")
-    >>> f = Constant(Box("f", X @ s.d, Y @ s))
-    >>> term = s.feedback(lambda a, t: f(a, t), dom=X)
+    >>> X, Y, S = map(Ty, "XYS")
+    >>> f = Constant(Box("f", X @ S.d, Y @ S))
+    >>> term = S.feedback(lambda a, t: f(a, t), dom=X)
     >>> print(term)
     S.feedback(lambda a, t: f(a, t), dom=X)
-    >>> assert term.stack == X and term.cod == Y and term.mem == s
+    >>> assert term.stack == X and term.cod == Y and term.mem == S
     >>> assert term.eval() == f.box.feedback()
 
     Without ``dom``, the types of the inputs are those of the arguments:
 
     >>> b = Variable("b", X)
-    >>> assert s.feedback(lambda a, t: f(a, t))(b) == term(b)
-    >>> assert X(lambda b: s.feedback(lambda t: f(b, t))).eval()\\
+    >>> assert S.feedback(lambda a, t: f(a, t))(b) == term(b)
+    >>> assert X(lambda b: S.feedback(lambda t: f(b, t))).eval()\\
     ...     == f.box.feedback()
 
     The state is delayed:
 
-    >>> FeedbackTerm((b, ), (Variable("t", s), ), f(b, Variable("t", s.d)))
+    >>> FeedbackTerm((b, ), (Variable("t", S), ), f(b, Variable("t", S.d)))
     Traceback (most recent call last):
         ...
     ValueError: Expected the last inputs of the binder of f(b, t) to be the \
@@ -1716,9 +1716,9 @@ state t delayed, and its body to output the state last.
 
         Example
         -------
-        >>> X, s, U = map(Ty, "XSU")
-        >>> f = Constant(Box("f", X @ s.d @ U.d, X @ s @ U))
-        >>> term = s.feedback(lambda a, b: U.feedback(lambda c: f(a, b, c)))
+        >>> X, S, U = map(Ty, "XSU")
+        >>> f = Constant(Box("f", X @ S.d @ U.d, X @ S @ U))
+        >>> term = S.feedback(lambda a, b: U.feedback(lambda c: f(a, b, c)))
         >>> print(term(Variable("a", X)).canonical_form())
         (S @ U).feedback(lambda a, b, c: f(a, b, c), dom=X)(a)
         >>> f = Constant(Box("f", X, X))

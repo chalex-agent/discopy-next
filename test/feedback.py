@@ -369,10 +369,10 @@ def test_time_stepped_wires_below_feedback():
     assert isinstance(g.feedback(), pivotal.Feedback)
     assert g.delay().time_step == 1
     assert frobenius.Ty("Z").delay().r == frobenius.Ty("Z").r.delay()
-    y = closed.monoidal.Ty("Y")
-    g = closed.monoidal.Box("g", y @ y.delay(), y @ y)
+    Y = closed.monoidal.Ty("Y")
+    g = closed.monoidal.Box("g", Y @ Y.delay(), Y @ Y)
     assert isinstance(g.feedback(), closed.monoidal.Feedback)
-    assert g.delay().time_step == 1 and (y << y).delay() != y.d << y.d
+    assert g.delay().time_step == 1 and (Y << Y).delay() != Y.d << Y.d
     for level in (closed.monoidal, closed.markov):
         Z = level.Ty("Z")
         F = level.Functor({Z: compact.Ty("Z")}, {}, cod=compact.Diagram)
@@ -420,12 +420,12 @@ def test_structural_boxes_have_no_time_step():
     from discopy.quantum.gates import CX, Copy, Match
     assert Copy().delay(2).time_step == Match().delay(2).time_step == 2
     assert Copy().delay(2).reset() == Copy()
-    x, y = closed.markov.Ty("X"), closed.markov.Ty("Y")
-    copy = closed.markov.Copy(x).delay(42)
-    assert copy.time_step is None and copy.dom == x.delay(42)
+    X, Y = closed.markov.Ty("X"), closed.markov.Ty("Y")
+    copy = closed.markov.Copy(X).delay(42)
+    assert copy.time_step is None and copy.dom == X.delay(42)
     assert copy.reset() == copy and str(copy) == "Copy(X.delay(42))"
-    assert closed.markov.Box("f", x, x).delay(42).time_step == 42
-    ev = closed.markov.Eval(x << y)
+    assert closed.markov.Box("f", X, X).delay(42).time_step == 42
+    ev = closed.markov.Eval(X << Y)
     assert ev.delay(2).time_step == 2 and ev.delay(2).reset() == ev
     assert CX.delay(2).time_step == 2 and CX.delay(2).reset() == CX
 
