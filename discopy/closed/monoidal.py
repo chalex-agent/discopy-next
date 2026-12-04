@@ -77,7 +77,7 @@ from discopy.abc import (
     ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
     MonoidalCategory)
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Rule, Serialisable,
+    GENERATORS, Equation as AbstractEquation, Rule, Serialisable, Sortable,
     Testable, TestableGeneric, axiom)
 from discopy.cat import AlphaEquivalence, Renamed, factory
 # pylint: disable-next=unused-import  # still imported from this module
@@ -788,7 +788,7 @@ class Normalising(Testable):
             for strategy in cls.reduction_strategies))
 
 
-class TermBase(Serialisable, AlphaEquivalence):
+class TermBase(Sortable, Serialisable, AlphaEquivalence):
     """
     A term in the internal language of biclosed categories, an
     :class:`~discopy.testable.Equivalence` up to the names of its bound

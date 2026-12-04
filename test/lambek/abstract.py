@@ -113,6 +113,26 @@ def test_from_categorial():
         == Box("Bob", Ty(), N) != N("Bob")
 
 
+def test_from_categorial_to_term():
+    n, s = categorial.Ty("n"), categorial.Ty("s")
+    Alice, mortal = n("Alice"), n("mortal")
+    loves, a = ((n >> s) << n)("loves"), (n << n)("a")
+    parse = Alice.eval() @ loves.eval() @ a.eval() @ mortal.eval()\
+        >> n @ ((n >> s) << n) @ categorial.Diagram.fa(n, n)\
+        >> n @ categorial.Diagram.fa(n >> s, n) >> categorial.Diagram.ba(n, s)
+    diagram = Diagram.from_categorial(parse)
+    term = diagram.to_term()
+    assert isinstance(term, Let) and term.cod == Ty("s")
+    assert str(term) == (
+        "let(Alice, lambda x0: let(loves, lambda x1: let(a, lambda x2: "
+        "let(mortal, lambda x3: let(Eval(n >> n)(Tuple(x2, x3)), "
+        "lambda x4: let(Eval(n >> (n >> s))(Tuple(x1, x4)), "
+        "lambda x5: Eval(n >> s)(Tuple(x0, x5))))))))")
+    evaluated = term.eval()
+    assert isinstance(evaluated, Diagram)
+    assert (evaluated.dom, evaluated.cod) == (diagram.dom, diagram.cod)
+
+
 def test_crossed_composition_requires_symmetry():
     x, y, z = map(categorial.Ty, "xyz")
     fx = categorial.FX((y << x)("f"), (z >> x)("g"))

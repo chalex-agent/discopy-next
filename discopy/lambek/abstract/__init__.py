@@ -678,7 +678,28 @@ class Kappa(TermBase):
     """
 
 
-type Term = Constant | Variable | Application | Lambda
+@Ty.extend
+class Tuple(TermBase):
+    """
+    The tupling of abstract terms, e.g. the arguments of a word of two.
+
+    >>> x, y = Ty("X")("x"), Ty("Y")("y")
+    >>> assert isinstance(Ty.Tuple(x, y), Tuple)
+    """
+
+
+@Ty.extend
+class Let(TermBase):
+    """
+    The binding of the result of an abstract term in another.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> diagram = Box("f", X, Y @ Y) >> Box("g", Y @ Y, Y)
+    >>> assert isinstance(diagram.to_term(), Let)
+    """
+
+
+type Term = Constant | Variable | Application | Lambda | Tuple | Let
 
 Id = Diagram.id
 Ty.Under = Ty.Over = staticmethod(Exp)
