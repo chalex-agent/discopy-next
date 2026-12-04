@@ -122,6 +122,60 @@ comparison needs a further alignment of these folds. `Typing.lean` checks
 the evaluation order using noncommuting functions and evaluates a two-box
 layer into natural-number scalars.
 
+## Diagram hierarchy through symmetric
+
+The module imports now cover `monoidal`, `spacial`, `braided`, `balanced`
+and `symmetric`, without duplicating the path or layer implementation:
+
+| module | ordinary boxes | plumbing | inherited operations |
+| --- | --- | --- | --- |
+| `Monoidal` | `S.Box` | identity wires | `Cat.Arrow` paths |
+| `Spacial` | `S.Box` | identity wires | monoidal diagrams |
+| `Braided` | `S.Box` | canonical `BraidWord S` | monoidal diagrams |
+| `Balanced` | `S.Box ⊕ Twist S` | braid words | braided diagrams at `Balanced.signature S` |
+| `Symmetric` | `S.Box` | permutations | monoidal diagrams, with a different chosen setoid |
+
+`Balanced.signature` extends the generators, not the objects:
+`Monoidal.Ty (Balanced.signature S) = Monoidal.Ty S` by `rfl`.
+An atomic signed `Braided.Braid` is a subtype of braid plumbing; an atomic
+signed `Balanced.Twist` is an ordinary box with an atomicity proof.
+The symmetric atomic `Braid` is an alias of `Swap`, while its twist is an
+identity. The inherited category interfaces accept the same typed `Hom`
+programs, with no new boundary axioms.
+
+`Braided/BraidWord.lean` stores Python's Garside coordinates: an integer
+half-twist power and proper simple permutation factors. Equality compares
+these data and the domain on the nose, not just the underlying permutation.
+A full twist is therefore distinct from the identity even though forgetting
+its crossing data produces the identity permutation. The finite-list checks
+for canonical coordinates are independent of DisCoPy and live in
+`Mathlib/GroupTheory/Braid/NormalForm.lean`. There is not yet a theorem
+relating these coordinates to an abstract braid group.
+
+This is a scaffold, not another completed formalisation. `BraidWord.ofWord`,
+general braid composition, tensor and dagger, block braiding, composite
+twists and the maps between diagram levels still contain computational
+`sorry` stubs. Identity and atomic braid coordinates, their underlying
+permutations, atomic twist boxes and symmetric identity twists compute.
+The level maps have typed signatures and equivalence-preservation proof
+stubs: `Braided.Diagram.cast`, `Balanced.Diagram.cast`, and
+`Symmetric.Diagram.fromBraided` / `fromBalanced`. The last map forgets crossing
+signs and twists and is not intended to be faithful.
+
+Spacial, braided and balanced diagrams retain the inherited interchange
+setoid; symmetric diagrams retain their hypergraph-equivalence scaffold.
+Python marks scalar sliding as failing for the first three, braid naturality
+as failing for braided diagrams, and twist naturality as failing for
+balanced diagrams. No full spacial, braided or balanced law instance is
+claimed here. The generated ABC still lacks `BalancedCategory` and
+`SymmetricCategory`, so their modules currently expose the inherited
+`BraidedCategory` operations and separate typed twist operations.
+
+`Typing.lean` exercises these inherited interfaces and checks that invalid
+Artin letters and non-atomic braids or twists are rejected. Its executable
+examples distinguish crossing signs, a nontrivial pure braid from the
+identity, and left- from right-descents of an asymmetric permutation.
+
 ## General interfaces and proof migration
 
 The general boundary family and hom wrapper live under

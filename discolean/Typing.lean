@@ -183,3 +183,90 @@ example : (DisCoLean.Symmetric.Diagram.permutation
   by decide
 
 end LayerSignatures
+
+namespace Hierarchy
+
+open DisCoLean
+open Monoidal (Ty)
+open LayerSignatures (signature X Y Z)
+
+-- Canonical plumbing retains braid data, not just its wire permutation.
+def over : Braided.Braid signature := Braided.Braid.ofAtoms X Y
+def under : Braided.Braid signature := Braided.Braid.ofAtoms X Y true
+def fullTwist : Braided.BraidWord signature := Braided.BraidWord.ofNormal (X.tensor Y) 2 []
+
+example : over.val.cod.inside = [2, 1] := by decide
+example : under.val.cod.inside = [2, 1] := by decide
+example : over.val ≠ under.val := by decide
+example : fullTwist.cod.inside = [1, 2] := by decide
+example : fullTwist.isIdentity = false := rfl
+example : (Symmetric.Permutation.ofBraidWord fullTwist).cod.inside = [1, 2] := by decide
+example : (Symmetric.Diagram.permutation
+    (Symmetric.Permutation.ofBraidWord fullTwist)).inside.length = 0 := by decide
+
+-- Python's [1, -2]: negative half-twist power and two asymmetric factors.
+def mixed : Braided.BraidWord signature :=
+  let dom := X.tensor (Y.tensor Z)
+  Braided.BraidWord.ofNormal dom (-1) [
+    (Symmetric.Permutation.ofList dom [0, 2, 1]).perm,
+    (Symmetric.Permutation.ofList dom [2, 0, 1]).perm]
+
+example : mixed.cod.inside = [2, 3, 1] := by decide
+
+example : _root_.Braid.descents [1, 2, 0] = [1] := by decide
+example : _root_.Braid.descents [1, 2, 0] true = [0] := by decide
+example : _root_.Braid.isLeftNormalForm 3 (-1) [[1, 2, 0]] = true := by decide
+example : _root_.Braid.isLeftNormalForm 3 0 [[1, 0, 2], [1, 0, 2]] = true := by decide
+example : _root_.Braid.isLeftNormalForm 3 0 [[1, 0, 2], [0, 2, 1]] = false := by decide
+
+#check_failure Braided.Braid.ofAtoms (X.tensor Y) Z
+#check_failure Braided.BraidWord.ofNormal X 1 []
+#check_failure Braided.BraidWord.ofWord (X.tensor Y) [0]
+#check_failure Braided.BraidWord.ofWord (X.tensor Y) [2]
+#check_failure Braided.BraidWord.ofWord (X.tensor Y) [-2]
+
+def crossingLayer : Braided.Layer signature := Braided.Layer.ofComponents [
+  Braided.Layer.Component.braid over, .box 1]
+
+example : crossingLayer.dom.inside = [1, 2, 1] := by decide
+example : crossingLayer.cod.inside = [2, 1, 2, 3] := by decide
+example : (Braided.Diagram.braidWord (Braided.BraidWord.id X)).inside.length = 0 := by decide
+
+def twist : Balanced.Twist signature := Balanced.Twist.ofAtom X
+
+example : twist.dagger.isDagger = true := rfl
+example : twist ≠ twist.dagger := by decide
+example : Symmetric.Braid signature := Symmetric.Swap.ofAtoms X Y
+#check_failure Balanced.Twist.ofAtom (X.tensor Y)
+#check_failure Balanced.Twist.ofAtom (Ty.unit (S := signature))
+
+-- Extending the box alphabet does not transport or quotient object types.
+example : Ty (Balanced.signature signature) = Ty signature := rfl
+example : (Balanced.Diagram.twisting twist).val.dom.inside = [1] := rfl
+example : (Balanced.Diagram.twisting twist).val.cod.inside = [1] := rfl
+example : (Symmetric.Diagram.twist X).val.inside.length = 0 := rfl
+
+section TypedPrograms
+
+variable {S : Monoidal.Signature} [DecidableEq S.Ob] (A B : Ty S)
+  (m : Monoidal.Diagram (Monoidal.Plumbing.ty S)) (b : Braided.Diagram S)
+  (t : Balanced.Diagram S)
+
+example : ABC.SpacialCategory (Ty S) (Spacial.Diagram S) := inferInstance
+example : ABC.BraidedCategory (Ty S) (Braided.Diagram S) := inferInstance
+example : ABC.BraidedCategory (Ty S) (Balanced.Diagram S) := inferInstance
+example : ABC.BraidedCategory (Ty S) (Symmetric.Diagram S) := inferInstance
+
+example : Hom Braided.Diagram.category m.dom m.cod := Braided.Diagram.cast m
+example : Hom Balanced.Diagram.category b.dom b.cod := Balanced.Diagram.cast b
+example : Hom Symmetric.Diagram.category t.dom t.cod := Symmetric.Diagram.fromBalanced t
+
+example : Hom Braided.Diagram.category (A.tensor B) (A.tensor B) :=
+  Braided.Diagram.category.comp (Braided.Diagram.braid A B)
+    (Braided.Diagram.braidInverse A B)
+
+example : Hom Balanced.Diagram.category A A := Balanced.Diagram.twist A
+
+end TypedPrograms
+
+end Hierarchy

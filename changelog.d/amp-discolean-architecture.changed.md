@@ -10,3 +10,7 @@ and support for semantic codomains.
 Monoidal and symmetric layers share a checked normalised-word constructor;
 symmetric plumbing supplies finite permutations and atomic swaps, with
 identity permutations represented by empty diagrams rather than layers.
+The diagram hierarchy now has spacial, braided and balanced scaffolds:
+braid plumbing stores Garside coordinates, balanced boxes add signed atomic
+twists, and the maps to symmetric diagrams have bundled typing signatures.
+General braid normalisation, level maps and their proofs remain stubs.

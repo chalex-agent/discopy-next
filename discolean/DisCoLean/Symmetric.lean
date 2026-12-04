@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Diagram
+import DisCoLean.Balanced
 import DisCoLean.Python.FinSet
 
 /-!
@@ -17,6 +17,7 @@ namespace DisCoLean.Symmetric
 
 open DisCoLean.Monoidal (Signature Ty Plumbing)
 open DisCoLean.Python
+open CategoryTheory.ArrowBoundary (Hom)
 
 variable {S : Signature} [DecidableEq S.Ob]
 
@@ -64,6 +65,10 @@ def tensor (p q : Permutation S) : Permutation S :=
 def swap (X Y : Ty S) : Permutation S :=
   ⟨FinSet.Permutation.swap X.length Y.length, X.tensor Y, sorry⟩
 
+/-- Forget signs and pure braiding, retaining only the wire permutation. -/
+def ofBraidWord (b : Braided.BraidWord S) : Permutation S :=
+  ⟨b.permutation, b.dom, sorry⟩
+
 end Permutation
 
 /-- `symmetric.Swap`: a permutation of two atomic wires with indices
@@ -83,6 +88,9 @@ def ofAtoms (left right : Ty S)
   ⟨Permutation.swap left right, sorry⟩
 
 end Swap
+
+/-- Python resolves the inherited atomic braid constructor to `Swap`. -/
+abbrev Braid (S : Signature) := Swap S
 
 /-- The plumbing of `symmetric`. -/
 def Plumbing.permutation (S : Signature) [DecidableEq S.Ob] : Plumbing S where
@@ -179,6 +187,26 @@ def swap (X Y : Ty S) : Diagram S :=
     Monoidal.Diagram.plumbing (Permutation.swap X Y) (swap_ne_id h)
   else id (X.tensor Y)
 
+/-- At the symmetric level, the inherited braid is the swap. -/
+def braid (X Y : Ty S) : Hom (category (S := S)) (X.tensor Y) (Y.tensor X) :=
+  ⟨swap X Y, sorry⟩
+
+/-- A symmetric twist is the identity, not a primitive generator. -/
+def twist (X : Ty S) : Hom (category (S := S)) X X := ⟨id X, sorry⟩
+
+instance braidedCategory : ABC.BraidedCategory (Ty S) (Diagram S) where
+  toSpacialCategory := { toMonoidalCategory := category }
+  braid := braid
+  braid_inverse X Y := ⟨swap Y X, sorry⟩
+
+/-- Interpret braid plumbing as permutations while retaining generators.
+The boundary proofs are bundled, not separate domain/codomain axioms. -/
+def fromBraided (f : Braided.Diagram S) : Hom (category (S := S)) f.dom f.cod := sorry
+
+/-- Interpret balanced diagrams by forgetting crossing signs and mapping
+every signed atomic twist to the identity. This map is not faithful. -/
+def fromBalanced (f : Balanced.Diagram S) : Hom (category (S := S)) f.dom f.cod := sorry
+
 /-- `Diagram.cast` from `monoidal`: each type of a layer an identity
 permutation. -/
 def cast (f : Monoidal.Diagram (Plumbing.ty S)) : Diagram S := sorry
@@ -202,6 +230,12 @@ instance setoid : Setoid (Diagram S) :=
 /-- Interchangeable monoidal diagrams cast to equivalent symmetric ones. -/
 theorem cast_respects {f g : Monoidal.Diagram (Plumbing.ty S)} (h : f ≈ g) :
     cast f ≈ cast g := sorry
+
+theorem fromBraided_respects {f g : Braided.Diagram S} (h : f ≈ g) :
+    (fromBraided f).val ≈ (fromBraided g).val := sorry
+
+theorem fromBalanced_respects {f g : Balanced.Diagram S} (h : f ≈ g) :
+    (fromBalanced f).val ≈ (fromBalanced g).val := sorry
 
 /-- `Equation.__bool__` of `symmetric`: compares the hypergraphs, decidable
 since a hypergraph has finitely many isomorphisms. -/
