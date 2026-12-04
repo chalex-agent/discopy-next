@@ -761,13 +761,51 @@ def test_FeedbackTerm():
     k = S.Constant(S.Box("k", x @ s.d @ u.d, x @ s @ u))
     both = x(lambda a: (s @ u).feedback(lambda b, c, d: k(b, c, d))(a))
     slid = x(lambda a: both.body.func.slide([1, 0])(a))
-    assert slid != both and slid.alpha_eq(both)
+    assert slid != both and slid.canonical_form() == both.canonical_form()
     assert streams(slid) == streams(both) != streams(x(lambda a: g(a)))
     nested = x(lambda a: s.feedback(lambda b, c: u.feedback(
         lambda e: k(b, c, e)))(a))
     assert nested.canonical_form().alpha_eq(both.canonical_form())
-    for term in (both, nested, strong, tight[1]):
-        assert term.eval().to_term().alpha_eq(term.closure().canonical_form())
+    for term in (both, slid, nested, strong, tight[1]):
+        closed = term.closure()
+        assert closed.eval().to_term() == closed.canonical_form()
+
+
+def test_open_binders_slide_on_the_nose():
+    from itertools import permutations
+    from discopy.feedback import symmetric as S
+    from discopy.monoidal import let
+    x, s, u, v = map(S.Ty, "xsuv")
+    f = S.Constant(S.Box("f", s.d @ u.d @ v.d, x))
+    g = S.Constant(S.Box("g", x, x @ x))
+    h, k, m = (S.Constant(S.Box(n, x, o)) for n, o in zip("hkm", (s, u, v)))
+
+    def closed(slide):
+        return (x @ x)(lambda a, w: let(g(w), lambda y, z: (s @ u @ v).feedback(
+            lambda c, d, e: (f(c, d, e), h(z), k(a), m(y))).slide(slide)))
+    forms = {closed(list(p)).canonical_form() for p in permutations(range(3))}
+    assert len(forms) == 1
+    form, = forms
+    assert str(form) == "(x @ x)(lambda a, w: let(g(w), lambda y, z: "\
+        "(s @ u @ v).feedback(lambda a, y, z, c, d, e: "\
+        "(f(c, d, e), h(z), k(a), m(y)), dom=x @ x @ x)(a, y, z)))"
+    for p in permutations(range(3)):
+        assert closed(list(p)).eval().to_term() == form
+
+
+def test_fix_and_gfix():
+    from discopy.feedback import markov as M
+    x = M.Ty('x')
+    f, g = M.Constant(M.Box('f', x, x)), M.Constant(M.Box('g', x.d, x))
+    traced, guarded = x.fix(lambda a: f(a)), x.gfix(lambda a: g(a))
+    assert isinstance(traced, M.TraceTerm) and traced.cod == x
+    assert isinstance(guarded, M.FeedbackTerm) and guarded.cod == x
+    assert str(traced) == "x.fix(lambda a: f(a))"
+    assert str(guarded) == "x.gfix(lambda a: g(a))"
+    assert traced.eval() == (f.box >> M.Diagram.copy(x)).trace()
+    assert guarded.eval() == (g.box >> M.Diagram.copy(x)).feedback()
+    for term in (traced, guarded):
+        assert term.eval().to_term() == term
 
 
 def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):

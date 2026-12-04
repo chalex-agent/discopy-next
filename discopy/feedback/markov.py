@@ -69,12 +69,35 @@ class Ty(markov.Ty, symmetric.Ty):
     >>> term = X(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
-    def fix(self, function: Callable) -> feedback.FeedbackTerm:
+    def fix(self, function: Callable) -> feedback.TraceTerm:
         """
-        The recursive definition ``x = e`` of a Python function from ``x``,
+        The traced fixpoint ``x = e`` of a Python function from ``x : X``,
+        the value itself, to ``e``, of Hasegawa and Conway: the
+        :class:`TraceTerm` whose body copies ``e``, once as its output and
+        once fed back into ``x``. It has no stream, as no trace has one: a
+        stream is defined by its guarded fixpoint, see :meth:`gfix`.
+
+        Parameters:
+            function : The function from a variable for each wire of this
+                type to the expression.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> f = Constant(Box("f", x, x))
+        >>> term = x.fix(lambda a: f(a))
+        >>> print(term)
+        x.fix(lambda a: f(a))
+        >>> assert term.eval() == (Box("f", x, x) >> Diagram.copy(x)).trace()
+        """
+        return self.binder(function, self, self.TermBase.TraceTerm)
+
+    def gfix(self, function: Callable) -> feedback.FeedbackTerm:
+        """
+        The guarded fixpoint ``x = e`` of a Python function from ``x : X.d``,
         the previous values of the stream, to ``e``, its next value: the
         :class:`FeedbackTerm` of no input whose body copies ``e``, once as
-        its output and once as the next state, which it prints as.
+        its output and once as the next state.
 
         Parameters:
             function : The function from a variable for each wire of this
@@ -84,33 +107,46 @@ class Ty(markov.Ty, symmetric.Ty):
         -------
         >>> X = Ty("X")
         >>> f = Constant(Box("f", X.d, X))
-        >>> term = X.fix(lambda a: f(a))
+        >>> term = X.gfix(lambda a: f(a))
         >>> print(term)
-        X.fix(lambda a: f(a))
+        X.gfix(lambda a: f(a))
         >>> print(term.body)
         let(f(a), lambda y: (y, y))
-        >>> Ty().fix(lambda: Constant(Box("g", Ty(), X)))
+        >>> Ty().gfix(lambda: Constant(Box("g", Ty(), X)))
         Traceback (most recent call last):
             ...
         ValueError: Expected the expression of the fixpoint of Ty() to be of \
 that type, got X.
         """
-        factory = self.TermBase
-        names = list(signature(function).parameters)
-        state = tuple(map(factory.Variable, names,
-                          factory.wires(self.delay())))
-        expression = factory.from_python(function(*state))
+        return self.binder(
+            function, self.delay(), lambda state, body:
+                self.TermBase.FeedbackTerm((), state, body))
+
+    def binder(self, function: Callable, typ: Ty, factory: Callable):
+        """
+        The binder of a fixpoint, see :meth:`fix` and :meth:`gfix`: a
+        variable of ``typ`` for each parameter of the function, over the
+        body that copies its expression.
+
+        >>> x = Ty("x")
+        >>> f = Constant(Box("f", x, x))
+        >>> term = x.binder(lambda a: f(a), x, TraceTerm)
+        >>> assert term == x.fix(lambda a: f(a))
+        >>> (x @ x).gfix(lambda a: f(a))
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected 2 variables, got 1
+        """
+        terms = self.TermBase
+        names, wires = list(signature(function).parameters), terms.wires(typ)
+        if len(names) != len(wires):
+            raise ValueError(
+                f"Expected {len(wires)} variables, got {len(names)}")
+        variables = tuple(map(terms.Variable, names, wires))
+        expression = terms.from_python(function(*variables))
         if expression.cod != self:
-            raise ValueError(messages.NOT_FIXED.format(
-                self, expression.cod))
-        outputs: list = []
-        for wire in factory.wires(expression.cod):
-            outputs.append(factory.Variable.fresh(
-                "y", wire, expression, *outputs))
-        body = factory.Let(factory.bind(
-            outputs, factory.Tuple.of(*outputs, *outputs)),
-            expression)
-        return factory.FeedbackTerm((), state, body)
+            raise ValueError(messages.NOT_FIXED.format(self, expression.cod))
+        return factory(variables, feedback.copy_twice(expression))
 
 
 class Layer(markov.Layer, symmetric.Layer):
@@ -173,6 +209,28 @@ Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
+
+
+@TermBase.extend
+class Let:
+    """
+    A Markov feedback statement, see :class:`~discopy.markov.Let`, whose
+    variable is inlined only when it is not fed into a trace, see
+    :meth:`~discopy.feedback.Let.contractible`.
+
+    >>> from discopy.monoidal import let
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f, g = Constant(Box("f", x, x)), Constant(Box("g", x @ u, x @ u))
+    >>> term = let(f(Variable("a", x)), lambda b: u.trace(
+    ...     lambda w: g(b, w)))
+    >>> assert term.canonical_form() == term
+    """
+    @staticmethod
+    def contractible(func, arg):
+        return markov.Let.contractible(func, arg)\
+            and not feedback.traced(func.body, func.head)
+
+
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
     | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm\
     | TermBase.FeedbackTerm
