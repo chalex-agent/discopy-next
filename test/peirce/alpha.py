@@ -286,3 +286,10 @@ def test_formula_has_no_double_cut():
         for a, b in product((False, True), repeat=2):
             M = Model(ar={"p": a, "q": b})
             assert formula.eval(M) == M(diagram)
+
+
+def test_double_cut_inside_a_named_cut():
+    named = Cut((p @ ~~q).negative(), name="c")
+    proof = named.eliminate_double_cuts()
+    assert len(proof.inside) == 1
+    assert proof.cod == Cut((p @ q).negative(), name="c")

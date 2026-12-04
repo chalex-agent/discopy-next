@@ -526,24 +526,25 @@ got white inside white.
     def double_cut(self) -> rewrite.Rewrite | None:
         """
         The elimination of this double cut, else of the first double cut
-        inside it, see :meth:`Diagram.double_cut`: only inside a complement,
-        whose bubble the rewrite is drawn in.
+        inside it, see :meth:`Diagram.double_cut`, drawn inside this cut.
 
         >>> p = Box("p")
         >>> print((~p).double_cut(), "|", (~~p).double_cut())
         None | DoubleCut(p)
         >>> print((~~~p).double_cut(), "|", (~(p @ ~~p)).double_cut())
         DoubleCut(~p) | ~(p >> DoubleCut(p))
+        >>> named = Cut((p @ ~~p).negative(), name="c")
+        >>> assert named.double_cut().cod == Cut((p @ p).negative(), name="c")
         """
-        if not self.is_complement:
-            return None
         inner = self.arg
         box = inner.boxes[0] if len(inner.boxes) == 1 else None
         if isinstance(box, Cut) and box == inner and box.is_complement\
                 and DoubleCut(box.arg).dom == self:
             return DoubleCut(box.arg)
         found = inner.double_cut()
-        return None if found is None else found.bubble()
+        fields = {attr: getattr(self, attr)
+                  for attr in ("dom", "cod", "name", "data")}
+        return None if found is None else found.bubble(**fields)
 
     def dagger(self) -> Cut:
         """

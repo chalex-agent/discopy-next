@@ -865,7 +865,10 @@ class Box(closed.monoidal.Box, Diagram):
         return not self.is_dagger and self.z and bool(self.z % 2)
 
     def to_drawing(self, args=None):
-        if args is None and self.args and self.z and all(
+        if args is not None and self.z:
+            raise NotImplementedError(
+                f"{self} is drawn around its args rotated, not drawings.")
+        if self.args and self.z and all(
                 hasattr(arg, "rotate")
                 and type(arg).draw_left_to_right == self.draw_left_to_right
                 for arg in self.args):

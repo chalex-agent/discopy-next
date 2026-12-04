@@ -690,8 +690,8 @@ class Formula(closed.markov.TermBase):
         conjunction is a tensor, a negation a :class:`Cut`, a disjunction
         ``~(~p & ~q)``, an implication Peirce's scroll ``~(p & ~q)``, an
         existential a spider out of nothing, a universal ``~Exists(~...)``
-        and equality a spider into nothing, all white. A complement these
-        make of a cut is the diagram inside it, see :func:`complement`, so
+        and equality a spider into nothing, all white. The complement of a
+        cut is the diagram inside it, see :func:`complement`, so
         ``Forall(X)(lambda x: P(x) <= Q(x))`` is ``~Exists(X)(lambda x: P(x)
         & ~Q(x))``, with no double cut.
 

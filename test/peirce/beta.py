@@ -378,9 +378,8 @@ def test_inferences_on_relations():
     assert Erase(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
     assert Iterate(R, S).cod == R & ~(R & S)
     for n in (1, 2):
-        relations = list(product((0, 1), repeat=n * n))
-        for r, s in product(relations, repeat=2) if n == 1\
-                else zip(relations, relations[::-1]):
+        relations = list(product((0, 1), repeat=n * n))[::1 if n < 2 else 3]
+        for r, s in product(relations, repeat=2):
             M = Model(ob={"x": n}, ar={"R": r, "S": s})
             for step in steps + [~step for step in steps]:
                 assert all((M(layer.dom).array <= M(layer.cod).array).all()

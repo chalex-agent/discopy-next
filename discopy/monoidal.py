@@ -3487,16 +3487,19 @@ class Box(cat.Box, Diagram):
             if "min_width" not in vars(self):
                 box.min_width = 0
             return Drawing.from_box(box)
+        given = args
         args = [arg.to_drawing() for arg in self.args]\
-            if args is None else list(args)
+            if given is None else list(given)
         directions = {type(arg).draw_left_to_right for arg in self.args}
         if len(directions) > 1:
             raise ValueError(messages.MIXED_DIRECTIONS.format(self))
         if directions != {self.draw_left_to_right}:
             # The dagger of a box daggers its args, which its drawing does as
             # it reflects them with the box: draw them as they were.
-            framed = [(arg[::-1].to_drawing() if self.is_dagger else drawing)
-                      .framed() for arg, drawing in zip(self.args, args)]
+            framed = [(drawing if not self.is_dagger
+                       else arg[::-1].to_drawing() if given is None
+                       else drawing.dagger()).framed()
+                      for arg, drawing in zip(self.args, args)]
             height = max(arg.height for arg in framed)
             nested = tuple(
                 arg.stretch(height - arg.height) for arg in framed)
@@ -3805,7 +3808,9 @@ class Functor(cat.Functor):
             head = images[0] if len(images) == 1 else images[0] @ images[1]
             return head.tensor(*map(self.cod.ar.whisker, images[2:]))
         if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return self.ar_map[other]
+            return other.to_drawing() if isinstance(
+                self.ar_map.mapping, Mapping)\
+                and other not in self.ar_map.mapping else self.ar_map[other]
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
             fields = other.fields()
