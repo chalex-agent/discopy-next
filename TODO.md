@@ -21,5 +21,5 @@
 - [x] Drawing: a wire or spider inside one dark region is drawn in the colour readable over it, so that lines of identity show in a black region
 - [x] Doctest diagrams of Formula -> Diagram -> Formula: alpha (p <= q), beta (first order), formula (higher order), each SVG inspected
 - [x] changelog.d fragment, CONTRIBUTING checks, api_names, Sphinx build
-- [ ] Merge origin/main with #966 (Syntax -> Diagram) once it lands
+- [x] Merge origin/main with #966 (Syntax -> Diagram) once it lands
 - [ ] PR, CI, cubic review, merge
