@@ -934,16 +934,18 @@ which to_drawing recomputes.
         labels = [{node: key(node, k) for node in drawing.nodes
                    if node.data.get("j") not in moving[k]}
                   for k, drawing in enumerate(ends)]
-        touched = {
-            labels[k][v].data.get("j") for k, drawing in enumerate(ends)
+        wired = {
+            labels[k][v] for k, drawing in enumerate(ends)
             for edge in drawing.edges for u, v in (edge, edge[::-1])
-            if u.data.get("j") in moving[k] and v in labels[k]} - {None}
+            if u.data.get("j") in moving[k] and v in labels[k]}
+        touched = {node.data.get("j") for node in wired} - {None}
         kept = [{(labels[k][a], labels[k][b]) for a, b in drawing.edges
                  if a in labels[k] and b in labels[k]}
                 for k, drawing in enumerate(ends)]
         if len(touched) != 1 or set(labels[0].values()) != set(
                 labels[1].values()) or not all(
-                    any(node.data.get("j") in touched for node in edge)
+                    set(edge) <= wired
+                    or any(node.data.get("j") in touched for node in edge)
                     for edge in kept[0] ^ kept[1]):
             raise ValueError(messages.NO_INTERPOLATION)
         middle = {

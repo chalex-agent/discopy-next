@@ -1365,6 +1365,23 @@ def test_slide_passes_behind_the_box():
                if node.data.get("j") not in (None, j))
 
 
+def test_slide_a_state_or_an_effect_through_a_braid():
+    """ The crossing shrinks into a box with no input or no output and is
+    gone on the other side, where the braid with the unit is an identity
+    (next#891). """
+    from discopy import braided
+    x, z = braided.Ty('x'), braided.Ty('z')
+    for box in (braided.Box('s', braided.Ty(), x),
+                braided.Box('e', x, braided.Ty())):
+        for left in (True, False):
+            for down in (True, False):
+                step = braided.Slide(box, z, left=left, down=down)
+                a, b = step.dom.to_drawing(), step.cod.to_drawing()
+                assert a.slide(b, 0) == a and a.slide(b, 1) == b
+                for t in (.25, .5, .75):
+                    a.slide(b, t)
+
+
 def test_slide_through_a_spider_keeps_its_legs():
     from discopy import braided
     x, y, z, w = map(braided.Ty, "xyzw")
