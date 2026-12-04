@@ -5,4 +5,4 @@
 - [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-04 21:48 The geometry of delayed interaction: a term runs on the morphisms of the feedback category, and equal terms run the same
 - [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-04 21:48 The inclusion of the feedback category is faithful and full
 - [ ] Compact semicategories as a structure: the term model is one, and it is the free one
-- [ ] Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-04 21:48 Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
