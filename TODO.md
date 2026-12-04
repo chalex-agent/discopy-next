@@ -35,7 +35,7 @@
 > Do the work yourself and do not create another thread. When merged (or if blocked), use `send_thread_message` to report the PR URL, merge commit SHA, summary of classes/rules added, and verification results (with any rendered GIF/SVG paths via `media_paths`) to `T-2dac708e-9f80-4af8-8397-d5611c475d2e`.
 
 - [ ] alpha.Rewrite, beta.Rewrite and the steps DoubleCut, Erase, Insert, Iterate with their polarity checked on alpha.Model and beta.Model
-- [WIP] @T-8932a954-2026-12-04 18:00 Deep inference: Layer.steps and Layer.frame reach holes inside a Cut, and Rewrite.cut puts a rewrite inside a cut with entailment reversed
+- [x] Deep inference: Layer.steps and Layer.frame reach holes inside a Cut, and Rewrite.cut puts a rewrite inside a cut with entailment reversed
 - [ ] Double-cut elimination as a Rewrite, and Formula.to_diagram without trivial double cuts (forall.svg regenerated and inspected)
 - [ ] Modus ponens as an alpha rewrite with its gif, and a beta proof checked on models
 - [ ] Tests in test/peirce, doctests, changelog fragment, docs/api
