@@ -99,7 +99,12 @@ class Sort(closed.markov.Ty):
 
 
 class Exp(closed.markov.Exp):
-    """ The exponential of two sorts, ``X >> Y``. """
+    """
+    The exponential of two sorts, ``X >> Y``.
+
+    >>> X = Sort("X")
+    >>> assert isinstance((X >> Prop).inside[0], Exp)
+    """
     ob = Sort
 
 
@@ -1001,17 +1006,29 @@ class Graph:
 
 @Sort.extend
 class Constant(Formula, closed.markov.Constant):
-    """ A constant of a formula, e.g. a proposition or a connective. """
+    """
+    A constant of a formula, e.g. a proposition or a connective.
+
+    >>> assert isinstance(Prop("p"), Constant) and isinstance(Not, Constant)
+    """
 
 
 @Sort.extend
 class Variable(Formula, closed.markov.Variable):
-    """ A variable of a formula. """
+    """
+    A variable of a formula.
+
+    >>> assert Variable("p", Prop).freevars == [Variable("p", Prop)]
+    """
 
 
 @Sort.extend
 class Application(Formula, closed.markov.Application):
-    """ The application of a formula to another, e.g. ``Not(p)``. """
+    """
+    The application of a formula to another, e.g. ``Not(p)``.
+
+    >>> assert isinstance(~Prop("p"), Application)
+    """
 
 
 @Sort.extend
