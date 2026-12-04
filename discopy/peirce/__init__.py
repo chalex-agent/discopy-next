@@ -21,7 +21,7 @@ identity out of nothing, copied to ``P`` and to ``Q`` inside a cut:
 >>> print(diagram)
 Spider(0, 1, X) >> Spider(1, 2, X) >> P @ X >> ~Q
 >>> print(diagram.to_formula())
-Exists(X)(lambda x0: P(x0) & ~Q(x0))
+X.exists(lambda x0: P(x0) & ~Q(x0))
 >>> diagram.draw(doctest="docs/_static/peirce/exists.svg")
 
 .. image:: /_static/peirce/exists.svg

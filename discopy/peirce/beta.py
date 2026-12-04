@@ -93,7 +93,7 @@ two elements:
 >>> formula = Forall(X)(lambda x: P(x) <= Q(x))
 >>> diagram = formula.to_diagram()
 >>> print(diagram.to_formula())
-~Exists(X)(lambda x0: ~~(P(x0) & ~Q(x0)))
+~X.exists(lambda x0: ~~(P(x0) & ~Q(x0)))
 >>> for p, q in product(product((0, 1), repeat=2), repeat=2):
 ...     M = Model(ob={"X": 2}, ar={"P": list(p), "Q": list(q)})
 ...     assert formula.eval(M) == M(diagram) == diagram.to_formula().eval(M)

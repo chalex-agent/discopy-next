@@ -66,7 +66,7 @@ is false in every model, the empty subset having none:
 >>> print(diagram)
 ~(Spider(0, 1, (X >> Prop)) >> ~((X >> Prop) @ Spider(0, 1, X) >> In))
 >>> print(diagram.to_formula())
-~Exists((X >> Prop))(lambda x0: ~Exists(X)(lambda x1: In(x0, x1)))
+~(X >> Prop).exists(lambda x0: ~X.exists(lambda x1: In(x0, x1)))
 >>> for n in (1, 2, 3):
 ...     M = Model(ob={"X": n})
 ...     assert not formula.eval(M).array.any()

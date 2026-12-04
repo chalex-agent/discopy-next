@@ -3087,8 +3087,7 @@ class Matplotlib(Backend):
             color = self.spider_color(node.box)
             groups.setdefault(
                 (node.box.shape, isinstance(color, str)
-                 and color == "black" and self.on_neutral_canvas(
-                     node.box.dom, node.box.cod)), []).append(node)
+                 and color == "black"), []).append(node)
         for (shape, adaptive), group in groups.items():
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
