@@ -4,4 +4,4 @@
 
 - [WIP] @T-5fdc35b2-2026-12-04 15:13 Rename `formula.Syntax` to `formula.Diagram`, annotations needing `alpha.Diagram` spelled out
 - [WIP] @T-5fdc35b2-2026-12-04 15:13 Check references in discopy/, test/, docs/, changelog.d/ and add a fragment
-- [ ] Run CONTRIBUTING checks, test/cat.py, test/api_names.py, proptest -k peirce
+- [WIP] @T-5fdc35b2-2026-12-04 15:13 Run CONTRIBUTING checks, test/cat.py, test/api_names.py, proptest -k peirce
