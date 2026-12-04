@@ -19,7 +19,7 @@ Summary
 
     Sort
     Exp
-    Syntax
+    Diagram
     Formula
     Constant
     Variable
@@ -69,7 +69,7 @@ from discopy.tensor import Dim, Tensor
 from discopy.utils import category, classproperty, export
 
 if TYPE_CHECKING:
-    from discopy.peirce.alpha import Diagram, Model
+    from discopy.peirce.alpha import Model
 
 
 @category
@@ -112,13 +112,13 @@ class Exp(closed.markov.Exp):
 
 
 @category
-class Syntax(closed.markov.Diagram):
+class Diagram(closed.markov.Diagram):
     """
     The closed Markov diagrams of sorts, which a :class:`Formula` evaluates
     to with no model, its constants as boxes, see :meth:`Formula.eval`.
 
     >>> p, q = Prop("p"), Prop("q")
-    >>> assert isinstance((p & q).eval(), Syntax)
+    >>> assert isinstance((p & q).eval(), Diagram)
     """
     ob = Sort
 
@@ -205,7 +205,7 @@ class Formula(closed.markov.TermBase):
 
     A formula evaluates in a :class:`Model` to the same truth value as its
     diagram, see :meth:`eval` and :meth:`to_diagram`, and the formula of a
-    diagram is read with :meth:`Diagram.to_formula`:
+    diagram is read with :meth:`~discopy.peirce.alpha.Diagram.to_formula`:
 
     >>> from discopy.peirce.alpha import Model
     >>> M = Model(ar={"p": True, "q": False})
@@ -240,7 +240,8 @@ class Formula(closed.markov.TermBase):
     >>> assert comprehension.eval(M).array.all()
     >>> assert M(comprehension.to_diagram()).array.all()
 
-    A diagram reads back as a formula, see :meth:`Diagram.to_formula`:
+    A diagram reads back as a formula, see
+    :meth:`~discopy.peirce.alpha.Diagram.to_formula`:
 
     >>> from discopy.peirce.beta import Box, Ty
     >>> x = Ty("X")
@@ -248,7 +249,7 @@ class Formula(closed.markov.TermBase):
     >>> print(d.to_formula())
     X(lambda x0: X(lambda x1: R(x0, x1) & R(x1, x0)))
     """
-    functor, ob = Syntax.Functor.id(Syntax), Sort
+    functor, ob = Diagram.Functor.id(Diagram), Sort
     strategy = classmethod(closed.markov.TermBase.strategy.__func__)
     diagram = classproperty(
         lambda cls: import_module("discopy.peirce.beta").Diagram)
@@ -635,7 +636,7 @@ class Formula(closed.markov.TermBase):
             and not self.cod.is_exp and all(
                 arg.is_individual() for arg in args)
 
-    def to_box(self) -> Diagram:
+    def to_box(self) -> alpha.Diagram:
         """
         The box of a constant, from the wires of the sorts it takes to that
         of the sort it gives, the unit for :data:`Prop`: a predicate is a
@@ -652,7 +653,7 @@ class Formula(closed.markov.TermBase):
             self.name, unit.tensor(*map(self.wire, types)),
             unit if cod == self.ob("Prop") else self.wire(cod))
 
-    def to_diagram(self, dom=None, cod=None) -> Diagram:
+    def to_diagram(self, dom=None, cod=None) -> alpha.Diagram:
         """
         The diagram of a formula, from the wires of its :attr:`context` to
         the unit, or with the last of them bent to the output ``cod``: a
@@ -698,7 +699,7 @@ class Formula(closed.markov.TermBase):
         return dom @ D.spiders(0, 2, cod) >> result @ cod
 
     @classmethod
-    def wiring(cls, context: list, targets: list) -> Diagram:
+    def wiring(cls, context: list, targets: list) -> alpha.Diagram:
         """
         The diagram from the wires of a ``context`` to those of ``targets``,
         variables of it, each copied as many times as it occurs there and
@@ -718,7 +719,7 @@ class Formula(closed.markov.TermBase):
             [source.index(pair) for pair in target],
             [cls.wire(var.cod) for var, _ in source])
 
-    def relation(self, context: list) -> Diagram:
+    def relation(self, context: list) -> alpha.Diagram:
         """
         The diagram of a formula in normal form, from the wires of a
         ``context`` holding its free variables to the unit, see
@@ -822,7 +823,7 @@ class Formula(closed.markov.TermBase):
                 self.argument.replace(old, new))
         return self
 
-    def element(self) -> Diagram:
+    def element(self) -> alpha.Diagram:
         """
         The diagram of a term that :meth:`is_individual`, from the wires of
         its free variables to that of its sort.
@@ -834,7 +835,7 @@ class Formula(closed.markov.TermBase):
             return self.diagram.id(self.wire(self.cod))
         return self.applied()
 
-    def applied(self) -> Diagram:
+    def applied(self) -> alpha.Diagram:
         """
         The diagram of the head of a term applied to its arguments, all
         elements: the :meth:`to_box` of a constant, or the boxes ``Ev`` and
@@ -861,7 +862,7 @@ class Formula(closed.markov.TermBase):
         return result
 
     @classmethod
-    def from_diagram(cls, diagram: Diagram) -> Formula:
+    def from_diagram(cls, diagram: alpha.Diagram) -> Formula:
         """
         The formula of a diagram, the abstraction of a variable for each wire
         of its domain then its codomain: a box is an atom on the variables of
@@ -889,7 +890,7 @@ class Formula(closed.markov.TermBase):
         return cls.ob.Kappa(boundary[0], result) if boundary else result
 
     @classmethod
-    def read(cls, diagram: Diagram, inputs: list, outputs: list,
+    def read(cls, diagram: alpha.Diagram, inputs: list, outputs: list,
              fresh: Callable) -> Formula:
         """
         The formula of a diagram in one region, with its boundary on the
@@ -923,7 +924,7 @@ class Formula(closed.markov.TermBase):
         return result
 
     @classmethod
-    def atom(cls, box: Diagram, terms: list) -> Formula:
+    def atom(cls, box: alpha.Diagram, terms: list) -> Formula:
         """ The atom of a box on the terms of its wires, see :meth:`read`. """
         cod = cls.ob("Prop")
         for term in reversed(terms):
@@ -969,7 +970,7 @@ class Graph:
         for root in roots[1:]:
             self.parent[root] = roots[0]
 
-    def plumb(self, box: Diagram, ins: list[int]) -> list[int] | None:
+    def plumb(self, box: alpha.Diagram, ins: list[int]) -> list[int] | None:
         """
         The nodes out of a spider, a permutation, a cup or a cap on the nodes
         ``ins``, merging them as it says, ``None`` for any other box.
@@ -1060,7 +1061,7 @@ Prop = Sort("Prop")
 Top, Bottom, Not, And, Or, Implies, Iff = map(Formula.logical, CONNECTIVES)
 
 
-def propositional(diagram: Diagram) -> Diagram:
+def propositional(diagram: alpha.Diagram) -> alpha.Diagram:
     """
     The alpha diagram of a beta diagram of propositions on the unit, its
     boxes side by side, each cut the cut of the alpha diagram inside.
