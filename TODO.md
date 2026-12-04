@@ -56,5 +56,5 @@
 - [x] Lexicon: default ob_map, every input of Bobcat and SPINDLE, type-driven open class, readings
 - [x] Tree: a derivation annotated with its formulas, drawn, Thetis loves a mortal with its beta diagram and model
 - [x] Classic examples in docstrings and test/montague/: scope, de re / de dicto, arXiv:2311.17813, open vocabulary
-- [ ] Export, docs/api, changelog.d fragment, checks of CONTRIBUTING (pflake8, ruff, ty, vulture, doctest coverage, pytest)
+- [x] Export, docs/api, changelog.d fragment, checks of CONTRIBUTING (pflake8, ruff, ty, vulture, doctest coverage, pytest)
 - [WIP] @T-f7550135-2026-12-04 14:59 PR, CI, cubic review, merge
