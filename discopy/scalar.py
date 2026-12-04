@@ -108,7 +108,7 @@ class Scalar(Rig):
     __mul__ = tensor
 
     @classmethod
-    def strategy(cls, dom=None, cod=None):
+    def strategy(cls, **_):
         """ Generate the scalars of :attr:`values`. """
         from hypothesis import strategies as st
 
