@@ -655,11 +655,11 @@ class Ribbon[natural](
         This is what the snake equations look like:
 
         >>> from discopy.monoidal import Equation
-        >>> x = Ty("x")
+        >>> X = Ty("X")
         >>> Equation(
-        ...     Ribbon.caps(x, -x) @ x >> x @ Ribbon.cups(-x, x),
-        ...     Ribbon.id(x),
-        ...     x @ Ribbon.caps(-x, x) >> Ribbon.cups(x, -x) @ x).draw(
+        ...     Ribbon.caps(X, -X) @ X >> X @ Ribbon.cups(-X, X),
+        ...     Ribbon.id(X),
+        ...     X @ Ribbon.caps(-X, X) >> Ribbon.cups(X, -X) @ X).draw(
         ...         doctest="docs/_static/int/int-snake-equations.svg")
 
         .. image:: /_static/int/int-snake-equations.svg
@@ -845,8 +845,8 @@ class Ribbon[natural](
 
         Example
         -------
-        >>> x = Ty("x")
-        >>> assert Ribbon.twist(x).dom == x == Ribbon.twist(x).cod
+        >>> X = Ty("X")
+        >>> assert Ribbon.twist(X).dom == X == Ribbon.twist(X).cod
         """
         return cls.braid(dom, dom).trace(
             tuple(map(len, dom)))  # ty: ignore[invalid-argument-type]
@@ -1252,9 +1252,9 @@ class Net(compact.Diagram):
         The namespace of a compact diagram, with ``Id`` and ``Ty`` those of a
         net rather than those of :class:`Ribbon`, which this module binds.
 
-        >>> x = compact.Ty("x")
-        >>> assert eval(str(Net.id(x)), Net.str_environment(Net.id(x)))\\
-        ...     == Net.id(x)
+        >>> X = compact.Ty("X")
+        >>> assert eval(str(Net.id(X)), Net.str_environment(Net.id(X)))\\
+        ...     == Net.id(X)
         """
         return {**super().environment(), "Id": cls.id, "Ty": compact.Ty}
 
@@ -1279,9 +1279,9 @@ class Net(compact.Diagram):
         >>> from hypothesis import find
         >>> net = find(Net.strategy(), lambda net: len(net.boxes) > 2)
         >>> assert isinstance(net, Net)
-        >>> x, y = compact.Ty("x"), compact.Ty("y")
-        >>> net = find(Net.strategy(dom=x, cod=y.r), lambda net: True)
-        >>> assert (net.dom, net.cod) == (x, y.r)
+        >>> X, Y = compact.Ty("X"), compact.Ty("Y")
+        >>> net = find(Net.strategy(dom=X, cod=Y.r), lambda net: True)
+        >>> assert (net.dom, net.cod) == (X, Y.r)
         """
         # pylint: disable=unused-argument  # a net is drawn the same way
         from hypothesis import strategies as st
@@ -1575,11 +1575,11 @@ class Brauer(compact.Brauer, Box):
 
     Example
     -------
-    >>> x, y = compact.Ty("x"), compact.Ty("y")
-    >>> crossed = Cup(x, x.r) @ y >> Cap(x, x.r) @ y >> x @ Swap(x.r, y)
+    >>> X, Y = compact.Ty("X"), compact.Ty("Y")
+    >>> crossed = Cup(X, X.r) @ Y >> Cap(X, X.r) @ Y >> X @ Swap(X.r, Y)
     >>> brauer = crossed.foliation().inside[0][0]
     >>> assert isinstance(brauer, Brauer) and brauer == Brauer(
-    ...     x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
+    ...     X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])
     """
 
 

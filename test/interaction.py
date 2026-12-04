@@ -19,8 +19,8 @@ def test_Ty_repr():
 
 
 def test_Ty_str():
-    x, y, z, w = map(Ty, "xyzw")
-    assert str(x @ -y @ z @ -w) == "x @ z @ -y @ -w"
+    X, Y, Z, W = map(Ty, "XYZW")
+    assert str(X @ -Y @ Z @ -W) == "X @ Z @ -Y @ -W"
 
 
 def test_Ty_unit():
@@ -57,7 +57,7 @@ def test_Diagram_permutation():
 
 def test_snake_equations():
     from discopy.feedback import symmetric
-    x = Ty[symmetric.Ty](symmetric.Ty("a"), symmetric.Ty("b"))
+    x = Ty[symmetric.Ty](symmetric.Ty("A"), symmetric.Ty("B"))
     D = Int(symmetric.Diagram)
     hypergraph = lambda diagram: diagram.inside.to_hypergraph()
     left_snake = D.caps(x, -x) @ D.id(x) >> D.id(x) @ D.cups(-x, x)
@@ -221,17 +221,17 @@ def test_Ty_pregroup():
     """ The negation of an integer type is both its adjoints, and it checks
     its cups and caps as a rigid type does. """
     from discopy.abc import Pregroup
-    x, y = Ty("x"), Ty("y")
-    assert isinstance(x, Pregroup) and x.l == x.r == -x
-    assert x.is_adjoint(-x) and not x.is_adjoint(y)
-    assert (x << y, x >> y) == (x @ -y, -x @ y)
-    x.assert_isadjoint(-x)
+    X, Y = map(Ty, "XY")
+    assert isinstance(X, Pregroup) and X.l == X.r == -X
+    assert X.is_adjoint(-X) and not X.is_adjoint(Y)
+    assert (X << Y, X >> Y) == (X @ -Y, -X @ Y)
+    X.assert_isadjoint(-X)
     with raises(AxiomError):
-        x.assert_isadjoint(y)
+        X.assert_isadjoint(Y)
     with raises(AxiomError):
-        Ribbon.cups(x, y)
+        Ribbon.cups(X, Y)
     with raises(TypeError):
-        1 @ x
+        1 @ X
 
 
 def test_trace_takes_the_keyword_form():
@@ -260,7 +260,7 @@ def test_yanking():
     from discopy.abc import Nat
     from discopy.matrix import Matrix
     x = Ty[Nat](Nat(1), Nat(2))
-    X = Ty[compact.Ty](compact.Ty("x"), compact.Ty("x'", "y'"))
+    X = Ty[compact.Ty](compact.Ty("X"), compact.Ty("x'", "y'"))
     assert Compact[Matrix[bool]].yanking(x)
     assert Int(compact.Diagram).yanking.modulo(
         lambda diagram: diagram.inside.to_hypergraph())(X)
@@ -269,8 +269,8 @@ def test_yanking():
 def compact_terms():
     from discopy import compact
     T, D = Ty[compact.Ty], Int(compact.Diagram)
-    x, y = T(compact.Ty("x"), compact.Ty("x'")), T(compact.Ty("y"))
-    f, g = (D(compact.Box(name, compact.Ty("x"), compact.Ty("y", "x'")), x, y)
+    x, y = T(compact.Ty("X"), compact.Ty("x'")), T(compact.Ty("Y"))
+    f, g = (D(compact.Box(name, compact.Ty("X"), compact.Ty("Y", "x'")), x, y)
             for name in "fg")
     return x, y, f, g, (x, x @ -y, Ty(), f, f @ g, D.caps(x, -x))
 
@@ -305,13 +305,13 @@ def test_Functor_into_Int_takes_its_dagger():
     from discopy import compact, monoidal
     from discopy.abc import DaggerCategory
     assert issubclass(Ribbon, DaggerCategory)
-    x, u = compact.Ty("x"), compact.Ty("u")
-    X = Ty[compact.Ty](x, u)
+    X, U = map(compact.Ty, "XU")
+    T = Ty[compact.Ty](X, U)
     image = Int(compact.Diagram)(
-        compact.Box("f", x @ u @ u, x @ x @ u), X, X @ X)
-    f = monoidal.Box("f", monoidal.Ty("x"), monoidal.Ty("x", "x"))
+        compact.Box("f", X @ U @ U, X @ X @ U), T, T @ T)
+    f = monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("X", "X"))
     F = monoidal.Functor(
-        {monoidal.Ty("x"): X}, {f: image}, cod=Int(compact.Diagram))
+        {monoidal.Ty("X"): T}, {f: image}, cod=Int(compact.Diagram))
     assert F(f.dagger()) == image.dagger()
 
 
@@ -325,11 +325,11 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     square = D(python.Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
         R, R)
-    x = monoidal.Ty("x")
-    f = monoidal.Box("f", x, x)
+    X = monoidal.Ty("X")
+    f = monoidal.Box("f", X, X)
     shift = D(python.Function(
         lambda a, da: (a + 1, da), (float, float), (float, float)), R, R)
-    F = monoidal.Functor({x: R}, {f: square, f.dagger(): shift}, cod=D)
+    F = monoidal.Functor({X: R}, {f: square, f.dagger(): shift}, cod=D)
     assert F(f).inside(2., 1.) == (4., 4.)
     assert F(f.dagger()).inside(2., 1.) == (3., 1.)
 
@@ -362,15 +362,15 @@ def test_combinators_labelled_duplicators():
 
 def to_frobenius(graph):
     """ A net as a frobenius hypergraph, each agent principal port first. """
-    x, boxes, box_wires = frobenius.Ty("x"), [], []
+    X, boxes, box_wires = frobenius.Ty("X"), [], []
     for box, (dom, cod) in zip(graph.boxes, graph.box_wires):
         principal, aux = (dom, cod) if box.is_dagger else (cod, dom)
-        boxes.append(frobenius.Box(box.name, x, x ** len(aux), data=box.data))
+        boxes.append(frobenius.Box(box.name, X, X ** len(aux), data=box.data))
         box_wires.append((principal, aux))
     return frobenius.Hypergraph(
-        x ** len(graph.dom), x ** len(graph.cod), tuple(boxes),
+        X ** len(graph.dom), X ** len(graph.cod), tuple(boxes),
         (graph.dom_wires, tuple(box_wires), graph.cod_wires),
-        (x, ) * graph.n_spiders)
+        (X, ) * graph.n_spiders)
 
 
 @st.composite
@@ -664,7 +664,7 @@ def test_Int_acts_on_functors():
     assert Int(G).ob_map[X] == Int(G)(X) and Int(G).ar_map[f_] == Int(G)(f_)
     assert (Int(G) >> Int(H))(f_) == Int(H)(Int(G)(f_))
     assert Functor.id(Int(D))(f_) == f_
-    R, S = ribbon.Ty("r"), ribbon.Ty("s")
+    R, S = ribbon.Ty("R"), ribbon.Ty("S")
     b = ribbon.Box("b", R @ R, S @ S)
     J = ribbon.Functor({R: S, S: R}, {b: ribbon.Box("c", S @ S, R @ R)},
                        cod=ribbon.Diagram)

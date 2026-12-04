@@ -13,87 +13,87 @@ def test_pushout():
 
 
 def test_Hypergraph_init():
-    x, y = map(Ty, "xy")
+    X, Y = map(Ty, "XY")
     with raises(ValueError):
-        H(x, x, (), ())
+        H(X, X, (), ())
     with raises(AxiomError):
-        H(x, y, (), ((0,), (), (0,)))
+        H(X, Y, (), ((0,), (), (0,)))
 
 
 def test_Hypergraph_scalar_spiders_take_labels_of_any_type():
-    x, y = map(Ty, "xy")
-    graph = H(Ty(), Ty(), (), ((), (), ()), {"a": x, 0: y})
-    assert graph.spider_types == (x, y)
-    assert graph == H.spiders(0, 0, x @ y)
-    assert H(Ty(), Ty(), (), ((), (), ()), {object(): x, object(): y})
+    X, Y = map(Ty, "XY")
+    graph = H(Ty(), Ty(), (), ((), (), ()), {"a": X, 0: Y})
+    assert graph.spider_types == (X, Y)
+    assert graph == H.spiders(0, 0, X @ Y)
+    assert H(Ty(), Ty(), (), ((), (), ()), {object(): X, object(): Y})
 
 
 def test_Hypergraph_str():
-    x, y = map(Ty, "xy")
-    assert str(H.swap(x, y)) == "Swap(x, y)"
-    assert str(H.spiders(1, 0, x @ y)) == "Cospan(x @ y, [0, 1], [])"
+    X, Y = map(Ty, "XY")
+    assert str(H.swap(X, Y)) == "Swap(X, Y)"
+    assert str(H.spiders(1, 0, X @ Y)) == "Cospan(X @ Y, [0, 1], [])"
 
 
 def test_Hypergraph_repr():
-    x, y = map(Ty, "xy")
+    X, Y = map(Ty, "XY")
     from discopy import frobenius, hypergraph
-    graph = H.spiders(1, 0, x @ y)
+    graph = H.spiders(1, 0, X @ Y)
     assert repr(graph)\
         == "hypergraph.Hypergraph[frobenius.Diagram]("\
-           "dom=frobenius.Ty(frobenius.Wire('x'), frobenius.Wire('y')), "\
+           "dom=frobenius.Ty(frobenius.Wire('X'), frobenius.Wire('Y')), "\
            "cod=frobenius.Ty(), boxes=(), wires=((0, 1), (), ()))"
     assert eval(repr(graph)) == graph
 
 
 def test_Hypergraph_repr_keeps_the_offsets():
     from discopy import hypergraph, monoidal
-    x, y = monoidal.Ty("x"), monoidal.Ty("y")
-    s = monoidal.Box("s", monoidal.Ty(), y)
-    graph = (x @ s).to_hypergraph()
+    X, Y = monoidal.Ty("X"), monoidal.Ty("Y")
+    s = monoidal.Box("s", monoidal.Ty(), Y)
+    graph = (X @ s).to_hypergraph()
     loaded = eval(repr(graph), dict(hypergraph=hypergraph, monoidal=monoidal))
     assert loaded.offsets == graph.offsets == (1, )
-    assert loaded.to_diagram() == x @ s
+    assert loaded.to_diagram() == X @ s
 
 
 def test_Hypergraph_hash():
-    x, y = map(Ty, "xy")
-    assert hash(H.id(x @ y)) == hash(H.id(x) @ H.id(y))
+    X, Y = map(Ty, "XY")
+    assert hash(H.id(X @ Y)) == hash(H.id(X) @ H.id(Y))
 
 
 def test_Hypergraph_hash_agrees_with_the_equality_of_boxes():
-    x = Ty("x")
-    left = Box("f", x, x, data=1).to_hypergraph()
-    right = Box("f", x, x, data=1.0).to_hypergraph()
+    X = Ty("X")
+    left = Box("f", X, X, data=1).to_hypergraph()
+    right = Box("f", X, X, data=1.0).to_hypergraph()
     assert left.is_fast_eligible and left == right
     assert hash(left) == hash(right)
 
 
 def test_Hypergraph_eq_sees_the_type_of_a_scalar_spider():
     from discopy.frobenius import Equation
-    x, y = map(Ty, "xy")
-    assert H.spiders(0, 0, x) != H.spiders(0, 0, y)
-    assert hash(H.spiders(0, 0, x)) != hash(H.spiders(0, 0, y))
-    assert H.spiders(0, 0, x @ y) == H.spiders(0, 0, y @ x)
-    assert hash(H.spiders(0, 0, x @ y)) == hash(H.spiders(0, 0, y @ x))
-    f = Box("f", x, x)
-    assert not Equation(Spider(0, 0, x) @ f, Spider(0, 0, y) @ f)
+    X, Y = map(Ty, "XY")
+    assert H.spiders(0, 0, X) != H.spiders(0, 0, Y)
+    assert hash(H.spiders(0, 0, X)) != hash(H.spiders(0, 0, Y))
+    assert H.spiders(0, 0, X @ Y) == H.spiders(0, 0, Y @ X)
+    assert hash(H.spiders(0, 0, X @ Y)) == hash(H.spiders(0, 0, Y @ X))
+    f = Box("f", X, X)
+    assert not Equation(Spider(0, 0, X) @ f, Spider(0, 0, Y) @ f)
 
 
 def test_Hypergraph_to_graph_attaches_an_adjoint_boundary_to_its_spider():
     from discopy import compact
-    x = compact.Ty("x")
-    f, g = compact.Box("f", x.r, x.r), compact.Box("g", x.r, x.r)
-    cap = compact.Cap(x, x.r)
+    X = compact.Ty("X")
+    f, g = compact.Box("f", X.r, X.r), compact.Box("g", X.r, X.r)
+    cap = compact.Cap(X, X.r)
     assert (f @ g @ cap).to_hypergraph() != (g @ f @ cap).to_hypergraph()
-    cup = compact.Cup(x.r, x).to_hypergraph()
-    assert hash(cup) == hash(compact.Cup(x.r, x).to_hypergraph())
+    cup = compact.Cup(X.r, X).to_hypergraph()
+    assert hash(cup) == hash(compact.Cup(X.r, X).to_hypergraph())
     assert type(cup).from_graph(cup.to_graph()) == cup
 
 
 def test_Hypergraph_then():
-    x, y = map(Ty, "xy")
-    with raises(AxiomError, match="Expected y, got x"):
-        H.id(x) >> H.id(y)
+    X, Y = map(Ty, "XY")
+    with raises(AxiomError, match="Expected Y, got X"):
+        H.id(X) >> H.id(Y)
 
 
 def test_Hypergraph_tensor():
@@ -103,37 +103,37 @@ def test_Hypergraph_tensor():
 
 def test_Hypergraph_tensor_shifts_the_offsets():
     from discopy import monoidal
-    x, y = monoidal.Ty("x"), monoidal.Ty("y")
-    f, s = monoidal.Box("f", x, y), monoidal.Box("s", monoidal.Ty(), y)
-    graph = f.to_hypergraph() @ (x @ s).to_hypergraph()
-    assert graph.offsets == (f @ x @ s).to_hypergraph().offsets == (None, 2)
-    assert graph.to_diagram() == (f @ x @ s).foliation()
-    assert (x @ s.to_hypergraph()).to_diagram() == x @ s
+    X, Y = monoidal.Ty("X"), monoidal.Ty("Y")
+    f, s = monoidal.Box("f", X, Y), monoidal.Box("s", monoidal.Ty(), Y)
+    graph = f.to_hypergraph() @ (X @ s).to_hypergraph()
+    assert graph.offsets == (f @ X @ s).to_hypergraph().offsets == (None, 2)
+    assert graph.to_diagram() == (f @ X @ s).foliation()
+    assert (X @ s.to_hypergraph()).to_diagram() == X @ s
 
 
 def test_Hypergraph_permutation_moves_each_type_as_a_block():
-    x, y, z = map(Ty, "xyz")
-    for xs, doms in [([1, 0], [x @ y, z]), ([1, 0], [x @ x, Ty()]),
-                     ([0, 2, 1], [x @ x, x, Ty()])]:
+    X, Y, Z = map(Ty, "XYZ")
+    for xs, doms in [([1, 0], [X @ Y, Z]), ([1, 0], [X @ X, Ty()]),
+                     ([0, 2, 1], [X @ X, X, Ty()])]:
         assert H.permutation(xs, doms)\
             == Diagram.permutation(xs, doms).to_hypergraph()
 
 
 def test_Hypergraph_getitem():
     with raises(NotImplementedError):
-        H.spiders(1, 2, Ty("x"))[0]
+        H.spiders(1, 2, Ty("X"))[0]
 
 
 def test_Hypergraph_bijection():
     with raises(ValueError, match="not bijective"):
-        H.spiders(1, 2, Ty("x")).bijection
+        H.spiders(1, 2, Ty("X")).bijection
 
 
 def test_Hypergraph_make_causal_does_not_assume_topological_order():
-    x, y, z = map(Ty, "xyz")
-    f, g = Box("f", x, y), Box("g", y, z)
+    X, Y, Z = map(Ty, "XYZ")
+    f, g = Box("f", X, Y), Box("g", Y, Z)
     h = H(
-        x, z, (g, f),
+        X, Z, (g, f),
         ((0,), (((1,), (2,)), ((0,), (1,))), (2,)))
 
     assert h.is_left_monogamous
@@ -146,21 +146,21 @@ def test_Hypergraph_make_causal_does_not_assume_topological_order():
 
 def test_Hypergraph_depth_counts_states_and_effects():
     from discopy.feedback import symmetric
-    x = Ty("x")
-    state, effect = Box("f", Ty(), x), Box("g", x, Ty())
-    scalar, f = Box("s", Ty(), Ty()), Box("f", x, x)
+    X = Ty("X")
+    state, effect = Box("f", Ty(), X), Box("g", X, Ty())
+    scalar, f = Box("s", Ty(), Ty()), Box("f", X, X)
     for diagram, depth in [
             (state, 1), (effect, 1), (scalar, 1), (state >> effect, 2),
             (f @ (state >> effect), 2), (f >> f, 2), (f.trace().open_traces(), 3)]:
         assert diagram.depth() == len(diagram.foliation()) == depth
-    sx = symmetric.Ty("x")
+    sx = symmetric.Ty("X")
     assert symmetric.Box("f", symmetric.Ty(), sx).depth() == 1
     assert symmetric.Box("f", sx, sx).trace().depth() == 1
 
 
 def test_Hypergraph_draw_is_reproducible(tmp_path):
-    x = Ty("x")
-    diagram = Box("f", x, x).to_hypergraph()
+    X = Ty("X")
+    diagram = Box("f", X, X).to_hypergraph()
     first, second = tmp_path / "first.svg", tmp_path / "second.svg"
     state = random.getstate()
 
@@ -172,9 +172,9 @@ def test_Hypergraph_draw_is_reproducible(tmp_path):
 
 
 def test_Hypergraph_simplify_bubble_size():
-    x = Ty("x")
-    f = Box("f", Ty(), x)
-    g, h = Box("g", x, x), Box("h", x, Ty())
+    X = Ty("X")
+    f = Box("f", Ty(), X)
+    g, h = Box("g", X, X), Box("h", X, Ty())
     diagram = f >> (g >> h).bubble()
     hypergraph = diagram.to_hypergraph()
     interchanged = hypergraph.interchange(0, 1)
@@ -202,37 +202,37 @@ def test_Hypergraph_rotate():
 
 
 def test_Box():
-    box = Box("box", Ty("x"), Ty("y")).to_hypergraph()
+    box = Box("box", Ty("X"), Ty("Y")).to_hypergraph()
     assert box == box and box == box @ H.id() and box != 1
 
 
 def test_AxiomError():
-    x, y = map(Ty, "xy")
+    X, Y = map(Ty, "XY")
     with raises(AxiomError):
-        H.cups(x @ y, x @ y)
+        H.cups(X @ Y, X @ Y)
     with raises(AxiomError):
-        H.caps(x @ y, x @ y)
+        H.caps(X @ Y, X @ Y)
 
 
 def test_non_self_dual():
     from discopy import compact
-    x = compact.Ty("x")
+    X = compact.Ty("X")
     # A non-self-dual cap round-trips through its hypergraph, see issue #390.
     assert compact.Equation(
-        compact.Cap(x.r, x).to_hypergraph().to_diagram(), compact.Cap(x.r, x))
+        compact.Cap(X.r, X).to_hypergraph().to_diagram(), compact.Cap(X.r, X))
 
 
 def test_non_adjoint_wire():
     from discopy import compact
-    x = compact.Ty("x")
+    X = compact.Ty("X")
     K = compact.Hypergraph
     # A cap with non-adjoint legs (x, x) is rejected at construction.
     with raises(AxiomError):
-        K(compact.Ty(), x @ x, (), ((), (), (0, 0)))
+        K(compact.Ty(), X @ X, (), ((), (), (0, 0)))
     # Adjoint cups and caps, and self-dual frobenius caps, are fine.
-    assert K.cups(x, x.r).wires == ((0, 0), (), ())
-    assert K.caps(x.r, x).wires == ((), (), (0, 0))
-    assert Cap(Ty("x"), Ty("x")).to_hypergraph() == H.spiders(0, 2, Ty("x"))
+    assert K.cups(X, X.r).wires == ((0, 0), (), ())
+    assert K.caps(X.r, X).wires == ((), (), (0, 0))
+    assert Cap(Ty("X"), Ty("X")).to_hypergraph() == H.spiders(0, 2, Ty("X"))
 
 
 def test_cups_and_caps_are_checked_in_port_order():
@@ -241,13 +241,13 @@ def test_cups_and_caps_are_checked_in_port_order():
     rigid cap on ``x.l @ x`` is refused when it is built. """
     from discopy import rigid
     from discopy.hypergraph import Hypergraph
-    x, K = rigid.Ty("x"), Hypergraph[rigid.Diagram]
-    assert K(rigid.Ty(), x @ x.l, (), ((), (), (0, 0))).to_diagram()\
-        == rigid.Cap(x, x.l)
-    assert K(x.l @ x, rigid.Ty(), (), ((0, 0), (), ())).to_diagram()\
-        == rigid.Cup(x.l, x)
-    for dom, cod in [(rigid.Ty(), x.l @ x), (x @ x.l, rigid.Ty())]:
-        with raises(AxiomError, match="x is not the left adjoint of x.l"):
+    X, K = rigid.Ty("X"), Hypergraph[rigid.Diagram]
+    assert K(rigid.Ty(), X @ X.l, (), ((), (), (0, 0))).to_diagram()\
+        == rigid.Cap(X, X.l)
+    assert K(X.l @ X, rigid.Ty(), (), ((0, 0), (), ())).to_diagram()\
+        == rigid.Cup(X.l, X)
+    for dom, cod in [(rigid.Ty(), X.l @ X), (X @ X.l, rigid.Ty())]:
+        with raises(AxiomError, match="X is not the left adjoint of X.l"):
             K(dom, cod, (), ((0, 0) if dom else (), (), (0, 0) if cod else ()))
 
 
@@ -270,10 +270,10 @@ def test_str_transparency():
     the environment of its category, and to the hypergraph. """
     from discopy import symmetric
     from discopy.hypergraph import Hypergraph
-    x = symmetric.Ty("x")
-    graph = (symmetric.Box("f", x, x) @ x >> symmetric.Swap(x, x)
+    X = symmetric.Ty("X")
+    graph = (symmetric.Box("f", X, X) @ X >> symmetric.Swap(X, X)
              ).to_hypergraph()
-    assert str(graph) == "f @ x >> Swap(x, x)"
+    assert str(graph) == "f @ X >> Swap(X, X)"
     assert Hypergraph[symmetric.Diagram].str_transparency(term=graph)
 
 
@@ -284,16 +284,16 @@ def test_rotation_is_the_transpose():
     from discopy import rigid, pivotal, ribbon, compact, frobenius
     from discopy.hypergraph import Hypergraph
     for module in (rigid, pivotal, ribbon, compact, frobenius):
-        x, y = module.Ty("x"), module.Ty("y")
-        g = module.Box("g", x, y @ x)
+        X, Y = module.Ty("X"), module.Ty("Y")
+        g = module.Box("g", X, Y @ X)
         assert g.r.to_hypergraph() == g.transpose().to_hypergraph()\
             == Hypergraph[module.Diagram].from_box(g.r)\
             == g.to_hypergraph().r
         for rotated in (g.r, g.l, g.r.r, g.l.l, g.r.l):
             assert rotated.to_map().to_hypergraph() == rotated.to_hypergraph()
     for module in (rigid, compact, frobenius):
-        x, y = module.Ty("x"), module.Ty("y")
-        g = module.Box("g", x, y @ x)
+        X, Y = module.Ty("X"), module.Ty("Y")
+        g = module.Box("g", X, Y @ X)
         assert g.l.to_hypergraph()\
             == g.transpose(left=True).to_hypergraph()
         assert g.r.r.to_hypergraph()\
@@ -303,58 +303,58 @@ def test_rotation_is_the_transpose():
 def test_spider_producers_and_consumers():
     from discopy import compact
     K = compact.Hypergraph
-    x, e = compact.Ty("x"), compact.Ty()
+    X, E = compact.Ty("X"), compact.Ty()
     f, g, h = (
-        compact.Box("f", e, x), compact.Box("g", e, x), compact.Box("h", x, e))
+        compact.Box("f", E, X), compact.Box("g", E, X), compact.Box("h", X, E))
     # A spider with two producers (f, g) and a consumer (h) is a genuine
     # merge, not a cup, so the adjointness check should not apply even
     # though x is not self-dual, see issue #390.
-    merge = K(e, e, (f, g, h),
+    merge = K(E, E, (f, g, h),
               ((), (((), (0,)), ((), (0,)), ((0,), ())), ()))
     assert merge.spider_wires == [({0, 1}, {2})]
 
     # Symmetrically, a spider with a producer and two consumers is a
     # genuine copy, not a cap.
-    g, h = compact.Box("g", x, e), compact.Box("h", x, e)
-    copy = K(e, e, (f, g, h),
+    g, h = compact.Box("g", X, E), compact.Box("h", X, E)
+    copy = K(E, E, (f, g, h),
              ((), (((), (0,)), ((0,), ()), ((0,), ())), ()))
     assert copy.spider_wires == [({0}, {1, 2})]
 
 
 def test_cups():
-    x = Ty("x")
+    X = Ty("X")
     assert issubclass(H, DaggerMonoidalCategory)
-    assert H.cups(x, x).make_monogamous().dagger()\
-        == H.caps(x, x).make_monogamous()
-    assert H.caps(x, x).make_monogamous().dagger()\
-        == H.cups(x, x).make_monogamous()
-    assert H.caps(x, x).to_diagram() == Cap(x, x)
+    assert H.cups(X, X).make_monogamous().dagger()\
+        == H.caps(X, X).make_monogamous()
+    assert H.caps(X, X).make_monogamous().dagger()\
+        == H.cups(X, X).make_monogamous()
+    assert H.caps(X, X).to_diagram() == Cap(X, X)
 
 
 def test_Hypergraph_is_boundary_connected():
-    x, y, z = map(Ty, "xyz")
-    f = Box("f", x, x).to_hypergraph()
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X, X).to_hypergraph()
     assert f.is_boundary_connected
 
-    g = Box("g", x @ z, y @ z).to_hypergraph()
+    g = Box("g", X @ Z, Y @ Z).to_hypergraph()
     assert g.trace().is_boundary_connected
 
     assert not f.trace().is_boundary_connected
 
     scalar = Box("s", Ty(), Ty()).to_hypergraph()
     assert not (scalar @ scalar).is_boundary_connected
-    assert not H.spiders(0, 0, x).is_boundary_connected
+    assert not H.spiders(0, 0, X).is_boundary_connected
 
     assert H.id(Ty()).is_boundary_connected
-    assert H.id(x).is_boundary_connected
+    assert H.id(X).is_boundary_connected
 
 
 def test_Hypergraph_eq_fast_path_trace():
     """ Traces are cyclic but boundary-connected, so they should use the
     fast canonical-form path rather than falling back to VF2. """
-    x, y, z = map(Ty, "xyz")
-    g = Box("g", x @ z, y @ z).to_hypergraph()
-    h = Box("h", y @ z, x @ z).to_hypergraph()
+    X, Y, Z = map(Ty, "XYZ")
+    g = Box("g", X @ Z, Y @ Z).to_hypergraph()
+    h = Box("h", Y @ Z, X @ Z).to_hypergraph()
     trace = (g >> h).trace()
 
     assert trace.is_acyclic is False
@@ -373,15 +373,15 @@ def test_Hypergraph_eq_fallback_scalars_and_empty_boundary():
     assert not (s @ t).is_fast_eligible
     assert s @ t == t @ s and s @ t != s @ u
 
-    x = Ty("x")
-    f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
+    X = Ty("X")
+    f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
     assert f.trace() == f.trace() and f.trace() != g.trace()
 
 
 def test_Hypergraph_simplify_two_wires():
-    x, y = Ty("x"), Ty("y")
-    f = Box("f", Ty(), x @ y).to_hypergraph()
-    g = Box("g", x @ y, Ty()).to_hypergraph()
+    X, Y = map(Ty, "XY")
+    f = Box("f", Ty(), X @ Y).to_hypergraph()
+    g = Box("g", X @ Y, Ty()).to_hypergraph()
     interchanged = (f >> g).interchange(0, 1)
 
     assert interchanged.to_diagram().size > (f >> g).to_diagram().size
@@ -390,9 +390,9 @@ def test_Hypergraph_simplify_two_wires():
 
 def test_Hypergraph_simplify_tries_each_pair_of_boxes_once(monkeypatch):
     from itertools import combinations
-    x = Ty("x")
-    chain = H.id(x).then(*(
-        Box(f"f{i}", x, x).to_hypergraph() for i in range(4)))
+    X = Ty("X")
+    chain = H.id(X).then(*(
+        Box(f"f{i}", X, X).to_hypergraph() for i in range(4)))
     pairs, interchange = [], H.interchange
 
     def recorded(self, i, j):
@@ -451,44 +451,44 @@ def test_Hypergraph_Nat():
 
 
 def test_Hypergraph_to_diagram_offset():
-    x = Ty("x")
-    g = Box("g", Ty(), x)
-    graph = H(Ty(), x, (g, ), ((), (((), (0, )), ), (0, )), (x, ), (3, ))
+    X = Ty("X")
+    g = Box("g", Ty(), X)
+    graph = H(Ty(), X, (g, ), ((), (((), (0, )), ), (0, )), (X, ), (3, ))
     assert graph.to_diagram() == g
 
 
 def test_Hypergraph_cap_after_states():
     """ A cap goes beside the wire its first reader reads next to it, see
     #108 and #187. """
-    x, y = Ty("x"), Ty("y")
-    f, g = Box("f", Ty(), x), Box("g", y @ x, x)
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", Ty(), X), Box("g", Y @ X, X)
     for diagram in [
-            x @ f >> Cap(x, x) @ x @ x,
-            x @ f >> x @ Cap(x, x) @ x, y @ Cap(x, x) >> g @ x]:
+            X @ f >> Cap(X, X) @ X @ X,
+            X @ f >> X @ Cap(X, X) @ X, Y @ Cap(X, X) >> g @ X]:
         decoded = diagram.to_hypergraph().to_diagram()
         assert decoded in (diagram, diagram.foliation())
     # f @ Cap(x, x) whiskers the cap into a cospan after f, as h @ Swap(x, x)
     # gives a permutation after h, and decodes to them side by side.
-    side_by_side = Diagram((Diagram.Layer(Ty(), f, Cap(x, x)), ),
-                           Ty(), x @ x @ x)
-    assert (f @ Cap(x, x)).to_hypergraph().to_diagram() == side_by_side
+    side_by_side = Diagram((Diagram.Layer(Ty(), f, Cap(X, X)), ),
+                           Ty(), X @ X @ X)
+    assert (f @ Cap(X, X)).to_hypergraph().to_diagram() == side_by_side
 
 
 def test_Hypergraph_make_causal_without_spiders():
     """ A category with cups and caps but no merges bends its wires instead,
     e.g. to compute the depth of a transpose. """
     from discopy import compact
-    x = compact.Ty("x")
-    cup = compact.Cup(x, x.r)
+    X = compact.Ty("X")
+    cup = compact.Cup(X, X.r)
     assert cup.to_hypergraph().make_causal().boxes == (cup, )
-    transpose = compact.Box("f", x, x).transpose().to_hypergraph()
+    transpose = compact.Box("f", X, X).transpose().to_hypergraph()
     assert transpose.make_causal().is_causal
 
 
 def test_Hypergraph_from_glued():
-    x = Ty("x")
-    f, g = Box("f", x, x).to_hypergraph(), Box("g", x, x).to_hypergraph()
-    assert H.from_glued(x, x, [(f, 0), (g, 0)]) == f >> g
+    X = Ty("X")
+    f, g = Box("f", X, X).to_hypergraph(), Box("g", X, X).to_hypergraph()
+    assert H.from_glued(X, X, [(f, 0), (g, 0)]) == f >> g
 
 
 def test_Hypergraph_from_callable_restores_the_call_of_its_category():
@@ -496,13 +496,13 @@ def test_Hypergraph_from_callable_restores_the_call_of_its_category():
     add = Function(lambda x, y: x + y, (int, int), int)
     graph = Hypergraph[Function].from_callable(T(int, int), T(int))(add)
     assert add(2, 3) == graph(2, 3) == 5
-    x = Ty("x")
-    f = Box("f", x, x)
+    X = Ty("X")
+    f = Box("f", X, X)
 
     def outer(wire):
-        H.from_callable(x, x)(f)
+        H.from_callable(X, X)(f)
         return f(wire)
-    assert H.from_callable(x, x)(outer) == f.to_hypergraph()
+    assert H.from_callable(X, X)(outer) == f.to_hypergraph()
 
 
 def test_Hypergraph_from_diagram_closed_loop():
@@ -510,8 +510,8 @@ def test_Hypergraph_from_diagram_closed_loop():
     survive gluing as a scalar spider rather than vanish because it is
     never referenced by :attr:`Hypergraph.dom_wires`, ``box_wires`` or
     ``cod_wires``, see issue #623. """
-    x = Ty("x")
-    diagram = Cap(x, x) >> Cup(x, x)
+    X = Ty("X")
+    diagram = Cap(X, X) >> Cup(X, X)
     hypergraph = diagram.to_hypergraph()
     assert hypergraph.n_spiders == 1 and hypergraph.scalar_spiders == [0]
     assert not hypergraph.is_acyclic
@@ -523,20 +523,20 @@ def test_Hypergraph_from_diagram_matches_naive_composition():
     :meth:`Hypergraph.then` one layer at a time, on diagrams that exercise
     a chain of swaps, states and effects, and boxes of different arity and
     coarity sharing a layer, see issue #623. """
-    x = Ty("x")
-    f = Box("f", x, x)
-    state, effect = Box("s", Ty(), x), Box("e", x, Ty())
-    split, merge = Box("p", x, x @ x), Box("m", x @ x, x)
+    X = Ty("X")
+    f = Box("f", X, X)
+    state, effect = Box("s", Ty(), X), Box("e", X, Ty())
+    split, merge = Box("p", X, X @ X), Box("m", X @ X, X)
 
-    chain = Diagram.id(x @ x)
+    chain = Diagram.id(X @ X)
     for _ in range(6):
-        chain = chain >> (f @ x) >> Diagram.swap(x, x)
+        chain = chain >> (f @ X) >> Diagram.swap(X, X)
 
     diagrams = [
         chain,
         state >> split >> merge >> effect,
-        Diagram.id(x) @ split >> f @ merge,
-        Cap(x, x) @ x >> x @ Cup(x, x),
+        Diagram.id(X) @ split >> f @ merge,
+        Cap(X, X) @ X >> X @ Cup(X, X),
     ]
     for diagram in diagrams:
         assert diagram.to_hypergraph() == _naive_from_diagram(diagram)
@@ -549,11 +549,11 @@ def test_Hypergraph_from_diagram_reads_the_perm_of_a_permutation(
     :meth:`Hypergraph.permutation`, and is still the image of the functor.
     """
     from discopy.frobenius import Permutation, Swap
-    x, y, z = map(Ty, "xyz")
-    perm = Permutation(x @ y @ z, [2, 0, 1])
+    X, Y, Z = map(Ty, "XYZ")
+    perm = Permutation(X @ Y @ Z, [2, 0, 1])
     diagrams = [
-        perm, x @ perm @ y, perm >> Box("f", z @ x, y) @ y, perm.to_swaps(),
-        Swap(x, y), Spider(1, 2, x) @ y >> Permutation(x @ x @ y, [2, 0, 1])]
+        perm, X @ perm @ Y, perm >> Box("f", Z @ X, Y) @ Y, perm.to_swaps(),
+        Swap(X, Y), Spider(1, 2, X) @ Y >> Permutation(X @ X @ Y, [2, 0, 1])]
     images = list(map(_naive_from_diagram, diagrams))
 
     def wire_by_wire(*_):
@@ -572,8 +572,8 @@ def test_Hypergraph_from_diagram_pinned_category():
     spider into an opaque box instead of pure wiring, per the cubic-dev-ai
     review of #644. """
     from discopy import symmetric
-    x = Ty("x")
-    spider = Spider(1, 2, x)
+    X = Ty("X")
+    spider = Spider(1, 2, X)
     result = symmetric.Hypergraph.from_diagram(spider)
     assert result.boxes == () and result == _naive_from_diagram(spider)
     assert result == spider.to_hypergraph()
@@ -591,26 +591,26 @@ def test_subclass_to_hypergraph():
     class Gate(frobenius.Box, Circuit):
         """ A gate is a box in a circuit. """
 
-    x = Ty("x")
-    f, g = Gate("f", x, x), Gate("g", x, x)
+    X = Ty("X")
+    f, g = Gate("f", X, X), Gate("g", X, X)
     assert (f >> g).to_hypergraph().category == Circuit
     assert isinstance((f >> g).to_hypergraph().to_diagram(), Circuit)
 
 
 def test_Hypergraph_cups_and_caps_adjoints():
     from discopy import rigid
-    x, y = rigid.Ty("x"), rigid.Ty("y")
+    X, Y = rigid.Ty("X"), rigid.Ty("Y")
     R = Hypergraph[rigid.Diagram]
-    for left, right in [(x.r, x), (x, x.l)]:
+    for left, right in [(X.r, X), (X, X.l)]:
         assert rigid.Cap(left, right).to_hypergraph() == R.caps(left, right)
-    for left, right in [(x, x.r), (x.l, x)]:
+    for left, right in [(X, X.r), (X.l, X)]:
         assert rigid.Cup(left, right).to_hypergraph() == R.cups(left, right)
     for cups_or_caps, left, right in [
-            (R.cups, x.r, x), (R.caps, x, x.r), (R.cups, x, x)]:
+            (R.cups, X.r, X), (R.caps, X, X.r), (R.cups, X, X)]:
         with raises(AxiomError):
             cups_or_caps(left, right)
-    with raises(AxiomError, match="x and y are not adjoints"):
-        H.cups(Ty("x"), Ty("y"))
+    with raises(AxiomError, match="X and Y are not adjoints"):
+        H.cups(Ty("X"), Ty("Y"))
 
 
 def test_cups_and_caps_decode_with_their_legs_in_scan_order():
@@ -646,22 +646,22 @@ def test_to_diagram_routes_with_one_permutation():
 
 def test_make_causal_traces_the_type_of_the_producer():
     from discopy import compact
-    x = compact.Ty("x")
-    graph = compact.Box("f", x @ x.r, x @ x.r).to_hypergraph().trace()
+    X = compact.Ty("X")
+    graph = compact.Box("f", X @ X.r, X @ X.r).to_hypergraph().trace()
     assert graph.to_diagram().to_hypergraph() == graph
 
 
 def test_trace_needs_traced_pivotal():
     from discopy import rigid, pivotal, compact
-    x = rigid.Ty("x")
-    graph = rigid.Box("f", x @ x, x @ x).to_hypergraph()
+    X = rigid.Ty("X")
+    graph = rigid.Box("f", X @ X, X @ X).to_hypergraph()
     for left in (True, False):
         with raises(AxiomError):
             graph.trace(left=left)
     for module in (pivotal, compact):
-        x = module.Ty("x")
-        graph = module.Box("f", x @ x, x @ x).to_hypergraph()
-        assert graph.trace().cod == graph.trace(left=True).cod == x
+        X = module.Ty("X")
+        graph = module.Box("f", X @ X, X @ X).to_hypergraph()
+        assert graph.trace().cod == graph.trace(left=True).cod == X
 
 
 def test_planar_comparison():
@@ -669,52 +669,52 @@ def test_planar_comparison():
     laws of a planar level are compared on the nose: each pair here was
     identified when they were compared by hypergraph. """
     from discopy import balanced, braided, monoidal, rigid
-    x, y = braided.Ty("x"), braided.Ty("y")
-    braid, inverse = braided.Braid(x, y), braided.Braid(y, x)[::-1]
+    X, Y = braided.Ty("X"), braided.Ty("Y")
+    braid, inverse = braided.Braid(X, Y), braided.Braid(Y, X)[::-1]
     assert braid.to_hypergraph() != inverse.to_hypergraph()
     assert not braided.Diagram.Equation(braid, inverse)
-    x = balanced.Ty("x")
-    twist, identity = balanced.Twist(x), balanced.Diagram.id(x)
+    X = balanced.Ty("X")
+    twist, identity = balanced.Twist(X), balanced.Diagram.id(X)
     assert twist.to_hypergraph() != identity.to_hypergraph()
     assert not balanced.Diagram.Equation(twist, identity)
-    x = rigid.Ty("x")
-    left = rigid.Cap(x, x.l) @ x >> x @ rigid.Cup(x.l, x)
-    right = x @ rigid.Cap(x.r, x) >> rigid.Cup(x, x.r) @ x
+    X = rigid.Ty("X")
+    left = rigid.Cap(X, X.l) @ X >> X @ rigid.Cup(X.l, X)
+    right = X @ rigid.Cap(X.r, X) >> rigid.Cup(X, X.r) @ X
     assert left.to_hypergraph() != right.to_hypergraph()  # cups are boxes
     assert not rigid.Diagram.Equation(left, right)
-    x, scalar = monoidal.Ty("x"), monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
-    assert (scalar @ x).to_hypergraph() == (x @ scalar).to_hypergraph()
-    assert not monoidal.Diagram.Equation(scalar @ x, x @ scalar)
+    X, scalar = monoidal.Ty("X"), monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
+    assert (scalar @ X).to_hypergraph() == (X @ scalar).to_hypergraph()
+    assert not monoidal.Diagram.Equation(scalar @ X, X @ scalar)
 
 
 def test_cups_and_caps_read_the_host_category():
     from discopy import symmetric, rigid, pivotal, ribbon, compact
-    x = symmetric.Ty("x")
+    X = symmetric.Ty("X")
     for method in (symmetric.Hypergraph.cups, symmetric.Hypergraph.caps):
         with raises(AxiomError, match="not rigid"):
-            method(x, x)
+            method(X, X)
     for module in (rigid, pivotal, ribbon):  # planar, so the cups are boxes
-        x, y = module.Ty("x"), module.Ty("y")
-        cup, cap = module.Cup(x, x.r), module.Cap(x.r, x)
+        X, Y = module.Ty("X"), module.Ty("Y")
+        cup, cap = module.Cup(X, X.r), module.Cap(X.r, X)
         assert cup.to_hypergraph().boxes == (cup, )
         assert cap.to_hypergraph().boxes == (cap, )
-        cups = module.Diagram.cups(x @ y, (x @ y).r)
+        cups = module.Diagram.cups(X @ Y, (X @ Y).r)
         assert cups.to_hypergraph().boxes == tuple(cups.boxes)
         assert cups.to_hypergraph().to_diagram() == cups
-    x = compact.Ty("x")
-    assert compact.Cup(x, x.r).to_hypergraph().boxes == ()
-    assert compact.Cap(x.r, x).to_hypergraph().boxes == ()
+    X = compact.Ty("X")
+    assert compact.Cup(X, X.r).to_hypergraph().boxes == ()
+    assert compact.Cap(X.r, X).to_hypergraph().boxes == ()
 
 
 def test_a_spider_needs_a_category_with_spiders():
     from discopy import symmetric, compact
     from discopy.utils import AxiomError
     for module in (symmetric, compact):
-        spider = module.Hypergraph.spiders(1, 2, module.Ty("x"))
+        spider = module.Hypergraph.spiders(1, 2, module.Ty("X"))
         with raises(AxiomError, match="has no spiders"):
             spider.make_bijective()
     with raises(AxiomError, match="has no spiders"):
-        compact.Hypergraph.spiders(1, 2, compact.Ty("x")).to_diagram()
+        compact.Hypergraph.spiders(1, 2, compact.Ty("X")).to_diagram()
 
 
 def test_coloured_diagram_has_no_hypergraph():
@@ -730,10 +730,10 @@ def test_coloured_diagram_has_no_hypergraph():
 
 def test_sum_has_no_hypergraph():
     from discopy.symmetric import Box, Diagram, Ty
-    x = Ty("x")
-    f, g = Box("f", x, x), Box("g", x, x)
+    X = Ty("X")
+    f, g = Box("f", X, X), Box("g", X, X)
     for convert in (Diagram.to_hypergraph, Diagram.to_map):
-        for diagram in (f + g, (f + g) @ x, Diagram.Sum((), x, x)):
+        for diagram in (f + g, (f + g) @ X, Diagram.Sum((), X, X)):
             with raises(AxiomError, match="has no sums"):
                 convert(diagram)
 
@@ -741,13 +741,13 @@ def test_sum_has_no_hypergraph():
 def test_Hypergraph_to_tree():
     from discopy.utils import dumps, loads
     from discopy import markov, symmetric
-    x, y = map(Ty, "xy")
-    f, g = Box("f", x, y @ x), Box("g", Ty(), y)
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, Y @ X), Box("g", Ty(), Y)
     graphs = [
-        H.spiders(1, 2, x) >> H.cups(x, x), H.spiders(0, 0, x) @ H.id(x),
-        (f @ g >> y @ Diagram.swap(x, y)).to_hypergraph(),
-        markov.Box("f", markov.Ty("x"), markov.Ty("y")).to_hypergraph(),
-        symmetric.Diagram.id(symmetric.Ty("x")).to_hypergraph()]
+        H.spiders(1, 2, X) >> H.cups(X, X), H.spiders(0, 0, X) @ H.id(X),
+        (f @ g >> Y @ Diagram.swap(X, Y)).to_hypergraph(),
+        markov.Box("f", markov.Ty("X"), markov.Ty("Y")).to_hypergraph(),
+        symmetric.Diagram.id(symmetric.Ty("X")).to_hypergraph()]
     for graph in graphs:
         loaded = loads(dumps(graph))
         assert loaded == graph and type(loaded) is type(graph)
@@ -758,9 +758,9 @@ def test_Hypergraph_to_tree():
 
 def test_trace_keeps_the_offsets():
     from discopy.feedback import symmetric
-    x, y = symmetric.Ty("x"), symmetric.Ty("y")
-    f = symmetric.Box("f", x, x)
-    s, t = symmetric.Box("s", symmetric.Ty(), x), symmetric.Box("t", symmetric.Ty(), y)
+    X, Y = symmetric.Ty("X"), symmetric.Ty("Y")
+    f = symmetric.Box("f", X, X)
+    s, t = symmetric.Box("s", symmetric.Ty(), X), symmetric.Box("t", symmetric.Ty(), Y)
     diagram = f @ t @ s
     graph = diagram.to_hypergraph()
     assert graph.trace().offsets == graph.offsets == (None, 1, 2)
@@ -770,29 +770,29 @@ def test_trace_keeps_the_offsets():
 def test_trace_takes_the_keyword_form():
     from discopy.feedback import symmetric
     from discopy.utils import AxiomError
-    x, y = symmetric.Ty("x"), symmetric.Ty("y")
-    f = symmetric.Box("f", x @ y, x @ y).to_hypergraph()
-    assert f.trace() == f.trace(mem=y) == f.trace(dom=x, cod=x, mem=y)
-    assert f.trace(left=True) == f.trace(mem=x, left=True) != f.trace()
+    X, Y = symmetric.Ty("X"), symmetric.Ty("Y")
+    f = symmetric.Box("f", X @ Y, X @ Y).to_hypergraph()
+    assert f.trace() == f.trace(mem=Y) == f.trace(dom=X, cod=X, mem=Y)
+    assert f.trace(left=True) == f.trace(mem=X, left=True) != f.trace()
     with raises(TypeError):
-        f.trace(1, mem=y)
+        f.trace(1, mem=Y)
     with raises(AxiomError):
-        f.trace(mem=x)
+        f.trace(mem=X)
 
 
 def interaction_combinators():
-    x = Ty("x")
-    gamma, delta = (Box(name, x, x @ x).to_hypergraph() for name in "γδ")
-    epsilon = Box("ε", x, Ty()).to_hypergraph()
+    X = Ty("X")
+    gamma, delta = (Box(name, X, X @ X).to_hypergraph() for name in "γδ")
+    epsilon = Box("ε", X, Ty()).to_hypergraph()
     rules = [
-        (gamma.transpose() >> gamma, H.id(x @ x)),
-        (delta.transpose() >> delta, H.swap(x, x)),
-        (gamma.transpose() >> delta, delta @ delta >> x @ H.swap(x, x) @ x
+        (gamma.transpose() >> gamma, H.id(X @ X)),
+        (delta.transpose() >> delta, H.swap(X, X)),
+        (gamma.transpose() >> delta, delta @ delta >> X @ H.swap(X, X) @ X
          >> gamma.transpose() @ gamma.transpose()),
         (gamma.transpose() >> epsilon, epsilon @ epsilon),
         (delta.transpose() >> epsilon, epsilon @ epsilon),
         (epsilon.transpose() >> epsilon, H.id())]
-    return x, gamma, delta, epsilon, rules
+    return X, gamma, delta, epsilon, rules
 
 
 def test_interaction_combinators_rules():
@@ -825,40 +825,40 @@ def test_interaction_combinators_vicious_circle():
 
 
 def test_rewrite_needs_an_interface():
-    x = Ty("x")
-    f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
+    X = Ty("X")
+    f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
     rule = (f >> g, g >> f)
     assert list((f >> g >> f).rewrite(rule)) == [g >> f >> f]
-    graph = f >> H.copy(x) >> (g >> f) @ x
+    graph = f >> H.copy(X) >> (g >> f) @ X
     assert list(graph.rewrite(rule)) == []
 
 
 def test_rewrite_modulo_frobenius_has_many_contexts():
-    x = Ty("x")
-    f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
-    graph = H.copy(x) >> (f >> g) @ (f >> g)
-    rule = (H.id(x), f >> g)
+    X = Ty("X")
+    f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
+    graph = H.copy(X) >> (f >> g) @ (f >> g)
+    rule = (H.id(X), f >> g)
     match = ((3, ), ())
-    contexts = list(graph.complements(H.id(x), match))
+    contexts = list(graph.complements(H.id(X), match))
     assert len(contexts) == 5
-    assert all(context.plug(H.id(x)) == graph for context in contexts)
+    assert all(context.plug(H.id(X)) == graph for context in contexts)
     rewrites = [context.plug(f >> g) for context in contexts]
-    assert H.copy(x) >> (f >> g) @ (f >> f >> g >> g) in rewrites
+    assert H.copy(X) >> (f >> g) @ (f >> f >> g >> g) in rewrites
     assert len(list(graph.rewrite(rule))) == 9 + 4 * 5
 
 
 def test_rewrite_symmetric_boundary_complement():
     from discopy import symmetric
-    x = symmetric.Ty("x")
+    X = symmetric.Ty("X")
     a1, a2, a3 = (symmetric.Box(name, dom, cod) for name, dom, cod in [
-        ("a1", symmetric.Ty(), x), ("a2", x, symmetric.Ty()), ("a3", x, x)])
+        ("a1", symmetric.Ty(), X), ("a2", X, symmetric.Ty()), ("a3", X, X)])
     graph, rule = (a1 >> a2).to_hypergraph(), (
-        symmetric.Hypergraph.id(x), a3.to_hypergraph())
+        symmetric.Hypergraph.id(X), a3.to_hypergraph())
     assert list(graph.rewrite(rule)) == [(a1 >> a3 >> a2).to_hypergraph()]
-    x = Ty("x")
+    X = Ty("X")
     a1, a2, a3 = (Box(name, dom, cod).to_hypergraph() for name, dom, cod in [
-        ("a1", Ty(), x), ("a2", x, Ty()), ("a3", x, x)])
-    assert len(list((a1 >> a2).rewrite((H.id(x), a3)))) == 5
+        ("a1", Ty(), X), ("a2", X, Ty()), ("a3", X, X)])
+    assert len(list((a1 >> a2).rewrite((H.id(X), a3)))) == 5
 
 
 def test_rewrite_symmetric_is_convex():
@@ -867,46 +867,46 @@ def test_rewrite_symmetric_is_convex():
     from discopy import frobenius, symmetric
     results = []
     for module in (frobenius, symmetric):
-        x = module.Ty("x")
-        e1, e2 = module.Box("e1", x, x @ x), module.Box("e2", x @ x, x)
-        e3, e4 = module.Box("e3", x, x), module.Box("e4", x, x)
-        left = x @ e1 >> module.Diagram.swap(x, x) @ x >> x @ e2
-        right = module.Diagram.swap(x, x) >> e4 @ e4
-        graph = e1 >> e3 @ x >> e2
+        X = module.Ty("X")
+        e1, e2 = module.Box("e1", X, X @ X), module.Box("e2", X @ X, X)
+        e3, e4 = module.Box("e3", X, X), module.Box("e4", X, X)
+        left = X @ e1 >> module.Diagram.swap(X, X) @ X >> X @ e2
+        right = module.Diagram.swap(X, X) >> e4 @ e4
+        graph = e1 >> e3 @ X >> e2
         rule = (left.to_hypergraph(), right.to_hypergraph())
         results.append(list(graph.to_hypergraph().rewrite(rule)))
     frobenius_rewrites, symmetric_rewrites = results
-    x = frobenius.Ty("x")
-    e3, e4 = (frobenius.Box(name, x, x) for name in ("e3", "e4"))
+    X = frobenius.Ty("X")
+    e3, e4 = (frobenius.Box(name, X, X) for name in ("e3", "e4"))
     assert frobenius_rewrites == [(e4 >> e3 >> e4).to_hypergraph()]
     assert symmetric_rewrites == []
 
 
 def test_rewrite_is_not_rewritable():
     from discopy import monoidal, markov
-    x = monoidal.Ty("x")
-    f = monoidal.Box("f", x, x).to_hypergraph()
+    X = monoidal.Ty("X")
+    f = monoidal.Box("f", X, X).to_hypergraph()
     with raises(AxiomError):
         list(f.rewrite((f, f)))
-    copy = markov.Hypergraph.copy(markov.Ty("x"))
+    copy = markov.Hypergraph.copy(markov.Ty("X"))
     with raises(AxiomError):
         list(copy.match(copy))
 
 
 def test_homomorphisms_check_the_partial_maps():
-    x, y = map(Ty, "xy")
-    f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
+    X, Y = map(Ty, "XY")
+    f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
     assert list((f >> g).homomorphisms(f, boxes={0: 0})) == [((0, 1), (0, ))]
     assert list((f >> g).homomorphisms(f, boxes={0: 1})) == []
-    assert list(H.id(x @ y).homomorphisms(H.id(x), spiders={0: 1})) == []
+    assert list(H.id(X @ Y).homomorphisms(H.id(X), spiders={0: 1})) == []
     assert list((f >> f).homomorphisms(f >> f, injective=True)) == [
         ((0, 1, 2), (0, 1))]
 
 
 def test_is_convex_walks_every_consumer():
-    x = Ty("x")
-    f, g, k = (Box(name, x, x).to_hypergraph() for name in "fgk")
-    host = f >> H.spiders(1, 2, x) >> g @ x >> H.spiders(2, 1, x) >> k
+    X = Ty("X")
+    f, g, k = (Box(name, X, X).to_hypergraph() for name in "fgk")
+    host = f >> H.spiders(1, 2, X) >> g @ X >> H.spiders(2, 1, X) >> k
     reordered = type(host)(
         host.dom, host.cod, (host.boxes[0], host.boxes[2], host.boxes[1]), (
             host.dom_wires, (host.box_wires[0], host.box_wires[2],
@@ -941,11 +941,11 @@ def test_is_convex_stops_at_the_last_writer():
             self.box_wires = Counted(graph.box_wires)
             self.ranks = graph.ranks
 
-    x = symmetric.Ty("x")
-    f = symmetric.Box("f", x, x).to_hypergraph()
+    X = symmetric.Ty("X")
+    f = symmetric.Box("f", X, X).to_hypergraph()
     reads = []
     for n in (8, 64):
-        chain = symmetric.Hypergraph.id(x).then(*n * [f])
+        chain = symmetric.Hypergraph.id(X).then(*n * [f])
         assert chain.is_topologically_ordered
         host = Host(chain)
         assert host.is_convex(((0, 1), (0, )))
@@ -956,8 +956,8 @@ def test_is_convex_stops_at_the_last_writer():
 def test_is_convex_walks_a_long_way_back():
     # The bound is the last box that writes into the image, so a path that
     # leaves the image and comes back several boxes later is still found.
-    x = Ty("x")
-    f, g, h, k = (Box(name, x, x).to_hypergraph() for name in "fghk")
+    X = Ty("X")
+    f, g, h, k = (Box(name, X, X).to_hypergraph() for name in "fghk")
     host = f >> g >> h >> k
     assert not host.is_convex(((0, 1, 2, 3, 4), (0, 3)))
     assert host.is_convex(((0, 1), (0, )))
@@ -966,8 +966,8 @@ def test_is_convex_walks_a_long_way_back():
 
 def test_rewrite_symmetric_reads_back_without_trace():
     from discopy import symmetric
-    x = symmetric.Ty("x")
-    f, g, h = (symmetric.Box(name, x, x) for name in "fgh")
+    X = symmetric.Ty("X")
+    f, g, h = (symmetric.Box(name, X, X) for name in "fgh")
     rewrite, = (f >> g).to_hypergraph().rewrite(
         (f.to_hypergraph(), h.to_hypergraph()))
     assert str(rewrite) == "h >> g"
@@ -975,19 +975,19 @@ def test_rewrite_symmetric_reads_back_without_trace():
 
 def test_boundary_complement_is_linear_in_identity_wires():
     from discopy import symmetric
-    x = symmetric.Ty("x")
-    f = symmetric.Box("f", x, x).to_hypergraph()
-    host = symmetric.Hypergraph.id(x).tensor(*8 * [f])
-    pattern = symmetric.Hypergraph.id(x ** 8)
+    X = symmetric.Ty("X")
+    f = symmetric.Box("f", X, X).to_hypergraph()
+    host = symmetric.Hypergraph.id(X).tensor(*8 * [f])
+    pattern = symmetric.Hypergraph.id(X ** 8)
     match = next(host.match(pattern))
     assert len(list(host.complements(pattern, match))) == 1
 
 
 def test_rewrite_errors():
-    x, y = map(Ty, "xy")
-    f = Box("f", x, y).to_hypergraph()
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y).to_hypergraph()
     with raises(AxiomError):
-        list(f.rewrite((f, H.id(x))))
+        list(f.rewrite((f, H.id(X))))
     with raises(AxiomError, match="not the hole"):
         f.plug(f)
 
@@ -1004,9 +1004,9 @@ def test_Rewriter_interaction_combinators():
 def test_Rewriter_substitute_is_the_pushout():
     from discopy import symmetric
     for module in (symmetric, None):
-        x = Ty("x") if module is None else module.Ty("x")
+        X = Ty("X") if module is None else module.Ty("X")
         box = Box if module is None else module.Box
-        f, g, m = box("f", x, x), box("g", x, x), box("m", x @ x, x)
+        f, g, m = box("f", X, X), box("g", X, X), box("m", X @ X, X)
         host = (f @ g >> m >> f >> g).to_hypergraph()
         left, right = (f >> g).to_hypergraph(), (g >> f).to_hypergraph()
         for match in host.match(left):
@@ -1018,10 +1018,10 @@ def test_Rewriter_substitute_is_the_pushout():
 
 def test_Rewriter_keeps_offsets():
     from discopy import symmetric
-    x = symmetric.Ty("x")
-    f, g = symmetric.Box("f", x, x), symmetric.Box("g", x, x)
-    state = symmetric.Box("s", symmetric.Ty(), x)
-    host = (x @ state >> f @ x >> x @ g >> f @ x).to_hypergraph()
+    X = symmetric.Ty("X")
+    f, g = symmetric.Box("f", X, X), symmetric.Box("g", X, X)
+    state = symmetric.Box("s", symmetric.Ty(), X)
+    host = (X @ state >> f @ X >> X @ g >> f @ X).to_hypergraph()
     left, right = g.to_hypergraph(), (g >> g).to_hypergraph()
     match, = host.match(left)
     context, = host.complements(left, match)
@@ -1034,33 +1034,33 @@ def test_Rewriter_keeps_offsets():
 
 
 def test_Rewriter_merges_spiders():
-    x = Ty("x")
-    f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
-    rewriter = Rewriter(H.copy(x) >> (f >> g) @ (f >> g))
-    assert rewriter.normalize((f >> g, H.id(x))) == 2
-    assert rewriter.to_hypergraph() == H.copy(x)
+    X = Ty("X")
+    f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
+    rewriter = Rewriter(H.copy(X) >> (f >> g) @ (f >> g))
+    assert rewriter.normalize((f >> g, H.id(X))) == 2
+    assert rewriter.to_hypergraph() == H.copy(X)
 
 
 def test_Rewriter_errors():
-    x = Ty("x")
-    f = Box("f", x, x).to_hypergraph()
+    X = Ty("X")
+    f = Box("f", X, X).to_hypergraph()
     with raises(AxiomError):
-        Rewriter(f).normalize((H.id(x), f))
+        Rewriter(f).normalize((H.id(X), f))
     with raises(AxiomError):
         Rewriter(f).normalize((f, H.id(Ty())))
-    left = H.copy(x) >> f @ x
+    left = H.copy(X) >> f @ X
     with raises(AxiomError):
         Rewriter(left).substitute(left, left, ((0, 1), (0, )))
 
 
 def test_Rewriter_rules_are_rewritable():
     from discopy import symmetric
-    x, f = symmetric.Ty("x"), symmetric.Box("f", symmetric.Ty("x"),
-                                            symmetric.Ty("x"))
+    X, f = symmetric.Ty("X"), symmetric.Box("f", symmetric.Ty("X"),
+                                            symmetric.Ty("X"))
     host = (f >> f).to_hypergraph()
-    for cod, wires in [(x @ x, (1, 1)), (symmetric.Ty(), ())]:
+    for cod, wires in [(X @ X, (1, 1)), (symmetric.Ty(), ())]:
         rule = symmetric.Hypergraph(
-            x, cod, (f, ), ((0, ), (((0, ), (1, )), ), wires))
+            X, cod, (f, ), ((0, ), (((0, ), (1, )), ), wires))
         with raises(AxiomError, match="not rewritable"):
             Rewriter(host).normalize((rule, rule))
 
@@ -1069,11 +1069,11 @@ def test_Rewriter_is_convex_stops_at_the_last_writer():
     # next#402: the ids of a rewriter are no topological order, so its walk
     # read the whole cone below each match, half the host on a chain.
     from discopy import symmetric
-    x = symmetric.Ty("x")
-    f, g, h = (symmetric.Box(name, x, x).to_hypergraph() for name in "fgh")
+    X = symmetric.Ty("X")
+    f, g, h = (symmetric.Box(name, X, X).to_hypergraph() for name in "fgh")
     reads = []
     for n in (8, 64):
-        rewriter = Rewriter(symmetric.Hypergraph.id(x).then(*n * [f, g]))
+        rewriter = Rewriter(symmetric.Hypergraph.id(X).then(*n * [f, g]))
         rewriter.normalize((f >> g, h))
         rewriter.box_wires = Counted(rewriter.box_wires)
         match, = rewriter.homomorphisms(h >> h, boxes={0: 2 * n})
@@ -1086,18 +1086,18 @@ def test_Rewriter_ranks_agree_with_the_whole_cone():
     # The fast is_convex of a Rewriter against its slow walk, and its ranks
     # against the wiring, along random rewrites of random hosts.
     from discopy import symmetric
-    x = symmetric.Ty("x")
-    f, g, h = (symmetric.Box(name, x, x) for name in "fgh")
-    m, d = symmetric.Box("m", x @ x, x), symmetric.Box("d", x, x @ x)
+    X = symmetric.Ty("X")
+    f, g, h = (symmetric.Box(name, X, X) for name in "fgh")
+    m, d = symmetric.Box("m", X @ X, X), symmetric.Box("d", X, X @ X)
     rules = [(left.to_hypergraph(), right.to_hypergraph()) for left, right in [
-        (f >> g, h), (d >> m, f), (m >> f, symmetric.Swap(x, x) >> m >> g),
-        (d >> g @ x, d >> x @ g), (h, d >> m), (f @ g, h @ h),
-        (g @ f, symmetric.Swap(x, x))]]
+        (f >> g, h), (d >> m, f), (m >> f, symmetric.Swap(X, X) >> m >> g),
+        (d >> g @ X, d >> X @ g), (h, d >> m), (f @ g, h @ h),
+        (g @ f, symmetric.Swap(X, X))]]
     rng = random.Random(0)
     for _ in range(40):
-        diagram = symmetric.Diagram.id(x @ x)
+        diagram = symmetric.Diagram.id(X @ X)
         for _ in range(rng.randrange(12)):
-            box = rng.choice([f, g, h, m, d, symmetric.Swap(x, x)])
+            box = rng.choice([f, g, h, m, d, symmetric.Swap(X, X)])
             if len(box.dom) <= len(diagram.cod):
                 i = rng.randrange(len(diagram.cod) - len(box.dom) + 1)
                 diagram >>= diagram.cod[:i] @ box\
@@ -1123,36 +1123,36 @@ def test_Rewriter_ranks_agree_with_the_whole_cone():
 
 
 def test_rewriting_edge_cases():
-    x = Ty("x")
-    f, g, h, k = (Box(name, x, x).to_hypergraph() for name in "fghk")
-    m = Box("m", x @ x, x).to_hypergraph()
+    X = Ty("X")
+    f, g, h, k = (Box(name, X, X).to_hypergraph() for name in "fghk")
+    m = Box("m", X @ X, X).to_hypergraph()
     assert list((f >> f).homomorphisms(f @ f, injective=True)) == []
     assert list((f >> f).homomorphisms(f @ f))
-    assert list(m.homomorphisms(H.copy(x) >> m)) == []
+    assert list(m.homomorphisms(H.copy(X) >> m)) == []
     assert not (f >> f).is_convex(((0, 0), (0, )))
-    diamond = f >> H.copy(x) >> g @ h >> H.merge(x) >> k
+    diamond = f >> H.copy(X) >> g @ h >> H.merge(X) >> k
     match, = diamond.homomorphisms(f)
     assert diamond.is_convex(match)
-    glued = f >> H.copy(x) >> g @ x
+    glued = f >> H.copy(X) >> g @ X
     match, = glued.homomorphisms(f >> g)
     assert list(glued.complements(f >> g, match)) == []
 
 
 def test_rewrite_keeps_the_offsets():
     from discopy import symmetric
-    x = symmetric.Ty("x")
-    f, g = symmetric.Box("f", x, x), symmetric.Box("g", x, x)
-    a, k = symmetric.Box("a", symmetric.Ty(), x), symmetric.Box("k", x @ x, x)
+    X = symmetric.Ty("X")
+    f, g = symmetric.Box("f", X, X), symmetric.Box("g", X, X)
+    a, k = symmetric.Box("a", symmetric.Ty(), X), symmetric.Box("k", X @ X, X)
     rewrite, = (f @ a >> k).to_hypergraph().rewrite(
         (f.to_hypergraph(), g.to_hypergraph()))
     assert str(rewrite) == "g @ a >> k"
 
 
 def test_complements_are_lazy():
-    x = Ty("x")
-    f, g = (Box(name, x, x).to_hypergraph() for name in "fg")
-    host = H.spiders(1, 40, x) >> f.tensor(*39 * [f])
-    assert next(host.rewrite((H.id(x), f >> g))) is not None
+    X = Ty("X")
+    f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
+    host = H.spiders(1, 40, X) >> f.tensor(*39 * [f])
+    assert next(host.rewrite((H.id(X), f >> g))) is not None
 
 
 def test_decoder():
@@ -1166,28 +1166,28 @@ def test_decoder():
     from discopy.cmap import CMap
     from discopy.hypergraph import Decoder
     from discopy.tensor import Dim, Tensor
-    x = markov.Ty("x")
-    f, g = markov.Box("f", x, x), markov.Box("g", x, x)
-    side_by_side = markov.Diagram((markov.Layer(f, g), ), x @ x, x @ x)
+    X = markov.Ty("X")
+    f, g = markov.Box("f", X, X), markov.Box("g", X, X)
+    side_by_side = markov.Diagram((markov.Layer(f, g), ), X @ X, X @ X)
     for foliate, expected in ((False, f @ g), (True, side_by_side)):
-        decoder = Decoder(markov.Diagram, x @ x, (0, 1), foliate=foliate)
+        decoder = Decoder(markov.Diagram, X @ X, (0, 1), foliate=foliate)
         decoder.place(f, (0, ), (2, ))
         decoder.place(g, (1, ), (3, ))
         assert decoder.close((2, 3)) == expected
     for fuse in (False, True):
-        decoder = Decoder(markov.Diagram, x, (0, ), fuse=fuse)
-        decoder.place(markov.Copy(x), (0, ), (1, 2))
+        decoder = Decoder(markov.Diagram, X, (0, ), fuse=fuse)
+        decoder.place(markov.Copy(X), (0, ), (1, 2))
         assert len(decoder.close((2, 1)).inside) == (1 if fuse else 2)
-    state, drop = markov.Box("s", markov.Ty(), x), markov.Cofunction(x @ x, [0])
-    decoder = Decoder(markov.Diagram, x, (0, ))
+    state, drop = markov.Box("s", markov.Ty(), X), markov.Cofunction(X @ X, [0])
+    decoder = Decoder(markov.Diagram, X, (0, ))
     decoder.place(state, (), (1, ))
-    assert decoder.close((0, 1)) == x @ state
+    assert decoder.close((0, 1)) == X @ state
     assert drop.to_map().to_hypergraph().to_diagram() == drop
-    decoder = Decoder(markov.Diagram, x, (0, ))
+    decoder = Decoder(markov.Diagram, X, (0, ))
     assert decoder.beside((1, 2), (0, 1), ()) == 1
     assert decoder.beside((1, 2), (), (2, 0)) == 0
     assert decoder.beside((1, 2), (1, 0), (2, )) is None
-    sx = symmetric.Ty("x")
+    sx = symmetric.Ty("X")
     for box in (symmetric.Box("f", sx, sx),
                 symmetric.Box("h", sx, sx) + symmetric.Box("k", sx, sx)):
         decoded = Hypergraph[symmetric.Diagram].from_box(box).to_diagram()
@@ -1199,8 +1199,8 @@ def test_decoder():
 
 
 def test_atoms():
-    x, y = Ty("x"), Ty("y")
-    f = Box("f", x, y)
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
     graph = f.to_hypergraph()
     assert graph.atoms() == graph.to_diagram().atoms()
     assert f in graph.atoms()
@@ -1217,10 +1217,10 @@ def test_Hypergraph_make_methods_insert_in_one_pass(monkeypatch):
     for method, legs in [("make_bijective", (1, 2)),
                          ("make_left_monogamous", (2, 3)),
                          ("make_right_monogamous", (3, 2))]:
-        x = Ty("x")
-        graph = H.spiders(*legs, x)
+        X = Ty("X")
+        graph = H.spiders(*legs, X)
         for _ in range(9):
-            graph = graph @ H.spiders(*legs, x)
+            graph = graph @ H.spiders(*legs, X)
         scans = []
         monkeypatch.setattr(
             H, "scan_types", lambda self, spiders=None: scans.append(self))
@@ -1235,12 +1235,12 @@ def test_Hypergraph_make_left_monogamous_merges_in_port_order():
     them in the iteration order of a ``set`` of port indices: the ports of
     the first spider below are ``{6, 7, 8}``, which iterates ``8, 6, 7``.
     """
-    x = Ty("x")
-    effect = H.spiders(3, 0, x)
+    X = Ty("X")
+    effect = H.spiders(3, 0, X)
     graph = (effect @ effect @ effect).make_left_monogamous()
     assert [dom for dom, _ in graph.wires[1]]\
         == [(6, 7, 8), (3, 4, 5), (0, 1, 2)]
-    assert graph.boxes == 3 * (Spider(3, 1, x), )
+    assert graph.boxes == 3 * (Spider(3, 1, X), )
 
 
 def test_Hypergraph_make_monogamous_inserts_in_one_pass(monkeypatch):
@@ -1249,8 +1249,8 @@ def test_Hypergraph_make_monogamous_inserts_in_one_pass(monkeypatch):
     wires and the types of the result once, i.e. it builds one hypergraph
     rather than one per box, which also keeps it off the recursion limit.
     """
-    x = Ty("x")
-    transpose = Box("f", x, x).transpose().to_hypergraph()
+    X = Ty("X")
+    transpose = Box("f", X, X).transpose().to_hypergraph()
     graph = transpose
     for _ in range(9):
         graph = graph @ transpose
@@ -1291,10 +1291,10 @@ def test_Hypergraph_explicit_trace_of_n_wires_is_the_n_nested_ones():
     from discopy import compact, frobenius
     from discopy.feedback import comarkov, markov, symmetric
     for module in (symmetric, markov, comarkov, compact, frobenius):
-        x, a = module.Ty("x"), module.Ty("a")
+        X, A = module.Ty("X"), module.Ty("A")
         for n in (1, 2, 3):
             for left in (False, True):
-                typ = x ** n @ a if left else a @ x ** n
+                typ = X ** n @ A if left else A @ X ** n
                 graph = module.Box("f", typ, typ).to_hypergraph()
                 nested = graph
                 for _ in range(n):
@@ -1314,7 +1314,7 @@ def test_Hypergraph_explicit_trace_builds_the_onion_in_one_call(monkeypatch):
     from discopy import compact, frobenius
     for module in (compact, frobenius):
         graph = module.Box(
-            "f", module.Ty("x") ** 8, module.Ty("x") ** 8).to_hypergraph()
+            "f", module.Ty("X") ** 8, module.Ty("X") ** 8).to_hypergraph()
         for left in (False, True):
             calls, init = [], module.Hypergraph.__init__
 
@@ -1348,8 +1348,8 @@ def test_Hypergraph_explicit_trace_keeps_an_overridden_factory(monkeypatch):
         calls.append(left)
         return pivotal_trace(cls, diagram, left)
 
-    x = frobenius.Ty("x")
-    graph = frobenius.Box("f", x ** 8, x ** 8).to_hypergraph()
+    X = frobenius.Ty("X")
+    graph = frobenius.Box("f", X ** 8, X ** 8).to_hypergraph()
     onion = graph.explicit_trace(4)
     monkeypatch.setattr(
         frobenius.Diagram, "Trace", classmethod(overridden))
@@ -1367,8 +1367,8 @@ def test_Hypergraph_trace_backward_wires_loops(monkeypatch):
     of the loop.
     """
     import inspect
-    x = Ty("x")
-    scalar = H.spiders(0, 0, x)
+    X = Ty("X")
+    scalar = H.spiders(0, 0, X)
     graph = scalar.tensor(*19 * [scalar])
     explicit_trace, calls = H.explicit_trace, []
 
@@ -1392,26 +1392,26 @@ def test_Hypergraph_then_and_tensor_scan_what_they_fuse(monkeypatch):
     assert_isatomic = hypergraph.assert_isatomic
     monkeypatch.setattr(hypergraph, "assert_isatomic", lambda *args: (
         scanned.append(args), assert_isatomic(*args))[1])
-    x = Ty("x")
-    f = Box("f", x, x).to_hypergraph()
+    X = Ty("X")
+    f = Box("f", X, X).to_hypergraph()
     counts = []
     for n in (8, 64):
         scanned.clear()
-        H.id(x).then(*n * [f]).tensor(*n * [f])
+        H.id(X).then(*n * [f]).tensor(*n * [f])
         counts.append(len(scanned))
     assert counts[1] <= 8 * counts[0]
     with raises(AxiomError):
-        H(x, x, (), ((0, ), (), (0, )), {0: Ty("y")})
+        H(X, X, (), ((0, ), (), (0, )), {0: Ty("Y")})
 
 
 def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
     from discopy.closed.markov import (
         Ty, Box, Cofunction, Copy, Curry, Diagram)
     from discopy.markov import Layer
-    a = Ty("a")
-    b = a >> a
-    layer = Layer(Cofunction(a @ a, []), Box("f", Ty(), b))
-    term = Curry(Diagram(inside=(layer, ), dom=a @ a, cod=b), n=1, left=True)
+    A = Ty("A")
+    b = A >> A
+    layer = Layer(Cofunction(A @ A, []), Box("f", Ty(), b))
+    term = Curry(Diagram(inside=(layer, ), dom=A @ A, cod=b), n=1, left=True)
     for diagram in (term, term >> Copy(term.cod)):
         graph = diagram.to_hypergraph()
         assert type(graph).str_transparency(graph)

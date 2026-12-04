@@ -40,10 +40,10 @@ Axioms
 A ribbon category is a braided pivotal category, such that
 the trace of the braid is unitary.
 
->>> x = Ty("x")
->>> twist_l = Braid(x, x).trace(left=True)
->>> twist_r = Braid(x, x).trace(left=False)
->>> eq = Equation(twist_l >> twist_l[::-1], Id(x), twist_r >> twist_r[::-1])
+>>> X = Ty("X")
+>>> twist_l = Braid(X, X).trace(left=True)
+>>> twist_r = Braid(X, X).trace(left=False)
+>>> eq = Equation(twist_l >> twist_l[::-1], Id(X), twist_r >> twist_r[::-1])
 >>> eq.draw(margins=(.2, 0), doctest="docs/_static/ribbon/twist-untwist.svg")
 
 .. image:: /_static/ribbon/twist-untwist.svg
@@ -54,7 +54,7 @@ the twist is the trace of the braid :cite:`Selinger10`.
 This is made explicit by drawing wires as ribbons,
 i.e. two parallel wires with the twist drawn as the double braid.
 
->>> ribbon_twist = Diagram.twist(x).to_ribbons()
+>>> ribbon_twist = Diagram.twist(X).to_ribbons()
 >>> eq = Equation(ribbon_twist, twist_l.to_ribbons())
 >>> eq.draw(symbol="$\\\\mapsto$", wire_labels=False,
 ...     doctest="docs/_static/balanced/ribbon_twist.svg")
@@ -65,7 +65,7 @@ A ribbon category is strict whenever the twist is the identity.
 Strict ribbon categories have diagrams with knots, i.e. ribbons where the two
 parallel wires coincide and the twist is the identity.
 
->>> eq_strict = Equation(twist_l, Id(x), twist_r)
+>>> eq_strict = Equation(twist_l, Id(X), twist_r)
 >>> eq_strict.draw(margins=(.2, .1), doctest="docs/_static/ribbon/strict.svg")
 
 .. image:: /_static/ribbon/strict.svg
@@ -77,15 +77,15 @@ doubled into a coloured ribbon, a braid becomes two ribbons crossing (the one
 going under is shadowed), a twist becomes a ribbon turning over and a cup or
 cap becomes a ribbon folding back.
 
->>> y, z = Ty("y"), Ty("z")
->>> f, g = Box("f", x @ y, x @ y), Box("g", x @ y, x @ y)
->>> diagram = (f @ z
-...     >> x @ y @ Twist(z)
-...     >> x @ Braid(y, z)
-...     >> Braid(x, z) @ y
-...     >> z @ g
-...     >> Braid(z, x) @ y
-...     >> x @ Braid(z, y)).trace(left=False)
+>>> Y, Z = map(Ty, "YZ")
+>>> f, g = Box("f", X @ Y, X @ Y), Box("g", X @ Y, X @ Y)
+>>> diagram = (f @ Z
+...     >> X @ Y @ Twist(Z)
+...     >> X @ Braid(Y, Z)
+...     >> Braid(X, Z) @ Y
+...     >> Z @ g
+...     >> Braid(Z, X) @ Y
+...     >> X @ Braid(Z, Y)).trace(left=False)
 >>> diagram.to_ribbons().draw(
 ...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
 
@@ -112,9 +112,9 @@ class Layer(pivotal.Layer):
 
     Example
     -------
-    >>> x, y = Ty("x"), Ty("y")
-    >>> tangle = Tangle(Braid(x, y))
-    >>> assert Layer(tangle, x) == Layer(Tangle(Braid(x, y) @ x))
+    >>> X, Y = map(Ty, "XY")
+    >>> tangle = Tangle(Braid(X, Y))
+    >>> assert Layer(tangle, X) == Layer(Tangle(Braid(X, Y) @ X))
     """
 
 
@@ -180,8 +180,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         Example
         -------
 
-        >>> x = Ty("x")
-        >>> braided_twist = Diagram.twist(x).to_ribbons()
+        >>> X = Ty("X")
+        >>> braided_twist = Diagram.twist(X).to_ribbons()
 
         .. image:: /_static/balanced/twist_dual_rail.svg
         """
@@ -197,8 +197,8 @@ class BraidWord(traced.Diagram.BraidWord, Diagram.Box):
     are: crossing ``i`` of ``n`` wires goes to crossing ``n - i``, over
     stays over, and the word is read backwards.
 
-    >>> x, y, z = map(Ty, "xyz")
-    >>> braid = BraidWord(x @ y @ z, [1, -2])
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> braid = BraidWord(X @ Y @ Z, [1, -2])
     >>> assert braid.r.to_generators() == braid.to_generators().r
     """
     def rotate(self, left=False):
@@ -214,9 +214,9 @@ class BraidWord(traced.Diagram.BraidWord, Diagram.Box):
         Tensoring a braid word as :meth:`.braided.BraidWord.tensor` does,
         or as a :class:`Tangle` when a tangle is beside it.
 
-        >>> x = Ty("x")
-        >>> braid = BraidWord(x @ x, [1])
-        >>> assert braid @ Tangle(Twist(x)) == Tangle(braid @ Twist(x))
+        >>> X = Ty("X")
+        >>> braid = BraidWord(X @ X, [1])
+        >>> assert braid @ Tangle(Twist(X)) == Tangle(braid @ Twist(X))
         """
         if any(isinstance(other, Tangle) for other in others):
             empty = self.Tangle(self.id(self.dom[:0]))
@@ -240,8 +240,8 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
         The half-turn rotation of a braid is the braid of the adjoints, from
         ``cod.r`` to ``dom.r``, with the same strand over.
 
-        >>> x, y = Ty("x"), Ty("y")
-        >>> for braid in [Braid(x, y), Braid(x, y).dagger()]:
+        >>> X, Y = map(Ty, "XY")
+        >>> for braid in [Braid(X, Y), Braid(X, Y).dagger()]:
         ...     assert (braid.r.dom, braid.r.cod) == (braid.cod.r, braid.dom.r)
         ...     assert braid.r.is_dagger == braid.is_dagger
         """
@@ -381,19 +381,19 @@ class Tangle(Diagram.Box):
 
     Example
     -------
-    >>> x, y = Ty("x"), Ty("y")
-    >>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-    >>> twists = Twist(x) >> Twist(x)[::-1]
-    >>> assert (snake >> twists).foliation() == Id(x)
-    >>> loop = Cap(x, x.r) >> Twist(x) @ x.r >> Cup(x, x.r)
+    >>> X, Y = map(Ty, "XY")
+    >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> twists = Twist(X) >> Twist(X)[::-1]
+    >>> assert (snake >> twists).foliation() == Id(X)
+    >>> loop = Cap(X, X.r) >> Twist(X) @ X.r >> Cup(X, X.r)
     >>> assert loop.foliation() == Tangle(loop)
-    >>> left = Braid(x, y) @ x >> y @ Braid(x, x) >> Braid(y, x) @ x
-    >>> right = x @ Braid(y, x) >> Braid(x, x) @ y >> x @ Braid(x, y)
+    >>> left = Braid(X, Y) @ X >> Y @ Braid(X, X) >> Braid(Y, X) @ X
+    >>> right = X @ Braid(Y, X) >> Braid(X, X) @ Y >> X @ Braid(X, Y)
     >>> assert Tangle(left) == Tangle(right)
 
     A tangle draws as its generators.
 
-    >>> Tangle(Cap(x, x.r) >> Twist(x) @ x.r >> Braid(x, x.r)).draw(
+    >>> Tangle(Cap(X, X.r) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
     ...     doctest="docs/_static/ribbon/tangle.svg", figsize=(2, 3))
 
     .. image:: /_static/ribbon/tangle.svg
@@ -437,9 +437,9 @@ class Tangle(Diagram.Box):
         Parameters:
             diagram : A ribbon diagram of plumbing.
 
-        >>> x = Ty("x")
-        >>> assert Tangle.normal_form(Braid(x, x) >> Braid(x, x)[::-1])\\
-        ...     == Id(x @ x)
+        >>> X = Ty("X")
+        >>> assert Tangle.normal_form(Braid(X, X) >> Braid(X, X)[::-1])\\
+        ...     == Id(X @ X)
         """
         letters, dom, seen = cls.letters(diagram), diagram.dom, []
         while letters not in seen:
@@ -491,9 +491,9 @@ class Tangle(Diagram.Box):
         Parameters:
             layer : The layer.
 
-        >>> x = Ty("x")
-        >>> assert Tangle.from_layer(Layer(x, Twist(x)))\\
-        ...     == Tangle(x @ Twist(x))
+        >>> X = Ty("X")
+        >>> assert Tangle.from_layer(Layer(X, Twist(X)))\\
+        ...     == Tangle(X @ Twist(X))
         """
         diagram = cls.ar((layer, ), layer.dom, layer.cod)
         try:
@@ -514,8 +514,8 @@ class Tangle(Diagram.Box):
         """
         The crossings, cups, caps and twists of the tangle.
 
-        >>> x = Ty("x")
-        >>> assert Tangle(Twist(x)).to_generators() == Twist(x)
+        >>> X = Ty("X")
+        >>> assert Tangle(Twist(X)).to_generators() == Twist(X)
         """
         return self.generators
 
@@ -524,8 +524,8 @@ class Tangle(Diagram.Box):
         """
         Whether the tangle is the identity, as far as its form shows.
 
-        >>> x = Ty("x")
-        >>> assert Tangle(Twist(x) >> Twist(x)[::-1]).is_identity
+        >>> X = Ty("X")
+        >>> assert Tangle(Twist(X) >> Twist(X)[::-1]).is_identity
         """
         return not self.generators.inside
 
@@ -554,8 +554,8 @@ class Tangle(Diagram.Box):
         Serialise a tangle by its generators.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty("x")
-        >>> tangle = Tangle(Cap(x, x.r) >> Twist(x) @ x.r)
+        >>> X = Ty("X")
+        >>> tangle = Tangle(Cap(X, X.r) >> Twist(X) @ X.r)
         >>> assert loads(dumps(tangle)) == tangle
         """
         return dict(factory=factory_name(type(self)),
@@ -581,8 +581,8 @@ class Tangle(Diagram.Box):
         A generator interrupts the run, from which point the layers are
         those of an ordinary :meth:`.monoidal.Diagram.tensor`.
 
-        >>> x = Ty("x")
-        >>> assert Tangle(Twist(x)).tensor(x) == Tangle(Twist(x) @ x)
+        >>> X = Ty("X")
+        >>> assert Tangle(Twist(X)).tensor(X) == Tangle(Twist(X) @ X)
         """
         generators, i = self.generators, 0
         while i < len(others) and (
