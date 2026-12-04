@@ -77,13 +77,14 @@ from __future__ import annotations
 import numpy as np
 
 from discopy.linear import monoidal as bang
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.optyx import channel, photonic
 from discopy.optyx.core import diagram, zw
 from discopy.optyx.utils.misc import hashable
+from discopy.utils import export
 
 
-@factory
+@category
 class Ty(bang.Ty):
     """
     A type of terms: a tensor of :data:`qubit` and its bang.
@@ -112,7 +113,7 @@ class Ty(bang.Ty):
 qubit = Ty("qubit")
 
 
-@factory
+@category
 class Term(bang.Diagram):
     """
     A term on qubits with bangs, i.e. a diagram of
@@ -129,7 +130,9 @@ class Term(bang.Diagram):
     def to_channel(self) -> channel.Diagram:
         """
         Compile a term to an optical protocol, sending each box to its own
-        ``to_channel``.
+        ``to_channel``, a bang included: optyx channels are no linear
+        category, so the term is compiled layer by layer rather than by a
+        :class:`~discopy.linear.monoidal.Functor`.
 
         Example
         -------
@@ -138,12 +141,17 @@ class Term(bang.Diagram):
         >>> assert term.to_channel() == Contraction(qubit).to_channel()\\
         ...     >> U.bang().to_channel() @ Weakening(qubit).to_channel()
         """
-        return bang.Functor(
-            ob_map=Ty.to_channel, ar_map=lambda box: box.to_channel(),
-            dom=Term, cod=channel.Diagram)(self)
+        result = channel.Diagram.id(Ty.to_channel(self.dom))
+        for layer in self.inside:
+            head, *tail = (
+                channel.Diagram.id(Ty.to_channel(x))
+                if isinstance(x, bang.Ty) else x.to_channel() for x in layer)
+            result = result >> head.tensor(*tail)
+        return result
 
 
-class Box(bang.Box, Term):
+@Term.extend
+class Box(bang.Diagram.Box, Term):
     """
     A box on one qubit, whose ``data`` is the unitary of one photon in its
     two modes: its image is that gate on the dual-rail qubit, heralded.
@@ -180,6 +188,7 @@ class Box(bang.Box, Term):
             >> Dereliction(qubit).to_channel()
 
 
+@Term.extend
 class Bang(bang.Bang, Box):
     """
     The bang of a term on one qubit made of boxes, whose image is the
@@ -209,6 +218,7 @@ class Bang(bang.Bang, Box):
         return photonic.Gate(unitary.T, 2, 2, f"!{self.arg}")
 
 
+@Term.extend
 class Dereliction(bang.Dereliction, Box):
     """
     The dereliction of :mod:`linear.monoidal <discopy.linear.monoidal>`,
@@ -225,13 +235,7 @@ class Dereliction(bang.Dereliction, Box):
             self.dom.to_channel(), self.cod.to_channel())
 
 
-class Digging(bang.Digging, Box):
-    """
-    The digging of :mod:`linear.monoidal <discopy.linear.monoidal>`, which
-    has no image in optyx.
-    """
-
-
+@Term.extend
 class Contraction(bang.Contraction, Box):
     """
     The contraction of :mod:`linear.monoidal <discopy.linear.monoidal>`,
@@ -247,6 +251,7 @@ class Contraction(bang.Contraction, Box):
             self.dom.to_channel(), self.cod.to_channel())
 
 
+@Term.extend
 class Weakening(bang.Weakening, Box):
     """
     The weakening of :mod:`linear.monoidal <discopy.linear.monoidal>`,
@@ -262,6 +267,7 @@ class Weakening(bang.Weakening, Box):
             self.dom.to_channel(), self.cod.to_channel())
 
 
+@Term.extend
 class Exchange(bang.Exchange, Box):
     """
     The exchange of :mod:`linear.monoidal <discopy.linear.monoidal>`, the swap.
@@ -277,23 +283,9 @@ class Exchange(bang.Exchange, Box):
         return swap.dagger() if self.is_dagger else swap
 
 
-class Laxator(bang.Laxator, Box):
-    """
-    The laxator of :mod:`linear.monoidal <discopy.linear.monoidal>`, which
-    has no image in optyx.
-    """
-
-
 Id = Term.id
-Term.box_factory = Box
-Term.bang_factory = Bang
-Term.dereliction_factory = Dereliction
-Term.digging_factory = Digging
-Term.contraction_factory = Contraction
-Term.weakening_factory = Weakening
-Term.exchange_factory = Exchange
-Term.laxator_factory = Laxator
 
-TermBase, Variable, Constant, Application, Kappa, Let = (
-    kappa_calculus(Term))
-Ty.term_factory = TermBase
+TermBase = kappa_calculus(Term)
+Ty.TermBase = TermBase
+
+export(__name__)

@@ -13,10 +13,10 @@ def test_module():
     torch = importorskip("torch")
     from discopy.neural.torch import Module
     x, h = Dims(4), Dims(8)
-    layer = Box('layer', x, h, module=torch.nn.Linear(4, 8))
-    relu = Box('relu', h, h, module=torch.nn.ReLU())
-    head = Box('head', h, x, module=torch.nn.Linear(8, 4))
-    add = Box('add', x @ x, x, module=torch.add)
+    layer = Box("layer", x, h, module=torch.nn.Linear(4, 8))
+    relu = Box("relu", h, h, module=torch.nn.ReLU())
+    head = Box("head", h, x, module=torch.nn.Linear(8, 4))
+    add = Box("add", x @ x, x, module=torch.add)
     residual = Network.copy(x) >> (layer >> relu >> head) @ x >> add
     module = Module(residual)
     inputs = torch.ones(5, 4)
@@ -27,7 +27,7 @@ def test_module():
     assert all(p.grad is not None for p in module.parameters())
     twice = Module(layer >> head >> layer >> head)
     assert len(list(twice.boxes)) == 2 == len(list(twice.parameters())) // 2
-    outputs = Module(layer >> Box('split', h, x @ x, module=lambda v: (
+    outputs = Module(layer >> Box("split", h, x @ x, module=lambda v: (
         v[:, :4], v[:, 4:])))(inputs)
     assert tuple(output.shape for output in outputs) == ((5, 4), (5, 4))
     with raises(AxiomError, match="layer: Expected a shape ending in"):
@@ -42,7 +42,7 @@ def parametric(torch, tied):
     from discopy import para
     x, w = Dims(3), Dims(Dim(3, 3))
     cell = para.Markov[Network](x, x, param=w, inside=Box(
-        'cell', x @ w, x, module=lambda v, W: torch.tanh(v @ W)))
+        "cell", x @ w, x, module=lambda v, W: torch.tanh(v @ W)))
     return (cell >> cell).reparam(Network.copy(w)) if tied else cell >> cell
 
 
@@ -118,8 +118,8 @@ def test_module_unhashable():
 
     x = Dims(2)
     first, second = Scaled(2, 2), Scaled(2, 2)
-    module = Module(Box('first', x, x, module=first)
-                    >> Box('second', x, x, module=second))
+    module = Module(Box("first", x, x, module=first)
+                    >> Box("second", x, x, module=second))
     assert list(module.boxes) == [first, second]
 
 
@@ -128,8 +128,8 @@ def test_compile():
     torch = importorskip("torch")
     from discopy.neural.torch import Module
     x = Dims(3)
-    layer = Box('layer', x, x, module=torch.nn.Linear(3, 3))
-    add = Box('add', x @ x, x, module=torch.add)
+    layer = Box("layer", x, x, module=torch.nn.Linear(3, 3))
+    add = Box("add", x @ x, x, module=torch.add)
     module = Module(Network.copy(x) >> layer @ x >> add)
     inputs = torch.rand(2, 3)
     assert torch.allclose(torch.compile(module)(inputs), module(inputs))
@@ -139,8 +139,8 @@ def test_copy_runs_its_own_parameters():
     torch = importorskip("torch")
     from discopy.neural.torch import Module
     x = Dims(3)
-    layer = Box('layer', x, x, module=torch.nn.Linear(3, 3))
-    add = Box('add', x @ x, x, module=torch.add)
+    layer = Box("layer", x, x, module=torch.nn.Linear(3, 3))
+    add = Box("add", x @ x, x, module=torch.add)
     module = Module(Network.copy(x) >> layer @ x >> layer @ x >> add)
     inputs = torch.rand(2, 3)
     expected = module(inputs)
@@ -170,13 +170,13 @@ def test_law_learns_an_inverse():
     from discopy import cat
     from discopy.neural.torch import Law
     torch.manual_seed(0)
-    A, B = cat.Ob('A'), cat.Ob('B')
-    G, F = cat.Box('G', A, B), cat.Box('F', B, A)
+    A, B = cat.Ob("A"), cat.Ob("B")
+    G, F = cat.Box("G", A, B), cat.Box("F", B, A)
     g, f = torch.nn.Linear(3, 3), torch.nn.Linear(3, 3)
     x = Dims(3)
     H = cat.Functor(
         ob_map={A: x, B: x},
-        ar_map={G: Box('G', x, x, module=g), F: Box('F', x, x, module=f)},
+        ar_map={G: Box("G", x, x, module=g), F: Box("F", x, x, module=f)},
         cod=Network)
     laws = [Law(cat.Equation(G >> F, cat.Id(A), name="cycle_A"), H),
             Law(cat.Equation(F >> G, cat.Id(B), name="cycle_B"), H)]

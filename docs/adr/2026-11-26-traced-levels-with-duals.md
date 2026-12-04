@@ -52,9 +52,9 @@ pivotal with time steps?", and the identity delay moved to the semantics.
 
 ## Consequences
 
-- `pivotal.Diagram.trace_factory` is the `Trace` box rather than a class method. A category
+- `pivotal.Diagram.Trace` is the `Trace` box rather than a class method. A category
   whose trace is not a box, e.g. `tensor.Diagram`, `quantum.circuit.Circuit`, the diagrams of
-  optyx and `peirce.beta`, sets `trace_factory = dual_trace` and keeps a time-stepped delay of
+  optyx and `peirce.beta`, sets `Trace = dual_trace` and keeps a time-stepped delay of
   its own. `Hypergraph.explicit_trace` and `CMap.explicit_trace` open a pivotal trace into its
   cups and caps, as they did.
 - A drawing of a trace at these levels labels its loop with the traced type, not its adjoint:
