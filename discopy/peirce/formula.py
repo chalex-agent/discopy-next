@@ -690,7 +690,10 @@ class Formula(closed.markov.TermBase):
         conjunction is a tensor, a negation a :class:`Cut`, a disjunction
         ``~(~p & ~q)``, an implication Peirce's scroll ``~(p & ~q)``, an
         existential a spider out of nothing, a universal ``~Exists(~...)``
-        and equality a spider into nothing, all white.
+        and equality a spider into nothing, all white. A complement these
+        make of a cut is the diagram inside it, see :func:`complement`, so
+        ``Forall(X)(lambda x: P(x) <= Q(x))`` is ``~Exists(X)(lambda x: P(x)
+        & ~Q(x))``, with no double cut.
 
         A variable of a sort ``T >> Prop`` is a wire of the subsets of
         ``T``, applied by the box ``In`` of membership, one of ``T >> U`` a
@@ -767,7 +770,8 @@ class Formula(closed.markov.TermBase):
             return ((p <= q) & (q <= p)).relation(context)
         elif name in ("And", "Or", "Implies"):
             p, q = (arg.relation(arg.freevars) for arg in args)
-            p, q = ~p if name == "Or" else p, q if name == "And" else ~q
+            p = complement(p) if name == "Or" else p
+            q = q if name == "And" else complement(q)
             result = self.wiring(
                 free, args[0].freevars + args[1].freevars) >> p @ q
             result = result if name == "And" else ~result
@@ -801,7 +805,8 @@ class Formula(closed.markov.TermBase):
         inside = body.relation(free + [var])
         spider = D.id(D.ob().tensor(*(self.wire(v.cod) for v in free)))\
             @ D.Spider(0, 1, self.wire(typ))
-        return spider >> inside if name == "Exists" else ~(spider >> ~inside)
+        return spider >> inside if name == "Exists"\
+            else ~(spider >> complement(inside))
 
     def comprehension(self) -> Formula:
         """
@@ -1089,6 +1094,21 @@ Prop = Sort("Prop")
 """ The sort of truth values. """
 
 Top, Bottom, Not, And, Or, Implies, Iff = map(Formula.logical, CONNECTIVES)
+
+
+def complement(diagram: alpha.Diagram) -> alpha.Diagram:
+    """
+    The complement ``~d`` of a diagram, or ``e`` when it is ``~e``, so that
+    the diagram of a formula has no double cut its connectives make, see
+    :meth:`Formula.to_diagram`.
+
+    >>> p = alpha.Box("p")
+    >>> assert complement(p) == ~p and complement(~p) == p
+    """
+    box = diagram.boxes[0] if len(diagram.boxes) == 1 else None
+    if isinstance(box, alpha.Cut) and box == diagram and box.is_complement:
+        return box.arg.negative()
+    return ~diagram
 
 
 def propositional(diagram: alpha.Diagram) -> alpha.Diagram:

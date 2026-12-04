@@ -367,3 +367,36 @@ def test_model_of_formulas():
     tensor = Pred(u).eval(model, context=[v, u])
     assert tensor.dom == Dim(2, 2)
     assert tensor.array.reshape(2, 2).astype(int).tolist() == [[1, 0], [1, 0]]
+
+
+def test_inferences_on_relations():
+    R, S = Box("R", x, x), Box("S", x, x)
+    steps = [DoubleCut(R), DoubleCut(R.negative()), DoubleCut(R & ~S),
+             Erase(R), Erase(R & S), Insert(R.negative()),
+             Iterate(R, S), Iterate(R, ~S, is_dagger=True),
+             Iterate(R.negative(), S.negative())]
+    assert Erase(R).cod == Spider(1, 0, x) >> Spider(0, 1, x)
+    assert Iterate(R, S).cod == R & ~(R & S)
+    for n in (1, 2):
+        relations = list(product((0, 1), repeat=n * n))
+        for r, s in product(relations, repeat=2) if n == 1\
+                else zip(relations, relations[::-1]):
+            M = Model(ob={"x": n}, ar={"R": r, "S": s})
+            for step in steps + [~step for step in steps]:
+                assert all((M(layer.dom).array <= M(layer.cod).array).all()
+                           for layer in step.inside), step
+            for step in steps:
+                if not isinstance(step, (Erase, Insert)):
+                    assert M(step.dom) == M(step.cod), step
+
+
+def test_double_cuts_of_formulas():
+    X = Sort("X")
+    P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
+    clean = Forall(X)(lambda v: P(v) <= Q(v)).to_diagram()
+    assert clean.double_cut() is None
+    twice = Forall(X)(lambda v: ~~(P(v) <= Q(v))).to_diagram()
+    proof = twice.eliminate_double_cuts()
+    assert type(proof) is Rewrite and proof.cod == clean
+    layer, = proof.inside
+    assert layer.frame(0) == twice.to_drawing()

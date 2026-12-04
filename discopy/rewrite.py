@@ -141,9 +141,33 @@ class Layer[category](cat.Box, TestableGeneric):
 
     @property
     def steps(self) -> tuple[Step, ...]:
-        """ The steps of the holes, in the order of the boxes. """
-        return tuple(box.data for box in self.context.boxes
-                     if isinstance(box.data, Step))
+        """
+        The steps of the holes, in the order of the boxes, those inside the
+        args of a box in the order of its args, e.g. a hole inside a bubble.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Interchange(f, g)
+        >>> layer = Layer(step.hole.bubble() >> f @ X)
+        >>> assert layer.steps == (step, )
+        >>> assert layer.dom == step.dom.bubble() >> f @ X
+        """
+        return tuple(self.holes(self.context))
+
+    @staticmethod
+    def holes(diagram: monoidal.Diagram):
+        """
+        The steps of the holes of a diagram, inside the args of its boxes too.
+
+        Parameters:
+            diagram : The diagram with holes.
+        """
+        for box in diagram.boxes:
+            if isinstance(box.data, Step):
+                yield box.data
+            for arg in getattr(box, "args", ()):
+                yield from Layer.holes(arg)
 
     def fill(self, side) -> monoidal.Diagram:
         """
@@ -161,18 +185,30 @@ class Layer[category](cat.Box, TestableGeneric):
     def frame(self, t: float) -> Drawing:
         """
         The drawing of the context with each hole drawn by the frame of its
-        step at time ``t``, see :meth:`Step.frame`.
+        step at time ``t``, see :meth:`Step.frame`, a box with holes inside
+        its args drawn around their frames, e.g. a bubble.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> layer = Layer(Interchange(f, g).hole.bubble())
+        >>> assert layer.frame(0) == layer.dom.to_drawing()
         """
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.monoidal import Functor
-        return Functor(
-            ob_map=lambda x: x.to_drawing(),
-            ar_map=lambda box: box.data.frame(t)
-            if isinstance(box.data, Step) else box.to_drawing(),
-            dom=self.context.ar, cod=Drawing)(self.context)
+
+        def ar_map(box):
+            if isinstance(box.data, Step):
+                return box.data.frame(t)
+            if any(next(self.holes(arg), None) for arg in box.args):
+                return box.to_drawing([functor(arg) for arg in box.args])
+            return box.to_drawing()
+        functor = Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
+                          dom=self.context.ar, cod=Drawing)
+        return functor(self.context)
 
     def to_tree(self) -> dict:
         """
@@ -423,6 +459,34 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             tuple(self.Layer(around(layer.context))
                   for layer in self.inside),
             around(self.dom), around(self.cod))
+
+    def bubble(self, **params) -> Rewrite:
+        """
+        The rewrite inside a bubble, deep inference: each layer with its
+        context in the bubble, see :meth:`~discopy.monoidal.Diagram.bubble`,
+        from the bubble of the domain to that of the codomain.
+
+        Parameters:
+            params : Passed to :meth:`~discopy.monoidal.Diagram.bubble`.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> inside = Interchange(f, g).bubble()
+        >>> assert inside.dom == Interchange(f, g).dom.bubble()
+        >>> assert inside.cod == Interchange(f, g).cod.bubble()
+        >>> _ = inside.to_gif(tween=8, timestep=80, loop=True,
+        ...     doctest="docs/_static/rewrite/bubble.gif")
+
+        .. image:: /_static/rewrite/bubble.gif
+            :align: center
+        """
+        return self.ar(
+            tuple(self.Layer(layer.context.bubble(**params))
+                  for layer in self.inside),
+            self.dom.bubble(**params), self.cod.bubble(**params))
 
     def tensor(self, other: Rewrite | monoidal.Diagram) -> Rewrite:
         """

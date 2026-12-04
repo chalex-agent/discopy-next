@@ -684,8 +684,8 @@ class Box(monoidal.Box, Diagram):
     def time_step(self, value: int):
         self._time_step = value
 
-    def to_drawing(self):
-        result = super().to_drawing()
+    def to_drawing(self, args=None):
+        result = super().to_drawing(args)
         if self.args:
             return result
         if result.box.drawing_name:

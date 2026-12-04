@@ -181,3 +181,108 @@ def test_diagram_agrees_with_its_formula():
         assert model(formula.to_diagram()) == model(diagram)
         assert formula.eval(model) == model(diagram)
     check()
+
+
+def entails(M, rewrite):
+    return all((M(layer.dom).array <= M(layer.cod).array).all()
+               for layer in rewrite.inside)
+
+
+white_graphs = [p, q, p @ ~q, ~(p @ q), ~~p, Id(Ty())]
+inferences = [DoubleCut(d) for d in white_graphs + [
+    d.negative() for d in white_graphs]] + [Erase(d) for d in white_graphs]\
+    + [Insert(d.negative()) for d in white_graphs] + [
+        Iterate(d, e) for d in white_graphs for e in white_graphs[:4]] + [
+        Iterate(d.negative(), e.negative()) for d in white_graphs[:3]
+        for e in white_graphs[:3]]
+
+
+def test_inferences_are_sound():
+    for P, Q in product((False, True), repeat=2):
+        M = Model(ar={"p": P, "q": Q})
+        for step in inferences:
+            assert entails(M, step), step
+            assert entails(M, ~step), step
+            side = p if step.dom.colour == white else p.negative()
+            assert entails(M, step.whisker(left=side, right=side)), step
+            if step.dom.colour == black:
+                assert entails(M, step.bubble()), step
+            if not isinstance(step, (Erase, Insert)):
+                assert M(step.dom) == M(step.cod), step
+                assert entails(M, step.dagger()), step
+
+
+def test_negative_reverses():
+    for step in inferences:
+        negative = step.negative()
+        assert (negative.dom, negative.cod) == (
+            step.cod.negative(), step.dom.negative())
+        assert negative.negative() == step
+        assert ((~step).dom, (~step).cod) == (~step.cod, ~step.dom)
+
+
+def test_erase_and_insert_by_region():
+    with raises(AxiomError):
+        Erase(p.negative())
+    with raises(AxiomError):
+        Insert(p)
+    with raises(AxiomError):
+        Erase(p).dagger()
+    with raises(AxiomError):
+        Insert(p.negative()).dagger()
+    assert Erase(p).negative() == Insert(p.negative())
+    assert (Erase(q).whisker(left=p).dom, Erase(q).whisker(left=p).cod)\
+        == (p @ q, p)
+
+
+def test_reversible_inferences():
+    for step in (DoubleCut(p @ ~q), Iterate(p, ~q)):
+        assert step.dagger().dagger() == step
+        assert (step >> step.dagger()).cod == step.dom
+    assert Iterate(p, q).dom == p @ ~q
+    assert Iterate(p, q).cod == p @ ~(p @ q)
+    assert DoubleCut(p).dom == ~~p == Cut(Cut(p, dom=Ty.id(black)))
+
+
+def test_deep_inference():
+    step = DoubleCut(q.negative()).whisker(left=p.negative()).bubble()
+    layer, = step.inside
+    assert layer.steps == (DoubleCut(q.negative()), )
+    assert (step.dom, step.cod) == (~(p @ ~~q), ~(p @ q))
+    assert layer.frame(0) == step.dom.to_drawing()
+    assert layer.frame(1) == step.cod.to_drawing()
+    assert len(step.frames(2)) >= 3
+
+
+def test_eliminate_double_cuts():
+    for d in (~~~p, ~(p @ ~~(q @ ~~~~p)), ~~p @ ~~~~q, p @ q):
+        proof = d.eliminate_double_cuts()
+        assert proof.cod.double_cut() is None
+        assert all(isinstance(step, DoubleCut)
+                   for layer in proof.inside for step in layer.steps)
+        for P, Q in product((False, True), repeat=2):
+            M = Model(ar={"p": P, "q": Q})
+            assert M(proof.dom) == M(proof.cod)
+    assert (~~~p).eliminate_double_cuts().cod == ~p
+    assert (~(p @ ~~(q @ ~~~~p))).eliminate_double_cuts().cod\
+        == ~(p @ q @ p)
+
+
+def test_modus_ponens_gif():
+    proof = Iterate(p, ~q, is_dagger=True)\
+        >> DoubleCut(q).whisker(left=p) >> Erase(p).whisker(right=q)
+    assert (proof.dom, proof.cod) == (p @ ~(p @ ~q), q)
+    frames = proof.frames(2)
+    assert frames[0] == proof.dom.to_drawing()
+    assert frames[-1] == proof.cod.to_drawing()
+
+
+def test_formula_has_no_double_cut():
+    from discopy.peirce.formula import Prop, Not
+    P, Q = Prop("p"), Prop("q")
+    for formula in (P <= Q, Not(P) | Q, Not(P) <= Not(Q), (P <= Q) | P):
+        diagram = formula.to_diagram()
+        assert diagram.double_cut() is None, formula
+        for a, b in product((False, True), repeat=2):
+            M = Model(ar={"p": a, "q": b})
+            assert formula.eval(M) == M(diagram)
