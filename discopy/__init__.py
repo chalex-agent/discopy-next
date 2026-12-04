@@ -47,6 +47,7 @@ from discopy import (
     quantum,
     lambek,
     peirce,
+    montague,
     drawing,
     utils,
     config,
