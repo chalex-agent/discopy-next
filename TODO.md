@@ -20,7 +20,7 @@
 >
 > Do the work yourself and do not create another thread. When finished, use `send_thread_message` to report the PR URL, merge status, and any blockers to `T-2dac708e-9f80-4af8-8397-d5611c475d2e`.
 
-- [ ] Cut as a Factory of alpha.Diagram, extended by beta.Diagram; bubble calls self.Cut
+- [WIP] @T-01a24090-2026-12-04 10:37 Cut as a Factory of alpha.Diagram, extended by beta.Diagram; bubble calls self.Cut
 - [ ] str(~p) prints ~p on default boundaries, Cut(...) otherwise; str_transparency holds
 - [ ] Empty peirce types carry white or black; Model.__call__ raises on any other colour; alpha.Ty restricted or test/cat.py EXAMPLES checked
 - [ ] No redundant cuts in black: & | relative_sum par in either colour with the fewest cuts; negative_functor reuses one functor
