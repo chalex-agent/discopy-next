@@ -1341,7 +1341,7 @@ class Factory[**P, T](Declaration[P, T]):
     """
     The class of a generator, declared once by the category introducing it
     and built on first access by every level below, i.e. every subclass of
-    the category decorated with :func:`~discopy.utils.factory`, see
+    the category decorated with :func:`~discopy.utils.category`, see
     :meth:`Testable.factory`.
 
     Its function is the class it builds the others from, its root, e.g.

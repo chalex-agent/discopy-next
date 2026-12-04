@@ -51,7 +51,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
 from discopy.abc import DaggerMonoidalCategory
-from discopy.cat import factory
+from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.markov import Equation  # noqa: F401
 from discopy.feedback import markov
@@ -63,7 +63,7 @@ class Wire(symmetric.Wire, closed.markov.Wire):
     """ A closed feedback object is a closed object with a time step. """
 
 
-@factory
+@category
 class Ty(  # ty: ignore[inconsistent-mro]
         closed.markov.Ty, markov.Ty, symmetric.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
@@ -187,7 +187,7 @@ class Unitype(closed.markov.Unitype, Exp):
         return cls(tree.get("time_step", 0))
 
 
-@factory
+@category
 class Diagram(closed.markov.Diagram, markov.Diagram, symmetric.Diagram):
     """
     A closed feedback diagram is a closed diagram and a Markov feedback

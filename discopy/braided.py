@@ -77,7 +77,7 @@ from typing import ClassVar
 
 from discopy import monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
-from discopy.cat import factory, kappa_calculus, Structural
+from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.planegraph import between
 from discopy.python import finset
@@ -111,7 +111,7 @@ class Layer(monoidal.Layer):
     """
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram, BraidedCategory):
     """
     A braided diagram is a monoidal diagram with :class:`Braid` boxes.

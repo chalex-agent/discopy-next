@@ -228,7 +228,7 @@ from discopy.abc import (
     DaggerMonoidalCategory, SymmetricCategory, TracedCategory)
 from discopy.python import finset
 from discopy.utils import (
-    assert_isinstance, assert_iscomposable, unbiased, factory, RichDisplay)
+    assert_isinstance, assert_iscomposable, unbiased, category, RichDisplay)
 
 if TYPE_CHECKING:
     from discopy import monoidal
@@ -365,7 +365,7 @@ def swap_colours(wire):
     return result
 
 
-@factory
+@category
 @dataclass
 class Drawing(
         SymmetricCategory["monoidal.Ty", "Drawing"],

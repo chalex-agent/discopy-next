@@ -60,7 +60,7 @@ Example
 from __future__ import annotations
 
 from discopy import markov
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.linear import symmetric as swaps
 from discopy.utils import export
 
@@ -69,7 +69,7 @@ class Layer(markov.Layer, swaps.Layer):
     """ A Markov linear layer, with permutations as plumbing. """
 
 
-@factory
+@category
 class Diagram(markov.Diagram, swaps.Diagram):
     """
     A Markov linear diagram is a Markov diagram and a symmetric linear

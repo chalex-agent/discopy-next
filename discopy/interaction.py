@@ -109,7 +109,7 @@ from discopy.cat import assert_iscomposable
 from discopy.feedback import symmetric as traced
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, BinaryBoxConstructor, factory, classproperty, unbiased,
+    AxiomError, BinaryBoxConstructor, category, classproperty, unbiased,
     assert_isinstance,
     factory_name, from_tree, get_origin, resolve_factory)
 
@@ -1220,7 +1220,7 @@ Compact[compact.Diagram].dagger_monoidality_symmetric\
         within=SymmetricCategory)
 
 
-@factory
+@category
 class Net(compact.Diagram):
     """
     An interaction net :cite:p:`Lafont97` is a compact diagram whose boxes

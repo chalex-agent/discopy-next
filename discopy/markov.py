@@ -100,7 +100,7 @@ from discopy import (
 from discopy.abc import (
     ComarkovCategory, DaggerCategory, DaggerMonoidalCategory, MarkovCategory)
 from discopy.testable import FUEL, Equation as AbstractEquation, axiom
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
 from discopy.python import finset
@@ -132,7 +132,7 @@ class Layer(symmetric.Layer):
     """
 
 
-@factory
+@category
 class Diagram(symmetric.Diagram, MarkovCategory):
     """
     A Markov diagram is a symmetric diagram with :class:`Copy` boxes.

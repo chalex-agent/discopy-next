@@ -344,12 +344,12 @@ from typing import ClassVar
 
 from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.lambek import categorial
 from discopy.utils import export
 
 
-@factory
+@category
 class Ty(closed.markov.Ty):
     "An implicative type, the type of an abstract categorial grammar."
     Variable: ClassVar[type["closed.markov.Variable"]]
@@ -375,7 +375,7 @@ class Exp(closed.markov.Exp):
     ob = Ty
 
 
-@factory
+@category
 class Diagram(closed.markov.Diagram):
     """
     An abstract diagram is a closed diagram with words as boxes, i.e. a

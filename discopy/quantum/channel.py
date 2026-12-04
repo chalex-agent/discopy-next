@@ -44,7 +44,7 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 from __future__ import annotations
 
 from discopy import frobenius, messages, tensor
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.frobenius import Box
 from discopy.abc import (
     ComarkovCategory, CompactCategory, DaggerMonoidalCategory)
@@ -217,7 +217,7 @@ def Q(dim=Dim(1)) -> CQ:
     return CQ(quantum=dim)
 
 
-@factory
+@category
 class Channel(
         Array, CompactCategory, ComarkovCategory, DaggerMonoidalCategory):
     """

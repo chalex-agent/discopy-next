@@ -58,7 +58,7 @@ swap of its codomain.
 from __future__ import annotations
 
 from discopy import messages, symmetric
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.linear import monoidal as planar
 from discopy.utils import export
 
@@ -67,7 +67,7 @@ class Layer(symmetric.Layer):
     """ A symmetric linear layer, with permutations as plumbing. """
 
 
-@factory
+@category
 class Diagram(planar.Diagram, symmetric.Diagram):
     """
     A symmetric linear diagram is a linear diagram and a symmetric diagram,

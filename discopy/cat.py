@@ -38,7 +38,7 @@ Summary
         :nosignatures:
         :toctree:
 
-        factory
+        category
         dumps
         loads
         kappa_calculus
@@ -137,7 +137,7 @@ from discopy.testable import (
     Serialisable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
-    factory,
+    category,
     factory_key,
     factory_name,
     from_tree,
@@ -417,7 +417,7 @@ class FreeCategory(Category):
         return self[::-1]
 
 
-@factory
+@category
 class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
@@ -1483,7 +1483,7 @@ Bubble = Box.from_args
 
 
 @Arrow.factory
-@factory
+@category
 class Functor(Category[type, "Functor"]):
     """
     A functor is a pair of maps :code:`ob_map` and :code:`ar_map` and an
@@ -1676,10 +1676,10 @@ class Functor(Category[type, "Functor"]):
         TypeError: A functor has no tree: its ob_map is a Python callable, \
 which JSON cannot hold.
         """
-        for category in (self.dom, self.cod):
-            if not utils.is_discopy_class(category):
+        for C in (self.dom, self.cod):
+            if not utils.is_discopy_class(C):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
-                    type(category).__name__))
+                    type(C).__name__))
         tree = {"factory": factory_name(type(self))}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
@@ -1709,10 +1709,10 @@ which JSON cannot hold.
             else value for key, value in tree[attr]}
             for attr in ("ob_map", "ar_map"))
         dom, cod = map(resolve_factory, (tree["dom"], tree["cod"]))
-        for category in (dom, cod):
-            if not utils.is_discopy_class(category):
+        for C in (dom, cod):
+            if not utils.is_discopy_class(C):
                 raise AttributeError(messages.NO_SUCH_CLASS.format(
-                    factory_name(category)))
+                    factory_name(C)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
     @classmethod
@@ -1858,7 +1858,7 @@ which JSON cannot hold.
 Arrow.Atom = Box
 
 
-@factory
+@category
 class Transformation(Category[Functor, "Transformation"]):
     """
     A (not necessarily natural) transformation between two parallel functors.

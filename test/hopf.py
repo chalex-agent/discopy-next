@@ -209,7 +209,7 @@ def test_repr_is_transparent():
 
 
 def test_intertwiner_is_a_network_between_modules():
-    """#145: an intertwiner is its own factory, holding the tensor network
+    """#145: an intertwiner is a category of its own, holding the tensor network
     between the spaces of its modules, and its trees carry the generators of
     its algebra and the action of each module."""
     from discopy import (  # noqa: F401  (used by eval)

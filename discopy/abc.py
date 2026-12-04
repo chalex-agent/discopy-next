@@ -122,7 +122,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
 
     The class variable ``ar`` is the level of the hierarchy a class belongs
     to: the class itself unless it subclasses one decorated with
-    :func:`~discopy.utils.factory`, e.g. the ``ar`` of a box is its diagram
+    :func:`~discopy.utils.category`, e.g. the ``ar`` of a box is its diagram
     category, which is how the composite of two boxes is a diagram.
     """
     ob: ClassVar[type]

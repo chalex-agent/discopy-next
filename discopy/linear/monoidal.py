@@ -67,14 +67,14 @@ from typing import ClassVar, Self
 
 from discopy import monoidal, messages
 from discopy.abc import DaggerCategory, LinearCategory, MonoidalCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.linear import cat
 from discopy.testable import Factory
 from discopy.utils import (
     export, AxiomError, assert_isinstance, get_origin)
 
 
-@factory
+@category
 class Ty(monoidal.Ty):
     """
     A type with a bang, a monoidal type whose wires may be
@@ -151,7 +151,7 @@ class BangOb(cat.BangOb, monoidal.Wire):
 Ty.declare(Factory(BangOb), "Bang")
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
     """
     A diagram in the free linear category: a monoidal diagram with

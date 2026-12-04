@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING
 
 from discopy import messages, monoidal
 from discopy.abc import Category
-from discopy.cat import factory, Functor
+from discopy.cat import category, Functor
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.lambek import thue
 from discopy.monoidal import Ty
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     import nltk
 
 
-@factory
+@category
 class Tree:
     """
     A tree is a rule for the ``root`` and a list of trees called ``branches``,

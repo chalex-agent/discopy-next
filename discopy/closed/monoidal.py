@@ -79,7 +79,7 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable,
     Testable, TestableGeneric, axiom)
-from discopy.cat import AlphaEquivalence, Renamed, factory
+from discopy.cat import AlphaEquivalence, Renamed, category
 # pylint: disable-next=unused-import  # still imported from this module
 from discopy.cat import Canonical  # noqa: F401
 from discopy.utils import (
@@ -108,7 +108,7 @@ class Wire(monoidal.Wire):
         return self
 
 
-@factory
+@category
 class Ty(monoidal.Ty):
     """
     A biclosed type is a monoidal type that can be exponentiated.
@@ -381,7 +381,7 @@ class Under(Exp):
         return f"({exponent} >> {base})"
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
     """
     A biclosed diagram is a monoidal diagram

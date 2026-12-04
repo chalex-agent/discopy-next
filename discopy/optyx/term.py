@@ -77,14 +77,14 @@ from __future__ import annotations
 import numpy as np
 
 from discopy.linear import monoidal as bang
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.optyx import channel, photonic
 from discopy.optyx.core import diagram, zw
 from discopy.optyx.utils.misc import hashable
 from discopy.utils import export
 
 
-@factory
+@category
 class Ty(bang.Ty):
     """
     A type of terms: a tensor of :data:`qubit` and its bang.
@@ -113,7 +113,7 @@ class Ty(bang.Ty):
 qubit = Ty("qubit")
 
 
-@factory
+@category
 class Term(bang.Diagram):
     """
     A term on qubits with bangs, i.e. a diagram of

@@ -36,10 +36,10 @@ from discopy.testable import TestableGeneric
 from discopy.kleisli.monad import Monad
 from discopy.python.function import Function
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name)
+    assert_iscomposable, assert_ismember, category, factory_name)
 
 
-@factory
+@category
 class Channel[monad](Category, TestableGeneric):
     """
     A channel is a morphism in the Kleisli category of a monad ``M``, i.e. a

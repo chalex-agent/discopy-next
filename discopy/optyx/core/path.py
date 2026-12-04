@@ -138,7 +138,7 @@ from discopy.abc import Nat
 from discopy.cat import assert_iscomposable
 from discopy.utils import (
     export,
-    AxiomError, factory, factory_key, factory_name, from_tree,
+    AxiomError, category, factory_key, factory_name, from_tree,
     resolve_factory, unbiased)
 import discopy.matrix as underlying
 from discopy.tensor import Tensor
@@ -175,7 +175,7 @@ def npperm(matrix):
     return p / 2 ** (n - 1)
 
 
-@factory
+@category
 class Matrix(underlying.Matrix):
     """
     Matrix with photon creations and post-selections,

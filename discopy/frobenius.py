@@ -119,7 +119,7 @@ from discopy import (
     hypergraph, symmetric)
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
-from discopy.cat import factory, parameters
+from discopy.cat import category, parameters
 from discopy.feedback.closed import markov as traced
 from discopy.testable import Rule
 from discopy.python import finset
@@ -175,7 +175,7 @@ class Wire(compact.Wire):
     windings = (0, )
 
 
-@factory
+@category
 class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     """
     A frobenius type is a compact type with frobenius objects inside, and a
@@ -275,7 +275,7 @@ Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         return variables, TermBase.cast(function(*variables))
 
 
-@factory
+@category
 class Dim(monoidal.Dim, Ty):
     """
     A dimension is a tuple of integers greater than one seen as a type. Its
@@ -334,7 +334,7 @@ class Layer(compact.Layer):
             and value.ar.Cospan.ar is value.ar
 
 
-@factory
+@category
 class Diagram(
         compact.Diagram, traced.Diagram, comarkov.Diagram,
         HypergraphCategory):

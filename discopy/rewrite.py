@@ -89,7 +89,7 @@ from discopy import cat, messages
 from discopy.drawing import Drawing, tweened, to_gif
 from discopy.testable import TestableGeneric
 from discopy.utils import (
-    AxiomError, assert_isinstance, classproperty, factory)
+    AxiomError, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
     from discopy import monoidal
@@ -341,7 +341,7 @@ class Layer[category](cat.Box, TestableGeneric):
         return f"rewrite.Layer({self.context!r})"
 
 
-@factory
+@category
 class Rewrite[category](cat.Arrow, TestableGeneric):
     """
     A rewrite of diagrams of the ``category`` is a sequence of composable

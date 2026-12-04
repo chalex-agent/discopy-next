@@ -135,7 +135,7 @@ from discopy.abc import RibbonCategory
 from discopy.group import FiniteGroup, Action
 from discopy.testable import TestableGeneric
 from discopy.utils import (
-    assert_isinstance, assert_iscomposable, classproperty, factory,
+    assert_isinstance, assert_iscomposable, classproperty, category,
     factory_name, from_tree, get_origin, product, unbiased)
 
 Diagram = tensor.Diagram
@@ -988,7 +988,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         return cls(Dim(d), action)
 
 
-@factory
+@category
 class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     """
     The ribbon category :math:`\\mathrm{Rep}(H)` of representations of the

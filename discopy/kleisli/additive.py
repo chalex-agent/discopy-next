@@ -121,7 +121,7 @@ from discopy.kleisli.monad import Monad, Powerset, Subdistribution
 from discopy.python import function
 from discopy.python.additive import Function, Ty
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name, unbiased)
+    assert_iscomposable, assert_ismember, category, factory_name, unbiased)
 
 
 class Tagged:
@@ -230,7 +230,7 @@ def injection(offset: int, source: Ty, target: Ty) -> function.Function:
     return function.Function(inside, pack(source), pack(target))
 
 
-@factory
+@category
 class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
     """
     A channel is a morphism in the Kleisli category of a monad ``M`` with

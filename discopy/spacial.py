@@ -56,11 +56,11 @@ from __future__ import annotations
 
 from discopy import monoidal, cmap, hypergraph, messages
 from discopy.abc import SpacialCategory
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.utils import export
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram, SpacialCategory):
     """
     A spacial diagram is a monoidal diagram whose scalars slide.

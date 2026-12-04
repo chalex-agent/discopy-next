@@ -127,9 +127,9 @@ def test_copy_serialisation():
 
 
 def test_copy_factory():
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Recipe(Diagram):
         """ A subclass with its own copies. """
         ob = Ty

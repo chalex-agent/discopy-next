@@ -282,7 +282,7 @@ from discopy.cat import kappa_calculus, Structural
 from discopy.utils import (
     export,
     deprecated_alias,
-    factory, factory_name, assert_isinstance, AxiomError, from_tree,
+    category, factory_name, assert_isinstance, AxiomError, from_tree,
     subclass,
 )
 
@@ -388,7 +388,7 @@ class Wire(monoidal.Wire):
         return self.delay()
 
 
-@factory
+@category
 class Ty(monoidal.Ty):
     """ A feedback type is a monoidal type with a `delay`. """
     Atom = Wire
@@ -463,7 +463,7 @@ class Layer(monoidal.Layer):
                           normalise=False)
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram, TracedCategory):
     """
     A feedback diagram is a monoidal diagram with a :meth:`delay` endofunctor

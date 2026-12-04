@@ -142,9 +142,9 @@ def test_NamedGeneric_factory():
     from discopy.abc import Category
     from discopy.cmap import CMap
     from discopy.hypergraph import Hypergraph
-    from discopy.utils import NamedGeneric, factory
+    from discopy.utils import NamedGeneric, category
 
-    @factory
+    @category
     class F[dtype](Category, NamedGeneric):
         """ The arrows of a category parameterised by a dtype. """
 

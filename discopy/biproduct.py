@@ -91,7 +91,7 @@ from typing import ClassVar
 from discopy import comarkov, markov, matrix, messages, monoidal, symmetric
 from discopy.abc import (
     BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.testable import FUEL
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire)
@@ -185,7 +185,7 @@ class Paths(Counter):
             for path, n in self.items()})
 
 
-@factory
+@category
 class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
     """
     A biproduct diagram is a Markov and a comarkov diagram, whose plumbing is

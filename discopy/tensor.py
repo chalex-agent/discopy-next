@@ -56,7 +56,7 @@ from discopy import (
     cat, monoidal, rigid, frobenius, cmap, config, hypergraph,
     messages)
 from discopy.abc import DaggerMonoidalCategory, HypergraphCategory
-from discopy.cat import factory, assert_iscomposable
+from discopy.cat import category, assert_iscomposable
 from discopy.frobenius import Dim
 from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
     Array, Matrix, backend, set_backend, get_backend, repr_nonfinite,
@@ -74,7 +74,7 @@ if TYPE_CHECKING:
     import quimb.tensor
 
 
-@factory
+@category
 class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
     """
     A tensor is an :class:`~discopy.matrix.Array` with dimensions as domain
@@ -884,7 +884,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         return self.cod(array, self(other.dom), self(other.cod))
 
 
-@factory
+@category
 class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     """
     A tensor diagram is a frobenius diagram with tensor boxes.

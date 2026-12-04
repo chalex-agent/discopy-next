@@ -53,7 +53,7 @@ from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import no_strategy
-from discopy.utils import export, AxiomError, factory, factory_name
+from discopy.utils import export, AxiomError, category, factory_name
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -75,7 +75,7 @@ def negative_wire(wire: monoidal.Wire) -> monoidal.Wire:
     return result
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram):
     """
     An alpha diagram is a monoidal diagram on regions coloured :data:`white`

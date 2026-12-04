@@ -48,7 +48,7 @@ from typing import ClassVar
 
 from discopy import cat, messages
 from discopy.abc import Category, ComonadCategory, DaggerCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.utils import (
     export,
     AxiomError, assert_isinstance, factory_name, from_tree, get_origin)
@@ -125,7 +125,7 @@ class BangOb(Ob):
 Ob.Bang = BangOb
 
 
-@factory
+@category
 class Arrow(cat.Arrow, ComonadCategory):
     """
     An arrow in the free comonad category: a :class:`~discopy.cat.Arrow` with
