@@ -7,7 +7,7 @@
 > 5. discopy/rigid.py:868 [P2] custom `args` skip the rotation of a rotated box.
 > 6. discopy/peirce/formula.py:694 [P3] malformed sentence in `to_diagram`'s docstring.
 
-- [ ] test/peirce/beta.py:383 two-element models with equal and unequal pairs
+- [WIP] @T-8932a954-2026-12-04 18:29 test/peirce/beta.py:383 two-element models with equal and unequal pairs
 - [ ] monoidal.py:3490 given drawings reflected for a daggered box
 - [ ] monoidal.py:3808 dict ar_map into Drawing falls back to to_drawing
 - [ ] alpha.py:538 double cuts inside named cuts
