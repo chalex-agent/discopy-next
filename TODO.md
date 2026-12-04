@@ -10,6 +10,6 @@
 >
 > Follow `RULES.md` (start with `TODO.md`, commit and push to a branch, open a PR, delete `TODO.md` when done, add a `changelog.d/` fragment, run checks from `CONTRIBUTING.md`, handle CI and cubic review, and merge when green and approved).
 
-- [ ] Split Sortable (order_key, compare, <, <=, >, >=) out of Serialisable, inherited by every class that is ordered today
+- [WIP] @T-01a24090-2026-12-04 10:24 Split Sortable (order_key, compare, <, <=, >, >=) out of Serialisable, inherited by every class that is ordered today
 - [ ] Fix closed.markov.Diagram.box_to_term building terms at closed.markov rather than the caller's level, with a regression test on Alice loves a mortal
 - [ ] Changelog fragments, run the checks of CONTRIBUTING.md
