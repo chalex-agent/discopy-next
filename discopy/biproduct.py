@@ -845,10 +845,10 @@ def rewire(cls, box: Diagram.Box, arguments: list) -> list:
     cofunction, see :meth:`Diagram.from_cofunction`, is read as its inputs,
     copied and discarded, as a cofunction is in :mod:`~discopy.markov`.
 
-    >>> x = Ty('x')
-    >>> term = (Copy(x) >> Box('f', x @ x, x)).to_term()
+    >>> X = Ty("X")
+    >>> term = (Copy(X) >> Box("f", X @ X, X)).to_term()
     >>> print(term)
-    x(lambda x0: f(x0, x0))
+    X(lambda x0: f(x0, x0))
     """
     if isinstance(box, Matrix):
         columns = [[row[j] for row in box.rows] for j in range(len(box.cod))]

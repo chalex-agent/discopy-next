@@ -342,8 +342,8 @@ class Wire(monoidal.Wire):
         The wire at time step zero, which the string of a delayed wire
         delays, e.g. ``x.d``.
 
-        >>> x = Wire('x')
-        >>> assert x.delay().atoms() == x.dagger().atoms() == [x]
+        >>> X = Wire("X")
+        >>> assert X.delay().atoms() == X.dagger().atoms() == [X]
         """
         return [atom.reset() if isinstance(atom, Wire) else atom
                 for atom in super().atoms()]

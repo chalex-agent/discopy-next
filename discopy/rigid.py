@@ -203,8 +203,8 @@ class Wire(closed.monoidal.Wire):
 
     Example
     -------
-    >>> a = Wire("a")
-    >>> assert a.l.r == a.r.l == a and a != a.l.l != a.r.r
+    >>> A = Wire("A")
+    >>> assert A.l.r == A.r.l == A and A != A.l.l != A.r.r
     """
     serialised_attrs = ("name", "z", "dom", "cod")
 
@@ -229,8 +229,8 @@ class Wire(closed.monoidal.Wire):
         The wire with no winding, which the string of an adjoint rotates,
         e.g. ``x.r``.
 
-        >>> x = Wire("x")
-        >>> assert x.r.atoms() == x.l.atoms() == [x]
+        >>> X = Wire("X")
+        >>> assert X.r.atoms() == X.l.atoms() == [X]
         """
         dom, cod = (self.dom, self.cod) if self.z % 2 == 0\
             else (self.cod, self.dom)
