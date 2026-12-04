@@ -43,6 +43,25 @@ The double cut is the identity in every model:
 >>> for P, Q in product((False, True), repeat=2):
 ...     M = Model(ar={"p": P, "q": Q})
 ...     assert M(~~(p & ~q)) == M(p & ~q)
+
+An implication is Peirce's scroll: the formula ``p <= q`` is compiled to
+``p`` beside the cut of ``q``, all inside a cut, see
+:meth:`~discopy.peirce.formula.Formula.to_diagram`, which reads back as the
+formula ``~(p & ~q)`` with :meth:`Diagram.to_formula`, equal in every model:
+
+>>> from discopy.peirce.formula import Prop
+>>> implication = Prop("p") <= Prop("q")
+>>> scroll = implication.to_diagram()
+>>> assert scroll == ~(p @ ~q)
+>>> print(scroll.to_formula())
+~(p & ~q)
+>>> for P, Q in product((False, True), repeat=2):
+...     M = Model(ar={"p": P, "q": Q})
+...     assert implication.eval(M) == M(scroll) == scroll.to_formula().eval(M)
+>>> scroll.draw(doctest="docs/_static/peirce/scroll.svg")
+
+.. image:: /_static/peirce/scroll.svg
+    :align: center
 """
 
 from __future__ import annotations

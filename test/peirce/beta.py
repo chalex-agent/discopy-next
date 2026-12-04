@@ -258,15 +258,15 @@ def test_quantifiers_and_equality():
 def test_formula_printing():
     cases = {
         Forall(X)(lambda u: Rel(u, u) & ~Pred(u)): (
-            "Forall(X)(lambda u: R(u, u) & ~S(u))",
+            "X.forall(lambda u: R(u, u) & ~S(u))",
             r"\forall u.\, R(u, u) \wedge \neg S(u)"),
         Exists(X)(lambda y: Pred(y) & Rel(y, k)): (
-            "Exists(X)(lambda y: S(y) & R(y, k))",
+            "X.exists(lambda y: S(y) & R(y, k))",
             r"\exists y.\, S(y) \wedge R(y, k)"),
         Eq(k, k) <= Pred(k): ("Eq(k, k) <= S(k)", r"k = k \to S(k)"),
         Forall(X >> Prop)(lambda P: P(k)): (
-            "Forall(X >> Prop)(lambda P: P(k))", r"\forall P.\, P(k)"),
-        Exists(X)(Pred): ("Exists(X)(S)", r"\exists\, S"),
+            "(X >> Prop).forall(lambda P: P(k))", r"\forall P.\, P(k)"),
+        Exists(X)(Pred): ("X.exists(S)", r"\exists\, S"),
         Eq(X): ("Eq(X)", r"\mathrm{Eq}")}
     for formula, (string, latex) in cases.items():
         assert str(formula) == string and formula.to_latex() == latex

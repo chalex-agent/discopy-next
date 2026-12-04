@@ -80,6 +80,29 @@ relation of each:
 ...         M = Model(ob={"x": n}, ar={"R": r})
 ...         assert M(~~R) == M(R)
 
+A formula of first-order logic is compiled to a beta graph, see
+:meth:`~discopy.peirce.formula.Formula.to_diagram`: ``Forall(X)(lambda x:
+P(x) <= Q(x))``, every ``P`` is ``Q``, is ``~Exists(X)(lambda x: ~...)``, a
+cut around a line of identity out of nothing into Peirce's scroll of ``P``
+and ``Q``. It reads back as that formula, see
+:meth:`~discopy.peirce.alpha.Diagram.to_formula`, equal in every model of
+two elements:
+
+>>> X = Sort("X")
+>>> P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
+>>> formula = Forall(X)(lambda x: P(x) <= Q(x))
+>>> diagram = formula.to_diagram()
+>>> print(diagram.to_formula())
+~X.exists(lambda x0: ~~(P(x0) & ~Q(x0)))
+>>> for p, q in product(product((0, 1), repeat=2), repeat=2):
+...     M = Model(ob={"X": 2}, ar={"P": list(p), "Q": list(q)})
+...     assert formula.eval(M) == M(diagram) == diagram.to_formula().eval(M)
+>>> diagram.draw(
+...     figsize=(3.5, 7.5), doctest="docs/_static/peirce/forall.svg")
+
+.. image:: /_static/peirce/forall.svg
+    :align: center
+
 Axioms
 ------
 The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are stated on
