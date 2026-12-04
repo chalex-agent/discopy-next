@@ -320,9 +320,9 @@ def test_functor_casts_a_tuple_image():
 def test_subclass_as_functor_codomain():
     """ The reproducer of rel-int/discopy-next#463. """
     from discopy import markov
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Sub(Function):
         """ A subclass of ``Function``, e.g. one with its own ``__call__``. """
 

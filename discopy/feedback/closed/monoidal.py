@@ -53,7 +53,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
 from discopy.abc import DaggerMonoidalCategory
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
 from discopy.utils import export, factory_name
@@ -63,7 +63,7 @@ class Wire(feedback.Wire, closed.monoidal.Wire):
     """ A closed feedback object is a closed object with a time step. """
 
 
-@factory
+@category
 class Ty(closed.monoidal.Ty, feedback.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     Atom = Wire
@@ -105,7 +105,7 @@ class Under(Exp, closed.monoidal.Under):
     """ A base under an exponent with a time step, called with ``>>``. """
 
 
-@factory
+@category
 class Diagram(closed.monoidal.Diagram, feedback.Diagram):
     """
     A closed feedback diagram is a closed diagram and a feedback diagram.

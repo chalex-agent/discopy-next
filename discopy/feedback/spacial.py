@@ -47,7 +47,7 @@ from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, spacial
 from discopy.abc import SpacialTracedCategory
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire)
 from discopy.spacial import (  # noqa: F401  pylint: disable=unused-import
@@ -55,7 +55,7 @@ from discopy.spacial import (  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import export
 
 
-@factory
+@category
 class Diagram(spacial.Diagram, feedback.Diagram, SpacialTracedCategory):
     """
     A spacial feedback diagram is a spacial diagram and a feedback diagram.

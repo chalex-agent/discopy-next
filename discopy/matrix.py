@@ -52,7 +52,7 @@ from discopy.abc import (
     BiproductCategory, DaggerCategory, DaggerMonoidalCategory, Nat)
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
-    factory,
+    category,
     assert_iscomposable,
 )
 from discopy.utils import (
@@ -94,7 +94,7 @@ class Array[dtype](DaggerCategory, TestableGeneric, Serialisable):
     >>> assert m.dagger() == m.conjugate().transpose()
     """
     ob = Nat
-    ar: type  # The class of arrays, set on each subclass by @factory.
+    ar: type  # The class of arrays, set on each subclass by @category.
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -514,7 +514,7 @@ and 'Matrix[int]'
                         getattr(x, "diff", lambda _: 0)(var, **params))
 
 
-@factory
+@category
 class Matrix[dtype](
         BiproductCategory, DaggerMonoidalCategory, Array):
     """

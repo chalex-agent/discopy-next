@@ -54,7 +54,7 @@ from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
-    export, AxiomError, classproperty, factory, factory_name)
+    export, AxiomError, category, classproperty, factory_name)
 
 white, black = Colour("white"), Colour("black")
 """ The colours of the two regions, the page and the inside of a cut. """
@@ -93,7 +93,7 @@ class Region:
         return st.just(white)
 
 
-@factory
+@category
 class Ty(monoidal.Ty):
     """
     An alpha type is the empty type of a region, :data:`white` by default: a
@@ -141,7 +141,7 @@ class Ty(monoidal.Ty):
         return st.just(cls.id(dom or cod or white))
 
 
-@factory
+@category
 class Diagram(monoidal.Diagram):
     """
     An alpha diagram is a monoidal diagram on regions coloured :data:`white`

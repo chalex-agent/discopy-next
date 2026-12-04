@@ -90,7 +90,7 @@ from discopy.kleisli.monad import Maybe, Monad, Powerset, Seed, Subdistribution
 from discopy.python import function
 from discopy.python.multiplicative import Function, Ty
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name)
+    assert_iscomposable, assert_ismember, category, factory_name)
 
 
 class Row:
@@ -160,7 +160,7 @@ def unpack_value(value, ty: Ty) -> tuple:
     return value.values
 
 
-@factory
+@category
 class Channel[monad](Category, TestableGeneric):
     """
     A channel is a morphism in the Kleisli category of a monad ``M`` with

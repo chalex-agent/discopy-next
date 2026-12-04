@@ -91,7 +91,7 @@ from discopy import closed, monoidal, markov, cmap, hypergraph, messages
 from discopy.abc import (
     ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
 from discopy.testable import Serialisable
-from discopy.cat import factory, Structural
+from discopy.cat import category, Structural
 from discopy.utils import (
     export,
     AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
@@ -104,7 +104,7 @@ class Wire(closed.symmetric.Wire):
     """
 
 
-@factory
+@category
 class Ty(  # ty: ignore[inconsistent-mro]
         markov.Ty, closed.symmetric.Ty):
     """
@@ -129,6 +129,8 @@ class Ty(  # ty: ignore[inconsistent-mro]
     Constant: ClassVar[type["Constant"]]
     Application: ClassVar[Callable[..., "Application"]]
     Lambda: ClassVar[type["Lambda"]]
+    Tuple: ClassVar[type["Tuple"]]
+    Let: ClassVar[type["Let"]]
 
     def __mul__(self, other: Ty) -> Ty:
         return self.product(other)
@@ -296,7 +298,7 @@ class Unitype(Exp):
         return cls()
 
 
-@factory
+@category
 class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
     """
     A closed Markov diagram is both a markov and a symmetric closed diagram.
@@ -366,7 +368,8 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
             f"x{i}", typ)
                      for i, typ in enumerate(graph.spider_types)]
         outputs = [variables[i] for i in graph.cod_wires]
-        result = outputs[0] if len(outputs) == 1 else Tuple(*outputs)
+        result = outputs[0] if len(outputs) == 1\
+            else self.ob.Tuple(*outputs)
         for box, (dom_wires, cod_wires) in reversed(list(zip(
                 graph.boxes, graph.box_wires))):
             expression = self.box_to_term(
@@ -375,7 +378,7 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
             trivial = bound == [result] or not bound\
                 and isinstance(result, Tuple) and not result.terms
             result = expression if trivial\
-                else Let(expression, tuple(bound), result)
+                else self.ob.Let(expression, tuple(bound), result)
         return result
 
     @classmethod
@@ -389,7 +392,7 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         exponent = box.dom if len(factors) == 1\
             else factors[0].product(*factors[1:])
         constant = (exponent >> box.cod)(box.name)
-        return constant(args[0] if len(args) == 1 else Tuple(*args))
+        return constant(args[0] if len(args) == 1 else cls.ob.Tuple(*args))
 
 
 @Diagram.extend
@@ -683,8 +686,8 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             functor, context)  # ty: ignore[too-many-positional-arguments]
         if not self.cod.is_product:
             return result
-        return result >> functor(
-            Unpack(self.cod))  # ty: ignore[invalid-argument-type]
+        return result >> functor(functor.dom.Unpack(
+            self.cod))  # ty: ignore[invalid-argument-type]
 
     @property
     def is_linear(self) -> bool:
@@ -1038,6 +1041,7 @@ class Compound(TermBase):
         return (factory_key(type(self)), ) + self.parts
 
 
+@Ty.factory
 class Tuple(Compound):
     """
     The tupling of terms, its codomain is the :class:`Product` of theirs.
@@ -1094,8 +1098,8 @@ class Tuple(Compound):
                 *[term.eval(functor) for term in self.terms])
         if not (pack and self.terms):
             return result
-        return result >> functor(
-            Pack(self.cod))  # ty: ignore[invalid-argument-type]
+        return result >> functor(functor.dom.Pack(
+            self.cod))  # ty: ignore[invalid-argument-type]
 
     def eval_unpacked(self, functor=None, context=None):
         return self.eval(functor, context, pack=False)
@@ -1223,6 +1227,7 @@ class Projection(Compound):
         return cls(from_tree(tree["arg"]), tree["index"])
 
 
+@Ty.factory
 class Let(Compound):
     """
     The evaluation of an ``expression`` term, binding a tuple of
@@ -1425,7 +1430,7 @@ def let(expression: Term, body: Callable) -> Let:
             f"Expected {len(factors)} variables, got {len(varnames)}")
     variables = tuple(typ.Variable(name, typ)
                       for name, typ in zip(varnames, factors))
-    return Let(expression, variables, body(*variables))
+    return expression.ob.Let(expression, variables, body(*variables))
 
 
 @dataclass

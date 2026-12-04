@@ -65,12 +65,12 @@ from __future__ import annotations
 
 from discopy.linear import monoidal as bang
 from discopy.abc import ClosedMonoidalCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.lambek import categorial
 from discopy.utils import export
 
 
-@factory
+@category
 class Diagram(bang.Diagram, categorial.Diagram):
     """
     A diagram of ``!L*``, i.e. both linear and biclosed.

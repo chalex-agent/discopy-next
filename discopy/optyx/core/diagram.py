@@ -213,7 +213,7 @@ from discopy import (
 )
 from discopy.abc import DelayCategory, FeedbackCategory
 from discopy import stream as monoidal_stream
-from discopy.cat import factory, rsubs
+from discopy.cat import category, rsubs
 from discopy.frobenius import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.optyx.utils.misc import hashable
@@ -258,7 +258,7 @@ class Ob(frobenius.Wire):
     """
 
 
-@factory
+@category
 class Ty(frobenius.Ty):
     """Optical and (qu)bit types.
 
@@ -331,7 +331,7 @@ class Bit(Ty):
     from_tree = classmethod(Mode.from_tree.__func__)
 
 
-@factory
+@category
 class Diagram(frobenius.Diagram):
     """Optyx diagram combining :class:`zw`,
     :class:`zx` and

@@ -39,7 +39,7 @@ Example
 from __future__ import annotations
 
 from discopy import cmap, comarkov, hypergraph, monoidal
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.comarkov import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.feedback import symmetric
@@ -52,7 +52,7 @@ class Layer(comarkov.Layer, symmetric.Layer):
     """ A comarkov feedback layer is a comarkov layer that delays. """
 
 
-@factory
+@category
 class Diagram(comarkov.Diagram, symmetric.Diagram):
     """
     A comarkov feedback diagram is a comarkov diagram and a symmetric

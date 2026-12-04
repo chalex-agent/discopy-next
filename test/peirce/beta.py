@@ -162,9 +162,9 @@ def test_str_reads_back():
 
 
 def test_cut_of_a_subclass():
-    from discopy.utils import factory
+    from discopy.utils import category
 
-    @factory
+    @category
     class Gamma(Diagram):
         pass
 

@@ -25,7 +25,8 @@ A :class:`Testable` category generates its own objects and arrows, and
 :meth:`Testable.matrix` lists every law of every such category. A
 :class:`Serialisable` type states the laws of writing a term down and
 reading it back: from its representation, its string, its pickle, its deep
-copy and its tree. An :class:`Equivalence` is a testable type with an
+copy and its tree, and a :class:`Sortable` one is totally ordered by its
+syntax. An :class:`Equivalence` is a testable type with an
 equivalence relation besides equality, and states the laws of one once:
 reflexivity, symmetry and transitivity. The matrix in ``proptest/`` checks
 every axiom of every category against generated arguments, one cell per
@@ -64,6 +65,7 @@ Summary
     Under
     Repeat
     Testable
+    Sortable
     Serialisable
     Equivalence
     Related
@@ -1341,7 +1343,7 @@ class Factory[**P, T](Declaration[P, T]):
     """
     The class of a generator, declared once by the category introducing it
     and built on first access by every level below, i.e. every subclass of
-    the category decorated with :func:`~discopy.utils.factory`, see
+    the category decorated with :func:`~discopy.utils.category`, see
     :meth:`Testable.factory`.
 
     Its function is the class it builds the others from, its root, e.g.
@@ -1933,7 +1935,7 @@ matrix until it implements its own.
 
 def attribute_key(value) -> tuple:
     """
-    The key an attribute is compared by in :meth:`Serialisable.order_key`,
+    The key an attribute is compared by in :meth:`Sortable.order_key`,
     ranked by kind so that any two keys compare: ``None``, then numbers,
     strings, terms with :code:`serialised_attrs`, tuples, shortest first then
     lexicographically, and anything else by its ``repr``.
@@ -1948,22 +1950,28 @@ def attribute_key(value) -> tuple:
         return (1, value)
     if isinstance(value, str):
         return (2, value)
-    if isinstance(value, Serialisable) and hasattr(value, "serialised_attrs"):
+    if isinstance(value, Sortable) and hasattr(value, "serialised_attrs"):
         return (3, value.order_key())
     if isinstance(value, tuple):
         return (4, len(value), tuple(map(attribute_key, value)))
     return (5, repr(value))
 
 
-class Serialisable[T](Testable[T]):
+class Sortable:
     """
-    A type whose terms are written down and read back: by their
-    representation, their string, their pickle, their deep copy and their
-    tree, each with the law that it is a roundtrip.
-
-    A type that declares :code:`serialised_attrs`, the arguments of its
+    A mixin for the types whose terms are totally ordered by their syntax:
+    a type that declares :code:`serialised_attrs`, the arguments of its
     constructor as its signature lists them, is ordered by them, see
-    :meth:`compare`.
+    :meth:`compare`. A serialisable type with an order of its own, e.g. a
+    matrix ordered pointwise, is not sortable.
+
+    Example
+    -------
+    >>> from discopy.cat import Ob
+    >>> from discopy.matrix import Matrix
+    >>> assert isinstance(Ob("x"), Sortable)
+    >>> assert not isinstance(Matrix.id(1), Sortable)
+    >>> assert sorted(map(Ob, "zxy")) == list(map(Ob, "xyz"))
     """
     serialised_attrs: ClassVar[tuple[str, ...]]
 
@@ -2028,7 +2036,7 @@ class Serialisable[T](Testable[T]):
 'Diagram'
         """
         if not all(hasattr(term, "serialised_attrs") and isinstance(
-                term, Serialisable) for term in (self, other)):
+                term, Sortable) for term in (self, other)):
             return NotImplemented
         return relation(
             (self.order_key(), repr(self)), (other.order_key(), repr(other)))
@@ -2037,6 +2045,16 @@ class Serialisable[T](Testable[T]):
     __le__ = partialmethod(compare, relation=le)
     __gt__ = partialmethod(compare, relation=gt)
     __ge__ = partialmethod(compare, relation=ge)
+
+
+class Serialisable[T](Testable[T]):
+    """
+    A type whose terms are written down and read back: by their
+    representation, their string, their pickle, their deep copy and their
+    tree, each with the law that it is a roundtrip. A serialisable type need
+    not be ordered, e.g. a matrix, whose ``<=`` is pointwise: the syntactic
+    order is :class:`Sortable`.
+    """
 
     @classmethod
     def environment(cls) -> dict:

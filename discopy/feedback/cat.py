@@ -48,7 +48,7 @@ from typing import ClassVar
 
 from discopy import cat, messages
 from discopy.abc import DaggerCategory, DelayCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.utils import export, assert_isinstance
 
 
@@ -120,7 +120,7 @@ class Ob(cat.Ob):
         return cls(tree["name"], tree.get("time_step", 0))
 
 
-@factory
+@category
 class Arrow(cat.Arrow, DelayCategory):
     """
     An arrow in the free delay category, a :class:`~discopy.cat.Arrow` whose

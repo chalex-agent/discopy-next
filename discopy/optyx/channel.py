@@ -234,7 +234,7 @@ import numpy as np
 from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
 from discopy.abc import DelayCategory, FeedbackCategory
-from discopy.cat import Structural, factory
+from discopy.cat import Structural, category
 from discopy.python import finset
 from discopy.utils import export, AxiomError, factory_name
 from discopy.optyx.core import diagram, control, path, zw
@@ -364,7 +364,7 @@ def truncation_errors(block, injection, creations, max_truncation: int):
         reachable = (transfer != 0).astype(int) @ reachable.astype(int) > 0
 
 
-@factory
+@category
 class Ty(frobenius.Ty):
     """Classical and quantum types."""
 
@@ -436,7 +436,7 @@ def refuse_chi_one(needed: int, max_chi: int) -> None:
             "(pass max_chi=None for exact contraction).")
 
 
-@factory
+@category
 class Diagram(frobenius.Diagram):
     """Classical-quantum circuits over qubits and optical modes"""
 

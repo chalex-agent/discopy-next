@@ -58,7 +58,7 @@ from typing import ClassVar
 
 from discopy import closed, cmap, messages
 from discopy.abc import ClosedSymmetricCategory
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.lambek import thue
 from discopy.utils import (
     export,
@@ -71,7 +71,7 @@ from discopy.utils import (
 )
 
 
-@factory
+@category
 class Ty(closed.monoidal.Ty):
     "Base class for categorial grammar types."
     Variable: ClassVar[type["Variable"]]
@@ -95,7 +95,7 @@ class Under(closed.monoidal.Under):
     ob = Ty
 
 
-@factory
+@category
 class Diagram(closed.monoidal.Diagram):
     """
     A categorial diagram is a biclosed diagram with rules and words as boxes.

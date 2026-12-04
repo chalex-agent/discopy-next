@@ -137,7 +137,7 @@ from discopy.abc import MonoidalCategory
 from discopy.drawing import backend
 from discopy.drawing.planegraph import (
     Drawing, Node, PlaneGraph, Point, trailing_margin)
-from discopy.utils import assert_iscomposable, factory, unbiased
+from discopy.utils import assert_iscomposable, category, unbiased
 
 Linear = tuple[tuple[int, float], ...]
 """ A linear form, the coefficient of each of its variables. """
@@ -275,7 +275,7 @@ class Typst(Waypoints, backend.Typst):
     """ The Typst backend, with :class:`Waypoints`. """
 
 
-@factory
+@category
 @dataclass
 class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
     """

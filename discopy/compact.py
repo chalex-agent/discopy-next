@@ -87,12 +87,12 @@ from discopy import (
     monoidal, rigid)
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import export, classproperty, deprecated_alias, from_tree
 
 
-@factory
+@category
 class Ty(ribbon.Ty, traced.Ty):  # ty: ignore[inconsistent-mro]
     """
     A compact type is a pivotal type and a symmetric closed feedback type,
@@ -112,7 +112,7 @@ class Layer(feedback.symmetric.Layer, pivotal.Layer):
     """ A compact layer with permutation plumbing and rigid rotation. """
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     """

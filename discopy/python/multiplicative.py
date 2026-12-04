@@ -34,7 +34,7 @@ from discopy.abc import ClosedMarkovCategory, TracedCategory
 from discopy.testable import values
 from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    factory)
+    category)
 from discopy.python import finset, function
 from discopy.python.function import Ty
 
@@ -53,7 +53,7 @@ def exp(base: Ty, exponent: Ty) -> Ty:
         tuple[base.inside]])  # ty: ignore[invalid-type-form]
 
 
-@factory
+@category
 class Function(function.Function, ClosedMarkovCategory, TracedCategory):
     """
     Python function with tuple as tensor.

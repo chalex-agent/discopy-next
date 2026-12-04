@@ -47,7 +47,7 @@ from functools import cached_property
 from discopy import closed, cmap, feedback, hypergraph, messages, symmetric
 from discopy.abc import (
     BalancedTracedCategory, DaggerMonoidalCategory, TracedCategory)
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
@@ -59,7 +59,7 @@ class Wire(planar.Wire, closed.symmetric.Wire):
     """ A symmetric closed feedback object, with a time step. """
 
 
-@factory
+@category
 class Ty(closed.symmetric.Ty, balanced.Ty, feedback.symmetric.Ty):
     """
     A symmetric closed feedback type is a symmetric closed type and a
@@ -98,7 +98,7 @@ class Exp(Wire, closed.symmetric.Exp):
             + f"({self.base!r}, {self.exponent!r}{self.repr_time_step()})"
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(
         closed.symmetric.Diagram, balanced.Diagram,

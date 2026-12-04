@@ -135,7 +135,7 @@ from discopy.abc import RibbonCategory
 from discopy.group import FiniteGroup, Action
 from discopy.testable import TestableGeneric
 from discopy.utils import (
-    assert_isinstance, assert_iscomposable, classproperty, factory,
+    assert_isinstance, assert_iscomposable, classproperty, category,
     factory_name, from_tree, get_origin, product, unbiased)
 
 Diagram = tensor.Diagram
@@ -858,8 +858,8 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         (co)evaluation :math:`\\cup \\circ \\cap` in ``Intertwiner[H]``,
         twisted by the pivotal element of ``H``.
         """
-        category = Intertwiner[self.algebra]
-        loop = category.caps(self, self.r) >> category.cups(self, self.r)
+        C = Intertwiner[self.algebra]
+        loop = C.caps(self, self.r) >> C.cups(self, self.r)
         return complex(loop.eval(dtype=complex).array)
 
     def is_module(self):
@@ -988,7 +988,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
         return cls(Dim(d), action)
 
 
-@factory
+@category
 class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     """
     The ribbon category :math:`\\mathrm{Rep}(H)` of representations of the

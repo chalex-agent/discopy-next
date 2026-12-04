@@ -53,7 +53,7 @@ from discopy import (
 from discopy.abc import BalancedTracedCategory
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire, Tuple, wait)
 from discopy.utils import export
@@ -71,7 +71,7 @@ class Layer(feedback.Layer, braided.Layer):
     """
 
 
-@factory
+@category
 class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
     """
     A balanced feedback diagram is a balanced diagram and a feedback diagram.

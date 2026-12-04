@@ -344,12 +344,12 @@ from typing import ClassVar
 
 from discopy.utils import BinaryBoxConstructor
 from discopy import closed, cmap, hypergraph
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.lambek import categorial
 from discopy.utils import export
 
 
-@factory
+@category
 class Ty(closed.markov.Ty):
     "An implicative type, the type of an abstract categorial grammar."
     Variable: ClassVar[type["closed.markov.Variable"]]
@@ -375,7 +375,7 @@ class Exp(closed.markov.Exp):
     ob = Ty
 
 
-@factory
+@category
 class Diagram(closed.markov.Diagram):
     """
     An abstract diagram is a closed diagram with words as boxes, i.e. a
@@ -678,7 +678,28 @@ class Kappa(TermBase):
     """
 
 
-type Term = Constant | Variable | Application | Lambda
+@Ty.extend
+class Tuple(TermBase):
+    """
+    The tupling of abstract terms, e.g. the arguments of a word of two.
+
+    >>> x, y = Ty("X")("x"), Ty("Y")("y")
+    >>> assert isinstance(Ty.Tuple(x, y), Tuple)
+    """
+
+
+@Ty.extend
+class Let(TermBase):
+    """
+    The binding of the result of an abstract term in another.
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> diagram = Box("f", X, Y @ Y) >> Box("g", Y @ Y, Y)
+    >>> assert isinstance(diagram.to_term(), Let)
+    """
+
+
+type Term = Constant | Variable | Application | Lambda | Tuple | Let
 
 Id = Diagram.id
 Ty.Under = Ty.Over = staticmethod(Exp)

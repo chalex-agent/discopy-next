@@ -109,7 +109,7 @@ from discopy.cat import assert_iscomposable
 from discopy.feedback import symmetric as traced
 from discopy.python import finset
 from discopy.utils import (
-    AxiomError, BinaryBoxConstructor, factory, classproperty, unbiased,
+    AxiomError, BinaryBoxConstructor, category, classproperty, unbiased,
     assert_isinstance,
     factory_name, from_tree, get_origin, resolve_factory)
 
@@ -1149,27 +1149,27 @@ class Functor(cat.Functor):
 
 
 @overload
-def Int(category: cat.Functor) -> Functor: ...
+def Int(C: cat.Functor) -> Functor: ...
 
 
 @overload
-def Int(category: type) -> type[Ribbon]: ...
+def Int(C: type) -> type[Ribbon]: ...
 
 
-def Int(category: type | cat.Functor) -> type[Ribbon] | Functor:
+def Int(C: type | cat.Functor) -> type[Ribbon] | Functor:
     """
     The Int construction :cite:p:`JoyalEtAl96`: the free compact category
-    :class:`Compact` on a symmetric traced `category`, or else the free
+    :class:`Compact` on a symmetric traced category ``C``, or else the free
     ribbon category :class:`Ribbon` on a balanced traced one, with
     :class:`Ty` as objects in both, and its action on a traced functor
     between them, a :class:`Functor`.
 
     Parameters:
-        category : A balanced traced category, i.e. an arrow type, or a
+        C : A balanced traced category, i.e. an arrow type, or a
             traced functor between two of them.
 
     Raises:
-        TypeError : When `category` is not a balanced traced category, or a
+        TypeError : When ``C`` is not a balanced traced category, or a
             functor whose domain or codomain is not.
 
     Example
@@ -1186,15 +1186,15 @@ def Int(category: type | cat.Functor) -> type[Ribbon] | Functor:
     ...
     TypeError: symmetric.Diagram is not a balanced traced category.
     """
-    if isinstance(category, cat.Functor):
-        return Functor(category)
-    if isinstance(category, type) and issubclass(category, TracedCategory):
-        if issubclass(category, SymmetricCategory):
-            return Compact[category]
-        if issubclass(category, BalancedCategory):
-            return Ribbon[category]
+    if isinstance(C, cat.Functor):
+        return Functor(C)
+    if isinstance(C, type) and issubclass(C, TracedCategory):
+        if issubclass(C, SymmetricCategory):
+            return Compact[C]
+        if issubclass(C, BalancedCategory):
+            return Ribbon[C]
     raise TypeError(messages.NOT_BALANCED_TRACED.format(
-        factory_name(category) if isinstance(category, type) else category))
+        factory_name(C) if isinstance(C, type) else C))
 
 
 Id = Ribbon.id
@@ -1220,7 +1220,7 @@ Compact[compact.Diagram].dagger_monoidality_symmetric\
         within=SymmetricCategory)
 
 
-@factory
+@category
 class Net(compact.Diagram):
     """
     An interaction net :cite:p:`Lafont97` is a compact diagram whose boxes
@@ -2484,7 +2484,7 @@ class Interaction[category](rewrite.Step):
     serialised_attrs = ("alpha", "beta", "system", "*", "is_dagger")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which an interaction is one.
 
@@ -2492,7 +2492,7 @@ class Interaction[category](rewrite.Step):
         >>> assert Interaction.levels(Net) == (rewrite.Step[Net], )
         >>> assert issubclass(Interaction[Net], rewrite.Step[Net])
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:

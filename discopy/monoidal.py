@@ -190,7 +190,7 @@ from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
 from discopy.utils import (
-    factory,
+    category,
     factory_key,
     factory_name,
     highest,
@@ -525,7 +525,7 @@ class List[Atom](Monoid["List"], TestableGeneric):
             lambda xs: cls().tensor(*xs))
 
 
-@factory
+@category
 class Ty(cat.Ob, cat.FreeCategory, ColouredMonoid):
     """
     A type is a composable path of objects with :meth:`Ty.tensor`
@@ -908,7 +908,7 @@ instead.
 
 
 @Ty.factory
-@factory
+@category
 class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     """
     ``Nat`` is a natural number ``n`` seen as a type with addition as
@@ -935,7 +935,7 @@ class Nat(abc.Nat, Ty):  # ty: ignore[invalid-generic-class]
     any ``n: int`` into ``Nat(n)``. Thus ``Nat`` never needs to be called,
     and the resulting diagrams live in a :class:`~discopy.abc.PRO`.
 
-    >>> @factory
+    >>> @category
     ... class Circuit(abc.PRO, Diagram):
     ...     ob = Nat
     >>> class Gate(Box, Circuit): ...
@@ -1034,7 +1034,7 @@ instead.
         return cls(tree["n"])
 
 
-@factory
+@category
 class Dim(Ty):
     """
     A dimension is a tuple of positive integers
@@ -1566,7 +1566,7 @@ class Layer(cat.Box, ColouredMonoid):
         return cls(*(map(from_tree, tree["inside"])))
 
 
-@factory
+@category
 class Diagram(cat.Arrow, DaggerMonoidalCategory, RichDisplay):
     """
     A diagram is a tuple of composable layers :code:`inside` with a pair of
@@ -3076,7 +3076,7 @@ class Box(cat.Box, Diagram):
     higher-order DisCoCat :cite:p:`ToumiDeFelice25`: each word is a lambda
     term, drawn top to bottom, whose body is a diagram, drawn left to right:
 
-    >>> @factory
+    >>> @category
     ... class Body(Diagram):
     ...     ob, draw_left_to_right = Ty, True
     >>> class Primitive(Box, Body):
@@ -3828,13 +3828,13 @@ class Interchange[category](rewrite.Step):
     serialised_attrs = ("top", "bottom", "left")
 
     @classmethod
-    def levels(cls, category) -> tuple[type, ...]:
+    def levels(cls, C) -> tuple[type, ...]:
         """
         The steps of the category, of which an interchanger is one.
 
         >>> assert Interchange.levels(Diagram) == (rewrite.Step[Diagram], )
         """
-        return (rewrite.Step[category], )
+        return (rewrite.Step[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -4738,10 +4738,10 @@ class Sampler:
     def constant(
             self, dom: Sequence[Ty], cod: Sequence[Ty]) -> cat.Constant:
         """ A fresh constant between the tensors of two lists of types. """
-        category = self.terms.functor.cod
-        return self.terms.Constant(category.Box(
-            f"c{next(self.counter)}", category.ob().tensor(*dom),
-            category.ob().tensor(*cod)))
+        C = self.terms.functor.cod
+        return self.terms.Constant(C.Box(
+            f"c{next(self.counter)}", C.ob().tensor(*dom),
+            C.ob().tensor(*cod)))
 
     def bound(self, level: int, cod: Ty,
               shadowed: cat.Variable | None = None) -> cat.Variable:
