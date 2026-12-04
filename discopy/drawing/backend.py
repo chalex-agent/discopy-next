@@ -2650,7 +2650,9 @@ class Typst(Backend):
             "stroke": self.stroke(color, linewidth)}
         cps = wire_bezier_points(source, target, bend_out)
         if style == "->":
-            cps, options["mark"] = None, Ident('(end: ">", fill: black)')
+            fill = "black" if color == "black"\
+                else self.color_expr(self.format_color(color))
+            cps, options["mark"] = None, Ident(f'(end: ">", fill: {fill})')
         if cps is not None:
             c1, c2 = cps
             self.body.append(
@@ -2992,7 +2994,7 @@ class Matplotlib(Backend):
         if style == "->":  # pragma: no cover
             self.axis.arrow(
                 *(source + (target[0] - source[0], target[1] - source[1])),
-                head_width=.02, color="black")
+                head_width=.02, color=color)
         else:
             mid = (target[0], source[1])\
                 if bend_out else (source[0], target[1])
