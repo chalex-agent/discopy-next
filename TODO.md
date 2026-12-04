@@ -13,4 +13,4 @@
 - [x] Split Sortable (order_key, compare, <, <=, >, >=) out of Serialisable, inherited by every class that is ordered today
 - [x] Fix closed.markov.Diagram.box_to_term building terms at closed.markov rather than the caller's level, with a regression test on Alice loves a mortal
 - [ ] Changelog fragments, run the checks of CONTRIBUTING.md
-- [ ] File the pre-existing to_term round trip failure on a tuple
+- [x] File the pre-existing to_term round trip failure on a tuple, filed as #955
