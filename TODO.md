@@ -37,6 +37,6 @@
 - [x] alpha.Rewrite, beta.Rewrite and the steps DoubleCut, Erase, Insert, Iterate with their polarity checked on alpha.Model and beta.Model
 - [x] Deep inference: Layer.steps and Layer.frame reach holes inside a Cut, and Rewrite.cut puts a rewrite inside a cut with entailment reversed
 - [x] Double-cut elimination as a Rewrite, and Formula.to_diagram without trivial double cuts (forall.svg regenerated and inspected)
-- [ ] Modus ponens as an alpha rewrite with its gif, and a beta proof checked on models
+- [x] Modus ponens as an alpha rewrite with its gif, and a beta proof checked on models
 - [ ] Tests in test/peirce, doctests, changelog fragment, docs/api
 - [ ] next-checks green, PR open, CI and cubic green, merged into main, reported to T-2dac708e
