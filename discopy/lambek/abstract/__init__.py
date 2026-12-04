@@ -699,7 +699,7 @@ class Let(TermBase):
     """
 
 
-type Term = Constant | Variable | Application | Lambda
+type Term = Constant | Variable | Application | Lambda | Tuple | Let
 
 Id = Diagram.id
 Ty.Under = Ty.Over = staticmethod(Exp)
