@@ -63,8 +63,8 @@ def run(step, tmp_path, *fail):
         line.split() for line in log.read_text().splitlines()]
 
 
-def test_the_setup_action_and_the_paper_workflow_call_apt():
-    assert {step.id for step in STEPS} >= {"Install Graphviz", "Install LaTeX"}
+def test_the_setup_action_calls_apt():
+    assert {step.id for step in STEPS} >= {"Install Graphviz"}
 
 
 @pytest.mark.parametrize("step", STEPS)

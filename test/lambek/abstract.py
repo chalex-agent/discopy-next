@@ -38,17 +38,17 @@ def test_factory_closure():
     assert type(f + f) is Sum
     assert type(f.curry()) is Curry and type(f.curry().uncurry()) is Diagram
     assert all(cls.ob is Ty for cls in (
-        Diagram, Box, Eval, Coeval, Curry, Copy, Discard,
+        Diagram, Box, Eval, Curry, Copy, Discard,
         Permutation, Swap, Sum, Constant, Variable))
     assert type(f.to_map()) is CMap and CMap.category is Diagram
     graph = f.to_hypergraph()
     assert type(graph) is Hypergraph and type(graph.to_diagram()) is Diagram
-    assert Diagram.functor_factory is Functor
+    assert Diagram.Functor is Functor
     assert Lexicon.dom is Lexicon.cod is Diagram
 
 
 def test_Diagram():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Diagram.fa(x, y) == Diagram.ev(x, y) == Eval(y >> x, left=True)
     assert Diagram.ba(x, y) == Eval(x >> y, left=False)
     fc, bc = Diagram.fc(x, y, z), Diagram.bc(x, y, z)
@@ -62,16 +62,18 @@ def test_Diagram():
 
 
 def test_Term():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f, a = (x >> y)("f"), x("a")
     assert type(f) is Constant is Word and f.cod == x >> y
     assert type(f(a)) is Application and f(a).cod == y
-    assert type(x(lambda v: f(v))) is Abstraction
-    assert x(lambda v: f(v)).cod == x >> y and a(f, left=True) == f(a)
+    assert type(x(lambda v: f(v))) is Kappa and x(lambda v: f(v)).cod == y
+    assert type(Ty()(lambda: x(lambda v: f(v)))) is Lambda
+    assert Ty()(lambda: x(lambda v: f(v))).cod == x >> y
+    assert a(f, left=True) == f(a)
     assert eval(str(f(a)), dict(locals())) == f(a)
     scope = {"lambek": lambek, "cat": cat, "closed": closed}
     assert eval(repr(f(a)), scope) == f(a)
-    assert f(a).eval() == f @ a >> Diagram.fa(y, x)
+    assert f(a).eval() == f.eval() @ a.eval() >> Diagram.fa(y, x)
 
 
 def test_from_categorial():
@@ -86,28 +88,49 @@ def test_from_categorial():
     assert f_(x_).to_abstract() == TermBase.from_biclosed(f_(x_)) == f(x)
     assert x_(g_, left=True).to_abstract() == g(x)
     assert categorial.FX(f_, (Z_ >> X_)("h")).to_abstract()\
-        == Z(lambda x: f((Z >> X)("h")(x)))
+        == Ty()(lambda: Z(lambda x: f((Z >> X)("h")(x))))
     assert categorial.BX(f_, (Y_ >> Z_)("h")).to_abstract()\
-        == X(lambda x: (Y >> Z)("h")(f(x)))
+        == Ty()(lambda: X(lambda x: (Y >> Z)("h")(f(x))))
     assert categorial.FC((Z_ << Y_)("h"), f_).to_abstract()\
-        == X(lambda x: (Y >> Z)("h")(f(x)))
+        == Ty()(lambda: X(lambda x: (Y >> Z)("h")(f(x))))
     assert categorial.BC(g_, (Y_ >> Z_)("h")).to_abstract()\
-        == X(lambda x: (Y >> Z)("h")(g(x)))
+        == Ty()(lambda: X(lambda x: (Y >> Z)("h")(g(x))))
     for raised in (categorial.FTR(Y_, x_), categorial.BTR(Y_, x_)):
-        assert raised.to_abstract() == (X >> Y)(lambda f: f(x))
+        assert raised.to_abstract() == Ty()(lambda: (X >> Y)(lambda f: f(x)))
 
     n, s = categorial.Ty("n"), categorial.Ty("s")
     N, S = Ty("n"), Ty("s")
     Alice, loves, Bob = n("Alice"), ((n >> s) << n)("loves"), n("Bob")
-    diagram = Alice @ loves @ Bob\
+    diagram = Alice.eval() @ loves.eval() @ Bob.eval()\
         >> n @ categorial.Diagram.fa(n >> s, n) >> categorial.Diagram.ba(n, s)
     assert Diagram.from_categorial(diagram)\
-        == N("Alice") @ (N >> (N >> S))("loves") @ N("Bob")\
+        == N("Alice").eval() @ (N >> (N >> S))("loves").eval()\
+        @ N("Bob").eval()\
         >> N @ Diagram.fa(N >> S, N) >> Diagram.ba(N, S)
     word = categorial.Word("Alice", n, dom=n)
     assert Diagram.from_categorial(word) == Box("Alice", N, N)
     assert Diagram.from_categorial(categorial.Word("Bob", n))\
         == Box("Bob", Ty(), N) != N("Bob")
+
+
+def test_from_categorial_to_term():
+    n, s = categorial.Ty("n"), categorial.Ty("s")
+    Alice, mortal = n("Alice"), n("mortal")
+    loves, a = ((n >> s) << n)("loves"), (n << n)("a")
+    parse = Alice.eval() @ loves.eval() @ a.eval() @ mortal.eval()\
+        >> n @ ((n >> s) << n) @ categorial.Diagram.fa(n, n)\
+        >> n @ categorial.Diagram.fa(n >> s, n) >> categorial.Diagram.ba(n, s)
+    diagram = Diagram.from_categorial(parse)
+    term = diagram.to_term()
+    assert isinstance(term, Let) and term.cod == Ty("s")
+    assert str(term) == (
+        "let(Alice, lambda x0: let(loves, lambda x1: let(a, lambda x2: "
+        "let(mortal, lambda x3: let(Eval(n >> n)(Tuple(x2, x3)), "
+        "lambda x4: let(Eval(n >> (n >> s))(Tuple(x1, x4)), "
+        "lambda x5: Eval(n >> s)(Tuple(x0, x5))))))))")
+    evaluated = term.eval()
+    assert isinstance(evaluated, Diagram)
+    assert (evaluated.dom, evaluated.cod) == (diagram.dom, diagram.cod)
 
 
 def test_crossed_composition_requires_symmetry():
@@ -136,17 +159,16 @@ def test_Lexicon():
     with raises(AxiomError):
         Lexicon(ob_map={x: y}, ar_map={a: (y >> y)("b")})(a)
     for outside in (z, c, z(lambda v: v)):
-        with raises(KeyError):
-            first(outside)
+        assert first(outside) == outside
 
 
 def test_strings():
     Alice, loves, Bob = map(String, ("Alice", "loves", "Bob"))
-    empty = Position(lambda x: x)
+    empty = Ty()(lambda: Position(lambda x: x))
     assert String == Position >> Position
     sentence = Alice.compose(loves, Bob)
     assert sentence.is_linear
-    assert sentence == Position(lambda x: Bob(loves(Alice(x))))
+    assert sentence == Ty()(lambda: Position(lambda x: Bob(loves(Alice(x)))))
     assert tokens(sentence) == tokens(Alice.compose(loves.compose(Bob)))\
         == ["Alice", "loves", "Bob"]
     assert tokens(empty.compose(Alice)) == tokens(Alice.compose(empty))\
@@ -170,7 +192,8 @@ def test_categorial_lexicon():
         Alice(loves(Bob), left=True),
         categorial.FC(categorial.FTR(s, Alice), loves)(Bob),
         Alice(loves(categorial.BTR(n >> s, Bob), left=True), left=True),
-        Alice @ loves @ Bob >> n @ categorial.Diagram.fa(n >> s, n)
+        Alice.eval() @ loves.eval() @ Bob.eval()
+        >> n @ categorial.Diagram.fa(n >> s, n)
         >> categorial.Diagram.ba(n, s)]
     for sentence in sentences:
         assert tokens(strings(sentence)) == ["Alice", "loves", "Bob"]
@@ -318,7 +341,7 @@ def test_ambiguity():
 
 
 def test_box_factory():
-    assert Diagram.box_factory is Box
+    assert Diagram.Box is Box
 
 
 def test_normal_form_of_words():

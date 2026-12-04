@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 
 """
-Functions between finite sets as Python lists, read backwards: the free
-Markov category on one object, i.e. the opposite of the category of finite
-sets (see :mod:`~discopy.op`), with cycles, permutations and cospans.
+Functions between finite sets as Python lists, with permutations and cospans.
+
+A :class:`Function` sends input ``i`` to output ``inside[i]``: it is an arrow
+of the category of finite sets and functions, the free comarkov category on
+one object, where the merges and the noise are the functions onto one
+element. Its opposite :class:`Cofunction`, i.e. :class:`op.Markov[Function]
+<discopy.op.Markov>`, is the free Markov category on one object, whose
+copies and discards are the merges and the noise read backwards.
 
 Summary
 -------
@@ -14,6 +19,7 @@ Summary
     :toctree:
 
     Function
+    Cofunction
     Permutation
     Cospan
 """
@@ -29,25 +35,41 @@ from dataclasses import dataclass
 
 from discopy import messages
 from discopy.abc import (
-    DaggerMonoidalCategory, Groupoid, HypergraphCategory, MarkovCategory,
-    PROP, Nat)
+    ComarkovCategory, DaggerMonoidalCategory, Groupoid, HypergraphCategory,
+    PROP, Nat, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
+__all__ = [  # noqa: F822, Cofunction is built by __getattr__
+    "Cofunction", "Cospan", "Function", "Permutation"]
+
 
 @dataclass
-class Function(MarkovCategory[Nat, "Function"], Sequence):
+class Function(
+        ComarkovCategory[Nat, "Function"], RigCategory[Nat, "Function"],
+        Sequence):
     """
-    A function between finite sets encoded as a Python list, read backwards
-    as an arrow from ``dom`` to ``cod``, i.e. an arrow of the free Markov
-    category on one object: output ``i`` is a copy of input ``inside[i]``.
+    A function between finite sets encoded as a Python list: input ``i``
+    goes to output ``inside[i]``, i.e. an arrow of the free comarkov category
+    on one object, where an output that no input goes to is noise and one
+    that several inputs go to is their merge.
+
+    It is a :class:`~discopy.abc.RigCategory` too, the skeleton of finite
+    sets with their disjoint union, its :meth:`tensor`, as sum and their
+    cartesian product, :meth:`otimes`, as product.
 
     Functions implement the standard Python sequence protocol.
 
     Parameters:
-        inside : The list from ``range(cod)`` to ``range(dom)``.
-        dom : The size of domain of the function.
-        cod : The size of codomain of the function.
+        inside : The list from ``range(dom)`` to ``range(cod)``.
+        dom : The size of the domain of the function.
+        cod : The size of the codomain of the function.
+
+    Example
+    -------
+    >>> f = Function([1, 0, 0], 3, 2)
+    >>> assert f >> Function([0, 0], 2, 1) == Function.merge(1, 3)
+    >>> assert Function.merge(1) @ Function.noise(1) == Function([0, 0], 2, 2)
 
     .. admonition:: Summary
 
@@ -56,9 +78,10 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
             id
             then
             tensor
+            otimes
             swap
             is_swap
-            copy
+            merge
             factorise
     """
     inside: list[int]
@@ -71,32 +94,35 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         self.dom = self.dom if isinstance(self.dom, Nat) else Nat(self.dom)
         self.cod = self.cod if isinstance(self.cod, Nat) else Nat(self.cod)
         if isinstance(self.inside, dict):
-            self.inside = [self.inside[i] for i in range(len(self.cod))]
+            self.inside = [self.inside[i] for i in range(len(self.dom))]
         self.inside = [index(i) for i in self.inside]
-        if len(self.inside) != len(self.cod):
+        if len(self.inside) != len(self.dom):
             raise ValueError(messages.WRONG_FUNCTION.format(
-                len(self.cod), len(self.inside)))
-        if any(not 0 <= i < len(self.dom) for i in self.inside):
+                len(self.dom), len(self.inside)))
+        if any(not 0 <= i < len(self.cod) for i in self.inside):
             raise ValueError(messages.NOT_A_FUNCTION.format(
-                len(self.dom), self.inside))
+                len(self.cod), self.inside))
 
     def __getitem__(self, key):
         return self.inside[key]
 
     def __len__(self) -> int:
-        return len(self.cod)
+        return len(self.dom)
 
-    @staticmethod
-    def id(x: int | Nat = 0):
-        return Function(list(range(x)), x, x)
+    @classmethod
+    def id(cls, x: int | Nat = 0) -> Self:
+        return cls(list(range(x)), x, x)
 
-    def then(self, *others: Function) -> Function:
+    def then(self, *others: Self) -> Self:
         """
-        The composite ``self ; others``, read off backwards, i.e. each
-        index of the last codomain walked back through every function.
+        The composite ``self ; others``, i.e. each input pushed through
+        every function in turn.
 
         Raises:
             AxiomError : When two adjacent functions do not compose.
+
+        >>> assert Function([1, 0], 2, 2) >> Function([0, 0], 2, 1)\\
+        ...     == Function([0, 0], 2, 1)
         """
         if not others:
             return self
@@ -105,16 +131,16 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
             if left.cod.n != right.dom.n:
                 raise AxiomError(messages.NOT_COMPOSABLE.format(
                     left, right, left.cod, right.dom))
-        inside = factors[-1].inside
-        for factor in reversed(factors[:-1]):
+        inside = self.inside
+        for factor in others:
             image = factor.inside
             inside = [image[i] for i in inside]
-        return Function(inside, self.dom, factors[-1].cod)
+        return type(self)(inside, self.dom, factors[-1].cod)
 
     def tensor(self, *others: Function) -> Function:
         """
         The disjoint union of ``n`` functions, i.e. their lists concatenated
-        with each shifted by the domains before it.
+        with each shifted by the codomains before it.
 
         >>> unit = Function([0], 1, 1)
         >>> assert unit.tensor(unit) == Function([0, 1], 2, 2)
@@ -124,7 +150,7 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         inside, shift = [], 0
         for factor in (self, ) + others:
             inside += [shift + i for i in factor.inside]
-            shift += int(factor.dom)
+            shift += int(factor.cod)
         return Function(
             inside,
             self.dom.tensor(*(other.dom for other in others)),
@@ -133,33 +159,34 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
     @staticmethod
     def swap(x: int | Nat, y: int | Nat) -> Function:
         """
-        The symmetry of ``x @ y``, which sends each output of ``y @ x`` to
-        the input it reads: the ``y`` that come after the ``m = x`` inputs,
-        then the ``x``.
+        The symmetry of ``x @ y``, which sends each input of ``x`` after the
+        ``n = y`` outputs and each input of ``y`` before them.
 
-        >>> assert Function.swap(2, 1) == Function([2, 0, 1], 3, 3)
-        >>> assert Function.swap(2, 1) >> Function.swap(1, 2) == Function.id(3)
+        >>> assert Function.swap(2, 1) == Function([1, 2, 0], 3, 3)
+        >>> assert Function.swap(2, 1) >> Function.swap(1, 2)\\
+        ...     == Function.id(3)
         """
         m, n = int(x), int(y)
         return Function(
-            list(range(m, m + n)) + list(range(m)), Nat(m + n), Nat(m + n))
+            list(range(n, n + m)) + list(range(n)), Nat(m + n), Nat(m + n))
 
     def is_swap(self: Function | Sequence[int]) -> bool:
         """
         Whether this is the permutation ``(1, 0)``, callable on a raw
-        sequence as well as on a :class:`Function` with a two-wire domain.
+        sequence as well as on a :class:`Function` with a two-wire codomain.
         """
-        dom = getattr(self, "dom", None)
-        return (dom is None or len(dom) == 2)\
+        cod = getattr(self, "cod", None)
+        return (cod is None or len(cod) == 2)\
             and len(self) == 2 and self[0] == 1 and self[1] == 0
 
     @classmethod
     def permutation(
             cls, xs: Sequence[int], doms: Sequence[int | Nat]) -> Function:
         """
-        The function that permutes blocks of elements, the ``i``-th block of
-        its codomain being the ``xs[i]``-th block of its domain, of size
-        ``doms[xs[i]]``.
+        The function that permutes blocks of elements, the ``xs[i]``-th
+        block of its domain, of size ``doms[xs[i]]``, going to the ``i``-th
+        block of its codomain, as in
+        :meth:`~discopy.abc.SymmetricCategory.permutation`.
 
         Parameters:
             xs : The permutation of the blocks.
@@ -170,29 +197,107 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         sizes = [int(d) for d in doms]
         xs = Permutation(xs, len(sizes))
         offsets = [0, *accumulate(sizes)]
-        inside = [offsets[i] + j for i in xs for j in range(sizes[i])]
-        return Function(inside, Nat(offsets[-1]), Nat(offsets[-1]))
+        backwards = Permutation(
+            [offsets[i] + j for i in xs for j in range(sizes[i])])
+        return Function(
+            list(backwards.dagger()), Nat(offsets[-1]), Nat(offsets[-1]))
 
     @staticmethod
-    def copy(x: int | Nat, n=2) -> Function:
+    def merge(x: int | Nat, n=2) -> Function:
+        """
+        The merge of ``n`` copies of ``x``, i.e. the function that sends
+        each of them onto ``x``.
+
+        >>> assert Function.merge(2) == Function([0, 1, 0, 1], 4, 2)
+        >>> assert Function.merge(1, 0) == Function([], 0, 1)
+        """
         k, n = int(x), index(n)
-        return Function([i % k for i in range(n * k)], Nat(k), Nat(n * k))
+        return Function([i % k for i in range(n * k)], Nat(n * k), Nat(k))
+
+    def otimes(self, *others: Function) -> Function:
+        """
+        The cartesian product of functions, its pairs in lexicographic
+        order: input ``(i, j)`` goes to ``(self[i], other[j])``.
+
+        >>> f, g = Function([0, 0], 2, 1), Function([1, 0], 2, 2)
+        >>> assert f.otimes(g) == Function([1, 0, 1, 0], 4, 2)
+        """
+        inside, dom, cod = self.inside, int(self.dom), int(self.cod)
+        for other in others:
+            c = int(other.cod)
+            inside = [k * c + l for k in inside for l in other.inside]
+            dom, cod = dom * int(other.dom), cod * c
+        return type(self).view(Function(inside, Nat(dom), Nat(cod)))
+
+    @staticmethod
+    def one() -> Nat:
+        """
+        The unit of the product, the singleton.
+
+        >>> f = Function([1, 0], 2, 2)
+        >>> assert Function.id(Function.one()).otimes(f) == f
+        """
+        return Nat(1)
+
+    @classmethod
+    def distributor(
+            cls, x: int | Nat, y: int | Nat, z: int | Nat) -> Function:
+        """
+        The left distributor from ``x * (y + z)``, its pairs in order, to
+        ``x * y + x * z``.
+
+        >>> assert Function.distributor(2, 1, 1) == Function.permutation(
+        ...     [0, 2, 1, 3], [1, 1, 1, 1])
+        """
+        x, y, z = int(x), int(y), int(z)
+        inside = [
+            i * y + j if j < y else x * y + i * z + j - y
+            for i in range(x) for j in range(y + z)]
+        return cls.view(
+            Function(inside, Nat(x * (y + z)), Nat(x * y + x * z)))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, max_size=3):
+        """
+        Generate functions between the given sizes, or sizes up to
+        ``max_size``, rejecting a non-empty domain with an empty codomain,
+        between which there is none.
+
+        >>> from hypothesis import find
+        >>> f = find(Function.strategy(dom=2, cod=3),
+        ...          lambda f: len(set(f)) > 1)
+        >>> assert (f.dom, f.cod) == (Nat(2), Nat(3))
+        """
+        from hypothesis import reject, strategies as st
+        sizes = Nat.strategy(max_size=max_size)
+
+        @st.composite
+        def functions(draw):
+            m, n = (int(draw(sizes) if x is None else x) for x in (dom, cod))
+            if m and not n:
+                return reject()
+            inside = draw(st.lists(
+                st.integers(0, max(n - 1, 0)), min_size=m, max_size=m))
+            return Function(inside, Nat(m), Nat(n))
+        return functions()
 
     def factorise(self) -> tuple[list[int], Permutation]:
         """
-        The copies then the permutation that the function factors as, i.e.
-        how many outputs read each input and the permutation that puts each
-        of its copies in their place, the inputs copied in order.
+        The permutation then the merges that the function factors as, i.e.
+        how many inputs go to each output and the permutation that puts
+        each input next to the others that go to the same output, the
+        outputs in order.
 
-        >>> f = Function([1, 0, 1], 2, 3)
+        >>> f = Function([1, 0, 1], 3, 2)
         >>> counts, perm = f.factorise()
         >>> counts, perm
         ([1, 2], python.finset.Permutation((1, 0, 2)))
-        >>> copies = [Function.copy(1, n) for n in counts]
-        >>> assert copies[0].tensor(*copies[1:]) >> perm == f
+        >>> merges = [Function.merge(1, n) for n in counts]
+        >>> merge = merges[0].tensor(*merges[1:])
+        >>> assert Function(list(perm), 3, 3) >> merge == f
         """
-        counts = [self.inside.count(j) for j in range(len(self.dom))]
-        offsets = [sum(counts[:j]) for j in range(len(self.dom))]
+        counts = [self.inside.count(j) for j in range(len(self.cod))]
+        offsets = [sum(counts[:j]) for j in range(len(self.cod))]
         perm = []
         for i in self.inside:
             perm.append(offsets[i])
@@ -200,13 +305,37 @@ class Function(MarkovCategory[Nat, "Function"], Sequence):
         return counts, Permutation(perm, len(self))
 
 
+def __getattr__(name: str):
+    """
+    The class :class:`Cofunction`, i.e. :class:`op.Markov[Function]
+    <discopy.op.Markov>`, built on first use since :mod:`~discopy.op`
+    imports this module.
+
+    >>> from discopy.python.finset import Cofunction
+    >>> copy = Cofunction.copy(1)
+    >>> assert copy == Cofunction(Function.merge(1))
+    >>> assert (copy.dom, copy.cod) == (Nat(1), Nat(2))
+    """
+    if name != "Cofunction":
+        raise AttributeError(
+            f"module {__name__!r} has no attribute {name!r}")
+    # pylint: disable-next=import-outside-toplevel  # it imports this
+    from discopy import op
+    return op.Markov[Function]
+
+
 type Cycle = Iterable[int]
 type Cycles = Iterable[Cycle]
 
 
+NO_MERGE = (
+    "A merge or a noise is no bijection, so permutations inherit the merge "
+    "of a function without being closed under it.")
+
+
 class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     """
-    A permutation of a finite set, seen as a bijective finite-set function,
+    A permutation of a finite set, seen as a bijective function,
     i.e. an arrow of the groupoid of finite sets and bijections.
 
     A permutation is represented by its action on ``range(n)``.
@@ -220,6 +349,25 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     >>> Permutation((1, 0)).is_fixpoint_free_involution()
     True
     """
+    merge_associativity, merge_commutativity, merge_unitality, \
+        merge_coherence, multiplication = (
+            law.inapplicable(NO_MERGE) for law in (
+                ComarkovCategory.merge_associativity,
+                ComarkovCategory.merge_commutativity,
+                ComarkovCategory.merge_unitality,
+                ComarkovCategory.merge_coherence,
+                ComarkovCategory.multiplication))
+
+    @classmethod
+    def permutation(
+            cls, xs: Sequence[int], doms: Sequence[int | Nat]) -> Self:
+        """
+        The permutation of blocks of :class:`Function`, as a permutation.
+
+        >>> assert Permutation.permutation([1, 0], [1, 2]) == (2, 0, 1)
+        """
+        return cls(Function.permutation(xs, doms).inside)
+
     def __init__(self, inside=(), size: int | None = None):
         if isinstance(inside, Function) and inside.dom != inside.cod:
             raise ValueError(messages.NOT_A_PERMUTATION.format(
@@ -236,6 +384,29 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         if sorted(inside) != list(range(size)):
             raise ValueError(messages.NOT_A_PERMUTATION.format(size, inside))
         super().__init__(list(inside), Nat(size), Nat(size))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, max_size=3):
+        """
+        Generate permutations of a given size, or a size up to ``max_size``.
+
+        >>> from hypothesis import find
+        >>> p = find(Permutation.strategy(dom=3), lambda p: p[0] == 2)
+        >>> assert p[0] == 2 and sorted(p) == [0, 1, 2]
+        >>> p = find(Permutation.strategy(cod=4), lambda p: True)
+        >>> assert p.dom == Nat(4)
+        """
+        from hypothesis import reject, strategies as st
+
+        @st.composite
+        def permutations(draw):
+            fixed = dom if dom is not None else cod
+            n = int(draw(Nat.strategy(max_size=max_size))
+                    if fixed is None else fixed)
+            if cod is not None and int(cod) != n:
+                return reject()
+            return cls(draw(st.permutations(range(n))), n)
+        return permutations()
 
     def __iter__(self):
         return (self[i] for i in range(len(self)))

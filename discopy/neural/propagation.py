@@ -80,7 +80,7 @@ from string import ascii_letters
 from typing import Callable, NamedTuple
 
 from discopy.monoidal import Dim
-from discopy.neural.network import Box, Dims, Network, Trace, namespace
+from discopy.neural.network import Box, Dims, Network, namespace
 from discopy.neural.wiring import Span, memberships, table_of
 
 
@@ -394,22 +394,22 @@ def sum_product(factors, states: int) -> Network:
         old = dict(zip(ports, legs[len(table):]))
         asked, new = {}, {}
         for node, of in enumerate(nodes):
-            box = Box('node', message ** len(of), message ** len(of),
+            box = Box("node", message ** len(of), message ** len(of),
                       module=exclusive)
             asked.update(zip(((index, node) for index in of), send(
                 box, *(old[index, node] for index in of))))
         for index, factor in enumerate(table):
-            box = Box('factor', tensors[index] @ message ** len(factor),
+            box = Box("factor", tensors[index] @ message ** len(factor),
                       message ** len(factor), module=reply)
             new.update(zip(((index, node) for node in factor), send(
                 box, legs[index], *(asked[index, node] for node in factor))))
         beliefs = [
-            send(Box('belief', message ** len(of), message, module=belief),
+            send(Box("belief", message ** len(of), message, module=belief),
                  *(new[index, node] for index in of))[0]
             for node, of in enumerate(nodes)]
         return (*beliefs, *(new[port] for port in ports))
 
-    return Trace(body, mem=state)
+    return Network.Trace(body, mem=state)
 
 
 def marginals(factors, *tensors) -> list:

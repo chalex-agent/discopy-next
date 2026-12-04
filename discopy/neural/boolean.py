@@ -108,7 +108,7 @@ def xor(x: Dims) -> Box:
     >>> xor(Dims(1)).to_lens().put(t, f, t)
     (array([ True]), array([ True]))
     """
-    return Box('xor', x @ x, x, module=operator.xor, vjp=xor_vjp)
+    return Box("xor", x @ x, x, module=operator.xor, vjp=xor_vjp)
 
 
 def conj(x: Dims) -> Box:
@@ -121,7 +121,7 @@ def conj(x: Dims) -> Box:
     >>> conj(Dims(1)).to_lens().put(t, f, t)
     (array([False]), array([ True]))
     """
-    return Box('and', x @ x, x, module=operator.and_, vjp=conj_vjp)
+    return Box("and", x @ x, x, module=operator.and_, vjp=conj_vjp)
 
 
 def parity_module(tensor):
@@ -148,7 +148,7 @@ def parity(n: int) -> Box:
     (array([ True]), array([ True,  True,  True]))
     """
     return Box(
-        'parity', Dims(n), Dims(1), module=parity_module, vjp=parity_vjp)
+        "parity", Dims(n), Dims(1), module=parity_module, vjp=parity_vjp)
 
 
 def basis_module(tensor):
@@ -175,7 +175,7 @@ def basis(a: int) -> Box:
     >>> basis(2).to_function()(np.array([False, True]))
     array([False, False,  True, False])
     """
-    return black_box('basis', Dims(a), Dims(2 ** a), basis_module)
+    return black_box("basis", Dims(a), Dims(2 ** a), basis_module)
 
 
 def table(a: int, b: int) -> Network:
@@ -249,7 +249,7 @@ def black_box(name: str, dom: Dims, cod: Dims, module) -> Box:
     of :cite:t:`WilsonZanasi21` runs on an unsafe circuit.
 
     >>> import numpy as np
-    >>> f = black_box('and', Dims(1, 1), Dims(1), operator.and_)
+    >>> f = black_box("and", Dims(1, 1), Dims(1), operator.and_)
     >>> t = np.array([True])
     >>> f.to_lens().put(t, t, t)
     (array([ True]), array([ True]))

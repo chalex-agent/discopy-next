@@ -16,6 +16,7 @@ does not compile yet:
 - `DataflowCategory`: it extends FeedbackCategory
 - `DaggerDataflowCategory`: it extends DataflowCategory
 - `TracedCategory`: it extends FeedbackCategory
+- `SpacialTracedCategory`: it extends TracedCategory
 - `ResiduatedMonoid`: the bundled typing of over is not compiled yet
 - `ClosedMonoidalCategory`: it takes the length of a symbol
 - `ComonadCategory`: the bundled typing of bang is not compiled yet
@@ -23,19 +24,21 @@ does not compile yet:
 - `Pregroup`: it extends ResiduatedMonoid
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `SymmetricCategory`: N is not an object
+- `BalancedCategory`: ob is not declared
+- `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
+- `RigCategory`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
 - `ComarkovCategory`: it extends SymmetricCategory
+- `BiproductCategory`: it extends MarkovCategory, ComarkovCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
-- `BalancedCategory`: ob is not declared
-- `BalancedTracedCategory`: it extends BalancedCategory, TracedCategory
+- `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory
 - `SymmetricFeedbackCategory`: it extends SymmetricCategory, FeedbackCategory
 - `RibbonCategory`: it extends PivotalCategory, BalancedTracedCategory
 - `GoISituation`: it extends LinearCategory, TracedCategory, SymmetricCategory
 - `CompactCategory`: it extends RibbonCategory, ClosedSymmetricCategory
-- `HypergraphCategory`: it extends CompactCategory, MarkovCategory, ComarkovCategory
+- `HypergraphCategory`: it extends ClosedMarkovCategory, CompactCategory, ComarkovCategory
 -/
 
 namespace DisCoLean.ABC
@@ -128,12 +131,17 @@ class ColouredMonoid (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 
 instance : ArrowBoundaryClass (ColouredMonoid C0 C1) C0 C1 :=
   ⟨fun cat => cat.toArrowBoundary⟩
 
+/-- Sequential composition is the monoid product. -/
+def ColouredMonoid.then_is_tensor (cat : ColouredMonoid C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), ((Hom.cast (cat.comp f (Hom.cast g (by simp) rfl)) (by simp) (by simp) : Hom cat A C) : C1) ≈ ((Hom.cast (cat.tensor f g) (by simp) (by simp) : Hom cat A C) : C1)
+
 /-- `tensor` respects equivalence of typed arrows. -/
 def ColouredMonoid.tensor_congruence (cat : ColouredMonoid C0 C1) [Setoid C1] : Prop :=
   ∀ (A B C : C0) (f f' : Hom cat A B) (g g' : Hom cat B C), f ≈ f' → g ≈ g' → (cat.tensor f g : C1) ≈ (cat.tensor f' g' : C1)
 
 /-- The laws of `ColouredMonoid`, up to the `Setoid` of `C1`. -/
 class ColouredMonoid.Laws (cat : ColouredMonoid C0 C1) [Setoid C1] : Prop extends toCategory : Category.Laws cat.toCategory where
+  then_is_tensor : cat.then_is_tensor
   tensor_congruence : cat.tensor_congruence
 
 /-- A functor of `ColouredMonoid`
@@ -184,6 +192,106 @@ class Group.Laws (cat : Group C1) [Setoid C1] : Prop extends toGroupoid : Groupo
 /-- A functor of `Group`
 preserving typing by construction. -/
 structure Group.Functor (cat : Group C1) (cat' : Group C1') extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
+
+/-- `discopy.abc.CMonCategory`: A [CMon-enriched category](https://ncatlab.org/nlab/show/CMon-enriched+category) is a category whose homs are commutative monoids, with the sum `+` of parallel arrows and the `zero` between any two objects as unit, such that composition is bilinear: it distributes over sums on either side and the zero absorbs it. -/
+class CMonCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
+  add : {A B : C0} → (f : Hom toArrowBoundary A B) → (g : Hom toArrowBoundary A B) → Hom toArrowBoundary A B
+  zero : (A : C0) → (B : C0) → Hom toArrowBoundary A B
+
+instance : ArrowBoundaryClass (CMonCategory C0 C1) C0 C1 :=
+  ⟨fun cat => cat.toArrowBoundary⟩
+
+/-- `plus`: The sum of two parallel arrows is parallel to them. -/
+def CMonCategory.plus (cat : CMonCategory C0 C1) (A B : C0) (f g : Hom cat A B) :
+    Hom cat A B :=
+  cat.add f g
+
+/-- `nil`: The zero goes between the objects it is given. -/
+def CMonCategory.nil (cat : CMonCategory C0 C1) (A B : C0) :
+    Hom cat A B :=
+  cat.zero A B
+
+/-- The sum of arrows is associative. -/
+def CMonCategory.sum_associativity (cat : CMonCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B : C0) (f g h : Hom cat A B), ((Hom.cast (cat.add (cat.add f g) h) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (cat.add f (cat.add g h)) (by simp) (by simp) : Hom cat A B) : C1)
+
+/-- The sum of arrows is commutative. -/
+def CMonCategory.sum_commutativity (cat : CMonCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B : C0) (f g : Hom cat A B), ((Hom.cast (cat.add f g) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (cat.add g f) (by simp) (by simp) : Hom cat A B) : C1)
+
+/-- The zero is a unit for the sum, on either side. -/
+def CMonCategory.sum_unitality (cat : CMonCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B : C0) (f : Hom cat A B), ((Hom.cast (cat.add (cat.zero A B) f) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (f) (by simp) (by simp) : Hom cat A B) : C1) ∧ ((Hom.cast (f) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (cat.add f (cat.zero A B)) (by simp) (by simp) : Hom cat A B) : C1)
+
+/-- Composition distributes over the sum, on either side. -/
+def CMonCategory.bilinearity (cat : CMonCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B C D : C0) (f g : Hom cat B C) (h : Hom cat A B) (k : Hom cat C D), ((Hom.cast (cat.comp h (Hom.cast (cat.add f g) (by simp) rfl)) (by simp) (by simp) : Hom cat A C) : C1) ≈ ((Hom.cast (cat.add (cat.comp h (Hom.cast f (by simp) rfl)) (cat.comp h (Hom.cast g (by simp) rfl))) (by simp) (by simp) : Hom cat A C) : C1) ∧ ((Hom.cast (cat.comp (cat.add f g) (Hom.cast k (by simp) rfl)) (by simp) (by simp) : Hom cat B D) : C1) ≈ ((Hom.cast (cat.add (cat.comp f (Hom.cast k (by simp) rfl)) (cat.comp g (Hom.cast k (by simp) rfl))) (by simp) (by simp) : Hom cat B D) : C1)
+
+/-- Composing with a zero gives the zero, on either side. -/
+def CMonCategory.zero_absorption (cat : CMonCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), ((Hom.cast (cat.comp (cat.zero A B) (Hom.cast g (by simp) rfl)) (by simp) (by simp) : Hom cat A C) : C1) ≈ ((Hom.cast (cat.zero A C) (by simp) (by simp) : Hom cat A C) : C1) ∧ ((Hom.cast (cat.comp f (Hom.cast (cat.zero B C) (by simp) rfl)) (by simp) (by simp) : Hom cat A C) : C1) ≈ ((Hom.cast (cat.zero A C) (by simp) (by simp) : Hom cat A C) : C1)
+
+/-- `add` respects equivalence of typed arrows. -/
+def CMonCategory.add_congruence (cat : CMonCategory C0 C1) [Setoid C1] : Prop :=
+  ∀ (A B : C0) (f f' g g' : Hom cat A B), f ≈ f' → g ≈ g' → (cat.add f g : C1) ≈ (cat.add f' g' : C1)
+
+/-- The laws of `CMonCategory`, up to the `Setoid` of `C1`. -/
+class CMonCategory.Laws (cat : CMonCategory C0 C1) [Setoid C1] : Prop extends toCategory : Category.Laws cat.toCategory where
+  sum_associativity : cat.sum_associativity
+  sum_commutativity : cat.sum_commutativity
+  sum_unitality : cat.sum_unitality
+  bilinearity : cat.bilinearity
+  zero_absorption : cat.zero_absorption
+  add_congruence : cat.add_congruence
+
+/-- A functor of `CMonCategory`
+preserving typing by construction. -/
+structure CMonCategory.Functor (cat : CMonCategory C0 C1) (cat' : CMonCategory C0' C1') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_add : ∀ (A B : C0) (f g : Hom cat A B), (map (cat.add f g) : C1') = (cat'.add (map f) (map g) : C1')
+  map_zero : ∀ (A B : C0), (map (cat.zero A B) : C1') = (cat'.zero (ob A) (ob B) : C1')
+
+/-- `discopy.abc.Rig`: A [rig](https://ncatlab.org/nlab/show/rig), a ring without negatives, is a monoid whose elements also have a commutative sum over which the product distributes: a `CMonCategory` with a single object, as a `Group` is a `Groupoid` with one. -/
+class Rig (C1 : Type v) extends CMonCategory Unit C1, Monoid C1 where
+
+instance : ArrowBoundaryClass (Rig C1) Unit C1 :=
+  ⟨fun cat => cat.toArrowBoundary⟩
+
+/-- The laws of `Rig`, up to the `Setoid` of `C1`. -/
+class Rig.Laws (cat : Rig C1) [Setoid C1] : Prop extends toCMonCategory : CMonCategory.Laws cat.toCMonCategory, toMonoid : Monoid.Laws cat.toMonoid
+
+/-- A functor of `Rig`
+preserving typing by construction. -/
+structure Rig.Functor (cat : Rig C1) (cat' : Rig C1') extends toCMonCategory : CMonCategory.Functor cat.toCMonCategory cat'.toCMonCategory, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
+
+/-- `discopy.abc.Ring`: A [ring](https://ncatlab.org/nlab/show/ring) is a `Rig` whose elements have negatives, their inverses for the sum. -/
+class Ring (C1 : Type v) extends Rig C1 where
+  neg : {A B : Unit} → (f : Hom toArrowBoundary A B) → Hom toArrowBoundary A B
+
+instance : ArrowBoundaryClass (Ring C1) Unit C1 :=
+  ⟨fun cat => cat.toArrowBoundary⟩
+
+/-- `minus`: The negative of an element is parallel to it. -/
+def Ring.minus (cat : Ring C1) (A B : Unit) (f : Hom cat A B) :
+    Hom cat A B :=
+  cat.neg f
+
+/-- An element plus its negative is the zero, on either side. -/
+def Ring.negation (cat : Ring C1) [Setoid C1] : Prop :=
+  ∀ (A B : Unit) (f : Hom cat A B), ((Hom.cast (cat.add f (cat.neg f)) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (cat.zero A B) (by simp) (by simp) : Hom cat A B) : C1) ∧ ((Hom.cast (cat.zero A B) (by simp) (by simp) : Hom cat A B) : C1) ≈ ((Hom.cast (cat.add (cat.neg f) f) (by simp) (by simp) : Hom cat A B) : C1)
+
+/-- `neg` respects equivalence of typed arrows. -/
+def Ring.neg_congruence (cat : Ring C1) [Setoid C1] : Prop :=
+  ∀ (A B : Unit) (f f' : Hom cat A B), f ≈ f' → (cat.neg f : C1) ≈ (cat.neg f' : C1)
+
+/-- The laws of `Ring`, up to the `Setoid` of `C1`. -/
+class Ring.Laws (cat : Ring C1) [Setoid C1] : Prop extends toRig : Rig.Laws cat.toRig where
+  negation : cat.negation
+  neg_congruence : cat.neg_congruence
+
+/-- A functor of `Ring`
+preserving typing by construction. -/
+structure Ring.Functor (cat : Ring C1) (cat' : Ring C1') extends toRig : Rig.Functor cat.toRig cat'.toRig where
+  map_neg : ∀ (A B : Unit) (f : Hom cat A B), (map (cat.neg f) : C1') = (cat'.neg (map f) : C1')
 
 /-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 class MonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where

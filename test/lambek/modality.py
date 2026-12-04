@@ -1,17 +1,18 @@
 from pytest import raises
 
 from discopy import monoidal
+from discopy.monoidal import let
 from discopy.lambek.modality import (
     Ty, Box, Diagram, Eval, Dereliction, Contraction, Exchange, Functor)
 
-N, S = Ty('N'), Ty('S')
+N, S = Ty("N"), Ty("S")
 VP, H = N.bang() >> S, N.bang() >> N
-John, Bill = Box('John', Ty(), N.bang()), Box('Bill', Ty(), N.bang())
-code = Box('code', Ty(), N)
-likes = Box('likes', Ty(), (VP.bang() << N).bang())
-his = Box('his', Ty(), H.bang() << N)
-does_too = Box('does too', Ty(), VP.bang() >> VP)
-stop = Box('.', S @ S, S @ S)
+John, Bill = Box("John", Ty(), N.bang()), Box("Bill", Ty(), N.bang())
+code = Box("code", Ty(), N)
+likes = Box("likes", Ty(), (VP.bang() << N).bang())
+his = Box("his", Ty(), H.bang() << N)
+does_too = Box("does too", Ty(), VP.bang() >> VP)
+stop = Box(".", S @ S, S @ S)
 
 
 def fa(function, argument):
@@ -26,14 +27,13 @@ def der(term):
     return Dereliction(term.cod.inside[0].arg)(term)
 
 
-strict = N.bang()(lambda john: VP.bang()(lambda vp: stop(
-    ba(john, der(vp)), ba(Bill(), ba(vp, does_too()))))(
-    fa(der(likes()), ba(john, der(fa(his(), code()))))))(John())
-sloppy = (N.bang() @ likes.cod @ H.bang() @ N.bang())(
-    lambda john, verb, h, bill: stop(
+strict = let(John(), lambda john: let(
+    fa(der(likes()), ba(john, der(fa(his(), code())))),
+    lambda vp: stop(ba(john, der(vp)), ba(Bill(), ba(vp, does_too())))))
+sloppy = let(John(), lambda john: let(likes(), lambda verb: let(
+    fa(his(), code()), lambda h: let(Bill(), lambda bill: stop(
         ba(john, der(fa(der(verb), ba(john, der(h))))),
-        ba(bill, ba(fa(der(verb), ba(bill, der(h))), does_too()))))(
-    John(), likes(), fa(his(), code()), Bill())
+        ba(bill, ba(fa(der(verb), ba(bill, der(h))), does_too())))))))
 
 
 def test_strict_and_sloppy_contractions():

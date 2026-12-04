@@ -96,7 +96,7 @@ class Circuit(tk.Circuit):
                   for x in [self.scalar] if x != 1]
         post_process = [f"post_process({repr(d)})"
                         for d in [self.post_processing] if d]
-        return '.'.join(init + gates + post_select + scalar + post_process)
+        return ".".join(init + gates + post_select + scalar + post_process)
 
     def __getstate__(self):
         state = super().__getstate__()
@@ -104,7 +104,7 @@ class Circuit(tk.Circuit):
         return state
 
     def __setstate__(self, state):
-        for attr in ['scalar', 'post_selection', 'post_processing']:
+        for attr in ["scalar", "post_selection", "post_processing"]:
             setattr(self, attr, state[0].pop(attr))
         super().__setstate__(state)
 
@@ -211,8 +211,8 @@ def to_tk(circuit):
         start = tk_circ.n_qubits if not qubits else 0\
             if not offset else qubits[offset - 1] + 1
         for i in range(start, tk_circ.n_qubits):
-            old = Qubit('q', i)
-            new = Qubit('q', i + len(box.cod))
+            old = Qubit("q", i)
+            new = Qubit("q", i + len(box.cod))
             renaming.update({old: new})
         tk_circ.rename_units(renaming)
         tk_circ.add_blank_wires(len(box.cod))
@@ -366,14 +366,14 @@ def from_tk(tk_circuit):
     def box_from_tk(tk_gate):
         name = tk_gate.op.type.name
         phases = [param / 2 for param in tk_gate.op.params]
-        if name == 'CRy':
+        if name == "CRy":
             return Controlled(Ry(*phases))
         if name in GATES and phases:
-            return GATES[name](*phases)  # ty: ignore[call-non-callable]
+            return GATES[name](*phases)
         if name in GATES:
             return GATES[name]
-        if name.removesuffix('dg') in GATES:
-            gate = GATES[name.removesuffix('dg')]
+        if name.removesuffix("dg") in GATES:
+            gate = GATES[name.removesuffix("dg")]
             return gate.dagger()  # ty: ignore[missing-argument]
         raise NotImplementedError
 

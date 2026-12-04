@@ -20,7 +20,7 @@ not with `==`.
 
 - `==` on streams says nothing about a law, and a test that compares two streams with `==` tests
   identity.
-- `Stream.equation_factory` and `Stream.ob_equation` carry the relation a law uses on arrows and on
+- `Stream.Equation` and `Stream.ob_equation` carry the relation a law uses on arrows and on
   types, apart from `==`.
 - The property matrix checks streams with that relation, and the three feedback laws up to a
   permutation of the memory, `stream.up_to_memory`

@@ -38,10 +38,9 @@ Summary
         :nosignatures:
         :toctree:
 
-        factory
+        category
         dumps
         loads
-        let
         kappa_calculus
 
 Axioms
@@ -93,15 +92,13 @@ a variable for its domain under the sequence of its boxes.
 X(lambda x0: h(g(f(x0))))
 >>> assert arrow.to_term().eval() == arrow
 
-A statement :func:`let` names the output of a box, and the normal form of a
-term has none: the terms of a category are its arrows, i.e. sequences.
+A term of a category is a kappa of one variable around a sequence of
+applications, so that it is already in normal form: its terms are its arrows,
+i.e. sequences. A statement ``let`` naming the output of a box is a term of
+:mod:`~discopy.monoidal` and up, see :class:`~discopy.monoidal.Let`.
 
 >>> a, (c, d, e) = Variable("a", X), map(Constant, (f, g, h))
->>> statement = let(c(a), lambda y: let(d(y), lambda z: e(z)))
->>> print(statement)
-let(f(a), lambda y: let(g(y), lambda z: h(z)))
->>> assert statement.normal_form() == e(d(c(a)))
->>> assert statement.eval() == arrow
+>>> assert X(lambda a: e(d(c(a)))).eval() == arrow
 
 Every module of the hierarchy below
 :mod:`closed.monoidal <discopy.closed.monoidal>` has terms of its own, each a
@@ -124,9 +121,10 @@ of the lambda calculus, they are variants of the kappa calculus.
 from __future__ import annotations
 
 from abc import abstractmethod
-from functools import cached_property, total_ordering, reduce
-from inspect import signature
+from functools import cache, cached_property, reduce
+from inspect import Parameter, Signature, signature
 from itertools import count
+from types import FunctionType
 from typing import (
     Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
     TYPE_CHECKING)
@@ -135,10 +133,11 @@ from typing import (
 from discopy import messages, utils
 from discopy.abc import Category, DaggerCategory, Nat
 from discopy.testable import (
-    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence,
-    Serialisable, TestableGeneric, axiom)
+    FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
+    Serialisable, Sortable, TestableGeneric, axiom)
 from discopy.utils import (  # noqa: F401
-    factory,
+    classproperty,
+    category,
     factory_key,
     factory_name,
     from_tree,
@@ -163,8 +162,7 @@ if TYPE_CHECKING:
 dumps, loads = utils.dumps, utils.loads
 
 
-@total_ordering
-class Ob(Serialisable["Ob"]):
+class Ob(Sortable, Serialisable["Ob"]):
     """
     An object with a string as :code:`name`.
 
@@ -176,7 +174,8 @@ class Ob(Serialisable["Ob"]):
     >>> X, X_, Y = Ob("X"), Ob("X"), Ob("Y")
     >>> assert X == X_ and X != Y
     """
-    equation_factory: ClassVar[type["Equation"]]
+    Equation: ClassVar[type["Equation"]]
+    serialised_attrs = ("name", )
 
     def __setstate__(self, state):
         if "name" not in state and "_name" in state:
@@ -203,7 +202,7 @@ class Ob(Serialisable["Ob"]):
         """
         The kappa abstraction of a Python function from a variable for each
         wire of this type to a term, see :class:`Kappa`, of the module of
-        the type, see :attr:`term_factory`, as a type of a closed category
+        the type, see :attr:`TermBase`, as a type of a closed category
         applied to a function is a lambda abstraction, see
         :class:`~discopy.closed.monoidal.Ty`.
 
@@ -218,7 +217,7 @@ class Ob(Serialisable["Ob"]):
         >>> assert X(lambda a: Constant(f)(Constant(f)(a))).eval()\\
         ...     == f >> f
         """
-        return self.term_factory.kappa_factory.from_callable(
+        return self.TermBase.Kappa.from_callable(
             self, offset)(function)
 
     def __eq__(self, other):
@@ -226,9 +225,6 @@ class Ob(Serialisable["Ob"]):
 
     def __hash__(self):
         return hash(repr(self))
-
-    def __lt__(self, other):
-        return self.name < other.name
 
     @classmethod
     def strategy(cls):
@@ -270,7 +266,7 @@ class FreeCategory(Category):
 
     Note
     ----
-    Subclasses are assumed to have a ``generator_factory`` class attribute
+    Subclasses are assumed to have an ``Atom`` class attribute
     for the type of the generators and an arrow factory ``ar`` whose
     constructor accepts ``inside``, ``dom``, ``cod`` and ``_scan`` as
     keyword arguments. New arrows are always built internally through that
@@ -280,14 +276,14 @@ class FreeCategory(Category):
     signature without breaking the machinery below.
     """
 
-    generator_factory: type = None  # ty: ignore[invalid-assignment]
+    Atom: type = None  # ty: ignore[invalid-assignment]
 
     def __init__(self, inside, dom, cod, _scan=True):
         dom, cod = map(self.cast_ob, (dom, cod))
         self.dom, self.cod, self.inside = dom, cod, tuple(inside)
         if _scan:
             for generator in self.inside:
-                assert_isinstance(generator, self.generator_factory)
+                assert_isinstance(generator, self.Atom)
             previous = dom
             for generator in self.inside:
                 if previous != generator.dom:
@@ -321,7 +317,7 @@ class FreeCategory(Category):
         return self.ar(inside=inside, dom=dom, cod=cod, _scan=False)
 
     @classmethod
-    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None):
+    def search(cls, *, dom=None, cod=None, fuel=FUEL, within=None, **params):
         """
         Derive the terms of a free category from its rules: a generator, or the
         conclusion of one of its :attr:`rules` chosen at random, its morphism
@@ -344,6 +340,8 @@ class FreeCategory(Category):
                 :class:`~discopy.abc.MonoidalCategory` for the terms of the
                 underlying monoidal category, the category itself if
                 ``None``.
+            params : Forwarded to :meth:`generator_strategy` and
+                :meth:`Rule.strategy <discopy.testable.Rule.strategy>`.
 
         Example
         -------
@@ -364,15 +362,16 @@ class FreeCategory(Category):
         def terms(draw):
             rule = draw(st.sampled_from([None, *rules]))
             if rule is None:
-                return draw(cls.generator_strategy(dom=dom, cod=cod))
+                return draw(cls.generator_strategy(
+                    dom=dom, cod=cod, **params))
             term = rule(**draw(rule.strategy(
-                dom, cod, fuel=fuel - 1, within=within)))
+                dom, cod, fuel=fuel - 1, within=within, **params)))
             if dom is not None and term.dom != dom:
                 term = draw(cls.generator_strategy(
-                    dom=dom, cod=term.dom)) >> term
+                    dom=dom, cod=term.dom, **params)) >> term
             if cod is not None and term.cod != cod:
                 term = term >> draw(cls.generator_strategy(
-                    dom=term.cod, cod=cod))
+                    dom=term.cod, cod=cod, **params))
             return term
 
         return terms()
@@ -381,9 +380,9 @@ class FreeCategory(Category):
     def generator_strategy(cls, *, dom=None, cod=None):
         """
         Generate the generators of the free category as terms of it, from
-        ``dom`` to ``cod`` when given: a path of one :attr:`generator_factory`.
+        ``dom`` to ``cod`` when given: a path of one :attr:`Atom`.
         """
-        return cls.generator_factory.strategy(dom=dom, cod=cod).map(
+        return cls.Atom.strategy(dom=dom, cod=cod).map(
             lambda generator: cls.ar(
                 inside=(generator, ), dom=generator.dom, cod=generator.cod))
 
@@ -418,8 +417,9 @@ class FreeCategory(Category):
         return self[::-1]
 
 
-@factory
-class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
+@category
+class Arrow(
+        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -465,8 +465,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
-    box_factory: ClassVar[type["Box"]]
-    sum_factory: ClassVar[type["Sum"]]
+    Box: ClassVar[type["Box"]]
+    Sum: ClassVar[type["Sum"]]
+    Functor: ClassVar[type["Functor"]]
     ob = Ob
 
     @classmethod
@@ -482,9 +483,9 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls.search(**params)
 
     @classmethod
-    def generator_strategy(cls, *, dom=None, cod=None):
+    def generator_strategy(cls, *, dom=None, cod=None, **params):
         """ Generate the boxes of the category, see :meth:`Box.strategy`. """
-        return cls.box_factory.strategy(dom=dom, cod=cod)
+        return cls.Box.strategy(dom=dom, cod=cod, **params)
 
     def __setstate__(self, state):
         if "_dom" in state:  # Backward compatibility
@@ -527,10 +528,10 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         X(lambda x0: x0)
         >>> assert (f >> g).to_term().eval() == f >> g
         """
-        return self.term_factory.from_diagram(self)
+        return self.TermBase.from_diagram(self)
 
     def __add__(self, other):
-        return self.sum_factory((self, )) + other
+        return self.Sum((self, )) + other
 
     def __radd__(self, other):
         return self if other == 0 else NotImplemented
@@ -596,7 +597,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         >>> assert Arrow.id("X") == Id("X") == Id(Ob("X"))
         """
         if any(isinstance(other, Sum) for other in others):
-            return self.sum_factory((self, )).then(*others)
+            return self.Sum((self, )).then(*others)
         return super().then(*others)
 
     @classmethod
@@ -608,7 +609,7 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
             dom : The domain of the empty sum.
             cod : The codomain of the empty sum.
         """
-        return cls.sum_factory((), dom, cod)
+        return cls.Sum((), dom, cod)
 
     @classmethod
     def algebra(cls, monad: Monad, dom: Ob, cod: Ob) -> Algebra:
@@ -654,12 +655,12 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
             f"sum {dom} -> {cod}", cls,
             lambda arrows: sum(arrows, cls.zero(dom, cod)))
 
-    def bubble(self, *args, **kwargs) -> Box:
+    def bubble(self, *args, **kwargs) -> "Box":
         """
         The box with this arrow and some others as ``args``, i.e. an operator
         on homsets, see :meth:`Box.from_args`.
         """
-        return self.box_factory.from_args(self, *args, **kwargs)
+        return self.Box.from_args(self, *args, **kwargs)
 
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
@@ -776,7 +777,80 @@ class Arrow(FreeCategory, DaggerCategory, Serialisable["Arrow"]):
         return cls(inside, dom, cod, _scan=False)
 
 
-@total_ordering
+def star_attr(cls: type) -> str | None:
+    """
+    The name of the attribute a box spreads as the positional arguments of
+    its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
+
+    >>> from discopy.feedback import Trace
+    >>> assert star_attr(Trace) == "args" and star_attr(Box) is None
+    """
+    return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
+                 if attr.startswith("*") and attr != "*"), None)
+
+
+def code_signature(function: Callable) -> Signature:
+    """
+    The signature of a function as its code reads it, rather than the one
+    it shows, e.g. that of :class:`markov.Box <discopy.markov.Box>` which
+    lists the parameters it forwards.
+
+    >>> from discopy import markov
+    >>> print(code_signature(markov.Box.__init__))
+    (self, *args, is_deterministic=True, is_affine=True, **params)
+    """
+    if "__signature__" not in getattr(function, "__dict__", {}):
+        return signature(function)
+    code = FunctionType(
+        function.__code__, function.__globals__, function.__name__,
+        function.__defaults__, function.__closure__)
+    code.__kwdefaults__ = function.__kwdefaults__
+    return signature(code)
+
+
+@cache
+def parameters(cls: type) -> tuple[Parameter, ...]:
+    """
+    The parameters a class takes, read along its MRO: those its constructor
+    names, then those of the base constructor it forwards its ``*args`` to,
+    positionally, and its ``**params`` to, by keyword, until one forwards
+    neither, the keywords of a base first, skipping the mixins that are no
+    boxes. A ``*args`` is forwarded, any other ``*name`` is taken as it is,
+    e.g. the values of the attribute a box spreads, see :func:`star_attr`.
+
+    >>> from discopy.feedback.closed.markov import Eval
+    >>> [param.name for param in parameters(Eval)]
+    ['x', 'left', 'time_step']
+    """
+    result, keywords, names, positional = [], [], set(), True
+    for klass in (klass for klass in cls.__mro__
+                  if "__init__" in vars(klass) and issubclass(klass, Box)):
+        forward_args = forward_params = False
+        keywords.insert(0, [])
+        for param in list(code_signature(
+                vars(klass)["__init__"]).parameters.values())[1:]:
+            if param.kind == param.VAR_POSITIONAL and positional\
+                    and param.name != "args":
+                result.append(param)
+            elif param.kind == param.VAR_POSITIONAL:
+                forward_args = True
+            elif param.kind == param.VAR_KEYWORD:
+                forward_params = True
+            elif param.name in names:
+                continue
+            elif positional and param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.append(param)
+            else:
+                keywords[0].append(param.replace(kind=param.KEYWORD_ONLY))
+            if param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
+                names.add(param.name)
+        positional = positional and forward_args
+        if not (positional or forward_params):
+            break
+    return tuple(result) + sum(map(tuple, keywords), ())
+
+
+@Arrow.factory
 class Box(Arrow):
     """
     A box is an arrow with a :code:`name` and the tuple of just itself inside.
@@ -853,6 +927,9 @@ cat.Ob('Y'), data=[42]),))
 
     args: tuple[Arrow, ...] = ()
     method = "bubble"
+    rule: Rule | None = None
+    """ The rule a box concludes, :obj:`None` but for a generator, see
+    :class:`~discopy.testable.Generator`, which defines its ``premises``. """
 
     def __init__(
             self, name: str, dom: Ob, cod: Ob, data=None, is_dagger=False,
@@ -934,11 +1011,25 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def subs(self, *args) -> Box:
         if not self.free_symbols:
             return self
-        changes = {"data": rsubs(self.data, *args)}\
+        changes = self.data_changes(rsubs(self.data, *args))\
             if self.data is not None or not self.args else {}
         if self.args:
             changes["args"] = tuple(arg.subs(*args) for arg in self.args)
         return self.rebuild(**changes)
+
+    def data_changes(self, data) -> dict:
+        """
+        The changes of :meth:`fields` that replace the data of a box, under
+        each name its constructor reads it, e.g. the :code:`phase` of a
+        spider, as :meth:`subs` and :meth:`lambdify` do.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.quantum.zx import Z
+        >>> Z(1, 1, phi).data_changes(0)
+        {'phase': 0, 'data': 0}
+        """
+        return {name: data for name, value in self.fields().items()
+                if value is self.data} | {"data": data}
 
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         if not self.free_symbols & set(symbols):
@@ -946,44 +1037,138 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
 
         def function(*xs):
-            changes = {"data": rsubs(
-                self.data, dict(zip(symbols, xs)), **kwargs)}\
+            changes = self.data_changes(rsubs(
+                self.data, dict(zip(symbols, xs)), **kwargs))\
                 if self.data is not None or not self.args else {}
             if self.args:
                 changes["args"] = tuple(f(*xs) for f in args)
             return self.rebuild(**changes)
         return function
 
+    def fields(self, **changes) -> dict:
+        """
+        The :code:`serialised_attrs` of the box and the arguments of its
+        constructor, by name, but for some ``changes``: the arguments are
+        those :code:`__getnewargs__` gives when the box has it, else the
+        attributes they are named after.
+
+        Example
+        -------
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
+        >>> assert f.fields(data=43)["data"] == 43
+        """
+        result = {name: getattr(self, name) for name in (
+            attr.removeprefix("*") for attr in self.serialised_attrs)
+            if name} | changes
+        star = star_attr(type(self))
+        values = result[star] if star else getattr(
+            self, "__getnewargs__", lambda: ())()
+        for param, value in zip((
+                param for param in parameters(type(self))
+                if param.kind != param.KEYWORD_ONLY), values):
+            if param.kind == param.VAR_POSITIONAL:
+                result.setdefault(star or param.name, values)
+                break
+            if param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.setdefault(param.name, value)
+        for name, param in list(
+                code_signature(type(self).__init__).parameters.items())[1:]:
+            if name not in result and param.kind not in (
+                    param.VAR_POSITIONAL, param.VAR_KEYWORD)\
+                    and name in vars(self):
+                result[name] = getattr(self, name)
+        return result
+
+    @classmethod
+    def arguments(cls, fields: dict) -> tuple[list, dict, dict]:
+        """
+        The positional and keyword arguments of the constructor of ``cls``
+        for some ``fields``, see :meth:`fields`, and the fields it does not
+        take: those its :func:`parameters` name are passed, by keyword unless
+        it spreads a ``*name`` or its ``__new__`` takes them only by position,
+        and a parameter none of them names gets the next of the
+        :code:`serialised_attrs` before ``"*"`` that no parameter names.
+
+        Example
+        -------
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> args, kwargs, rest = Box.arguments(f.fields() | {"z": 1})
+        >>> assert Box(*args, **kwargs) == f and rest == {"z": 1}
+        """
+        fields, args, kwargs = dict(fields), [], {}
+        star, params = star_attr(cls), parameters(cls)
+        unnamed = iter([attr for attr in cls.serialised_attrs[:list(
+            cls.serialised_attrs + ("*", )).index("*")] if attr not in {
+                param.name for param in params
+                if param.kind == param.POSITIONAL_OR_KEYWORD}])
+        spread = any(param.kind == param.VAR_POSITIONAL for param in params)
+        keywords = utils.keywords(cls.__new__)
+        for param in params:
+            positional = param.kind == param.POSITIONAL_OR_KEYWORD and (
+                spread or keywords is not None
+                and param.name not in keywords)
+            if param.kind == param.VAR_POSITIONAL:
+                if (star or param.name) not in fields:
+                    raise TypeError(messages.MISSING_ARGUMENT.format(
+                        factory_name(cls), star or param.name))
+                args += fields.pop(star or param.name)
+            elif param.name == star:
+                continue
+            elif param.name in fields and positional:
+                args.append(fields.pop(param.name))
+            elif param.name in fields and (
+                    keywords is None or param.name in keywords):
+                kwargs[param.name] = fields.pop(param.name)
+            elif param.kind == param.KEYWORD_ONLY or param.name in fields:
+                continue
+            elif param.default is param.empty and (
+                    attr := next(unnamed, None)) in fields:
+                args.append(fields.pop(attr))
+            elif param.default is param.empty:
+                raise TypeError(messages.MISSING_ARGUMENT.format(
+                    factory_name(cls), param.name))
+            elif positional:
+                args.append(param.default)
+        return args, kwargs, fields
+
+    @classmethod
+    def construct(cls, fields: dict) -> Self:
+        """
+        The box of ``cls`` with some ``fields``, see :meth:`fields`: built
+        from the :meth:`arguments` they give its constructor, with the others
+        set on the box once built, e.g. the :code:`is_dagger` of a box whose
+        constructor takes none.
+
+        Example
+        -------
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> fields = f.fields(dom=f.cod, cod=f.dom, is_dagger=True)
+        >>> assert Box.construct(fields) == f.dagger()
+        """
+        args, kwargs, rest = cls.arguments(fields)
+        box = cls(*args, **kwargs)
+        for name, value in rest.items():
+            try:
+                setattr(box, name, value)
+            except AttributeError:
+                if not utils.same(getattr(box, name, None), value):
+                    raise
+        return box
+
     def rebuild(self, **changes) -> Self:
         """
-        The box of the same type with the same :code:`serialised_attrs`, but
-        for some ``changes``.
+        The box of the same type with the same :meth:`fields`, but for some
+        ``changes``.
 
         Parameters:
-            changes : The arguments of the constructor that change, by name.
+            changes : The fields that change, by name.
 
         Example
         -------
         >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
         >>> assert f.rebuild(data=43) == Box("f", Ob("X"), Ob("Y"), data=43)
         """
-        attrs = (*self.serialised_attrs, "*")
-        star = next(i for i, attr in enumerate(attrs) if attr[0] == "*")
-        fields = {name: getattr(self, name) for name in (
-            attr.removeprefix("*") for attr in attrs) if name} | changes
-        args = [fields.pop(name) for name in attrs[:star]]
-        args += fields.pop(attrs[star][1:], ())
-        names = utils.keywords(type(self).__init__)
-        if names is not None and not self.args:
-            for name in {"args", "method"} - names:
-                fields.pop(name, None)
-        later = {} if names is None else {
-            name: fields.pop(name) for name in attrs[star + 1:]
-            if name not in names and name not in Box.serialised_attrs}
-        box = type(self)(*args, **fields)
-        for name, value in later.items():
-            setattr(box, name, value)
-        return box
+        return self.construct(self.fields(**changes))
 
     def dagger(self) -> Box:
         """
@@ -1009,15 +1194,36 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         return super().__getitem__(key)
 
     def __repr__(self):
+        """
+        The call of the constructor on the :meth:`arguments` of the box, the
+        parameters with no default by position and the others by keyword
+        when they differ from it, or the dagger of the box that is not when
+        it is a dagger.
+
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
+        >>> print(repr(f.dagger()))
+        cat.Box('f', cat.Ob('X'), cat.Ob('Y'), data=42).dagger()
+        """
         if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        str_data = "" if self.data is None else ", data=" + repr(self.data)
-        str_data += f", args={self.args!r}" if self.args else ""
-        str_data += "" if self.method == "bubble"\
-            else f", method={self.method!r}"
-        return factory_name(type(self))\
-            + f"({repr(self.name)}, {repr(self.dom)}, " \
-              f"{repr(self.cod)}{str_data})"
+            dagger = self.dagger()
+            if type(dagger) is type(self) and not dagger.is_dagger:
+                return repr(dagger) + ".dagger()"
+        args, kwargs, _ = type(self).arguments(self.fields())
+        result = list(map(repr, args))
+        for param in parameters(type(self)):
+            if param.name not in kwargs:
+                continue
+            value = kwargs.pop(param.name)
+            if param.default is Parameter.empty\
+                    and param.kind == param.POSITIONAL_OR_KEYWORD:
+                result.append(repr(value))
+            elif param.default is Parameter.empty\
+                    or type(value) is not type(param.default)\
+                    or not utils.same(param.default, value):
+                result.append(f"{param.name}={utils.field_repr(value)}")
+        result += [f"{key}={utils.field_repr(value)}"
+                   for key, value in kwargs.items()]
+        return f"{factory_name(type(self))}({', '.join(result)})"
 
     def __str__(self):
         """
@@ -1080,37 +1286,73 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         return (factory_key(type(self)), self.name, self.dom, self.cod,
                 self.is_dagger, self.method, args, self.data)
 
-    def __lt__(self, other):
-        return self.name < other.name
-
     def to_tree(self) -> dict:
-        tree = {
-            "factory": factory_name(type(self)),
-            "name": self.name,
-            "dom": self.dom.to_tree(),
-            "cod": self.cod.to_tree()}
-        if self.is_dagger:
-            tree["is_dagger"] = True
-        if self.data is not None:
-            tree["data"] = self.data
-        if self.args:
-            tree["args"] = [f.to_tree() for f in self.args]
-        if self.method != "bubble":
-            tree["method"] = self.method
-        return tree
+        """
+        The tree of a box: its :meth:`fields`, each a tree in turn when it
+        has one, but those equal to their default in the constructor of the
+        box or of a base, the nearest first.
+
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
+        {'factory': 'cat.Box', 'name': 'f',
+         'dom': {'factory': 'cat.Ob', 'name': 'X'},
+         'cod': {'factory': 'cat.Ob', 'name': 'Y'}}
+        """
+        defaults = {
+            name: param.default for klass in reversed(type(self).__mro__)
+            if "__init__" in vars(klass) for name, param in code_signature(
+                klass.__init__).parameters.items()
+            if param.default is not param.empty}
+        return {"factory": factory_name(type(self))} | {
+            name: value if name == "data" else utils.field_tree(value)
+            for name, value in self.fields().items()
+            if name not in defaults
+            or type(value) is not type(defaults[name])
+            or not utils.same(value, defaults[name])}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Box:
-        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
-        kwargs = {k: tree[k] for k in ("method", ) if k in tree}
-        if "args" in tree or "arg" in tree:  # 'arg': a tree from before #560
-            kwargs["args"] = tuple(map(
-                from_tree, tree.get("args", [tree.get("arg")])))
-        data, is_dagger = tree.get("data"), tree.get("is_dagger", False)
-        return cls(name=tree.get("name", ""), dom=dom, cod=cod, data=data,
-                   is_dagger=is_dagger, **kwargs)
+        """
+        Decode a box from its tree, see :meth:`to_tree`. A tree from before
+        #560 holds its one arg as :code:`arg`, and a bubble of a tree from
+        before its name was kept has the empty name.
+        """
+        fields = {
+            key: value if key == "data" else utils.field_value(value)
+            for key, value in tree.items() if key != "factory"}
+        if "arg" in fields and "arg" not in {
+                param.name for param in parameters(cls)}:
+            fields["args"] = (fields.pop("arg"), )
+        if "args" in fields and any(
+                param.name == "name" and param.default is param.empty
+                for param in parameters(cls)):
+            fields = {"name": ""} | fields
+        return cls.construct(fields)
 
 
+class Structural:
+    """
+    A box built from the arguments of its constructor rather than a name and
+    a boundary, e.g. a swap, a cup or a controlled gate: each is the
+    attribute of the same name, and its delay is built from their delays,
+    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
+    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    with a :code:`__getnewargs__` of its own.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Ty, Swap
+    >>> swap = Swap(Ty("X"), Ty("Y"))
+    >>> assert isinstance(swap, Structural)
+    >>> assert swap.__getnewargs__() == (Ty("X"), Ty("Y"))
+    """
+    def __getnewargs__(self) -> tuple:
+        """ The arguments of the constructor, which a pickle reads. """
+        return tuple(getattr(self, param.name) for param in parameters(
+            type(self)) if param.kind == param.POSITIONAL_OR_KEYWORD)
+
+
+@Arrow.factory
 class Sum(Box):
     """
     A sum is a tuple of arrows :code:`terms` with the same domain and
@@ -1158,7 +1400,7 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
             raise ValueError(messages.MISSING_TYPES_FOR_EMPTY_SUM)
         dom = terms[0].dom if dom is None else dom
         cod = terms[0].cod if cod is None else cod
-        unit = self.sum_factory((), dom, cod) if terms else None
+        unit = self.Sum((), dom, cod) if terms else None
         for arrow in terms:
             assert_isparallel(unit, arrow)  # ty: ignore[invalid-argument-type]
         self.terms = terms
@@ -1202,8 +1444,8 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
     def __add__(self, other):
         assert_isparallel(self, other)
         other = other if isinstance(other, Sum)\
-            else self.sum_factory((other, ))
-        return self.sum_factory(
+            else self.Sum((other, ))
+        return self.Sum(
             (*self.terms, *other.terms), self.dom, self.cod)
 
     def __iter__(self):
@@ -1216,13 +1458,13 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
     def then(self, other):
         assert_iscomposable(self, other)
         other = other if isinstance(other, Sum)\
-            else self.sum_factory((other, ))
+            else self.Sum((other, ))
         terms = tuple(f.then(g) for f in self.terms for g in other.terms)
-        return self.sum_factory(terms, self.dom, other.cod)
+        return self.Sum(terms, self.dom, other.cod)
 
     def dagger(self):
         terms = tuple(f.dagger() for f in self.terms)
-        return self.sum_factory(terms, self.cod, self.dom)
+        return self.Sum(terms, self.cod, self.dom)
 
     @property
     def free_symbols(self):
@@ -1230,31 +1472,19 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     def subs(self, *args):
         terms = tuple(f.subs(*args) for f in self.terms)
-        return self.sum_factory(terms, self.dom, self.cod)
+        return self.Sum(terms, self.dom, self.cod)
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: self.sum_factory(
+        return lambda *xs: self.Sum(
             tuple(box.lambdify(*symbols, **kwargs)(*xs) for box in self.terms),
             dom=self.dom, cod=self.cod)
-
-    def to_tree(self):
-        return {
-            "factory": factory_name(type(self)),
-            "terms": [t.to_tree() for t in self.terms],
-            "dom": self.dom.to_tree(),
-            "cod": self.cod.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
-        terms = tuple(map(from_tree, tree["terms"]))
-        return cls(terms=terms, dom=dom, cod=cod)
 
 
 Bubble = Box.from_args
 
 
-@factory
+@Arrow.factory
+@category
 class Functor(Category[type, "Functor"]):
     """
     A functor is a pair of maps :code:`ob_map` and :code:`ar_map` and an
@@ -1315,10 +1545,19 @@ class Functor(Category[type, "Functor"]):
     ...                      else (lambda n: n + 1),
     ...     cod=python.Function)
     >>> assert F(f)(1) == 2 and F(f[::-1])(1) == 0
+
+    A constant of a term, see :class:`TermBase`, stands for its box as a key
+    of :code:`ar_map`, which keeps the box: one functor maps diagrams and
+    terms alike.
+
+    >>> F = Functor({X: Y, Y: Z}, {Constant(f): g})
+    >>> assert list(F.ar_map.mapping) == [f]
+    >>> assert F(f) == g and Constant(f)(Variable("x", X)).eval(F) == g
     """
     ob = type[Category]
     dom: type[Any] = Arrow
     cod: type[Any] = Arrow
+    requires: type[Category] = Category
     composes = True
 
     @classmethod
@@ -1381,7 +1620,9 @@ class Functor(Category[type, "Functor"]):
                 raise utils.AxiomError(messages.NO_COMPOSITE.format(
                     factory_name(type(functor))))
         ob_map, ar_map = (
-            {key: other(self(key)) for key in mapping}
+            {key: other(value if isinstance(
+                value := mapping[key], AlphaEquivalence) else self(key))
+             for key in mapping}
             if isinstance(mapping, Mapping) else (lambda key: other(self(key)))
             for mapping in (self.ob_map.mapping, self.ar_map.mapping))
         return type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
@@ -1392,8 +1633,15 @@ class Functor(Category[type, "Functor"]):
             ar_map: Mapping[Box, Arrow] | Callable[[Box], Arrow] | None = None,
             dom: type | None = None, cod: type | None = None):
         self.dom, self.cod = dom or type(self).dom, cod or type(self).cod
+        if not issubclass(self.cod, self.requires):
+            raise TypeError(messages.NOT_REQUIRED.format(
+                factory_name(type(self)), factory_name(self.requires),
+                factory_name(self.cod)))
         self.ob_map: MappingOrCallable[Ob, Ob] = MappingOrCallable(
             ob_map or {})
+        if isinstance(mapping := getattr(ar_map, "mapping", ar_map), Mapping):
+            ar_map = {key.box if isinstance(key, AlphaEquivalence) else key:
+                      value for key, value in mapping.items()}
         self.ar_map: MappingOrCallable[Box, Arrow] = MappingOrCallable(
             ar_map or {})
 
@@ -1429,10 +1677,10 @@ class Functor(Category[type, "Functor"]):
         TypeError: A functor has no tree: its ob_map is a Python callable, \
 which JSON cannot hold.
         """
-        for category in (self.dom, self.cod):
-            if not utils.is_discopy_class(category):
+        for C in (self.dom, self.cod):
+            if not utils.is_discopy_class(C):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
-                    type(category).__name__))
+                    type(C).__name__))
         tree = {"factory": factory_name(type(self))}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
@@ -1462,19 +1710,52 @@ which JSON cannot hold.
             else value for key, value in tree[attr]}
             for attr in ("ob_map", "ar_map"))
         dom, cod = map(resolve_factory, (tree["dom"], tree["cod"]))
-        for category in (dom, cod):
-            if not utils.is_discopy_class(category):
+        for C in (dom, cod):
+            if not utils.is_discopy_class(C):
                 raise AttributeError(messages.NO_SUCH_CLASS.format(
-                    factory_name(category)))
+                    factory_name(C)))
         return cls(ob_map, ar_map, dom=dom, cod=cod)
 
+    @classmethod
+    def below(cls, cod: type) -> type[Functor]:
+        """
+        The functor of the highest level, along the method resolution order,
+        whose domain has no rule that ``cod`` lacks: the plain functor that a
+        construction into a category of a lower level uses, e.g. a drawing,
+        a hypergraph or a map, whose ``ar_map`` maps the other generators as
+        boxes, e.g. an evaluation drawn as a box.
+
+        Parameters:
+            cod : The category to map into.
+
+        Example
+        -------
+        >>> from discopy import monoidal
+        >>> from discopy.closed import monoidal as closed
+        >>> from discopy.drawing import Drawing
+        >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
+        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        """
+        return next(functor for functor in cls.__mro__
+                    if issubclass(functor, Functor)
+                    and issubclass(cod, functor.requires) and all(
+                        issubclass(cod, getattr(functor.dom, name).level)
+                        for klass in getattr(functor.dom, "__mro__", ())
+                        for name, rule in vars(klass).items()
+                        if isinstance(rule, Rule)))
+
     def __call__(self, other):
+        if isinstance(other, AlphaEquivalence):
+            return other.eval(self)
+        if isinstance(other, Ob) and isinstance(self.ob_map.mapping, Mapping)\
+                and other not in self.ob_map.mapping:
+            return self.default(other)
         if isinstance(other, Ob):
             origin, result = get_origin(self.cod.ob), self.ob_map[other]
-            if isinstance(result, origin):
-                return result
             if isinstance(result, Ob) and hasattr(origin, "cast"):
                 return self.cod.ob.cast(result)
+            if isinstance(result, origin):
+                return result
             if isinstance(result, tuple) and not issubclass(origin, Nat):
                 return self.cod.ob(*result)
             return self.cod.ob(result)
@@ -1494,22 +1775,91 @@ which JSON cannot hold.
                 and issubclass(self.cod, DaggerCategory)\
                 and self.cod.has_dagger():
             return self(other.dagger()).dagger()
+        rule = getattr(other, "rule", None)\
+            if isinstance(other, Box) and not other.is_dagger else None
+        level = rule and getattr(type(self).dom, rule.name, None)
+        if isinstance(level, Rule) and not issubclass(self.cod, level.level):
+            raise TypeError(messages.NO_LEVEL.format(
+                factory_name(level.level), factory_name(self.cod), other))
+        if isinstance(level, Rule) and issubclass(self.cod, level.level):
+            return level.bind(self.cod)(**{
+                key: self(value) if isinstance(value, Ob)
+                else tuple(map(self, value)) if isinstance(value, tuple)
+                and value and all(isinstance(x, Ob) for x in value)
+                else value for key, value in other.premises.items()})
         if isinstance(other, Box):
-            result = self.ar_map[other]
-            # This allows some nice syntactic sugar for the ar mapping.
-            return result if isinstance(result, self.cod)\
-                else self.cod(result, self(other.dom), self(other.cod))
+            return self.image(other)
         assert_isinstance(other, Arrow)
         result = self.cod.id(self(other.dom))
         for box in other.inside:
             result = result >> self(box)
         return result
 
+    def image(self, box: Box) -> Arrow:
+        """
+        The image of a box by :attr:`ar_map`, cast to the codomain with the
+        image of its boundary when it is not an arrow of it, whatever
+        structure the box has, e.g. a generator, see :meth:`__call__`.
 
-Arrow.generator_factory = Arrow.box_factory = Box
+        Example
+        -------
+        >>> X, Y = map(Ob, "XY")
+        >>> f, g = Box("f", X, X), Box("g", Y, Y)
+        >>> F = Functor({X: Y}, {f: g >> g})
+        >>> assert F.image(f) == g >> g == F(f)
+        """
+        if isinstance(self.ar_map.mapping, Mapping)\
+                and box not in self.ar_map.mapping:
+            return self.default(box)
+        result = self.ar_map[box]
+        if isinstance(result, AlphaEquivalence):
+            return (result if box.dom else result.nested()).eval()
+        return result if isinstance(result, self.cod)\
+            else self.cod(result, self(box.dom), self(box.cod))
+
+    def default(self, generator: Ob | Box):
+        """
+        The image of a generator missing from the dictionary of a functor:
+        the box of the codomain with the same name and data and the image of
+        its boundary, or the object of the same name, so that
+        :code:`ob_map` and :code:`ar_map` only override it. A codomain with
+        no box, e.g. :class:`~discopy.matrix.Matrix`, or whose objects have
+        no name, e.g.
+        :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
+
+        Raises:
+            KeyError : When the codomain has no generator to send it to.
+
+        Example
+        -------
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, X, data=42)
+        >>> F = Functor({X: Y}, {})
+        >>> assert F(f) == F.default(f) == Box("f", Y, Y, data=42)
+        >>> assert F(Ob("Z")) == Ob("Z")
+        >>> from discopy.matrix import Matrix
+        >>> Functor({X: 1}, {}, cod=Matrix)(f)
+        Traceback (most recent call last):
+        ...
+        KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
+        """
+        if isinstance(generator, Box):
+            box = getattr(self.cod, "Box", None)
+            if not isinstance(box, type) or not issubclass(box, Box):
+                raise KeyError(generator)
+            return box(generator.name, self(generator.dom),
+                       self(generator.cod), data=generator.data)
+        if not isinstance(self.cod.ob, type)\
+                or not issubclass(self.cod.ob, Ob)\
+                or "Atom" in dir(self.cod.ob):
+            raise KeyError(generator)
+        return self.cod.ob(generator.name)
 
 
-@factory
+Arrow.Atom = Box
+
+
+@category
 class Transformation(Category[Functor, "Transformation"]):
     """
     A (not necessarily natural) transformation between two parallel functors.
@@ -1710,16 +2060,14 @@ which JSON cannot hold.
                    name=tree.get("name"))
 
 
-Ob.equation_factory = Equation
-Arrow.equation_factory = Equation  # ty: ignore[invalid-assignment]
-Arrow.sum_factory = Sum
-Arrow.functor_factory = Functor
+Ob.Equation = Equation
+Arrow.Equation = Equation  # ty: ignore[invalid-assignment]
 Id = Arrow.id
 
 
-class Renamed[factory](TestableGeneric, tuple):
+class Renamed[category](TestableGeneric, tuple):
     """
-    Alpha-equivalent terms of the ``factory``: one shape generated under two
+    Alpha-equivalent terms of the ``category``: one shape generated under two
     or more namings of its bound variables, see :meth:`TermBase.generate`.
 
     Example
@@ -1744,17 +2092,17 @@ class Renamed[factory](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.factory
+        C = cls.category
         return st.builds(
             lambda shape, namings: cls(
-                category.generate(*shape, letters) for letters in namings),
-            category.shapes(**params),
-            st.lists(category.namings(), min_size=2, max_size=3))
+                C.generate(*shape, letters) for letters in namings),
+            C.shapes(**params),
+            st.lists(C.namings(), min_size=2, max_size=3))
 
 
-class Canonical[factory](TestableGeneric, tuple):
+class Canonical[category](TestableGeneric, tuple):
     """
-    Two terms of the ``factory`` followed by their canonical forms: two
+    Two terms of the ``category`` followed by their canonical forms: two
     shapes of one type, the second the first's or another, each generated
     under its own naming and then under the one naming ``"x"``, which names
     every bound variable by its level, so that the two terms are
@@ -1786,7 +2134,7 @@ class Canonical[factory](TestableGeneric, tuple):
         cod, choices, types = shape
         shapes = (choices, choices if others is None else others)
         return cls(
-            cls.factory.generate(cod, each, types, letters)
+            cls.category.generate(cod, each, types, letters)
             for each, letters in zip(2 * shapes, (*namings, "x", "x")))
 
     @classmethod
@@ -1799,11 +2147,11 @@ class Canonical[factory](TestableGeneric, tuple):
         """
         from hypothesis import strategies as st
 
-        category = cls.factory
+        C = cls.category
         return st.builds(
-            cls.build, category.shapes(**params),
-            st.none() | category.choices(),
-            st.tuples(category.namings(), category.namings()))
+            cls.build, C.shapes(**params),
+            st.none() | C.choices(),
+            st.tuples(C.namings(), C.namings()))
 
 
 class AlphaEquivalence(Equivalence):
@@ -1986,7 +2334,7 @@ class AlphaEquivalence(Equivalence):
     @axiom
     def alpha_renaming(cls, terms: Renamed[Self]) -> AbstractEquation:
         """ A term is alpha-equivalent to its renamings, however many. """
-        return cls.equivalence_factory(*terms)
+        return cls.Equation(*terms)
 
     @axiom
     def alpha_soundness(cls, terms: Renamed[Self]) -> AbstractEquation:
@@ -2007,7 +2355,7 @@ class AlphaEquivalence(Equivalence):
             first.alpha_eq(second), canonical[0] == canonical[1])
 
 
-class TermBase(Serialisable, AlphaEquivalence):
+class TermBase(Sortable, Serialisable, AlphaEquivalence):
     # pylint: disable=too-many-public-methods  # its laws are methods
     """
     A term of the kappa calculus of :cite:t:`Hasegawa95`, the first-order
@@ -2023,10 +2371,10 @@ class TermBase(Serialisable, AlphaEquivalence):
     - a :class:`Kappa` :math:`\\kappa x. e` moves the variable to the stack:
       it is the identity on arrows
 
-    A statement ``let x = c in e`` is the redex :math:`(\\kappa x. e)(c)`,
-    see :func:`let`, and a term in :meth:`normal_form` has none: it is a
-    variable under a sequence of boxes, so that the terms of a category
-    are its arrows, see :meth:`normal_form_completeness`.
+    A term of a category is a variable under a sequence of boxes, so that
+    its terms are its arrows, see :meth:`normal_form_completeness`: a
+    statement ``let x = c in e`` is a term of a monoidal category and up,
+    see :class:`~discopy.monoidal.Let`.
 
     The modules up the hierarchy subclass these terms and relax what a
     context is, e.g. a :class:`~discopy.monoidal.TermBase` has a list of
@@ -2047,27 +2395,23 @@ class TermBase(Serialisable, AlphaEquivalence):
     >>> print(term)
     X(lambda x0: g(f(x0)))
     >>> assert term.eval() == f >> g
-    >>> a = Variable("a", X)
-    >>> statement = let(Constant(f)(a), lambda b: Constant(g)(b))
-    >>> assert statement.normal_form() == Constant(g)(Constant(f)(a))
     """
-    freevars: list[Variable]
+    freevars: list["Variable"]
     stack: Any
     offset: int | None
     cod: Any
     serialised_attrs: ClassVar[tuple[str, ...]]
-    functor: ClassVar[Functor]
-    variable_factory: ClassVar[type[Variable]]
-    constant_factory: ClassVar[type[Constant]]
-    application_factory: ClassVar[type[Application]]
-    kappa_factory: ClassVar[type[Kappa]]
+    Variable: ClassVar[type[Variable]]
+    Constant: ClassVar[type[Constant]]
+    Application: ClassVar[type[Application]]
+    Kappa: ClassVar[type[Kappa]]
+    arrow: ClassVar[type] = Arrow
+    functor = classproperty(lambda cls: cls.arrow.Functor.id(cls.arrow))
+    ar = classproperty(lambda cls: next(
+        level for level in cls.__mro__ if "arrow" in vars(level)))
+    Tuple: ClassVar[Any] = None
 
     strategy = classmethod(AlphaEquivalence.strategy.__func__)
-
-    @classmethod
-    def environment(cls) -> dict:
-        """ The :func:`let` a redex prints as, in any module of terms. """
-        return {**super().environment(), "let": let}
 
     @property
     def parts(self) -> tuple:
@@ -2113,7 +2457,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         """ The types of one wire a type is made of: itself, if any. """
         return [typ] if typ else []
 
-    def types(self, variables: Sequence[Variable]):
+    def types(self, variables: Sequence["Variable"]):
         """ The type of some variables: that of the one of a category. """
         variable, = variables
         return variable.cod
@@ -2124,7 +2468,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         return self.stack or self.types(self.freevars)
 
     @property
-    def constants(self) -> list[Constant]:
+    def constants(self) -> list["Constant"]:
         """ The constants of the term, in order of occurrence. """
         return []
 
@@ -2163,23 +2507,59 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> assert term.eval(F) == g >> f
         """
 
+    @classmethod
+    def from_python(cls, body: TermBase | tuple) -> TermBase:
+        """
+        The term a Python function returns, which is itself, or the
+        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        side, from :mod:`~discopy.feedback` up.
+
+        >>> X = Ob("X")
+        >>> X(lambda a: (a, a))
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected a term, got a tuple: terms are side by side \
+only from feedback up.
+        """
+        if not isinstance(body, tuple):
+            return body
+        if cls.Tuple is None:
+            raise TypeError(messages.NO_TUPLE)
+        return cls.Tuple.of(*body)
+
     def identity(self, functor):
         """ The identity functor of the :attr:`category` by default. """
-        return functor or self.category.functor_factory.id(self.category)
+        return functor or self.category.Functor.id(self.category)
 
     def draw(self, **params):
         """ Draw the diagram of the term, see :meth:`eval`. """
         return self.eval().draw(**params)
 
+    def nested(self) -> Self:
+        """
+        The term as it is inside another one: itself below ``closed``, see
+        :meth:`~discopy.closed.monoidal.TermBase.nested`. A functor that
+        sends a box to a term evaluates the term as it is there when the box
+        has no input, and as it is otherwise.
+
+        >>> X = Ob("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> term = X(lambda a: Constant(g)(Constant(g)(a)))
+        >>> assert term.nested() is term
+        >>> F, G = Functor({X: X}, {f: term}), Functor({X: X}, {g: f})
+        >>> assert F(f) == g >> g and (F >> G)(f) == f >> f
+        """
+        return self
+
     def __call__(self, *arguments: TermBase) -> TermBase:
         """ The term applied to each of the arguments in turn. """
         return reduce(
             lambda func, arg: utils.highest(
-                func.application_factory, arg.application_factory)(func, arg),
+                func.Application, arg.Application)(func, arg),
             arguments, self)
 
     def substitute(
-            self, substitution: dict[Variable, TermBase]) -> TermBase:
+            self, substitution: dict["Variable", TermBase]) -> TermBase:
         """
         The term with terms of no stack substituted for free variables,
         each in place and renaming the bound variables it would capture.
@@ -2197,7 +2577,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         # pylint: disable=unused-argument  # a constant has no variable
         return self
 
-    def count(self, variable: Variable) -> int:
+    def count(self, variable: "Variable") -> int:
         """
         The number of free occurrences of a variable: at most one in a
         linear term, any number where variables are copied and discarded,
@@ -2223,19 +2603,19 @@ class TermBase(Serialisable, AlphaEquivalence):
         Example
         -------
         >>> from discopy import monoidal, symmetric
-        >>> X = symmetric.Ty("X")
+        >>> X = monoidal.Ty("X")
         >>> f = monoidal.Constant(monoidal.Box("f", X, X))
-        >>> f(symmetric.Variable("a", X))
+        >>> f(symmetric.Variable("a", symmetric.Ty("X")))
         Traceback (most recent call last):
             ...
         TypeError: Expected symmetric.Diagram, got monoidal.Box instead.
         """
-        category = self.functor.cod
+        C = self.functor.cod
         for part in parts:
-            if issubclass(part.functor.cod, category):
+            if issubclass(part.functor.cod, C):
                 continue
             for constant in part.constants:
-                assert_isinstance(constant.box, category)
+                assert_isinstance(constant.box, C)
 
     @property
     def context(self) -> tuple:
@@ -2248,7 +2628,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         return self.freevars[:offset], self.stack, self.freevars[offset:]
 
     @classmethod
-    def bind(cls, variables: Sequence[Variable], body: TermBase,
+    def bind(cls, variables: Sequence["Variable"], body: TermBase,
              offset: int = 0) -> TermBase:
         """
         The kappa of some variables in a body, at the ``offset`` only when
@@ -2260,7 +2640,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> a = Variable("a", X)
         >>> assert TermBase.bind([a], a) == X(lambda a: a)
         """
-        factory, variables = cls.kappa_factory, tuple(variables)
+        factory, variables = cls.Kappa, tuple(variables)
         if factory.place(variables, body) is not None:
             return factory(variables, body)
         rest = set(body.freevars).difference(variables)
@@ -2268,18 +2648,58 @@ class TermBase(Serialisable, AlphaEquivalence):
 
     def normal_form(self) -> TermBase:
         """
-        The beta normal form of the term: every redex
-        :math:`(\\kappa x. e)(c)` with :math:`c` of the type of :math:`x`
-        is contracted to :math:`e[c / x]`, in one pass since a linear
-        substitution creates no redex, see :meth:`normal_form_soundness`.
+        The beta normal form of the term: the term itself in a category,
+        whose terms have no statement, every statement inlined where it can
+        be from :mod:`~discopy.monoidal` up, see
+        :meth:`~discopy.monoidal.Let.normal_form`.
 
         Example
         -------
         >>> X = Ob("X")
         >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
-        >>> assert let(f(a), lambda b: f(b)).normal_form() == f(f(a))
+        >>> assert f(f(a)).normal_form() == f(f(a))
         """
         return self
+
+    def canonical_form(self) -> TermBase:
+        """
+        The form a term reads back as from its diagram, see :meth:`reading`:
+        the term itself in a category, whose terms have no statement, every
+        tree of statements inlined and the others nested on the right from
+        :mod:`~discopy.monoidal` up, see
+        :meth:`~discopy.monoidal.Let.canonical_form`. It never reduces a
+        lambda, so that it terminates where :meth:`normal_form` need not.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> assert f(f(a)).canonical_form() == f(f(a))
+        """
+        return self
+
+    def closure(self) -> TermBase:
+        """
+        The eta expansion of a term, see :meth:`expand`, with its free
+        variables bound too: the term its diagram reads back as, up to
+        :meth:`canonical_form` and the names of the variables.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> print(f(a).closure())
+        X(lambda a: f(a))
+        >>> print(f.closure())
+        X(lambda x: f(x))
+        """
+        long = self.expand()
+        body, inputs = (long.body, long.variables)\
+            if isinstance(long, Kappa) else (long, ())
+        offset = len(long.freevars) if long.offset is None else long.offset
+        variables = (*long.freevars[:offset], *inputs,
+                     *long.freevars[offset:])
+        return self.bind(variables, body) if variables else body
 
     def expand(self) -> TermBase:
         """
@@ -2293,11 +2713,11 @@ class TermBase(Serialisable, AlphaEquivalence):
         >>> f = Constant(Box("f", X, X))
         >>> assert f.expand() == X(lambda x: f(x))
         """
-        variables: list[Variable] = []
+        variables: list["Variable"] = []
         for typ in self.wires(self.stack):
-            variables.append(self.variable_factory.fresh(
+            variables.append(self.Variable.fresh(
                 "x", typ, self, *variables))
-        return self.kappa_factory(
+        return self.Kappa(
             tuple(variables), self(*variables), self.offset)\
             if variables else self
 
@@ -2309,11 +2729,11 @@ class TermBase(Serialisable, AlphaEquivalence):
         Parameters:
             diagram : The arrow to read.
         """
-        variable = cls.variable_factory("x0", diagram.dom)
+        variable = cls.Variable("x0", diagram.dom)
         body = reduce(
-            lambda term, box: cls.constant_factory(box)(term),
+            lambda term, box: cls.Constant(box)(term),
             diagram.inside, variable)
-        return cls.kappa_factory((variable, ), body)
+        return cls.Kappa((variable, ), body)
 
     @classmethod
     def generate(cls, cod: Ob, choices: Sequence[int], types: Sequence[Ob],
@@ -2321,11 +2741,10 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         Build a term of codomain ``cod`` from a sequence of ``choices``, one
         per node and leaves once it runs out: a variable, free and named
-        ``v0`` or bound by a kappa, under fresh constants ``c0, c1, ...``,
-        each one applied or the body of a statement. The variable bound at
-        each level is named by the letter at that level, so that one
-        sequence of choices under two namings gives alpha-equivalent terms,
-        see :meth:`bound_name`.
+        ``v0`` or bound by a kappa, under fresh constants ``c0, c1, ...``
+        applied in turn. The variable bound is named by the letter of the
+        first level, so that one sequence of choices under two namings gives
+        alpha-equivalent terms, see :meth:`bound_name`.
 
         Parameters:
             cod : The codomain of the term.
@@ -2337,13 +2756,13 @@ class TermBase(Serialisable, AlphaEquivalence):
         Example
         -------
         >>> X, Y = map(Ob, "XY")
-        >>> choices = [0, 0, 2, 1, 1, 1, 0, 1, 0]
+        >>> choices = [0, 0, 1, 0, 1, 0]
         >>> print(TermBase.generate(Y, choices, [X, Y], "ab"))
-        X(lambda a0: let(c1(a0), lambda b1: c0(b1)))
+        X(lambda a0: c0(c1(a0)))
         >>> print(TermBase.generate(Y, [0, 1, 1], [X, Y], "ab"))
         c0(v0)
         >>> print(TermBase.generate(Y, choices, [X, Y], [None]))
-        X(lambda x0: let(c1(x0), lambda x0: c0(x0)))
+        X(lambda x0: c0(c1(x0)))
         """
         left, fresh = iter(choices), count()
 
@@ -2351,37 +2770,30 @@ class TermBase(Serialisable, AlphaEquivalence):
             return options[next(left, 0) % len(options)]
 
         def constant(dom, cod):
-            return cls.constant_factory(Box(f"c{next(fresh)}", dom, cod))
+            return cls.Constant(Box(f"c{next(fresh)}", dom, cod))
 
-        def state(variable, cod, level):
-            kind = choose(("leaf", "apply", "let"))
-            if kind == "leaf":
+        def state(variable, cod):
+            if choose(("leaf", "apply")) == "leaf":
                 return variable if variable.cod == cod\
                     else constant(variable.cod, cod)(variable)
             typ = choose(types)
-            if kind == "apply":
-                return constant(typ, cod)(state(variable, typ, level))
-            bound = cls.variable_factory(
-                cls.bound_name(letters, level, variable), typ)
-            return cls.kappa_factory(
-                (bound, ), state(bound, cod, level + 1))(
-                    state(variable, typ, level))
+            return constant(typ, cod)(state(variable, typ))
 
         dom = choose(types)
         if choose((True, False)):
-            variable = cls.variable_factory(cls.bound_name(letters, 0), dom)
-            return cls.kappa_factory((variable, ), state(variable, cod, 1))
-        return state(cls.variable_factory("v0", dom), cod, 0)
+            variable = cls.Variable(cls.bound_name(letters, 0), dom)
+            return cls.Kappa((variable, ), state(variable, cod))
+        return state(cls.Variable("v0", dom), cod)
 
     @staticmethod
     def bound_name(letters: Sequence[str | None], level: int,
-                   shadowed: Variable | None = None) -> str:
+                   shadowed: "Variable | None" = None) -> str:
         """
         The name of the variable bound at a level: its letter and the level,
         or the name of the variable it ``shadowed`` when the letter is
-        ``None``, i.e. one the expression of its :func:`let` uses up, which
-        the body cannot see, so that the term is alpha-equivalent to the one
-        of any other letter.
+        ``None``, i.e. one the expression of its
+        :func:`~discopy.monoidal.let` uses up, which the body cannot see, so
+        that the term is alpha-equivalent to the one of any other letter.
 
         Example
         -------
@@ -2450,22 +2862,22 @@ class TermBase(Serialisable, AlphaEquivalence):
         variable, so that two terms are equal up to alpha, beta and eta
         exactly when their arrows are equal.
         """
-        long = term.expand()
-        closed = cls.kappa_factory(tuple(long.freevars), long)\
-            if long.freevars else long
-        return cls.equivalence_factory(
-            term.eval().to_term(), closed.normal_form())
+        return cls.Equation(
+            term.eval().to_term(), term.closure().normal_form())
 
     @axiom
     def reading(cls, term: Self) -> AbstractEquation:
         """
-        Reading is a section of evaluation: the arrow of a term reads as a
-        term that evaluates back to it, box for box.
+        The diagram of a term reads back as its :meth:`canonical_form`, that
+        of its :meth:`closure`, up to the names of the variables: reading is
+        a section of evaluation, and two terms with the same diagram have
+        the same canonical form.
         """
-        diagram = term.eval()
-        return AbstractEquation(diagram.to_term().eval(), diagram)
+        return cls.Equation(
+            term.eval().to_term(), term.closure().canonical_form())
 
 
+@TermBase.factory
 class Variable(TermBase):
     """
     A variable with a name and a type, an identity arrow.
@@ -2535,6 +2947,7 @@ class Variable(TermBase):
         return cls(name, cod)
 
 
+@TermBase.factory
 class Constant(TermBase):
     """
     A box as a term, with its domain as stack. It prints as the name of the
@@ -2575,6 +2988,7 @@ class Constant(TermBase):
         return self.identity(functor)(self.box)
 
 
+@TermBase.factory
 class Application(TermBase):
     """
     The application of a term to an argument with no stack, of the type of
@@ -2598,11 +3012,13 @@ class Application(TermBase):
 type Y.
     """
     serialised_attrs = ("func", "arg")
+    statement: ClassVar[bool] = False
 
     def __init__(self, func: TermBase, arg: TermBase):
         assert_isinstance(func, TermBase)
         assert_isinstance(arg, TermBase)
         self.scan_constants(func, arg)
+        self.outermost(func, arg)
         if arg.stack or func.stack != arg.cod:
             raise ValueError(messages.NOT_APPLICABLE.format(
                 func, func.stack, arg, arg.stack, arg.cod))
@@ -2619,9 +3035,6 @@ type Y.
 
     def __str__(self):
         head, arguments = self.spine
-        if isinstance(head, Kappa) and len(arguments) == 1\
-                and not head.body.stack and head.stack == self.arg.cod:
-            return f"let({self.arg}, {head.function})"
         return f"{head}({', '.join(map(str, arguments))})"
 
     def atoms(self) -> list:
@@ -2643,28 +3056,30 @@ type Y.
     def count(self, variable):
         return self.func.count(variable) + self.arg.count(variable)
 
-    @staticmethod
-    def contractible(func: TermBase, arg: TermBase) -> bool:
-        """
-        Whether a function applied to an argument is a redex to contract:
-        the kappa of a variable of the type of the argument, whose other
-        variables, still bound once it is substituted, capture none of the
-        free variables of the argument. The variable itself may be one of
-        them, which it shadows, e.g. in ``let(f(a), lambda a: g(a))``.
-        """
-        return isinstance(func, Kappa) and func.head is not None\
-            and func.head.cod == arg.cod and not set(func.variables)\
-            .difference([func.head]).intersection(arg.freevars)
-
     def normal_form(self):
-        func, arg = self.func.normal_form(), self.arg.normal_form()
-        redex = type(self)(func, arg)
-        if not self.contractible(func, arg):
-            return redex
-        rest = tuple(x for x in func.variables if x != func.head)
-        body = func.body.substitute({func.head: arg})
-        result = func.kappa_factory(rest, body) if rest else body
-        return result if result.context == redex.context else redex
+        return type(self)(self.func.normal_form(), self.arg.normal_form())
+
+    def outermost(self, func: TermBase, arg: TermBase) -> None:
+        """
+        Raise unless the function and the argument are not kappas, but for
+        the function of a :attr:`statement`: a kappa is the outermost
+        abstraction of a term, or the head of a ``let``, see
+        :class:`~discopy.monoidal.Let`.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f, a = Constant(Box("f", X, X)), Variable("a", X)
+        >>> X(lambda b: f(b))(a)
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a kappa outermost or bound by a let, got \
+X(lambda b: f(b)): below closed, there is no exponential to type an \
+abstraction anywhere else.
+        """
+        for term in ((arg, ) if self.statement else (func, arg)):
+            if isinstance(term, Kappa):
+                raise ValueError(messages.NOT_OUTERMOST.format(term))
 
     def alpha_eq_under(self, scopes, others, depth=0):
         """ Applications with functions and arguments alike. """
@@ -2676,6 +3091,7 @@ type Y.
                 scopes, [other.arg for other in others], depth)
 
 
+@TermBase.factory
 class Kappa(TermBase):
     """
     The abstraction of the variable of a ``body`` with no stack: it becomes
@@ -2730,19 +3146,9 @@ class Kappa(TermBase):
         return 0
 
     @property
-    def front(self) -> bool:
-        """
-        Whether the variables join the stack at its front: they do unless
-        they stand right of the stack of the body, which a category has
-        none of.
-        """
-        right = self.body.context[2] if self.body.stack else []
-        return not any(x in right for x in self.variables[:1])
-
-    @property
     def head(self) -> Variable | None:
         """ The variable the first input of the stack binds, if any. """
-        return self.variables[0] if self.variables and self.front else None
+        return self.variables[0] if self.variables else None
 
     @property
     def function(self) -> str:
@@ -2779,7 +3185,7 @@ class Kappa(TermBase):
         variables, body = list(self.variables), self.body
         for i, variable in enumerate(variables):
             if variable in captured:
-                variables[i] = self.variable_factory.fresh(
+                variables[i] = self.Variable.fresh(
                     variable.name, variable.cod, body, *inside.values())
                 body = body.substitute({variable: variables[i]})
         left = dict.fromkeys(
@@ -2789,6 +3195,27 @@ class Kappa(TermBase):
 
     def count(self, variable):
         return 0 if variable in self.variables else self.body.count(variable)
+
+    def expand(self):
+        """
+        The eta expansion of a kappa: itself when its body has no stack,
+        which binds every input already, else the kappa of fresh variables
+        too, which the body is applied to, see :meth:`TermBase.expand`.
+
+        Example
+        -------
+        >>> X = Ob("X")
+        >>> f = Constant(Box("f", X, X))
+        >>> assert X(lambda a: f(a)).expand() == X(lambda a: f(a))
+        """
+        if not self.body.stack:
+            return self
+        variables: list[Variable] = []
+        for typ in self.wires(self.body.stack):
+            variables.append(self.Variable.fresh(
+                "x", typ, self.body, *variables))
+        return self.Kappa(
+            self.variables + tuple(variables), self.body(*variables))
 
     def normal_form(self):
         return type(self)(
@@ -2831,8 +3258,9 @@ class Kappa(TermBase):
             if len(names) != len(wires):
                 raise ValueError(
                     f"Expected {len(wires)} variables, got {len(names)}")
-            variables = tuple(map(cls.variable_factory, names, wires))
-            return cls(variables, function(*variables), offset)
+            variables = tuple(map(cls.Variable, names, wires))
+            return cls(variables, cls.from_python(function(*variables)),
+                       offset)
 
         return decorator
 
@@ -2840,47 +3268,17 @@ class Kappa(TermBase):
 type Term = Variable | Constant | Application | Kappa
 
 
-def let(expression: TermBase, body: Callable, offset: int | None = None
-        ) -> TermBase:
+def kappa_calculus(diagram: type) -> type:
     """
-    Bind the outputs of an ``expression`` in the ``body`` of a Python
-    function, i.e. the redex of its :class:`Kappa` applied to it.
-
-    Parameters:
-        expression : The term that is evaluated, with no stack.
-        body : A function from a variable for each output to a term.
-        offset : Passed to :class:`Kappa`, for an expression of no output.
-
-    Example
-    -------
-    >>> X, Y = map(Ob, "XY")
-    >>> f, g = Constant(Box("f", X, Y)), Constant(Box("g", Y, X))
-    >>> term = let(f(Variable("a", X)), lambda b: g(b))
-    >>> assert term == Y(lambda b: g(b))(f(Variable("a", X)))
-    >>> assert term.eval() == f.box >> g.box
-    """
-    kappa = expression.kappa_factory.from_callable(expression.cod, offset)
-    return kappa(body)(expression)
-
-
-TERMS = {
-    "TermBase": "A term of the kappa calculus of :mod:`~discopy.{}`.",
-    "Variable": "A variable of the terms of :mod:`~discopy.{}`.",
-    "Constant": "A box of :mod:`~discopy.{}` as a term.",
-    "Application": "An application of terms of :mod:`~discopy.{}`.",
-    "Kappa": "A kappa abstraction of terms of :mod:`~discopy.{}`."}
-
-
-def kappa_calculus(
-        diagram: type) -> tuple[type, type, type, type, type]:
-    """
-    The :class:`TermBase`, :class:`Variable`, :class:`Constant`,
-    :class:`Application` and :class:`Kappa` of a level of the hierarchy
-    that adds no way to bind a variable, generated rather than written by
-    hand: each subclasses the one of every level ``diagram`` subclasses and
-    lives in its module. The terms evaluate in ``diagram`` by default, are
-    generated with its boxes and read its structural boxes, e.g. a braid,
-    as constants like any other.
+    The :class:`TermBase` of a level of the hierarchy above
+    :mod:`~discopy.monoidal` that adds no way to bind a variable, generated
+    rather than written by hand: it subclasses the one of every level
+    ``diagram`` subclasses, lives in its module and builds its
+    :class:`Variable`, :class:`Constant`, :class:`Application`,
+    :class:`Kappa` and :class:`~discopy.monoidal.Let` as any factory does,
+    see :class:`~discopy.testable.Factory`. The terms evaluate in
+    ``diagram`` by default, are generated with its boxes and read its
+    structural boxes, e.g. a braid, as constants like any other.
 
     This is for the levels below :mod:`~discopy.closed.monoidal`: from there up
     a type applied to a Python function is a lambda abstraction, see
@@ -2893,32 +3291,26 @@ def kappa_calculus(
 
     Example
     -------
-    >>> from discopy.braided import Ty, Box, Braid, Diagram, Kappa, Constant
+    >>> from discopy.braided import Ty, Box, Braid, Diagram, Kappa, Let
     >>> X, Y = map(Ty, "XY")
     >>> f = Box("f", Y @ X, X)
     >>> term = (Braid(X, Y) >> f).to_term()
     >>> print(term)
     (X @ Y)(lambda x0, x1: let(Braid(X, Y)(x0, x1), lambda x2, x3: f(x2, x3)))
     >>> assert isinstance(term, Kappa) and term.eval() == Braid(X, Y) >> f
-    >>> assert Kappa.__mro__[2].__module__ == "discopy.monoidal"
+    >>> assert isinstance(term.body, Let)
+    >>> assert Kappa is Diagram.TermBase.Kappa
     """
     parents: list = list(dict.fromkeys(
-        base.term_factory for base in diagram.__bases__
-        if hasattr(base, "term_factory")))
-    module, level = diagram.__module__, diagram.__module__.split(".")[-1]
-    base = subclass("TermBase", parents, module, TERMS["TermBase"].format(
-        level))
+        base.TermBase for base in diagram.__bases__
+        if hasattr(base, "TermBase")))
+    module = diagram.__module__
+    base = subclass("TermBase", parents, module, (
+        f"A term of the kappa calculus of :mod:`~{module}`."))
     base.strategy = classmethod(TermBase.strategy.__func__)
-    base.functor = diagram.functor_factory.id(diagram)
-    for name in ("Variable", "Constant", "Application", "Kappa"):
-        attr = f"{name.lower()}_factory"
-        former = subclass(name, [base] + [
-            getattr(parent, attr) for parent in parents
-        ], module, TERMS[name].format(level))
-        setattr(base, attr, former)
-    diagram.term_factory = diagram.ob.term_factory = base
-    return (base, base.variable_factory, base.constant_factory,
-            base.application_factory, base.kappa_factory)
+    base.arrow, diagram.TermBase = diagram, base
+    diagram.ob.TermBase = base
+    return base
 
 
 class AlphaEquation(AbstractEquation):
@@ -2938,8 +3330,5 @@ class AlphaEquation(AbstractEquation):
         return term.alpha_eq(*others)
 
 
-TermBase.functor = Functor.id(Arrow)
-Arrow.term_factory = Ob.term_factory = TermBase
-TermBase.equivalence_factory = AlphaEquation
-TermBase.variable_factory, TermBase.constant_factory = Variable, Constant
-TermBase.application_factory, TermBase.kappa_factory = Application, Kappa
+Arrow.TermBase = Ob.TermBase = TermBase
+TermBase.Equation = AlphaEquation

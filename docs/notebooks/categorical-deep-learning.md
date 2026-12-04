@@ -20,7 +20,7 @@ The paper draws two kinds of diagram, and they turn into code differently:
 ## Constraints are solved: equivariance
 
 A group $G$ acting on a set $X$ is an algebra of the monad $G \times -$, and a map between two such algebras that makes the square commute is an equivariant map: $f(g \cdot x) = g \cdot f(x)$.
-For a linear map between permutation representations, the square says that the matrix is constant on the orbits of $G$ acting on pairs of points, i.e. on the orbits of the tensor of the two actions, which [`discopy.group`](../../_api/discopy.group.html) computes from the generators alone.
+For a linear map between permutation representations, the square says that the matrix is constant on the orbits of $G$ acting on pairs of points, i.e. on the orbits of the tensor of the two actions, which [`discopy.group`](../_api/discopy.group.html) computes from the generators alone.
 Here is the weight tying of Examples H.1 and H.3, the cyclic group of order two swapping two pixels, with the swap or the trivial action on the output:
 
 ```python {.marimo}
@@ -82,7 +82,7 @@ edge to node: {tying(nodes, edges).max() + 1} weights
 ## Architectures are parametric maps
 
 In the 2-category $\mathbf{Para}$, a map $A \to B$ is a pair of a parameter object $P$ and a map $P \times A \to B$, drawn with $P$ as one more wire.
-[`discopy.para`](../../_api/discopy.para.html) implements it over any symmetric category, here the free Markov category with feedback of [`discopy.feedback.markov`](../../_api/discopy.feedback.markov.html).
+[`discopy.para`](../_api/discopy.para.html) implements it over any symmetric category, here the free Markov category with feedback of [`discopy.feedback.markov`](../_api/discopy.feedback.markov.html).
 Composition puts the parameters side by side (Figure 4):
 
 ```python {.marimo}
@@ -91,7 +91,7 @@ from discopy.feedback import markov
 from discopy.feedback.markov import Box, Diagram, Ty
 from discopy.monoidal import Equation
 
-Para = para.Markov[Diagram]
+Para = para.Para(Diagram)
 A, B, C, P, Q = map(Ty, "ABCPQ")
 f = Para(A, B, Box("f", A @ P, B), param=P)
 g = Para(B, C, Box("g", B @ Q, C), param=Q)
@@ -153,13 +153,13 @@ Real = PythonTy(float)
 numeric = markov.Functor(
     ob_map={A: Real, S: Real},
     ar_map={
-        nil: para.Markov[Function](
+        nil: para.Para(Function)(
             PythonTy(), Real, Function(lambda p: p, Real, Real), param=Real),
-        cons: para.Markov[Function](
+        cons: para.Para(Function)(
             Real @ Real, Real,
             Function(lambda a, s, p: a + p * s, Real ** 3, Real),
             param=Real)},
-    cod=para.Markov[Function])
+    cod=para.Para(Function))
 
 
 def recursion(xs, p):
@@ -190,7 +190,7 @@ Equation(tree, recursive(tree).reparam(Diagram.copy(P, 5)).inside.simplify(),
 ## Unfolds are feedback
 
 Coalgebras go the other way, from a state to what it produces.
-A Mealy machine, a coalgebra of $I \to O \times -$, is a cell from an input and the previous state to an output and the next state, and the recurrent network it defines is its feedback in the category of [`discopy.feedback`](../../_api/discopy.feedback.html), where the state comes back delayed:
+A Mealy machine, a coalgebra of $I \to O \times -$, is a cell from an input and the previous state to an output and the next state, and the recurrent network it defines is its feedback in the category of [`discopy.feedback`](../_api/discopy.feedback.html), where the state comes back delayed:
 
 ```python {.marimo}
 I, O = Ty("I"), Ty("O")
@@ -199,14 +199,14 @@ recurrent = mealy.feedback(dom=I, cod=O, mem=S)
 recurrent
 ```
 
-Its semantics are [monoidal streams](../../_api/discopy.stream.html), the final coalgebra: a functor sends it to a stream of boxes, one per time step, and unrolling the stream gives the first steps as a finite diagram (Figure 13):
+Its semantics are [monoidal streams](../_api/discopy.stream.html), the final coalgebra: a functor sends it to a stream of boxes, one per time step, and unrolling the stream gives the first steps as a finite diagram (Figure 13):
 
 ```python {.marimo}
 from discopy import stream
 from discopy.feedback import symmetric
 
 sequences = {x: stream.Ty.sequence(str(x)) for x in (I, O, S)}
-to_stream = markov.Functor(
+to_stream = symmetric.Functor(
     ob_map=sequences,
     ar_map={mealy: stream.Stream.sequence(
         "mealy", sequences[I] @ sequences[S].delay(),
@@ -231,7 +231,7 @@ in_time(unrolled).reparam(Diagram.copy(P, 4)).inside.simplify()
 
 That ties the weights of a finite prefix, chosen after unrolling.
 To tie them across every time step, the parameter becomes a constant stream: read once at time zero, then followed by its own copy.
-A wire with a head and a tail is a [dataflow](../../_api/discopy.dataflow.html) wire, so the cell is drawn in `dataflow.markov`, with [`FollowedBy`](../../_api/discopy.dataflow.markov.FollowedBy.html) from `P.head @ P.delay()` to `P` and a `copy` fed back.
+A wire with a head and a tail is a [dataflow](../_api/discopy.dataflow.html) wire, so the cell is drawn in `dataflow.markov`, with [`FollowedBy`](../_api/discopy.dataflow.markov.FollowedBy.html) from `P.head @ P.delay()` to `P` and a `copy` fed back.
 The cell reads it at every step like any other input:
 
 ```python {.marimo}
@@ -288,7 +288,7 @@ Equation(unfold, moore, symbol=",")
 ## Equivariant layers are boxes
 
 The weight tying above is computed by hand, as a dense matrix.
-For the symmetric group acting on every axis of a tensor at once, [`neural.geometric.equivariant`](../../_api/discopy.neural.geometric.equivariant.html) is the layer as a box, with one weight per set partition of the $k + l$ axes and no matrix: each partition is a diagonal of the input, a sum over the blocks with no output, a weight and a copy over the blocks with no input.
+For the symmetric group acting on every axis of a tensor at once, [`neural.geometric.equivariant`](../_api/discopy.neural.geometric.equivariant.html) is the layer as a box, with one weight per set partition of the $k + l$ axes and no matrix: each partition is a diagonal of the input, a sum over the blocks with no output, a weight and a copy over the blocks with no input.
 Two layers from a graph to a graph and then to a number, the network of Maron et al. (arXiv:1812.09902), have $B_4 = 15$ and $B_2 = 2$ weights per pair of channels, and the network does not see the order of the nodes:
 
 ```python {.marimo}

@@ -115,15 +115,25 @@ jobs:
       env:
         # A pull request leaves the tests marked slow to main.
         MARKS: ${{ github.event_name == 'pull_request' && 'not slow' || '' }}
+        # Each xdist worker says here whether it measured anything (#799).
+        COVERAGE_WORKERS: ${{ runner.temp }}/coverage-workers
       run:
         # One worker per core; coverage follows them with `patch = subprocess`.
         uv run coverage run -m pytest -n auto --dist worksteal -m "$MARKS"
     - name: Coverage
       # The controller writes a data file of its own and each xdist worker
-      # one more: combining fewer than two measured no test, so it fails
-      # here rather than as a fail-under regression (#596).
+      # one more: combining fewer than two measured no test, and a worker
+      # that measured nothing lost its share, so either fails here rather
+      # than as a fail-under regression (#596, #799).
       shell: bash
       run: |
+        workers="$RUNNER_TEMP/coverage-workers"
+        expected=$(awk 'NR == 1 { print $2 }' "$workers" 2>/dev/null || true)
+        measured=$(grep -c " measured$" "$workers" 2>/dev/null || true)
+        if [[ -z "$expected" ]] || (( ${measured:-0} < expected )); then
+          echo "::error::${measured:-0} of ${expected:-the} xdist worker(s) measured anything, so the report would leave out the tests of the others: $(grep -v " measured$" "$workers" 2>/dev/null | tr '\n' ';')"
+          exit 1
+        fi
         uv run coverage combine --debug=dataio 2>&1 | tee "$RUNNER_TEMP/combine.log"
         combined=$(grep -c "^Combining data file" "$RUNNER_TEMP/combine.log" || true)
         if (( combined < 2 )); then
@@ -155,11 +165,8 @@ jobs:
         graphviz: 'true'
     - name: Build
       env:
-        # A pull request links to each notebook instead of running it.
+        # A pull request shows each notebook without running it.
         DISCOPY_SKIP_NOTEBOOKS: ${{ github.event_name == 'pull_request' && '1' || '' }}
-        # The link pages point at this repository at the commit being built.
-        READTHEDOCS_GIT_CLONE_URL: ${{ github.server_url }}/${{ github.repository }}
-        READTHEDOCS_GIT_COMMIT_HASH: ${{ github.event.pull_request.head.sha || github.sha }}
       run: |
         uv run sphinx-build -j auto docs docs/_build/html
     - name: Upload
@@ -168,7 +175,7 @@ jobs:
         name: docs
         path: docs/_build/html
 
-  # Read the Docs runs no notebook: it embeds those the `docs` job rendered on
+  # Read the Docs runs no notebook: it shows those the `docs` job rendered on
   # main, which this job pushes to the rendered-notebooks branch, replacing
   # it, from a job of its own so that the job that runs them cannot write.
   notebooks:

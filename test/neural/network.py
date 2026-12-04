@@ -8,7 +8,7 @@ from pytest import importorskip, raises
 
 from discopy import neural, python, testable
 from discopy.neural.network import (
-    Box, Cofunction, Copy, Dim, Dims, Discard, Equation, Function, Functor,
+    Box, Function, Copy, Dim, Dims, Discard, Equation, Cofunction, Functor,
     Id, Lens, Merge, Network, Noise, Permutation, Swap, Trace, Unroll, Zeros,
     autodiff, tape, zeros)
 from discopy.utils import AxiomError, dumps, loads, tuplify
@@ -34,7 +34,7 @@ def test_dims():
     assert loads(dumps(Dims(2, Dim(2, 3)))) == Dims(2, Dim(2, 3))
     assert hash(Dims(2)) == hash(Dims(Dim(2)))
     with raises(TypeError):
-        Dims('x')
+        Dims("x")
     with raises(ValueError):
         Dims(0)
     with raises(TypeError):
@@ -66,18 +66,18 @@ def test_check():
 
 
 def test_box():
-    f = Box('f', Dims(2), Dims(3, 3), module=lambda v: (v, v))
+    f = Box("f", Dims(2), Dims(3, 3), module=lambda v: (v, v))
     assert f.module is f.data is f.dagger().module and f.module(1) == (1, 1)
     assert repr(f) == "neural.network.Box('f', Dims(Dim(2)), "\
         "Dims(Dim(3), Dim(3)))"
     assert repr(f.dagger()) == repr(f) + ".dagger()"
-    assert Box('f', Dims(2), Dims(3, 3)) != f
-    assert Box('f', Dims(2), Dims(3, 3), data=f.module) == f
-    assert loads(dumps(f)) == Box('f', Dims(2), Dims(3, 3))
-    one, other = (Box('f', Dims(2), Dims(2), module=object()) for _ in "12")
+    assert Box("f", Dims(2), Dims(3, 3)) != f
+    assert Box("f", Dims(2), Dims(3, 3), data=f.module) == f
+    assert loads(dumps(f)) == Box("f", Dims(2), Dims(3, 3))
+    one, other = (Box("f", Dims(2), Dims(2), module=object()) for _ in "12")
     assert one != other and one == one.dagger().dagger()
     scope = {"neural": neural, "Dims": Dims, "Dim": Dim}
-    for box in (Box('f', Dims(2), Dims(3)), Box('f', Dims(2), Dims(3))[::-1]):
+    for box in (Box("f", Dims(2), Dims(3)), Box("f", Dims(2), Dims(3))[::-1]):
         assert eval(repr(box), scope) == box
 
 
@@ -89,13 +89,13 @@ def test_structure():
     assert Network.from_permutation([2, 0, 1], x @ y @ x)\
         == Permutation(x @ y @ x, [2, 0, 1])
     assert Network.copy(x) == Copy(x) and Network.copy(x, 0) == Discard(x)
-    assert Network.copy(x @ y) == Function(x @ y, [0, 1, 0, 1])
+    assert Network.copy(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
     assert Equation(
         Network.copy(x @ y), Copy(x) @ Copy(y) >> x @ Swap(x, y) @ y)
     assert Network.merge(x) == Merge(x) == Copy(x).dagger()
     assert Merge(x).dagger() == Copy(x) and Discard(x).dagger() == Noise(x)
     assert Network.noise(x) == Noise(x) == Merge(x, 0) == Discard(x).dagger()
-    assert Network.merge(x @ y) == Cofunction(x @ y, [0, 1, 0, 1])
+    assert Network.merge(x @ y) == Function(x @ y, [0, 1, 0, 1])
     assert Equation(
         Network.merge(x @ y), x @ Swap(y, x) @ y >> Merge(x) @ Merge(y))
     assert isinstance(Network.discard(x).boxes[0], Discard)
@@ -106,27 +106,27 @@ def test_structure():
     with raises(ValueError):
         Copy(x @ y)
     with raises(ValueError, match="only spiders of neural.network.Network"):
-        Network.spider_factory(2, 2, x)
+        Network.Spider(2, 2, x)
     bialgebra = Merge(x) >> Copy(x)
     assert bialgebra.to_hypergraph().to_diagram() == bialgebra
 
 
 def test_trace():
     x, h = Dims(2), Dims(4)
-    cell = Box('cell', x @ h, x @ h)
+    cell = Box("cell", x @ h, x @ h)
     assert isinstance(cell.trace(), Trace)
     assert cell.trace().dom == cell.trace().cod == x
     assert cell.trace(left=True).dom == h and cell.trace(0) == cell
     assert cell.trace().dagger() == cell.dagger().trace()
     assert loads(dumps(cell.trace())) == cell.trace()
     with raises(AxiomError):
-        Box('f', x, h).trace()
+        Box("f", x, h).trace()
     assert not cell.trace().to_map().is_acyclic
 
 
 def test_from_callable():
     x = Dims(4)
-    layer, add = Box('layer', x, x), Box('add', x @ x, x)
+    layer, add = Box("layer", x, x), Box("add", x @ x, x)
 
     @Network.from_callable(x, x)
     def residual(v):
@@ -139,7 +139,7 @@ def test_from_callable():
 
 def test_equation():
     x = Dims(2)
-    f, g = Box('f', x @ x, x @ x), Box('g', x, x)
+    f, g = Box("f", x @ x, x @ x), Box("g", x, x)
     assert Equation((f >> x @ g).trace(), (x @ g >> f).trace())
     assert not Equation(f.trace(), f.trace(left=True))
     assert Equation(Swap(x, x).trace(), Id(x))
@@ -147,7 +147,7 @@ def test_equation():
 
 def test_functor():
     x = Dims(2)
-    layer, add = Box('layer', x, x), Box('add', x @ x, x)
+    layer, add = Box("layer", x, x), Box("add", x @ x, x)
     residual = Network.copy(x) >> layer @ x >> add
     F = Functor(
         ob_map={x: (list, )},
@@ -166,23 +166,23 @@ def test_functor():
 def test_forward():
     import numpy as np
     x = Dims(2)
-    split = Box('split', Dims(4), x @ x, module=lambda v: (v[:2], v[2:]))
+    split = Box("split", Dims(4), x @ x, module=lambda v: (v[:2], v[2:]))
     first, second = split.forward(np.arange(4))
     assert list(first) == [0, 1] and list(second) == [2, 3]
-    assert Box('f', x, x, module=lambda v: v).forward(np.ones(2)).shape == (2,)
+    assert Box("f", x, x, module=lambda v: v).forward(np.ones(2)).shape == (2,)
     with raises(ValueError, match="has no module"):
-        Box('f', x, x).forward(np.ones(2))
+        Box("f", x, x).forward(np.ones(2))
     with raises(AxiomError, match="split: Expected 1 tensors, got 2"):
         split.forward(np.ones(2), np.ones(2))
     with raises(AxiomError, match="f: Expected a shape ending in"):
-        Box('f', x, x, module=lambda v: v[:1]).forward(np.ones(2))
+        Box("f", x, x, module=lambda v: v[:1]).forward(np.ones(2))
 
 
 def test_to_function():
     import numpy as np
     x = Dims(2)
-    double = Box('double', x, x, module=lambda v: 2 * v)
-    add = Box('add', x @ x, x, module=lambda v, w: v + w)
+    double = Box("double", x, x, module=lambda v: 2 * v)
+    add = Box("add", x @ x, x, module=lambda v, w: v + w)
     residual = Network.copy(x) >> double @ x >> add
     function = residual.to_function(np.ndarray)
     assert list(function(np.array([1, 2]))) == [3, 6]
@@ -207,9 +207,9 @@ def test_to_function_jax():
     x, h = Dims(2), Dims(3)
 
     def network(weights):
-        linear = Box('linear', x, h, module=lambda v: v @ weights)
-        relu = Box('relu', h, h, module=jax.nn.relu)
-        add = Box('add', h @ h, h, module=jnp.add)
+        linear = Box("linear", x, h, module=lambda v: v @ weights)
+        relu = Box("relu", h, h, module=jax.nn.relu)
+        add = Box("add", h @ h, h, module=jnp.add)
         return Network.copy(x) >> linear @ linear >> relu @ h >> add
 
     weights = jnp.ones((2, 3))
@@ -225,9 +225,9 @@ def test_to_function_jax():
 def test_to_lens():
     import numpy as np
     x = Dims(2)
-    square = Box('square', x, x, module=lambda v: v * v,
+    square = Box("square", x, x, module=lambda v: v * v,
                  vjp=lambda v, dv: 2 * v * dv)
-    add = Box('add', x @ x, x, module=lambda v, w: v + w,
+    add = Box("add", x @ x, x, module=lambda v, w: v + w,
               vjp=lambda v, w, dv: (dv, dv))
     v, dv = np.array([1, 2]), np.array([1, 10])
     residual = (Network.copy(x) >> square @ x >> add).to_lens(np.ndarray)
@@ -252,18 +252,18 @@ def test_to_lens():
 def test_to_lens_errors():
     import numpy as np
     x = Dims(2)
-    double = Box('double', x, x, module=lambda v: 2 * v)
+    double = Box("double", x, x, module=lambda v: 2 * v)
     with raises(NotImplementedError, match="No reverse mode for numpy"):
         double.to_lens().put(np.ones(2), np.ones(2))
     with raises(NotImplementedError, match="only feedforward"):
-        Box('f', x @ x, x @ x, module=lambda v, w: (v, w)).trace().to_lens()
+        Box("f", x @ x, x @ x, module=lambda v, w: (v, w)).trace().to_lens()
     with raises(NotImplementedError, match="no adjoint"):
         double.dagger().to_lens()
     with raises(ValueError, match="has no module"):
-        Box('f', x, x, vjp=lambda v, dv: dv).to_lens()
+        Box("f", x, x, vjp=lambda v, dv: dv).to_lens()
     with raises(ValueError, match="has no module"):
-        Box('f', x, x).backward(np.ones(2), np.ones(2))
-    wide = Box('f', x, x, module=lambda v: v, vjp=lambda v, dv: (dv, dv))
+        Box("f", x, x).backward(np.ones(2), np.ones(2))
+    wide = Box("f", x, x, module=lambda v: v, vjp=lambda v, dv: (dv, dv))
     with raises(AxiomError, match="f: Expected 1 tensors, got 2"):
         wide.backward(np.ones(2), np.ones(2))
     with raises(AxiomError, match="f: Expected a shape ending in"):
@@ -274,36 +274,36 @@ def test_to_lens_errors():
 def test_vjp_is_kept_but_not_compared():
     x = Dims(2)
     vjp = lambda v, dv: 2 * dv
-    double = Box('double', x, x, module=None, vjp=vjp)
-    assert double == Box('double', x, x) and double.vjp is vjp
+    double = Box("double", x, x, module=None, vjp=vjp)
+    assert double == Box("double", x, x) and double.vjp is vjp
     assert double.dagger().dagger().vjp is vjp
-    assert repr(double) == repr(Box('double', x, x))
-    assert 'vjp' not in double.to_tree() and loads(dumps(double)).vjp is None
+    assert repr(double) == repr(Box("double", x, x))
+    assert "vjp" not in double.to_tree() and loads(dumps(double)).vjp is None
     assert Copy(x).vjp is None and Swap(x, x).vjp is None
 
 
 def random_network(rng, torch, width=3, depth=5):
     """ A feedforward network of linear, ReLU, add, copy and discard. """
     x = Dims(width)
-    add = Box('add', x @ x, x, module=torch.add)
-    relu = Box('relu', x, x, module=torch.relu)
+    add = Box("add", x @ x, x, module=torch.add)
+    relu = Box("relu", x, x, module=torch.relu)
 
     def linear():
-        return Box('linear', x, x,
+        return Box("linear", x, x,
                    module=torch.nn.Linear(width, width).double())
 
     def step(kind):
-        if kind == 'residual':
+        if kind == "residual":
             return Network.copy(x) >> linear() @ x >> add
-        if kind == 'fork':
+        if kind == "fork":
             return Network.copy(x, 3) >> linear() @ (linear() >> relu) @ x\
                 >> add @ x >> add
-        if kind == 'drop':
+        if kind == "drop":
             return Network.copy(x) >> linear() @ Network.discard(x)
-        return relu if kind == 'relu' else linear()
+        return relu if kind == "relu" else linear()
 
     return Id(x).then(*(step(rng.choice(
-        ['linear', 'relu', 'residual', 'fork', 'drop'])) for _ in range(depth)))
+        ["linear", "relu", "residual", "fork", "drop"])) for _ in range(depth)))
 
 
 def test_to_lens_is_autograd():
@@ -334,9 +334,9 @@ def test_to_lens_fails_when_copy_drops_a_branch(monkeypatch):
                                 pair.negative), pair.positive)
 
     torch.manual_seed(0)
-    linear = Box('linear', x, x, module=torch.nn.Linear(3, 3).double())
+    linear = Box("linear", x, x, module=torch.nn.Linear(3, 3).double())
     network = Network.copy(x) >> linear @ x\
-        >> Box('add', x @ x, x, module=torch.add)
+        >> Box("add", x @ x, x, module=torch.add)
     inputs = torch.randn(4, 3, dtype=torch.float64, requires_grad=True)
     gradient = torch.randn(4, 3, dtype=torch.float64)
     expected, = torch.autograd.grad(
@@ -353,7 +353,7 @@ def test_to_lens_runs_each_layer_once():
     x, calls = Dims(2), []
 
     def layer(i):
-        return Box(f'layer{i}', x, x,
+        return Box(f"layer{i}", x, x,
                    module=lambda v: calls.append(i) or 2 * v,
                    vjp=lambda v, dv: 2 * dv)
 
@@ -372,7 +372,7 @@ def test_to_lens_runs_each_module_once():
         calls.append(v)
         return torch.sin(v)
 
-    chain = Id(x).then(*(Box(f'sin{i}', x, x, module=module)
+    chain = Id(x).then(*(Box(f"sin{i}", x, x, module=module)
                          for i in range(8))).to_lens(torch.Tensor)
     v = torch.tensor([.1, .2], dtype=torch.float64, requires_grad=True)
     dy = torch.ones(2, dtype=torch.float64)
@@ -406,7 +406,7 @@ def test_autodiff_torch():
     assert torch.equal(constant[0], 0 * x)
     unused = autodiff(lambda v, w: (v * v, torch.ones(2)), (x, x), (x, x))
     assert torch.equal(unused[0], 2 * x * x) and torch.equal(unused[1], 0 * x)
-    split = Box('split', Dims(2), Dims(1, 1),
+    split = Box("split", Dims(2), Dims(1, 1),
                 module=lambda v: (v[..., :1], v[..., 1:]))
     assert torch.equal(split.backward(x, x[:1], x[1:]), x)
 
@@ -416,17 +416,17 @@ def test_to_lens_jax():
     import jax.numpy as jnp
     x, h = Dims(2), Dims(3)
     weights = jnp.arange(6.).reshape(2, 3)
-    linear = Box('linear', x, h, module=lambda v: v @ weights)
-    relu = Box('relu', h, h, module=jax.nn.relu)
-    add = Box('add', h @ h, h, module=jnp.add)
+    linear = Box("linear", x, h, module=lambda v: v @ weights)
+    relu = Box("relu", h, h, module=jax.nn.relu)
+    add = Box("add", h @ h, h, module=jnp.add)
     network = Network.copy(x) >> linear @ linear >> relu @ h >> add
     inputs, gradient = jnp.array([[1., -1.], [2., 2.]]), jnp.ones((2, 3))
     expected = jax.vjp(network.to_function(jax.Array), inputs)[1](gradient)[0]
     put = jax.jit(network.to_lens(jax.Array).put)
     assert jnp.allclose(put(inputs, gradient), expected)
-    single = Box('single', x, x, module=lambda v: (2 * v, ))
+    single = Box("single", x, x, module=lambda v: (2 * v, ))
     assert jnp.allclose(single.backward(inputs, inputs), 2 * inputs)
-    split = Box('split', x, Dims(1, 1),
+    split = Box("split", x, Dims(1, 1),
                 module=lambda v: (v[..., :1], 3 * v[..., 1:]))
     halves = inputs[..., :1], inputs[..., 1:]
     assert jnp.allclose(
@@ -436,7 +436,7 @@ def test_to_lens_jax():
 def test_unroll():
     import numpy as np
     x, m = Dims(2), Dims(Dim(2, 2), 3)
-    add = Box('add', x @ x, x @ x, module=lambda v, w: (v + w, v + w),
+    add = Box("add", x @ x, x @ x, module=lambda v, w: (v + w, v + w),
               vjp=lambda v, w, dv, dw: (dv + dw, dv + dw))
     counter = add.trace()
     for rounds in (1, 2, 5):
@@ -444,20 +444,20 @@ def test_unroll():
         assert unrolled == Unroll(rounds)(counter)
         assert unrolled.dom == unrolled.cod == x
         assert not any(isinstance(box, Trace) for box in unrolled.boxes)
-        assert [box.name for box in unrolled.boxes].count('add') == rounds
+        assert [box.name for box in unrolled.boxes].count("add") == rounds
         v = np.array([1, 2])
         assert list(counter.to_function(np.ndarray, rounds)(v)) == [
             rounds, 2 * rounds]
         assert list(counter.to_lens(rounds=rounds).put(v, 3 * v)) == [
             3 * rounds, 6 * rounds]
-    left = Box('add', x @ x, x @ x, module=add.module).trace(left=True)
+    left = Box("add", x @ x, x @ x, module=add.module).trace(left=True)
     assert list(left.to_function(rounds=3)(np.array([1, 2]))) == [3, 6]
     assert left.unroll(1).boxes[1].module == Zeros(x, x)
     swap = Swap(x, x).trace()
     assert list(swap.to_function(rounds=1)(np.array([1, 2]))) == [0, 0]
     assert list(swap.to_function(rounds=2)(np.array([1, 2]))) == [1, 2]
     nested = (add @ x >> x @ add).trace().trace().unroll(2)
-    assert [box.name for box in nested.boxes].count('add') == 2 * 2 * 2
+    assert [box.name for box in nested.boxes].count("add") == 2 * 2 * 2
     assert Id(x).unroll(3) == Id(x) and add.unroll(3) == add
     wide = Zeros(x, m)(np.ones((5, 4, 2), dtype=int))
     assert [w.shape for w in wide] == [(5, 4, 2, 2), (5, 4, 3)]
@@ -465,16 +465,16 @@ def test_unroll():
     with raises(ValueError, match="at least one round, got 0"):
         counter.unroll(0)
     with raises(NotImplementedError, match="no input"):
-        Box('f', x, x, module=lambda v: v).trace().to_function(rounds=1)()
+        Box("f", x, x, module=lambda v: v).trace().to_function(rounds=1)()
 
 
 def recurrent(torch, width=3, state=4):
     """ A recurrent cell and a readout of its state, with a trace. """
     x, m, y = Dims(width), Dims(state), Dims(2)
     linear = torch.nn.Linear(width + state, state).double()
-    cell = Box('cell', x @ m, m, module=lambda v, h: torch.tanh(
+    cell = Box("cell", x @ m, m, module=lambda v, h: torch.tanh(
         linear(torch.cat([v, h], -1))))
-    readout = Box('readout', m, y, module=torch.nn.Linear(state, 2).double())
+    readout = Box("readout", m, y, module=torch.nn.Linear(state, 2).double())
     return (cell >> Network.copy(m) >> readout @ m).trace()
 
 
@@ -525,7 +525,7 @@ def test_unroll_jax():
     jax = importorskip("jax")
     import jax.numpy as jnp
     x = Dims(2)
-    cell = Box('cell', x @ x, x @ x, module=lambda v, h: (
+    cell = Box("cell", x @ x, x @ x, module=lambda v, h: (
         jnp.tanh(v + h), jnp.tanh(v + h)))
     network = cell.trace()
     inputs, gradient = jnp.array([[1., -1.], [.5, 2.]]), jnp.ones((2, 2))
@@ -538,7 +538,7 @@ def test_unroll_jax():
 
 
 def test_delay_is_the_identity():
-    f = Box('f', Dims(2), Dims(3)) >> Copy(Dims(3))
+    f = Box("f", Dims(2), Dims(3)) >> Copy(Dims(3))
     assert Dims(2).delay() == Dims(2) and f.delay() == f
 
 
@@ -550,8 +550,8 @@ def functor_laws():
     from hypothesis import strategies as st
     from discopy.neural.network import add
     x = Dims(3)
-    plus = Box('plus', x @ x, x, module=add, vjp=lambda v, w, dv: (dv, dv))
-    times = Box('times', x @ x, x, module=operator.mul,
+    plus = Box("plus", x @ x, x, module=add, vjp=lambda v, w, dv: (dv, dv))
+    times = Box("times", x @ x, x, module=operator.mul,
                 vjp=lambda v, w, dv: (w * dv, v * dv))
     swap, copy, discard = Swap(x, x), Network.copy(x), Network.discard(x)
 

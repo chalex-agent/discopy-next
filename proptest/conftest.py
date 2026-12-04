@@ -3,9 +3,9 @@ Hypothesis profiles, example databases and the run's own report for the
 property suite, see the documentation of :mod:`discopy.testable` and of
 :mod:`proptest.report`. The profiles are selected by
 ``HYPOTHESIS_PROFILE``: ``dev`` by default, ``fast`` to develop with —
-derandomized, one cell per declaration of a law — ``pr`` for the small
-budget of a pull request and ``explore`` for the large one of ``main``
-and the nightly run.
+derandomized, one cell per declaration of a law, which a pull request
+runs — ``pr`` for the small budget of ``main`` and ``explore`` for a
+large one to search with locally.
 
 Under ``CI`` a registered profile inherits Hypothesis's ``ci`` defaults,
 ``derandomize=True`` and hence ``database=None``, so both are explicit.

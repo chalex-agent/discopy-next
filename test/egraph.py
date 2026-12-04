@@ -21,11 +21,11 @@ from discopy.tensor import Dim, Tensor
 from discopy.utils import AxiomError, dumps, loads
 from fixtures.pyproject import GROUPS, installs
 
-x = Ty('x')
-f, g, h = Box('f', x, x), Box('g', x, x), Box('h', x, x)
-sample = Box('sample', x, x, is_deterministic=False)
-condition = Box('condition', x, Ty(), is_affine=False)
-score = Box('score', x, Ty(), is_deterministic=False, is_affine=False)
+x = Ty("x")
+f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x, x)
+sample = Box("sample", x, x, is_deterministic=False)
+condition = Box("condition", x, Ty(), is_affine=False)
+score = Box("score", x, Ty(), is_deterministic=False, is_affine=False)
 
 
 def test_samples_are_independent():
@@ -36,14 +36,15 @@ def test_samples_are_independent():
     graph = Markov.from_diagram(sample)
     assert len(graph.add(sample, (0, ))[0].graph.boxes) == 2
     assert Markov.from_diagram(f).add(f, (0, ))[1] == (1, )
-    noise = Box('noise', Ty(), x, is_deterministic=False, is_affine=False)
+    noise = Box("noise", Ty(), x, is_deterministic=False, is_affine=False)
     unit = Markov.id(Ty()).add(noise, ())[0]
     assert unit.add(noise, ())[1] == (1, )
 
 
 def test_category_has_flags():
     with raises(AxiomError):
-        EGraph[symmetric.Diagram].from_diagram(symmetric.Box('f', x, x))
+        EGraph[symmetric.Diagram].from_diagram(
+            symmetric.Box("f", symmetric.Ty("x"), symmetric.Ty("x")))
 
 
 def test_effects_are_kept():
@@ -63,7 +64,7 @@ def test_rewrite_refusals():
     merge = Hypergraph[Diagram](x @ x, x, (), ((0, 0), (), (0, )))
     cyclic = Markov.from_diagram(f).merge(0, 1)
     with raises(AxiomError):
-        cyclic.rewrite((0, ), (), (1, ), Box('c', Ty(), x).to_hypergraph())
+        cyclic.rewrite((0, ), (), (1, ), Box("c", Ty(), x).to_hypergraph())
     for region, dom, cod, rhs in [
             ((2, ), (0, ), (1, ), f.to_hypergraph()),
             ((-1, ), (0, ), (1, ), f.to_hypergraph()),
@@ -72,7 +73,7 @@ def test_rewrite_refusals():
             ((0, ), (0, ), (1, ), f.to_hypergraph()),
             ((1, ), (1, ), (2, ), sample.to_hypergraph()),
             ((1, ), (0, ), (2, ), g.to_hypergraph()),
-            ((1, ), (1, ), (2, ), Box('h', x @ x, x).to_hypergraph()),
+            ((1, ), (1, ), (2, ), Box("h", x @ x, x).to_hypergraph()),
             ((1, ), (1, 1), (2, ), merge)]:
         with raises(AxiomError):
             graph.rewrite(region, dom, cod, rhs)
@@ -113,32 +114,32 @@ def test_join():
     join = Join(f, g)
     assert join.dagger().dagger() == join and loads(dumps(join)) == join
     assert join.is_affine and not join.is_deterministic
-    check = Box('check', x, x, is_affine=False)
+    check = Box("check", x, x, is_affine=False)
     assert Join(f).is_cartesian and not Join(f, check).is_affine
     assert distribute(Copy(x) >> join @ join).terms == (
         Copy(x) >> f @ f, Copy(x) >> f @ g,
         Copy(x) >> g @ f, Copy(x) >> g @ g)
     with raises(AxiomError):
-        Join(f, Box('k', x, x @ x), dom=x, cod=x)
+        Join(f, Box("k", x, x @ x), dom=x, cod=x)
 
 
 def test_nodes_hashcons():
-    two, times = Box('2', Ty(), x), Box('*', x @ x, x)
+    two, times = Box("2", Ty(), x), Box("*", x @ x, x)
     graph = Markov.from_diagram(two @ two >> times)
-    assert names(graph) == [['*'], ['2']] and len(graph.graph.boxes) == 3
+    assert names(graph) == [["*"], ["2"]] and len(graph.graph.boxes) == 3
     assert graph.sections() == [(two >> Copy(x) >> times).to_hypergraph()]
     shared = Markov.from_diagram(Copy(x) >> f @ f)
     assert shared.sections() == Markov.from_diagram(f >> Copy(x)).sections()
     noisy = Markov.from_diagram(Copy(x) >> sample @ sample)
-    assert names(noisy) == [['input'], ['sample'], ['sample']]
+    assert names(noisy) == [["input"], ["sample"], ["sample"]]
 
 
 def test_translation_chooses_per_class():
-    p, q, r = Box('p', Ty(), x), Box('q', Ty(), x), Box('r', x @ x, x)
+    p, q, r = Box("p", Ty(), x), Box("q", Ty(), x), Box("r", x @ x, x)
     graph = Markov.from_diagram(p >> Copy(x) >> r)
     graph = graph.rewrite((0, ), (), (spider(graph, p), ), q.to_hypergraph())
     diagram = graph.to_diagram()
-    assert joins(diagram) == [['p', 'q']]
+    assert joins(diagram) == [["p", "q"]]
     assert distribute(diagram).terms == (
         p >> Copy(x) >> r, q >> Copy(x) >> r)
     assert len(graph.sections()) == 2
@@ -150,7 +151,7 @@ def test_effects_stay_outside_joins():
         spider(Markov.from_diagram(sample @ f), f))
     diagram = graph.to_diagram()
     assert sample in diagram.boxes and joins(diagram) == [
-        ['Discard(x) @ f', 'Function(x @ x, [0])']]
+        ["Cofunction(x @ x, [0])", "Discard(x) @ f"]]
     assert len(graph.sections()) == 2
 
 
@@ -168,17 +169,17 @@ def test_figure_1():
         steps.append(steps[-1].step([
             (lhs.to_hypergraph(), rhs.to_hypergraph())]))
     assert list(map(names, steps)) == [
-        [['*'], ['/'], ['2'], ['a']],
-        [['*', '<<'], ['/'], ['1'], ['2'], ['a']],
-        [['*', '/'], ['*', '<<'], ['/'], ['1'], ['2'], ['a']],
-        [['*', '/'], ['*', '<<'], ['/', '1'], ['2'], ['a']]]
+        [["*"], ["/"], ["2"], ["a"]],
+        [["*", "<<"], ["/"], ["1"], ["2"], ["a"]],
+        [["*", "/"], ["*", "<<"], ["/"], ["1"], ["2"], ["a"]],
+        [["*", "/"], ["*", "<<"], ["/", "1"], ["2"], ["a"]]]
     assert list(map(len, map(EGraph.sections, steps))) == [1, 2, 3, 5]
     assert list(map(len, (joins(step.to_diagram()) for step in steps))) == [
         0, 1, 2, 3]
     assert all(map(Markov.translation, steps))
     cyclic = steps[-1].step([(
         (x @ one >> times).to_hypergraph(), Diagram.id(x).to_hypergraph())])
-    assert ['*', '/', 'a'] in names(cyclic)
+    assert ["*", "/", "a"] in names(cyclic)
     assert cyclic.extract() == a.to_hypergraph()
     with raises(AxiomError):
         cyclic.to_diagram()
@@ -189,13 +190,13 @@ def test_figures_26_and_27():
     """ Tiurin et al. (2024), Figs. 26 and 27: relating ``b`` and ``c`` makes
     ``f(a, b)`` and ``f(a, c)`` congruent, one e-node, shared by a copy. """
     a, b, c = (Box(name, Ty(), x) for name in "abc")
-    k, plus = Box('f', x @ x, x), Box('+', x @ x, x)
+    k, plus = Box("f", x @ x, x), Box("+", x @ x, x)
     graph = Markov.from_diagram(a @ b @ a @ c >> k @ k >> plus)
     merged = graph.merge(spider(graph, b), spider(graph, c))
     rebuilt = merged.rebuild()
     assert list(map(len, map(set, (
         g.classes for g in (graph, merged, rebuilt))))) == [6, 5, 4]
-    assert names(rebuilt) == [['+'], ['a'], ['b', 'c'], ['f']]
+    assert names(rebuilt) == [["+"], ["a"], ["b", "c"], ["f"]]
     assert rebuilt.to_diagram().to_hypergraph() == (
         a @ Join(b, c) >> k >> Copy(x) >> plus).to_hypergraph()
 
@@ -203,7 +204,7 @@ def test_figures_26_and_27():
 def test_figure_17():
     """ Tiurin et al. (2024), Fig. 17 and Appendix G: deleting ``a`` is no
     rewrite, as no section keeps what nobody reads and is affine. """
-    a = Box('a', Ty(), x)
+    a = Box("a", Ty(), x)
     graph = Markov.from_diagram(f @ a >> x @ Diagram.discard(x))
     graph = graph.rewrite((0, ), (0, ), (spider(graph, f), ),
                           g.to_hypergraph())
@@ -268,11 +269,11 @@ def test_sections_evaluate_as_the_diagram(data):
 
 
 def test_matches_flags_and_patterns():
-    noisy = Markov.from_diagram(Copy(x) >> sample @ Box('sample', x, x))
-    assert noisy.matches(Box('sample', x, x).to_hypergraph()) == [
+    noisy = Markov.from_diagram(Copy(x) >> sample @ Box("sample", x, x))
+    assert noisy.matches(Box("sample", x, x).to_hypergraph()) == [
         ((1, ), (0, ), (2, ))]
-    graph = Markov.from_diagram(x @ Box('c', Ty(), x) >> Box('h', x @ x, x))
-    unread = Hypergraph[Diagram](x, x, (Box('c', Ty(), x), ), ((0, ), (
+    graph = Markov.from_diagram(x @ Box("c", Ty(), x) >> Box("h", x @ x, x))
+    unread = Hypergraph[Diagram](x, x, (Box("c", Ty(), x), ), ((0, ), (
         ((), (1, )), ), (1, )))
     assert graph.matches(unread) == [((0, ), (None, ), (1, ))]
     assert graph.rewrite((0, ), (None, ), (1, ), unread) == graph
@@ -281,14 +282,14 @@ def test_matches_flags_and_patterns():
             graph.matches(lhs)
     with raises(AxiomError):
         graph.rewrite((0, ), (None, ), (1, ), f.to_hypergraph())
-    for rule in [(Diagram.discard(x) >> Box('c', Ty(), x), f),
+    for rule in [(Diagram.discard(x) >> Box("c", Ty(), x), f),
                  (f, g @ Diagram.discard(x)), (f, sample), (sample, f)]:
         with raises(AxiomError, match="is not a rule"):
             graph.saturate(rule)
 
 
 def test_matches_bind_classes():
-    divide, m = Box('/', x @ x, x), Box('m', x @ x, x)
+    divide, m = Box("/", x @ x, x), Box("m", x @ x, x)
     graph = Markov.from_diagram(divide)
     lhs = (Copy(x) >> divide).to_hypergraph()
     assert graph.matches(lhs) == []
@@ -324,7 +325,7 @@ def test_then_and_tensor_carry_the_classes():
     assert Markov.id(x) >> either == either == either >> Markov.id(x)
     assert Markov.id() @ either == either == either @ Markov.id()
     with raises(AxiomError):
-        either >> Markov.from_diagram(Box('k', Ty('y'), x))
+        either >> Markov.from_diagram(Box("k", Ty("y"), x))
 
 
 def test_equal_up_to_renaming_spiders():
@@ -345,7 +346,7 @@ def test_sharing_and_classes_are_checked():
     for graph in (two_producers, loop):
         with raises(AxiomError, match="sharing"):
             Markov(graph)
-    k = Box('k', x, Ty('y'))
+    k = Box("k", x, Ty("y"))
     for graph, classes in [(f.to_hypergraph(), (0, )),
                            (k.to_hypergraph(), (0, 0))]:
         with raises(AxiomError, match="a class of one type"):
@@ -357,8 +358,8 @@ def test_sharing_and_classes_are_checked():
 def test_to_tree():
     graph = Markov.from_diagram(Copy(x) >> f @ sample).merge(1, 2)
     tree = graph.to_tree()
-    assert (tree['factory'], tree['category']) == (
-        'egraph.EGraph', 'markov.Diagram')
+    assert (tree["factory"], tree["category"]) == (
+        "egraph.EGraph", "markov.Diagram")
     assert Markov.from_tree(tree) == graph
     assert Markov.serialisation(term=graph)\
         and Markov.repr_transparency(term=graph)
@@ -388,7 +389,7 @@ def examples() -> list[EGraph]:
     ``g``, a sample read by a condition, ``f`` and ``g``, then with the
     outputs of ``f`` and ``g`` related, and the empty one. """
     two, times, divide = (
-        Box('2', Ty(), x), Box('*', x @ x, x), Box('/', x @ x, x))
+        Box("2", Ty(), x), Box("*", x @ x, x), Box("/", x @ x, x))
     egg = Markov.from_diagram(x @ two @ two >> times @ x >> divide)
     either = Markov.from_diagram(f).rewrite(
         (0, ), (0, ), (1, ), g.to_hypergraph())
@@ -420,7 +421,7 @@ def test_builder_hash_conses_deterministic_boxes():
     assert builder.boxes == [f, sample, sample]
     assert builder.keys == [(0, 0), (), ()] and builder.heads == {f: 0}
     assert builder.known == {id(f): (f, 0, 1), id(sample): (sample, None, 1)}
-    assert builder.add(Box('f', x, x), (0, )) == (1, ) != id(f)
+    assert builder.add(Box("f", x, x), (0, )) == (1, ) != id(f)
     assert builder.hashcons == {(0, 0): 0} and builder.parents == {0: [0]}
     assert builder.freeze() == graph
 
@@ -433,7 +434,7 @@ def test_builder_rebuild_repairs_parents():
         for _ in range(3):
             chain.extend(builder.add(f, chain[-1:]))
         chain.extend(builder.add(
-            Box('g', x @ x, x @ x), (chain[0], chain[-1])))
+            Box("g", x @ x, x @ x), (chain[0], chain[-1])))
     left, right = chains
     assert list(map(builder.find, right)) == right
     builder.merge(0, 1)
@@ -487,17 +488,17 @@ def test_builder_starts_from_a_value():
 
 def test_builder_checks_as_it_freezes():
     builder = Markov.id(x).builder()
-    builder.add(Box('f', Ty('y'), x), (0, ))
+    builder.add(Box("f", Ty("y"), x), (0, ))
     with raises(AxiomError):
         builder.freeze()
-    builder = Markov.id(x @ Ty('y')).builder()
+    builder = Markov.id(x @ Ty("y")).builder()
     builder.merge(0, 1)
     with raises(AxiomError):
         builder.freeze()
 
 
 def test_dag_cost_counts_a_class_once():
-    join, split = Box('j', x @ x, x), Box('s', x, x @ x)
+    join, split = Box("j", x @ x, x), Box("s", x, x @ x)
     shared = Markov.from_diagram(Copy(x) >> f @ f >> join)
     assert (shared.cost(), shared.dag_cost()) == (5, 3)
     assert shared.dag_bound() == {0: 1, 1: 2, 3: 3}
@@ -515,7 +516,7 @@ def test_dag_cost_counts_a_class_once():
 def test_dag_bound_needs_an_acyclic_choice():
     """ With boxes that cost nothing, the least tree cost may be that of a
     class read by its own producer, which has no section. """
-    constant = Box('c', Ty(), x)
+    constant = Box("c", Ty(), x)
     graph = Markov(Hypergraph[Diagram](Ty(), x, (g, f, constant), (
         (), (((1, ), (2, )), ((0, ), (1, )), ((), (0, ))), (2, )))
     ).merge(0, 2)
@@ -639,7 +640,7 @@ def test_laws_of_several_graphs():
         Markov.from_diagram(f >> g), Markov.from_diagram(h))
     assert Markov.matching_completeness(
         lone, Markov.from_diagram(Copy(x) >> g @ h))
-    pair = Markov.from_diagram(Box('m', x @ x, x))
+    pair = Markov.from_diagram(Box("m", x @ x, x))
     for first, second in [(lone, lone), (effects, pair)]:
         for i, j in [(0, 0), (1, 2)]:
             assert Markov.matching_soundness(first, second, i, j)
@@ -792,8 +793,8 @@ def arithmetic(seed: int, n: int = 3) -> Functor:
     arrays = {str(c): np.eye(n)[[c]] for c in range(n)} | {
         op: np.eye(n)[[function(a, b) % n for a, b in pairs]] for op, function
         in zip("+-*", (int.__add__, int.__sub__, int.__mul__))} | {
-        'sample': rng.dirichlet(np.ones(n), size=n),
-        'condition': rng.permutation(np.arange(n) > 0)[:, None] * 1.}
+        "sample": rng.dirichlet(np.ones(n), size=n),
+        "condition": rng.permutation(np.arange(n) > 0)[:, None] * 1.}
     return Functor(ob_map=lambda _: Dim(n), ar_map=lambda box: Tensor[float](
         arrays[box.name], Dim(n) ** len(box.dom), Dim(n) ** len(box.cod)),
         cod=Tensor[float])
@@ -903,14 +904,14 @@ def test_builder_matches_as_the_pure_one(examples):
 
 def test_builder_matches_bind_classes():
     """ A variable read twice binds one class, which the join checks. """
-    divide = Box('/', x @ x, x)
+    divide = Box("/", x @ x, x)
     builder, lhs = Markov.from_diagram(divide).builder(), (
         Copy(x) >> divide).to_hypergraph()
     assert builder.matches(lhs) == []
     builder.merge(0, 1)
     assert builder.matches(lhs) == [((0, ), (0, ), (2, ))]
     twins = Copy(x) @ Copy(x) >> x @ Swap(x, x) @ x\
-        >> x @ x @ Swap(x, x) >> Box('m', x @ x, x) @ Box('m', x @ x, x)
+        >> x @ x @ Swap(x, x) >> Box("m", x @ x, x) @ Box("m", x @ x, x)
     assert Markov.from_diagram(twins).builder().matches(
         twins.to_hypergraph()) == [((0, 1), (1, 0), (3, 2)),
                                    ((0, 1), (0, 1), (2, 3))]
@@ -918,10 +919,10 @@ def test_builder_matches_bind_classes():
 
 def test_builder_matches_flags_and_patterns():
     builder = Markov.from_diagram(
-        Copy(x) >> sample @ Box('sample', x, x)).builder()
-    assert builder.matches(Box('sample', x, x).to_hypergraph()) == [
+        Copy(x) >> sample @ Box("sample", x, x)).builder()
+    assert builder.matches(Box("sample", x, x).to_hypergraph()) == [
         ((1, ), (0, ), (2, ))]
-    assert builder.matches(Box('h', x, x).to_hypergraph()) == []
+    assert builder.matches(Box("h", x, x).to_hypergraph()) == []
     for lhs in [Diagram.id(x).to_hypergraph(), sample.to_hypergraph()]:
         with raises(AxiomError):
             builder.matches(lhs)
@@ -983,7 +984,7 @@ def test_saturate_closed_form(n):
     """ Associativity and commutativity of ``+`` on ``n`` leaves saturate to
     the non-empty subsets as classes and their ordered splits in two as
     e-nodes. """
-    plus = Box('+', x @ x, x)
+    plus = Box("+", x @ x, x)
     rules = (plus, Swap(x, x) >> plus), (plus @ x >> plus, x @ plus >> plus)
     term = reduce(Diagram.then, (
         plus @ x ** k for k in reversed(range(n - 1))), Diagram.id(x ** n))

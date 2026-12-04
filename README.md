@@ -67,40 +67,29 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 - a `Diagram(inside, dom, cod)` is a sequence of composable layers `inside` with a designated input `dom` and output `cod`: the identity diagram is the empty sequence with `dom == cod`, composition `f >> g` is sequence concatenation
 - the tensor of diagrams is decomposed in terms of composition and whiskering i.e. `f @ g = f @ g.dom >> f.cod @ g`, this is biased in the sense that `f` happens before `g` so that diagrams really live in a [premonoidal category](https://en.wikipedia.org/wiki/Premonoidal_category)
 - *the first gotcha of DisCoPy:* `Box` is a subclass of `Diagram` with a cyclic reference `list(box.inside) == [Layer(box)]`
-- every categorical structure is implemented with the factory method pattern so that e.g. the method `Diagram.swap` computes the symmetry of arbitrary types with `Diagram.swap_factory = Swap` as subroutine for generating subclasses of `Box` for the symmetry of atomic types
-- *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@factory`](https://docs.discopy.org/en/main/_api/discopy.cat.factory.html) has `C.factory = C` (also spelled `C.ar`), which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
+- every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `markov.Diagram.Swap`, so that a module writes only the classes it changes
+- *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@category`](https://docs.discopy.org/en/main/_api/discopy.cat.category.html) has `C.ar = C`, which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
 
 ## Example: Cooking
 
 This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone and Diagrammatic Reasoning](https://graphicallinearalgebra.net/2015/05/06/crema-di-mascarpone-rules-of-the-game-part-2-and-diagrammatic-reasoning/).
 
 ```python
-from discopy.utils import factory
-from discopy.symmetric import Ty, Box, Diagram, Permutation, Swap
+from discopy.utils import category
+from discopy.symmetric import Ty, Diagram
 
-@factory
+@category
 class Ingredient(Ty):
-  "The objects of the category of recipe diagrams."
+  "The objects of the category of recipes."
 
-@factory
+@category
 class Recipe(Diagram):
+  "The symmetric category of recipes, its boxes and swaps built by DisCoPy."
   ob = Ingredient
 
-class CookingStep(Box, Recipe):
-  "A cooking step is a box in a recipe diagram."
-
-class CookingPermutation(Permutation, CookingStep):
-  "A permutation of ingredients."
-
-class CookingSwap(CookingPermutation, Swap, CookingStep):
-  "A cooking swap takes two ingredients `X @ Y` and gives `Y @ X`."
-
-Recipe.swap_factory = CookingSwap  # Recipes need to know how to swap.
-Recipe.permutation_factory = CookingPermutation
-
 egg, white, yolk = Ingredient("egg"), Ingredient("white"), Ingredient("yolk")
-crack = CookingStep("crack", egg, white @ yolk)
-merge = lambda X: CookingStep("merge", X @ X, X)
+crack = Recipe.Box("crack", egg, white @ yolk)
+merge = lambda X: Recipe.Box("merge", X @ X, X)
 
 # DisCoPy allows string diagrams to be defined as Python functions
 
@@ -112,7 +101,7 @@ def crack_two_eggs(x, y):
 # ... or in point-free style using parallel (@) and sequential (>>) composition
 
 assert crack_two_eggs == (crack @ crack
-  >> white @ CookingSwap(yolk, white) @ yolk
+  >> white @ Recipe.Swap(yolk, white) @ yolk
   >> merge(white) @ merge(yolk)).foliation()
 
 crack_two_eggs.draw(doctest="docs/_static/readme/crack-eggs.svg")
@@ -125,7 +114,7 @@ We can get more general diagrams by specifying the list of layers `inside` manua
 
 ```python
 from discopy.monoidal import Equation
-from discopy.symmetric import Layer
+from discopy.symmetric import Box, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
@@ -150,7 +139,7 @@ empty = Ingredient()
 assert crack_two_eggs_at_once == Recipe(
   dom=egg @ egg, cod=white @ yolk, inside=(
     Layer(crack, crack),
-    Layer(white, CookingSwap(yolk, white), yolk),
+    Layer(white, Recipe.Swap(yolk, white), yolk),
     Layer(merge(white), merge(yolk))))
 
 crack_two_eggs_at_once.draw(
@@ -188,16 +177,16 @@ Wires can be bent using two special kinds of boxes: **cups** and **caps**, which
 ```python
 from discopy.rigid import Ty, Id, Cup, Cap, Equation
 
-x = Ty('x')
-left_snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-right_snake =  Cap(x, x.l) @ x >> x @ Cup(x.l, x)
-assert left_snake.normal_form() == Id(x) == right_snake.normal_form()
+X = Ty("X")
+left_snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+right_snake =  Cap(X, X.l) @ X >> X @ Cup(X.l, X)
+assert left_snake.normal_form() == Id(X) == right_snake.normal_form()
 
-Equation(left_snake, Id(x), right_snake).draw(
+Equation(left_snake, Id(X), right_snake).draw(
   doctest="docs/_static/readme/typed-snake-equation.svg")
 ```
 
-![Equation(left_snake, Id(x), right_snake).draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/typed-snake-equation.svg)
+![Equation(left_snake, Id(X), right_snake).draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/typed-snake-equation.svg)
 
 In particular, DisCoPy can draw the grammatical structure of natural language sentences encoded as reductions in a [pregroup grammar](https://ncatlab.org/nlab/show/pregroup+grammar).
 See Lambek, [From Word To Sentence (2008)](http://www.math.mcgill.ca/barr/lambek/pdffiles/2008lambek.pdf) for an introduction.
@@ -205,11 +194,11 @@ See Lambek, [From Word To Sentence (2008)](http://www.math.mcgill.ca/barr/lambek
 ```python
 from discopy.lambek.pregroup import Ty, Word, Cup
 
-s, n = Ty('s'), Ty('n')  # sentence and noun
-Alice, Bob = Word('Alice', n), Word('Bob', n)
-loves = Word('loves', n.r @ s @ n.l)
+S, N = Ty("S"), Ty("N")  # sentence and noun
+Alice, Bob = Word("Alice", N), Word("Bob", N)
+loves = Word("loves", N.r @ S @ N.l)
 
-sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+sentence = Alice @ loves @ Bob >> Cup(N, N.r) @ S @ Cup(N.l, N)
 sentence.foliation().draw(doctest="docs/_static/readme/alice-loves-bob.svg")
 ```
 
@@ -231,7 +220,7 @@ from discopy.lambek import pregroup
 from discopy.tensor import Dim, Tensor
 
 F = pregroup.Functor(
-    ob_map={s: 1, n: 2},
+    ob_map={S: 1, N: 2},
     ar_map={Alice: [1, 0], loves: [[0, 1], [1, 0]], Bob: [0, 1]},
     cod=Tensor)
 
@@ -245,13 +234,13 @@ The result can then be simplified using `diagram.normalize()` to remove the snak
 from discopy.lambek.pregroup import Cap, Box
 
 def wiring(word):
-    if word.cod == n:  # word is a noun
+    if word.cod == N:  # word is a noun
         return word
-    if word.cod == n.r @ s @ n.l:  # word is a transitive verb
-        box = Box(word.name, n @ n, s)
-        return Cap(n.r, n) @ Cap(n, n.l) >> n.r @ box @ n.l
+    if word.cod == N.r @ S @ N.l:  # word is a transitive verb
+        box = Box(word.name, N @ N, S)
+        return Cap(N.r, N) @ Cap(N, N.l) >> N.r @ box @ N.l
 
-W = pregroup.Functor(ob_map={s: s, n: n}, ar_map=wiring)
+W = pregroup.Functor(ob_map={S: S, N: N}, ar_map=wiring)
 
 rewrite_steps = W(sentence).normalize()
 sentence.to_gif(
@@ -283,12 +272,13 @@ We can use this geometry of interaction to interpret words as processes rather t
 from discopy.interaction import Ty, Int
 from discopy.compact import Ty as T, Diagram as D, Box, Equation
 
-N, S = T('N'), T('S')
-A, B = Box('A', N, N), Box('B', N, N)
-L = Box('L', N @ S @ N, N @ S @ N)
+ob_map = {S: Ty[T](T("S"), T("S")), N: Ty[T](T("N"), T("N"))}
+N, S = T("N"), T("S")
+A, B = Box("A", N, N), Box("B", N, N)
+L = Box("L", N @ S @ N, N @ S @ N)
 swaps = D.permutation((2, 1, 0), N @ S @ N)
 G = pregroup.Functor(
-    ob_map={s: Ty[T](S, S), n: Ty[T](N, N)},
+    ob_map=ob_map,
     ar_map={Alice: A, loves: swaps >> L, Bob: B},
     cod=Int(D))
 
@@ -318,7 +308,7 @@ from discopy.stream import Ty, Stream
 
 N, S = Ty("N"), Ty("S")
 A, B = [Stream.sequence(f, N, N) for f in "AB"]
-L = Stream.sequence('L', S.head @ N.delay() @ N.delay(), N @ N)
+L = Stream.sequence("L", S.head @ N.delay() @ N.delay(), N @ N)
 ALB = (L >> A @ B).feedback(dom=S.head, cod=Ty(), mem=N @ N)
 ALB.unroll(2).now.foliation().draw()
 ```
