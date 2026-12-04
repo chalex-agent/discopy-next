@@ -29,7 +29,7 @@ from discopy.cat import Functor
 from discopy.monoidal import List
 from discopy.utils import (
     assert_iscomposable, assert_isinstance,
-    tuplify, untuplify, classproperty, factory)
+    tuplify, untuplify, classproperty, category)
 
 
 Ty = List[type]
@@ -38,7 +38,7 @@ Ty = List[type]
 NO_TREE = messages.NO_TREE_CALLABLE.format("A function", "inside")
 
 
-@factory
+@category
 @dataclass(frozen=True, eq=False)
 class Composition:
     """
@@ -94,10 +94,17 @@ class Function(Category[Ty, "Function"]):
     type_checking = True
 
     @classmethod
-    def equation_factory(cls, *terms: "Function") -> Extensional:
+    def Equation(cls, *terms: "Function") -> Extensional:
         """
         The equation of a law, compared by the graphs of its terms on the
         :meth:`arguments` of their domain, see :class:`testable.Extensional`.
+
+        Example
+        -------
+        >>> f = Function(lambda x: x + 1, int, int)
+        >>> g = Function(lambda x: x + 2, int, int)
+        >>> assert Function.Equation(f >> f, g)
+        >>> assert not Function.Equation(f, f >> f)
         """
         return Extensional(*terms)
 
@@ -197,7 +204,7 @@ which JSON cannot hold.
         raise TypeError(NO_TREE)
 
 
-@factory
+@category
 class EndoFunctor(Functor):
     """
     An endofunctor on the category of Python functions, i.e. a functorial

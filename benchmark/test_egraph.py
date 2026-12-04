@@ -41,7 +41,7 @@ from benchmark.config import case, sizes
 case = partial(case, suite="egraph")
 
 TRACES = Path(__file__).parent / "data" / "egraph-traces"
-X, EMPTY = Ty('x'), Markov.id(Ty())
+X, EMPTY = Ty("x"), Markov.id(Ty())
 
 
 class Trace(NamedTuple):
@@ -158,7 +158,7 @@ def matching(chosen: str, n: int, pure: bool = False):
     return partial(graph.matches, lhs)
 
 
-PLUS = Box('+', X @ X, X)
+PLUS = Box("+", X @ X, X)
 AC = ((PLUS, Swap(X, X) >> PLUS), (PLUS @ X >> PLUS, X @ PLUS >> PLUS))
 
 

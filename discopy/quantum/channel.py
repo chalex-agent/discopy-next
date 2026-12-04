@@ -44,7 +44,7 @@ Channel([0.5+0.j, 0.5+0.j, 0.5+0.j, 0.5+0.j], dom=CQ(), cod=Q(Dim(2)))
 from __future__ import annotations
 
 from discopy import frobenius, messages, tensor
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.frobenius import Box
 from discopy.abc import (
     ComarkovCategory, CompactCategory, DaggerMonoidalCategory)
@@ -53,6 +53,7 @@ from discopy.quantum.circuit import Wire
 from discopy.quantum.gates import Discard, Measure, MixedState, Encode, Scalar
 from discopy.tensor import Dim, Tensor
 from discopy.utils import (
+    export,
     AxiomError, assert_isinstance, assert_iscomposable, factory_name,
     from_tree,
     product, unbiased)
@@ -142,15 +143,15 @@ class CQ:
         >>> channel = Channel.id(C(Dim(2)) @ Q(Dim(2)))
         >>> assert loads(dumps(channel)) == channel
         """
-        return {'factory': factory_name(type(self)),
-                'classical': self.classical.to_tree(),
-                'quantum': self.quantum.to_tree()}
+        return {"factory": factory_name(type(self)),
+                "classical": self.classical.to_tree(),
+                "quantum": self.quantum.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> CQ:
         """ Decode a serialised classical-quantum dimension. """
         classical, quantum = map(from_tree, (
-            tree['classical'], tree['quantum']))
+            tree["classical"], tree["quantum"]))
         assert_isinstance(classical, Dim)
         assert_isinstance(quantum, Dim)
         return cls(classical, quantum)
@@ -180,8 +181,6 @@ class CQ:
 
     def __matmul__(self, other):
         return self.tensor(other) if isinstance(other, CQ) else NotImplemented
-
-    __add__ = __matmul__
 
     def __pow__(self, n_times: int) -> CQ:
         """
@@ -218,7 +217,7 @@ def Q(dim=Dim(1)) -> CQ:
     return CQ(quantum=dim)
 
 
-@factory
+@category
 class Channel(
         Array, CompactCategory, ComarkovCategory, DaggerMonoidalCategory):
     """
@@ -324,6 +323,21 @@ class Channel(
     def id(cls, dom=CQ()) -> Channel:
         assert_isinstance(dom, CQ)
         return cls(Tensor[cls.dtype].id(dom.to_dim()).array, dom, dom)
+
+    @classmethod
+    def zero(cls, dom: CQ, cod: CQ) -> Channel:
+        """
+        The zero channel, the zero tensor of the underlying dimensions.
+
+        >>> x, y = C(Dim(2)), Q(Dim(2))
+        >>> f = Channel.id(x)
+        >>> assert f + Channel.zero(x, x) == f
+        >>> assert f >> Channel.zero(x, y) == Channel.zero(x, y)
+        """
+        assert_isinstance(dom, CQ)
+        assert_isinstance(cod, CQ)
+        return cls(Tensor[cls.dtype].zero(
+            dom.to_dim(), cod.to_dim()).array, dom, cod)
 
     @unbiased
     def then(self, other: Channel) -> Channel:
@@ -651,6 +665,7 @@ class Functor(tensor.Functor):
         dtype : The datatype for the codomain ``Channel[dtype]``.
     """
     dom, cod = frobenius.Diagram, Channel
+    requires = CompactCategory
 
     def __call__(self, other):
         if isinstance(other, Wire):
@@ -684,3 +699,6 @@ class Functor(tensor.Functor):
         if isinstance(other, tensor.Box):
             return self.cod(other.array, self(other.dom), self(other.cod))
         return frobenius.Functor.__call__(self, other)
+
+
+export(__name__)

@@ -32,10 +32,10 @@ Axioms
 Currying on the left is currying on the right after a swap, which the free
 category does not quotient by.
 
->>> x, y, z = map(Ty, "xyz")
->>> f = Box('f', x @ y, z)
->>> assert f.curry().cod == (Diagram.swap(y, x) >> f).curry(left=False).cod
->>> assert f.curry() != (Diagram.swap(y, x) >> f).curry(left=False)
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> f = Box("f", X @ Y, Z)
+>>> assert f.curry().cod == (Diagram.swap(Y, X) >> f).curry(left=False).cod
+>>> assert f.curry() != (Diagram.swap(Y, X) >> f).curry(left=False)
 """
 
 from __future__ import annotations
@@ -44,35 +44,35 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
-from discopy.abc import BalancedCategory, ClosedSymmetricCategory
-from discopy.cat import factory
-from discopy.utils import BinaryBoxConstructor, factory_name
+from discopy.abc import ClosedSymmetricCategory
+from discopy.cat import category, Structural
+from discopy.utils import export, factory_name
 
 
 class Wire(closed.monoidal.Wire):
     """ A symmetric closed object is a biclosed object. """
 
 
-@factory
+@category
 class Ty(closed.monoidal.Ty, symmetric.Ty):
     """
     A symmetric closed type is a biclosed type where left and right
     exponentials coincide.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert x << y == x ** y == y >> x
+    >>> X, Y = map(Ty, "XY")
+    >>> assert X << Y == X ** Y == Y >> X
 
     Its terms, those of the linear lambda calculus, are not implemented: a
     type applied to a name or a function raises, see
     :mod:`~discopy.closed.markov` for the terms of a closed Markov category.
 
-    >>> x('a')
+    >>> X("a")
     Traceback (most recent call last):
     ...
     NotImplementedError: A symmetric closed type has no terms yet, see \
 discopy.closed.markov.
     """
-    generator_factory = Wire
+    Atom = Wire
 
     def __call__(self, arg):
         raise NotImplementedError(messages.NO_SYMMETRIC_CLOSED_TERMS)
@@ -98,10 +98,9 @@ class Exp(Wire, closed.monoidal.Exp):
             + f"({self.base!r}, {self.exponent!r})"
 
 
-@factory
+@category
 class Diagram(
-        closed.monoidal.Diagram, symmetric.Diagram, ClosedSymmetricCategory,
-        BalancedCategory):
+        closed.monoidal.Diagram, symmetric.Diagram, ClosedSymmetricCategory):
     """
     A symmetric closed diagram is a biclosed diagram and a symmetric diagram.
 
@@ -110,46 +109,32 @@ class Diagram(
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    swap_factory: ClassVar[type["Swap"]]
-    permutation_factory: ClassVar[type["Permutation"]]
-    curry_factory: ClassVar[type["Curry"]]
-    eval_factory: ClassVar[type["Eval"]]
-    sum_factory: ClassVar[type["Sum"]]
+    Box: ClassVar[type["closed.monoidal.Box"]]
+    Functor: ClassVar[type["closed.monoidal.Functor"]]
+    Swap: ClassVar[type["symmetric.Swap"]]
+    Permutation: ClassVar[type["symmetric.Permutation"]]
+    Curry: ClassVar[type["closed.monoidal.Curry"]]
+    Eval: ClassVar[type["Eval"]]
+    Sum: ClassVar[type["closed.monoidal.Sum"]]
     ob = Ty
 
     @classmethod
     def ev(cls, base: Ty, exponent: Ty, left: bool = True):
         if not exponent:
             return cls.id(base)
-        return cls.eval_factory(exponent >> base, left=left)
+        return cls.Eval(exponent >> base, left=left)
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=self.Functor)
 
     currying_symmetry = ClosedSymmetricCategory.currying_symmetry.failing(
         messages.FREE_CURRY)
 
 
-class Box(closed.monoidal.Box, symmetric.Box, Diagram):
-    """
-    A symmetric closed box is a biclosed and symmetric box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-    """
-
-
-class Eval(closed.monoidal.Eval, Box):
+@Diagram.extend
+class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
     """ The evaluation of an exponential type, on either side. """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs + ("*", )
-
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads. """
-        return self.x, self.left
 
     def __str__(self):
         """
@@ -157,59 +142,16 @@ class Eval(closed.monoidal.Eval, Box):
         an exponential of a closed category is on either side, so its type
         alone does not say which.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> print(Eval(x << y, left=False))
-        Eval(y >> x, left=False)
+        >>> X, Y = map(Ty, "XY")
+        >>> print(Eval(X << Y, left=False))
+        Eval(Y >> X, left=False)
         """
         return self.name if self.left else self.name[:-1] + ", left=False)"
 
 
-class Curry(closed.monoidal.Curry, Box):
-    """ The currying of a symmetric closed diagram. """
-
-
-class Permutation(symmetric.Permutation, Box):
-    """ A permutation in a symmetric closed diagram. """
-
-
-class Swap(Permutation, symmetric.Swap, BinaryBoxConstructor, Box):
-    """ The symmetric swap in a symmetric closed diagram. """
-
-
-class Sum(closed.monoidal.Sum, symmetric.Sum, Box):
-    """
-    A symmetric closed sum is a biclosed sum and a symmetric sum.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
-class Functor(closed.monoidal.Functor, symmetric.Functor):
-    """
-    A symmetric closed functor is a biclosed functor and a symmetric functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-
-
 CMap = cmap.CMap[Diagram]
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.sum_factory = Sum
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Ty.under_factory = Ty.over_factory = staticmethod(Exp)
+Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 
 
@@ -217,4 +159,6 @@ class Equation(symmetric.Equation):
     """ The :class:`symmetric.Equation` of symmetric closed diagrams. """
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

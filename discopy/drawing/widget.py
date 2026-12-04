@@ -15,7 +15,7 @@ Summary
 Example
 -------
 >>> from discopy.monoidal import Ty, Box
->>> f = Box('f', Ty('x'), Ty('y'))
+>>> f = Box("f", Ty("X"), Ty("Y"))
 >>> widget = f.to_widget()  # doctest: +EXTRA
 >>> assert isinstance(widget, DiagramWidget)
 >>> assert widget.svg == f.to_svg()

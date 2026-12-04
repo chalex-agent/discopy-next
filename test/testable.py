@@ -1,12 +1,13 @@
 """ DisCoPy's property-testing module in action. """
 
 import pickle
+import sys
 from typing import Self, TypeVar
 
 from hypothesis import Phase, find, settings
 from hypothesis import strategies as st
 from hypothesis.errors import NoSuchExample
-from pytest import mark, raises
+from pytest import mark, raises, warns
 
 from discopy import braided, cat, monoidal, rigid, testable
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
@@ -27,7 +28,7 @@ class ParityEquation(Equation):
 class Parity(int, Equivalence):
     """ An integer up to parity, an equivalence relation besides equality. """
 
-    equivalence_factory = ParityEquation
+    Equation = ParityEquation
 
     @classmethod
     def strategy(cls, **params):
@@ -74,12 +75,12 @@ def test_failing_when_the_terms_do_not_build():
         refusing = refusing.failing("Declared broken.")
 
     with raises(AxiomFailure) as error:
-        Refusing.refusing(f=Arrow.id(Ob('x')))
+        Refusing.refusing(f=Arrow.id(Ob("x")))
     assert isinstance(error.value.equation, ValueError)
 
 
 def test_axiom_failure_message_is_the_reason():
-    f = Box('f', Ob('x'), Ob('x'))
+    f = Box("f", Ob("x"), Ob("x"))
     with raises(AxiomFailure) as error:
         trivial.bind(Arrow).failing("A box is no identity.")(f=f)
     restored = pickle.loads(pickle.dumps(error.value))
@@ -88,7 +89,7 @@ def test_axiom_failure_message_is_the_reason():
 
 
 def test_strategy():
-    x, y = Ob('x'), Ob('y')
+    x, y = Ob("x"), Ob("y")
     find(Ob.strategy(), lambda ob: ob.name == "a")
     arrow = find(Arrow.search(dom=x, cod=y), lambda f: len(f) > 1)
     assert (arrow.dom, arrow.cod) == (x, y)
@@ -99,7 +100,7 @@ def test_strategy():
 
 
 def test_equation():
-    f = Box('f', Ob('x'), Ob('x'))
+    f = Box("f", Ob("x"), Ob("x"))
     assert Equation(f, f, f).symbols == ("=", "=")
     with raises(ValueError):
         Equation(f, f, symbols=("=", "="))
@@ -108,7 +109,7 @@ def test_equation():
 def test_substitute_unhashable():
     """ A value that does not hash is never looked up in the scope. """
     A = TypeVar("A")
-    unhashable = [Ty('x')]
+    unhashable = [Ty("x")]
     assert substitute(Var[list, A], {A: unhashable}).__args__ == (
         list, unhashable)
 
@@ -128,7 +129,7 @@ def test_axiom_binding():
     with raises(TypeError):
         Axiom(lambda cls: NotImplemented).falsify()
     assert axiom(lambda cls: NotImplemented).bind(Arrow)() is NotImplemented
-    box = Box('f', Ob('x'), Ob('y'))
+    box = Box("f", Ob("x"), Ob("y"))
     assert Arrow.unitality(f=box)
     broken = Arrow.unitality.weaken(max_leaves=1).failing("Declared broken.")
     assert broken.params == {"max_leaves": 1}
@@ -169,18 +170,18 @@ def test_sequents():
 
 
 def test_formers():
-    x, y = rigid.Ty('x'), rigid.Ty('y')
+    x, y = rigid.Ty("x"), rigid.Ty("y")
     assert Tensor[x, y] == x @ y and Unit[rigid.Ty] == rigid.Ty()
     assert (L[x], R[x]) == (x.l, x.r) and Repeat[x, 3] == x @ x @ x
     assert (Over[x, y], Under[y, x]) == (x << y, y >> x)
-    f = rigid.Box('f', x, y)
+    f = rigid.Box("f", x, y)
     assert inhabits(f, Hom[rigid.Diagram, x, y])
     assert not inhabits(f, Hom[rigid.Diagram, y, x])
     assert not inhabits(Equation(f), Equation[Hom[rigid.Diagram, x, x]])
 
 
 def test_classifiers():
-    f = Box('f', Ob('x'), Ob('y'))
+    f = Box("f", Ob("x"), Ob("y"))
     broken = trivial.bind(Arrow).failing("Never holds.")
     with raises(AxiomFailure) as failure:
         broken(f=f)
@@ -193,19 +194,19 @@ def test_classifiers():
 
 
 def test_rules():
-    x, y = Ob('x'), Ob('y')
-    f = Box('f', x, y)
+    x, y = Ob("x"), Ob("y")
+    f = Box("f", x, y)
     assert sorted(Arrow.rules) == ["ax", "cut"]
     assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)
     assert Arrow.ax.given(x, y) == {"X": y}
-    assert braided.Diagram.braiding.given(braided.Ty('x', 'y')) == {}
+    assert braided.Diagram.braiding.given(braided.Ty("x", "y")) == {}
 
 
 def test_equation_symbols():
-    x = Ob('x')
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ob("x")
+    f, g = Box("f", x, x), Box("g", x, x)
     assert Equation(f).symbols == ()
     assert Equation(f, g, symbol="<").symbols == ("<", )
     assert Equation(f, f, g).symbols == ("=", "=")
@@ -257,15 +258,15 @@ def test_falsify():
 
 
 def test_failing_raises_only_on_a_counterexample():
-    x = Ob('x')
+    x = Ob("x")
     law = trivial.bind(Arrow)
     broken = law.failing("A box is no identity.")
     assert broken(f=Arrow.id(x))
     with raises(AxiomFailure) as failure:
-        broken(f=Box('f', x, x))
+        broken(f=Box("f", x, x))
     assert not failure.value.equation
     assert not law(**broken.falsify())
-    assert Arrow.unitality.failing("Declared broken.")(f=Box('f', x, x))
+    assert Arrow.unitality.failing("Declared broken.")(f=Box("f", x, x))
 
 
 def test_canonical():
@@ -274,7 +275,7 @@ def test_canonical():
     broken = trivial.bind(Arrow).failing("A box is no identity.")
     assert broken.canonical().name == "trivial"
     equation = rigid.Diagram.dagger_involution.canonical()
-    assert equation.terms[1] == rigid.Box('f', rigid.Ty('A'), rigid.Ty('B'))
+    assert equation.terms[1] == rigid.Box("f", rigid.Ty("A"), rigid.Ty("B"))
 
 
 def test_falsify_refusal():
@@ -326,9 +327,11 @@ def test_canonical_instances():
     statement fails here before the property matrix ever searches for a
     counterexample. """
     for category in Testable.enrolled():
-        if not category.__module__.startswith("discopy."):
-            continue  # a category another test defines, e.g. the README's
-        box = getattr(category, "box_factory", None)
+        if not category.__module__.startswith("discopy.") or getattr(
+                sys.modules[category.__module__], category.__qualname__,
+                None) is not category:
+            continue  # a category a test or a doctest defines
+        box = getattr(category, "Box", None)
         if box is None or not (issubclass(box, category)
                                or issubclass(category, ColouredMonoid)):
             continue  # a map, a hypergraph, a type of one colour or a test
@@ -355,7 +358,7 @@ def test_extensional():
     from discopy.python import Function
     f, g = (Function(lambda x, k=k: x + k, int, int) for k in (1, 1))
     assert f != g and Extensional(f, g)
-    assert Function.equation_factory(f >> Function.id(int), f)
+    assert Function.Equation(f >> Function.id(int), f)
     assert not Extensional(f, Function.id(int))
     with raises(TypeError):
         values(list)
@@ -414,31 +417,31 @@ def test_testable_generic():
 
 
 def test_copying():
-    x, y = Ob('x'), Ob('y')
-    assert Arrow.copying(term=Box('f', x, y))
+    x, y = Ob("x"), Ob("y")
+    assert Arrow.copying(term=Box("f", x, y))
     assert "copying" in Arrow.axioms and "copying" in Ob.axioms
 
 
 def test_str_transparency():
     from hypothesis.errors import Unsatisfiable
     from discopy import closed, monoidal
-    x, y = monoidal.Ty('x'), monoidal.Ty('y')
-    f = monoidal.Box('f', x, y)
+    x, y = monoidal.Ty("x"), monoidal.Ty("y")
+    f = monoidal.Box("f", x, y)
     diagram = f @ x >> f[::-1] @ x
-    assert monoidal.Diagram.str_environment(diagram)['f'] == f
+    assert monoidal.Diagram.str_environment(diagram)["f"] == f
     assert monoidal.Diagram.str_transparency(term=diagram)
-    X, Y = closed.monoidal.Ty('X'), closed.monoidal.Ty('Y')
+    X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
     assert closed.monoidal.TermBase.str_transparency(
-        term=X(lambda v: (Y << X)('g')(v)))
-    E = closed.markov.Ty('E')
-    query = (E >> E)('query')
-    assert closed.markov.TermBase.str_transparency(term=query(query(E('e'))))
-    F = closed.markov.Ty('F')
+        term=X(lambda v: (Y << X)("g")(v)))
+    E = closed.markov.Ty("E")
+    query = (E >> E)("query")
+    assert closed.markov.TermBase.str_transparency(term=query(query(E("e"))))
+    F = closed.markov.Ty("F")
     assert closed.markov.Ty.str_transparency(term=(E * F) >> E.product(F, E))
     U = closed.markov.Ty(closed.markov.Unitype())
     assert closed.markov.Ty.str_transparency(term=E.product(U) >> U)
     assert find(Box.strategy(), lambda _: True).name.isidentifier()
-    for clash in [monoidal.Box('x', x, x), monoidal.Box('Id', x, x)]:
+    for clash in [monoidal.Box("x", x, x), monoidal.Box("Id", x, x)]:
         with raises(NameError):
             monoidal.Diagram.str_environment(clash)
         with raises(Unsatisfiable):
@@ -450,10 +453,64 @@ def test_environment_binds_numpy_scalar_types():
     """ A dtype numpy names reads back, after the package names, see #162. """
     import numpy as np
     from discopy import matrix, tensor
-    box = tensor.Box[np.float32]('f', tensor.Dim(2), tensor.Dim(2), [1., 0, 0, 1])
+    box = tensor.Box[np.float32]("f", tensor.Dim(2), tensor.Dim(2), [1., 0, 0, 1])
     environment = type(box).environment()
     assert eval(repr(box), environment) == box
-    assert environment['matrix'] is matrix and 'bool' not in environment
+    assert environment["matrix"] is matrix and "bool" not in environment
+
+
+def test_legacy_factory():
+    """ A ``*_factory`` written before factories still reads and assigns one. """
+    from discopy import symmetric
+    from discopy.utils import category
+    with warns(DeprecationWarning, match="symmetric.Diagram.Swap"):
+        assert symmetric.Diagram.swap_factory is symmetric.Swap
+
+    @category
+    class Recipe(symmetric.Diagram):
+        pass
+
+    class Step(symmetric.Box, Recipe):
+        pass
+
+    assert Recipe.Box is not Step
+    with warns(DeprecationWarning, match="use .*Recipe.Box instead"):
+        Recipe.box_factory = Step
+    assert Recipe.Box is Step and issubclass(Recipe.Swap, Step)
+
+    with warns(DeprecationWarning):
+        @category
+        class Boxless(symmetric.Diagram):
+            box_factory = None
+
+        assert Boxless.Box is None
+
+
+def test_legacy_method():
+    """
+    A ``*_factory`` that a method or a plain attribute replaced, rather than
+    a factory, reads it, and defining one in a body overrides it.
+    """
+    from discopy import hypergraph, monoidal
+    from discopy.tensor import Tensor
+    with warns(DeprecationWarning, match="use monoidal.Diagram.Equation"):
+        assert monoidal.Diagram.equation_factory == monoidal.Diagram.Equation
+    with warns(DeprecationWarning):
+        assert Tensor.cup_factory == Tensor.Cup
+    with warns(DeprecationWarning):
+        assert hypergraph.Hypergraph.cap_factory == hypergraph.Hypergraph.Cap
+
+    class Quotient(monoidal.Equation):
+        pass
+
+    with warns(DeprecationWarning, match="equation_factory"):
+        class Diagram(monoidal.Diagram):
+            @classmethod
+            def equation_factory(cls, *terms):
+                return Quotient(*terms)
+    assert isinstance(Diagram.Equation(Diagram.id(), Diagram.id()), Quotient)
+    with raises(AttributeError):
+        monoidal.Diagram.no_such_factory
 
 
 def test_order_is_total_across_levels():
@@ -467,21 +524,21 @@ def test_order_is_total_across_levels():
     from discopy import feedback, frobenius, symmetric, tensor
     from discopy.closed import markov
     from discopy.feedback import cat as feedback_cat
-    red, x = monoidal.Colour('red'), monoidal.Ty('x')
+    red, x = monoidal.Colour("red"), monoidal.Ty("x")
     terms = [
-        Ob('x'), Ob('y'), feedback_cat.Ob('x'), feedback_cat.Ob('x', 1),
-        red, monoidal.Colour('x'), monoidal.Wire('x'),
-        monoidal.Wire('x').dagger(), monoidal.Wire('x', red, red),
-        rigid.Wire('x', 2), rigid.Wire('x', 10),
-        feedback.Wire('x', time_step=1),
-        x, monoidal.Ty('y'), x @ x, monoidal.Ty.id(red), rigid.Ty('x').r,
+        Ob("x"), Ob("y"), feedback_cat.Ob("x"), feedback_cat.Ob("x", 1),
+        red, monoidal.Colour("x"), monoidal.Wire("x"),
+        monoidal.Wire("x").dagger(), monoidal.Wire("x", red, red),
+        rigid.Wire("x", 2), rigid.Wire("x", 10),
+        feedback.Wire("x", time_step=1),
+        x, monoidal.Ty("y"), x @ x, monoidal.Ty.id(red), rigid.Ty("x").r,
         tensor.Dim(2), tensor.Dim(2, 3), monoidal.Nat(2),
-        markov.Ty('x') ** markov.Ty('y'), markov.Unitype(),
-        Box('f', Ob('x'), Ob('y')), Box('f', Ob('x'), Ob('x')),
-        Box('f', Ob('x'), Ob('y'), data=[1]),
-        Box('f', Ob('x'), Ob('y')).dagger(), monoidal.Box('f', x, x),
-        symmetric.Swap(symmetric.Ty('x'), symmetric.Ty('y')),
-        frobenius.Spider(2, 1, frobenius.Ty('x'))]
+        markov.Ty("x") ** markov.Ty("y"), markov.Unitype(),
+        Box("f", Ob("x"), Ob("y")), Box("f", Ob("x"), Ob("x")),
+        Box("f", Ob("x"), Ob("y"), data=[1]),
+        Box("f", Ob("x"), Ob("y")).dagger(), monoidal.Box("f", x, x),
+        symmetric.Swap(symmetric.Ty("x"), symmetric.Ty("y")),
+        frobenius.Spider(2, 1, frobenius.Ty("x"))]
     for a, b in product(terms, repeat=2):
         distinct = repr(a) != repr(b) or type(a) is not type(b)
         assert (a < b) + (b < a) == distinct
@@ -501,7 +558,7 @@ def test_attribute_key_sets_and_dicts_are_order_independent():
     import sys
     from discopy.testable import attribute_key
 
-    x = monoidal.Ty('x')
+    x = monoidal.Ty("x")
     seen = {}
     s1 = s2 = None
     for i in range(64):
@@ -514,15 +571,15 @@ def test_attribute_key_sets_and_dicts_are_order_independent():
             break
         seen[bucket] = s
     assert s1 is not None and s2 is not None
-    ba = monoidal.Box('f', x, x, locations=frozenset((s1, s2)))
-    bb = monoidal.Box('f', x, x, locations=frozenset((s2, s1)))
+    ba = monoidal.Box("f", x, x, locations=frozenset((s1, s2)))
+    bb = monoidal.Box("f", x, x, locations=frozenset((s2, s1)))
     assert ba == bb
     assert ba.order_key() == bb.order_key()
     assert not (ba < bb) and not (bb < ba) and ba <= bb and bb <= ba
 
     assert attribute_key({1, 2}) == attribute_key(frozenset({2, 1}))
-    da = Box('f', Ob('x'), Ob('y'), data={'a': 1, 'b': 2})
-    db = Box('f', Ob('x'), Ob('y'), data={'b': 2, 'a': 1})
+    da = Box("f", Ob("x"), Ob("y"), data={"a": 1, "b": 2})
+    db = Box("f", Ob("x"), Ob("y"), data={"b": 2, "a": 1})
     assert da == db and da.order_key() == db.order_key()
 
     snippet = (
@@ -542,7 +599,7 @@ def test_attribute_key_sets_and_dicts_are_order_independent():
 
 def test_compare_computes_repr_only_on_order_key_tie():
     """
-    ``Serialisable.compare`` only falls back to ``repr`` when ``order_key``
+    ``Sortable.compare`` only falls back to ``repr`` when ``order_key``
     ties, avoiding unnecessary full-term serialisation on every comparison.
     """
     calls = []
@@ -552,9 +609,22 @@ def test_compare_computes_repr_only_on_order_key_tie():
             calls.append(self.name)
             return super().__repr__()
 
-    x, y = Ob('x'), Ob('y')
-    f, g = Counted('f', x, y), Counted('g', x, y)
+    x, y = Ob("x"), Ob("y")
+    f, g = Counted("f", x, y), Counted("g", x, y)
     assert f < g and not calls
-    a = Counted('f', x, y, data={'a': 1, 'b': 2})
-    b = Counted('f', x, y, data={'b': 2, 'a': 1})
+    a = Counted("f", x, y, data={"a": 1, "b": 2})
+    b = Counted("f", x, y, data={"b": 2, "a": 1})
     assert (a < b) != (b < a) and calls
+
+
+@mark.parametrize("module", (
+    "braided", "balanced", "symmetric", "markov", "comarkov", "feedback",
+    "rigid", "pivotal", "compact", "frobenius", "closed.monoidal",
+    "linear.monoidal"))
+def test_structural_boxes_draw_their_own_class(module):
+    from importlib import import_module
+    diagram = import_module(f"discopy.{module}").Diagram
+    for box in diagram.structural_boxes:
+        drawn = find(box.strategy(), lambda _: True, settings=settings(
+            database=None, phases=[Phase.generate]))
+        assert isinstance(drawn, box) and drawn.ar is diagram

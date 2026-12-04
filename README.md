@@ -67,40 +67,29 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 - a `Diagram(inside, dom, cod)` is a sequence of composable layers `inside` with a designated input `dom` and output `cod`: the identity diagram is the empty sequence with `dom == cod`, composition `f >> g` is sequence concatenation
 - the tensor of diagrams is decomposed in terms of composition and whiskering i.e. `f @ g = f @ g.dom >> f.cod @ g`, this is biased in the sense that `f` happens before `g` so that diagrams really live in a [premonoidal category](https://en.wikipedia.org/wiki/Premonoidal_category)
 - *the first gotcha of DisCoPy:* `Box` is a subclass of `Diagram` with a cyclic reference `list(box.inside) == [Layer(box)]`
-- every categorical structure is implemented with the factory method pattern so that e.g. the method `Diagram.swap` computes the symmetry of arbitrary types with `Diagram.swap_factory = Swap` as subroutine for generating subclasses of `Box` for the symmetry of atomic types
-- *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@factory`](https://docs.discopy.org/en/main/_api/discopy.cat.factory.html) has `C.factory = C` (also spelled `C.ar`), which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
+- every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `markov.Diagram.Swap`, so that a module writes only the classes it changes
+- *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@category`](https://docs.discopy.org/en/main/_api/discopy.cat.category.html) has `C.ar = C`, which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
 
 ## Example: Cooking
 
 This example is inspired from Pawel Sobocinski's blog post [Crema di Mascarpone and Diagrammatic Reasoning](https://graphicallinearalgebra.net/2015/05/06/crema-di-mascarpone-rules-of-the-game-part-2-and-diagrammatic-reasoning/).
 
 ```python
-from discopy.utils import factory
-from discopy.symmetric import Ty, Box, Diagram, Permutation, Swap
+from discopy.utils import category
+from discopy.symmetric import Ty, Diagram
 
-@factory
+@category
 class Ingredient(Ty):
-  "The objects of the category of recipe diagrams."
+  "The objects of the category of recipes."
 
-@factory
+@category
 class Recipe(Diagram):
+  "The symmetric category of recipes, its boxes and swaps built by DisCoPy."
   ob = Ingredient
 
-class CookingStep(Box, Recipe):
-  "A cooking step is a box in a recipe diagram."
-
-class CookingPermutation(Permutation, CookingStep):
-  "A permutation of ingredients."
-
-class CookingSwap(CookingPermutation, Swap, CookingStep):
-  "A cooking swap takes two ingredients `X @ Y` and gives `Y @ X`."
-
-Recipe.swap_factory = CookingSwap  # Recipes need to know how to swap.
-Recipe.permutation_factory = CookingPermutation
-
 egg, white, yolk = Ingredient("egg"), Ingredient("white"), Ingredient("yolk")
-crack = CookingStep("crack", egg, white @ yolk)
-merge = lambda X: CookingStep("merge", X @ X, X)
+crack = Recipe.Box("crack", egg, white @ yolk)
+merge = lambda X: Recipe.Box("merge", X @ X, X)
 
 # DisCoPy allows string diagrams to be defined as Python functions
 
@@ -112,7 +101,7 @@ def crack_two_eggs(x, y):
 # ... or in point-free style using parallel (@) and sequential (>>) composition
 
 assert crack_two_eggs == (crack @ crack
-  >> white @ CookingSwap(yolk, white) @ yolk
+  >> white @ Recipe.Swap(yolk, white) @ yolk
   >> merge(white) @ merge(yolk)).foliation()
 
 crack_two_eggs.draw(doctest="docs/_static/readme/crack-eggs.svg")
@@ -125,7 +114,7 @@ We can get more general diagrams by specifying the list of layers `inside` manua
 
 ```python
 from discopy.monoidal import Equation
-from discopy.symmetric import Layer
+from discopy.symmetric import Box, Layer
 
 A, B, C, D = Ty(*"ABCD")
 f, g = Box("f", A, B), Box("g", C, D)
@@ -150,7 +139,7 @@ empty = Ingredient()
 assert crack_two_eggs_at_once == Recipe(
   dom=egg @ egg, cod=white @ yolk, inside=(
     Layer(crack, crack),
-    Layer(white, CookingSwap(yolk, white), yolk),
+    Layer(white, Recipe.Swap(yolk, white), yolk),
     Layer(merge(white), merge(yolk))))
 
 crack_two_eggs_at_once.draw(

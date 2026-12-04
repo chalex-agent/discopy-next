@@ -84,12 +84,12 @@ Here is a simple example of cooking `Recipe` as a subclass of `Arrow`.
 
 ```python {.marimo}
 from __future__ import annotations
-from discopy.cat import factory
+from discopy.cat import category
 
 class Ingredient(Ob):
     """ An ingredient is just an object. """
 
-@factory
+@category
 class Recipe(Arrow):
     """ A recipe is just an arrow. """
     ob = Ingredient
@@ -101,7 +101,7 @@ class Step(Box, Recipe):
     """ A step is just a box in a recipe. """
 ```
 
-**Remark:** In order for the identity and the composition of recipes to return a recipe rather than an arrow, we use the [factory](../_api/discopy.cat.factory.html) decorator.
+**Remark:** In order for the identity and the composition of recipes to return a recipe rather than an arrow, we use the [category](../_api/discopy.cat.category.html) decorator.
 
 ```python {.marimo}
 white = Ingredient('white')
@@ -213,7 +213,7 @@ Mat_C = Matrix[complex]
 
 qubit = Ob("qubit")
 
-@factory
+@category
 class Circuit(Arrow):
     """ A Circuit is an Arrow with an eval method. """
     def eval(self):
@@ -319,7 +319,7 @@ For example, here is an implementation of **system alpha**, a notation for propo
 ```python {.marimo}
 Mat_B = Matrix[bool]
 
-@factory
+@category
 class Formula(Arrow):
     """ A Formula is an Arrow with methods
         for negation `~` and conjunction `&`. """
@@ -356,14 +356,11 @@ class Valuation(Functor):
 ```
 
 Disjunction is given for free by the sum of arrows.
-Let's implement this with a subclass of `Sum` which we attach to `Formula` using the `sum_factory` attribute.
+`Formula.Sum` is built for us, a subclass of both `Sum` and `Formula`, so we only need to name it.
 We can then check that this indeed satisfies [De Morgan's laws](https://en.wikipedia.org/wiki/De_Morgan%27s_laws).
 
 ```python {.marimo}
-class Disjunction(Sum, Formula):
-    """ A Disjunction is a Sum in a Formula. """
-
-Formula.sum_factory = Disjunction
+assert issubclass(Formula.Sum, Sum) and issubclass(Formula.Sum, Formula)
 Formula.__or__ = Formula.__add__
 
 P, Q = Atom('P'), Atom('Q')

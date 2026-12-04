@@ -286,7 +286,7 @@ def test_walk():
 def test_cnot():
 	QPU = pcvl.Processor("SLOS", 4)
 	QPU.add(0, pcvl.BS.H())
-	p = pcvl.catalog['postprocessed cnot'].build_processor()
+	p = pcvl.catalog["postprocessed cnot"].build_processor()
 	QPU.add(0, p)
 
 	a = pcvl.Parameter("a")

@@ -3,7 +3,7 @@
 """
 DisCoPy utility functions: factories, serialisation, assertions and display.
 
-:func:`~discopy.cat.factory` and :func:`~discopy.hypergraph.pushout` live here
+:func:`~discopy.cat.category` and :func:`~discopy.hypergraph.pushout` live here
 too, documented where they are used.
 
 Summary
@@ -84,9 +84,9 @@ if TYPE_CHECKING:
     from discopy.monoidal import Ty
     from discopy.abc import Category
 
-KT = TypeVar('KT')
-VT = TypeVar('VT')
-V2T = TypeVar('V2T')
+KT = TypeVar("KT")
+VT = TypeVar("VT")
+V2T = TypeVar("V2T")
 
 _DEFAULT_FONT_PATH = (
     Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf")
@@ -139,8 +139,8 @@ class MappingOrCallable(Mapping[KT, VT]):
 
         Example
         -------
-        >>> mapping = MappingOrCallable({1: 'a', 2: 'b'})
-        >>> mapping[1] = 'X'
+        >>> mapping = MappingOrCallable({1: "a", 2: "b"})
+        >>> mapping[1] = "X"
         >>> print(mapping)
         {1: 'X', 2: 'b'}
         """
@@ -161,8 +161,8 @@ class MappingOrCallable(Mapping[KT, VT]):
 
         Example
         -------
-        >>> mapping = MappingOrCallable({1: 'a'})
-        >>> assert mapping.then({'a': 1}) == mapping.then(len) == {1: 1}
+        >>> mapping = MappingOrCallable({1: "a"})
+        >>> assert mapping.then({"a": 1}) == mapping.then(len) == {1: 1}
         """
         other = other if isinstance(other, Mapping)\
             else MappingOrCallable(other)
@@ -225,6 +225,77 @@ def keywords(function: Callable) -> frozenset[str] | None:
         return None
     return frozenset(param.name for param in parameters if param.kind in (
         param.POSITIONAL_OR_KEYWORD, param.KEYWORD_ONLY))
+
+
+def same(left, right) -> bool:
+    """
+    Whether two values are the same, i.e. one object or equal, and not when
+    their equality has no truth value, e.g. that of two arrays.
+
+    >>> import numpy as np
+    >>> assert same(1, 1) and not same(np.zeros(2), np.zeros(2))
+    """
+    if left is right:
+        return True
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        return False
+
+
+def field_tree(value):
+    """
+    A field of a box as a tree, see :meth:`~discopy.cat.Box.to_tree`: its
+    :code:`to_tree` when it has one, a list of those when it is a sequence
+    holding any, a sorted list when it is a set, else the value itself.
+
+    >>> from discopy.cat import Ob
+    >>> field_tree((Ob("x"), ))
+    [{'factory': 'cat.Ob', 'name': 'x'}]
+    >>> assert field_tree([42]) == [42]
+    >>> field_tree(frozenset({"mem", "io"}))
+    ['io', 'mem']
+    """
+    if hasattr(value, "to_tree") and not isinstance(value, type):
+        return value.to_tree()
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    if isinstance(value, (tuple, list)) and any(
+            hasattr(x, "to_tree") and not isinstance(x, type) for x in value):
+        return [field_tree(x) for x in value]
+    return value
+
+
+def field_repr(value) -> str:
+    """
+    A field of a box as it reads in the :code:`repr` of the box: a set is
+    written sorted, so that the :code:`repr` does not depend on hashing.
+
+    >>> field_repr(frozenset({"mem", "io"}))
+    "{'io', 'mem'}"
+    >>> field_repr(42)
+    '42'
+    """
+    if isinstance(value, (set, frozenset)) and value:
+        return "{" + ", ".join(map(repr, sorted(value))) + "}"
+    return repr(value)
+
+
+def field_value(tree):
+    """
+    The value of a tree, the inverse of :func:`field_tree`: a tree with a
+    :code:`factory` is decoded by :func:`from_tree`, a list holding one is a
+    tuple of values, and anything else is itself.
+
+    >>> from discopy.cat import Ob
+    >>> assert field_value(field_tree((Ob("x"), ))) == (Ob("x"), )
+    """
+    if isinstance(tree, dict) and "factory" in tree:
+        return from_tree(tree)
+    if isinstance(tree, list) and any(
+            isinstance(x, dict) and "factory" in x for x in tree):
+        return tuple(map(field_value, tree))
+    return tree
 
 
 def rebuild_named_generic(func, origin, values, args):
@@ -302,16 +373,16 @@ class NamedGeneric:
     >>> assert L[int]([1, 2, 3]).dtype == int
     >>> assert L[int]([1, 2, 3]) != L[float]([1, 2, 3])
 
-    A subscript of a class that is its own :func:`factory`, i.e. the arrows
-    of a category, is its own factory in turn, so that the structural arrows
+    A subscript of a class decorated with :func:`category`, i.e. the arrows
+    of a category, is its own ``ar`` in turn, so that the structural arrows
     it builds through ``cls.ar`` carry the parameter.
 
     >>> from discopy.abc import Category
     >>> from discopy.testable import TestableGeneric
-    >>> @factory
+    >>> @category
     ... class C[dtype](Category, TestableGeneric):
     ...     checked_params = classmethod(lambda cls: ())
-    >>> assert C[int].factory is C[int] is C[int].ar
+    >>> assert C[int].ar is C[int]
 
     A DisCoPy class is named by its module, since every level of the
     hierarchy has a ``Diagram`` of its own:
@@ -320,7 +391,7 @@ class NamedGeneric:
     >>> frobenius.Hypergraph.__name__
     'Hypergraph[frobenius.Diagram]'
 
-    A class with a ``subscript_bases`` classmethod also subclasses the
+    A class with a ``levels`` classmethod also subclasses the
     bases it returns for the values, e.g. an interchanger of monoidal
     diagrams is a rewrite of them:
 
@@ -336,7 +407,7 @@ class NamedGeneric:
         base: ClassVar[Any]
         natural: ClassVar[Any]
         algebra: ClassVar[Any]
-        generator_factory: ClassVar[Any]
+        Atom: ClassVar[Any]
 
     _cache = dict()
 
@@ -345,6 +416,19 @@ class NamedGeneric:
         for param in cls.__type_params__:
             if not hasattr(cls, param.__name__):
                 setattr(cls, param.__name__, None)
+
+    @classmethod
+    def levels(cls, *values) -> tuple[type, ...]:
+        """
+        The levels of the hierarchy the class subscripted with ``values``
+        inherits from besides ``cls``, none by default, e.g. those of the
+        category of :class:`~discopy.hypergraph.Hypergraph`.
+
+        >>> from discopy.tensor import Tensor
+        >>> assert Tensor.levels(int) == ()
+        """
+        del values  # read by the classes that override it
+        return ()
 
     def __class_getitem__(cls, values):
         """
@@ -369,10 +453,8 @@ class NamedGeneric:
             NamedGeneric._cache[cls] = {cls_values: cls}
         if values not in NamedGeneric._cache[cls]:
             origin = get_origin(cls)
-            bases = origin.subscript_bases(*values)\
-                if hasattr(origin, "subscript_bases") else ()
 
-            class C(origin, *bases):
+            class C(origin, *origin.levels(*values)):
                 __is_named_generic__ = True
 
                 def __reduce__(self):
@@ -409,8 +491,8 @@ class NamedGeneric:
             C.__origin__, C.__values__ = cls, values
             for attr, value in zip(attributes, values):
                 setattr(C, attr, value)
-            if getattr(origin, "factory", None) is origin:
-                C.factory = C
+            if is_level(origin):
+                C.ar = C
             NamedGeneric._cache[cls][values] = C
         return NamedGeneric._cache[cls][values]
 
@@ -466,16 +548,119 @@ def deprecated_alias(module_name: str, aliases: dict[str, str]):
         if name in aliases:
             import warnings
             from importlib import import_module
-            new_module, _, new_name = aliases[name].rpartition('.')
+            new_module, _, new_name = aliases[name].rpartition(".")
             new_module = new_module or module_name
             warnings.warn(
                 f"{module_name}.{name} is deprecated, "
                 f"use {new_module}.{new_name} instead.",
                 DeprecationWarning, stacklevel=2)
             return getattr(import_module(new_module), new_name)
+        return exports(module_name)(name)
+    return __getattr__
+
+
+def built(module_name: str) -> Iterator[type]:
+    """
+    The classes that the levels a module defines build for their factories,
+    those of a level they build included, e.g. the type of a level and its
+    wire, see :class:`~discopy.testable.Factory`.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import markov
+    >>> assert markov.Diagram.Swap in list(built("discopy.markov"))
+    """
+    from discopy.testable import factories
+    module = sys.modules[module_name]
+    queue = [level for level in list(vars(module).values())
+             if is_level(level) and level.__module__ == module_name]
+    seen = set(queue)
+    while queue:
+        level = queue.pop(0)
+        for name, factory in factories(level).items():
+            value = getattr(level, name)
+            if not isinstance(value, type):
+                value = factory.__get__(None, level)
+            if not isinstance(value, type) or value.__module__ != module_name:
+                continue
+            yield value
+            if is_level(value) and value not in seen:
+                seen.add(value)
+                queue.append(value)
+
+
+def export(module_name: str) -> None:
+    """
+    Bind in a module, under its own name, each class the module builds, see
+    :func:`built`, e.g. ``markov.Swap`` for ``markov.Diagram.Swap``, unless
+    the module binds that name already. A module defining levels calls it
+    once, last, so that its doctests, a star import and the code it runs find
+    each class by name, as :mod:`pickle` and :func:`from_tree` do through
+    :func:`exports`.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import symmetric
+    >>> assert vars(symmetric)["Swap"] is symmetric.Diagram.Swap
+    """
+    module = sys.modules[module_name]
+    for value in built(module_name):
+        if value.__name__ not in vars(module):
+            setattr(module, value.__name__, value)
+
+
+def exports(module_name: str) -> Callable[[str], type]:
+    """
+    The module-level ``__getattr__`` of a module defining levels of the
+    hierarchy, i.e. classes decorated with :func:`category`, that finds a
+    class the module builds by its name, see :func:`built`, e.g.
+    ``markov.Swap`` for ``markov.Diagram.Swap``, even when the level shadows
+    the factory with a behaviour, e.g. ``pivotal.Trace`` for the trace of a
+    pivotal diagram, made of cups and caps. A module writes none of them
+    out, and :mod:`pickle` and :func:`from_tree` find each one where its
+    :func:`factory_name` says. :func:`category` installs it, and
+    :func:`deprecated_alias` falls back to it.
+
+    Parameters:
+        module_name : The ``__name__`` of the module.
+
+    Example
+    -------
+    >>> from discopy import markov, pivotal
+    >>> assert markov.Swap is markov.Diagram.Swap
+    >>> assert issubclass(pivotal.Trace, pivotal.Feedback)
+    """
+    def __getattr__(name):
+        if not (name.startswith("__") and name.endswith("__")):
+            for value in built(module_name):
+                if value.__name__ == name:
+                    return value
         raise AttributeError(
             f"module {module_name!r} has no attribute {name!r}")
     return __getattr__
+
+
+def is_level(cls) -> bool:
+    """
+    Whether a class is a level of the hierarchy, i.e. its own ``ar``, set by
+    :func:`category`, by subscripting a level or computed by the class itself,
+    rather than read off the default of :class:`~discopy.abc.Category`, which
+    is every class that sets none.
+
+    >>> from discopy import abc, monoidal
+    >>> assert is_level(monoidal.Diagram) and is_level(monoidal.Ty)
+    >>> assert not is_level(monoidal.Box) and not is_level(abc.Category)
+    >>> assert abc.Category.ar is abc.Category
+    """
+    from discopy.abc import Category
+    return isinstance(cls, type) and getattr(cls, "ar", None) is cls\
+        and inspect.getattr_static(cls, "ar") is not vars(Category)["ar"]
 
 
 def is_discopy_class(value) -> bool:
@@ -523,9 +708,9 @@ def factory_name(cls: type) -> str:
     >>> assert factory_name(int | None) == "int | None"
     """
     if not isinstance(cls, type):
-        return str(cls).removeprefix('discopy.')
-    module = cls.__module__.removeprefix('discopy.')
-    return f"{module}.{cls.__name__}".removeprefix('builtins.')
+        return str(cls).removeprefix("discopy.")
+    module = cls.__module__.removeprefix("discopy.")
+    return f"{module}.{cls.__name__}".removeprefix("builtins.")
 
 
 def factory_key(cls: type) -> tuple[str, str]:
@@ -570,26 +755,26 @@ def from_tree(tree: dict):
 
     Example
     -------
-    >>> tree = {'factory': 'cat.Arrow',
-    ...         'inside': [   {   'factory': 'cat.Box',
-    ...                           'name': 'f',
-    ...                           'dom': {'factory': 'cat.Ob', 'name': 'x'},
-    ...                           'cod': {'factory': 'cat.Ob', 'name': 'y'},
-    ...                           'data': 42},
-    ...                       {   'factory': 'cat.Box',
-    ...                           'name': 'f',
-    ...                           'dom': {'factory': 'cat.Ob', 'name': 'y'},
-    ...                           'cod': {'factory': 'cat.Ob', 'name': 'x'},
-    ...                           'is_dagger': True,
-    ...                           'data': 42}],
-    ...         'dom': {'factory': 'cat.Ob', 'name': 'x'},
-    ...         'cod': {'factory': 'cat.Ob', 'name': 'x'}}
+    >>> tree = {"factory": "cat.Arrow",
+    ...         "inside": [   {   "factory": "cat.Box",
+    ...                           "name": "f",
+    ...                           "dom": {"factory": "cat.Ob", "name": "x"},
+    ...                           "cod": {"factory": "cat.Ob", "name": "y"},
+    ...                           "data": 42},
+    ...                       {   "factory": "cat.Box",
+    ...                           "name": "f",
+    ...                           "dom": {"factory": "cat.Ob", "name": "y"},
+    ...                           "cod": {"factory": "cat.Ob", "name": "x"},
+    ...                           "is_dagger": True,
+    ...                           "data": 42}],
+    ...         "dom": {"factory": "cat.Ob", "name": "x"},
+    ...         "cod": {"factory": "cat.Ob", "name": "x"}}
 
     >>> from discopy.cat import Box
-    >>> f = Box('f', 'x', 'y', data=42)
+    >>> f = Box("f", "x", "y", data=42)
     >>> assert from_tree(tree) == f >> f[::-1]
     """
-    return resolve_factory(tree['factory']).from_tree(tree)
+    return resolve_factory(tree["factory"]).from_tree(tree)
 
 
 def resolve_factory(name: str) -> type:
@@ -614,11 +799,11 @@ def resolve_factory(name: str) -> type:
     ...
     AttributeError: No class of DisCoPy is named 'utils.json.loads'.
     """
-    if name.endswith(']'):
-        origin, parameter = name[:-1].split('[', 1)
+    if name.endswith("]"):
+        origin, parameter = name[:-1].split("[", 1)
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
-    *modules, factory = name.removeprefix('discopy.').split('.')
+    *modules, factory = name.removeprefix("discopy.").split(".")
     import discopy  # pylint: disable=import-outside-toplevel
     if not modules and factory not in vars(discopy):
         import numpy
@@ -663,12 +848,12 @@ def encode(tree: Any) -> Any:
 
     Example
     -------
-    >>> encode({'name': 'f', 'data': (1, 2j)})
+    >>> encode({"name": "f", "data": (1, 2j)})
     {'name': 'f', 'data': {'factory': 'tuple', 'inside': \
 [1, {'factory': 'complex', 're': 0.0, 'im': 2.0}]}}
-    >>> encode({'data': {1, 2}})
+    >>> encode({"data": {1, 2}})
     {'data': {1, 2}}
-    >>> encode({'data': {1: 'a'}})
+    >>> encode({"data": {1: "a"}})
     Traceback (most recent call last):
     ...
     TypeError: Object of type dict with int keys is not JSON serialisable.
@@ -682,14 +867,14 @@ def encode(tree: Any) -> Any:
     if isinstance(tree, list | tuple):
         inside = list(map(encode, tree))
         return inside if isinstance(tree, list)\
-            else {'factory': factory_name(tuple), 'inside': inside}
+            else {"factory": factory_name(tuple), "inside": inside}
     if tree is None or isinstance(tree, bool | int | float | str):
         return tree
     if isinstance(tree, complex):
         return encode_complex(tree)
     if isinstance(tree, Fraction):
         return encode_fraction(tree)
-    package = (type(tree).__module__ or "").partition('.')[0]
+    package = (type(tree).__module__ or "").partition(".")[0]
     encoder = {"numpy": encode_numpy, "sympy": encode_sympy}.get(package)
     try:
         return tree if encoder is None else encoder(tree)
@@ -710,14 +895,14 @@ def decode(tree: dict) -> Any:
 
     Example
     -------
-    >>> assert decode({'factory': 'tuple', 'inside': [1, 2]}) == (1, 2)
-    >>> tree = {'factory': 'tuple', 'inside': [1, 2], 'name': 'x'}
+    >>> assert decode({"factory": "tuple", "inside": [1, 2]}) == (1, 2)
+    >>> tree = {"factory": "tuple", "inside": [1, 2], "name": "x"}
     >>> assert decode(tree) == tree
     """
-    name = tree.get('factory')
-    if name == factory_name(tuple) and tree.keys() == {'factory', 'inside'}\
-            and isinstance(tree['inside'], list):
-        return tuple(tree['inside'])
+    name = tree.get("factory")
+    if name == factory_name(tuple) and tree.keys() == {"factory", "inside"}\
+            and isinstance(tree["inside"], list):
+        return tuple(tree["inside"])
     if isinstance(name, str) and name.startswith("numpy."):
         return decode_numpy(tree)
     if isinstance(name, str) and name.startswith("sympy."):
@@ -742,18 +927,18 @@ def encode_numpy(value: "numpy.ndarray | numpy.generic") -> dict:
 'flat': [1, 0, 0, 1]}
     >>> encode_numpy(numpy.float32(0.5))
     {'factory': 'numpy.float32', 'item': 0.5}
-    >>> encode_numpy(numpy.str_('a'))
+    >>> encode_numpy(numpy.str_("a"))
     Traceback (most recent call last):
     ...
     TypeError: Object of type str_ is not JSON serialisable.
     """
     import numpy
-    tree = {'factory': factory_name(type(value))}
+    tree = {"factory": factory_name(type(value))}
     if type(value) is numpy.ndarray:
-        tree |= {'dtype': str(value.dtype), 'shape': list(value.shape),
-                 'flat': value.reshape(-1).tolist()}
+        tree |= {"dtype": str(value.dtype), "shape": list(value.shape),
+                 "flat": value.reshape(-1).tolist()}
     elif isinstance(value, numpy.generic):
-        tree['item'] = value.item()
+        tree["item"] = value.item()
     if decode_numpy(tree) is tree:
         raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
             type(value).__name__))
@@ -776,16 +961,16 @@ def decode_numpy(tree: dict) -> Any:
     >>> assert (decode_numpy(encode_numpy(array)) == array).all()
     >>> scalar = decode_numpy(encode_numpy(numpy.int8(-3)))
     >>> assert scalar == -3 and isinstance(scalar, numpy.int8)
-    >>> for item in ('-3', 1000):
-    ...     tree = {'factory': 'numpy.int8', 'item': item}
+    >>> for item in ("-3", 1000):
+    ...     tree = {"factory": "numpy.int8", "item": item}
     ...     assert decode_numpy(tree) == tree
     """
     import numpy
-    name, fields = tree['factory'].removeprefix("numpy."), tree.keys()
-    if name == "ndarray" and fields == {'factory', 'dtype', 'shape', 'flat'}:
-        dtype, entries, shape = tree['dtype'], tree['flat'], tree['shape']
-    elif fields == {'factory', 'item'}:
-        dtype, entries, shape = name, [tree['item']], None
+    name, fields = tree["factory"].removeprefix("numpy."), tree.keys()
+    if name == "ndarray" and fields == {"factory", "dtype", "shape", "flat"}:
+        dtype, entries, shape = tree["dtype"], tree["flat"], tree["shape"]
+    elif fields == {"factory", "item"}:
+        dtype, entries, shape = name, [tree["item"]], None
     else:
         return tree
     scalar = numpy.sctypeDict.get(dtype) if isinstance(dtype, str) else None
@@ -800,7 +985,7 @@ def decode_numpy(tree: dict) -> Any:
                 bounds.min <= entry <= bounds.max for entry in entries):
         return tree
     if shape is None:
-        return scalar(tree['item'])
+        return scalar(tree["item"])
     if isinstance(shape, list)\
             and all(type(n) is int and n >= 0 for n in shape)\
             and prod(shape) == len(entries):
@@ -828,7 +1013,7 @@ def encode_sympy(expr: "sympy.Basic") -> dict:
     Example
     -------
     >>> from sympy import Dummy, Symbol, pi  # doctest: +EXTRA
-    >>> phi = Symbol('phi', real=True)
+    >>> phi = Symbol("phi", real=True)
     >>> encode_sympy(phi / 2 + pi)
     {'factory': 'sympy.Add', 'args': [{'factory': 'sympy.Pi'}, \
 {'factory': 'sympy.Mul', 'args': [{'factory': 'sympy.Half'}, \
@@ -838,14 +1023,14 @@ def encode_sympy(expr: "sympy.Basic") -> dict:
     ...
     TypeError: Object of type Dummy is not JSON serialisable.
     >>> from sympy import Function
-    >>> encode_sympy(phi + Function('sin')(phi))
+    >>> encode_sympy(phi + Function("sin")(phi))
     Traceback (most recent call last):
     ...
     TypeError: Object of type sin is not JSON serialisable.
     """
     import sympy
     name = type(expr).__name__
-    tree = {'factory': f"sympy.{name}"}
+    tree = {"factory": f"sympy.{name}"}
     if name in SYMPY_CONSTANTS and expr is getattr(sympy.S, name):
         return tree
     if type(expr) is not getattr(sympy, name, None)\
@@ -853,18 +1038,18 @@ def encode_sympy(expr: "sympy.Basic") -> dict:
         raise TypeError(messages.NOT_JSON_SERIALISABLE.format(name))
     if name == "Symbol":
         _, assumptions = expr.__getnewargs_ex__()
-        tree['name'] = expr.name
-        tree.update({'assumptions': assumptions} if assumptions else {})
+        tree["name"] = expr.name
+        tree.update({"assumptions": assumptions} if assumptions else {})
     elif name in ("Integer", "Rational"):
-        tree.update({'p': expr.p} | ({'q': expr.q} if expr.q != 1 else {}))
+        tree.update({"p": expr.p} | ({"q": expr.q} if expr.q != 1 else {}))
     elif name == "Float":
         from mpmath.libmp import repr_dps
         _, options = expr.__getnewargs_ex__()
-        digits = repr_dps(options['precision'])
-        tree['num'] = str(expr.evalf(digits)) if expr else "0." + "0" * digits
-        tree['precision'] = options['precision']
+        digits = repr_dps(options["precision"])
+        tree["num"] = str(expr.evalf(digits)) if expr else "0." + "0" * digits
+        tree["precision"] = options["precision"]
     elif name in SYMPY_FUNCTIONS:
-        tree['args'] = list(map(encode_sympy, expr.args))
+        tree["args"] = list(map(encode_sympy, expr.args))
     else:
         raise TypeError(messages.NOT_JSON_SERIALISABLE.format(name))
     return tree
@@ -889,45 +1074,45 @@ def decode_sympy(tree: dict) -> Any:
     Example
     -------
     >>> from sympy import Symbol, sin  # doctest: +EXTRA
-    >>> theta = decode_sympy({'factory': 'sympy.Symbol', 'name': 'theta'})
-    >>> assert decode_sympy({'factory': 'sympy.sin', 'args': [theta]})\\
-    ...     == sin(Symbol('theta'))
-    >>> tree = {'factory': 'sympy.sin', 'args': ['__import__("os")']}
+    >>> theta = decode_sympy({"factory": "sympy.Symbol", "name": "theta"})
+    >>> assert decode_sympy({"factory": "sympy.sin", "args": [theta]})\\
+    ...     == sin(Symbol("theta"))
+    >>> tree = {"factory": "sympy.sin", "args": ['__import__("os")']}
     >>> assert decode_sympy(tree) == tree
-    >>> tree = {'factory': 'sympy.sin', 'args': [theta, theta]}
+    >>> tree = {"factory": "sympy.sin", "args": [theta, theta]}
     >>> assert decode_sympy(tree) == tree
     """
     import sympy
-    name, fields = tree['factory'].removeprefix("sympy."), tree.keys()
-    assumptions = tree.get('assumptions', {})
-    if name == "Symbol" and fields <= {'factory', 'name', 'assumptions'}\
-            and isinstance(tree.get('name'), str)\
-            and tree['name'].isidentifier()\
+    name, fields = tree["factory"].removeprefix("sympy."), tree.keys()
+    assumptions = tree.get("assumptions", {})
+    if name == "Symbol" and fields <= {"factory", "name", "assumptions"}\
+            and isinstance(tree.get("name"), str)\
+            and tree["name"].isidentifier()\
             and isinstance(assumptions, dict)\
             and all(isinstance(value, bool) for value in assumptions.values()):
         try:
-            return sympy.Symbol(tree['name'], **assumptions)
+            return sympy.Symbol(tree["name"], **assumptions)
         except (TypeError, ValueError):
             return tree
-    if name == "Integer" and fields == {'factory', 'p'}\
-            and type(tree['p']) is int:
-        return sympy.Integer(tree['p'])
-    if name == "Rational" and fields == {'factory', 'p', 'q'}\
-            and type(tree['p']) is int and type(tree['q']) is int\
-            and tree['q'] > 1:
-        return sympy.Rational(tree['p'], tree['q'])
-    if name == "Float" and fields == {'factory', 'num', 'precision'}\
-            and isinstance(tree['num'], str)\
-            and type(tree['precision']) is int\
-            and tree['precision'] <= 4 * len(tree['num']):
-        return sympy.Float(tree['num'], precision=tree['precision'])
-    if name in SYMPY_CONSTANTS and fields == {'factory'}:
+    if name == "Integer" and fields == {"factory", "p"}\
+            and type(tree["p"]) is int:
+        return sympy.Integer(tree["p"])
+    if name == "Rational" and fields == {"factory", "p", "q"}\
+            and type(tree["p"]) is int and type(tree["q"]) is int\
+            and tree["q"] > 1:
+        return sympy.Rational(tree["p"], tree["q"])
+    if name == "Float" and fields == {"factory", "num", "precision"}\
+            and isinstance(tree["num"], str)\
+            and type(tree["precision"]) is int\
+            and tree["precision"] <= 4 * len(tree["num"]):
+        return sympy.Float(tree["num"], precision=tree["precision"])
+    if name in SYMPY_CONSTANTS and fields == {"factory"}:
         return getattr(sympy.S, name)
-    if name in SYMPY_FUNCTIONS and fields == {'factory', 'args'}\
-            and isinstance(tree['args'], list)\
-            and all(isinstance(arg, sympy.Basic) for arg in tree['args']):
+    if name in SYMPY_FUNCTIONS and fields == {"factory", "args"}\
+            and isinstance(tree["args"], list)\
+            and all(isinstance(arg, sympy.Basic) for arg in tree["args"]):
         try:
-            return getattr(sympy, name)(*tree['args'], evaluate=False)
+            return getattr(sympy, name)(*tree["args"], evaluate=False)
         except (TypeError, ValueError):
             return tree
     return tree
@@ -954,8 +1139,8 @@ def encode_complex(number: complex) -> dict:
     if not isinstance(number, complex):
         raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
             type(number).__name__))
-    return {'factory': factory_name(complex),
-            're': number.real, 'im': number.imag}
+    return {"factory": factory_name(complex),
+            "re": number.real, "im": number.imag}
 
 
 def decode_complex(tree: dict) -> Any:
@@ -968,13 +1153,13 @@ def decode_complex(tree: dict) -> Any:
     Example
     -------
     >>> assert decode_complex(encode_complex(1 + 2j)) == 1 + 2j
-    >>> tree = {'factory': 'cat.Ob', 'name': 'x'}
+    >>> tree = {"factory": "cat.Ob", "name": "x"}
     >>> assert decode_complex(tree) == tree
-    >>> assert decode_complex({'re': 1, 'im': 2}) == {'re': 1, 'im': 2}
+    >>> assert decode_complex({"re": 1, "im": 2}) == {"re": 1, "im": 2}
     """
-    if tree.keys() == {'factory', 're', 'im'} \
-            and tree['factory'] == factory_name(complex):
-        return complex(tree['re'], tree['im'])
+    if tree.keys() == {"factory", "re", "im"} \
+            and tree["factory"] == factory_name(complex):
+        return complex(tree["re"], tree["im"])
     return tree
 
 
@@ -989,8 +1174,8 @@ def encode_fraction(number: Fraction) -> dict:
     >>> encode_fraction(Fraction(2, 8))
     {'factory': 'fractions.Fraction', 'numerator': 1, 'denominator': 4}
     """
-    return {'factory': factory_name(Fraction),
-            'numerator': number.numerator, 'denominator': number.denominator}
+    return {"factory": factory_name(Fraction),
+            "numerator": number.numerator, "denominator": number.denominator}
 
 
 def decode_fraction(tree: dict) -> Any:
@@ -1003,16 +1188,16 @@ def decode_fraction(tree: dict) -> Any:
     -------
     >>> assert decode_fraction(encode_fraction(Fraction(-1, 4)))\\
     ...     == Fraction(-1, 4)
-    >>> tree = {'factory': 'fractions.Fraction',
-    ...         'numerator': 1, 'denominator': 0}
+    >>> tree = {"factory": "fractions.Fraction",
+    ...         "numerator": 1, "denominator": 0}
     >>> assert decode_fraction(tree) == tree
     """
-    if tree.keys() == {'factory', 'numerator', 'denominator'}\
-            and tree['factory'] == factory_name(Fraction)\
-            and type(tree['numerator']) is int\
-            and type(tree['denominator']) is int\
-            and tree['denominator'] > 0:
-        return Fraction(tree['numerator'], tree['denominator'])
+    if tree.keys() == {"factory", "numerator", "denominator"}\
+            and tree["factory"] == factory_name(Fraction)\
+            and type(tree["numerator"]) is int\
+            and type(tree["denominator"]) is int\
+            and tree["denominator"] > 0:
+        return Fraction(tree["numerator"], tree["denominator"])
     return tree
 
 
@@ -1033,8 +1218,8 @@ def dumps(obj, **kwargs):
     Example
     -------
     >>> from discopy.cat import Box, Id
-    >>> f = Box('f', 'x', 'y', data=42)
-    >>> print(dumps(f[::-1] >> Id('x'), indent=4))
+    >>> f = Box("f", "x", "y", data=42)
+    >>> print(dumps(f[::-1] >> Id("x"), indent=4))
     {
         "factory": "cat.Arrow",
         "inside": [
@@ -1063,8 +1248,8 @@ def dumps(obj, **kwargs):
         }
     }
     """
-    if 'cls' not in kwargs:
-        kwargs.setdefault('default', encode_complex)
+    if "cls" not in kwargs:
+        kwargs.setdefault("default", encode_complex)
     tree = [x.to_tree() for x in obj] if isinstance(obj, list)\
         else obj.to_tree()
     return json.dumps(encode(tree), **kwargs)
@@ -1079,10 +1264,10 @@ def loads(raw):
     -------
     >>> raw = '{"factory": "cat.Ob", "name": "x"}'
     >>> from discopy.cat import Ob
-    >>> assert loads(raw) == Ob('x')
+    >>> assert loads(raw) == Ob("x")
     >>> assert dumps(loads(raw)) == raw
-    >>> assert loads(dumps(Ob('x'))) == Ob('x')
-    >>> assert loads(dumps([Ob('x'), Ob('y')])) == [Ob('x'), Ob('y')]
+    >>> assert loads(dumps(Ob("x"))) == Ob("x")
+    >>> assert loads(dumps([Ob("x"), Ob("y")])) == [Ob("x"), Ob("y")]
     """
     obj = json.loads(raw, object_hook=decode)
     if isinstance(obj, list):
@@ -1097,7 +1282,7 @@ def rmap(func, data):
 
     Example
     -------
-    >>> data = {'A': [0, 1, 2], 'B': ({'C': 3, 'D': [4, 5, 6]}, {7, 8, 9})}
+    >>> data = {"A": [0, 1, 2], "B": ({"C": 3, "D": [4, 5, 6]}, {7, 8, 9})}
     >>> rmap(lambda x: x + 1, data)
     {'A': [1, 2, 3], 'B': ({'C': 4, 'D': [5, 6, 7]}, {8, 9, 10})}
     >>> rmap(str.upper, ["ab", ("c", )])
@@ -1180,7 +1365,7 @@ def load_corpus(url):
     import zipfile
 
     fd, _ = urllib.urlretrieve(url)
-    zip_file = zipfile.ZipFile(fd, 'r')
+    zip_file = zipfile.ZipFile(fd, "r")
     first_file = zip_file.namelist()[0]
     with zip_file.open(first_file) as f:
         return loads(f.read())
@@ -1192,7 +1377,7 @@ def assert_isinstance(object_, cls: type | tuple[type, ...]):
     for cls in classes:
         if isinstance(object_, get_origin(cls)):
             return
-    cls_name = ' | '.join(map(factory_name, classes))
+    cls_name = " | ".join(map(factory_name, classes))
     raise TypeError(messages.TYPE_ERROR.format(
         cls_name, factory_name(type(object_))))
 
@@ -1336,20 +1521,6 @@ class BinaryBoxConstructor:
             )
         super().__setstate__(state)
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({repr(self.left)}, {repr(self.right)})"
-
-    def to_tree(self) -> dict:
-        """ Serialise a binary box constructor. """
-        left, right = self.left.to_tree(), self.right.to_tree()
-        return dict(factory=factory_name(type(self)), left=left, right=right)
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> BinaryBoxConstructor:
-        """ Decode a serialised binary box constructor. """
-        return cls(*map(from_tree, (tree['left'], tree['right'])))
-
 
 @lru_cache(maxsize=1024)
 def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
@@ -1401,23 +1572,24 @@ def untuplify(stuff: tuple | list) -> Any:
     return stuff[0] if len(stuff) == 1 else stuff
 
 
-def factory(cls):
+def category(cls):
     """
-    Allows the identity and composition of an :class:`Arrow` subclass to
-    remain within the subclass, by setting ``cls.factory = cls``.
+    Marks a class as the arrows of a category, i.e. a level of the hierarchy,
+    by setting ``cls.ar = cls``, so that the identity and composition of an
+    :class:`Arrow` subclass remain within the subclass.
 
     Parameters:
         cls : Some subclass of :class:`Arrow`.
 
     Note
     ----
-    The factory method pattern (`FMP`_) is used all over DisCoPy. For
-    backward compatibility, the factory is also available as the class
-    property ``cls.ar``, see :class:`~discopy.abc.Category`. A subscript of
-    a factory, e.g. ``Tensor[complex]``, is its own factory, see
-    :class:`NamedGeneric`.
-
-    .. _FMP: https://en.wikipedia.org/wiki/Factory_method_pattern
+    Every class of a category reaches its arrows as the class property
+    ``cls.ar``, see :class:`~discopy.abc.Category`, e.g. the ``ar`` of a box
+    is its diagram. A subscript of a category, e.g. ``Tensor[complex]``, is
+    a category in turn, see :class:`NamedGeneric`. Not to be confused with
+    the ``factory`` of a free category, e.g. ``@Diagram.factory``, which
+    declares one of its generators, see
+    :meth:`~discopy.testable.Testable.factory`.
 
     Example
     -------
@@ -1427,7 +1599,7 @@ def factory(cls):
     >>> from discopy.cat import Ob, Arrow, Box
     >>> class Qubit(Ob):
     ...     pass
-    >>> @factory
+    >>> @category
     ... class Circuit(Arrow):
     ...     ob = Qubit
 
@@ -1438,13 +1610,17 @@ def factory(cls):
 
     The identity and composition of :code:`Circuit` is again a :code:`Circuit`.
 
-    >>> X = Gate('X', Qubit(), Qubit())
+    >>> X = Gate("X", Qubit(), Qubit())
     >>> assert isinstance(X >> X, Circuit)
     >>> assert isinstance(Circuit.id(), Circuit)
     >>> assert isinstance(Circuit.id().dom, Qubit)
-    >>> assert Circuit.factory is Circuit.ar is Circuit
+    >>> assert Circuit.ar is Circuit
     """
-    cls.factory = cls
+    cls.ar = cls
+    module = sys.modules.get(cls.__module__)
+    if module is not None and "__getattr__" not in vars(module):
+        module.__getattr__ = exports(  # ty: ignore[invalid-assignment]
+            cls.__module__)
     return cls
 
 
@@ -1591,15 +1767,15 @@ class RichDisplay:
     Example
     -------
     >>> from discopy.monoidal import Ty, Box
-    >>> f = Box('f', Ty('x'), Ty('y'))
+    >>> f = Box("f", Ty("x"), Ty("y"))
     >>> svg, png = f._repr_svg_(), f.to_png()
-    >>> assert svg.startswith('<?xml') and '</svg>\\n' in svg
-    >>> assert png.startswith(b'\\x89PNG')
-    >>> assert f._repr_mimebundle_(include=['image/svg+xml']) == {
-    ...     'image/svg+xml': svg}
-    >>> assert f._repr_mimebundle_(include=['image/png']) == {
-    ...     'image/png': png}
-    >>> assert f._repr_mimebundle_(include=['text/html']) == {}
+    >>> assert svg.startswith("<?xml") and "</svg>\\n" in svg
+    >>> assert png.startswith(b"\\x89PNG")
+    >>> assert f._repr_mimebundle_(include=["image/svg+xml"]) == {
+    ...     "image/svg+xml": svg}
+    >>> assert f._repr_mimebundle_(include=["image/png"]) == {
+    ...     "image/png": png}
+    >>> assert f._repr_mimebundle_(include=["text/html"]) == {}
     """
     def to_svg(self, **params) -> str:
         """ Draw as a standalone SVG string. """

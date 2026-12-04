@@ -217,8 +217,8 @@ def to_pennylane(disco_circuit: Circuit, probabilities=False,
         The PennyLane circuit equivalent to the input DisCoPy circuit.
     """
     if disco_circuit.is_mixed:
-        raise ValueError('Only pure quantum circuits are currently '
-                         'supported.')
+        raise ValueError("Only pure quantum circuits are currently "
+                         "supported.")
 
     tk_circ = disco_circuit.to_tk()
     op_list, params_list, wires_list, symbols_set = \
@@ -243,8 +243,8 @@ def to_pennylane(disco_circuit: Circuit, probabilities=False,
                             diff_method)
 
 
-STATE_BACKENDS = ['default.qubit', 'lightning.qubit', 'qiskit.aer']
-STATE_DEVICES = ['aer_simulator_statevector', 'statevector_simulator']
+STATE_BACKENDS = ["default.qubit", "lightning.qubit", "qiskit.aer"]
+STATE_DEVICES = ["aer_simulator_statevector", "statevector_simulator"]
 
 
 class PennyLaneCircuit:
@@ -279,26 +279,26 @@ class PennyLaneCircuit:
         configuration.
         """
         if backend_config is None:
-            backend = 'default.qubit'
+            backend = "default.qubit"
             backend_config = {}
         else:
-            backend = backend_config.pop('backend')
+            backend = backend_config.pop("backend")
 
-        if backend == 'honeywell.hqs':
+        if backend == "honeywell.hqs":
             try:
-                backend_config['machine'] = backend_config.pop('device')
+                backend_config["machine"] = backend_config.pop("device")
             except KeyError as error:
-                raise ValueError('When using the honeywell.hqs provider, '
-                                 'a device must be specified.') from error
-        elif 'device' in backend_config:
-            backend_config['backend'] = backend_config.pop('device')
+                raise ValueError("When using the honeywell.hqs provider, "
+                                 "a device must be specified.") from error
+        elif "device" in backend_config:
+            backend_config["backend"] = backend_config.pop("device")
 
         if not self._probabilities:
             if backend not in STATE_BACKENDS:
-                raise ValueError(f'The {backend} backend is not '
-                                 'compatible with state outputs.')
-            elif ('backend' in backend_config
-                  and backend_config['backend'] not in STATE_DEVICES):
+                raise ValueError(f"The {backend} backend is not "
+                                 "compatible with state outputs.")
+            elif ("backend" in backend_config
+                  and backend_config["backend"] not in STATE_DEVICES):
                 raise ValueError(f'The {backend_config["backend"]} '
                                  'device is not compatible with state '
                                  'outputs.')
@@ -345,8 +345,8 @@ class PennyLaneCircuit:
         symbolic ones.
         """
         if self._concrete_params is None:
-            raise ValueError('Cannot draw circuit with symbolic parameters. '
-                             'Initialise concrete parameters first.')
+            raise ValueError("Cannot draw circuit with symbolic parameters. "
+                             "Initialise concrete parameters first.")
 
         wires = (qml.draw(self._circuit)
                  (self._concrete_params).split("\n"))
@@ -367,16 +367,16 @@ class PennyLaneCircuit:
             compatible with the post-selections.
         """
         keep_indices = []
-        fixed = ['0' if self._post_selection.get(i, 0) == 0 else
-                 '1' for i in range(self._n_qubits)]
+        fixed = ["0" if self._post_selection.get(i, 0) == 0 else
+                 "1" for i in range(self._n_qubits)]
         open_wires = set(range(self._n_qubits)) - self._post_selection.keys()
-        permutations = [''.join(s) for s in product('01',
+        permutations = ["".join(s) for s in product("01",
                                                     repeat=len(open_wires))]
         for perm in permutations:
             new = fixed.copy()
             for i, open in enumerate(open_wires):
                 new[open] = perm[i]
-            keep_indices.append(int(''.join(new), 2))
+            keep_indices.append(int("".join(new), 2))
         return keep_indices
 
     def make_circuit(self):
@@ -467,6 +467,6 @@ class PennyLaneCircuit:
             The post-selected output of the circuit.
         """
         if self._concrete_params is None:
-            raise ValueError('Initialise concrete parameters first.')
+            raise ValueError("Initialise concrete parameters first.")
 
         return self.post_selected_circuit(self._concrete_params)
