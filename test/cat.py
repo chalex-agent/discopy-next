@@ -882,7 +882,8 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
+        "{closed.markov,markov,lambek.abstract,peirce.formula,"
+        "feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
         ".{Copy,Discard,Cofunction} "
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":

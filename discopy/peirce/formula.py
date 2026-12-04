@@ -59,14 +59,17 @@ from functools import reduce
 from importlib import import_module
 from inspect import signature
 from itertools import count, product
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 import numpy
 
 from discopy import closed, frobenius, monoidal, rigid, symmetric
-from discopy.peirce.alpha import Box, Cut, Diagram, Model, black
+from discopy.peirce import alpha
 from discopy.tensor import Dim, Tensor
 from discopy.utils import category, classproperty, export
+
+if TYPE_CHECKING:
+    from discopy.peirce.alpha import Diagram, Model
 
 
 @category
@@ -521,11 +524,11 @@ class Formula(closed.markov.TermBase):
                 :meth:`~discopy.closed.markov.TermBase.weaken`.
 
         >>> p, q = Prop("p"), Prop("q")
-        >>> M = Model(ar={"p": True, "q": False})
+        >>> M = alpha.Model(ar={"p": True, "q": False})
         >>> assert (p & ~q).eval(M).array.all()
         >>> assert not (p <= q).eval(M).array.any()
         """
-        if not isinstance(functor, Model):
+        if not isinstance(functor, alpha.Model):
             return super().eval(  # pylint: disable=too-many-function-args
                 functor, context)  # a closed Markov term takes a context
         model, context = functor, self.context
@@ -545,7 +548,7 @@ class Formula(closed.markov.TermBase):
         reads it.
 
         >>> p, q = Prop("p"), Prop("q")
-        >>> M = Model(ar={"p": True, "q": False})
+        >>> M = alpha.Model(ar={"p": True, "q": False})
         >>> assert (p | q).value(M, {}) == 1 and And(p).value(M, {}) == 0b01
         """
         if isinstance(self, self.ob.Variable):
@@ -568,7 +571,7 @@ class Formula(closed.markov.TermBase):
         logical constant computes it, any other reads it off the array of
         its :meth:`to_box` in the model, its one output an element of a sort.
 
-        >>> M = Model(ar={"p": True})
+        >>> M = alpha.Model(ar={"p": True})
         >>> assert Implies.call(M, [1, 0]) == 0 and Prop("p").call(M, []) == 1
         """
         typ, arity = self.cod, 0
@@ -667,8 +670,8 @@ class Formula(closed.markov.TermBase):
             cod : The wires of the codomain, the unit by default.
 
         >>> p, q = Prop("p"), Prop("q")
-        >>> assert (p & q).to_diagram() == Box("p") @ Box("q")
-        >>> assert (p <= q).to_diagram() == ~(Box("p") @ ~Box("q"))
+        >>> assert (p & q).to_diagram() == alpha.Box("p") @ alpha.Box("q")
+        >>> assert (p <= q).to_diagram() == ~(alpha.Box("p") @ ~alpha.Box("q"))
         """
         context, D = self.context, self.diagram
         _, body = self.binders()
@@ -864,7 +867,7 @@ class Formula(closed.markov.TermBase):
         the same, a wire inside is an existential and a cut a negation.
         A diagram in the black region is the negation of the one in white.
 
-        >>> p, q = Box("p"), Box("q")
+        >>> p, q = alpha.Box("p"), alpha.Box("q")
         >>> print(Formula.from_diagram(p @ ~q))
         p & ~q
         >>> print((p | q).negative().to_formula())
@@ -878,7 +881,7 @@ class Formula(closed.markov.TermBase):
                     for wire in (diagram.dom @ diagram.cod).inside]
         result = cls.read(diagram, boundary[:len(diagram.dom)],
                           boundary[len(diagram.dom):], fresh)
-        result = ~result if diagram.colour == black else result
+        result = ~result if diagram.colour == alpha.black else result
         for var in reversed(boundary[1:]):
             result = cls.ob.Lambda(var, result)
         return cls.ob.Kappa(boundary[0], result) if boundary else result
@@ -906,7 +909,7 @@ class Formula(closed.markov.TermBase):
         formulas = equations + [
             ~cls.read(box.arg, [terms[i] for i in ins],
                       [terms[i] for i in outs], fresh)
-            if isinstance(box, Cut) else cls.atom(box, [
+            if isinstance(box, alpha.Cut) else cls.atom(box, [
                 terms[i] for i in (outs + ins if box.is_dagger
                                    else ins + outs)])
             for box, ins, outs in atoms]
@@ -1063,13 +1066,13 @@ def propositional(diagram: Diagram) -> Diagram:
     >>> from discopy.peirce import beta
     >>> unit = beta.Ty()
     >>> p = beta.Box("p", unit, unit)
-    >>> assert propositional(p @ ~p) == Box("p") @ ~Box("p")
+    >>> assert propositional(p @ ~p) == alpha.Box("p") @ ~alpha.Box("p")
     """
-    result = Diagram.id(Diagram.ob.id(diagram.dom.dom))
+    result = alpha.Id(alpha.Ty.id(diagram.dom.dom))
     for box in diagram.boxes:
         result = result @ (
-            Cut(propositional(box.arg)) if isinstance(box, Cut)
-            else Box(box.name, Diagram.ob.id(box.dom.dom)))
+            alpha.Cut(propositional(box.arg)) if isinstance(box, alpha.Cut)
+            else alpha.Box(box.name, alpha.Ty.id(box.dom.dom)))
     return result
 
 
