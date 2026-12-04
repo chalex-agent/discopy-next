@@ -30,8 +30,8 @@ def test_double_rail_colour():
 
 def test_double_rail_colour_callable():
     X = Ty("X")
-    rail = double_rail(X, colour=lambda ob: ob.name.upper())
-    assert rail.inside[0].cod.name == "X"
+    rail = double_rail(X, colour=lambda ob: ob.name.lower())
+    assert rail.inside[0].cod.name == "x"
 
 
 def test_ribbon_survives_adjoint():

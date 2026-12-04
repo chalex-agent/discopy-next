@@ -135,7 +135,7 @@ def test_init_iterator():
 
 
 def test_Ty_eq():
-    assert Ty("X") != "x"
+    assert Ty("X") != "X"
 
 
 def test_Ty_repr():
