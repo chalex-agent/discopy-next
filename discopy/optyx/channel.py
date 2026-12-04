@@ -137,7 +137,7 @@ A Channel is initialised by its Kraus map from `dom` to `cod @ env`.
 ...     photonic.Phase(0.56) >>
 ...     photonic.BS @ photonic.BS
 ... ).get_kraus()
->>> channel = Channel(name='circuit', kraus=circ,\\
+>>> channel = Channel(name="circuit", kraus=circ,\\
 ...                   dom=qmode ** 4, cod=qmode ** 4, env=diagram.Ty())
 
 We can check that this channel is causal:
@@ -150,8 +150,8 @@ We can check that this channel is causal:
 
 We can calculate the probability of an input-output pair:
 
->>> state = Channel('state', zw.Create(1, 0, 1, 0))
->>> effect = Channel('effect', zw.Select(1, 0, 1, 0))
+>>> state = Channel("state", zw.Create(1, 0, 1, 0))
+>>> effect = Channel("effect", zw.Select(1, 0, 1, 0))
 >>> prob = (state >> channel >> effect).double(\\
 ...     ).to_tensor().eval().array
 >>> amp = (zw.Create(1, 0, 1, 0) >> circ >> zw.Select(1, 0, 1, 0)\\
@@ -160,8 +160,8 @@ We can calculate the probability of an input-output pair:
 
 We can check that the probabilities of a normalised state sum to 1:
 
->>> bell_state = Channel('Bell', diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
->>> dual_rail = Channel('2R', diagram.dual_rail(2))
+>>> bell_state = Channel("Bell", diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
+>>> dual_rail = Channel("2R", diagram.dual_rail(2))
 >>> measure = Discard(qmode ** 3) @ Measure(qmode)
 >>> setup = bell_state >> dual_rail >> channel >> measure
 >>> assert np.isclose(sum(setup.double().to_tensor().eval().array), 1)
@@ -1454,7 +1454,7 @@ class Diagram(frobenius.Diagram):
                 any(not ty.is_classical for ty in generator.dom.inside)
             ):
                 return False
-            if hasattr(generator, 'env') and generator.env != diagram.Ty():
+            if hasattr(generator, "env") and generator.env != diagram.Ty():
                 return False
 
             # if we prepare quantum from classical types, it's not pure

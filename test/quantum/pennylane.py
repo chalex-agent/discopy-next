@@ -51,7 +51,7 @@ def test_circuit_to_pennylane(capsys):
     assert np.allclose(p_no_open_snake_prob.eval().numpy(),
                        no_open_snake.eval().array)
 
-    x, y, z = sympy.symbols('x y z')
+    x, y, z = sympy.symbols("x y z")
     symbols = [x, y, z]
     weights = [torch.tensor(1.), torch.tensor(2.), torch.tensor(3.)]
     symbol_weight_map = dict(zip(symbols, weights))
@@ -163,14 +163,14 @@ def snake_circuit() -> Circuit:
 @pytest.mark.skip("Honeywell device was deprecated")
 def test_pennylane_device_honeywell(snake_circuit):
     # Honeywell backend only compatible when `probabilities=True`
-    h_backend = {'backend': 'honeywell.hqs', 'device': 'H1-1E'}
+    h_backend = {"backend": "honeywell.hqs", "device": "H1-1E"}
     h_circ = snake_circuit.to_pennylane(probabilities=True, backend_config=h_backend)
     assert h_circ._device is not None
     with raises(ValueError):
         h_circ = snake_circuit.to_pennylane(backend_config=h_backend)
 
     # Device must be specified when using Honeywell backend
-    h_backend_corrupt = {'backend': 'honeywell.hqs'}
+    h_backend_corrupt = {"backend": "honeywell.hqs"}
     with raises(ValueError):
         h_circ = snake_circuit.to_pennylane(probabilities=True,
                                     backend_config=h_backend_corrupt)
@@ -178,20 +178,20 @@ def test_pennylane_device_honeywell(snake_circuit):
 
 def test_pennylane_device_aer(snake_circuit):
     pytest.importorskip("discopy.quantum.pennylane")
-    aer_backend = {'backend': 'qiskit.aer',
-                   'device': 'aer_simulator_statevector'}
+    aer_backend = {"backend": "qiskit.aer",
+                   "device": "aer_simulator_statevector"}
     aer_circ = snake_circuit.to_pennylane(backend_config=aer_backend)
     assert aer_circ._device is not None
 
     # `aer_simulator` is not compatible with state outputs
-    aer_backend_corrupt = {'backend': 'qiskit.aer', 'device': 'aer_simulator'}
+    aer_backend_corrupt = {"backend": "qiskit.aer", "device": "aer_simulator"}
     with raises(ValueError):
         aer_circ = snake_circuit.to_pennylane(backend_config=aer_backend_corrupt)
 
 
 def test_pennylane_uninitialized():
     pytest.importorskip("discopy.quantum.pennylane")
-    x, y, z = sympy.symbols('x y z')
+    x, y, z = sympy.symbols("x y z")
     var_circ = Circuit.decode(
         dom=qubit ** 0, boxes_and_offsets=zip(
             [Ket(0), Rx(0.552), Rz(x), Rx(0.917), Ket(0, 0, 0), H, H, H,
@@ -211,7 +211,7 @@ def test_pennylane_uninitialized():
 def test_pennylane_parameter_reference():
     pytest.importorskip("discopy.quantum.pennylane")
     import torch
-    x = sympy.symbols('x')
+    x = sympy.symbols("x")
     p = torch.nn.Parameter(torch.tensor(1.))
     symbol_weight_map = {x: p}
 
@@ -233,7 +233,7 @@ def test_pennylane_parameter_reference():
 def test_pennylane_gradient_methods():
     pytest.importorskip("discopy.quantum.pennylane")
     import torch
-    x, y, z = sympy.symbols('x y z')
+    x, y, z = sympy.symbols("x y z")
     symbols = [x, y, z]
 
     var_circ = Circuit.decode(
@@ -244,7 +244,7 @@ def test_pennylane_gradient_methods():
             [0, 0, 0, 0, 0, 0, 1, 2, 0, 1, 2, 2,
              3, 2, 0, 0, 0, 0, 0, 0, 1, 0]))
 
-    for diff_method in ['backprop', 'parameter-shift', 'finite-diff']:
+    for diff_method in ["backprop", "parameter-shift", "finite-diff"]:
 
         weights = [torch.tensor(1., requires_grad=True),
                    torch.tensor(2., requires_grad=True),
@@ -259,7 +259,7 @@ def test_pennylane_gradient_methods():
         loss.backward()
         assert weights[0].grad is not None
 
-    for diff_method in ['backprop']:
+    for diff_method in ["backprop"]:
 
         weights = [torch.tensor(1., requires_grad=True),
                    torch.tensor(2., requires_grad=True),

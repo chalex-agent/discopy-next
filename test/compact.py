@@ -4,7 +4,7 @@ from discopy.compact import *
 
 
 def test_Cup_Cap_dagger():
-    n = Ty('n')
+    n = Ty("n")
     assert Cap(n, n.l).dagger() == Cup(n, n.l)
     assert Cup(n, n.l).dagger() == Cap(n, n.l)
 
@@ -12,23 +12,23 @@ def test_Cup_Cap_dagger():
 def test_Swap_is_a_ribbon_Braid():
     from discopy import ribbon
     from discopy.feedback.closed import balanced, symmetric
-    x, y = Ty("x"), Ty("y")
-    swap = Swap(x, y)
+    X, Y = map(Ty, "XY")
+    swap = Swap(X, Y)
     assert isinstance(swap, ribbon.Braid)
     assert isinstance(symmetric.Swap(*map(symmetric.Ty, "xy")), balanced.Braid)
-    assert (swap.left, swap.right, swap.dom, swap.cod) == (x, y, x @ y, y @ x)
-    assert swap.dagger() == Swap(y, x) == Swap.from_tree(swap.dagger().to_tree())
+    assert (swap.left, swap.right, swap.dom, swap.cod) == (X, Y, X @ Y, Y @ X)
+    assert swap.dagger() == Swap(Y, X) == Swap.from_tree(swap.dagger().to_tree())
 
 
 def test_cup_chaining():
-    n, s, p = map(Ty, "nsp")
-    A = Box('A', Ty(), n @ p)
-    V = Box('V', Ty(), n.r @ s @ n.l)
-    B = Box('B', Ty(), p.r @ n)
+    n, s, P = map(Ty, "NSP")
+    A = Box("A", Ty(), n @ P)
+    V = Box("V", Ty(), n.r @ s @ n.l)
+    B = Box("B", Ty(), P.r @ n)
 
     diagram = (A @ V @ B).cup(1, 5).cup(0, 1).cup(1, 2)
     expected_boxes = [
-        A, V, B, Swap(p, n.r), Swap(p, s), Swap(p, n.l), Cup(p, p.r),
+        A, V, B, Swap(P, n.r), Swap(P, s), Swap(P, n.l), Cup(P, P.r),
         Cup(n, n.r), Cup(n.l, n)]
     expected_offsets = [0, 2, 5, 1, 2, 3, 4, 0, 1]
     dom, boxes_and_offsets = Ty(), tuple(zip(expected_boxes, expected_offsets))
@@ -40,31 +40,31 @@ def test_cup_chaining():
 
 
 def test_Permutation():
-    x, y, z = map(Ty, "xyz")
+    X, Y, Z = map(Ty, "XYZ")
     assert Diagram.Permutation is Permutation
-    perm = Permutation(x @ y @ z, [2, 0, 1])
-    assert isinstance(perm, Box) and perm.cod == z @ x @ y
-    assert Equation(perm >> perm.dagger(), Id(x @ y @ z))
+    perm = Permutation(X @ Y @ Z, [2, 0, 1])
+    assert isinstance(perm, Box) and perm.cod == Z @ X @ Y
+    assert Equation(perm >> perm.dagger(), Id(X @ Y @ Z))
     assert isinstance(perm.inside[0], Layer)
-    assert Box('f', x, y).inside[0].boxes_or_types == (Box('f', x, y), )
+    assert Box("f", X, Y).inside[0].boxes_or_types == (Box("f", X, Y), )
     assert type(perm.inside[0].boxes[0]) is Permutation
-    assert Permutation(x @ y, [1, 0]) == Swap(x, y)
+    assert Permutation(X @ Y, [1, 0]) == Swap(X, Y)
     assert issubclass(Swap, Permutation)
     assert Equation(perm, perm.to_swaps())
 
-    perm = Permutation(x @ y @ z, [1, 0, 2])
+    perm = Permutation(X @ Y @ Z, [1, 0, 2])
     rotated = Permutation(perm.cod.r, [0, 2, 1])
     assert perm.l == perm.r == rotated
     assert perm.r.r == perm
     assert Equation(perm.r, perm.to_swaps().r)
-    identity = Permutation(x @ y, [0, 1])
+    identity = Permutation(X @ Y, [0, 1])
     assert identity.r.is_identity and isinstance(identity.r, Permutation)
 
 
 def test_mixed_Layer_rotation_and_transpose():
-    x, y, z = map(Ty, 'xyz')
-    permutation = Permutation(x @ y, [1, 0])
-    f = Box('f', z, z)
+    X, Y, Z = map(Ty, "XYZ")
+    permutation = Permutation(X @ Y, [1, 0])
+    f = Box("f", Z, Z)
     layer = Layer(permutation, f, Ty())
     assert layer.r.r == layer
     assert layer.r.boxes_or_types == (f.r, permutation.r)
@@ -76,7 +76,7 @@ def test_mixed_Layer_rotation_and_transpose():
 
 
 def test_Sum():
-    f = Box('f', 'x', 'x')
+    f = Box("f", "x", "x")
     assert Sum([f]) == f
     assert isinstance(f + f, Sum) and (f + f).terms == (f, f)
     image = Functor(lambda x: x, {f: f + f})(f)
@@ -84,26 +84,26 @@ def test_Sum():
 
 
 def test_feedback_is_the_trace():
-    x = Ty('x')
-    f = Box('f', x @ x, x @ x)
-    for traced in (f.feedback(), f.feedback(1), f.feedback(mem=x),
-                   f.trace(), f.trace(1), f.trace(mem=x)):
+    X = Ty("X")
+    f = Box("f", X @ X, X @ X)
+    for traced in (f.feedback(), f.feedback(1), f.feedback(mem=X),
+                   f.trace(), f.trace(1), f.trace(mem=X)):
         assert isinstance(traced, Diagram) and traced == f.trace()
     assert f.feedback(left=True) == f.trace(left=True)
-    assert Equation(f.feedback(2), f.trace(2), f.trace(mem=x @ x))
+    assert Equation(f.feedback(2), f.trace(2), f.trace(mem=X @ X))
 
 
 def test_Ty_is_a_closed_symmetric_type():
     from discopy import closed
-    assert isinstance(Ty('x'), closed.symmetric.Ty)
-    assert isinstance(Diagram.id(Ty('x')), closed.symmetric.Diagram)
+    assert isinstance(Ty("X"), closed.symmetric.Ty)
+    assert isinstance(Diagram.id(Ty("X")), closed.symmetric.Diagram)
 
 
 def test_Brauer_against_hypergraphs():
     import random
     rng = random.Random(0)
-    x, y = Ty('x'), Ty('y')
-    atoms = [x, x.r, y, y.r]
+    X, Y = map(Ty, "XY")
+    atoms = [X, X.r, Y, Y.r]
 
     def matching(dom, cod):
         points, wire = list(range(len(dom) + len(cod))), (dom @ cod).inside
@@ -138,19 +138,30 @@ def test_Brauer_against_hypergraphs():
 
 
 def test_Brauer_whiskered_stays_Brauer():
-    a = Ty('a')
-    cup = Brauer(a @ a.r, Ty(), [(0, 1)])
-    assert isinstance(a @ cup, Brauer) and isinstance(cup @ a, Brauer)
-    f = Box('f', a @ a @ a.r, a)
-    diagram = a @ Cap(a, a.r) >> a @ a @ Cap(a.r, a) @ a.r >> f @ a @ a.r
+    A = Ty("A")
+    cup = Brauer(A @ A.r, Ty(), [(0, 1)])
+    assert isinstance(A @ cup, Brauer) and isinstance(cup @ A, Brauer)
+    f = Box("f", A @ A @ A.r, A)
+    diagram = A @ Cap(A, A.r) >> A @ A @ Cap(A.r, A) @ A.r >> f @ A @ A.r
     assert Equation(diagram.foliation(), diagram)
 
 
 def test_Brauer_and_TemperleyLieb_do_not_mix():
     from discopy import pivotal
-    x, px = Ty('x'), pivotal.Ty('x')
-    brauer = Brauer(x @ x.r, Ty(), [(0, 1)])
+    X, px = Ty("X"), pivotal.Ty("X")
+    brauer = Brauer(X @ X.r, Ty(), [(0, 1)])
     matching = pivotal.TemperleyLieb(px @ px.r, pivotal.Ty(), [(0, 1)])
     for left, right in ((brauer, matching), (matching, brauer)):
         with raises(TypeError):
             left @ right
+
+
+def test_self_dual_wire_str_reads_back():
+    """ The string of a diagram on a self-dual wire reads back to it: the
+    atom of the wire keeps its class, a daggered or delayed one is undone
+    (next#901). """
+    from discopy import frobenius
+    x = Ty(frobenius.Wire("x"))
+    d = Diagram.caps(x, x) >> Diagram.cups(x, x)
+    assert Diagram.str_transparency(d)
+    assert x.atoms() == [x]

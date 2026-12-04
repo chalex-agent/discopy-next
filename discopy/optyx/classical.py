@@ -231,21 +231,21 @@ class BitControlledGate(Channel):
                 | self.default_gate.free_symbols
 
         def to_tree(self) -> dict:
-            tree = {'factory': factory_name(BitControlledGate),
-                    'control_gate': self.control_gate.to_tree(),
-                    'default_gate': self.default_gate.to_tree()}
+            tree = {"factory": factory_name(BitControlledGate),
+                    "control_gate": self.control_gate.to_tree(),
+                    "default_gate": self.default_gate.to_tree()}
             if self.is_dagger:
-                tree['is_dagger'] = True
+                tree["is_dagger"] = True
             if self.classical:
-                tree['classical'] = True
+                tree["classical"] = True
             return tree
 
     @classmethod
     def from_tree(cls, tree: dict):
-        return cls(from_tree(tree['control_gate']),
-                   from_tree(tree['default_gate']),
-                   is_dagger=tree.get('is_dagger', False),
-                   classical=tree.get('classical', False))
+        return cls(from_tree(tree["control_gate"]),
+                   from_tree(tree["default_gate"]),
+                   is_dagger=tree.get("is_dagger", False),
+                   classical=tree.get("classical", False))
 
     def __new__(cls, diag, default_box=None, is_dagger=False, classical=False):
         if default_box is not None:

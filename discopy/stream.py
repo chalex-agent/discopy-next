@@ -22,7 +22,7 @@ Monoidal streams form a feedback category as follows:
 >>> from discopy import feedback
 >>> from discopy.monoidal import Equation
 >>> x, y, m = map(feedback.Ty, "xym")
->>> f = feedback.Box('f', x @ m.delay(), y @ m)
+>>> f = feedback.Box("f", x @ m.delay(), y @ m)
 >>> fb = f.feedback()
 
 >>> X, Y, M = [Ty.sequence(symmetric.Ty(n)) for n in "xym"]
@@ -55,9 +55,9 @@ steps: `==` on a stream is intensional, see :class:`Ty`.
 >>> eq_up_to_n = lambda *xs, n=3: all_eq(x.unroll(n).now for x in xs)
 
 >>> x, y, z, w, m, n, o = map(Ty.sequence, "xyzwmno")
->>> f = Stream.sequence('f', x, y, m)
->>> g = Stream.sequence('g', y, z, n)
->>> h = Stream.sequence('h', z, w, o)
+>>> f = Stream.sequence("f", x, y, m)
+>>> g = Stream.sequence("g", y, z, n)
+>>> h = Stream.sequence("h", z, w, o)
 
 * Unitality holds on the nose, associativity of composition as hypergraphs,
   i.e. up to the axioms of symmetric categories:
@@ -145,7 +145,7 @@ class Ty[base](NamedGeneric):
     its arguments gives a stream equal to itself and to nothing built
     beside it:
 
-    >>> x = symmetric.Ty('x')
+    >>> x = symmetric.Ty("x")
     >>> assert Ty(x) == Ty(x)
     >>> assert Ty.singleton(x) == Ty.singleton(x)
     >>> assert Ty.sequence(x) != Ty.sequence(x)
@@ -203,7 +203,7 @@ class Ty[base](NamedGeneric):
         """
         Whether a stream of types is a generator, i.e. constant and atomic.
 
-        >>> x = symmetric.Ty('x')
+        >>> x = symmetric.Ty("x")
         >>> assert Ty(x).is_atomic and not Ty(x @ x).is_atomic
         >>> assert not Ty.sequence(x).is_atomic
         """
@@ -214,7 +214,7 @@ class Ty[base](NamedGeneric):
         """
         Constructs the stream with `x` now and the empty stream later.
 
-        >>> XY = Ty.singleton(symmetric.Ty('x', 'y'))
+        >>> XY = Ty.singleton(symmetric.Ty("x", "y"))
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
         x @ y
         Ty()
@@ -227,7 +227,7 @@ class Ty[base](NamedGeneric):
         """
         Delays a stream of types by pre-pending with the unit.
 
-        >>> XY = Ty(symmetric.Ty('x', 'y')).delay()
+        >>> XY = Ty(symmetric.Ty("x", "y")).delay()
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
         Ty()
         x @ y
@@ -242,7 +242,7 @@ class Ty[base](NamedGeneric):
         """
         Constructs the stream `x0`, `x1`, etc.
 
-        >>> XY = Ty.sequence(symmetric.Ty('x', 'y'))
+        >>> XY = Ty.sequence(symmetric.Ty("x", "y"))
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
         x0 @ y0
         x1 @ y1
@@ -257,7 +257,7 @@ class Ty[base](NamedGeneric):
         """
         Unroll a stream `x0, x1, x2, x3, ...` to `x0 @ x1, x2, x3, ...`.
 
-        >>> U = Ty.sequence('x').unroll()
+        >>> U = Ty.sequence("x").unroll()
         >>> for x in [U.now, U.later.now, U.later.later.now]: print(x)
         x0 @ x1
         x2
@@ -287,7 +287,7 @@ class Ty[base](NamedGeneric):
         """
         The last ``n`` objects of a stream of types, at every time step.
 
-        >>> XY = Ty.sequence(symmetric.Ty('x', 'y')).last(1)
+        >>> XY = Ty.sequence(symmetric.Ty("x", "y")).last(1)
         >>> for x in [XY.now, XY.later.now]: print(x)
         y0
         y1
@@ -378,7 +378,7 @@ def up_to_steps(term: "Ty | Stream"):
     symmetric categories, i.e. up to the isomorphism of hypergraphs.
 
     >>> x, y = map(Ty.sequence, "xy")
-    >>> f = Stream.sequence('f', x, y)
+    >>> f = Stream.sequence("f", x, y)
     >>> assert up_to_steps(Stream.id(x) >> f) == up_to_steps(f)
     >>> assert up_to_steps(Stream.id(x)) != up_to_steps(f)
     """
@@ -395,7 +395,7 @@ def steps(typ: Ty) -> tuple:
     :meth:`Stream.ob_equation` compares objects, the same steps
     :func:`up_to_steps` compares arrows over, one type a step.
 
-    >>> x = symmetric.Ty('x')
+    >>> x = symmetric.Ty("x")
     >>> assert Ty.sequence(x) != Ty.sequence(x)
     >>> assert steps(Ty.sequence(x)) == steps(Ty.sequence(x))
     >>> assert steps(Ty(x).delay()) != steps(Ty(x))
@@ -420,8 +420,8 @@ class Memory:  # pylint: disable=too-few-public-methods  # a subscript only
 
     >>> import pickle
     >>> from discopy import monoidal, stream
-    >>> box = Memory[symmetric.Box](MEMORY, *2 * [symmetric.Ty('x')])
-    >>> assert box != symmetric.Box(MEMORY, *2 * [symmetric.Ty('x')])
+    >>> box = Memory[symmetric.Box](MEMORY, *2 * [symmetric.Ty("x")])
+    >>> assert box != symmetric.Box(MEMORY, *2 * [symmetric.Ty("x")])
     >>> assert eval(repr(box)) == box == pickle.loads(pickle.dumps(box))
     """
     def __class_getitem__(cls, box_factory: type | tuple) -> type:
@@ -462,8 +462,8 @@ def up_to_memory(term: Stream):
     :func:`up_to_steps`, the memory in order.
 
     >>> x, y, m, n = map(Ty.sequence, "xymn")
-    >>> f, g = Stream.sequence('f', x, x, m), Stream.sequence('g', y, y, n)
-    >>> h, k = Stream.sequence('h', x, x, n), Stream.sequence('k', y, y, m)
+    >>> f, g = Stream.sequence("f", x, x, m), Stream.sequence("g", y, y, n)
+    >>> h, k = Stream.sequence("h", x, x, n), Stream.sequence("k", y, y, m)
     >>> LHS, RHS = f @ g >> h @ k, (f >> h) @ (g >> k)
     >>> assert up_to_steps(LHS) != up_to_steps(RHS)
     >>> assert up_to_memory(LHS) == up_to_memory(RHS)
@@ -531,12 +531,12 @@ class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
     :meth:`id` — a bound method, so a fresh object each time but an equal
     one — where :meth:`Ty.singleton` passes the class:
 
-    >>> f = symmetric.Box('f', symmetric.Ty('x'), symmetric.Ty('x'))
-    >>> X, Y = Ty.sequence(symmetric.Ty('x')), Ty.sequence(symmetric.Ty('y'))
+    >>> f = symmetric.Box("f", symmetric.Ty("x"), symmetric.Ty("x"))
+    >>> X, Y = Ty.sequence(symmetric.Ty("x")), Ty.sequence(symmetric.Ty("y"))
     >>> assert Stream(f) == Stream(f)
     >>> assert Stream.singleton(f) == Stream.singleton(f)
     >>> assert Stream.id(X) != Stream.id(X)
-    >>> assert Stream.sequence('f', X, Y) != Stream.sequence('f', X, Y)
+    >>> assert Stream.sequence("f", X, Y) != Stream.sequence("f", X, Y)
 
     So a law of a feedback category is read on streams up to a finite number
     of steps, which is what :func:`up_to_steps` computes and
@@ -664,7 +664,7 @@ memory m0 has no head: no step before it writes that memory.
         intensional, so the boundary of a term would be equal to no object
         built beside it.
 
-        >>> x = symmetric.Ty('x')
+        >>> x = symmetric.Ty("x")
         >>> assert Stream.ob_equation(Ty.sequence(x), Ty.sequence(x))
         >>> assert not Stream.ob_equation(Ty.sequence(x), Ty(x))
         """
@@ -679,7 +679,7 @@ memory m0 has no head: no step before it writes that memory.
         separately.
 
         >>> x, y = map(Ty.sequence, "xy")
-        >>> f = Stream.sequence('f', x, y)
+        >>> f = Stream.sequence("f", x, y)
         >>> assert Stream.Equation(f @ Stream.id(), f)
         >>> assert not Stream.Equation(f, Stream.id(x))
         """
@@ -748,7 +748,7 @@ memory m0 has no head: no step before it writes that memory.
         A stream has no tree, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps
-        >>> dumps(Stream.sequence("f", Ty('x'), Ty('x')))
+        >>> dumps(Stream.sequence("f", Ty("x"), Ty("x")))
         Traceback (most recent call last):
         ...
         TypeError: A stream has no tree: its later is what a Python \
@@ -822,7 +822,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         >>> from discopy.monoidal import Equation
         >>> f = Stream.sequence("f", *map(Ty.sequence, "xym"))
-        >>> Equation(f.now, f.unroll().now, f.unroll(2).now, symbol=',').draw(
+        >>> Equation(f.now, f.unroll().now, f.unroll(2).now, symbol=",").draw(
         ...     figsize=(8, 4), doctest="docs/_static/stream/unroll.svg")
 
         .. image:: /_static/stream/unroll.svg
@@ -844,7 +844,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         Example
         -------
-        >>> id_x = Stream.id(Ty.sequence('x'))
+        >>> id_x = Stream.id(Ty.sequence("x"))
         >>> print(id_x.now, id_x.later.now, id_x.later.later.now)
         Id(x0) Id(x1) Id(x2)
         """
@@ -936,7 +936,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         Construct a stream of diagonal morphisms, a discard when ``n == 0``.
 
         >>> from discopy.markov import Diagram
-        >>> x = Stream[Diagram].ob.sequence('x')
+        >>> x = Stream[Diagram].ob.sequence("x")
         >>> assert steps(Stream[Diagram].copy(x, 0).cod) == steps(type(x)())
         """
         now = cls.category.copy(dom.now, n)

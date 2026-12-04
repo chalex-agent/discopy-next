@@ -143,15 +143,15 @@ class CQ:
         >>> channel = Channel.id(C(Dim(2)) @ Q(Dim(2)))
         >>> assert loads(dumps(channel)) == channel
         """
-        return {'factory': factory_name(type(self)),
-                'classical': self.classical.to_tree(),
-                'quantum': self.quantum.to_tree()}
+        return {"factory": factory_name(type(self)),
+                "classical": self.classical.to_tree(),
+                "quantum": self.quantum.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> CQ:
         """ Decode a serialised classical-quantum dimension. """
         classical, quantum = map(from_tree, (
-            tree['classical'], tree['quantum']))
+            tree["classical"], tree["quantum"]))
         assert_isinstance(classical, Dim)
         assert_isinstance(quantum, Dim)
         return cls(classical, quantum)

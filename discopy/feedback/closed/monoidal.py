@@ -8,7 +8,7 @@ Its delay is a monoidal endofunctor but not a closed one: an exponential is
 a wire of its own, delayed as a whole, leaving its base and its exponent
 alone, and the delay of an evaluation evaluates the delayed exponential.
 
->>> x, y = Ty('x'), Ty('y')
+>>> x, y = Ty("x"), Ty("y")
 >>> assert (x << y).delay() != x.delay() << y.delay()
 >>> ev = Eval(x << y, left=True).delay()
 >>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
@@ -56,7 +56,6 @@ from discopy.abc import DaggerMonoidalCategory
 from discopy.cat import factory, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
-from discopy.drawing import Drawing
 from discopy.utils import export, factory_name
 
 
@@ -95,7 +94,7 @@ class Over(Exp, closed.monoidal.Over):
     """
     An exponent over a base with a time step, called with ``<<``.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> assert str((x << y).delay()) == "(x << y).d"
     >>> assert eval(repr((x << y).delay())) == (x << y).delay()
     """
@@ -145,7 +144,7 @@ class Timed(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> ev = Eval(x << y, left=True).delay()
     >>> assert ev.x == x << y and ev == Eval(x << y, True, time_step=1)
     """
@@ -174,7 +173,7 @@ class Timed(Box):
 
         Example
         -------
-        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> ev = Eval(Ty("x") << Ty("y"))
         >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
@@ -190,7 +189,7 @@ class Eval(Structural, Timed, closed.monoidal.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
-    >>> x, y = Ty('x'), Ty('y')
+    >>> x, y = Ty("x"), Ty("y")
     >>> print(Eval(y >> x, left=False).delay())
     Eval(y >> x).d
     """
@@ -220,8 +219,7 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if self.cod is not Drawing and isinstance(other, (Wire, Box))\
-                and other.time_step:
+        if isinstance(other, (Wire, Box)) and other.time_step:
             return feedback.Functor.__call__(self, other)
         return super().__call__(other)
 

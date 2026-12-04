@@ -1053,7 +1053,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
         >>> assert f.fields(data=43)["data"] == 43
         """
         result = {name: getattr(self, name) for name in (
@@ -1090,7 +1090,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> args, kwargs, rest = Box.arguments(f.fields() | {"z": 1})
         >>> assert Box(*args, **kwargs) == f and rest == {"z": 1}
         """
@@ -1140,7 +1140,7 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
 
         Example
         -------
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> fields = f.fields(dom=f.cod, cod=f.dom, is_dagger=True)
         >>> assert Box.construct(fields) == f.dagger()
         """
@@ -1199,9 +1199,9 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         when they differ from it, or the dagger of the box that is not when
         it is a dagger.
 
-        >>> f = Box('f', Ob('x'), Ob('y'), data=42)
+        >>> f = Box("f", Ob("X"), Ob("Y"), data=42)
         >>> print(repr(f.dagger()))
-        cat.Box('f', cat.Ob('x'), cat.Ob('y'), data=42).dagger()
+        cat.Box('f', cat.Ob('X'), cat.Ob('Y'), data=42).dagger()
         """
         if self.is_dagger:
             dagger = self.dagger()
@@ -1291,11 +1291,11 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         has one, but those equal to their default in the constructor of the
         box or of a base, the nearest first.
 
-        >>> f = Box('f', Ob('x'), Ob('y'))
+        >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> f.to_tree()  # doctest: +NORMALIZE_WHITESPACE
         {'factory': 'cat.Box', 'name': 'f',
-         'dom': {'factory': 'cat.Ob', 'name': 'x'},
-         'cod': {'factory': 'cat.Ob', 'name': 'y'}}
+         'dom': {'factory': 'cat.Ob', 'name': 'X'},
+         'cod': {'factory': 'cat.Ob', 'name': 'Y'}}
         """
         defaults = {
             name: param.default for klass in reversed(type(self).__mro__)
@@ -1341,9 +1341,9 @@ class Structural:
     Example
     -------
     >>> from discopy.symmetric import Ty, Swap
-    >>> swap = Swap(Ty('x'), Ty('y'))
+    >>> swap = Swap(Ty("X"), Ty("Y"))
     >>> assert isinstance(swap, Structural)
-    >>> assert swap.__getnewargs__() == (Ty('x'), Ty('y'))
+    >>> assert swap.__getnewargs__() == (Ty("X"), Ty("Y"))
     """
     def __getnewargs__(self) -> tuple:
         """ The arguments of the constructor, which a pickle reads. """
@@ -1802,9 +1802,9 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f, g = Box('f', x, x), Box('g', y, y)
-        >>> F = Functor({x: y}, {f: g >> g})
+        >>> X, Y = map(Ob, "XY")
+        >>> f, g = Box("f", X, X), Box("g", Y, Y)
+        >>> F = Functor({X: Y}, {f: g >> g})
         >>> assert F.image(f) == g >> g == F(f)
         """
         if isinstance(self.ar_map.mapping, Mapping)\
@@ -1831,16 +1831,16 @@ which JSON cannot hold.
 
         Example
         -------
-        >>> x, y = Ob('x'), Ob('y')
-        >>> f = Box('f', x, x, data=42)
-        >>> F = Functor({x: y}, {})
-        >>> assert F(f) == F.default(f) == Box('f', y, y, data=42)
-        >>> assert F(Ob('z')) == Ob('z')
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, X, data=42)
+        >>> F = Functor({X: Y}, {})
+        >>> assert F(f) == F.default(f) == Box("f", Y, Y, data=42)
+        >>> assert F(Ob("Z")) == Ob("Z")
         >>> from discopy.matrix import Matrix
-        >>> Functor({x: 1}, {}, cod=Matrix)(f)
+        >>> Functor({X: 1}, {}, cod=Matrix)(f)
         Traceback (most recent call last):
         ...
-        KeyError: cat.Box('f', cat.Ob('x'), cat.Ob('x'), data=42)
+        KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
         """
         if isinstance(generator, Box):
             box = getattr(self.cod, "Box", None)

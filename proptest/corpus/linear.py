@@ -8,8 +8,8 @@ from discopy.linear.monoidal import (
     Box, Contraction, Dereliction, Diagram, Digging, Exchange, Laxator, Ty,
     Weakening)
 
-x, y = Ty('x'), Ty('y')
-f = Box('f', x, y)
+x, y = Ty("x"), Ty("y")
+f = Box("f", x, y)
 twice = f.bang() >> Contraction(y) >> Dereliction(y) @ Dereliction(y)
 structural = twice @ Digging(x) @ Weakening(x) @ Laxator(x, y)\
     @ Exchange(x, y)

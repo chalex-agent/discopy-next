@@ -15,10 +15,10 @@ outputs and its dagger is its converse. A sequence reads from right to left
 as the composition of functions does, and the head of the stack is its first
 wire, so that a term reads from left to right as its outputs do.
 
->>> x, y, z = Ty('x'), Ty('y'), Ty('z')
->>> assert Equation(x(lambda a: a << a << a.dagger()).eval(), Spider(2, 2, x))
->>> assert Equation((x @ y @ z)(lambda a, b, c: c << a << b).eval(),
-...                 Diagram.permutation([2, 0, 1], x @ y @ z))
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> assert Equation(X(lambda a: a << a << a.dagger()).eval(), Spider(2, 2, X))
+>>> assert Equation((X @ Y @ Z)(lambda a, b, c: c << a << b).eval(),
+...                 Diagram.permutation([2, 0, 1], X @ Y @ Z))
 
 Summary
 -------
@@ -75,16 +75,16 @@ Summary
 Axioms
 ------
 
->>> x, y, z = map(Ty, "xyz")
+>>> X, Y, Z = map(Ty, "XYZ")
 
->>> split, merge = Spider(1, 2, x), Spider(2, 1, x)
->>> unit, counit = Spider(0, 1, x), Spider(1, 0, x)
+>>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
+>>> unit, counit = Spider(0, 1, X), Spider(1, 0, X)
 
 Frobenius
 =========
 
 >>> frobenius = Equation(
-...     split @ x >> x @ merge, merge >> split, x @ split >> merge @ x)
+...     split @ X >> X @ merge, merge >> split, X @ split >> merge @ X)
 >>> assert frobenius
 >>> frobenius.draw(doctest="docs/_static/frobenius/frobenius.svg")
 
@@ -94,7 +94,7 @@ Frobenius
 Speciality
 ==========
 
->>> special = Equation(split >> merge, Spider(1, 1, x), Id(x))
+>>> special = Equation(split >> merge, Spider(1, 1, X), Id(X))
 >>> assert special
 >>> special.draw(doctest="docs/_static/frobenius/special.svg")
 
@@ -150,10 +150,10 @@ class Wire(compact.Wire):
         z : The winding number, zero up to its one winding.
 
     >>> from discopy.monoidal import Colour
-    >>> x = Wire('x', dom=Colour('a'), cod=Colour('b'))
+    >>> x = Wire("x", dom=Colour("a"), cod=Colour("b"))
     >>> assert x.l == x.r and (x.l.dom, x.l.cod) == (x.cod, x.dom)
-    >>> assert x.l.l == x and Wire('y').l == Wire('y')
-    >>> assert Wire('y', 1) == Wire('y') and Wire('y', 1).l.l == Wire('y')
+    >>> assert x.l.l == x and Wire("y").l == Wire("y")
+    >>> assert Wire("y", 1) == Wire("y") and Wire("y", 1).l.l == Wire("y")
     """
     def __setstate__(self, state):
         super().__setstate__(state)
@@ -183,9 +183,9 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
     and a traced closed Markov one.
 
     >>> from discopy import closed
-    >>> x = Ty('x')
-    >>> assert isinstance(x, closed.markov.Ty)
-    >>> assert isinstance(Diagram.id(x), closed.markov.Diagram)
+    >>> X = Ty("X")
+    >>> assert isinstance(X, closed.markov.Ty)
+    >>> assert isinstance(Diagram.id(X), closed.markov.Diagram)
 
     Parameters:
         inside (frobenius.Wire) : The objects inside the type.
@@ -210,18 +210,18 @@ class Ty(compact.Ty, traced.Ty, comarkov.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> copy = x(lambda a: a << a)
-        >>> assert copy.desugar() == x.exists(lambda a: a << a << a.dagger())
-        >>> assert Equation(copy.eval(), Spider(1, 2, x))
-        >>> g = Box('g', x @ y, x)
-        >>> assert Equation((x @ y)(lambda a, b: g(a, b)).eval(), g)
-        >>> x(lambda a: y(lambda b: g(a, b)))
+        >>> X, Y = map(Ty, "XY")
+        >>> copy = X(lambda a: a << a)
+        >>> assert copy.desugar() == X.exists(lambda a: a << a << a.dagger())
+        >>> assert Equation(copy.eval(), Spider(1, 2, X))
+        >>> g = Box("g", X @ Y, X)
+        >>> assert Equation((X @ Y)(lambda a, b: g(a, b)).eval(), g)
+        >>> X(lambda a: Y(lambda b: g(a, b)))
         Traceback (most recent call last):
             ...
         ValueError: Expected a kappa outermost or bound by a let, got \
-y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
-        >>> assert x('c') == Box('c', Ty(), x)()
+Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
+        >>> assert X("c") == Box("c", Ty(), X)()
         """
         if isinstance(function, str):
             return Application(Diagram.Box(function, self[:0], self))
@@ -244,12 +244,12 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> cap = x.exists(lambda a: a << a)
-        >>> assert Equation(cap.eval(), Spider(0, 2, x))
+        >>> X = Ty("X")
+        >>> cap = X.exists(lambda a: a << a)
+        >>> assert Equation(cap.eval(), Spider(0, 2, X))
         >>> assert Equation(
-        ...     x.exists(lambda a: a << a.dagger(), phase=.25).eval(),
-        ...     Spider(1, 1, x, .25))
+        ...     X.exists(lambda a: a << a.dagger(), phase=.25).eval(),
+        ...     Spider(1, 1, X, .25))
         """
         variables, body = self.bind(function)
         if phase is not None and not isinstance(phase, tuple):
@@ -262,9 +262,9 @@ y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
         A variable for each wire of the type, named by the parameters of a
         Python function, and the term the function returns on them.
 
-        >>> x = Ty('x')
-        >>> variables, body = (x @ x).bind(lambda a, b: b << a)
-        >>> assert variables == (Variable('a', x), Variable('b', x))
+        >>> X = Ty("X")
+        >>> variables, body = (X @ X).bind(lambda a, b: b << a)
+        >>> assert variables == (Variable("a", X), Variable("b", X))
         >>> assert body == variables[1] << variables[0]
         """
         names = list(signature(function).parameters)
@@ -318,10 +318,10 @@ class Layer(compact.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
-    >>> assert Layer(Spider(1, 2, x), y, f).boxes_or_types == (
-    ...     Cospan(x @ y, [0, 1], [0, 0, 1]), f)
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> assert Layer(Spider(1, 2, X), Y, f).boxes_or_types == (
+    ...     Cospan(X @ Y, [0, 1], [0, 0, 1]), f)
     """
     @classmethod
     def is_plumbing_box(cls, value: Ty | Box) -> bool:
@@ -370,9 +370,9 @@ class Diagram(
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x)
-        >>> assert Equation(f.converse(), f.rotate() >> Swap(y, x))
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X)
+        >>> assert Equation(f.converse(), f.rotate() >> Swap(Y, X))
         >>> assert Equation(f.converse().converse(), f)
         """
         graph = self.to_hypergraph()
@@ -389,9 +389,9 @@ class Diagram(
         :meth:`TermBase.from_diagram`, rather than the lambda term of
         :meth:`~discopy.closed.markov.Diagram.to_term`.
 
-        >>> x = Ty('x')
-        >>> print(Spider(1, 2, x).to_term())
-        x(lambda x0: x0 << x0)
+        >>> X = Ty("X")
+        >>> print(Spider(1, 2, X).to_term())
+        X(lambda x0: x0 << x0)
         """
         return self.TermBase.from_diagram(self)
 
@@ -414,8 +414,8 @@ class Diagram(
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_cospan(x @ y, [1, 0], [0, 1]) == Swap(y, x)
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_cospan(X @ Y, [1, 0], [0, 1]) == Swap(Y, X)
         """
         left, right = list(left), list(right)
         dom = apex[:0].tensor(*(apex[k:k + 1] for k in left))
@@ -433,9 +433,9 @@ class Diagram(
         """
         The cospan of a cofunction, i.e. with the identity as left leg.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_cofunction([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [0, 1], [1, 0, 0])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_cofunction([1, 0, 0], X @ Y)\\
+        ...     == Cospan(X @ Y, [0, 1], [1, 0, 0])
         """
         if cls.Cospan.ar is not cls:
             return super().from_cofunction(
@@ -447,9 +447,9 @@ class Diagram(
         """
         The cospan of a function, i.e. with the identity as right leg.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.from_function([1, 0, 0], x @ y)\\
-        ...     == Cospan(x @ y, [1, 0, 0], [0, 1])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_function([1, 0, 0], X @ Y)\\
+        ...     == Cospan(X @ Y, [1, 0, 0], [0, 1])
         """
         if cls.Cospan.ar is not cls:
             return super().from_function(
@@ -492,9 +492,9 @@ class Diagram(
 
         Example
         -------
-        >>> spider = Spider(3, 5, Ty(''), "$\\\\phi$") @ Ty()
+        >>> spider = Spider(3, 5, Ty(""), "$\\\\phi$") @ Ty()
         >>> Equation(spider, spider.unfuse(), symbol="$\\\\mapsto$").draw(
-        ...     doctest='docs/_static/hypergraph/unfuse.svg')
+        ...     doctest="docs/_static/hypergraph/unfuse.svg")
 
         .. image:: /_static/hypergraph/unfuse.svg
             :align: center
@@ -521,10 +521,10 @@ class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x, is_affine=False)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X, is_affine=False)
     >>> assert f.r[::-1][::-1] == f.r and f.r.l == f
-    >>> assert Box('g', x, x).is_cartesian and not Box('g', x, x).r.is_affine
+    >>> assert Box("g", X, X).is_cartesian and not Box("g", X, X).r.is_affine
     """
     serialised_attrs = pivotal.Box.serialised_attrs + (
         "is_deterministic", "is_affine")
@@ -556,9 +556,9 @@ class Box(traced.Diagram.Box, compact.Box, comarkov.Diagram.Box, Diagram):
         calculus, see :class:`Application`, unless a class below calls a
         box otherwise, as :meth:`Diagram.from_callable` does while it runs.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, a = Box('f', x, y), Variable('a', x)
-        >>> assert f(a) == Application(f, (a, )) and f(a).cod == y
+        >>> X, Y = map(Ty, "XY")
+        >>> f, a = Box("f", X, Y), Variable("a", X)
+        >>> assert f(a) == Application(f, (a, )) and f(a).cod == Y
         """
         try:
             call = super().__call__
@@ -595,18 +595,18 @@ class Cospan(Box):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
-    >>> assert f.dom == x @ y @ x and f.cod == y @ y
-    >>> assert Equation(f, x @ Swap(y, x) >> Spider(2, 0, x) @ Spider(1, 2, y))
-    >>> assert Cospan(x, [0], [0, 0]) == Spider(1, 2, x)
-    >>> assert Cospan(x @ y, [0, 1], [1, 0]) == Swap(x, y)
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Cospan(X @ Y, [0, 1, 0], [1, 1])
+    >>> assert f.dom == X @ Y @ X and f.cod == Y @ Y
+    >>> assert Equation(f, X @ Swap(Y, X) >> Spider(2, 0, X) @ Spider(1, 2, Y))
+    >>> assert Cospan(X, [0], [0, 0]) == Spider(1, 2, X)
+    >>> assert Cospan(X @ Y, [0, 1], [1, 0]) == Swap(X, Y)
 
     Tensoring cospans gives one cospan, and so does a cup or a spider:
 
-    >>> assert Spider(2, 0, x) @ Spider(1, 2, y) @ x\\
-    ...     == Cospan(x @ y @ x, [0, 0, 1, 2], [1, 1, 2])
-    >>> f.draw(doctest='docs/_static/frobenius/cospan.svg')
+    >>> assert Spider(2, 0, X) @ Spider(1, 2, Y) @ X\\
+    ...     == Cospan(X @ Y @ X, [0, 0, 1, 2], [1, 1, 2])
+    >>> f.draw(doctest="docs/_static/frobenius/cospan.svg")
 
     .. image:: /_static/frobenius/cospan.svg
         :align: center
@@ -650,8 +650,8 @@ class Cospan(Box):
         """
         The arguments of :meth:`__new__`, which a pickle reads.
 
-        >>> x, y = map(Ty, "xy")
-        >>> f = Cospan(x @ y, [0, 1, 0], [1, 1])
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Cospan(X @ Y, [0, 1, 0], [1, 1])
         >>> assert Cospan(*f.__getnewargs__()) == f
         """
         return self.apex, self.legs.left, self.legs.right
@@ -668,9 +668,9 @@ class Cospan(Box):
         apex without exactly one leg in and one out, so that a permutation
         counts zero and a cup or a cap one, as their boxes do.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.spiders(2, 1, x @ y).size == 2
-        >>> assert Cospan(x @ y, [0, 1], [1, 0]).size == 0
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.spiders(2, 1, X @ Y).size == 2
+        >>> assert Cospan(X @ Y, [0, 1], [1, 0]).size == 0
         """
         left, right = self.legs.left, self.legs.right
         return sum((left.count(k), right.count(k)) != (1, 1)
@@ -691,9 +691,9 @@ class Cospan(Box):
         the same side a cup or a cap. It is how a cospan is drawn and how a
         functor sends it, as each of these boxes.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> print(Cospan(x @ y, [0, 1, 0], [1, 1]).to_spiders())
-        Permutation(x @ y @ x, [0, 2, 1]) >> Cup(x, x) @ Spider(1, 2, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> print(Cospan(X @ Y, [0, 1, 0], [1, 1]).to_spiders())
+        Permutation(X @ Y @ X, [0, 2, 1]) >> Cup(X, X) @ Spider(1, 2, Y)
         """
         left, right, apex = self.legs.left, self.legs.right, self.legs.apex
         m, n = len(self.dom), len(self.cod)
@@ -741,9 +741,9 @@ class Cospan(Box):
         Parameters:
             other : The cospan to compose with.
 
-        >>> x = Ty('x')
-        >>> assert Spider(1, 2, x).fuse(Spider(2, 1, x)) == Id(x)
-        >>> assert Cap(x, x).fuse(Cup(x, x)) == Spider(0, 0, x)
+        >>> X = Ty("X")
+        >>> assert Spider(1, 2, X).fuse(Spider(2, 1, X)) == Id(X)
+        >>> assert Cap(X, X).fuse(Cup(X, X)) == Spider(0, 0, X)
         """
         assert_iscomposable(self, other)
         cospan, points = self.legs.pushout(other.legs)
@@ -760,9 +760,9 @@ class Cospan(Box):
         apexes, from which point the layers are those of an ordinary
         :meth:`~discopy.monoidal.Diagram.tensor`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Spider(1, 0, x).tensor(y, Cup(x, x))\\
-        ...     == Cospan(x @ y @ x, [0, 1, 2, 2], [1])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Spider(1, 0, X).tensor(Y, Cup(X, X))\\
+        ...     == Cospan(X @ Y @ X, [0, 1, 2, 2], [1])
         """
         if not self.ar.Layer.is_plumbing_box(self):
             return self.ar.tensor(self, *others)
@@ -821,8 +821,8 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
         """
         Load a cup with its flags, which a pickle from before them lacks.
 
-        >>> x = Ty('x')
-        >>> cup, state = Cup(x, x.r), dict(Cup(x, x.r).__dict__)
+        >>> X = Ty("X")
+        >>> cup, state = Cup(X, X.r), dict(Cup(X, X.r).__dict__)
         >>> del state["affine"]
         >>> old = Cup.__new__(Cup)
         >>> old.__setstate__(state)
@@ -865,9 +865,9 @@ class Permutation(  # ty: ignore[inconsistent-mro]
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert isinstance(Swap(x, y), Cospan)
-    >>> assert Swap(x, y).legs == finset.Cospan([0, 1], [1, 0])
+    >>> X, Y = map(Ty, "XY")
+    >>> assert isinstance(Swap(X, Y), Cospan)
+    >>> assert Swap(X, Y).legs == finset.Cospan([0, 1], [1, 0])
     """
     apex = property(lambda self: self.dom)
     legs = property(lambda self: finset.Cospan(
@@ -912,11 +912,11 @@ class Spider(Box):
 
     Examples
     --------
-    >>> x = Ty('x')
-    >>> spider = Spider(1, 2, x)
-    >>> assert spider.dom == x and spider.cod == x @ x
+    >>> X = Ty("X")
+    >>> spider = Spider(1, 2, X)
+    >>> assert spider.dom == X and spider.cod == X @ X
     >>> assert spider.is_cartesian and not spider.r.is_affine
-    >>> assert not Spider(1, 2, x, 0.5).is_deterministic
+    >>> assert not Spider(1, 2, X, 0.5).is_deterministic
     """
     draw_as_spider = True
     color = "black"
@@ -933,9 +933,9 @@ class Spider(Box):
 
         Example
         -------
-        >>> spider = Spider(2, 1, Ty('x'))
+        >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.rule(**spider.premises) == spider
-        >>> assert Spider(2, 1, Ty('x'), data=.5).rule is None
+        >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
         """
         return None if self.phase is not None else self.ar.spider
 
@@ -946,8 +946,8 @@ class Spider(Box):
 
         Example
         -------
-        >>> spider = Spider(2, 1, Ty('x'))
-        >>> assert spider.premises == {"x": Ty('x'), "m": 2, "n": 1}
+        >>> spider = Spider(2, 1, Ty("X"))
+        >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
         """
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
@@ -975,7 +975,7 @@ class Spider(Box):
             phase = state.get("_data", None)
             str_data = "" if phase is None else f", {phase}"
             dom, cod, state["typ"] = (
-                state['_dom'], state['_cod'], state.pop('_typ'))
+                state["_dom"], state["_cod"], state.pop("_typ"))
             state["_name"] = type(self).__name__\
                 + f"({dom.n}, {cod.n}, {state['typ']}{str_data})"
         super().__setstate__(state)
@@ -986,8 +986,8 @@ class Spider(Box):
     def __getnewargs__(self):
         """ The arguments of the constructor, which a pickle reads.
 
-        >>> x = Ty('x')
-        >>> spider = Spider(1, 2, x, .5)
+        >>> X = Ty("X")
+        >>> spider = Spider(1, 2, X, .5)
         >>> assert Spider(*spider.__getnewargs__()) == spider
         """
         return (
@@ -1032,14 +1032,14 @@ class Spider(Box):
         and negating a phase is left to :mod:`~discopy.quantum.zx`, where
         phases form a group.
 
-        >>> x = Ty('x')
-        >>> spider = Spider(1, 2, x, "$\\\\phi$")
+        >>> X = Ty("X")
+        >>> spider = Spider(1, 2, X, "$\\\\phi$")
         >>> print(spider.dagger())
-        Spider(1, 2, x, $\\phi$)[::-1]
+        Spider(1, 2, X, $\\phi$)[::-1]
         >>> assert spider.dagger().dagger() == spider
-        >>> assert Spider(1, 2, x).dagger() == Spider(2, 1, x)
-        >>> assert Spider(1, 2, x, 0).dagger() == Spider(2, 1, x, 0)
-        >>> assert Spider(1, 2, x, is_dagger=True) == Spider(1, 2, x)
+        >>> assert Spider(1, 2, X).dagger() == Spider(2, 1, X)
+        >>> assert Spider(1, 2, X, 0).dagger() == Spider(2, 1, X, 0)
+        >>> assert Spider(1, 2, X, is_dagger=True) == Spider(1, 2, X)
         """
         return type(self)(len(self.cod), len(self.dom), self.typ, self.phase,
                           is_dagger=not self.is_dagger)
@@ -1051,10 +1051,10 @@ class Spider(Box):
         rel-int/discopy-next#763 holds as :code:`phase`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(Spider(1, 2, x, .5))) == Spider(1, 2, x, .5)
-        >>> tree = Spider(1, 2, x).to_tree() | {'phase': .5}
-        >>> assert Spider.from_tree(tree) == Spider(1, 2, x, .5)
+        >>> X = Ty("X")
+        >>> assert loads(dumps(Spider(1, 2, X, .5))) == Spider(1, 2, X, .5)
+        >>> tree = Spider(1, 2, X).to_tree() | {"phase": .5}
+        >>> assert Spider.from_tree(tree) == Spider(1, 2, X, .5)
         """
         return super().from_tree({
             "data" if key == "phase" and "phase" not in {
@@ -1082,8 +1082,8 @@ class Sum:
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
         >>> assert Equation((f + g).converse(), f.converse() + g.converse())
         """
         return type(self)(
@@ -1172,8 +1172,8 @@ def coherence(cls: type, factory: Callable
 
     Example
     -------
-    >>> print(Spider(2, 2, Ty('x'), 0.5).unfuse())
-    Spider(2, 1, x) >> Spider(1, 1, x, 0.5) >> Spider(1, 2, x)
+    >>> print(Spider(2, 2, Ty("X"), 0.5).unfuse())
+    Spider(2, 1, X) >> Spider(1, 1, X, 0.5) >> Spider(1, 2, X)
     """
     def method(a, b, x, phase=None):
         if phase is not None:  # Coherence for phase shifters.
@@ -1223,11 +1223,11 @@ class Equation(compact.Equation):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y), Box('g', x, y)
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
     >>> assert Equation(f + g, g + f)
     >>> assert not Equation(f + g, f + f)
-    >>> assert Equation(f + Sum((), x, y), f)
+    >>> assert Equation(f + Sum((), X, Y), f)
     """
     @staticmethod
     def up_to(diagram: Diagram) -> hypergraph.Hypergraph | frozenset:
@@ -1236,8 +1236,8 @@ class Equation(compact.Equation):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> assert Equation.up_to(Sum((), x, x)) == frozenset()
+        >>> X = Ty("X")
+        >>> assert Equation.up_to(Sum((), X, X)) == frozenset()
         """
         if not isinstance(diagram, Sum):
             return diagram.to_hypergraph()
@@ -1308,21 +1308,21 @@ class TermBase(Serialisable):
 
     Example
     -------
-    >>> x, y, z = Ty('x'), Ty('y'), Ty('z')
-    >>> frobenius = x(lambda a: a << a << a.dagger())
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> frobenius = X(lambda a: a << a << a.dagger())
     >>> print(frobenius)
-    x(lambda a: a << a << a.dagger())
-    >>> assert frobenius.dom == x @ x and frobenius.cod == x @ x
-    >>> assert Equation(frobenius.eval(), Spider(2, 2, x))
+    X(lambda a: a << a << a.dagger())
+    >>> assert frobenius.dom == X @ X and frobenius.cod == X @ X
+    >>> assert Equation(frobenius.eval(), Spider(2, 2, X))
     >>> assert Equation(frobenius.dagger().eval(), frobenius.eval())
-    >>> print(x(lambda a: a << a).dagger())
-    x.exists(lambda a: a << a.dagger() << a.dagger())
-    >>> print(Spider(1, 2, x).to_term())
-    x(lambda x0: x0 << x0)
+    >>> print(X(lambda a: a << a).dagger())
+    X.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> print(Spider(1, 2, X).to_term())
+    X(lambda x0: x0 << x0)
 
-    >>> rotate = (x @ y @ z)(lambda a, b, c: c << a << b)
-    >>> assert rotate.dom == x @ y @ z and rotate.cod == z @ x @ y
-    >>> assert rotate.desugar() == (x @ y @ z).exists(
+    >>> rotate = (X @ Y @ Z)(lambda a, b, c: c << a << b)
+    >>> assert rotate.dom == X @ Y @ Z and rotate.cod == Z @ X @ Y
+    >>> assert rotate.desugar() == (X @ Y @ Z).exists(
     ...     lambda a, b, c: c << a << b
     ...     << c.dagger() << b.dagger() << a.dagger())
     """
@@ -1411,9 +1411,9 @@ class TermBase(Serialisable):
         the second pops and the first did not push is popped first, from
         under what the first pops.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> first, second = {DEFAULT: (x, y @ x)}, {DEFAULT: (y @ x @ x, y)}
-        >>> assert TermBase.compose(first, second) == {DEFAULT: (x @ x, y)}
+        >>> X, Y = map(Ty, "XY")
+        >>> first, second = {DEFAULT: (X, Y @ X)}, {DEFAULT: (Y @ X @ X, Y)}
+        >>> assert TermBase.compose(first, second) == {DEFAULT: (X @ X, Y)}
         """
         typing = {}
         for location, (dom, mid), (top, cod) in TermBase.stacks(first, second):
@@ -1430,13 +1430,13 @@ class TermBase(Serialisable):
         The least typing of a choice between two terms: at each location,
         that of one of them, the other's with the same stack under it.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> first, second = {DEFAULT: (y @ x, x @ x)}, {DEFAULT: (y, x)}
+        >>> X, Y = map(Ty, "XY")
+        >>> first, second = {DEFAULT: (Y @ X, X @ X)}, {DEFAULT: (Y, X)}
         >>> assert TermBase.join(first, second) == first
-        >>> TermBase.join({DEFAULT: (x, y)}, {})
+        >>> TermBase.join({DEFAULT: (X, Y)}, {})
         Traceback (most recent call last):
             ...
-        TypeError: Expected Ty() -> Ty() to extend to x -> y at ''.
+        TypeError: Expected Ty() -> Ty() to extend to X -> Y at ''.
         """
         typing = {}
         for location, *pairs in TermBase.stacks(first, second):
@@ -1456,8 +1456,8 @@ class TermBase(Serialisable):
         there is only one. Its typing is that of the terms composed, each
         of them typed already, so that a long sequence is typed once.
 
-        >>> x = Ty('x')
-        >>> a, b, c = (Variable(name, x) for name in "abc")
+        >>> X = Ty("X")
+        >>> a, b, c = (Variable(name, X) for name in "abc")
         >>> assert a.then(b, c) == a >> b >> c == c << b << a
         """
         terms = (self, *map(self.cast, others))
@@ -1477,13 +1477,13 @@ class TermBase(Serialisable):
         The term applied to arguments, i.e. run on the stack they push,
         the first of them its head: ``M(s, t)`` is ``M << s << t``.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', y @ y, x)
-        >>> a = Variable('a', x)
-        >>> redex = y(lambda b: g(b, b))(f(a))
-        >>> assert redex == y(lambda b: g(b, b)) << f(a)
-        >>> assert Equation(x(lambda a: redex).eval(),
-        ...                 f >> Spider(1, 2, y) >> g)
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+        >>> a = Variable("a", X)
+        >>> redex = Y(lambda b: g(b, b))(f(a))
+        >>> assert redex == Y(lambda b: g(b, b)) << f(a)
+        >>> assert Equation(X(lambda a: redex).eval(),
+        ...                 f >> Spider(1, 2, Y) >> g)
         """
         return self.id().then(*reversed(arguments), self)
 
@@ -1515,8 +1515,8 @@ class TermBase(Serialisable):
         branch: an empty choice, or a sequence or a binding of one. Failure
         has every type, so a choice is typed by its other branches.
 
-        >>> x = Ty('x')
-        >>> copy = x(lambda a: a << a)
+        >>> X = Ty("X")
+        >>> copy = X(lambda a: a << a)
         >>> assert (TermBase.zero() << copy).is_zero and not copy.is_zero
         >>> assert (copy + TermBase.zero()).typing == copy.typing
         """
@@ -1550,17 +1550,17 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Box('f', Ty(), x)
-        >>> a, b = Variable('a', x), Variable('b', x)
+        >>> X = Ty("X")
+        >>> f = Box("f", Ty(), X)
+        >>> a, b = Variable("a", X), Variable("b", X)
         >>> print((a << b.dagger()).substitute({a: f(), b: a}))
         f() << a.dagger()
-        >>> print(x(lambda a: a << b).substitute({a: b, b: f()}))
-        x(lambda a: a << f())
-        >>> x(lambda a: b).substitute({b: a})
+        >>> print(X(lambda a: a << b).substitute({a: b, b: f()}))
+        X(lambda a: a << f())
+        >>> X(lambda a: b).substitute({b: a})
         Traceback (most recent call last):
             ...
-        ValueError: Expected no capture of a in x(lambda a: b).
+        ValueError: Expected no capture of a in X(lambda a: b).
         """
         return type(self)(*(
             part.substitute(substitution) if isinstance(part, TermBase)
@@ -1576,9 +1576,9 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> print((x @ x)(lambda a, b: a << b).desugar())
-        (x @ x).exists(lambda a, b: a << b << b.dagger() << a.dagger())
+        >>> X = Ty("X")
+        >>> print((X @ X)(lambda a, b: a << b).desugar())
+        (X @ X).exists(lambda a, b: a << b << b.dagger() << a.dagger())
         """
         return type(self)(*(
             part.desugar() if isinstance(part, TermBase)
@@ -1622,16 +1622,16 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', y @ y, x)
-        >>> term = x(lambda a: g(f(a), f(a)))
-        >>> assert Equation(term.eval(), Spider(1, 2, x) >> f @ f >> g)
-        >>> top = (x @ x).exists(lambda a, b: b << a.dagger())
-        >>> assert Equation(top.eval(), Spider(1, 0, x) >> Spider(0, 1, x))
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+        >>> term = X(lambda a: g(f(a), f(a)))
+        >>> assert Equation(term.eval(), Spider(1, 2, X) >> f @ f >> g)
+        >>> top = (X @ X).exists(lambda a, b: b << a.dagger())
+        >>> assert Equation(top.eval(), Spider(1, 0, X) >> Spider(0, 1, X))
         >>> assert (term + top).eval() == Sum((term.eval(), top.eval()))
-        >>> a = Variable('a', x)
-        >>> assert Equation((a << a.dagger()).eval(), Id(x))
-        >>> assert not Equation(a.dagger().eval() >> a.eval(), Id(x))
+        >>> a = Variable("a", X)
+        >>> assert Equation((a << a.dagger()).eval(), Id(X))
+        >>> assert not Equation(a.dagger().eval() >> a.eval(), Id(X))
         """
         dom = {location: typ for location, (typ, _) in self.typing.items()}
         diagrams = [branch.to_hypergraph(dom).to_diagram()
@@ -1667,17 +1667,17 @@ class TermBase(Serialisable):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> print(TermBase.from_diagram(Box('f', x, y)))
-        x(lambda x0: y.exists(lambda x1: x1 << x1.dagger() << f(x0)))
-        >>> print(TermBase.from_diagram(Spider(2, 0, x)))
-        x.exists(lambda x0: x0.dagger() << x0.dagger())
-        >>> print(Box('f', Ty('x1'), Ty('x0')).to_term())
+        >>> X, Y = map(Ty, "XY")
+        >>> print(TermBase.from_diagram(Box("f", X, Y)))
+        X(lambda x0: Y.exists(lambda x1: x1 << x1.dagger() << f(x0)))
+        >>> print(TermBase.from_diagram(Spider(2, 0, X)))
+        X.exists(lambda x0: x0.dagger() << x0.dagger())
+        >>> print(Box("f", Ty("x1"), Ty("x0")).to_term())
         x1(lambda x2: x0.exists(lambda x3: x3 << x3.dagger() << f(x2)))
         >>> swap = TermBase.from_hypergraph(
-        ...     Swap(x, y).to_hypergraph(), {'a': (x, y), 'b': (y, x)})
+        ...     Swap(X, Y).to_hypergraph(), {"a": (X, Y), "b": (Y, X)})
         >>> print(swap)
-        (x @ y).exists(lambda x0, x1: \
+        (X @ Y).exists(lambda x0, x1: \
 x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         ports = ((graph.dom, graph.dom_wires), (graph.cod, graph.cod_wires),
@@ -1729,10 +1729,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         The term of a diagram, see :meth:`from_hypergraph`, the choice of
         those of its terms for a formal sum.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f, g = Box('f', x, y), Box('g', x, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
         >>> assert (f + g).to_term() == f.to_term() + g.to_term()
-        >>> assert Sum((), x, y).to_term() == TermBase.zero()
+        >>> assert Sum((), X, Y).to_term() == TermBase.zero()
         """
         if isinstance(diagram, Sum):
             terms = tuple(map(cls.from_diagram, diagram.terms))
@@ -1748,8 +1748,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         so one term for each way a hypergraph lists its boxes and not one
         for each class of terms the laws of the calculus equate.
 
-        >>> x = Ty('x')
-        >>> term = x.exists(lambda a: a.at('s'))
+        >>> X = Ty("X")
+        >>> term = X.exists(lambda a: a.at("s"))
         >>> assert term.normal_form() == term.normal_form().normal_form()
         >>> assert term.normal_form().typing == term.typing
         """
@@ -1784,7 +1784,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         """
         # pylint: disable=unused-argument  # the matrix passes its params
         from hypothesis import strategies as st
-        wires = (Ty('x'), Ty('y'))
+        wires = (Ty("x"), Ty("y"))
 
         def render(step, prefix):
             kind, location, i, value = step
@@ -2003,9 +2003,9 @@ class Value(TermBase):
     machine pushes and pops: a :class:`Variable` or an :class:`Application`.
     Used as a term, a value is its push on the default stack.
 
-    >>> x = Ty('x')
-    >>> a = Variable('a', x)
-    >>> assert a.dom == Ty() and a.cod == x and a.at('b') == Push(a, 'b')
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert a.dom == Ty() and a.cod == X and a.at("b") == Push(a, "b")
     """
 
     @property
@@ -2036,9 +2036,9 @@ class Variable(Value):
     """
     A variable of a type of one wire, a spider when the machine runs.
 
-    >>> x = Ty('x')
-    >>> a = Variable('a', x)
-    >>> assert Equation((a << a).eval(), Spider(0, 2, x))
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert Equation((a << a).eval(), Spider(0, 2, X))
 
     Parameters:
         name : The name of the variable.
@@ -2081,13 +2081,13 @@ class Application(Value):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, a, b = Box('f', x @ y, x), Box('a', Ty(), x), Box('b', Ty(), y)
-    >>> unify = (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
+    >>> X, Y = map(Ty, "XY")
+    >>> f, a, b = Box("f", X @ Y, X), Box("a", Ty(), X), Box("b", Ty(), Y)
+    >>> unify = (X @ Y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
     >>> print(unify)
-    (x @ y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
-    >>> assert Equation(unify.eval(), Spider(0, 1, x) @ b >> f\\
-    ...     >> f.converse() >> a.converse() @ Spider(1, 0, y))
+    (X @ Y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
+    >>> assert Equation(unify.eval(), Spider(0, 1, X) @ b >> f\\
+    ...     >> f.converse() >> a.converse() @ Spider(1, 0, Y))
     """
     serialised_attrs = ("box", "args")
 
@@ -2128,10 +2128,10 @@ class Push(TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> cells = (x @ y).exists(lambda u, v: v.at('a') << u.at('b')
-    ...     << v.at('b').dagger() << u.at('a').dagger())
-    >>> assert cells.dom == x @ y and Equation(cells.eval(), Swap(x, y))
+    >>> X, Y = map(Ty, "XY")
+    >>> cells = (X @ Y).exists(lambda u, v: v.at("a") << u.at("b")
+    ...     << v.at("b").dagger() << u.at("a").dagger())
+    >>> assert cells.dom == X @ Y and Equation(cells.eval(), Swap(X, Y))
     """
     serialised_attrs = ("value", "location")
 
@@ -2165,10 +2165,10 @@ class Pop(TermBase):
     The pop :math:`a \\langle t \\rangle` of a value from a location, the
     :meth:`dagger` of its push: the head of the stack is unified with it.
 
-    >>> x = Ty('x')
-    >>> a = Variable('a', x)
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
     >>> assert a.dagger() == Pop(a) and Pop(a).dagger() == a
-    >>> assert Pop(a, 'b').dom == x and Pop(a, 'b').cod == Ty()
+    >>> assert Pop(a, "b").dom == X and Pop(a, "b").cod == Ty()
 
     Parameters:
         value : The value popped.
@@ -2205,9 +2205,9 @@ class Sequence(TermBase):
     :math:`M_n ; \\dots ; M_1` of the paper, also written
     ``Mn >> ... >> M1``, and skip :math:`\\star` when empty.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> a, b = Variable('a', x), Variable('b', y)
-    >>> assert b << a == a >> b == Sequence((b, a)) and (b << a).cod == y @ x
+    >>> X, Y = map(Ty, "XY")
+    >>> a, b = Variable("a", X), Variable("b", Y)
+    >>> assert b << a == a >> b == Sequence((b, a)) and (b << a).cod == Y @ X
     >>> assert TermBase.id() == Sequence() and (b << a).dagger() \\
     ...     == a.dagger() << b.dagger()
 
@@ -2262,11 +2262,11 @@ class Choice(TermBase):
     typing is the least one of its branches that are not failure, which
     has every type, see :attr:`TermBase.is_zero`.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y), Box('g', x, y)
-    >>> term = x(lambda a: f(a)) + x(lambda a: g(a))
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> term = X(lambda a: f(a)) + X(lambda a: g(a))
     >>> assert isinstance(term, Choice) and term.eval() == Sum((
-    ...     x(lambda a: f(a)).eval(), x(lambda a: g(a)).eval()))
+    ...     X(lambda a: f(a)).eval(), X(lambda a: g(a)).eval()))
     >>> assert TermBase.zero() == Choice()
     >>> assert (term + TermBase.zero()).eval() == term.eval()
 
@@ -2318,14 +2318,14 @@ class Star(TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, x)
-    >>> print(x(lambda a: f(a)).star())
-    x(lambda a: f(a)).star()
-    >>> f(Variable('a', x)).star()
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, X)
+    >>> print(X(lambda a: f(a)).star())
+    X(lambda a: f(a)).star()
+    >>> f(Variable("a", X)).star()
     Traceback (most recent call last):
         ...
-    TypeError: Expected the same type at '' in and out, got Ty() -> x.
+    TypeError: Expected the same type at '' in and out, got Ty() -> X.
     """
     serialised_attrs = ("body", )
 
@@ -2372,21 +2372,21 @@ class Exists(TermBase):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> top = (x @ x).exists(lambda a, b: b << a.dagger())
-    >>> assert top == Exists((Variable('a', x), Variable('b', x)), top.body)
-    >>> print(top, top.dagger(), sep='\\n')
-    (x @ x).exists(lambda a, b: b << a.dagger())
-    (x @ x).exists(lambda a, b: a << b.dagger())
-    >>> Exists((Variable('a', x), Variable('a', Ty('y'))), top.body)
+    >>> X = Ty("X")
+    >>> top = (X @ X).exists(lambda a, b: b << a.dagger())
+    >>> assert top == Exists((Variable("a", X), Variable("b", X)), top.body)
+    >>> print(top, top.dagger(), sep="\\n")
+    (X @ X).exists(lambda a, b: b << a.dagger())
+    (X @ X).exists(lambda a, b: a << b.dagger())
+    >>> Exists((Variable("a", X), Variable("a", Ty("Y"))), top.body)
     Traceback (most recent call last):
         ...
     ValueError: Expected variables of different names, got a, a.
-    >>> phased = (x @ x).exists(lambda a, b: b << a.dagger(), (.5, 0))
+    >>> phased = (X @ X).exists(lambda a, b: b << a.dagger(), (.5, 0))
     >>> print(phased)
-    (x @ x).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
+    (X @ X).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
     >>> assert eval(str(phased)) == phased
-    >>> assert Equation(phased.eval(), Spider(1, 0, x, .5) >> Spider(0, 1, x))
+    >>> assert Equation(phased.eval(), Spider(1, 0, X, .5) >> Spider(0, 1, X))
     """
     serialised_attrs = ("variables", "body", "phases")
 
@@ -2469,15 +2469,15 @@ class Kappa(Exists):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> copy = x(lambda a: a << a)
-    >>> print(copy, copy.desugar(), copy.dagger(), sep='\\n')
-    x(lambda a: a << a)
-    x.exists(lambda a: a << a << a.dagger())
-    x.exists(lambda a: a << a.dagger() << a.dagger())
-    >>> assert Equation(copy.eval(), copy.desugar().eval(), Spider(1, 2, x))
-    >>> print(x(lambda a: a, location='b'))
-    x(lambda a: a, location='b')
+    >>> X = Ty("X")
+    >>> copy = X(lambda a: a << a)
+    >>> print(copy, copy.desugar(), copy.dagger(), sep="\\n")
+    X(lambda a: a << a)
+    X.exists(lambda a: a << a << a.dagger())
+    X.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> assert Equation(copy.eval(), copy.desugar().eval(), Spider(1, 2, X))
+    >>> print(X(lambda a: a, location="b"))
+    X(lambda a: a, location='b')
     """
     serialised_attrs = ("variables", "body", "location")
 
@@ -2528,17 +2528,17 @@ def let(expression: TermBase, body: Callable, offset: int | None = None
     Example
     -------
     >>> from discopy import markov
-    >>> x = markov.Ty('x')
-    >>> f, g = markov.Box('f', x, x @ x), markov.Box('g', x @ x, x)
+    >>> X = markov.Ty("X")
+    >>> f, g = markov.Box("f", X, X @ X), markov.Box("g", X @ X, X)
     >>> string = str((f >> g).to_term())
     >>> print(string)
-    x(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x @ x), Box('g', x @ x, x)
+    X(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X @ X), Box("g", X @ X, X)
     >>> assert Equation(eval(string).eval(), f >> g)
-    >>> a = Variable('a', x)
+    >>> a = Variable("a", X)
     >>> assert let(f(a), lambda b, c: g(b, c))\\
-    ...     == (x @ x)(lambda b, c: g(b, c)) << f(a)
+    ...     == (X @ X)(lambda b, c: g(b, c)) << f(a)
     """
     del offset
     return expression.cod(body)(expression)
@@ -2559,12 +2559,12 @@ class Machine:
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> machine = Machine({DEFAULT: x @ x})
+    >>> X = Ty("X")
+    >>> machine = Machine({DEFAULT: X @ X})
     >>> machine.unify(*machine.stacks[DEFAULT])
     >>> graph = machine.to_hypergraph()
     >>> assert graph.n_spiders == 1 and Equation(
-    ...     graph.to_diagram(), Spider(2, 2, x))
+    ...     graph.to_diagram(), Spider(2, 2, X))
     >>> machine.take(DEFAULT, 3)
     Traceback (most recent call last):
         ...

@@ -4,8 +4,8 @@ from discopy import matrix
 from discopy.biproduct import *
 from discopy.utils import AxiomError
 
-x, y = Ty('x'), Ty('y')
-f, g = Box('f', x, x), Box('g', x, x)
+x, y = Ty("x"), Ty("y")
+f, g = Box("f", x, x), Box("g", x, x)
 
 
 def test_Equation_counts_and_orders_paths():
@@ -25,11 +25,11 @@ def test_Equation_whatever_the_backend():
 
 
 def test_Equation_reads_components():
-    h = Box('h', x @ y, x @ y)
+    h = Box("h", x @ y, x @ y)
     left, right = x @ Noise(y) >> h, Noise(x) @ y >> h
     assert Equation(h, left @ right >> Diagram.merge(x @ y))
     assert not Equation(h, left @ right >> Diagram.merge(x @ y) >> h)
-    assert not Equation(left >> x @ Discard(y), Box('k', x, x))
+    assert not Equation(left >> x @ Discard(y), Box("k", x, x))
     assert not Equation(Id(x), Id(y))
 
 
@@ -71,3 +71,16 @@ def test_Functor_matrix_into_copies_and_merges():
         == H.copy(x, 3) >> x @ H.merge(x)
     assert (Discard(x) >> Noise(x)).to_hypergraph()\
         == H.discard(x) >> H.noise(x)
+
+
+def test_TermBase_reads_a_copy_as_wiring():
+    """ A term that uses a variable twice evaluates to a copy, which reads
+    back as wiring, so that the reading is the canonical form (next#938). """
+    a = Ty("a")
+    term = TermBase.generate(a, [1, 0, 0, 0, 1], [a], [None])
+    assert str(term) == "a(lambda x0: c0(x0, x0))"
+    assert TermBase.reading(term)
+    h = Box("h", y @ x @ x, x)
+    assert str((Diagram.from_cofunction([1, 0, 0], x @ y) >> h).to_term())\
+        == "(x @ y)(lambda x0, x1: h(x1, x0, x0))"
+    assert "Merge(x)" in str((Merge(x) >> f).to_term())

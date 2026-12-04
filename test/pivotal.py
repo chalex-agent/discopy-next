@@ -6,11 +6,11 @@ from discopy.pivotal import *
 
 def test_trace():
     with raises(AxiomError):
-        Box('f', 'x', 'y').trace()
+        Box("f", "x", "y").trace()
 
 
 def test_Sum():
-    f = Box('f', 'x', 'x')
+    f = Box("f", "x", "x")
     assert Sum([f]) == f
     assert isinstance(f + f, Sum) and (f + f).terms == (f, f)
     image = Functor(lambda x: x, {f: f + f})(f)
@@ -19,25 +19,25 @@ def test_Sum():
 
 def test_Box_is_traced():
     from discopy import feedback
-    x = Ty('x')
-    assert isinstance(Box('f', x, x), feedback.Box)
+    X = Ty("X")
+    assert isinstance(Box("f", X, X), feedback.Box)
 
 
 def test_subs_keeps_winding_number_and_time_step():
     phi = importorskip("sympy").Symbol("phi")
     from discopy.lambek.pregroup import Ty as P, Word
-    x = Ty('x')
-    f = Box('f', x, x @ x, data=phi)
+    X = Ty("X")
+    f = Box("f", X, X @ X, data=phi)
     assert f.delay().r.subs(phi, 1) == f.subs(phi, 1).delay().r
     assert f.lambdify(phi)(1).r[::-1] == f.r[::-1].lambdify(phi)(1)
-    n, s = P('n'), P('s')
-    word = Word('w', n @ s, dom=n.r, data=phi)
-    assert word.l.subs(phi, 1) == Word('w', n @ s, dom=n.r, data=1).l
+    n, s = P("n"), P("s")
+    word = Word("w", n @ s, dom=n.r, data=phi)
+    assert word.l.subs(phi, 1) == Word("w", n @ s, dom=n.r, data=1).l
 
 
 def test_Bubble_rotate():
-    x, y = Ty('x'), Ty('y')
-    bubble = Box('f', x, y).bubble()
+    X, Y = map(Ty, "XY")
+    bubble = Box("f", X, Y).bubble()
     assert bubble.r.z == bubble.l.z == 1 and bubble.r.r == bubble
 
 
@@ -47,15 +47,15 @@ def test_TemperleyLieb_against_compact_hypergraphs():
     from discopy import compact
 
     def build(steps):
-        x, y = Ty('x'), Ty('y')
-        result = Id(x @ y)
+        X, Y = map(Ty, "XY")
+        result = Id(X @ Y)
         for kind, i, atom in steps:
             cod = result.cod
             if kind == "cup" and i + 1 < len(cod) and cod[i].r == cod[i + 1]:
                 cup = Cup(cod[i:i + 1], cod[i + 1:i + 2])
                 result >>= cod[:i] @ cup @ cod[i + 2:]
             elif kind == "cap" and i <= len(cod):
-                wire = (x, y)[atom]
+                wire = (X, Y)[atom]
                 result >>= cod[:i] @ Cap(wire, wire.r) @ cod[i:]
         return result
 
@@ -77,25 +77,25 @@ def test_TemperleyLieb_against_compact_hypergraphs():
                      for layer in result.inside)
         assert compact.Equation(to_compact(diagram), to_compact(result))
     assert fused > 50
-    x = Ty('x')
+    X = Ty("X")
     assert not compact.Equation(
-        to_compact(Cap(x, x.r) >> Cup(x, x.r)), to_compact(Id(Ty())))
+        to_compact(Cap(X, X.r) >> Cup(X, X.r)), to_compact(Id(Ty())))
 
 
 def test_TemperleyLieb_loops():
-    x, y = Ty('x'), Ty('y')
+    X, Y = map(Ty, "XY")
     loop = lambda w: Cap(w, w.r) >> Cup(w, w.r)
-    nested = Cap(x, x.r) >> x @ loop(y) @ x.r >> Cup(x, x.r)
+    nested = Cap(X, X.r) >> X @ loop(Y) @ X.r >> Cup(X, X.r)
     assert nested.foliation() == TemperleyLieb(
-        Ty(), Ty(), [], [(0, [(x, [(y, [])])])])
-    assert nested.foliation() != (loop(x) @ loop(y)).foliation()
-    assert (loop(x) @ loop(y)).foliation() == (loop(y) @ loop(x)).foliation()
-    assert (x @ loop(y)).foliation() != (loop(y) @ x).foliation()
-    assert loop(x).foliation() != loop(x.r).foliation()
-    above = Cup(x, x.r) @ loop(y) >> Cap(x, x.r)
-    below = loop(y) @ Cup(x, x.r) >> Cap(x, x.r)
+        Ty(), Ty(), [], [(0, [(X, [(Y, [])])])])
+    assert nested.foliation() != (loop(X) @ loop(Y)).foliation()
+    assert (loop(X) @ loop(Y)).foliation() == (loop(Y) @ loop(X)).foliation()
+    assert (X @ loop(Y)).foliation() != (loop(Y) @ X).foliation()
+    assert loop(X).foliation() != loop(X.r).foliation()
+    above = Cup(X, X.r) @ loop(Y) >> Cap(X, X.r)
+    below = loop(Y) @ Cup(X, X.r) >> Cap(X, X.r)
     assert above.foliation() == below.foliation()
-    for diagram in (nested, above, x @ loop(y) @ x.r >> Cup(x, x.r)):
+    for diagram in (nested, above, X @ loop(Y) @ X.r >> Cup(X, X.r)):
         value, = diagram.foliation().boxes
         assert value.to_generators().foliation() == value
         assert value[::-1] == value.to_generators()[::-1].foliation()

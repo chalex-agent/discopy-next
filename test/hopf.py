@@ -81,9 +81,9 @@ def test_double_antipode_inverse():
         S = D.antipode.eval(dtype=complex).array.reshape(n, n)
         R = D.R.eval(dtype=complex).array.reshape(n, n)
         mult = D.mult.eval(dtype=complex).array.reshape(n, n, n)
-        u = np.einsum('ij,ja,aik->k', R, S, mult)
-        u_inv = np.einsum('ij,ib,ba,jak->k', R, S, S, mult)
-        Si = np.einsum('xy,i,iyk,j,kjl->xl', S, u_inv, mult, u, mult)
+        u = np.einsum("ij,ja,aik->k", R, S, mult)
+        u_inv = np.einsum("ij,ib,ba,jak->k", R, S, S, mult)
+        Si = np.einsum("xy,i,iyk,j,kjl->xl", S, u_inv, mult, u, mult)
         assert np.allclose(Si @ S, np.eye(n))
         assert np.allclose(S @ Si, np.eye(n))
 
@@ -126,7 +126,7 @@ def test_no_r_matrix_paths():
 
 def test_non_invertible_antipode_is_flagged():
     Z2 = GroupAlgebra(Cyclic[2])
-    zero = Box('S', Z2.ty, Z2.ty, np.zeros((2, 2)))
+    zero = Box("S", Z2.ty, Z2.ty, np.zeros((2, 2)))
     H = Algebra(Z2.unit, Z2.counit, Z2.mult, Z2.comult, zero)
     try:
         H.antipode_inv
@@ -300,7 +300,7 @@ def test_quantum_dimension():
 
 
 def test_quantum_dimension_is_the_pivotal_trace():
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     for H in [Algebra.sweedler(), Algebra.taft(3)]:
         V = Representation[H].regular()
         F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[H])
@@ -318,7 +318,7 @@ def test_dual_representation():
     rho = V.action.eval(dtype=complex).array.reshape(n, 2, 2)
     S = D.antipode.eval(dtype=complex).array.reshape(n, n)
     dual = V.r.action.eval(dtype=complex).array.reshape(n, 2, 2)
-    assert np.allclose(dual, np.einsum('hk,kio->hoi', S, rho))
+    assert np.allclose(dual, np.einsum("hk,kio->hoi", S, rho))
 
 
 def test_left_and_right_duals_differ():
@@ -338,7 +338,7 @@ def test_left_and_right_duals_differ():
 
 def test_functor_maps_winding_to_dual():
     D, V = double_and_module()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     assert F(x).action == V.action
     assert F(x.r).action == V.r.action != V.action
@@ -351,7 +351,7 @@ def test_twist_is_the_trace_of_the_braid():
     and on their direct sum it is diagonal."""
     omega = np.exp(2j * np.pi / 3)
     D2, D3 = Double(GroupAlgebra(Cyclic[2])), Double(GroupAlgebra(Cyclic[3]))
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     for D, flux, charge, theta in [
             (D3, 1, omega, omega), (D3, 2, omega, omega ** 2), (D2, 1, -1, -1)]:
         V = Representation[D].anyon(flux, charge)
@@ -374,7 +374,7 @@ def test_twist_dagger_is_its_inverse():
     ribbon element, not the conjugate transpose which is no intertwiner."""
     D = taft_double
     V = Representation[D].regular()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     twist = ribbon.Twist(x)
     identity = F(ribbon.Id(x)).eval(dtype=complex)
@@ -388,13 +388,13 @@ def test_twist_dagger_is_its_inverse():
 
 def test_is_module_rejects_non_module():
     Z2 = GroupAlgebra(Cyclic[2])
-    zero = Box('bad', Z2.ty @ Dim(2), Dim(2), np.zeros((2, 2, 2)))
+    zero = Box("bad", Z2.ty @ Dim(2), Dim(2), np.zeros((2, 2, 2)))
     assert not Representation[Z2](Dim(2), zero).is_module()
 
 
 def test_snake_equations():
     D, V = double_and_module()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     left = ribbon.Id(x.l).transpose(left=True)
     right = ribbon.Id(x.r).transpose(left=False)
@@ -408,7 +408,7 @@ def test_nontrivial_link_invariant():
     separates the circle, the unlink, the Hopf link and the unknot as a
     braid closure."""
     D, V = double_and_module()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     unknot = ribbon.Braid(x, x).trace(n=2)
     networks = [F(d) for d in [circle(x), unlink(x), hopf_link(x), unknot]]
@@ -424,7 +424,7 @@ def test_two_colour_mutual_braiding():
     D = Double(GroupAlgebra(Cyclic[2]))
     e = Representation[D].anyon(0, -1)
     m = Representation[D].anyon(1, 1)
-    xe, xm = ribbon.Ty('e'), ribbon.Ty('m')
+    xe, xm = ribbon.Ty("e"), ribbon.Ty("m")
     F = Functor(ob_map={xe: e, xm: m}, ar_map={}, cod=Intertwiner[D])
 
     def value(a, b):
@@ -438,8 +438,8 @@ def test_two_colour_mutual_braiding():
 
 def test_functor_on_generic_box():
     D, V = double_and_module()
-    x = ribbon.Ty('x')
-    box = ribbon.Box('f', x, x)
+    x = ribbon.Ty("x")
+    box = ribbon.Box("f", x, x)
     F = Functor(ob_map={x: V}, ar_map={box: np.array([[1, 2], [3, 4]])},
                 cod=Intertwiner[D])
     assert np.allclose(
@@ -448,7 +448,7 @@ def test_functor_on_generic_box():
 
 def test_functor_on_type():
     D, V = double_and_module()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[D])
     assert F(x) == Dim(2)
     assert F(x @ x) == Dim(2, 2)
@@ -461,7 +461,7 @@ def test_twist_in_diagram():
     D = Double(GroupAlgebra(Cyclic[3]))
     omega = np.exp(2j * np.pi / 3)
     a, b = Representation[D].anyon(1, omega), Representation[D].anyon(0, omega)
-    x, y = ribbon.Ty('x'), ribbon.Ty('y')
+    x, y = ribbon.Ty("x"), ribbon.Ty("y")
     F = Functor(ob_map={x: a, y: b}, ar_map={}, cod=Intertwiner[D])
     twist = F(ribbon.Diagram.twist(x @ y)).eval(dtype=complex)
     assert twist.is_close(Intertwiner[D].twist(a @ b).eval(dtype=complex))
@@ -474,7 +474,7 @@ def test_rotated_braid_is_transposed_braid():
     D = Double(GroupAlgebra(Cyclic[3]))
     omega = np.exp(2j * np.pi / 3)
     a, b = Representation[D].anyon(1, omega), Representation[D].anyon(2, omega)
-    x, y = ribbon.Ty('x'), ribbon.Ty('y')
+    x, y = ribbon.Ty("x"), ribbon.Ty("y")
     F = Functor(ob_map={x: a, y: b}, ar_map={}, cod=Intertwiner[D])
     for braid in [ribbon.Braid(x, y), ribbon.Braid(x, y).dagger()]:
         assert F(braid.r).eval(dtype=complex).is_close(
@@ -495,8 +495,8 @@ def test_drinfeld_element():
     u = D.drinfeld_element.eval(dtype=complex).array.reshape(n)
     S = D.antipode.eval(dtype=complex).array.reshape(n, n)
     mult = D.mult.eval(dtype=complex).array.reshape(n, n, n)
-    assert np.allclose(np.einsum('xw,g,wgz->xz', S @ S, u, mult),
-                       np.einsum('g,gxz->xz', u, mult), atol=1e-6)
+    assert np.allclose(np.einsum("xw,g,wgz->xz", S @ S, u, mult),
+                       np.einsum("g,gxz->xz", u, mult), atol=1e-6)
     Z2 = GroupAlgebra(Cyclic[2])
     noR = Algebra(Z2.unit, Z2.counit, Z2.mult, Z2.comult, Z2.antipode)
     try:
@@ -563,13 +563,13 @@ def test_pivotal_element():
         mult = H.mult.eval(dtype=complex).array.reshape(n, n, n)
         counit = H.counit.eval(dtype=complex).array.reshape(n)
         comult = H.comult.eval(dtype=complex).array.reshape(n, n, n)
-        assert np.allclose(np.einsum('xw,g,wgz->xz', S @ S, g, mult),
-                           np.einsum('g,gxz->xz', g, mult), atol=1e-6)
-        assert np.allclose(np.einsum('i,ipq->pq', g, comult),
+        assert np.allclose(np.einsum("xw,g,wgz->xz", S @ S, g, mult),
+                           np.einsum("g,gxz->xz", g, mult), atol=1e-6)
+        assert np.allclose(np.einsum("i,ipq->pq", g, comult),
                            np.outer(g, g), atol=1e-6)
         assert np.isclose(counit @ g, 1)
     Z2 = GroupAlgebra(Cyclic[2])
-    scale = Box('S', Z2.ty, Z2.ty, np.diag([1, 2]))
+    scale = Box("S", Z2.ty, Z2.ty, np.diag([1, 2]))
     doctored = Algebra(Z2.unit, Z2.counit, Z2.mult, Z2.comult, scale)
     try:
         doctored.pivotal_element
@@ -595,7 +595,7 @@ def test_pivotal_pairings_are_intertwiners():
     the actions over the Taft algebra, whose pivot is non-trivial."""
     T = taft
     V = Representation[T].regular()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[T])
     n, d = T.dim, 9
     counit = T.counit.eval(dtype=complex).array.reshape(n)
@@ -609,13 +609,13 @@ def test_pivotal_pairings_are_intertwiners():
             (ribbon.Cap(x, x.r), V, V.r), (ribbon.Cap(x.l, x), V.r, V)]:
         image = F(box).eval(dtype=complex).array.reshape(d, d)
         if isinstance(box, ribbon.Cup):
-            lhs = np.einsum('hpq,pio,qjw,ow->hij',
+            lhs = np.einsum("hpq,pio,qjw,ow->hij",
                             comult, rho(first), rho(second), image)
-            rhs = np.einsum('h,ij->hij', counit, image)
+            rhs = np.einsum("h,ij->hij", counit, image)
         else:
-            lhs = np.einsum('hpq,pio,qjw,ij->how',
+            lhs = np.einsum("hpq,pio,qjw,ij->how",
                             comult, rho(first), rho(second), image)
-            rhs = np.einsum('h,ow->how', counit, image)
+            rhs = np.einsum("h,ow->how", counit, image)
         assert np.allclose(lhs, rhs, atol=1e-6)
 
 
@@ -623,7 +623,7 @@ def test_left_dual_pairings_are_intertwiners():
     """A rigid functor sends the cups and caps of both adjoints to pivotal
     pairings, which commute with the actions over the Taft algebra."""
     V = Representation[taft].regular()
-    x = rigid.Ty('x')
+    x = rigid.Ty("x")
     F = rigid.Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[taft])
     for cup in [rigid.Cup(x.l, x), rigid.Cup(x, x.r)]:
         lhs = F(cup.dom).action >> F(cup).inside
@@ -643,7 +643,7 @@ def test_snake_equations_with_pivot():
     algebra, where the plain ones would not be intertwiners."""
     T = taft
     V = Representation[T].regular()
-    x = ribbon.Ty('x')
+    x = ribbon.Ty("x")
     F = Functor(ob_map={x: V}, ar_map={}, cod=Intertwiner[T])
     left = ribbon.Id(x.l).transpose(left=True)
     right = ribbon.Id(x.r).transpose(left=False)
@@ -674,7 +674,7 @@ def test_chart_braid_action():
     braid = braid.reshape(16, 16).T
     action = [np.kron(braid, np.eye(4)), np.kron(np.eye(4), braid)]
     b1, b2 = [
-        np.einsum('kva,vw,lwa->kl', basis.conj(), c, basis) for c in action]
+        np.einsum("kva,vw,lwa->kl", basis.conj(), c, basis) for c in action]
     assert np.allclose(b1 @ b1.conj().T, np.eye(r))
     assert np.allclose(b1 @ b2 @ b1, b2 @ b1 @ b2)
     assert not np.allclose(b1 @ b1, np.eye(r))
@@ -723,7 +723,7 @@ def test_burnside_lemma():
     for action in [a, a.tensor(a), G.action(power=True)]:
         V = Representation[H].permutation(action)
         rho = V.action.eval().array.reshape(H.dim, action.size, action.size)
-        traces = np.einsum('gxx->g', rho)
+        traces = np.einsum("gxx->g", rho)
         assert np.isclose(traces.sum() / G.order(), len(action.orbits()))
 
 
@@ -763,7 +763,7 @@ def test_fusion_rules_from_braiding():
                 dtype=complex).array.reshape(dims[b] * dims[a], -1)
             S[a, b] = np.trace(monodromy) / D.base.dim
     assert np.allclose(S @ S.conj().T, np.eye(n))
-    N = np.einsum('ax,bx,cx,x->abc', S, S, S.conj(), 1 / S[0])
+    N = np.einsum("ax,bx,cx,x->abc", S, S, S.conj(), 1 / S[0])
     assert np.allclose(N.imag, 0) and np.allclose(N, np.round(N.real))
     N = np.round(N.real).astype(int)
     assert (N >= 0).all()

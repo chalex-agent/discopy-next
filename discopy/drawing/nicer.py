@@ -32,8 +32,8 @@ Summary
 Example
 -------
 >>> from discopy.monoidal import Ty, Box
->>> x = Ty('x')
->>> f, g, h = Box('f', x, x), Box('g', x, x), Box('h', x @ x, x)
+>>> x = Ty("x")
+>>> f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x @ x, x)
 >>> diagram = f @ x @ x >> x @ g @ x >> x @ x @ f >> h @ x >> h
 >>> diagram.draw(doctest="docs/_static/drawing/nicer-before.svg")
 
@@ -89,7 +89,7 @@ def wires(drawing: Drawing) -> list[tuple[Point, Point]]:
     :meth:`Backend.dual_rail_wires`.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> for wire in wires(Box('f', Ty('x'), Ty('x')).to_drawing()):
+    >>> for wire in wires(Box("f", Ty("x"), Ty("x")).to_drawing()):
     ...     print(*wire)
     Point(x=0.5, y=1) Point(x=0.5, y=0.75)
     Point(x=0.5, y=0.25) Point(x=0.5, y=0)
@@ -115,7 +115,7 @@ def rectangles(drawing: Drawing) -> list[tuple[float, float, float, float]]:
     their label too.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> rectangles(Box('f', Ty('x'), Ty('x')).to_drawing())
+    >>> rectangles(Box("f", Ty("x"), Ty("x")).to_drawing())
     [(0.25, 0.25, 0.75, 0.75)]
     """
     framed = drawing.relabel_nodes()
@@ -160,8 +160,8 @@ def features(drawing: Drawing) -> dict[str, float]:
       unit square per box.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> features((f @ g).to_drawing())["bends"]
     0.0
     >>> features((f @ g).foliation().to_drawing())["area"]
@@ -216,8 +216,8 @@ def hand_score(
         weights : The weight of each feature, :data:`WEIGHTS` by default.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> assert hand_score((f @ g).foliation().to_drawing()) > hand_score(
     ...     (f @ g).to_drawing())
     """
@@ -241,8 +241,8 @@ def make_nicer(
             :meth:`~discopy.monoidal.Diagram.foliations`.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> print(f @ g)
     f @ x >> x @ g
     >>> print(make_nicer(f @ g))
@@ -295,8 +295,8 @@ def stretch(
             :meth:`Drawing.is_feasible`.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> drawing = (Box('f', x, x) @ Box('g', x, x)).foliation().to_drawing()
+    >>> x = Ty("x")
+    >>> drawing = (Box("f", x, x) @ Box("g", x, x)).foliation().to_drawing()
     >>> xs, ys, n = knots(drawing)[0], knots(drawing)[1], len(drawing.boxes)
     >>> wide = stretch(drawing, [2] * (len(xs) - 1), [1] * (len(ys) - 1),
     ...                [1.5] * n, [1] * n)
@@ -334,7 +334,7 @@ def box_ports(drawing: Drawing, across: Callable[[float], float],
     :meth:`Drawing.add_box_corners`.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> drawing = Box('f', Ty('x'), Ty('y')).to_drawing()
+    >>> drawing = Box("f", Ty("x"), Ty("y")).to_drawing()
     >>> drawing.add_box_corners()
     >>> for node, point in box_ports(
     ...         drawing, lambda x: x, lambda y: 2 * y, [2]).items():
@@ -374,7 +374,7 @@ def shape(drawing: Drawing) -> list[int]:
     gaps between columns, the gaps between rows, the widths and the heights.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> shape(Box('f', Ty('x'), Ty('x')).to_drawing())
+    >>> shape(Box("f", Ty("x"), Ty("x")).to_drawing())
     [0, 4, 1, 1]
     """
     xs, ys = knots(drawing)
@@ -387,7 +387,7 @@ def split(drawing: Drawing, scales: Sequence[float]) -> list[list[float]]:
     A flat list of the scales of :func:`stretch` cut by its :func:`shape`.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> split(Box('f', Ty('x'), Ty('x')).to_drawing(), [1, 2, 3, 4, 5, 6])
+    >>> split(Box("f", Ty("x"), Ty("x")).to_drawing(), [1, 2, 3, 4, 5, 6])
     [[], [1, 2, 3, 4], [5], [6]]
     """
     ends = list(accumulate(shape(drawing)))
@@ -402,7 +402,7 @@ def knots(drawing: Drawing) -> tuple[list[float], list[float]]:
     the rows that :func:`stretch` scales the gaps between.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> knots(Box('f', Ty('x'), Ty('x')).to_drawing())
+    >>> knots(Box("f", Ty("x"), Ty("x")).to_drawing())
     ([0.5], [0, 0.25, 0.5, 0.75, 1])
     """
     framed = drawing.relabel_nodes()
@@ -419,8 +419,8 @@ def clearance(drawing: Drawing) -> float:
     inputs or the outputs of the drawing, infinite with no box.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> clearance((Box('f', x, x) >> Box('g', x, x)).to_drawing())
+    >>> x = Ty("x")
+    >>> clearance((Box("f", x, x) >> Box("g", x, x)).to_drawing())
     0.25
     """
     framed = drawing.relabel_nodes()
@@ -454,8 +454,8 @@ def nicer_layout(
         rounds : How many times every scale is tried.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> x = Ty('x')
-    >>> drawing = (Box('f', x, x) @ Box('g', x, x)).foliation().to_drawing()
+    >>> x = Ty("x")
+    >>> drawing = (Box("f", x, x) @ Box("g", x, x)).foliation().to_drawing()
     >>> nicer = nicer_layout(drawing)
     >>> assert hand_score(nicer) >= hand_score(drawing)
     """

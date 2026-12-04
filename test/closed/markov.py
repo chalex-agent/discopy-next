@@ -23,7 +23,7 @@ def church(n, X):
 
 
 def test_exp():
-    X, Y = Ty('X'), Ty('Y')
+    X, Y = Ty("X"), Ty("Y")
     assert X >> Y == Y ** X == Y << X
     assert X @ Ty() == X == Ty() @ X
 
@@ -95,8 +95,8 @@ def test_term_to_tree():
     let_term = Let(Tuple(), (), Tuple())
     assert loads(dumps(let_term)) == let_term
     legacy = f(v).to_tree()
-    legacy['func'] = legacy.pop('function')
-    legacy['args'] = legacy.pop('argument')
+    legacy["func"] = legacy.pop("function")
+    legacy["args"] = legacy.pop("argument")
     assert from_tree(legacy) == f(v)
 
 
@@ -306,7 +306,7 @@ def test_str():
 
 def test_python_Functor():
     x, y, z = map(Ty, "xyz")
-    f, g = Box('f', y, x >> z), Box('g', x @ y, z)
+    f, g = Box("f", y, x >> z), Box("g", x @ y, z)
 
     from discopy.python import Function
     F = Functor(
@@ -320,7 +320,7 @@ def test_python_Functor():
 
 
 def test_church_addition():
-    X = Ty('X')
+    X = Ty("X")
     zero, one, two, three = [church(n, X) for n in range(4)]
     N, I = two.cod, X >> X
     add = N(lambda m: N(lambda n: I(lambda f: X(lambda x: m(f)(n(f)(x))))))
@@ -329,7 +329,7 @@ def test_church_addition():
 
 
 def test_church_multiplication():
-    X = Ty('X')
+    X = Ty("X")
     zero, two, three = church(0, X), church(2, X), church(3, X)
     N, I = two.cod, X >> X
     mul = N(lambda m: N(lambda n: I(lambda f: m(n(f)))))
@@ -359,7 +359,7 @@ def test_normal_form_idempotent():
     exp = two.cod(lambda m: two.cod(lambda n: n(m)))
     result = exp(two)(three).normal_form()
     assert result == result.normal_form()
-    x, y = Variable('x', U), Variable("x_", U)
+    x, y = Variable("x", U), Variable("x_", U)
     body = y
     for _ in range(8):
         body = x(body)
@@ -367,9 +367,9 @@ def test_normal_form_idempotent():
 
 
 def test_reduce_budget():
-    X = Ty('X')
-    h = Variable('h', X >> (X >> X))
-    c, d = Variable('c', X), Variable('d', X)
+    X = Ty("X")
+    h = Variable("h", X >> (X >> X))
+    c, d = Variable("c", X), Variable("d", X)
     identity = X(lambda x: x)
     term = h(identity(c))(identity(d))
     scope = (h, c, d)
@@ -408,9 +408,9 @@ def test_reduce_budget():
 
 
 def test_reduce_strategy():
-    X = Ty('X')
-    h = Variable('h', X >> (X >> X))
-    c, d = Variable('c', X), Variable('d', X)
+    X = Ty("X")
+    h = Variable("h", X >> (X >> X))
+    c, d = Variable("c", X), Variable("d", X)
     term = h(X(lambda x: x)(c))(X(lambda x: x)(d))
     scope = (h, c, d)
 
@@ -424,10 +424,10 @@ def test_reduce_strategy():
 
     with raises(NotImplementedError):
         Strategy().order((c, ))
-    e, g = Constant('e', X), Constant('g', X >> X)
+    e, g = Constant("e", X), Constant("g", X >> X)
     assert e.reduce().to_term() == e == e.normal_form()
     lam = Ty()(lambda: X(lambda x: g(x)))
-    tagged = Constant('t', X, data=[1])
+    tagged = Constant("t", X, data=[1])
     assert lam.reduce().to_term() == lam and lam.reduce().cod() == lam.cod
     assert g(tagged).normal_form() == g(tagged)
     assert X(lambda x: g(x))(e).normal_form() == g(e)
@@ -436,10 +436,10 @@ def test_reduce_strategy():
 
 def test_normal_form_constants():
     from discopy.python import Function
-    X = Ty('X')
-    f, a = Constant('f', X >> (X >> X)), Constant('a', X)
-    c, twice = Variable('c', X), (X >> X)(lambda g: X(lambda x: g(g(x))))
-    shadow = Constant('x', X)
+    X = Ty("X")
+    f, a = Constant("f", X >> (X >> X)), Constant("a", X)
+    c, twice = Variable("c", X), (X >> X)(lambda g: X(lambda x: g(g(x))))
+    shadow = Constant("x", X)
     terms = [
         f(a)(c),
         X(lambda x: f(x)(a))(c),
@@ -462,7 +462,7 @@ def test_normal_form_constants():
 
 
 def test_bohm_tree_cod():
-    X = Ty('X')
+    X = Ty("X")
     two = church(2, X)
     tree = two.reduce()
     assert tree.cod() == two.cod
@@ -470,8 +470,8 @@ def test_bohm_tree_cod():
 
 
 def test_bohm_tree_validation_and_equality():
-    X, Y = Ty('X'), Ty('Y')
-    x, y = Variable('x', X), Variable('y', Y)
+    X, Y = Ty("X"), Ty("Y")
+    x, y = Variable("x", X), Variable("y", Y)
     term = (X >> X)(lambda f: X(lambda x: f(x)))
     assert term.reduce() == term.reduce(budget=10)
 
@@ -480,18 +480,18 @@ def test_bohm_tree_validation_and_equality():
     with raises(AxiomError):
         BohmTree(X, (x, ), 0, Strategy(), (x, ))
     with raises(AxiomError):
-        BohmTree(X, (Variable('f', X >> X), ), 0, Strategy(), (y, ))
+        BohmTree(X, (Variable("f", X >> X), ), 0, Strategy(), (y, ))
     with raises(AxiomError):
         BohmTree(Y, (x, ), 0, Strategy(), ())
 
 
 def test_substitution_under_binder():
-    X = Ty('X')
-    c, g, x = Constant('c', X), Variable('g', X >> X), Variable('x', X)
+    X = Ty("X")
+    c, g, x = Constant("c", X), Variable("g", X >> X), Variable("x", X)
     assert Substitution({x: c})(g(x)) == g(c)
     assert Substitution({x: c})(g(c)) == g(c)
-    h = Variable('h', X >> (X >> (X >> X)))
-    f, y = Variable('f', X >> X), Variable('y', X)
+    h = Variable("h", X >> (X >> (X >> X)))
+    f, y = Variable("f", X >> X), Variable("y", X)
     z, y_ = Variable("z", X), Variable("y_", X)
     term = X(lambda y: f(y))
     assert Substitution({f: h(y)(z)})(term)\
@@ -500,8 +500,8 @@ def test_substitution_under_binder():
 
 def test_Application_without_freevars():
     """ A closed application of constants has an empty domain, see #542. """
-    X, Y = Ty('X'), Ty('Y')
-    f, x = (X >> Y)('f'), X('x')
+    X, Y = Ty("X"), Ty("Y")
+    f, x = (X >> Y)("f"), X("x")
     assert f(x).freevars == [] and f(x).dom == Ty() and f(x).cod == Y
     assert f(x).eval() == f.eval() @ x.eval() >> Diagram.ev(Y, X)
 
@@ -510,22 +510,22 @@ def test_Application_freevars_order():
     """ Free variables keep first-occurrence order rather than going through a
     set, whose iteration order depends on hashing, see #543. """
     A, B, C, W, Z = map(Ty, "ABCWZ")
-    f, F = (A >> (B >> (C >> W)))('f'), (W >> (A >> Z))('F')
-    body = F(f(A('a'))(B('b'))(C('c')))(A('a'))
+    f, F = (A >> (B >> (C >> W)))("f"), (W >> (A >> Z))("F")
+    body = F(f(A("a"))(B("b"))(C("c")))(A("a"))
     assert body.freevars == [] and body.dom == Ty()
 
     t = Ty()(lambda: A(lambda a: B(lambda b: C(
         lambda c: F(f(a)(b)(c))(a)))))
     inside = t.body.body.body
-    assert [x.name for x in inside.freevars] == ['a', 'b', 'c']
+    assert [x.name for x in inside.freevars] == ["a", "b", "c"]
     assert inside.dom == A @ B @ C
     assert t.cod == A >> (B >> (C >> Z))
 
 
 def test_Abstraction_of_unused_variable():
     """ Abstracting a variable absent from the body discards it, see #541. """
-    X, Y = Ty('X'), Ty('Y')
-    h = (X >> Y)('h')
+    X, Y = Ty("X"), Ty("Y")
+    h = (X >> Y)("h")
     t = Ty()(lambda: X(lambda x: h))
     assert t.freevars == [] and t.cod == X >> (X >> Y)
     curry, = t.eval().boxes
@@ -535,8 +535,8 @@ def test_Abstraction_of_unused_variable():
 def test_Abstraction_eval_preserves_dom_and_cod():
     """ Nested abstractions used to curry the wrong wire, see #544. """
     A, B, C, Z = map(Ty, "ABCZ")
-    g, h = (A >> (B >> Z))('g'), (A >> (B >> (C >> Z)))('h')
-    gg = (A >> (A >> Z))('gg')
+    g, h = (A >> (B >> Z))("g"), (A >> (B >> (C >> Z)))("h")
+    gg = (A >> (A >> Z))("gg")
     for t in [A(lambda a: g(a)),
               A(lambda a: B(lambda b: g(a)(b))),
               A(lambda a: B(lambda b: C(lambda c: h(a)(b)(c)))),
@@ -550,8 +550,8 @@ def test_Abstraction_eval_curries_the_right_wire():
     Binders of the same type have the same `dom` and `cod` whichever wire
     is curried, so only the diagram tells them apart, see #544.
     """
-    A, Z = Ty('A'), Ty('Z')
-    g = (A >> (A >> Z))('g')
+    A, Z = Ty("A"), Ty("Z")
+    g = (A >> (A >> Z))("g")
     swapped, straight = (A(lambda a: A(lambda b: g(a)(b))),
                          A(lambda a: A(lambda b: g(b)(a))))
     assert (swapped.dom, swapped.cod) == (straight.dom, straight.cod)
@@ -560,8 +560,8 @@ def test_Abstraction_eval_curries_the_right_wire():
 
 def test_nonlinear_eval():
     """ A repeated variable is copied, an unused one is discarded. """
-    X, Y = Ty('X'), Ty('Y')
-    g = (X >> (X >> Y))('g')
+    X, Y = Ty("X"), Ty("Y")
+    g = (X >> (X >> Y))("g")
     copied, = Ty()(lambda: X(lambda x: g(x)(x))).eval().boxes
     assert not copied.arg.is_linear
     assert any(isinstance(box, Copy) for box in copied.arg.boxes)
@@ -604,7 +604,7 @@ def test_eval_in_context():
 
 def test_discard():
     """ A discard in a closed diagram is a Discard, not a Copy with n=0. """
-    x = Ty('x')
+    x = Ty("x")
     assert Diagram.discard(x) == Copy(x, 0) == Discard(x)
     assert isinstance(Diagram.discard(x), Discard)
     from discopy import cat, closed  # noqa: F401  (used by eval)
@@ -619,8 +619,8 @@ def test_abstraction_eval_context():
     to a diagram with the type of the term (regression test for #562).
     """
     X, Y = Ty("X"), Ty("Y")
-    x, f = Variable('x', X), Variable('f', X >> Y)
-    g = Constant('g', X >> (X >> Y))
+    x, f = Variable("x", X), Variable("f", X >> Y)
+    g = Constant("g", X >> (X >> Y))
     t = Lambda(x, Lambda(f, f(x))(g(x)))
     assert t.eval().dom == t.dom and t.eval().cod == t.cod
 
@@ -634,7 +634,7 @@ def test_abstraction_eval_context():
 def test_abstraction_eval_left():
     """ A left abstraction evaluates as its right counterpart WLOG. """
     X, Y = Ty("X"), Ty("Y")
-    x, f = Variable('x', X), Variable('f', X >> Y)
+    x, f = Variable("x", X), Variable("f", X >> Y)
     assert Lambda(x, f(x), left=True).eval()\
         == Lambda(x, f(x)).eval()
 
@@ -651,21 +651,21 @@ def test_draw_copy_and_swap():
     one that does not raise.
     """
     from discopy import markov, symmetric
-    x, mx, sx = Ty('x'), markov.Ty('x'), symmetric.Ty('x')
+    x, mx, sx = Ty("x"), markov.Ty("x"), symmetric.Ty("x")
 
-    assert (Copy(x) >> Box('f', x @ x, x)).to_drawing()\
-        == (markov.Copy(mx) >> markov.Box('f', mx @ mx, mx)).to_drawing()
-    assert (Swap(x, x) >> Box('g', x @ x, x)).to_drawing()\
+    assert (Copy(x) >> Box("f", x @ x, x)).to_drawing()\
+        == (markov.Copy(mx) >> markov.Box("f", mx @ mx, mx)).to_drawing()
+    assert (Swap(x, x) >> Box("g", x @ x, x)).to_drawing()\
         == (symmetric.Swap(sx, sx)
-            >> symmetric.Box('g', sx @ sx, sx)).to_drawing()
-    assert (Copy(x) >> Swap(x, x) >> Box('h', x @ x, x)).to_drawing()\
+            >> symmetric.Box("g", sx @ sx, sx)).to_drawing()
+    assert (Copy(x) >> Swap(x, x) >> Box("h", x @ x, x)).to_drawing()\
         == (markov.Copy(mx) >> markov.Swap(mx, mx)
-            >> markov.Box('h', mx @ mx, mx)).to_drawing()
+            >> markov.Box("h", mx @ mx, mx)).to_drawing()
     assert Diagram.discard(x).to_drawing()\
         == markov.Diagram.discard(mx).to_drawing()
 
     # A non-linear term evaluates to such a diagram, so it draws too.
-    X = Ty('X')
+    X = Ty("X")
     assert X(lambda x: (X >> X)(lambda f: f(x))).eval().to_drawing()
 
 
@@ -863,19 +863,19 @@ def test_compound_name_is_lazy():
 
 
 def test_ev_at_the_unit():
-    x = Ty('x')
+    x = Ty("x")
     assert Diagram.ev(x, Ty()) == Id(x) and Ty() >> x == x ** Ty() == x
 
 
 def test_Eval_defaults_left():
-    X, Y = Ty('X'), Ty('Y')
+    X, Y = Ty("X"), Ty("Y")
     assert Eval(X >> Y) == Diagram.ev(Y, X) == Eval(X >> Y, left=True)
     assert Eval(X >> Y).dom == (X >> Y) @ X
 
 
 def test_Bubble_is_linear_and_has_no_term():
-    x = Ty('x')
-    f, g = Box('f', x, x), Box('g', x, x)
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
     assert f.bubble().is_linear and Diagram.copy(x).bubble(cod=x).is_linear
     with raises(AxiomError):
         (f.bubble() >> g).to_term()
