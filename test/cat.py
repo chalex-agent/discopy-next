@@ -789,13 +789,13 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
     "peirce.alpha.DoubleCut":
-    'c(sys.modules["discopy.peirce.alpha"].Box("p", data=v), is_dagger=True)',
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
     "peirce.alpha.Iterate": 'c((A := sys.modules["discopy.peirce.alpha"])'
-    '.Box("p", data=v), A.Box("q"), is_dagger=True)',
+    '.Box("p"), A.Box("q"), is_dagger=True)',
     "peirce.alpha.Erase":
-    'c(sys.modules["discopy.peirce.alpha"].Box("p", data=v))',
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
     "peirce.alpha.Insert":
-    'c(sys.modules["discopy.peirce.alpha"].Box("p", data=v).negative())',
+    'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
     "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
