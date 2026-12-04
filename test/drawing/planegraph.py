@@ -946,6 +946,19 @@ def test_Drawing_validate_attributes():
     assert h.add(zero) == h == zero.add(h)
 
 
+def test_Drawing_validate_attributes_of_a_bubble():
+    """ The wires of a bubble go straight through its opening and closing,
+    or end on them in a frame, rather than through their box nodes
+    (next#917). """
+    a, b, c, d = map(monoidal.Ty, "abcd")
+    f = monoidal.Box('f', a, a)
+    g = monoidal.Box('g', a @ b, c @ d).to_drawing()
+    for drawing in (f.bubble().to_drawing(), f.bubble().bubble().to_drawing(),
+                    g.bubble(draw_as_square=True), g.bubble(d @ c @ c, b),
+                    g.frame(g)):
+        drawing.validate_attributes()
+
+
 def test_Drawing_dagger():
     """ The reflection lists its nodes by index, whatever order the graph
     stores them in, reflects a valid drawing to a valid one, and the empty
