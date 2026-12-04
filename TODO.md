@@ -8,7 +8,7 @@
 > > [P3] `wire_label` drops an empty-string variable name.
 
 - [x] Ty.binder checks one parameter per wire, as Ty.feedback does
-- [ ] Ob.from_tree restores the variable
+- [x] Ob.from_tree restores the variable
 - [ ] Diagram.name_wires keeps the codomain names its boxes keep
 - [ ] Changelog fragments split into plain sentences
 - [ ] Empty-string names (cat.py:2780, config.py:113): declined, a variable name is an identifier and None is no name
