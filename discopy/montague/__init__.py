@@ -575,11 +575,18 @@ def to_term(diagram: abstract.Diagram) -> abstract.Term:
 
     >>> print(to_term(abstract.Box("f", n, n)))
     f(x0)
+    >>> to_term(abstract.Box("g", n, n @ n))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected a diagram with one output, got n @ n.
     """
     names = count()
 
     def fresh(typ):
         return abstract.Ty.Variable(f"x{next(names)}", typ)
+    if len(diagram.cod) != 1:
+        raise ValueError(
+            f"Expected a diagram with one output, got {diagram.cod}.")
     return read(diagram, [fresh(x) for x in diagram.dom], fresh)[0]
 
 
