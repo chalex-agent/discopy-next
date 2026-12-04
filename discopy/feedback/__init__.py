@@ -337,6 +337,17 @@ class Wire(monoidal.Wire):
         """ Reset an object to time step zero, used in :class:`Functor`. """
         return self.delay(-self.time_step)
 
+    def atoms(self) -> list[Wire]:
+        """
+        The wire at time step zero, which the string of a delayed wire
+        delays, e.g. ``x.d``.
+
+        >>> x = Wire('x')
+        >>> assert x.delay().atoms() == x.dagger().atoms() == [x]
+        """
+        return [atom.reset() if isinstance(atom, Wire) else atom
+                for atom in super().atoms()]
+
     def dagger(self) -> Wire:
         result = super().dagger()
         result.time_step = self.time_step

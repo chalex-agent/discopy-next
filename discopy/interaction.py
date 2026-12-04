@@ -1246,10 +1246,6 @@ class Net(compact.Diagram):
     ob = compact.Ty
     Trace = classmethod(compact.Diagram.dual_trace.__func__)
 
-    str_transparency = compact.Diagram.str_transparency.failing(
-        "The string of a self-dual wire reads back as a typed one, see "
-        "https://github.com/rel-int/discopy-next/issues/901.")
-
     @classmethod
     def environment(cls) -> dict:
         """
