@@ -405,7 +405,7 @@ class Mask(Matplotlib):
                     graph.positions[source], graph.positions[target],
                     source.kind == "box", target.kind == "box")
 
-    def draw_bezier(self, points, adaptive=True):
+    def draw_bezier(self, points, adaptive=True, color="black"):
         from matplotlib.patches import PathPatch
         from matplotlib.path import Path
         import matplotlib as mpl
