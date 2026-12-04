@@ -1628,22 +1628,17 @@ class TermBase(Serialisable):
             branches = self.branches()
         except ValueError:
             return False
-        return all(branch.follows(rule, unbox) for branch in branches)
-
-    def follows(self, rule: Callable[[tuple[bool, ...]], bool],
-                unbox: bool) -> bool:
-        """
-        Whether a term with no choice uses each variable as a rule says and
-        pops no box unless ``unbox``, see :meth:`lives_in`.
-        """
-        uses = self.uses()
-        free = [(variable, None, tuple(
-            pop for atom, pop in uses if atom == variable))
-            for variable in self.freevars]
-        return all(not phase and rule(pops)
-                   for _, phase, pops in self.scopes() + free)\
-            and (unbox or not any(
-                pop for atom, pop in uses if not isinstance(atom, Variable)))
+        for branch in branches:
+            uses = branch.uses()
+            free = [(variable, None, tuple(
+                pop for atom, pop in uses if atom == variable))
+                for variable in branch.freevars]
+            if any(phase or not rule(pops)
+                   for _, phase, pops in branch.scopes() + free)\
+                    or not unbox and any(pop for atom, pop in uses
+                                         if not isinstance(atom, Variable)):
+                return False
+        return True
 
     def substitute(self, substitution: dict[Variable, Value]) -> TermBase:
         """
@@ -2149,7 +2144,13 @@ class Value(TermBase):
 
     @abstractmethod
     def uses(self, popped: bool = False):  # pylint: disable=arguments-differ
-        """ The uses of its push, or of its pop when ``popped``. """
+        """
+        The uses of its push, or of its pop when ``popped``.
+
+        >>> x = Ty('x')
+        >>> a = Variable('a', x)
+        >>> assert a.uses() == [(a, False)] and a.uses(True) == [(a, True)]
+        """
 
     @abstractmethod
     def push(self, machine: Machine, location: str, scope: dict) -> None:
@@ -2188,6 +2189,13 @@ class Variable(Value):
         return substitution.get(self, self)
 
     def uses(self, popped=False):
+        """
+        The variable itself, pushed or popped.
+
+        >>> x = Ty('x')
+        >>> a = Variable('a', x)
+        >>> assert a.dagger().uses() == [(a, True)]
+        """
         return [(self, popped)]
 
     def push(self, machine, location, scope):
@@ -2238,6 +2246,15 @@ class Application(Value):
             atom for arg in self.args for atom in arg.atoms()]
 
     def uses(self, popped=False):
+        """
+        The arguments pushed then the box, or the box popped then the
+        arguments, as the machine runs them.
+
+        >>> x = Ty('x')
+        >>> a = Variable('a', x)
+        >>> f = Box('f', x @ x, x)
+        >>> assert f(a, a).dagger().uses() == [(f, True), (a, True), (a, True)]
+        """
         args = [use for arg in (self.args if popped else self.args[::-1])
                 for use in arg.uses(popped)]
         return [(self.box, True), *args] if popped\
@@ -2294,6 +2311,13 @@ class Push(TermBase):
         return Pop(self.value, self.location)
 
     def uses(self):
+        """
+        The uses of the value pushed.
+
+        >>> x = Ty('x')
+        >>> a = Variable('a', x)
+        >>> assert a.at('b').uses() == [(a, False)]
+        """
         return self.value.uses()
 
     def run(self, machine, scope):
@@ -2335,6 +2359,13 @@ class Pop(TermBase):
         return self.value.at(self.location)
 
     def uses(self):
+        """
+        The uses of the value popped.
+
+        >>> x = Ty('x')
+        >>> a = Variable('a', x)
+        >>> assert a.at('b').dagger().uses() == [(a, True)]
+        """
         return self.value.uses(True)
 
     def run(self, machine, scope):
@@ -2389,6 +2420,13 @@ class Sequence(TermBase):
         return self.id().then(*(term.dagger() for term in self.terms))
 
     def uses(self):
+        """
+        The uses of each term, the last one first, as it runs first.
+
+        >>> x = Ty('x')
+        >>> a = Variable('a', x)
+        >>> assert (a << a.dagger()).uses() == [(a, True), (a, False)]
+        """
         return [use for term in self.terms[::-1] for use in term.uses()]
 
     def branches(self):
@@ -2577,10 +2615,25 @@ class Exists(TermBase):
         return Exists(self.variables, self.body.dagger(), self.phases)
 
     def uses(self):
+        """
+        The uses of the body but those of the variables it binds.
+
+        >>> x = Ty('x')
+        >>> b = Variable('b', x)
+        >>> assert x.exists(lambda a: a << b).uses() == [(b, False)]
+        """
         return [(atom, pop) for atom, pop in self.body.uses()
                 if atom not in self.variables]
 
     def scopes(self):
+        """
+        Each variable it binds with its phase and its uses in the body,
+        then the bindings inside it.
+
+        >>> x = Ty('x')
+        >>> cap = x.exists(lambda a: a << a, phase=.5)
+        >>> assert cap.scopes() == [(Variable('a', x), .5, (False, False))]
+        """
         uses = self.body.uses()
         return [(variable, phase, tuple(
             pop for atom, pop in uses if atom == variable))
@@ -2663,9 +2716,23 @@ class Kappa(Exists):
         return self.desugar().dagger()
 
     def uses(self):
+        """
+        The uses of the term it desugars to.
+
+        >>> x = Ty('x')
+        >>> b = Variable('b', x)
+        >>> assert x(lambda a: b << a).uses() == [(b, False)]
+        """
         return self.desugar().uses()
 
     def scopes(self):
+        """
+        The bindings of the term it desugars to, its variables popped first.
+
+        >>> x = Ty('x')
+        >>> assert x(lambda a: a).scopes() == [
+        ...     (Variable('a', x), None, (True, False))]
+        """
         return self.desugar().scopes()
 
     def run(self, machine, scope):
