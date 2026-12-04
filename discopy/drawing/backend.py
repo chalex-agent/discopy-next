@@ -534,11 +534,39 @@ class Backend(ABC):
         luma = 0.299 * red + 0.587 * green + 0.114 * blue
         return "white" if luma < threshold else "black"
 
+    @staticmethod
+    def foreground(colour, *types):
+        """
+        The colour of a black wire or spider inside one coloured region, the
+        one on both sides of every wire of ``types``: readable over it, see
+        :meth:`readable_foreground`, e.g. a line of identity in the black
+        region of :mod:`~discopy.peirce.beta` is white. Any other colour is
+        kept as it is.
+
+        >>> from discopy.monoidal import Colour, Ty, Wire
+        >>> black, red = Colour("black"), Colour("red")
+        >>> Backend.foreground("black", Ty(Wire("x", black, black)))
+        'white'
+        >>> Backend.foreground("black", Ty(Wire("x", red, red)))
+        'black'
+        >>> Backend.foreground("black", Ty(Wire("x", black, red)))
+        'black'
+        """
+        regions = {getattr(region, "name", None)
+                   for typ in types for obj in getattr(typ, "inside", ())
+                   for region in (getattr(obj, "dom", None),
+                                  getattr(obj, "cod", None))}
+        if not isinstance(colour, str) or colour != "black"\
+                or len(regions) != 1 or None in regions:
+            return colour
+        return Backend.readable_foreground(*regions)
+
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
-                  style=None, linewidth=None, adaptive=True):
+                  style=None, linewidth=None, adaptive=True, color="black"):
         """ Draws a wire from source to target, possibly with a Bezier.
         An ``adaptive`` wire lies on the neutral canvas, so its stroke may
-        adapt to a dark page, see :meth:`Matplotlib.dark_gid`. """
+        adapt to a dark page, see :meth:`Matplotlib.dark_gid`, any other is
+        stroked in ``color``, see :meth:`foreground`. """
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, source[0], target[0])
 
@@ -562,8 +590,9 @@ class Backend(ABC):
         >>> plt.close(backend.axis.figure)
         """
 
-    def draw_bezier(self, points, adaptive=True):
-        """ Draws a cubic Bezier curve from a list of four control points. """
+    def draw_bezier(self, points, adaptive=True, color="black"):
+        """ Draws a cubic Bezier curve from a list of four control points,
+        stroked in ``color``, see :meth:`draw_wire`. """
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, max(x for x, _ in points))
 
@@ -751,7 +780,9 @@ class Backend(ABC):
             for step in [("line", piece[3]),
                          ("curve", piece[2], piece[1], piece[0])]], color)
 
-    def draw_braid_strand(self, source, target, middle, gap=0, adaptive=True):
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments
+    def draw_braid_strand(self, source, target, middle, gap=0, adaptive=True,
+                          color="black"):
         """
         Draws a single strand of a braid crossing the horizontal line at
         height ``middle``. The strand is vertical at both ends and diagonal in
@@ -761,11 +792,41 @@ class Backend(ABC):
         """
         control = self.braid_strand(source, target, middle)
         if not gap:
-            return self.draw_bezier(control, adaptive=adaptive)
+            return self.draw_bezier(
+                control, adaptive=adaptive, **self.stroke_params(color))
         self.draw_bezier(bezier_subcurve(control, 0, 0.5 - gap),
-                         adaptive=adaptive)
+                         adaptive=adaptive, **self.stroke_params(color))
         self.draw_bezier(bezier_subcurve(control, 0.5 + gap, 1),
-                         adaptive=adaptive)
+                         adaptive=adaptive, **self.stroke_params(color))
+
+    @staticmethod
+    def stroke_params(color) -> dict:
+        """
+        The keyword a wire in ``color`` passes to :meth:`draw_bezier` and
+        :meth:`draw_wire`, none for black, so that a backend overriding them
+        without ``color`` still draws every black wire.
+
+        >>> assert Backend.stroke_params("black") == {}
+        >>> assert Backend.stroke_params("white") == {"color": "white"}
+        >>> import numpy as np
+        >>> assert "color" in Backend.stroke_params(np.zeros(3))
+        """
+        return {} if isinstance(color, str) and color == "black"\
+            else {"color": color}
+
+    @staticmethod
+    def spider_color(box):
+        """
+        The colour of a spider, readable over the region it lies in, see
+        :meth:`foreground`.
+
+        >>> from discopy.peirce.beta import Spider, Ty
+        >>> Backend.spider_color(Spider(0, 1, Ty("x")))
+        'black'
+        >>> Backend.spider_color(Spider(0, 1, Ty("x")).negative())
+        'white'
+        """
+        return Backend.foreground(box.color, box.dom, box.cod)
 
     def draw_spiders(self, graph, draw_box_labels=True, **params):
         """ Draws a list of boxes depicted as spiders. """
@@ -862,6 +923,16 @@ class Backend(ABC):
             if top.y < bottom.y:
                 top, bottom = bottom, top
             typ = getattr(source, "x", None) or getattr(target, "x", None)
+            if top.x == bottom.x and source.kind == "box_dom"\
+                    and target.kind == "box_cod":
+                # A wire through a box drawn as wires, e.g. into a bubble,
+                # has the colours of its dom above the box, of its cod below.
+                middle = Point(top.x, (top.y + bottom.y) / 2)
+                separators += [
+                    ((top, top, middle), getattr(typ.cod, "name", None)),
+                    ((middle, middle, bottom),
+                     getattr(target.x.cod, "name", None))]
+                continue
             separators.append(
                 ((top, control, bottom), getattr(typ.cod, "name", None)))
         for node in graph.box_nodes:
@@ -1151,6 +1222,21 @@ class Backend(ABC):
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
             bend_out, bend_in = source.kind == "box", target.kind == "box"
+            color = self.foreground("black", typ)
+            if source.kind == "box_dom" and target.kind == "box_cod"\
+                    and source_position.x == target_position.x\
+                    and color != self.foreground("black", target.x):
+                # A wire into a bubble changes colour where its region does.
+                middle = Point(source_position.x, (
+                    source_position.y + target_position.y) / 2)
+                self.draw_wire(source_position, middle,
+                               adaptive=self.on_neutral_canvas(typ),
+                               **self.stroke_params(color))
+                self.draw_wire(middle, target_position,
+                               adaptive=self.on_neutral_canvas(target.x),
+                               **self.stroke_params(
+                                   self.foreground("black", target.x)))
+                continue
             if params.get("smooth_wires") and not (
                     bend_out or bend_in or is_frame_boundary):
                 middle = (source_position[1] + target_position[1]) / 2
@@ -1158,15 +1244,17 @@ class Backend(ABC):
                           (target_position[0], middle), target_position]
                 if overs is not None and not over_ports.isdisjoint(
                         (source, target)):
-                    overs.append((points, self.on_neutral_canvas(typ)))
+                    overs.append((points, self.on_neutral_canvas(typ), color))
                 else:
                     self.draw_bezier(
-                        points, adaptive=self.on_neutral_canvas(typ))
+                        points, adaptive=self.on_neutral_canvas(typ),
+                        **self.stroke_params(color))
                 continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
                 linewidth=(0 if is_frame_boundary else None),
-                adaptive=self.on_neutral_canvas(typ))
+                adaptive=self.on_neutral_canvas(typ),
+                **self.stroke_params(color))
             if overs is not None and (any(
                     n.kind == "box" and n.box.draw_as_spider
                     for n in (source, target))
@@ -1176,11 +1264,12 @@ class Backend(ABC):
                 overs.append(([source_position] + [
                     tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
                     for end in (source_position, target_position)]
-                    + [target_position], self.on_neutral_canvas(typ)))
-        for points, _ in overs or ():
+                    + [target_position], self.on_neutral_canvas(typ), color))
+        for points, _, _ in overs or ():
             self.draw_halo(points)
-        for points, adaptive in overs or ():
-            self.draw_bezier(points, adaptive=adaptive)
+        for points, adaptive, color in overs or ():
+            self.draw_bezier(
+                points, adaptive=adaptive, **self.stroke_params(color))
 
     def fill_fold(self, outer, inner, color):
         """
@@ -1297,9 +1386,12 @@ class Backend(ABC):
                        for dom, cod in self.crossing_wires(node)]
         _, middle = positions[node]
         adaptive = self.on_neutral_canvas(box.dom, box.cod)
+        color = self.foreground("black", box.dom, box.cod)
         if not getattr(box, "draw_as_braid", False):
-            self.draw_braid_strand(*left, middle, adaptive=adaptive)
-            self.draw_braid_strand(*right, middle, adaptive=adaptive)
+            self.draw_braid_strand(*left, middle, adaptive=adaptive,
+                                   color=color)
+            self.draw_braid_strand(*right, middle, adaptive=adaptive,
+                                   color=color)
             return
         # Keep the shadow roughly the same height, e.g. for a double braid,
         # by widening the (relative) gap when the braid is short.
@@ -1310,22 +1402,26 @@ class Backend(ABC):
         # The left wire goes under the right one unless the box is dagger.
         over, under = (left, right) if box.is_dagger else (right, left)
         if overs is not None:
-            self.draw_braid_strand(*under, middle, adaptive=adaptive)
-            overs.append((self.braid_strand(*over, middle), adaptive))
+            self.draw_braid_strand(*under, middle, adaptive=adaptive,
+                                   color=color)
+            overs.append((self.braid_strand(*over, middle), adaptive, color))
             return
         gap = min(0.3, 0.1 / height, 0.9 * height, abs(
             over[0][0] - over[1][0]) + abs(over[0][1] - over[1][1]))\
             if height else 0
-        self.draw_braid_strand(*under, middle, gap=gap, adaptive=adaptive)
-        self.draw_braid_strand(*over, middle, adaptive=adaptive)
+        self.draw_braid_strand(*under, middle, gap=gap, adaptive=adaptive,
+                               color=color)
+        self.draw_braid_strand(*over, middle, adaptive=adaptive, color=color)
 
     def draw_permutation(self, positions, node):
         """ Draw a permutation as a band of crossing wires. """
         middle = positions[node][1]
         adaptive = self.on_neutral_canvas(node.box.dom, node.box.cod)
+        color = self.foreground("black", node.box.dom, node.box.cod)
         for dom, cod in self.crossing_wires(node):
             self.draw_braid_strand(
-                positions[dom], positions[cod], middle, adaptive=adaptive)
+                positions[dom], positions[cod], middle, adaptive=adaptive,
+                color=color)
 
     def draw_boxes(self, graph, **params):
         drawing_methods = [
@@ -1982,7 +2078,7 @@ class Transposed(Backend):
 
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
-                  style=None, linewidth=None, adaptive=True):
+                  style=None, linewidth=None, adaptive=True, color="black"):
         """ Draw the curve :class:`Matplotlib` draws, as a cubic Bezier,
         since other backends bend wires vertically. """
         if linewidth == 0:
@@ -1990,15 +2086,18 @@ class Transposed(Backend):
         if style is not None:  # e.g. the arrow of a measure, straight
             self.parent.draw_wire(
                 self.map(source), self.map(target), style=style,
-                linewidth=linewidth, adaptive=adaptive)
+                linewidth=linewidth, adaptive=adaptive,
+                **self.stroke_params(color))
             return
         source, target = Point(*source), Point(*target)
         middle = Point(target.x, source.y) if bend_out\
             else Point(source.x, target.y)
-        self.draw_bezier(self.cubic([source, middle, target]), adaptive)
+        self.draw_bezier(self.cubic([source, middle, target]), adaptive,
+                         **self.stroke_params(color))
 
-    def draw_bezier(self, points, adaptive=True):
-        self.parent.draw_bezier(list(map(self.map, points)), adaptive)
+    def draw_bezier(self, points, adaptive=True, color="black"):
+        self.parent.draw_bezier(list(map(self.map, points)), adaptive,
+                                **self.stroke_params(color))
 
     def draw_halo(self, points):
         """ The halo of the parent, through the transposition.
@@ -2261,7 +2360,7 @@ class TikZ(Backend):
         super().draw_region_cell(left, right, facecolor)
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
-                  style=None, linewidth=None, adaptive=True):
+                  style=None, linewidth=None, adaptive=True, color="black"):
         out = -90 if not bend_out or source[0] == target[0]\
             else (180 if source[0] > target[0] else 0)
         inp = 90 if not bend_in or source[0] == target[0]\
@@ -2275,6 +2374,9 @@ class TikZ(Backend):
         if looseness != 1:
             style = ", ".join(  # ty: ignore[no-matching-overload]
                 [style] * bool(style) + [f"looseness={looseness}"])
+        if not (isinstance(color, str) and color == "black"):
+            style = ", ".join(  # ty: ignore[no-matching-overload]
+                [style] * bool(style) + [f"color={self.format_color(color)}"])
 
         cmd = (
             "\\draw [in={}, out={}{}] "
@@ -2289,13 +2391,16 @@ class TikZ(Backend):
             self.nodes[source], self.nodes[target]))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
-    def draw_bezier(self, points, adaptive=True):
+    def draw_bezier(self, points, adaptive=True, color="black"):
         for point in points:
             if tuple(point) not in self.nodes:
                 self.add_node(*point)
+        option = "" if isinstance(color, str) and color == "black"\
+            else f"[color={self.format_color(color)}] "
         self.edgelayer.append(
-            "\\draw ({}.center) .. controls ({}.center) and ({}.center) .. "
-            "({}.center);\n".format(*(self.nodes[tuple(p)] for p in points)))
+            "\\draw {}({}.center) .. controls ({}.center) and ({}.center) .. "
+            "({}.center);\n".format(
+                option, *(self.nodes[tuple(p)] for p in points)))
         super().draw_bezier(points)
 
     def draw_filled_shape(self, start, steps, color, stroke=False):
@@ -2345,7 +2450,7 @@ class TikZ(Backend):
         >>> print(tikz.nodelayer[0].split("]")[0] + "]")
         \\node [circle, fill=none, inner sep=0.1667em, label={center:{=}}]
         """
-        spiders = [(node, node.box.color, node.box.shape)
+        spiders = [(node, self.spider_color(node.box), node.box.shape)
                    for node in graph.nodes
                    if node.kind == "box" and node.box.draw_as_spider]
         for node, color, shape in spiders:
@@ -2562,12 +2667,14 @@ class Typst(Backend):
         super().draw_polygon(*points)
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
-                  style=None, linewidth=None, adaptive=True):
+                  style=None, linewidth=None, adaptive=True, color="black"):
         options: dict[str, TypstNode] = {
-            "stroke": self.stroke("black", linewidth)}
+            "stroke": self.stroke(color, linewidth)}
         cps = wire_bezier_points(source, target, bend_out)
         if style == "->":
-            cps, options["mark"] = None, Ident('(end: ">", fill: black)')
+            fill = "black" if isinstance(color, str) and color == "black"\
+                else self.color_expr(self.format_color(color))
+            cps, options["mark"] = None, Ident(f'(end: ">", fill: {fill})')
         if cps is not None:
             c1, c2 = cps
             self.body.append(
@@ -2592,14 +2699,14 @@ class Typst(Backend):
             )
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
-    def draw_bezier(self, points, adaptive=True):
+    def draw_bezier(self, points, adaptive=True, color="black"):
         start, first, second, end = points
         self.body.append(
             Call(
                 Ident("bezier"),
                 [self.coord(*start), self.coord(*end),
                  self.coord(*first), self.coord(*second)],
-                {"stroke": self.stroke()},
+                {"stroke": self.stroke(color)},
             )
         )
         super().draw_bezier(points)
@@ -2670,7 +2777,7 @@ class Typst(Backend):
         """
         if self.is_transparent(box.color):
             return []
-        colour = self.color_expr(self.format_color(box.color))
+        colour = self.color_expr(self.format_color(self.spider_color(box)))
         options = {"fill": Ident(colour), "stroke": self.stroke(linewidth=0.5)}
         size = self.nodesize * 0.15
         if box.shape == "rectangle":
@@ -2699,7 +2806,7 @@ class Typst(Backend):
             if node.kind != "box" or not node.box.draw_as_spider:
                 continue
             i, j = graph.positions[node]
-            hexcolour = self.format_color(node.box.color)
+            hexcolour = self.format_color(self.spider_color(node.box))
             self.body.extend(self.spider_shape(node.box, i, j))
             if draw_box_labels and node.box.drawing_name:
                 label = node.box.drawing_name
@@ -2812,6 +2919,19 @@ class Matplotlib(Backend):
         self.dark_count = 0
         super().__init__()
 
+    @staticmethod
+    def stroke_color(color):
+        """
+        The ``edgecolor`` of a stroke in ``color``: none for black, so that
+        the stroke takes matplotlib's, e.g. that of a label in a
+        :class:`~discopy.drawing.picture.Mask`.
+
+        >>> assert Matplotlib.stroke_color("black") is None
+        >>> assert Matplotlib.stroke_color("white") == "white"
+        """
+        return None if isinstance(color, str) and color == "black"\
+            else color
+
     def dark_gid(self, kind):
         """
         A fresh id prefixed ``dark-stroke`` or ``dark-fill``, tagging an
@@ -2892,12 +3012,12 @@ class Matplotlib(Backend):
             fontsize=params.get("fontsize_types", params.get("fontsize")))
 
     def draw_wire(self, source, target, bend_out=False, bend_in=False,
-                  style=None, linewidth=None, adaptive=True):
+                  style=None, linewidth=None, adaptive=True, color="black"):
         linewidth = self.linewidth if linewidth is None else linewidth
         if style == "->":  # pragma: no cover
             self.axis.arrow(
                 *(source + (target[0] - source[0], target[1] - source[1])),
-                head_width=.02, color="black")
+                head_width=.02, color=color)
         else:
             mid = (target[0], source[1])\
                 if bend_out else (source[0], target[1])
@@ -2905,7 +3025,7 @@ class Matplotlib(Backend):
                         [Path.MOVETO, Path.CURVE3, Path.CURVE3])
             self.axis.add_patch(PathPatch(
                 path, facecolor="none", linewidth=linewidth,
-                gid=self.dark_gid("stroke")
+                edgecolor=self.stroke_color(color), gid=self.dark_gid("stroke")
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
@@ -2923,12 +3043,13 @@ class Matplotlib(Backend):
             facecolor="none", edgecolor="white", capstyle="butt",
             linewidth=7 * self.linewidth))
 
-    def draw_bezier(self, points, adaptive=True):
+    def draw_bezier(self, points, adaptive=True, color="black"):
         path = Path(
             list(points),
             [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4])
         self.axis.add_patch(PathPatch(
             path, facecolor="none", linewidth=self.linewidth,
+            edgecolor=self.stroke_color(color),
             gid=self.dark_gid("stroke")
             if adaptive and self.linewidth else None))
         super().draw_bezier(points)
@@ -2963,13 +3084,15 @@ class Matplotlib(Backend):
                  if node.kind == "box" and node.box.draw_as_spider]
         groups = {}
         for node in nodes:
+            color = self.spider_color(node.box)
             groups.setdefault(
-                (node.box.shape, isinstance(node.box.color, str)
-                 and node.box.color == "black"), []).append(node)
+                (node.box.shape, isinstance(color, str)
+                 and color == "black"), []).append(node)
         for (shape, adaptive), group in groups.items():
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
-                node_color=[self.resolve(node.box.color) for node in group],
+                node_color=[self.resolve(self.spider_color(node.box))
+                            for node in group],
                 node_shape=SHAPES[shape], ax=self.axis,
                 node_size=300 * params.get("nodesize", 1)
             ).set_gid(self.dark_gid("fill") if adaptive else None)
