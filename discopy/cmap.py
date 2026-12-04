@@ -211,9 +211,9 @@ class CMap[category](
     ...     Box("g", Z @ Z, Z),
     ... ])
     >>> cm = f @ Z >> X @ g
-    >>> # apex: 10 : x, 11 : z ⊢ 2 : x, 1 : y, 0 : z
-    >>> # f:    3 : x, 4 : y ⊢ 6 : x, 5 : z
-    >>> # g:    7 : z, 8 : z ⊢ 9 : z
+    >>> # apex: 10 : X, 11 : Z ⊢ 2 : X, 1 : Y, 0 : Z
+    >>> # f:    3 : X, 4 : Y ⊢ 6 : X, 5 : Z
+    >>> # g:    7 : Z, 8 : Z ⊢ 9 : Z
     >>> cm.edges == Permutation.from_cycles([
     ...     (0, 3), (1, 4), (2, 8), (5, 7), (6, 10), (9, 11)], 12)
     True
