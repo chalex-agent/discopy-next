@@ -1231,9 +1231,9 @@ def backend(name: BackendName | None = None,
 
     Example
     -------
-    >>> with backend('jax'):  # doctest: +EXTRA
+    >>> with backend("jax"):  # doctest: +EXTRA
     ...     assert type(Matrix([0, 1, 1, 0], 2, 2).array).__module__\\
-    ...         == 'jaxlib._jax'
+    ...         == "jaxlib._jax"
     """
     name = name or _stack[-1]
     _stack.append(name)
@@ -1256,10 +1256,10 @@ def set_backend(name: BackendName) -> None:
     -------
     >>> set_backend("jax")
     >>> assert type(Matrix([0, 1, 1, 0], 2, 2).array).__module__\\
-    ...     == 'jaxlib._jax'  # doctest: +EXTRA
+    ...     == "jaxlib._jax"  # doctest: +EXTRA
     >>> set_backend("numpy")
     >>> assert type(Matrix([0, 1, 1, 0], 2, 2).array).__module__\\
-    ...     == 'numpy'
+    ...     == "numpy"
     """
     backend.__wrapped__.__defaults__[1][-1] = name
 

@@ -363,7 +363,7 @@ class QuantumGate(Box):
     >>> from sympy.abc import phi  # doctest: +EXTRA
     >>> import numpy as np
     >>> assert QuantumGate("U", qubit, qubit, np.eye(2)).data == [1, 0, 0, 1]
-    >>> assert QuantumGate('U', qubit, qubit, [phi, 0, 0, 1]).free_symbols\\
+    >>> assert QuantumGate("U", qubit, qubit, [phi, 0, 0, 1]).free_symbols\\
     ...     == {phi}
     """
     is_mixed = False

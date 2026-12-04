@@ -471,7 +471,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         -------
         >>> a, b = Ty("a"), Ty("b")
         >>> Diagram.cups(a.l @ b, b.r @ a).draw(figsize=(3, 1),\\
-        ... margins=(0.3, 0.05), doctest='docs/_static/rigid/cups.svg')
+        ... margins=(0.3, 0.05), doctest="docs/_static/rigid/cups.svg")
 
         .. image:: /_static/rigid/cups.svg
             :align: center
@@ -491,7 +491,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         -------
         >>> a, b = Ty("a"), Ty("b")
         >>> Diagram.caps(a.r @ b, b.l @ a).draw(figsize=(3, 1),\\
-        ... margins=(0.3, 0.05), doctest='docs/_static/rigid/caps.svg')
+        ... margins=(0.3, 0.05), doctest="docs/_static/rigid/caps.svg")
 
         .. image:: /_static/rigid/caps.svg
             :align: center
@@ -918,7 +918,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
     -------
     >>> n = Ty("n")
     >>> Cup(n, n.r).draw(figsize=(2,1), margins=(0.5, 0.05),\\
-    ... doctest='docs/_static/rigid/cup.svg')
+    ... doctest="docs/_static/rigid/cup.svg")
 
     .. image:: /_static/rigid/cup.svg
         :align: center
@@ -999,7 +999,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
     -------
     >>> n = Ty("n")
     >>> Cap(n, n.l).draw(figsize=(2,1), margins=(0.5, 0.05),\\
-    ... doctest='docs/_static/rigid/cap.svg')
+    ... doctest="docs/_static/rigid/cap.svg")
 
     .. image:: /_static/rigid/cap.svg
         :align: center

@@ -50,7 +50,7 @@ Example
 >>> from discopy.lambek.pregroup import Word, Cup, Diagram, Functor
 >>> s, n = map(pregroup.Ty, "sn")
 >>> Alice, loves, Bob\\
-...     = Word('Alice', n), Word('loves', n.r @ s @ n.l), Word('Bob', n)
+...     = Word("Alice", n), Word("loves", n.r @ s @ n.l), Word("Bob", n)
 >>> who = Word("who", n.r @ n @ (n.r @ s).l)
 >>> noun_phrase = Alice @ who @ loves @ Bob\\
 ...     >> Cup(n, n.r) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l, n)
