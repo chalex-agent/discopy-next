@@ -60,4 +60,4 @@
 - [WIP] @T-f7550135-2026-12-04 14:59 PR, CI, cubic review, merge
 - [x] toumix: draw the derivation with DisCoPy too (Tree.to_diagram)
 - [x] toumix: print a quantifier with its binder, E.exists(lambda z: ...)
-- [WIP] @T-f7550135-2026-12-04 15:13 toumix: will and do as higher-order constants, not the identity
+- [x] toumix: will and do as higher-order constants, not the identity
