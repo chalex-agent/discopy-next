@@ -28,8 +28,7 @@ MARKOV += tuple(Markov.ob(*MARKOV[i:i + 2]) for i in range(0, 8, 2))
 def equal(left, right):
     """ Equality of lenses up to sliding, decided by the hypergraph. """
     return (left.dom, left.cod) == (right.dom, right.cod)\
-        and left.to_int().inside.to_hypergraph()\
-        == right.to_int().inside.to_hypergraph()
+        and left.comb().to_hypergraph() == right.comb().to_hypergraph()
 
 
 def traced():
@@ -125,19 +124,21 @@ def test_symmetric_axioms():
 
 
 def test_to_int():
-    assert f.to_int().dom == IntTy[T](x, x_)
-    assert f.to_int().cod == IntTy[T](y, y_)
-    assert f.to_int().inside == f.forward @ y_ >> y @ f.backward
+    with raises(TypeError, match="not a balanced traced category"):
+        f.to_int()
     from discopy.feedback.symmetric import Box as FBox, Ty as FT
     a, a_, b, b_, c, c_, r, q = map(
         FT, ["a", "a'", "b", "b'", "c", "c'", "r", "q"])
     A, B, C = (lens.Ty[FT](*pair) for pair in ((a, a_), (b, b_), (c, c_)))
     first = Traced(A, B, FBox("f", a, b @ r), FBox("f'", r @ b_, a_), r)
     second = Traced(B, C, FBox("g", b, c @ q), FBox("g'", q @ c_, b_), q)
+    assert first.to_int().dom == IntTy[FT](a, a_)
+    assert first.to_int().cod == IntTy[FT](b, b_)
+    assert first.to_int().inside == first.forward @ b_ >> b @ first.backward
     assert (first >> second).to_int().inside.to_hypergraph()\
         == (first.to_int() >> second.to_int()).inside.to_hypergraph()
-    assert Symmetric.id(X).to_int().inside.to_hypergraph()\
-        == f.to_int().id(IntTy[T](x, x_)).inside.to_hypergraph()
+    assert Traced.id(A).to_int().inside.to_hypergraph()\
+        == first.to_int().id(IntTy[FT](a, a_)).inside.to_hypergraph()
 
 
 def random_traced(seed):
@@ -287,7 +288,7 @@ def test_markov_is_symmetric():
     assert isinstance(l, Symmetric)
     assert l.residual == x and l.backward == l.put
     assert l.forward == markov.Diagram.copy(x) >> l.get @ x
-    assert l.to_int().inside.to_hypergraph() == (
+    assert l.comb().to_hypergraph() == (
         markov.Diagram.copy(x) @ y_ >> l.get @ x @ y_ >> y @ l.put
     ).to_hypergraph()
     assert l.to_markov().get.to_hypergraph() == l.get.to_hypergraph()

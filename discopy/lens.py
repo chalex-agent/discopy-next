@@ -21,12 +21,12 @@ When the underlying category is cartesian, a lens is a pair `(get, put)`
 with the residual normalised to `x` by copying, the bidirectional accessors
 of :cite:t:`ClarkeEtAl20`; when it is traced, a lens is an integer
 diagram :mod:`~discopy.interaction` with the residual as the wire between
-the two legs. Two lenses are equal when their representatives are; the
-quotient by sliding a morphism across the residual is decided by
-:meth:`Symmetric.to_int` for diagrams in the free traced category and by
-:meth:`Symmetric.to_markov` when copy is natural, i.e. in a cartesian
-category: over a Markov category, `to_markov` forgets the correlation
-between output and residual.
+the two legs, see :meth:`Symmetric.to_int`. Two lenses are equal when their
+representatives are; the quotient by sliding a morphism across the residual
+is decided by :meth:`Symmetric.comb` for diagrams in the free traced
+category and by :meth:`Symmetric.to_markov` when copy is natural, i.e. in a
+cartesian category: over a Markov category, `to_markov` forgets the
+correlation between output and residual.
 
 Summary
 -------
@@ -158,6 +158,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
             then
             tensor
             swap
+            comb
             to_int
             to_markov
     """
@@ -178,8 +179,8 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     @classmethod
     def Equation(cls, *terms: Symmetric) -> AbstractEquation:
         """
-        The equation of a law, compared by the boundary of its terms and the
-        inside of their :meth:`to_int` up to the equation of the underlying
+        The equation of a law, compared by the boundary of its terms and
+        their :meth:`comb` up to the equation of the underlying
         category, e.g. its hypergraph, so that two lenses are equal when they
         wire the same legs, whatever their residual.
 
@@ -194,7 +195,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> assert M.Equation(lens, lens >> M.id(A))
         """
         return Equation(*terms, up_to=lambda lens: (
-            lens.dom, lens.cod, quotient(cls.category, lens.to_int().inside)))
+            lens.dom, lens.cod, quotient(cls.category, lens.comb())))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **params):
@@ -306,7 +307,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> assert (f >> g).forward\\
         ...     == f.forward >> g.forward @ m >> z @ Diagram.swap(n, m)
         >>> assert (f >> g).backward == m @ g.backward >> f.backward
-        >>> (f >> g).to_int().draw(doctest="docs/_static/lens/then.svg")
+        >>> (f >> g).comb().draw(doctest="docs/_static/lens/then.svg")
 
         .. image:: /_static/lens/then.svg
             :align: center
@@ -346,7 +347,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         ...     == f.forward @ h.forward >> y @ Diagram.swap(m, w) @ k
         >>> assert (f @ h).backward\\
         ...     == m @ Diagram.swap(k, y_) @ w_ >> f.backward @ h.backward
-        >>> (f @ h).to_int().draw(doctest="docs/_static/lens/tensor.svg")
+        >>> (f @ h).comb().draw(doctest="docs/_static/lens/tensor.svg")
 
         .. image:: /_static/lens/tensor.svg
             :align: center
@@ -385,30 +386,55 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         return cls.lift(cls.category.swap(left.positive, right.positive),
                         cls.category.swap(right.negative, left.negative))
 
-    def to_int(self) -> interaction.Compact:
+    def comb(self):
         """
-        The integer diagram `dom.positive @ cod.negative -> cod.positive @
-        dom.negative` of a lens over a traced category: the two legs side
-        by side with the residual as the wire between them, no swap, so that
-        composition of lenses is the symmetric feedback of
-        :mod:`~discopy.interaction` up to the axioms of traced categories,
-        and the tensor is that of integer diagrams up to the swap of the
-        negative halves.
+        The morphism `dom.positive @ cod.negative -> cod.positive @
+        dom.negative` of the underlying category: the two legs side by side
+        with the residual as the wire between them, no swap. It is
+        dinatural in the residual, i.e. sliding a morphism across it is
+        interchange, so it is well-defined on lenses, but it is not a
+        functor: composing combs needs a trace, see :meth:`to_int`.
 
         >>> from discopy.symmetric import Ty as T, Box
         >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
         >>> f = Symmetric(Ty(x, x_), Ty(y, y_),
         ...           Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
-        >>> f.to_int().draw(doctest="docs/_static/lens/to-int.svg")
+        >>> assert f.comb() == f.forward @ y_ >> y @ f.backward
+        >>> f.comb().draw(doctest="docs/_static/lens/comb.svg")
 
-        .. image:: /_static/lens/to-int.svg
+        .. image:: /_static/lens/comb.svg
             :align: center
         """
-        inside = self.forward @ self.cod.negative\
+        return self.forward @ self.cod.negative\
             >> self.cod.positive @ self.backward
+
+    def to_int(self) -> interaction.Ribbon:
+        """
+        The integer diagram of a lens over a symmetric traced category,
+        i.e. its :meth:`comb` in :func:`interaction.Int
+        <discopy.interaction.Int>` of the category: the strict monoidal
+        functor of :cite:t:`DiLavoreRoman19` from optics to the
+        Int-construction, so that composition of lenses is the symmetric
+        feedback of :mod:`~discopy.interaction` up to the axioms of traced
+        categories, and the tensor is that of integer diagrams up to the
+        swap of the negative halves.
+
+        Raises
+        ------
+        TypeError
+            When the category is not traced.
+
+        Example
+        -------
+        >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram
+        >>> x, x_, y, y_, m = map(T, ["x", "x'", "y", "y'", "m"])
+        >>> f = Symmetric[Diagram](Ty[T](x, x_), Ty[T](y, y_),
+        ...           Box("f", x, y @ m), Box("f'", m @ y_, x_), m)
+        >>> assert f.to_int().inside == f.comb()
+        """
         ob = interaction.Ty[self.ob.natural]
-        diagram = interaction.Compact[self.category]
-        return diagram(inside, ob(*self.dom), ob(*self.cod))
+        diagram = interaction.Int(self.category)
+        return diagram(self.comb(), ob(*self.dom), ob(*self.cod))
 
     def to_markov(self) -> Markov:
         """
@@ -528,7 +554,7 @@ class Markov(Symmetric):
     ...            Box("get", x, y), Box("put", x @ y_, x_))
     >>> assert f.residual == x and f.backward == f.put
     >>> assert f.forward == Diagram.copy(x) >> f.get @ x
-    >>> f.to_int().draw(doctest="docs/_static/lens/markov.svg")
+    >>> f.comb().draw(doctest="docs/_static/lens/markov.svg")
 
     .. image:: /_static/lens/markov.svg
         :align: center
@@ -714,7 +740,7 @@ class Comarkov(Markov, MarkovCategory):
     >>> assert copy.put == Diagram.discard(x) @ Diagram.merge(x_)
     >>> assert Comarkov.discard(X).put\\
     ...     == Diagram.discard(x) @ Diagram.noise(x_)
-    >>> copy.to_int().draw(doctest="docs/_static/lens/copy.svg")
+    >>> copy.comb().draw(doctest="docs/_static/lens/copy.svg")
 
     .. image:: /_static/lens/copy.svg
         :align: center
@@ -818,7 +844,7 @@ class Prism(Symmetric):
     ...           Box("match", x, x_ @ y), Box("build", y_, x_))
     >>> assert f.residual == x_
     >>> assert f.backward == x_ @ f.build >> Diagram.merge(x_)
-    >>> f.to_int().draw(doctest="docs/_static/lens/prism.svg")
+    >>> f.comb().draw(doctest="docs/_static/lens/prism.svg")
 
     .. image:: /_static/lens/prism.svg
         :align: center
