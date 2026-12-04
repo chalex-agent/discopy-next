@@ -8,4 +8,4 @@
 
 - [x] Recover the 48 attachments from the pre-marimo .ipynb into docs/_static/tallcat/
 - [x] Redraw the braid figures with discopy.braided, asserting the equations
-- [ ] Check the docs build renders every image
+- [x] Check the docs build renders every image
