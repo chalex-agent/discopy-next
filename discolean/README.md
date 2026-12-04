@@ -224,7 +224,7 @@ to, bent, by induction on the term, hence full.
 
 - The compact semicategory is given by generators and equations. There is no
   structure of compact semicategories and no theorem that this one is free
-  among them ([next#NNN](https://github.com/rel-int/discopy-next/issues/NNN)).
+  among them ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
   The theorem holds for any equations between those of `Eqv` and those the
   interaction validates, since the first are enough for full and the second
   sound for faithful.
