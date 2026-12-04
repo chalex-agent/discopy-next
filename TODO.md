@@ -25,6 +25,6 @@
 - [x] Empty peirce types carry white or black; Model.__call__ raises on any other colour; alpha.Ty restricted or test/cat.py EXAMPLES checked
 - [x] No redundant cuts in black: & | relative_sum par in either colour with the fewest cuts; negative_functor reuses one functor
 - [x] Cut to_tree without arg, serialised_attrs cleaned, dagger checked; drop beta.Box.flags, Ty.Constant = None and the stale ty: ignore
-- [ ] beta.Model axioms declared so vulture sees @axiom; whitelist entries removed; black_copy_counit vs black_speciality checked against Fig. 3 and Fig. 9
+- [WIP] @T-01a24090-2026-12-04 11:53 beta.Model axioms declared so vulture sees @axiom; whitelist entries removed; black_copy_counit vs black_speciality checked against Fig. 3 and Fig. 9
 - [ ] Coloured strategies for alpha/beta Ty and Diagram, enrolled in proptest; doctest coverage of alpha.py and beta.py
 - [ ] changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
