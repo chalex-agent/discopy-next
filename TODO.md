@@ -10,6 +10,6 @@
 - [x] test/peirce/beta.py:383 two-element models with equal and unequal pairs
 - [x] monoidal.py:3490 given drawings reflected for a daggered box
 - [x] monoidal.py:3808 dict ar_map into Drawing falls back to to_drawing
-- [WIP] @T-8932a954-2026-12-04 18:30 alpha.py:538 double cuts inside named cuts
+- [x] alpha.py:538 double cuts inside named cuts
 - [WIP] @T-8932a954-2026-12-04 18:30 rigid.py:868 rotated box with given drawings
 - [WIP] @T-8932a954-2026-12-04 18:30 formula.py:694 docstring sentence
