@@ -22,9 +22,9 @@ def test_backend():
     import jax.numpy
     import torch
     assert isinstance(Tensor.id().array, np.ndarray)
-    with backend('jax'):
+    with backend("jax"):
         assert isinstance(Tensor.id().array, jax.numpy.ndarray)
-        with backend('pytorch'):
+        with backend("pytorch"):
             assert isinstance(Tensor.id().array, torch.Tensor)
         assert isinstance(Tensor.id().array, jax.numpy.ndarray)
     assert isinstance(Tensor.id().array, np.ndarray)
@@ -32,7 +32,7 @@ def test_backend():
 
 def test_Dim():
     with raises(TypeError):
-        Dim('a')
+        Dim("a")
     with raises(ValueError):
         Dim(-1)
     dim = Dim(2, 3)
@@ -48,7 +48,7 @@ def test_Dim():
 
 
 def test_Dim_unwind():
-    f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
+    f = Box("f", Dim(2), Dim(2), [1, 0, 0, 1])
     assert Dim(2).unwind() == Dim(2)
     assert f.to_hypergraph().to_diagram() == f
     assert (f @ f).foliation().inside == (Diagram.Layer(f, f), )
@@ -95,8 +95,8 @@ def test_Spider_to_tn():
 def test_Spider_to_tn_pytorch():
     pytest.importorskip("torch")
     try:
-        with backend('pytorch') as np:
-            tn.set_default_backend('pytorch')
+        with backend("pytorch") as np:
+            tn.set_default_backend("pytorch")
             from torch import float64
 
             d = Dim(2)
@@ -108,7 +108,7 @@ def test_Spider_to_tn_pytorch():
             result = tn.contractors.auto(*tensor.to_tn()).tensor
             assert result.item() == 3
     finally:
-        tn.set_default_backend('numpy')
+        tn.set_default_backend("numpy")
 
 
 def test_Tensor_cups():
@@ -167,8 +167,8 @@ def test_Tensor_tensor():
     assert v @ v == Tensor([1, 0, 0, 0], dom=Dim(1), cod=Dim(2, 2))
     assert v @ v.dagger() == v << v.dagger()
 
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
-    f, g = frobenius.Box('f', x, x), frobenius.Box('g', y, y)
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f, g = frobenius.Box("f", x, x), frobenius.Box("g", y, y)
     ob, ar = {x: 2, y: 3}, {f: [1, 0, 0, 1], g: list(range(9))}
     F = Functor(ob, ar)
     assert F(f) @ F(g) == F(f @ g)
@@ -187,7 +187,7 @@ def test_tensor_spiders():
 
 
 def test_Functor_repr():
-    x = frobenius.Ty('x')
+    x = frobenius.Ty("x")
     F = Functor({x: 2}, {}, dom=frobenius.Diagram, dtype=bool)
     assert repr(F) ==\
         "tensor.Functor(ob_map={frobenius.Ty(frobenius.Wire('x')): 2}, "\
@@ -195,8 +195,8 @@ def test_Functor_repr():
 
 
 def test_Functor_call():
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
-    f, g = frobenius.Box('f', x @ x, y), frobenius.Box('g', y, frobenius.Ty())
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f, g = frobenius.Box("f", x @ x, y), frobenius.Box("g", y, frobenius.Ty())
     ob = {x: 2, y: 3}
     ar = {f: list(range(2 * 2 * 3)), g: list(range(3))}
     F = Functor(ob, ar)
@@ -211,9 +211,9 @@ def test_Functor_call():
     "module", [rigid, pivotal, compact, frobenius, pregroup],
     ids=lambda module: module.__name__)
 def test_Functor_bends_a_compound_image_as_a_diagram_does(module):
-    n, s = module.Ty('n'), module.Ty('s')
-    Alice, Bob = module.Box('Alice', s[:0], n), module.Box('Bob', s[:0], n)
-    loves = module.Box('loves', s[:0], n.r @ s @ n.l)
+    n, s = module.Ty("n"), module.Ty("s")
+    Alice, Bob = module.Box("Alice", s[:0], n), module.Box("Bob", s[:0], n)
+    loves = module.Box("loves", s[:0], n.r @ s @ n.l)
     F = Functor({n: Dim(2, 3), s: Dim(1)}, {
         Alice: list(range(6)), loves: list(range(36)),
         Bob: list(range(6, 0, -1))}, dom=module.Diagram, dtype=int)
@@ -232,8 +232,8 @@ def test_Functor_bends_a_compound_image_as_a_diagram_does(module):
     ids=lambda module: module.__name__)
 @pytest.mark.parametrize("image", [Dim(2, 3), Dim(2, 2)], ids=repr)
 def test_Functor_rotates_a_compound_image_as_a_diagram_does(module, image):
-    n, m = module.Ty('n'), module.Ty('m')
-    g = module.Box('g', n, n @ m)
+    n, m = module.Ty("n"), module.Ty("m")
+    g = module.Box("g", n, n @ m)
     size = int(np.prod(image.inside))
     F = Functor({n: image, m: Dim(2)}, {g: list(range(2 * size * size))},
                 dom=module.Diagram, dtype=int)
@@ -246,7 +246,7 @@ def test_Functor_rotates_a_compound_image_as_a_diagram_does(module, image):
 
 
 def test_Functor_maps_Dim_with_its_ob_map():
-    f = Box('f', Dim(2), Dim(2), [0, 1, 1, 0])
+    f = Box("f", Dim(2), Dim(2), [0, 1, 1, 0])
     F = Functor({Dim(2): Dim(3)}, {f: list(range(9))}, dom=Diagram)
     assert F(Dim(2)) == Dim(3) and F(Dim(2, 2)) == Dim(3, 3)
     assert F(Dim(1)) == Dim(1)
@@ -262,8 +262,8 @@ def test_Functor_call_opt_einsum_missing(monkeypatch):
     import discopy.config
     monkeypatch.setattr(discopy.config, "MAX_EINSUM_INDICES", 0)
     monkeypatch.setitem(sys.modules, "opt_einsum", None)
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
-    f, g = frobenius.Box('f', x @ x, y), frobenius.Box('g', y, frobenius.Ty())
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f, g = frobenius.Box("f", x @ x, y), frobenius.Box("g", y, frobenius.Ty())
     F = Functor({x: 2, y: 3}, {f: list(range(2 * 2 * 3)), g: list(range(3))})
     with raises(ImportError, match="opt_einsum"):
         F(f >> g)
@@ -282,16 +282,16 @@ def test_Functor_call_opt_einsum_other_import_error(monkeypatch):
             raise ImportError("broken", name="not_opt_einsum")
         return real_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", fake_import)
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
-    f, g = frobenius.Box('f', x @ x, y), frobenius.Box('g', y, frobenius.Ty())
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f, g = frobenius.Box("f", x @ x, y), frobenius.Box("g", y, frobenius.Ty())
     F = Functor({x: 2, y: 3}, {f: list(range(2 * 2 * 3)), g: list(range(3))})
     with raises(ImportError, match="broken"):
         F(f >> g)
 
 
 def test_Functor_swap():
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
-    f, g = frobenius.Box('f', x, x), frobenius.Box('g', y, y)
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f, g = frobenius.Box("f", x, x), frobenius.Box("g", y, y)
     F = Functor({x: 2, y: 3}, {f: [1, 2, 3, 4], g: list(range(9))})
     assert F(f @ g >> frobenius.Swap(x, y)) == \
            F(frobenius.Swap(x, y) >> g @ f)
@@ -304,8 +304,8 @@ def test_AxiomError():
 
 
 def test_Functor_sum():
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
-    f = frobenius.Box('f', x, y)
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    f = frobenius.Box("f", x, y)
     F = Functor({x: 1, y: 2}, {f: [1, 0]})
     assert F(f + f) == F(f) + F(f)
 
@@ -334,10 +334,10 @@ def test_Tensor_subs():
 def test_symbolic_eval_is_functorial():
     sympy = pytest.importorskip("sympy")
     from sympy.abc import x, y
-    f = Box('f', Dim(2), Dim(2), [x, 0, 0, y])
+    f = Box("f", Dim(2), Dim(2), [x, 0, 0, y])
     F = lambda diagram: diagram.eval(dtype=sympy.Expr)
     assert F(f >> f) == F(f) >> F(f)
-    n, s = compact.Ty('n'), compact.Box('s', compact.Ty(), compact.Ty())
+    n, s = compact.Ty("n"), compact.Box("s", compact.Ty(), compact.Ty())
     G = Functor({n: Dim(2)}, {s: [x]}, dom=compact.Diagram, dtype=sympy.Expr)
     loop = compact.Cap(n, n.r) >> compact.Cup(n, n.r)
     assert G(loop @ s) == Tensor[sympy.Expr]([2 * x], Dim(1), Dim(1))
@@ -345,9 +345,9 @@ def test_symbolic_eval_is_functorial():
 
 def test_Functor_pytorch_keeps_float32():
     torch = pytest.importorskip("torch")
-    x = frobenius.Ty('x')
-    g = frobenius.Box('g', x, x)
-    with backend('pytorch'):
+    x = frobenius.Ty("x")
+    g = frobenius.Box("g", x, x)
+    with backend("pytorch"):
         F = Functor(
             {x: 2}, {g: torch.ones(2, 2, dtype=torch.float32)}, dtype=None)
         assert F(g >> g).array.dtype == torch.float32
@@ -374,40 +374,40 @@ def test_Diagram_eval_plumbing_has_the_dtype_of_the_identity():
 
 
 def test_Box():
-    f = Box[int]('f', Dim(2), Dim(2), [0, 1, 1, 0])
+    f = Box[int]("f", Dim(2), Dim(2), [0, 1, 1, 0])
     assert repr(f) == "tensor.Box[int]('f', Dim(2), Dim(2), data=[0, 1, 1, 0])"
     assert {f: 42}[f] == 42
 
 
 def test_Box_with_array_data_compares_and_hashes():
-    a = Box('h', Dim(2), Dim(2), np.array([0, 1, 1, 0]))
-    b = Box('h', Dim(2), Dim(2), np.array([0, 1, 1, 1]))
-    c = Box('h', Dim(2), Dim(2), [[0, 1], [1, 0]])
-    assert a != b and a == c == Box('h', Dim(2), Dim(2), [0, 1, 1, 0])
+    a = Box("h", Dim(2), Dim(2), np.array([0, 1, 1, 0]))
+    b = Box("h", Dim(2), Dim(2), np.array([0, 1, 1, 1]))
+    c = Box("h", Dim(2), Dim(2), [[0, 1], [1, 0]])
+    assert a != b and a == c == Box("h", Dim(2), Dim(2), [0, 1, 1, 0])
     assert len({a, b, c, a @ b}) == 3
 
 
 def test_Box_with_nan_equals_itself():
     import pickle
-    nan = float('nan')
+    nan = float("nan")
     for data in ([[nan, 1], [0, 1]], np.array([[nan, 1], [0, 1]])):
-        f = Box('f', Dim(2), Dim(2), data)
+        f = Box("f", Dim(2), Dim(2), data)
         copy = pickle.loads(pickle.dumps(f))
         assert f == f == f.dagger().dagger() == copy
         assert hash(f) == hash(f.dagger().dagger()) == hash(copy)
-        assert f != Box('f', Dim(2), Dim(2), [[1., 1], [0, 1]])
+        assert f != Box("f", Dim(2), Dim(2), [[1., 1], [0, 1]])
         image = Tensor[float]([[1, 0], [0, 1]], Dim(2), Dim(2))
         F = Functor({Dim(2): Dim(2)}, {f: image}, dom=Diagram, dtype=float)
         assert F(f) == image
-    g, h = (Box('g', Dim(2), Dim(1), [x, 0])
+    g, h = (Box("g", Dim(2), Dim(1), [x, 0])
             for x in (complex(nan, 1), complex(1, nan)))
-    assert g == Box('g', Dim(2), Dim(1), np.array([complex(nan, 1), 0]))
+    assert g == Box("g", Dim(2), Dim(1), np.array([complex(nan, 1), 0]))
     assert g != h and len({g, h}) == 2
-    B = lambda data: Box[complex]('k', Dim(2), Dim(1), data)
-    for x, y in [(nan, complex(nan, 0)), (np.float32(nan), float('nan')),
+    B = lambda data: Box[complex]("k", Dim(2), Dim(1), data)
+    for x, y in [(nan, complex(nan, 0)), (np.float32(nan), float("nan")),
                  (np.complex64(complex(nan, 1)), complex(nan, 1))]:
         assert B([x, 0]) == B([y, 0]) and hash(B([x, 0])) == hash(B([y, 0]))
-    assert B((nan, 0)) == B((float('nan'), 0)) != B([complex(nan, 1), 0])
+    assert B((nan, 0)) == B((float("nan"), 0)) != B([complex(nan, 1), 0])
     eps = np.finfo(np.longdouble).eps
     assert B(np.array([np.clongdouble(complex(1, nan)), 0]))\
         != B(np.array([np.clongdouble(complex(1, nan)) + eps, 0]))
@@ -416,10 +416,10 @@ def test_Box_with_nan_equals_itself():
 @pytest.mark.parametrize("module", ["torch", "jax.numpy"])
 def test_Box_with_backend_array_data_compares_and_hashes(module):
     array = pytest.importorskip(module).asarray
-    a = Box('h', Dim(2), Dim(2), array([[0, 1], [1, 0]]))
-    b = Box('h', Dim(2), Dim(2), array([[0, 1], [1, 1]]))
-    assert a == Box('h', Dim(2), Dim(2), array([0, 1, 1, 0])) != b
-    assert len({a, b, Box('h', Dim(2), Dim(2), array([0, 1, 1, 0]))}) == 2
+    a = Box("h", Dim(2), Dim(2), array([[0, 1], [1, 0]]))
+    b = Box("h", Dim(2), Dim(2), array([[0, 1], [1, 1]]))
+    assert a == Box("h", Dim(2), Dim(2), array([0, 1, 1, 0])) != b
+    assert len({a, b, Box("h", Dim(2), Dim(2), array([0, 1, 1, 0]))}) == 2
 
 
 def test_Spider():
@@ -471,9 +471,9 @@ def test_Tensor_dtype_inference():
 def test_eval_infers_dtype_from_boxes():
     """ The dtype of an evaluation is promoted across the boxes, see B9 of
     #31, and a structural box takes the dtype of the others. """
-    f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
-    g = Box('g', Dim(2), Dim(2), [.5, 0, 0, 1])
-    h = Box('h', Dim(2), Dim(2), [True, False, False, True])
+    f = Box("f", Dim(2), Dim(2), [1, 0, 0, 1])
+    g = Box("g", Dim(2), Dim(2), [.5, 0, 0, 1])
+    h = Box("h", Dim(2), Dim(2), [True, False, False, True])
     assert (f >> f).eval().dtype == f.eval().dtype == int
     assert (f >> g).eval() == (g >> f).to_map().eval() == g.eval()
     assert (h @ h >> Swap(Dim(2), Dim(2))).eval().dtype == bool
@@ -496,23 +496,23 @@ def test_diagram_pickled_by_0_6_mixes_levels():
 def test_non_numpy_eval():
     pytest.importorskip("torch")
     reference = Swap(Dim(2), Dim(2)).eval()
-    with backend('pytorch'):
+    with backend("pytorch"):
         result = Swap(Dim(2), Dim(2)).eval()
     assert np.allclose(np.asarray(result.array), reference.array)
 
 
 def test_eval_over_52_indices():
-    f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
+    f = Box("f", Dim(2), Dim(2), [1, 0, 0, 1])
     diagram = f
     for _ in range(60):
         diagram = diagram >> f
     assert np.allclose(diagram.eval().array, np.eye(2))
-    g = Box('g', Dim(2), Dim(2), [1., 0., 0., 1.])
+    g = Box("g", Dim(2), Dim(2), [1., 0., 0., 1.])
     diagram = g
     for _ in range(60):
         diagram = diagram >> g
     pytest.importorskip("torch")
-    with backend('pytorch'):
+    with backend("pytorch"):
         result = diagram.eval()
     assert np.allclose(np.asarray(result.array), np.eye(2))
 
@@ -523,12 +523,12 @@ def test_Tensor_array():
 
 
 def cmap_diagrams():
-    vector = Box('vector', Dim(1), Dim(2), [0., 1.])
-    f = Box('f', Dim(2), Dim(2), [0., 1., 1., 0.])
-    a = Box('a', Dim(1), Dim(2), [1., 2.])
-    b = Box('b', Dim(1), Dim(2), [3., 4.])
-    u = Box('u', Dim(1), Dim(2, 3), list(map(float, range(6))))
-    g = Box('g', Dim(2, 2), Dim(2, 2), list(map(float, range(16))))
+    vector = Box("vector", Dim(1), Dim(2), [0., 1.])
+    f = Box("f", Dim(2), Dim(2), [0., 1., 1., 0.])
+    a = Box("a", Dim(1), Dim(2), [1., 2.])
+    b = Box("b", Dim(1), Dim(2), [3., 4.])
+    u = Box("u", Dim(1), Dim(2, 3), list(map(float, range(6))))
+    g = Box("g", Dim(2, 2), Dim(2, 2), list(map(float, range(16))))
     spider = Spider(1, 1, Dim(2)) >> Spider(1, 2, Dim(2)) \
         >> Spider(2, 0, Dim(2))
     return [
@@ -563,8 +563,8 @@ def test_CMap_eval_keeps_dtype():
 def test_CMap_eval_jax():
     jax = pytest.importorskip("jax")
     import jax.numpy as jnp
-    with backend('jax'):
-        b = lambda x: Box[float]('v', Dim(1), Dim(2), x * jnp.ones(2))
+    with backend("jax"):
+        b = lambda x: Box[float]("v", Dim(1), Dim(2), x * jnp.ones(2))
         f = lambda x: (b(x) >> b(x)[::-1]).to_map().eval().array
         assert jax.grad(f)(1.) == 4.
         assert float(jax.jit(f)(1.)) == 2.
@@ -572,20 +572,20 @@ def test_CMap_eval_jax():
 
 def test_Functor_backend():
     pytest.importorskip("jax")
-    x = frobenius.Ty('x')
-    f = frobenius.Box('f', x, x @ x)
+    x = frobenius.Ty("x")
+    f = frobenius.Box("f", x, x @ x)
     diagram = f >> frobenius.Spider(1, 1, x) @ x >> f.dagger()
     ob, ar = {x: 2}, {f: [1., 2., 3., 4., 5., 6., 7., 8.]}
     reference = Functor(ob, ar)(diagram)
-    with backend('jax'):
+    with backend("jax"):
         with_backend = Functor(ob, ar)(diagram)
     assert np.allclose(np.asarray(with_backend.array), reference.array)
 
 
 def test_Functor_markov_copy():
     from discopy import markov
-    n = markov.Ty('n')
-    f = markov.Box('f', n, n)
+    n = markov.Ty("n")
+    f = markov.Box("f", n, n)
     F = Functor({n: Dim(2)}, {f: [1., 2., 3., 4.]}, dom=markov.Diagram)
     reference = F(f) >> Tensor.copy(Dim(2), 2)
     assert F(f >> markov.Copy(n, 2)).is_close(reference)
@@ -594,11 +594,11 @@ def test_Functor_markov_copy():
 def test_Functor_pytorch():
     torch = pytest.importorskip("torch")
     from torch import float64
-    x = frobenius.Ty('x')
-    v = frobenius.Box('v', frobenius.Ty(), x)
+    x = frobenius.Ty("x")
+    v = frobenius.Box("v", frobenius.Ty(), x)
     t = torch.tensor(3.0, dtype=float64, requires_grad=True)
     F = Functor({x: 2}, {v: torch.stack([t, t])}, dtype=float64)
-    with backend('pytorch'):
+    with backend("pytorch"):
         result = F(v >> v.dagger()).array
     result.backward()
     assert result.item() == 18. and t.grad.item() == 12.
@@ -606,22 +606,22 @@ def test_Functor_pytorch():
 
 def test_spider_eval_pytorch():
     torch = pytest.importorskip("torch")
-    with backend('pytorch'):
+    with backend("pytorch"):
         result = (Spider(0, 1, Dim(2)) >> Spider(1, 0, Dim(2))).eval()
         assert isinstance(result.array, torch.Tensor)
         assert result.array.item() == 2.
 
 
 def test_eval_params():
-    vector = Box('vector', Dim(1), Dim(2), [1., 2.])
+    vector = Box("vector", Dim(1), Dim(2), [1., 2.])
     diagram = vector >> vector[::-1]
     assert diagram.eval(optimize="optimal") == diagram.eval()
-    assert diagram.eval(order='C') == diagram.eval()
-    x = frobenius.Ty('x')
-    v = frobenius.Box('v', frobenius.Ty(), x)
+    assert diagram.eval(order="C") == diagram.eval()
+    x = frobenius.Ty("x")
+    v = frobenius.Box("v", frobenius.Ty(), x)
     F = Functor({x: 2}, {v: [1., 2.]}, optimize="optimal")
     assert F(v >> v.dagger()).array == 5.
-    assert Functor({x: 2}, {v: [1., 2.]}, order='C')(v >> v.dagger()) \
+    assert Functor({x: 2}, {v: [1., 2.]}, order="C")(v >> v.dagger()) \
         == F(v >> v.dagger())
     assert repr(F) == \
         "tensor.Functor(ob_map={frobenius.Ty(frobenius.Wire('x')): 2}, " \
@@ -630,11 +630,11 @@ def test_eval_params():
         "dom=frobenius.Diagram, dtype=float, optimize='optimal')"
 
 
-@pytest.mark.parametrize('engine', ['numpy', 'opt_einsum', 'quimb'])
+@pytest.mark.parametrize("engine", ["numpy", "opt_einsum", "quimb"])
 def test_contractors(engine):
-    if engine != 'numpy':
+    if engine != "numpy":
         pytest.importorskip(engine)
-    contractor = {'numpy': NumPy, 'opt_einsum': OptEinsum, 'quimb': Quimb}[
+    contractor = {"numpy": NumPy, "opt_einsum": OptEinsum, "quimb": Quimb}[
         engine]()
     for diagram in cmap_diagrams():
         result = diagram.eval(contractor=contractor)
@@ -647,14 +647,14 @@ def test_contractors(engine):
 
 def test_contractor_empty_and_abstract():
     assert Id(Dim()).eval(contractor=Quimb()).array == [1]
-    vector = Box('vector', Dim(1), Dim(2), [0., 1.])
+    vector = Box("vector", Dim(1), Dim(2), [0., 1.])
     with raises(NotImplementedError):
         (vector >> vector[::-1]).eval(contractor=Contractor())
 
 
 def test_contract_sum():
-    pytest.importorskip('quimb')
-    vector = Box('vector', Dim(1), Dim(2), [1., 2.])
+    pytest.importorskip("quimb")
+    vector = Box("vector", Dim(1), Dim(2), [1., 2.])
     diagram = vector >> vector[::-1]
     result = (diagram + diagram).eval(contractor=Quimb())
     assert np.allclose(np.asarray(result.array), 2 * diagram.eval().array)
@@ -671,11 +671,11 @@ def test_contract_repr():
 
 
 def test_to_quimb():
-    pytest.importorskip('quimb')
+    pytest.importorskip("quimb")
     for diagram in cmap_diagrams():
         network, reference = diagram.to_quimb(), diagram.eval()
-        output_inds = [f'inp{i}' for i in range(len(diagram.dom))] \
-            + [f'out{i}' for i in range(len(diagram.cod))]
+        output_inds = [f"inp{i}" for i in range(len(diagram.dom))] \
+            + [f"out{i}" for i in range(len(diagram.cod))]
         assert sorted(network.outer_inds()) == sorted(output_inds)
         result = network.contract(
             output_inds=output_inds, preserve_tensor=True)
@@ -685,15 +685,15 @@ def test_to_quimb():
 
 
 def test_to_quimb_dtype():
-    pytest.importorskip('quimb')
+    pytest.importorskip("quimb")
     network = Id(Dim(2)).to_quimb(dtype=complex)
     assert all(tensor.data.dtype == complex for tensor in network.tensors)
 
 
 def test_quimb_cotengra():
-    pytest.importorskip('quimb')
-    cotengra = pytest.importorskip('cotengra')
-    u = Box('u', Dim(2), Dim(2, 2), list(range(1, 9)))
+    pytest.importorskip("quimb")
+    cotengra = pytest.importorskip("cotengra")
+    u = Box("u", Dim(2), Dim(2, 2), list(range(1, 9)))
     diagram = u >> u[::-1]
     exact = diagram.eval().array
     result = diagram.eval(contractor=Quimb(), max_bond=4)
@@ -703,31 +703,31 @@ def test_quimb_cotengra():
     result = diagram.eval(contractor=Quimb(), optimize=exact_optimizer)
     assert np.allclose(np.asarray(result.array), exact)
     compressed_optimizer = cotengra.HyperCompressedOptimizer(
-        chi=4, methods=['greedy-compressed'], max_repeats=2,
+        chi=4, methods=["greedy-compressed"], max_repeats=2,
         parallel=False, progbar=False)
     result = diagram.eval(
         contractor=Quimb(), optimize=compressed_optimizer, max_bond=4)
     assert np.allclose(np.asarray(result.array), exact)
     reusable = cotengra.ReusableHyperCompressedOptimizer(
-        chi=4, methods=['greedy-compressed'], max_repeats=2,
+        chi=4, methods=["greedy-compressed"], max_repeats=2,
         parallel=False, progbar=False)
     result = diagram.eval(contractor=Quimb(), optimize=reusable)
     assert np.allclose(np.asarray(result.array), exact)
 
 
 def test_quimb_pytorch_autodiff():
-    pytest.importorskip('quimb')
-    autoray = pytest.importorskip('autoray')
-    if tuple(map(int, autoray.__version__.split('.')[:2])) < (0, 9):
-        pytest.skip('autoray < 0.9 loses gradients on cached '
-                    'contraction trees')
-    torch = pytest.importorskip('torch')
-    x = frobenius.Ty('x')
-    v = frobenius.Box('v', frobenius.Ty(), x)
+    pytest.importorskip("quimb")
+    autoray = pytest.importorskip("autoray")
+    if tuple(map(int, autoray.__version__.split(".")[:2])) < (0, 9):
+        pytest.skip("autoray < 0.9 loses gradients on cached "
+                    "contraction trees")
+    torch = pytest.importorskip("torch")
+    x = frobenius.Ty("x")
+    v = frobenius.Box("v", frobenius.Ty(), x)
     t = torch.tensor(3.0, dtype=torch.float64, requires_grad=True)
     F = Functor({x: 2}, {v: torch.stack([t, t])},
                 dtype=torch.float64, contractor=Quimb())
-    with backend('pytorch'):
+    with backend("pytorch"):
         result = F(v >> v.dagger()).array
     result.backward()
     assert result.item() == 18. and t.grad.item() == 12.
@@ -802,7 +802,7 @@ def test_Tensor_ar():
     assert Tensor[complex].ar is Tensor[complex]
     assert Tensor.ar is Tensor and Box[complex].ar is Diagram
     assert Swap[complex](Dim(2), Dim(3)).eval().dtype == complex
-    x, y = frobenius.Ty('x'), frobenius.Ty('y')
+    x, y = frobenius.Ty("x"), frobenius.Ty("y")
     F = Functor({x: 2, y: 3}, {}, dtype=complex)
     swap = frobenius.Swap(x, y)
     assert F(swap).dtype == F(swap >> swap.dagger()).dtype == complex
@@ -828,7 +828,7 @@ def test_Tensor_transparency_up_to_elision():
 
 
 def test_delay_is_the_identity():
-    f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
+    f = Box("f", Dim(2), Dim(2), [1, 0, 0, 1])
     diagram = f @ Dim(3) >> Spider(1, 2, Dim(2)) @ Dim(3)\
         >> Dim(2) @ Swap(Dim(2), Dim(3))
     assert Dim(2).delay() == Dim(2)
@@ -838,14 +838,14 @@ def test_delay_is_the_identity():
 
 def test_feedback_is_the_trace():
     array = np.arange(36).reshape(2, 3, 2, 3)
-    f = Box('f', Dim(2, 3), Dim(2, 3), array.flatten())
-    right = np.einsum('aibi->ab', array)
+    f = Box("f", Dim(2, 3), Dim(2, 3), array.flatten())
+    right = np.einsum("aibi->ab", array)
     for traced in (f.feedback(), f.feedback(1), f.feedback(mem=Dim(3)),
                    f.feedback(dom=Dim(2), cod=Dim(2), mem=Dim(3)),
                    f.trace(), f.trace(1), f.trace(mem=Dim(3))):
         assert isinstance(traced, Diagram)
         assert np.array_equal(traced.eval().array, right)
-    left = np.einsum('iaib->ab', array)
+    left = np.einsum("iaib->ab", array)
     for traced in (f.feedback(left=True), f.trace(mem=Dim(2), left=True)):
         assert np.array_equal(traced.eval().array, left)
 
@@ -857,7 +857,7 @@ def test_spider_with_no_legs_is_the_circle():
 
 
 def test_Box_dagger_is_not_the_box():
-    t = Box('t', Dim(2), Dim(2), data=[1, 2, 3, 4])
+    t = Box("t", Dim(2), Dim(2), data=[1, 2, 3, 4])
     assert t.dagger() != t and t.dagger().dagger() == t
     assert hash(t.dagger()) != hash(t)
 
@@ -865,14 +865,14 @@ def test_Box_dagger_is_not_the_box():
 def test_Box_time_step():
     from discopy.quantum import circuit
     qubit = circuit.qubit
-    f = circuit.Box('f', qubit, qubit)
-    delayed, undelayed = f.delay(), circuit.Box('f', qubit.d, qubit.d)
+    f = circuit.Box("f", qubit, qubit)
+    delayed, undelayed = f.delay(), circuit.Box("f", qubit.d, qubit.d)
     assert delayed.reset() == f != undelayed.reset()
     assert delayed != undelayed and len({delayed, undelayed}) == 2
 
 
 def test_rotated_Box_is_not_the_box():
-    f = Box('f', Dim(2), Dim(2), data=[1, 2, 3, 4])
+    f = Box("f", Dim(2), Dim(2), data=[1, 2, 3, 4])
     assert f.r != f and len({f, f.r}) == 2
     assert f.r.r == f and f.l == f.r
 
@@ -909,7 +909,7 @@ def test_spider_with_no_legs_in_every_dtype():
 def test_to_tn_state_spider():
     for diagram in [Spider(0, 1, Dim(2)) @ Id(Dim(3)), Spider(0, 2, Dim(2)),
                     Spider(0, 0, Dim(3)),
-                    Spider(0, 0, Dim(2)) @ Box('s', Dim(1), Dim(2), [1, 1])]:
+                    Spider(0, 0, Dim(2)) @ Box("s", Dim(1), Dim(2), [1, 1])]:
         nodes, order = diagram.to_tn()
         array = tn.contractors.auto(nodes, output_edge_order=order).tensor
         assert array.tolist() == diagram.eval().array.tolist()
@@ -917,7 +917,7 @@ def test_to_tn_state_spider():
 
 def test_Functor_no_dtype_repr_and_algebraic_conjugate():
     from discopy.quantum.channel import Channel, Q
-    F = Functor({frobenius.Ty('x'): 2}, {}, dtype=None)
+    F = Functor({frobenius.Ty("x"): 2}, {}, dtype=None)
     assert "dtype=None" in repr(F)
     conjugate = Channel.id(Q(Dim(2))).conjugate()
     assert isinstance(conjugate, Channel)
@@ -926,7 +926,7 @@ def test_Functor_no_dtype_repr_and_algebraic_conjugate():
 def test_grad_foliated():
     pytest.importorskip("sympy")
     from sympy.abc import phi
-    f = Box('f', Dim(2), Dim(2), data=[phi, 0, 0, phi ** 2])
+    f = Box("f", Dim(2), Dim(2), data=[phi, 0, 0, phi ** 2])
     diagram = f @ f >> f @ f
     expected = diagram.grad(phi).eval().subs(phi, 2).array
     result = diagram.foliation().grad(phi).eval().subs(phi, 2).array
@@ -936,9 +936,9 @@ def test_grad_foliated():
 def test_Bubble_subs_lambdify():
     pytest.importorskip("sympy")
     from sympy.abc import phi
-    f = Box('f', Dim(2), Dim(2), data=[phi, 0, 0, 1])
+    f = Box("f", Dim(2), Dim(2), data=[phi, 0, 0, 1])
     bubble = f.bubble(func=lambda x: x ** 2)
-    expected = Box('f', Dim(2), Dim(2), data=[3, 0, 0, 1]).bubble(
+    expected = Box("f", Dim(2), Dim(2), data=[3, 0, 0, 1]).bubble(
         func=lambda x: x ** 2).eval().array
     for result in (bubble.subs(phi, 3), bubble.lambdify(phi)(3)):
         assert result.func is bubble.func
@@ -946,13 +946,13 @@ def test_Bubble_subs_lambdify():
 
 
 def test_Bubble_name():
-    bubble = Box('f', Dim(2), Dim(2), [1, 0, 0, 1]).bubble(name="g")
+    bubble = Box("f", Dim(2), Dim(2), [1, 0, 0, 1]).bubble(name="g")
     assert bubble.dagger().dagger() == bubble
     assert frobenius.Functor.id(Diagram)(bubble) == bubble
 
 
 def test_Bubble_data():
-    f = Box('f', Dim(2), Dim(2), [1, 0, 0, 1])
+    f = Box("f", Dim(2), Dim(2), [1, 0, 0, 1])
     array = np.array([1, 2])
     one, two = f.bubble(data=[1, 2]), f.bubble(data=[2, 1])
     assert f.bubble(data=array) == f.bubble(data=array.copy()) == one != two
@@ -969,7 +969,7 @@ def test_Bubble_time_step():
 
 
 def test_Bubble_func_dagger():
-    f = Box('f', Dim(2), Dim(2), [1, 2, 3, 4])
+    f = Box("f", Dim(2), Dim(2), [1, 2, 3, 4])
     bubble = f.bubble(func=abs, drawing_name="B")
     assert bubble.dagger().func is abs and bubble.dagger().dagger() == bubble
     assert bubble.dagger().drawing_name == "B"
@@ -988,7 +988,7 @@ def test_Bubble_func_dagger():
 def test_grad_equal():
     pytest.importorskip("sympy")
     from sympy.abc import x, y
-    f = Box('f', Dim(2), Dim(2), [x, 0, 0, y])
+    f = Box("f", Dim(2), Dim(2), [x, 0, 0, y])
     square = f.bubble(func=lambda z: z ** 2)
     for diagram in (f, square, f >> square):
         assert diagram.grad(x) == diagram.grad(x) != diagram.grad(y)
@@ -1003,7 +1003,7 @@ def test_bubble_grad_is_the_chain_rule_on_any_boundary():
                      (Dim(2, 3), Dim(3, 2))]:
         size = np.prod((dom @ cod).inside, dtype=int)
         data = [k * x ** k for k in range(1, size + 1)]
-        bubble = Box('g', dom, cod, data).bubble(func=lambda z: z ** 2)
+        bubble = Box("g", dom, cod, data).bubble(func=lambda z: z ** 2)
         result = bubble.grad(x).eval(dtype=sympy.Expr)
         assert result == Box.grad(bubble, x).eval(dtype=sympy.Expr)
         assert list(result.array.flatten()) == [
@@ -1016,7 +1016,7 @@ def test_grad_of_named_bubble_reads_back():
     from sympy.abc import x
     from discopy import tensor
     tmp = Symbol("tmp")
-    bubble = Box('f', Dim(2), Dim(2), [x, 0, 0, 1]).bubble(func=abs)
+    bubble = Box("f", Dim(2), Dim(2), [x, 0, 0, 1]).bubble(func=abs)
     for diff in (tensor.Diff(x), tensor.Diff(tmp, abs)):
         assert eval(repr(diff)) == diff
     chain = next(box for box in bubble.grad(x).boxes
@@ -1026,8 +1026,8 @@ def test_grad_of_named_bubble_reads_back():
 
 def test_Functor_tree():
     from discopy.lambek.pregroup import Cup, Functor as Pregroup, Ty, Word
-    s, n = Ty('s'), Ty('n')
-    Alice, loves = Word('Alice', n), Word('loves', n.r @ s)
+    s, n = Ty("s"), Ty("n")
+    Alice, loves = Word("Alice", n), Word("loves", n.r @ s)
     sentence = Alice @ loves >> Cup(n, n.r) @ s
     for F in (
             Pregroup({s: 1, n: 2}, {Alice: [1, 0], loves: [0, 1]},
@@ -1041,14 +1041,14 @@ def test_Functor_tree():
     assert G.optimize == "optimal" and G.dtype is complex
     with raises(TypeError, match="with params or a contractor has no tree"):
         dumps(Functor({n: 2}, {}, backend="os"))
-    for optimize in ({'not': 'a path'}, 5):
+    for optimize in ({"not": "a path"}, 5):
         with raises(TypeError, match=r"Expected str \| bool \| list"):
-            Functor.from_tree(G.to_tree() | {'optimize': optimize})
+            Functor.from_tree(G.to_tree() | {"optimize": optimize})
 
 
 def test_to_quimb_sum():
-    pytest.importorskip('quimb')
-    vector = Box('vector', Dim(1), Dim(2), [1., 2.])
+    pytest.importorskip("quimb")
+    vector = Box("vector", Dim(1), Dim(2), [1., 2.])
     diagram = vector >> vector[::-1]
     network = (diagram + diagram).to_quimb()
     assert network.contract(preserve_tensor=True).data == 10
@@ -1057,8 +1057,8 @@ def test_to_quimb_sum():
 def test_contractor_reads_the_active_backend():
     contractor = Quimb()
     assert contractor.module is NumPy().module
-    torch = pytest.importorskip('torch')
-    with backend('pytorch'):
+    torch = pytest.importorskip("torch")
+    with backend("pytorch"):
         assert contractor.module is torch
     assert eval(repr(Quimb(NumPy()))) == Quimb(NumPy()) != Quimb()
 
@@ -1076,7 +1076,7 @@ def test_Tensor_resolvent_reshapes_its_factors():
         Tensor[float].swap(Dim(2), Dim(3)).resolvent()
 
 
-HYPERGRAPH_X, HYPERGRAPH_Y = frobenius.Ty('x'), frobenius.Ty('y')
+HYPERGRAPH_X, HYPERGRAPH_Y = frobenius.Ty("x"), frobenius.Ty("y")
 
 
 def hypergraph_functor(dtype, contractor=None):
@@ -1117,13 +1117,13 @@ def test_Functor_counts_the_4x4_sudoku():
     """ A spider is one index: the 4x4 sudoku, a closed hypergraph of 16
     spiders and 12 boxes, counts its 288 grids, where its diagram has an
     index per leg of each spider and numpy refuses the einsum. """
-    x, n = frobenius.Ty('x'), 2
+    x, n = frobenius.Ty("x"), 2
     cell = lambda row, col: (n * n) * row + col
     rows = [[cell(r, c) for c in range(n * n)] for r in range(n * n)]
     blocks = [[cell(n * i + k, n * j + m) for k in range(n) for m in range(n)]
               for i in range(n) for j in range(n)]
     scopes = rows + [list(col) for col in zip(*rows)] + blocks
-    box = frobenius.Box('AllDifferent', frobenius.Ty(), x ** (n * n))
+    box = frobenius.Box("AllDifferent", frobenius.Ty(), x ** (n * n))
     graph = frobenius.Hypergraph(
         frobenius.Ty(), frobenius.Ty(), len(scopes) * (box, ),
         ((), tuple(((), tuple(scope)) for scope in scopes), ()),
@@ -1140,7 +1140,7 @@ def test_Functor_contracts_a_cmap_past_the_operand_size():
     them all and raises ``iterator is too large`` on the 33 wires. """
     d = Dim(4)
     bits = [(7 * i + 3) % 2 for i in range(64)]
-    u, v = Box[int]('u', d, d @ d, bits), Box[int]('v', d @ d, d, bits)
+    u, v = Box[int]("u", d, d @ d, bits), Box[int]("v", d @ d, d, bits)
     rung = u @ d >> d @ v
     ladder = rung.then(*(10 * [rung])).trace(n=2)
     step = rung.eval().array.reshape(16, 16)
@@ -1149,8 +1149,8 @@ def test_Functor_contracts_a_cmap_past_the_operand_size():
 
 
 def test_Functor_contracts_another_hypergraph_through_its_diagram():
-    x = compact.Ty('x')
-    f = compact.Box('f', x, x)
+    x = compact.Ty("x")
+    f = compact.Box("f", x, x)
     diagram = f @ x.r >> compact.Cup(x, x.r)
     F = Functor({x: 2}, {f: [[0, 1], [1, 1]]}, dom=compact.Diagram, dtype=int)
     assert F(diagram.to_hypergraph()) == F(diagram)
@@ -1160,8 +1160,8 @@ def test_Functor_keeps_a_diagonal_shared_with_another_array():
     """ A spider on two ports of one box and on the boundary is a diagonal
     that stays an index of the network, by every contractor. """
     pytest.importorskip("quimb")
-    x = frobenius.Ty('x')
-    f = frobenius.Box('f', frobenius.Ty(), x @ x)
+    x = frobenius.Ty("x")
+    f = frobenius.Box("f", frobenius.Ty(), x @ x)
     graph = frobenius.Hypergraph(
         frobenius.Ty(), x, (f, ), ((), (((), (0, 0)), ), (0, )))
     for contractor in (None, OptEinsum(), Quimb()):
@@ -1175,18 +1175,18 @@ def test_Functor_keeps_a_diagonal_shared_with_another_array():
 def test_Functor_contract_takes_another_hypergraph_through_its_diagram():
     """ A hypergraph of compact cups nests a compound image as its diagram
     does, through contract as through the call. """
-    y = compact.Ty('y')
+    y = compact.Ty("y")
     cup = compact.Cup(y, y.r)
     F = Functor({y: Dim(2, 3)}, {}, dom=compact.Diagram, dtype=int)
     graph = cup.to_hypergraph()
     assert F.contract(graph) == F(graph) == F(cup)
 
 
-@pytest.mark.parametrize('name', ['pytorch', 'jax'])
+@pytest.mark.parametrize("name", ["pytorch", "jax"])
 def test_composition_promotes_on_backend(name):
     """ A float tensor composes and tensors with the integer identity on a
     backend whose ``tensordot`` does not promote. """
-    pytest.importorskip({'pytorch': 'torch'}.get(name, name))
+    pytest.importorskip({"pytorch": "torch"}.get(name, name))
     with backend(name):
         t = Tensor([0.5, 1., 1., .25], Dim(2), Dim(2))
         unit = Tensor.id(Dim(2))
@@ -1200,6 +1200,6 @@ def test_composition_promotes_on_backend(name):
     [np.nan, -np.inf, np.inf, 0.], np.array([[np.nan, 1.], [2., np.inf]]),
     np.array([complex(1, np.nan), complex(np.nan, 1), 1j, -np.inf])])
 def test_box_repr_nan_inf(data):
-    box = Box('f', Dim(2), Dim(2), data)
+    box = Box("f", Dim(2), Dim(2), data)
     from discopy import tensor
-    assert eval(repr(box), {'tensor': tensor, 'Dim': Dim}) == box
+    assert eval(repr(box), {"tensor": tensor, "Dim": Dim}) == box

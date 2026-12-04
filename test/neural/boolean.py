@@ -17,7 +17,7 @@ def bits(*values):
 def brute_force(network):
     """ The reverse derivative of the circuit's boolean function. """
     f = network.to_function()
-    return black_box('f', network.dom, network.cod, f).to_lens()
+    return black_box("f", network.dom, network.cod, f).to_lens()
 
 
 def test_safe_circuit_is_brute_force():

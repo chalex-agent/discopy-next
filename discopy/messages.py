@@ -49,6 +49,7 @@ NOT_MAPPING_OR_CALLABLE = "Expected a Mapping or a Callable, got {!r}."
 NOT_RIGID_ADJOINT = "{} is not the left adjoint of {}, maybe you meant to use"\
                     " a pivotal type rather than a rigid one?"
 MISSING_TYPES_FOR_EMPTY_SUM = "Empty sum needs a domain and codomain."
+NOT_MULTIPLICATIVE = "{} has no {}: that of {} is for the sum."
 MISSING_ARGUMENT = "{} needs a {} to be built."
 NO_ALGEBRA = "The homs of {} are not algebras of the monad {}."
 NOT_ONE_TYPE = "A channel goes from one type to one type, got {} -> {}."
@@ -400,6 +401,7 @@ STATEMENTS_DO_NOT_COMMUTE = (
 NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
+NOT_REQUIRED = "{} requires a codomain of {}, got {}."
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (

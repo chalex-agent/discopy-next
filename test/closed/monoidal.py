@@ -19,63 +19,63 @@ def loads_renamed(data: bytes):
 
 
 def test_Over():
-    x, y = Ty('x'), Ty('y')
-    assert isinstance(x.Over(x, y), cat.Ob)
-    assert not isinstance(x.Over(x, y), Ty)
-    assert x.over(y) == x << y
-    assert isinstance(x ** y, Ty)
-    assert not isinstance((x ** y).inside[0], Ty)
-    assert isinstance(x << y, Ty)
-    assert not isinstance((x << y).inside[0], Ty)
-    assert (x << y).inside == (Over(x, y), )
-    assert repr(Over(x, y))\
-        == "closed.monoidal.Over(closed.monoidal.Ty(closed.monoidal.Wire('x')), "\
-           "closed.monoidal.Ty(closed.monoidal.Wire('y')))"
-    assert {Over(x, y): 42}[Over(x, y)] == 42
-    assert Over(x, y) != Under(x, y)
+    X, Y = map(Ty, "XY")
+    assert isinstance(X.Over(X, Y), cat.Ob)
+    assert not isinstance(X.Over(X, Y), Ty)
+    assert X.over(Y) == X << Y
+    assert isinstance(X ** Y, Ty)
+    assert not isinstance((X ** Y).inside[0], Ty)
+    assert isinstance(X << Y, Ty)
+    assert not isinstance((X << Y).inside[0], Ty)
+    assert (X << Y).inside == (Over(X, Y), )
+    assert repr(Over(X, Y))\
+        == "closed.monoidal.Over(closed.monoidal.Ty(closed.monoidal.Wire('X')), "\
+           "closed.monoidal.Ty(closed.monoidal.Wire('Y')))"
+    assert {Over(X, Y): 42}[Over(X, Y)] == 42
+    assert Over(X, Y) != Under(X, Y)
 
 
 def test_exponential_name_is_lazy():
-    x, y = Ty('x'), Ty('y')
-    for exp in (Over(x, y), Under(x, y)):
+    X, Y = map(Ty, "XY")
+    for exp in (Over(X, Y), Under(X, Y)):
         assert "name" not in vars(exp) and exp.name == str(exp)
 
 
 def test_Under():
-    x, y = Ty('x'), Ty('y')
-    assert isinstance(y.Under(y, x), cat.Ob)
-    assert not isinstance(y.Under(y, x), Ty)
-    assert y.under(x) == x >> y
-    assert isinstance(x >> y, Ty)
-    assert not isinstance((x >> y).inside[0], Ty)
-    assert (x >> y).inside == (Under(y, x), )
-    assert repr(Under(x, y))\
-        == "closed.monoidal.Under(closed.monoidal.Ty(closed.monoidal.Wire('x')), "\
-           "closed.monoidal.Ty(closed.monoidal.Wire('y')))"
-    assert {Under(x, y): 42}[Under(x, y)] == 42
-    assert Under(x, y) != Over(x, y)
+    X, Y = map(Ty, "XY")
+    assert isinstance(Y.Under(Y, X), cat.Ob)
+    assert not isinstance(Y.Under(Y, X), Ty)
+    assert Y.under(X) == X >> Y
+    assert isinstance(X >> Y, Ty)
+    assert not isinstance((X >> Y).inside[0], Ty)
+    assert (X >> Y).inside == (Under(Y, X), )
+    assert repr(Under(X, Y))\
+        == "closed.monoidal.Under(closed.monoidal.Ty(closed.monoidal.Wire('X')), "\
+           "closed.monoidal.Ty(closed.monoidal.Wire('Y')))"
+    assert {Under(X, Y): 42}[Under(X, Y)] == 42
+    assert Under(X, Y) != Over(X, Y)
 
 
 def test_Term():
-    x, y = Ty('x'), Ty('y')
-    assert isinstance((x << y).inside[0], cat.Ob)
-    assert not isinstance((x << y).inside[0], Ty)
-    f, g = (x << y)("f"), (y >> x)("g")
-    a = y("a")
+    X, Y = map(Ty, "XY")
+    assert isinstance((X << Y).inside[0], cat.Ob)
+    assert not isinstance((X << Y).inside[0], Ty)
+    f, g = (X << Y)("f"), (Y >> X)("g")
+    a = Y("a")
 
     assert isinstance(f, TermBase)
-    assert f(a).cod == x
-    assert f(a).eval() == f.eval() @ a.eval() >> Eval(x << y)
-    assert a(g, left=True).cod == x
-    assert a(g, left=True).eval() == a.eval() @ g.eval() >> Eval(y >> x)
+    assert f(a).cod == X
+    assert f(a).eval() == f.eval() @ a.eval() >> Eval(X << Y)
+    assert a(g, left=True).cod == X
+    assert a(g, left=True).eval() == a.eval() @ g.eval() >> Eval(Y >> X)
 
-    var = Variable('var', y)
-    assert Lambda(var, f(var)).cod == x << y
-    assert Lambda(var, var(g, left=True), left=True).cod == y >> x
+    var = Variable("var", Y)
+    assert Lambda(var, f(var)).cod == X << Y
+    assert Lambda(var, var(g, left=True), left=True).cod == Y >> X
 
 
 def test_Term_str():
-    X, Y = Ty('X'), Ty('Y')
+    X, Y = map(Ty, "XY")
     f, g = (Y << X)("f"), (X >> Y)("g")
     x, y = X("x"), Variable("y", X)
     assert str(f(x)) == "(Y << X)('f')(X('x'))"
@@ -85,17 +85,17 @@ def test_Term_str():
 
 
 def test_Term_linear_planar():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    f = (x << y)("f")
-    fvar = Variable('fvar', x << y)
-    gvar = Variable('gvar', y >> x)
-    h = ((x << y) << y)("h")
-    var = Variable('var', y)
+    X, Y, Z = map(Ty, "XYZ")
+    f = (X << Y)("f")
+    fvar = Variable("fvar", X << Y)
+    gvar = Variable("gvar", Y >> X)
+    h = ((X << Y) << Y)("h")
+    var = Variable("var", Y)
 
     with raises(ValueError):
         h(var)(var)
     with raises(ValueError):
-        z(lambda u, left=True: f(var))
+        Z(lambda u, left=True: f(var))
     with raises(ValueError):
         Lambda(var, var(gvar, left=True))
     with raises(ValueError):
@@ -103,18 +103,18 @@ def test_Term_linear_planar():
 
     eta_over = Lambda(var, fvar(var))
     eta_under = Lambda(var, var(gvar, left=True), left=True)
-    assert (eta_over.dom, eta_over.cod) == (x << y, x << y)
-    assert (eta_under.dom, eta_under.cod) == (y >> x, y >> x)
+    assert (eta_over.dom, eta_over.cod) == (X << Y, X << Y)
+    assert (eta_under.dom, eta_under.cod) == (Y >> X, Y >> X)
 
 
 def test_Ty_call_errors():
-    x = Ty('x')
+    X = Ty("X")
     with raises(NotImplementedError):
-        x(lambda u, left=1: u)
+        X(lambda u, left=1: u)
     with raises(NotImplementedError):
-        x(lambda u, v: u)
+        X(lambda u, v: u)
     with raises(ValueError):
-        x(42)
+        X(42)
 
 
 def test_Term_context_order_and_composite_abstraction():
@@ -138,76 +138,76 @@ def test_Term_context_order_and_composite_abstraction():
 
 
 def test_Term_Functor():
-    x, y = Ty('x'), Ty('y')
-    f, a = (y << x)("f"), x("a")
-    g, b = (y << x)("g"), x("b")
-    var = Variable("v", x)
-    F = Functor(ob_map={x: x, y: y}, ar_map={f: g, a: b})
+    X, Y = map(Ty, "XY")
+    f, a = (Y << X)("f"), X("a")
+    g, b = (Y << X)("g"), X("b")
+    var = Variable("v", X)
+    F = Functor(ob_map={X: X, Y: Y}, ar_map={f: g, a: b})
 
     assert F(f(a)) == g(b)
     assert F(var) == var
     assert F(Lambda(var, f(var))) == Lambda(var, g(var))
 
-    h, k = (x >> y)("h"), (x >> y)("k")
-    G = Functor(ob_map={x: x, y: y}, ar_map={h: k, a: b})
+    h, k = (X >> Y)("h"), (X >> Y)("k")
+    G = Functor(ob_map={X: X, Y: Y}, ar_map={h: k, a: b})
     assert G(a(h, left=True)) == b(k, left=True)
 
-    H = Functor(ob_map={x: x}, ar_map={}, cod=CMap)
-    assert H(var) == CMap.id(x)
+    H = Functor(ob_map={X: X}, ar_map={}, cod=CMap)
+    assert H(var) == CMap.id(X)
 
 
 def test_then():
     X, Y, Z = map(Ty, "XYZ")
-    y = Variable('y', Y)
-    f, g = (X << Y)('f'), ((Z << Y) << X)('g')
+    y = Variable("y", Y)
+    f, g = (X << Y)("f"), ((Z << Y) << X)("g")
     composite = f(y) >> X(lambda x: Y(lambda y: g(x)(y)))
     assert composite.freevars == [y] and composite.var.name == "y_"
     with raises(AxiomError):
         f(y) >> (Y @ Y)(lambda x: x)
     with raises(AxiomError):
-        f(y) >> X(lambda x: ((Z << X) << Y)('h')(Variable('w', Y))(x))
+        f(y) >> X(lambda x: ((Z << X) << Y)("h")(Variable("w", Y))(x))
 
 
 def test_Abstraction_eval():
-    x, y = Ty('x'), Ty('y')
-    f, g = (y << x)("f"), (x >> y)("g")
-    kappa = f.eval() @ Id(x) >> Diagram.ev(y, x, left=True)
-    left_kappa = Id(x) @ g.eval() >> Diagram.ev(y, x, left=False)
-    assert x(lambda v: f(v)).eval() == kappa
-    assert x(lambda v, left=True: v(g, left=True)).eval() == left_kappa
-    assert Ty()(lambda: x(lambda v: f(v))).eval() == kappa.curry(left=True)
-    assert Ty()(lambda: x(lambda v, left=True: v(g, left=True))).eval()\
+    X, Y = map(Ty, "XY")
+    f, g = (Y << X)("f"), (X >> Y)("g")
+    kappa = f.eval() @ Id(X) >> Diagram.ev(Y, X, left=True)
+    left_kappa = Id(X) @ g.eval() >> Diagram.ev(Y, X, left=False)
+    assert X(lambda v: f(v)).eval() == kappa
+    assert X(lambda v, left=True: v(g, left=True)).eval() == left_kappa
+    assert Ty()(lambda: X(lambda v: f(v))).eval() == kappa.curry(left=True)
+    assert Ty()(lambda: X(lambda v, left=True: v(g, left=True))).eval()\
         == left_kappa.curry(left=False)
 
 
 def test_Application_freevars_order():
     """The free variables of a term are ordered like the wires of its dom."""
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    a, b = Variable('a', y), Variable('b', x)
-    func = a((y >> (z << x))("h"), left=True)
+    X, Y, Z = map(Ty, "XYZ")
+    a, b = Variable("a", Y), Variable("b", X)
+    func = a((Y >> (Z << X))("h"), left=True)
 
-    under = b((x >> (y >> z))("k"), left=True)
+    under = b((X >> (Y >> Z))("k"), left=True)
     for term in [func(b), a(under, left=True)]:
         assert term.dom == Ty().tensor(*[var.cod for var in term.freevars])
         assert term.freevars == [a, b]
 
 
 def test_Application_of_a_non_function():
-    v, w = Variable('v', Ty('x')), Variable('w', Ty('y'))
+    v, w = Variable("v", Ty("X")), Variable("w", Ty("Y"))
     with raises(TypeError, match="Expected v to have an exponential type"):
         Application(v, w)
 
 
 def test_Abstraction_well_typed():
     """Lambda agrees with eval on both dom and cod, nesting included."""
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
-    a, b = Variable('a', y), Variable('b', x)
-    term = a((y >> (z << x))("h"), left=True)(b)
+    X, Y, Z = map(Ty, "XYZ")
+    a, b = Variable("a", Y), Variable("b", X)
+    term = a((Y >> (Z << X))("h"), left=True)(b)
 
     inner = Lambda(b, term)
-    assert (inner.dom, inner.cod) == (y, z << x)
+    assert (inner.dom, inner.cod) == (Y, Z << X)
     outer = Lambda(a, inner, left=True)
-    assert (outer.dom, outer.cod) == (Ty(), y >> (z << x))
+    assert (outer.dom, outer.cod) == (Ty(), Y >> (Z << X))
     for abstraction in [inner, outer]:
         evaluated = abstraction.eval()
         assert (evaluated.dom, evaluated.cod) == (abstraction.dom,
@@ -220,31 +220,31 @@ def test_Abstraction_well_typed():
 def test_to_rigid():
     from discopy import rigid
 
-    x, y = Ty('x'), Ty('y')
-    f = Box('f', x, y)
-    diagram = Id(x << y) @ f >> Diagram.ev(x, y, left=True)
-    assert Diagram.to_rigid(x) == rigid.Ty('x')
-    x_, y_ = rigid.Ty('x'), rigid.Ty('y')
-    f_ = rigid.Box('f', x_, y_)
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
+    diagram = Id(X << Y) @ f >> Diagram.ev(X, Y, left=True)
+    assert Diagram.to_rigid(X) == rigid.Ty("X")
+    X_, Y_ = rigid.Ty("X"), rigid.Ty("Y")
+    f_ = rigid.Box("f", X_, Y_)
     assert Diagram.to_rigid(diagram)\
-        == rigid.Id(x_ @ y_.l) @ f_ >> rigid.Id(x_) @ rigid.Cup(y_.l, y_)
-    assert Box('f', x, y, data=42).to_rigid().data == 42
+        == rigid.Id(X_ @ Y_.l) @ f_ >> rigid.Id(X_) @ rigid.Cup(Y_.l, Y_)
+    assert Box("f", X, Y, data=42).to_rigid().data == 42
 
 
 def test_to_rigid_evaluates_terms():
     from discopy import rigid
 
-    x, y = Ty('x'), Ty('y')
-    f, a = (y << x)('f'), x('a')
-    x_, y_ = rigid.Ty('x'), rigid.Ty('y')
-    f_ = rigid.Box('f', rigid.Ty(), y_ @ x_.l)
-    a_ = rigid.Box('a', rigid.Ty(), x_)
+    X, Y = map(Ty, "XY")
+    f, a = (Y << X)("f"), X("a")
+    X_, Y_ = rigid.Ty("X"), rigid.Ty("Y")
+    f_ = rigid.Box("f", rigid.Ty(), Y_ @ X_.l)
+    a_ = rigid.Box("a", rigid.Ty(), X_)
     assert f(a).eval().to_rigid()\
-        == f_ >> y_ @ x_.l @ a_ >> y_ @ rigid.Cup(x_.l, x_)
+        == f_ >> Y_ @ X_.l @ a_ >> Y_ @ rigid.Cup(X_.l, X_)
 
 
 def test_alpha_eq():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, g, h = (Y << X)("f"), (X >> Y)("g"), ((Y << X) << X)("h")
     x, y = Variable("x", X), Variable("y", X)
     assert X(lambda x: f(x)).alpha_eq(X(lambda y: f(y)), X(lambda z: f(z)))
@@ -262,7 +262,7 @@ def test_alpha_eq():
 
 
 def test_equality_reads_the_data_of_constants():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x = Variable("x", X)
     f, g = Constant("f", Y << X, data=1), Constant("f", Y << X, data=2)
     assert str(f(x)) == str(g(x)) and f(x) != g(x)
@@ -271,12 +271,12 @@ def test_equality_reads_the_data_of_constants():
 
 def test_constant_of_a_coloured_type():
     white = monoidal.Colour("white")
-    x = Ty(Wire("x", dom=white, cod=white))
-    assert x.Constant("f", x).dom == Ty.id(white)
+    X = Ty(Wire("X", dom=white, cod=white))
+    assert X.Constant("f", X).dom == Ty.id(white)
 
 
 def test_alpha_eq_under_restores_the_scopes():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, x = (Y << X)("f"), Variable("x", X)
     scopes = [{x: 0}, {}]
     assert X(lambda x: f(x)).alpha_eq_under(
@@ -285,7 +285,7 @@ def test_alpha_eq_under_restores_the_scopes():
 
 
 def test_alpha_completeness():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     shape, other = (Y << X, [8, 0, 0], [X]), [8, 1, 0]
     build = Canonical[TermBase].build
     assert TermBase.alpha_completeness(build(shape, None, "yz"))
@@ -296,7 +296,7 @@ def test_alpha_completeness():
 
 
 def test_related():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     shape = (Y << X, [8, 0, 0], [X])
     first, second, canonical, _ = Canonical[TermBase].build(
         shape, [8, 1, 0], "yz")
@@ -309,7 +309,7 @@ def test_related():
 
 
 def test_generate():
-    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    X, Y, Z = map(Ty, "XYZ")
     term = TermBase.generate(Y << X, [8, 0, 0], [X], "xy")
     assert term == Ty()(lambda: X(lambda x0: (Y << X)("c0")(x0)))
     assert term.alpha_eq(TermBase.generate(Y << X, [8, 0, 0], [X], "z"))
@@ -320,7 +320,7 @@ def test_generate():
 
 
 def test_Sampler():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x0, x1 = Variable("x0", X), Variable("x1", Y)
     sampler = Sampler(TermBase, iter([]), [X], "x")
     assert sampler.spine(Y, (x0, x1)) == ((Y << Y) << X)("c0")(x0)(x1)
@@ -373,13 +373,13 @@ def test_mapping_preserves_binding_and_lexical_boundaries():
 
 
 def test_transparency():
-    x, y = Ty('x'), Ty('y')
-    curry = Box('f', x @ y, x).curry
-    v, f, g = Variable('v', x), (y << x)('f'), (x >> y)('g')
-    for box in [Eval(x << y), Eval(y >> x, left=False),
-                curry(), curry(left=False), Constant('c', x), v, f(v),
-                v(g, left=True), x(lambda u: f(u)),
-                x(lambda u, left=True: u(g, left=True))]:
+    X, Y = map(Ty, "XY")
+    curry = Box("f", X @ Y, X).curry
+    v, f, g = Variable("v", X), (Y << X)("f"), (X >> Y)("g")
+    for box in [Eval(X << Y), Eval(Y >> X, left=False),
+                curry(), curry(left=False), Constant("c", X), v, f(v),
+                v(g, left=True), X(lambda u: f(u)),
+                X(lambda u, left=True: u(g, left=True))]:
         assert eval(repr(box), {"closed": closed, "monoidal": monoidal})\
             == box
         assert loads(dumps(box)) == box
@@ -388,8 +388,8 @@ def test_transparency():
 def test_repr_of_constants_keeps_their_data():
     env = {"closed": closed}
     for mod in (closed.monoidal, closed.markov):
-        x = mod.Ty('x')
-        f, c = mod.Constant('f', x << x, data=1), mod.Constant('c', x, data=3)
+        X = mod.Ty("X")
+        f, c = mod.Constant("f", X << X, data=1), mod.Constant("c", X, data=3)
         for term in (c, f(c)):
             assert eval(repr(term), env) == term
 
@@ -402,24 +402,24 @@ def test_Wire_of_another_level_raises():
     import copy
     import pickle
     from discopy import closed, rigid
-    x = Ty('x')
-    assert Ty(Wire('x')) == x == Ty(cat.Ob('x')) and type(x.inside[0]) is Wire
-    old = copy.copy(x)
-    old.inside = (cat.Ob('x'), )
+    X = Ty("X")
+    assert Ty(Wire("X")) == X == Ty(cat.Ob("X")) and type(X.inside[0]) is Wire
+    old = copy.copy(X)
+    old.inside = (cat.Ob("X"), )
     assert type(pickle.loads(pickle.dumps(old)).inside[0]) is Wire
     wire = '{"factory": "monoidal.Wire", "name": "x"}'
-    red = monoidal.Colour('red')
+    red = monoidal.Colour("red")
     for old in (
             lambda: eval("closed.monoidal.Ty(monoidal.Wire('x'))"),
             lambda: loads('{"factory": "closed.monoidal.Ty", "inside": ['
-                          + wire + ']}'),
+                          + wire + "]}"),
             lambda: loads('{"factory": "lambek.categorial.Ty", "inside": ['
-                          + wire + ']}'),
-            lambda: Ty(monoidal.Wire('x', red, red)),
-            lambda: closed.markov.Ty(monoidal.Wire('x'))):
+                          + wire + "]}"),
+            lambda: Ty(monoidal.Wire("X", red, red)),
+            lambda: closed.markov.Ty(monoidal.Wire("X"))):
         with raises(TypeError):
             old()
-    atom = rigid.Wire('x', z=1)
+    atom = rigid.Wire("X", z=1)
     assert Ty(atom).inside == (atom, )
 
 
@@ -427,7 +427,7 @@ def test_the_empty_type_of_a_colour_reads_back():
     """ `Ty.id(colour)` prints as itself rather than as the uncoloured empty
     type, which the repr of `monoidal.Ty` already said and this one hid,
     see #636. """
-    black = monoidal.Colour('black')
+    black = monoidal.Colour("black")
     unit = Ty.id(black)
     assert repr(unit) == "closed.monoidal.Ty.id(monoidal.Colour('black'))"
     assert eval(repr(unit), {"closed": closed, "monoidal": monoidal})\
@@ -438,12 +438,12 @@ def test_the_empty_type_of_a_colour_reads_back():
 def test_rigid_type_is_biclosed():
     """ A rigid type is a biclosed type, its atoms are rigid wires. """
     from discopy import closed, rigid
-    x, y = rigid.Ty('x'), rigid.Ty('y')
-    f = rigid.Box('f', x, y)
+    X, Y = rigid.Ty("X"), rigid.Ty("Y")
+    f = rigid.Box("f", X, Y)
     assert f.to_rigid() == f
-    assert closed.markov.Ty.from_biclosed(x) == closed.markov.Ty('x')
+    assert closed.markov.Ty.from_biclosed(X) == closed.markov.Ty("X")
     with raises(TypeError):
-        Functor.id(Diagram)(x)  # a type of another level, next#703
+        Functor.id(Diagram)(X)  # a type of another level, next#703
 
 
 def test_pow_is_over():
@@ -453,14 +453,14 @@ def test_pow_is_over():
     from discopy import rigid
     from discopy.lambek import categorial, pregroup
     for module in (closed.monoidal, rigid, pregroup, categorial):
-        x, y = module.Ty('x'), module.Ty('y')
-        assert x ** y == x << y
-    x, y = Ty('x'), Ty('y')
-    assert str(x ** y) == "(x << y)" and Ty(Exp(x, y)) == x ** y
+        X, Y = module.Ty("X"), module.Ty("Y")
+        assert X ** Y == X << Y
+    X, Y = map(Ty, "XY")
+    assert str(X ** Y) == "(X << Y)" and Ty(Exp(X, Y)) == X ** Y
 
-    F, g = Functor.id(Diagram), Box('g', x, x ** y)
-    diagram = g @ y >> Eval(x ** y)
-    assert F(diagram) == diagram == g @ y >> Eval(x << y)
+    F, g = Functor.id(Diagram), Box("g", X, X ** Y)
+    diagram = g @ Y >> Eval(X ** Y)
+    assert F(diagram) == diagram == g @ Y >> Eval(X << Y)
 
 
 def test_pow_reads_back_main_at_its_level():
@@ -469,8 +469,8 @@ def test_pow_reads_back_main_at_its_level():
     import base64
     import zlib
     from discopy.lambek import categorial
-    x, y = categorial.Ty('x'), categorial.Ty('y')
-    assert categorial.Ty(Exp(x, y)) == x ** y == x << y
+    X, Y = categorial.Ty("x"), categorial.Ty("y")
+    assert categorial.Ty(Exp(X, Y)) == X ** Y == X << Y
     old = loads_renamed(zlib.decompress(base64.b64decode(
         "eJyFULtLw0AY7yNttT6og2JEsZstQukqdNRN4iI4hrvcmTtMciGXlGQo6FBRuM3P"
         "/9dLm6ahGbzpvsfv9b0bv7etxuopk3DpiDCbeMjH9G3ioJi6IuLIA9W758iNkA8/"
@@ -479,14 +479,14 @@ def test_pow_reads_back_main_at_its_level():
         "LerzgoCZqplVsOVAf68/N80+O6ka9EUgOMmv0nlEWTXaMRYplbaI7DgLqVyFf5jr"
         "zfJAFzVLR0U90CKX7KrioAxkePQ1hi9t9jBnG6XD2WyYjfWBCIoRWCtMjXi6m4Dd"
         "LNdR/9vdnZ5tnCR4yu4SPPkDcwPHWA==")))
-    new = categorial.Eval(x ** y)
+    new = categorial.Eval(X ** Y)
     F = categorial.Functor.id(categorial.Diagram)
     assert old == new == F(old)
 
 
 def test_Eval_on_the_wrong_side():
-    x, y = Ty('x'), Ty('y')
-    for exp, left in ((x << y, False), (y >> x, True)):
+    X, Y = map(Ty, "XY")
+    for exp, left in ((X << Y, False), (Y >> X, True)):
         with raises(AxiomError):
             Eval(exp, left=left)
 
@@ -494,31 +494,31 @@ def test_Eval_on_the_wrong_side():
 def test_unit_exponential():
     """ An exponential of the unit is its base, so that currying no wire and
     evaluating at the unit are the identity, which converts to a map. """
-    x, y = Ty('x'), Ty('y')
-    assert x ** Ty() == x << Ty() == Ty() >> x == x
-    f = Box('f', x, y)
+    X, Y = map(Ty, "XY")
+    assert X ** Ty() == X << Ty() == Ty() >> X == X
+    f = Box("f", X, Y)
     assert f.curry(0) == f == f.curry(0, left=False)
-    assert Diagram.ev(x, Ty()) == Id(x) == Diagram.ev(x, Ty(), left=False)
+    assert Diagram.ev(X, Ty()) == Id(X) == Diagram.ev(X, Ty(), left=False)
     assert f.curry(0).to_map().to_diagram() == f
 
 
 def test_Curry_dagger():
-    x = Ty('x')
+    X = Ty("X")
     with raises(AxiomError):
-        Box('f', x @ x, x).curry().dagger()
+        Box("f", X @ X, X).curry().dagger()
 
 
 def test_Curry_too_many_wires():
-    x, z = Ty('x'), Ty('z')
+    X, Z = map(Ty, "XZ")
     for n in (-1, 2):
         for left in (True, False):
             with raises(AxiomError):
-                Curry(Box('f', x, z), n, left)
+                Curry(Box("f", X, Z), n, left)
 
 
 def test_Curry_to_drawing():
-    x = Ty('x')
-    f = Box('f', x @ x @ x, x)
+    X = Ty("X")
+    f = Box("f", X @ X @ X, X)
     for n in range(4):
         for left in (True, False):
             curry = f.curry(n, left=left)
@@ -528,8 +528,8 @@ def test_Curry_to_drawing():
 
 
 def test_Curry_of_no_wire_maps_as_its_argument():
-    x, y, z = map(Ty, "xyz")
-    f = Box('f', x @ y, z)
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ Y, Z)
     for left in (True, False):
         curry = Curry(f, 0, left=left)
         assert Functor.id(Diagram)(curry) == f

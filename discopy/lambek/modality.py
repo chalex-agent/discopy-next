@@ -48,10 +48,10 @@ Example
 read by dereliction for ``sleeps : N\\S``, the other passed to the anaphor
 ``He : !N\\N``, and the full stop puts the two sentences side by side.
 
->>> N, S = Ty('N'), Ty('S')
->>> John = Box('John', Ty(), N.bang())
->>> sleeps, snores = Box('sleeps', Ty(), N >> S), Box('snores', Ty(), N >> S)
->>> He, stop = Box('He', Ty(), N.bang() >> N), Box('.', S @ S, S @ S)
+>>> N, S = Ty("N"), Ty("S")
+>>> John = Box("John", Ty(), N.bang())
+>>> sleeps, snores = Box("sleeps", Ty(), N >> S), Box("snores", Ty(), N >> S)
+>>> He, stop = Box("He", Ty(), N.bang() >> N), Box(".", S @ S, S @ S)
 >>> from discopy.monoidal import let
 >>> term = let(John(), lambda john: stop(
 ...     Eval(N >> S)(Dereliction(N)(john), sleeps()),
@@ -98,7 +98,7 @@ class Functor(bang.Functor, categorial.Functor):
     hom ``N* @ S`` and its evaluation a cup.
 
     >>> from discopy import tensor
-    >>> N, S = Ty('N'), Ty('S')
+    >>> N, S = Ty("N"), Ty("S")
     >>> F = Functor(
     ...     ob_map={N: tensor.Dim(2), S: tensor.Dim(3)}, ar_map={},
     ...     cod=tensor.Diagram)
@@ -110,17 +110,11 @@ class Functor(bang.Functor, categorial.Functor):
     >>> Functor(ob_map={}, ar_map={}, cod=monoidal.Diagram)
     Traceback (most recent call last):
     ...
-    TypeError: A functor from !L* needs a closed monoidal codomain, got ...
+    TypeError: lambek.modality.Functor requires a codomain of \
+abc.ClosedMonoidalCategory, got monoidal.Diagram.
     """
     dom = cod = Diagram
     requires = ClosedMonoidalCategory
-
-    def __init__(self, ob_map, ar_map, **params):
-        cod = params.get("cod") or type(self).cod
-        if not issubclass(cod, self.requires):
-            raise TypeError("A functor from !L* needs a closed monoidal "
-                            f"codomain, got {cod}.")
-        super().__init__(ob_map, ar_map, **params)
 
 
 class TermBase(bang.TermBase):
@@ -128,8 +122,8 @@ class TermBase(bang.TermBase):
     A kappa term of ``!L*``, see :class:`~discopy.linear.monoidal.TermBase`.
 
     >>> from discopy.monoidal import let
-    >>> N = Ty('N')
-    >>> john = Box('John', Ty(), N.bang())
+    >>> N = Ty("N")
+    >>> john = Box("John", Ty(), N.bang())
     >>> term = let(john(), lambda j: Dereliction(N)(j))
     >>> assert isinstance(term, TermBase.Let)
     >>> assert term.eval() == john >> Dereliction(N)

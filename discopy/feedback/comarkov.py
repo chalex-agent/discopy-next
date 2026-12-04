@@ -31,9 +31,9 @@ Summary
 
 Example
 -------
->>> x = Ty('x')
->>> assert Merge(x).delay() == Merge(x.d)
->>> assert Swap(x, x).trace().dom == x
+>>> X = Ty("X")
+>>> assert Merge(X).delay() == Merge(X.d)
+>>> assert Swap(X, X).trace().dom == X
 """
 
 from __future__ import annotations

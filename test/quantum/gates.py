@@ -172,7 +172,7 @@ def test_Rotation_is_given_by_its_class():
     :meth:`cat.Functor.default`. A mixed scalar is the mixed
     :class:`Scalar` it abbreviates.
     """
-    box = Box('Rz', qubit, qubit, data=.5)
+    box = Box("Rz", qubit, qubit, data=.5)
     assert box != Rz(.5) and len({box, Rz(.5)}) == 2
     assert Functor({qubit: qubit}, {box: X})(Rz(.5)) == box
     assert MixedScalar(.5) == Scalar(.5, is_mixed=True)
@@ -200,9 +200,9 @@ def test_Scalar_tree_carries_is_mixed():
 
 
 def test_Scalar_takes_its_arguments_by_keyword():
-    assert Scalar(.5, name='s') == Scalar(.5, 's')
-    assert Scalar(data=.5, name='s', is_mixed=True, time_step=1)\
-        == Scalar(.5, 's', True, 1)
+    assert Scalar(.5, name="s") == Scalar(.5, "s")
+    assert Scalar(data=.5, name="s", is_mixed=True, time_step=1)\
+        == Scalar(.5, "s", True, 1)
 
 
 def test_Scalar_grad_keeps_is_mixed():
@@ -256,7 +256,7 @@ def test_lambdify_evaluates_in_the_backend():
     sympy, torch = importorskip("sympy"), importorskip("torch")
     from discopy.tensor import backend
     phi = sympy.Symbol("phi")
-    with backend('pytorch'):
+    with backend("pytorch"):
         for gate in (Rx(sympy.sin(phi)), Scalar(sympy.exp(phi)),
                      MixedScalar(sympy.cos(phi)), Sqrt(sympy.exp(phi))):
             for kwargs in ({}, {"modules": "math"}):
@@ -295,9 +295,9 @@ def test_scalar_grad_is_the_finite_difference(mixed):
 
 def test_QuantumGate_takes_what_a_circuit_box_takes():
     phi = importorskip("sympy").Symbol("phi")
-    gate = QuantumGate('U', qubit, qubit, data=numpy.eye(2))
+    gate = QuantumGate("U", qubit, qubit, data=numpy.eye(2))
     assert numpy.allclose(gate.eval().array, numpy.eye(2))
-    assert phi in QuantumGate('U', qubit, qubit, [phi, 0, 0, phi]).free_symbols
+    assert phi in QuantumGate("U", qubit, qubit, [phi, 0, 0, phi]).free_symbols
 
 
 def test_QuantumGate_and_Controlled_keep_torch_grad():
@@ -308,7 +308,7 @@ def test_QuantumGate_and_Controlled_keep_torch_grad():
         phi = torch.tensor(0.3, requires_grad=True)
         gate = factory(phi)
         assert gate.data is phi
-        with backend('pytorch'):
+        with backend("pytorch"):
             assert not gate.is_deterministic
             zero = torch.tensor(0., requires_grad=True)
             assert factory(zero).is_deterministic
@@ -318,8 +318,8 @@ def test_QuantumGate_and_Controlled_keep_torch_grad():
         assert phi.grad is not None and phi.grad.item() != 0
 
     eye = torch.eye(2, requires_grad=True)
-    gate = QuantumGate('U', qubit, qubit, eye)
-    with backend('pytorch'):
+    gate = QuantumGate("U", qubit, qubit, eye)
+    with backend("pytorch"):
         assert gate.is_deterministic
         out = (Ket(0) >> gate).eval().array
         assert out.requires_grad
@@ -327,8 +327,8 @@ def test_QuantumGate_and_Controlled_keep_torch_grad():
     assert numpy.allclose(eye.grad, [[1, 1], [0, 0]])
 
     alpha = torch.tensor(0.5, requires_grad=True)
-    nested = QuantumGate('V', qubit, qubit, [[alpha, 0], [0, 1]])
-    with backend('pytorch'):
+    nested = QuantumGate("V", qubit, qubit, [[alpha, 0], [0, 1]])
+    with backend("pytorch"):
         (Ket(0) >> nested >> Bra(0)).eval().array.real.backward()
     assert numpy.isclose(alpha.grad.item(), 1.0)
 
@@ -337,7 +337,7 @@ def test_Controlled_and_QuantumGate_jax_grad():
     jax = importorskip("jax")
     from discopy.tensor import backend
 
-    with backend('jax'):
+    with backend("jax"):
         for factory in (CRz, CRx, CU1):
             det = []
             grad = jax.grad(lambda x, f=factory, d=det: (
@@ -345,7 +345,7 @@ def test_Controlled_and_QuantumGate_jax_grad():
                 f(x).eval().array.real.sum())[1])(0.3)
             assert det == [False] and grad != 0
         grad_u = jax.grad(lambda x: (Ket(0) >> QuantumGate(
-            'U', qubit, qubit, jax.numpy.eye(2) * x
+            "U", qubit, qubit, jax.numpy.eye(2) * x
         )).eval().array.real.sum())(0.5)
         assert numpy.isclose(grad_u, 1.0)
 
@@ -393,7 +393,7 @@ def test_delay(gate):
     Scalar(.5).delay(), Sqrt(-1).dagger().delay(), Ket(1, 0), Bra(0),
     Ket(0).delay(), Bra(1, 1).delay(2), Ket(0, 1) >> CX, Copy(),
     Match().delay(), Copy() >> Match(), MixedScalar(.5),
-    MixedScalar(.5).delay(), Scalar(.5, 's'), Scalar(.5, 's', True, 1)],
+    MixedScalar(.5).delay(), Scalar(.5, "s"), Scalar(.5, "s", True, 1)],
     ids=str)
 def test_eval_repr(gate):
     from discopy.quantum.circuit import Circuit

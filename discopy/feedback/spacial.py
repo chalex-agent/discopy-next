@@ -33,11 +33,11 @@ Axioms
 ------
 The free diagrams keep the two traces apart, as two bubbles.
 
->>> x = Ty('x')
->>> f = Box('f', x, x)
+>>> X = Ty("X")
+>>> f = Box("f", X, X)
 >>> spherical = Equation(f.trace(left=True), f.trace())
 >>> assert not spherical
->>> spherical.draw(doctest='docs/_static/feedback/spherical.svg')
+>>> spherical.draw(doctest="docs/_static/feedback/spherical.svg")
 
 .. image:: /_static/feedback/spherical.svg
     :align: center
@@ -67,8 +67,8 @@ class Diagram(spacial.Diagram, feedback.Diagram, SpacialTracedCategory):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
     >>> assert isinstance(f.trace() >> f.trace(left=True), Diagram)
     """
     spherical = SpacialTracedCategory.spherical.failing(

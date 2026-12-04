@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from discopy import messages
 from discopy.abc import (
     ComarkovCategory, DaggerMonoidalCategory, Groupoid, HypergraphCategory,
-    PROP, Nat)
+    PROP, Nat, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
@@ -45,12 +45,18 @@ __all__ = [  # noqa: F822, Cofunction is built by __getattr__
 
 
 @dataclass
-class Function(ComarkovCategory[Nat, "Function"], Sequence):
+class Function(
+        ComarkovCategory[Nat, "Function"], RigCategory[Nat, "Function"],
+        Sequence):
     """
     A function between finite sets encoded as a Python list: input ``i``
     goes to output ``inside[i]``, i.e. an arrow of the free comarkov category
     on one object, where an output that no input goes to is noise and one
     that several inputs go to is their merge.
+
+    It is a :class:`~discopy.abc.RigCategory` too, the skeleton of finite
+    sets with their disjoint union, its :meth:`tensor`, as sum and their
+    cartesian product, :meth:`otimes`, as product.
 
     Functions implement the standard Python sequence protocol.
 
@@ -72,6 +78,7 @@ class Function(ComarkovCategory[Nat, "Function"], Sequence):
             id
             then
             tensor
+            otimes
             swap
             is_swap
             merge
@@ -102,11 +109,11 @@ class Function(ComarkovCategory[Nat, "Function"], Sequence):
     def __len__(self) -> int:
         return len(self.dom)
 
-    @staticmethod
-    def id(x: int | Nat = 0):
-        return Function(list(range(x)), x, x)
+    @classmethod
+    def id(cls, x: int | Nat = 0) -> Self:
+        return cls(list(range(x)), x, x)
 
-    def then(self, *others: Function) -> Function:
+    def then(self, *others: Self) -> Self:
         """
         The composite ``self ; others``, i.e. each input pushed through
         every function in turn.
@@ -128,7 +135,7 @@ class Function(ComarkovCategory[Nat, "Function"], Sequence):
         for factor in others:
             image = factor.inside
             inside = [image[i] for i in inside]
-        return Function(inside, self.dom, factors[-1].cod)
+        return type(self)(inside, self.dom, factors[-1].cod)
 
     def tensor(self, *others: Function) -> Function:
         """
@@ -207,6 +214,73 @@ class Function(ComarkovCategory[Nat, "Function"], Sequence):
         k, n = int(x), index(n)
         return Function([i % k for i in range(n * k)], Nat(n * k), Nat(k))
 
+    def otimes(self, *others: Function) -> Function:
+        """
+        The cartesian product of functions, its pairs in lexicographic
+        order: input ``(i, j)`` goes to ``(self[i], other[j])``.
+
+        >>> f, g = Function([0, 0], 2, 1), Function([1, 0], 2, 2)
+        >>> assert f.otimes(g) == Function([1, 0, 1, 0], 4, 2)
+        """
+        inside, dom, cod = self.inside, int(self.dom), int(self.cod)
+        for other in others:
+            c = int(other.cod)
+            inside = [k * c + l for k in inside for l in other.inside]
+            dom, cod = dom * int(other.dom), cod * c
+        return type(self).view(Function(inside, Nat(dom), Nat(cod)))
+
+    @staticmethod
+    def one() -> Nat:
+        """
+        The unit of the product, the singleton.
+
+        >>> f = Function([1, 0], 2, 2)
+        >>> assert Function.id(Function.one()).otimes(f) == f
+        """
+        return Nat(1)
+
+    @classmethod
+    def distributor(
+            cls, x: int | Nat, y: int | Nat, z: int | Nat) -> Function:
+        """
+        The left distributor from ``x * (y + z)``, its pairs in order, to
+        ``x * y + x * z``.
+
+        >>> assert Function.distributor(2, 1, 1) == Function.permutation(
+        ...     [0, 2, 1, 3], [1, 1, 1, 1])
+        """
+        x, y, z = int(x), int(y), int(z)
+        inside = [
+            i * y + j if j < y else x * y + i * z + j - y
+            for i in range(x) for j in range(y + z)]
+        return cls.view(
+            Function(inside, Nat(x * (y + z)), Nat(x * y + x * z)))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, max_size=3):
+        """
+        Generate functions between the given sizes, or sizes up to
+        ``max_size``, rejecting a non-empty domain with an empty codomain,
+        between which there is none.
+
+        >>> from hypothesis import find
+        >>> f = find(Function.strategy(dom=2, cod=3),
+        ...          lambda f: len(set(f)) > 1)
+        >>> assert (f.dom, f.cod) == (Nat(2), Nat(3))
+        """
+        from hypothesis import reject, strategies as st
+        sizes = Nat.strategy(max_size=max_size)
+
+        @st.composite
+        def functions(draw):
+            m, n = (int(draw(sizes) if x is None else x) for x in (dom, cod))
+            if m and not n:
+                return reject()
+            inside = draw(st.lists(
+                st.integers(0, max(n - 1, 0)), min_size=m, max_size=m))
+            return Function(inside, Nat(m), Nat(n))
+        return functions()
+
     def factorise(self) -> tuple[list[int], Permutation]:
         """
         The permutation then the merges that the function factors as, i.e.
@@ -254,6 +328,11 @@ type Cycle = Iterable[int]
 type Cycles = Iterable[Cycle]
 
 
+NO_MERGE = (
+    "A merge or a noise is no bijection, so permutations inherit the merge "
+    "of a function without being closed under it.")
+
+
 class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     """
     A permutation of a finite set, seen as a bijective function,
@@ -270,6 +349,25 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     >>> Permutation((1, 0)).is_fixpoint_free_involution()
     True
     """
+    merge_associativity, merge_commutativity, merge_unitality, \
+        merge_coherence, multiplication = (
+            law.inapplicable(NO_MERGE) for law in (
+                ComarkovCategory.merge_associativity,
+                ComarkovCategory.merge_commutativity,
+                ComarkovCategory.merge_unitality,
+                ComarkovCategory.merge_coherence,
+                ComarkovCategory.multiplication))
+
+    @classmethod
+    def permutation(
+            cls, xs: Sequence[int], doms: Sequence[int | Nat]) -> Self:
+        """
+        The permutation of blocks of :class:`Function`, as a permutation.
+
+        >>> assert Permutation.permutation([1, 0], [1, 2]) == (2, 0, 1)
+        """
+        return cls(Function.permutation(xs, doms).inside)
+
     def __init__(self, inside=(), size: int | None = None):
         if isinstance(inside, Function) and inside.dom != inside.cod:
             raise ValueError(messages.NOT_A_PERMUTATION.format(
@@ -286,6 +384,29 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         if sorted(inside) != list(range(size)):
             raise ValueError(messages.NOT_A_PERMUTATION.format(size, inside))
         super().__init__(list(inside), Nat(size), Nat(size))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, max_size=3):
+        """
+        Generate permutations of a given size, or a size up to ``max_size``.
+
+        >>> from hypothesis import find
+        >>> p = find(Permutation.strategy(dom=3), lambda p: p[0] == 2)
+        >>> assert p[0] == 2 and sorted(p) == [0, 1, 2]
+        >>> p = find(Permutation.strategy(cod=4), lambda p: True)
+        >>> assert p.dom == Nat(4)
+        """
+        from hypothesis import reject, strategies as st
+
+        @st.composite
+        def permutations(draw):
+            fixed = dom if dom is not None else cod
+            n = int(draw(Nat.strategy(max_size=max_size))
+                    if fixed is None else fixed)
+            if cod is not None and int(cod) != n:
+                return reject()
+            return cls(draw(st.permutations(range(n))), n)
+        return permutations()
 
     def __iter__(self):
         return (self[i] for i in range(len(self)))

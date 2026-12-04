@@ -8,10 +8,10 @@ Its delay is a monoidal endofunctor but not a closed one: an exponential is
 a wire of its own, delayed as a whole, leaving its base and its exponent
 alone, and the delay of an evaluation evaluates the delayed exponential.
 
->>> x, y = Ty('x'), Ty('y')
->>> assert (x << y).delay() != x.delay() << y.delay()
->>> ev = Eval(x << y, left=True).delay()
->>> assert ev.dom == (x << y).delay() @ y.delay() and ev.cod == x.d
+>>> X, Y = map(Ty, "XY")
+>>> assert (X << Y).delay() != X.delay() << Y.delay()
+>>> ev = Eval(X << Y, left=True).delay()
+>>> assert ev.dom == (X << Y).delay() @ Y.delay() and ev.cod == X.d
 
 With the delay the identity, it is a traced closed monoidal category, and a
 :mod:`~discopy.pivotal` category is one where the exponential of ``x`` is
@@ -56,7 +56,6 @@ from discopy.abc import DaggerMonoidalCategory
 from discopy.cat import factory, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
-from discopy.drawing import Drawing
 from discopy.utils import export, factory_name
 
 
@@ -95,9 +94,9 @@ class Over(Exp, closed.monoidal.Over):
     """
     An exponent over a base with a time step, called with ``<<``.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert str((x << y).delay()) == "(x << y).d"
-    >>> assert eval(repr((x << y).delay())) == (x << y).delay()
+    >>> X, Y = map(Ty, "XY")
+    >>> assert str((X << Y).delay()) == "(X << Y).d"
+    >>> assert eval(repr((X << Y).delay())) == (X << Y).delay()
     """
 
 
@@ -145,9 +144,9 @@ class Timed(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> ev = Eval(x << y, left=True).delay()
-    >>> assert ev.x == x << y and ev == Eval(x << y, True, time_step=1)
+    >>> X, Y = map(Ty, "XY")
+    >>> ev = Eval(X << Y, left=True).delay()
+    >>> assert ev.x == X << Y and ev == Eval(X << Y, True, time_step=1)
     """
     def __init__(self, *args, time_step: int = 0, **params):
         super().__init__(*args, **params)
@@ -174,7 +173,7 @@ class Timed(Box):
 
         Example
         -------
-        >>> ev = Eval(Ty('x') << Ty('y'))
+        >>> ev = Eval(Ty("X") << Ty("Y"))
         >>> assert ev.rule is not None and ev.delay().rule is None
         """
         return None if self.time_step else super().rule
@@ -190,9 +189,9 @@ class Eval(Structural, Timed, closed.monoidal.Eval):
     """
     The evaluation of an exponential type, with a time step.
 
-    >>> x, y = Ty('x'), Ty('y')
-    >>> print(Eval(y >> x, left=False).delay())
-    Eval(y >> x).d
+    >>> X, Y = map(Ty, "XY")
+    >>> print(Eval(Y >> X, left=False).delay())
+    Eval(Y >> X).d
     """
     serialised_attrs = closed.monoidal.Eval.serialised_attrs\
         + ("*", "time_step")
@@ -220,8 +219,7 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if self.cod is not Drawing and isinstance(other, (Wire, Box))\
-                and other.time_step:
+        if isinstance(other, (Wire, Box)) and other.time_step:
             return feedback.Functor.__call__(self, other)
         return super().__call__(other)
 

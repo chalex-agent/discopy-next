@@ -206,7 +206,7 @@ from discopy import stream
 from discopy.feedback import symmetric
 
 sequences = {x: stream.Ty.sequence(str(x)) for x in (I, O, S)}
-to_stream = markov.Functor(
+to_stream = symmetric.Functor(
     ob_map=sequences,
     ar_map={mealy: stream.Stream.sequence(
         "mealy", sequences[I] @ sequences[S].delay(),

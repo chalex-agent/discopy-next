@@ -44,8 +44,8 @@ Composition tensors the parameter spaces:
 
 >>> from discopy.symmetric import Ty, Box, Diagram
 >>> x, y, z, w, p, q = map(Ty, "xyzwpq")
->>> f = Symmetric(x, y, Box('f', x @ p, y), p)
->>> g = Symmetric(y, z, Box('g', y @ q, z), q)
+>>> f = Symmetric(x, y, Box("f", x @ p, y), p)
+>>> g = Symmetric(y, z, Box("g", y @ q, z), q)
 >>> assert (f >> g).param == p @ q
 >>> assert (f >> g).inside == f.inside @ q >> g.inside
 >>> (f >> g).inside.draw(doctest="docs/_static/para/then.svg")
@@ -55,7 +55,7 @@ Composition tensors the parameter spaces:
 
 So does the tensor, with a swap routing the parameters to the right:
 
->>> h = Symmetric(z, w, Box('h', z @ q, w), q)
+>>> h = Symmetric(z, w, Box("h", z @ q, w), q)
 >>> assert (f @ h).param == p @ q
 >>> assert (f @ h).inside\\
 ...     == x @ Diagram.swap(z, p) @ q >> f.inside @ h.inside
@@ -67,7 +67,7 @@ So does the tensor, with a swap routing the parameters to the right:
 Reparametrisation precomposes the parameters, contravariantly:
 
 >>> p_, p__ = Ty("p'"), Ty("p''")
->>> r, s = Box('r', p_, p), Box('s', p__, p_)
+>>> r, s = Box("r", p_, p), Box("s", p__, p_)
 >>> assert f.reparam(r).param == p_
 >>> assert f.reparam(s >> r) == f.reparam(r).reparam(s)
 
@@ -78,7 +78,7 @@ category, with the empty parameter space:
 >>> assert Symmetric.swap(x, y) == Symmetric.lift(Diagram.swap(x, y))
 >>> from discopy.feedback import symmetric
 >>> a, b, c, r = map(symmetric.Ty, "abcr")
->>> t = Traced(a @ b, c @ b, symmetric.Box('t', a @ b @ r, c @ b), r)
+>>> t = Traced(a @ b, c @ b, symmetric.Box("t", a @ b @ r, c @ b), r)
 >>> assert t.trace().dom == a and t.trace().param == r
 
 The construction preserves each level of the hierarchy below symmetric:
@@ -87,7 +87,7 @@ The construction preserves each level of the hierarchy below symmetric:
 structure of their underlying category with the empty parameter space, e.g.
 
 >>> from discopy import frobenius
->>> X = frobenius.Ty('x')
+>>> X = frobenius.Ty("x")
 >>> assert Hypergraph.spiders(1, 2, X)\\
 ...     == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
 
@@ -96,7 +96,7 @@ the same as :meth:`Traced.trace`:
 
 >>> from discopy import closed
 >>> a, b, c, P = map(closed.markov.Ty, "abcP")
->>> k = Closed(a @ b, c, closed.markov.Box('k', a @ b @ P, c), P)
+>>> k = Closed(a @ b, c, closed.markov.Box("k", a @ b @ P, c), P)
 >>> assert k.curry(left=True).cod == c << b
 >>> assert k.curry(left=False).cod == a >> c
 
@@ -106,9 +106,9 @@ time step of a stateful morphism sequence :cite:p:`DiLavoreEtAl22`, i.e. of
 a :class:`Stream <discopy.stream.Stream>` with the delay forgotten.
 Composition and tensor accumulate the hidden objects on both sides:
 
->>> m, n = Ty('m'), Ty('n')
->>> t = Symmetric(x, y, Box('t', x @ p, y @ m), p, m)
->>> u = Symmetric(y, z, Box('u', y @ q, z @ n), q, n)
+>>> m, n = Ty("m"), Ty("n")
+>>> t = Symmetric(x, y, Box("t", x @ p, y @ m), p, m)
+>>> u = Symmetric(y, z, Box("u", y @ q, z @ n), q, n)
 >>> assert (t >> u).param == p @ q and (t >> u).copar == m @ n
 >>> (t >> u).inside.draw(doctest="docs/_static/para/stateful-then.svg")
 
@@ -130,14 +130,14 @@ accumulating the coparameters in forward order:
 Recoparametrisation post-composes the coparameters, covariantly where
 :meth:`Symmetric.reparam` is contravariant:
 
->>> assert t.recopar(Box('c', m, n)).copar == n
+>>> assert t.recopar(Box("c", m, n)).copar == n
 
 and the diagonal `param == copar` is closed under composition: it is the
 free category with feedback of :cite:t:`KatisEtAl02`.
 
->>> s = Ty('s')
->>> v = Symmetric(x, y, Box('v', x @ s, y @ s), s, s)
->>> w = Symmetric(y, z, Box('w', y @ s, z @ s), s, s)
+>>> s = Ty("s")
+>>> v = Symmetric(x, y, Box("v", x @ s, y @ s), s, s)
+>>> w = Symmetric(y, z, Box("w", y @ s, z @ s), s, s)
 >>> assert (v >> w).param == (v >> w).copar == s @ s
 
 This is not the state monad: para(copara(C)) is *not* the same as
@@ -266,8 +266,8 @@ class Symmetric[category](
         Example
         -------
         >>> from discopy.symmetric import Ty, Box
-        >>> x, p = Ty('x'), Ty('p')
-        >>> f = Symmetric(x, x, Box('f', x @ p, x), p)
+        >>> x, p = Ty("x"), Ty("p")
+        >>> f = Symmetric(x, x, Box("f", x @ p, x), p)
         >>> assert Symmetric.Equation(f, f >> Symmetric.id(x))
         """
         return Equation(*terms, up_to=lambda para: (
@@ -314,24 +314,24 @@ class Symmetric[category](
         >>> from discopy.utils import dumps, loads
         >>> from discopy.symmetric import Ty, Box
         >>> x, y, p = map(Ty, "xyp")
-        >>> f = Symmetric(x, y, Box('f', x @ p, y), p)
+        >>> f = Symmetric(x, y, Box("f", x @ p, y), p)
         >>> assert loads(dumps(f)) == f
         """
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'category': factory_name(self.category),
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree(),
-            'inside': self.inside.to_tree(),
-            'param': self.param.to_tree(),
-            'copar': self.copar.to_tree()}
+            "factory": factory_name(get_origin(type(self))),
+            "category": factory_name(self.category),
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree(),
+            "inside": self.inside.to_tree(),
+            "param": self.param.to_tree(),
+            "copar": self.copar.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Symmetric:
         """ Decode a serialised parametric map, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['category'])]
+        factory = cls[resolve_factory(tree["category"])]
         return factory(*map(from_tree, (
-            tree[key] for key in ('dom', 'cod', 'inside', 'param', 'copar'))))
+            tree[key] for key in ("dom", "cod", "inside", "param", "copar"))))
 
     @classmethod
     def lift(cls, inside) -> Self:
@@ -418,7 +418,7 @@ class Symmetric[category](
         Example
         -------
         >>> from discopy.symmetric import Ty, Diagram, Permutation
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> perm = Symmetric[Diagram].permutation([1, 0], (x, y))
         >>> assert isinstance(perm.inside, Permutation)
         """
@@ -437,8 +437,8 @@ class Symmetric[category](
         -------
         >>> from discopy.symmetric import Ty, Box
         >>> x, y, p, q = map(Ty, "xypq")
-        >>> f = Symmetric(x, y, Box('f', x @ p, y), p)
-        >>> r = Box('r', q, p)
+        >>> f = Symmetric(x, y, Box("f", x @ p, y), p)
+        >>> r = Box("r", q, p)
         >>> f.reparam(r).inside.draw(doctest="docs/_static/para/reparam.svg")
 
         .. image:: /_static/para/reparam.svg
@@ -587,8 +587,8 @@ class Closed(Markov, ClosedMarkovCategory):
         Currying no object is the identity, as for every other curry.
 
         >>> from discopy import closed
-        >>> a, P = closed.markov.Ty('a'), closed.markov.Ty('P')
-        >>> k = Closed(a, a, closed.markov.Box('k', a @ P, a), P)
+        >>> a, P = closed.markov.Ty("a"), closed.markov.Ty("P")
+        >>> k = Closed(a, a, closed.markov.Box("k", a @ P, a), P)
         >>> assert k.curry(0) == k == k.curry(0, left=False)
         """
         if n < 0 or n > len(self.dom):
@@ -786,11 +786,11 @@ class Functor(cat.Functor):
     Example
     -------
     >>> from discopy.markov import Ty, Box, Diagram, Functor as F
-    >>> x, p = Ty('x'), Ty('p')
-    >>> G = F({x: p, p: x}, {Box('f', x @ p, x): Box('g', p @ x, p)},
+    >>> x, p = Ty("x"), Ty("p")
+    >>> G = F({x: p, p: x}, {Box("f", x @ p, x): Box("g", p @ x, p)},
     ...       cod=Diagram)
-    >>> f = Markov(x, x, Box('f', x @ p, x), p)
-    >>> assert Para(G)(f) == Markov(p, p, Box('g', p @ x, p), x)
+    >>> f = Markov(x, x, Box("f", x @ p, x), p)
+    >>> assert Para(G)(f) == Markov(p, p, Box("g", p @ x, p), x)
     """
     def __init__(self, functor: cat.Functor):
         assert_isinstance(functor, cat.Functor)
@@ -811,8 +811,8 @@ class Functor(cat.Functor):
         Example
         -------
         >>> from discopy.symmetric import Ty, Box
-        >>> x, p = Ty('x'), Ty('p')
-        >>> f = Symmetric(x, x, Box('f', x @ p, x), p)
+        >>> x, p = Ty("x"), Ty("p")
+        >>> f = Symmetric(x, x, Box("f", x @ p, x), p)
         >>> assert Functor.id()(f) == f
         """
         category = (dom or Symmetric).category
@@ -852,7 +852,7 @@ class Functor(cat.Functor):
 
         >>> from discopy.markov import Ty, Diagram, Functor as F
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> G = Para(F({x: x}, {}, cod=Diagram))
         >>> assert loads(dumps(G)) == G
         """

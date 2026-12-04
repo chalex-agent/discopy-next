@@ -48,13 +48,13 @@ Summary
 
 Example
 -------
->>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x, y)
->>> assert Diagram.contraction(y) == Copy(y.bang())
->>> assert Diagram.weakening(y) == Discard(y.bang())
->>> twice = f.bang() >> Diagram.contraction(y)\\
-...     >> Dereliction(y) @ Dereliction(y)
->>> assert twice.dom == x.bang() and twice.cod == y @ y
+>>> X, Y = map(Ty, "XY")
+>>> f = Box("f", X, Y)
+>>> assert Diagram.contraction(Y) == Copy(Y.bang())
+>>> assert Diagram.weakening(Y) == Discard(Y.bang())
+>>> twice = f.bang() >> Diagram.contraction(Y)\\
+...     >> Dereliction(Y) @ Dereliction(Y)
+>>> assert twice.dom == X.bang() and twice.cod == Y @ Y
 """
 
 from __future__ import annotations

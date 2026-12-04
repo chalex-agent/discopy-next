@@ -45,11 +45,11 @@ The translation of the non-linear term ``lambda x: (f(x), f(x))`` banged its
 argument: it copies ``!x`` by contraction and reads each copy once by
 dereliction, after the bang of ``f``.
 
->>> x, y = Ty('x'), Ty('y')
->>> f = Box('f', x, y)
->>> twice = f.bang() >> Contraction(y) >> Dereliction(y) @ Dereliction(y)
->>> assert twice.dom == x.bang() and twice.cod == y @ y
->>> twice.draw(doctest='docs/_static/linear/twice.svg')
+>>> X, Y = map(Ty, "XY")
+>>> f = Box("f", X, Y)
+>>> twice = f.bang() >> Contraction(Y) >> Dereliction(Y) @ Dereliction(Y)
+>>> assert twice.dom == X.bang() and twice.cod == Y @ Y
+>>> twice.draw(doctest="docs/_static/linear/twice.svg")
 
 .. image:: /_static/linear/twice.svg
     :align: center
@@ -68,7 +68,6 @@ from typing import ClassVar, Self
 from discopy import monoidal, messages
 from discopy.abc import DaggerCategory, LinearCategory, MonoidalCategory
 from discopy.cat import factory
-from discopy.drawing import Drawing
 from discopy.linear import cat
 from discopy.testable import Factory
 from discopy.utils import (
@@ -86,10 +85,10 @@ class Ty(monoidal.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> term = (x.bang() @ x)(lambda a, b: b)
+    >>> X = Ty("X")
+    >>> term = (X.bang() @ X)(lambda a, b: b)
     >>> assert isinstance(term, Kappa)
-    >>> assert term.eval() == Weakening(x) @ x
+    >>> assert term.eval() == Weakening(X) @ X
     >>> assert eval(str(term)) == term
     """
     Bang: ClassVar[type[BangOb]]
@@ -103,11 +102,11 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert x.bang() == Ty(BangOb(x)) != Ty(BangOb(x @ y))
-        >>> assert (x @ y).bang() != x.bang() @ y.bang()
-        >>> assert str(x.bang()) == "x.bang()"
-        >>> assert eval(str((x @ y).bang().bang())) == (x @ y).bang().bang()
+        >>> X, Y = map(Ty, "XY")
+        >>> assert X.bang() == Ty(BangOb(X)) != Ty(BangOb(X @ Y))
+        >>> assert (X @ Y).bang() != X.bang() @ Y.bang()
+        >>> assert str(X.bang()) == "X.bang()"
+        >>> assert eval(str((X @ Y).bang().bang())) == (X @ Y).bang().bang()
         """
         return type(self)(self.Bang(self))
 
@@ -123,10 +122,10 @@ class BangOb(cat.BangOb, monoidal.Wire):
     Example
     -------
     >>> from discopy import linear
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Ty(BangOb(x @ y)) == (x @ y).bang()
-    >>> assert eval(repr(BangOb(x))) == BangOb(x)
-    >>> assert BangOb(x @ y).drawing_name == "!(x @ y)"
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Ty(BangOb(X @ Y)) == (X @ Y).bang()
+    >>> assert eval(repr(BangOb(X))) == BangOb(X)
+    >>> assert BangOb(X @ Y).drawing_name == "!(X @ Y)"
     """
     ob = Ty
 
@@ -216,18 +215,18 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
 
         Example
         -------
-        >>> y = Ty('y')
-        >>> assert Diagram.copy(y.bang(), 3) == Contraction(y)\\
-        ...     >> y.bang() @ Contraction(y)
-        >>> assert Diagram.copy(y.bang(), 0) == Weakening(y)
-        >>> Diagram.copy(y.bang(), -1)
+        >>> Y = Ty("Y")
+        >>> assert Diagram.copy(Y.bang(), 3) == Contraction(Y)\\
+        ...     >> Y.bang() @ Contraction(Y)
+        >>> assert Diagram.copy(Y.bang(), 0) == Weakening(Y)
+        >>> Diagram.copy(Y.bang(), -1)
         Traceback (most recent call last):
         ...
         ValueError: Expected a number of copies, got -1.
-        >>> Diagram.copy(y)
+        >>> Diagram.copy(Y)
         Traceback (most recent call last):
         ...
-        discopy.utils.AxiomError: y is not banged: ...
+        discopy.utils.AxiomError: Y is not banged: ...
         """
         if len(x) != 1 or not isinstance(x.inside[0], BangOb):
             raise AxiomError(messages.NOT_BANGED.format(x))
@@ -251,9 +250,9 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
 
         Example
         -------
-        >>> y, z = Ty('y'), Ty('z')
-        >>> assert Diagram.discard(y.bang() @ z.bang())\\
-        ...     == Weakening(y) @ Weakening(z)
+        >>> Y, Z = map(Ty, "YZ")
+        >>> assert Diagram.discard(Y.bang() @ Z.bang())\\
+        ...     == Weakening(Y) @ Weakening(Z)
         """
         return cls.id(x[:0]).tensor(*(
             cls.copy(x[i:i + 1], 0) for i in range(len(x))))
@@ -272,13 +271,13 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Diagram.wiring([0, 1, 0], x.bang() @ y)\\
-        ...     == Contraction(x) @ y >> x.bang() @ Exchange(x, y)
-        >>> Diagram.wiring([1, 0], x @ y)
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.wiring([0, 1, 0], X.bang() @ Y)\\
+        ...     == Contraction(X) @ Y >> X.bang() @ Exchange(X, Y)
+        >>> Diagram.wiring([1, 0], X @ Y)
         Traceback (most recent call last):
         ...
-        discopy.utils.AxiomError: x @ y is not banged: ...
+        discopy.utils.AxiomError: X @ Y is not banged: ...
         """
         if any(not 0 <= i < len(dom) for i in wiring):
             raise ValueError(messages.WIRING_OUT_OF_RANGE.format(dom, wiring))
@@ -330,10 +329,10 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x, y)
-        >>> print(x.bang()(lambda a: Dereliction(y)(f.bang()(a))))
-        x.bang()(lambda a: Dereliction(y)((f).bang()(a)))
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> print(X.bang()(lambda a: Dereliction(Y)(f.bang()(a))))
+        X.bang()(lambda a: Dereliction(Y)((f).bang()(a)))
         """
         return self.TermBase.Constant(self)(*arguments)
 
@@ -350,17 +349,17 @@ class Bang(cat.Bang, Diagram.Box):
     Example
     -------
     >>> from discopy import linear
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
-    >>> assert Bang(f).dom == x.bang() and Bang(f).cod == y.bang()
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> assert Bang(f).dom == X.bang() and Bang(f).cod == Y.bang()
     >>> assert eval(repr(Bang(f))) == Bang(f) and eval(str(Bang(f))) == Bang(f)
 
     The promotion of !L*, from ``!x -> y`` to ``!x -> !y``, is the digging
     followed by the bang:
 
-    >>> g = Box('g', x.bang(), y)
-    >>> promotion = Digging(x) >> g.bang()
-    >>> assert promotion.dom == x.bang() and promotion.cod == y.bang()
+    >>> g = Box("g", X.bang(), Y)
+    >>> promotion = Digging(X) >> g.bang()
+    >>> assert promotion.dom == X.bang() and promotion.cod == Y.bang()
     """
     # pylint: disable-next=super-init-not-called  # a monoidal box is drawn
     def __init__(self, arg: Diagram):
@@ -380,8 +379,8 @@ class Dereliction(cat.Dereliction, Diagram.Structural):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Dereliction(x).dom == x.bang() and Dereliction(x).cod == x
+    >>> X = Ty("X")
+    >>> assert Dereliction(X).dom == X.bang() and Dereliction(X).cod == X
     """
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
@@ -407,8 +406,8 @@ class Digging(cat.Digging, Diagram.Structural):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Digging(x).cod == x.bang().bang()
+    >>> X = Ty("X")
+    >>> assert Digging(X).cod == X.bang().bang()
     """
     strategy = classmethod(Diagram.Dereliction.strategy.__func__)
 
@@ -424,8 +423,8 @@ class Contraction(Diagram.Structural):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Contraction(x).cod == x.bang() @ x.bang()
+    >>> X = Ty("X")
+    >>> assert Contraction(X).cod == X.bang() @ X.bang()
     """
     serialised_attrs = ("x", )
     drawing_name = "Δ"
@@ -447,8 +446,8 @@ class Weakening(Diagram.Structural):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Weakening(x).dom == x.bang() and not Weakening(x).cod
+    >>> X = Ty("X")
+    >>> assert Weakening(X).dom == X.bang() and not Weakening(X).cod
     """
     serialised_attrs = ("x", )
     drawing_name = "e"
@@ -473,11 +472,11 @@ class Exchange(Diagram.Structural):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Exchange(x, y).dom == x.bang() @ y
-    >>> assert Exchange(x, y).dagger() == Exchange(x, y, True)
-    >>> assert Exchange(x, y, True).dom == y @ x.bang()
-    >>> assert eval(str(Exchange(x, y)[::-1])) == Exchange(x, y, True)
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Exchange(X, Y).dom == X.bang() @ Y
+    >>> assert Exchange(X, Y).dagger() == Exchange(X, Y, True)
+    >>> assert Exchange(X, Y, True).dom == Y @ X.bang()
+    >>> assert eval(str(Exchange(X, Y)[::-1])) == Exchange(X, Y, True)
     """
     serialised_attrs = ("x", "y", "is_dagger")
     drawing_name = "σ"
@@ -520,9 +519,9 @@ class Laxator(Diagram.Structural):
     Example
     -------
     >>> from discopy import linear
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert Laxator(x, y).dom == x.bang() @ y.bang()
-    >>> assert Laxator(x, y).cod == (x @ y).bang()
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Laxator(X, Y).dom == X.bang() @ Y.bang()
+    >>> assert Laxator(X, Y).cod == (X @ Y).bang()
     >>> assert not Laxator().dom and Laxator().cod == Ty().bang()
     >>> assert eval(repr(Laxator())) == Laxator()
     """
@@ -567,26 +566,29 @@ for law in sorted(
 @Diagram.extend
 class Functor(monoidal.Functor, cat.Functor):
     """
-    A functor from the free linear category: into a linear category it
+    A functor from the free linear category into a linear category, which
     sends a :class:`BangOb`, a :class:`Bang` and the structural boxes
-    through the bang and the structure of its codomain, and into any other
-    category, e.g. :class:`~discopy.tensor.Diagram`, through its ``ob_map``
-    and ``ar_map``.
+    through the bang and the structure of its codomain. Into any other
+    category, e.g. :class:`~discopy.tensor.Diagram`, send the underlying
+    monoidal diagram with the functor :meth:`~discopy.cat.Functor.below` it,
+    which takes them through its ``ob_map`` and ``ar_map`` like generators.
 
     Example
     -------
     >>> from discopy import tensor
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
-    >>> F = Functor({x: y, y: x}, {f: f[::-1]})
-    >>> assert F(Contraction(x) >> f.bang() @ Weakening(x)) == (
-    ...     Contraction(y) >> f[::-1].bang() @ Weakening(y))
-    >>> e = tensor.Box('e', tensor.Dim(3), tensor.Dim(2))
-    >>> G = Functor(ob_map={x: tensor.Dim(2), x.bang(): tensor.Dim(3)},
-    ...             ar_map={Dereliction(x): e}, cod=tensor.Diagram)
-    >>> assert G(Dereliction(x)) == e
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+    >>> assert F(Contraction(X) >> f.bang() @ Weakening(X)) == (
+    ...     Contraction(Y) >> f[::-1].bang() @ Weakening(Y))
+    >>> e = tensor.Box("e", tensor.Dim(3), tensor.Dim(2))
+    >>> G = Functor.below(tensor.Diagram)(
+    ...     ob_map={X: tensor.Dim(2), X.bang(): tensor.Dim(3)},
+    ...     ar_map={Dereliction(X): e}, dom=Diagram, cod=tensor.Diagram)
+    >>> assert G(Dereliction(X)) == e
     """
     dom = cod = Diagram
+    requires = LinearCategory
 
     @property
     def has_bang(self) -> bool:
@@ -618,8 +620,7 @@ class Functor(monoidal.Functor, cat.Functor):
         return method(self(other.x))
 
     def __call__(self, other):
-        if isinstance(other, (BangOb, Bang, Diagram.Structural))\
-                and self.cod is not Drawing:
+        if isinstance(other, (BangOb, Bang, Diagram.Structural)):
             if self.has_bang:
                 return self.map_bang(other)
             if isinstance(other, Bang):
@@ -638,13 +639,13 @@ class TermBase(monoidal.TermBase):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y), Box('g', y.bang() @ y.bang(), x)
-    >>> term = x.bang()(lambda a: g(f.bang()(a), f.bang()(a)))
-    >>> assert term.eval() == Contraction(x) >> x.bang() @ f.bang()\\
-    ...     >> f.bang() @ y.bang() >> g
-    >>> h = Box('h', x @ x, y)
-    >>> x(lambda a: h(a, a))
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", Y.bang() @ Y.bang(), X)
+    >>> term = X.bang()(lambda a: g(f.bang()(a), f.bang()(a)))
+    >>> assert term.eval() == Contraction(X) >> X.bang() @ f.bang()\\
+    ...     >> f.bang() @ Y.bang() >> g
+    >>> h = Box("h", X @ X, Y)
+    >>> X(lambda a: h(a, a))
     Traceback (most recent call last):
     ...
     ValueError: Expected banged variables to share, got a.
@@ -712,14 +713,14 @@ class Kappa(TermBase, monoidal.Kappa):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
-    >>> term = (x.bang() @ x)(lambda a, b: f(b))
-    >>> assert term.stack == x.bang() @ x
-    >>> assert term.eval() == Weakening(x) @ x >> f
-    >>> assert x.bang()(lambda a: Constant(f), offset=0).eval()\\
-    ...     == Weakening(x) @ f
-    >>> (x @ x)(lambda a, b: f(b))
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> term = (X.bang() @ X)(lambda a, b: f(b))
+    >>> assert term.stack == X.bang() @ X
+    >>> assert term.eval() == Weakening(X) @ X >> f
+    >>> assert X.bang()(lambda a: Constant(f), offset=0).eval()\\
+    ...     == Weakening(X) @ f
+    >>> (X @ X)(lambda a, b: f(b))
     Traceback (most recent call last):
     ...
     ValueError: Expected a block of variables next to the stack of f(b), \
@@ -795,9 +796,9 @@ class Let:
     Example
     -------
     >>> from discopy.monoidal import let
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f, g = Box('f', x, y.bang()), Box('g', y.bang() @ y.bang(), x)
-    >>> term = let(Constant(f)(Variable('a', x)),
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y.bang()), Box("g", Y.bang() @ Y.bang(), X)
+    >>> term = let(Constant(f)(Variable("a", X)),
     ...            lambda b: Constant(g)(b, b))
     >>> assert isinstance(term, Let) and term.normal_form() == term
     """

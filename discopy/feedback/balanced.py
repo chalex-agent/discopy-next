@@ -41,9 +41,9 @@ and embeds faithfully into the free balanced traced category.
 The trace of a braid is not its twist on the nose, and a braid delays as
 its wires do.
 
->>> x = Ty('x')
->>> assert Braid(x, x).trace() != Twist(x) and Braid(x, x).trace().dom == x
->>> assert Braid(x, x).delay() == Braid(x.d, x.d)
+>>> X = Ty("X")
+>>> assert Braid(X, X).trace() != Twist(X) and Braid(X, X).trace().dom == X
+>>> assert Braid(X, X).delay() == Braid(X.d, X.d)
 """
 
 from __future__ import annotations
@@ -64,10 +64,10 @@ class Layer(feedback.Layer, braided.Layer):
     A balanced feedback layer is a feedback layer whose plumbing is a
     :class:`BraidWord` when it braids its wires.
 
-    >>> x, y, z = map(Ty, "xyz")
-    >>> assert Layer(BraidWord(x @ y, [1]), z)\\
-    ...     == Layer(BraidWord(x @ y @ z, [1]))
-    >>> assert Layer.is_plumbing_box(BraidWord(x @ y, [1]))
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> assert Layer(BraidWord(X @ Y, [1]), Z)\\
+    ...     == Layer(BraidWord(X @ Y @ Z, [1]))
+    >>> assert Layer.is_plumbing_box(BraidWord(X @ Y, [1]))
     """
 
 
@@ -104,10 +104,10 @@ class DualRail(balanced.DualRail, Diagram.Functor):
     The dual rail encoding of a balanced feedback diagram, which lands in
     balanced feedback diagrams, so that a trace has somewhere to go.
 
-    >>> z = Ty('z')
-    >>> g = Box('g', z @ z, z @ z)
-    >>> rails = balanced.double_rail(z @ z)
-    >>> assert g.trace().to_braided() == Box('g', rails, rails).trace(n=2)
+    >>> Z = Ty("Z")
+    >>> g = Box("g", Z @ Z, Z @ Z)
+    >>> rails = balanced.double_rail(Z @ Z)
+    >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
     """
     cod = Diagram
     DualRailTwist = DualRailTwist

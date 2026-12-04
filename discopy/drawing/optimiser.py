@@ -53,10 +53,10 @@ Summary
 Example
 -------
 >>> from discopy.monoidal import Ty, Box
->>> x = Ty('x')
->>> f, g = Box('f', x, x ** 3), Box('g', x ** 2, x)
->>> u, v = Box('u', Ty(), x ** 3), Box('v', x ** 6, Ty())
->>> diagram = u >> g @ f >> x @ f @ x @ x >> v
+>>> X = Ty("X")
+>>> f, g = Box("f", X, X ** 3), Box("g", X ** 2, X)
+>>> u, v = Box("u", Ty(), X ** 3), Box("v", X ** 6, Ty())
+>>> diagram = u >> g @ f >> X @ f @ X @ X >> v
 >>> diagram.draw(doctest="docs/_static/drawing/optimiser-before.svg")
 
 .. image:: /_static/drawing/optimiser-before.svg
@@ -103,8 +103,8 @@ The start is the monoidal layout of :func:`to_drawing`, i.e. a
 layout one level down is a feasible point one level up.
 
 >>> from discopy.pivotal import Ty, Box, Cup, Cap
->>> x = Ty('x')
->>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
+>>> X = Ty("X")
+>>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
 >>> drawing = to_pivotal_drawing(snake)  # doctest: +EXTRA
 >>> drawing.draw(doctest="docs/_static/drawing/optimiser-snake.svg")
 
@@ -113,7 +113,7 @@ layout one level down is a feasible point one level up.
 
 The transpose of a box is the box turned upside down:
 
->>> f = Box('f', x, Ty('y'))
+>>> f = Box("f", X, Ty("Y"))
 >>> drawing = to_pivotal_drawing(f.transpose())
 >>> round(abs(drawing.boxes[1].angle), 2)
 3.14
@@ -306,7 +306,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
     mean.
 
     >>> from discopy.monoidal import Ty, Box
-    >>> qp = OpenQP.from_drawing(Box('f', Ty('x'), Ty('y')).to_drawing())
+    >>> qp = OpenQP.from_drawing(Box("f", Ty("X"), Ty("Y")).to_drawing())
     >>> qp.size, qp.inputs, qp.outputs, qp.height
     (8, (0,), (1,), 1)
     """
@@ -344,9 +344,9 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             height : Their height.
 
         >>> from discopy.monoidal import Ty
-        >>> OpenQP.id(Ty('x', 'y')).size
+        >>> OpenQP.id(Ty("X", "Y")).size
         4
-        >>> OpenQP.id(Ty('x', 'y'), height=1).size
+        >>> OpenQP.id(Ty("X", "Y"), height=1).size
         8
         """
         dom = (monoidal.Ty() if dom is None else dom).to_drawing()
@@ -479,8 +479,8 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         add up and the extent bounds both.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f = OpenQP.from_drawing(Box('f', x, x).to_drawing())
+        >>> X = Ty("X")
+        >>> f = OpenQP.from_drawing(Box("f", X, X).to_drawing())
         >>> (f >> f).size
         17
         """
@@ -531,9 +531,9 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         the right extent of the first, plus a quarter when one has no box.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f = OpenQP.from_drawing(Box('f', x, x).to_drawing())
-        >>> (f @ x).height, (f @ x).size
+        >>> X = Ty("X")
+        >>> f = OpenQP.from_drawing(Box("f", X, X).to_drawing())
+        >>> (f @ X).height, (f @ X).size
         (1, 13)
         """
         if not self.dom and not self.cod and not self.boxes:
@@ -573,7 +573,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         the difference above and below it, see :meth:`id`.
 
         >>> from discopy.monoidal import Ty
-        >>> OpenQP.id(Ty('x')).stretch(2).height
+        >>> OpenQP.id(Ty("X")).stretch(2).height
         2
         """
         if height <= self.height:
@@ -605,8 +605,8 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
                 no solution.
 
         >>> from discopy.monoidal import Ty, Box
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
         >>> drawing = OpenQP.functor()(f @ f).solve()  # doctest: +EXTRA
         >>> drawing.width
         2.0

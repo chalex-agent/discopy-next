@@ -18,15 +18,15 @@ from discopy.symmetric import Ty as STy, Swap
 
 def test_draw_raises_on_relabeled_box(tmp_path):
     """ Drawing a relabeled box over an existing baseline raises. """
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     path = tmp_path / "box.svg"
-    Box('f', x, y).draw(doctest=path, show=False)
+    Box("f", x, y).draw(doctest=path, show=False)
     with raises(ValueError, match="Drawing differs"):
-        Box('g', x, y).draw(doctest=path, show=False)
+        Box("g", x, y).draw(doctest=path, show=False)
 
 
 def test_tikz_doctest_compares_against_its_baselines(tmp_path):
-    f, path = Box('f', Ty('x'), Ty('y')), tmp_path / "box.tikz"
+    f, path = Box("f", Ty("x"), Ty("y")), tmp_path / "box.tikz"
     params = dict(doctest=str(path), to_tikz=True, use_tikzstyles=True)
     f.draw(**params)
     f.draw(**params)
@@ -66,7 +66,7 @@ def test_tikz_twist_in_an_xcolor_name(tmp_path):
     path = tmp_path / "twist.tikz"
     for colour, back in [("RoyalPurple", "RoyalPurple!60!black"),
                          ("red!50", "red!50!white!60!black")]:
-        ribbon.Diagram.twist(ribbon.Ty('x')).to_ribbons(colour=colour)\
+        ribbon.Diagram.twist(ribbon.Ty("x")).to_ribbons(colour=colour)\
             .draw(path=str(path), to_tikz=True)
         tikz = path.read_text()
         assert f"fill={colour}," in tikz and f"fill={back}," in tikz
@@ -74,7 +74,7 @@ def test_tikz_twist_in_an_xcolor_name(tmp_path):
 
 def test_tikzstyle_of_a_hexcode_has_no_hash(tmp_path):
     path = tmp_path / "box.tikz"
-    Box('f', Ty('x'), Ty('x'), color='#336699').draw(
+    Box("f", Ty("x"), Ty("x"), color="#336699").draw(
         path=str(path), to_tikz=True, use_tikzstyles=True)
     tikz, styles = path.read_text(), path.with_suffix(".tikzstyles")\
         .read_text()
@@ -85,10 +85,10 @@ def test_tikzstyle_of_a_hexcode_has_no_hash(tmp_path):
 
 def test_tikz_spider_styles_are_keyed_by_name_fill_and_shape(tmp_path):
     from discopy.monoidal import Equation
-    x, path = Ty('x'), tmp_path / "spiders.tikz"
-    red = Box('f(x)', x, x, draw_as_spider=True, color='red')
-    blue = Box('g(x)', x, x, draw_as_spider=True, color='blue',
-               shape='rectangle')
+    x, path = Ty("x"), tmp_path / "spiders.tikz"
+    red = Box("f(x)", x, x, draw_as_spider=True, color="red")
+    blue = Box("g(x)", x, x, draw_as_spider=True, color="blue",
+               shape="rectangle")
     Equation(red, blue).draw(
         path=str(path), to_tikz=True, use_tikzstyles=True)
     tikz, styles = path.read_text(), path.with_suffix(".tikzstyles")\
@@ -107,7 +107,7 @@ def test_tikzstyles_sit_beside_their_drawing(tmp_path):
     folder = tmp_path / "dir.v2"
     folder.mkdir()
     for name in ["diagram.tikz", "diagram"]:
-        Box('f', Ty('x'), Ty('y')).draw(
+        Box("f", Ty("x"), Ty("y")).draw(
             path=folder / name, to_tikz=True, use_tikzstyles=True)
     assert sorted(file.name for file in tmp_path.iterdir()) == ["dir.v2"]
     assert sorted(file.name for file in folder.iterdir())\
@@ -116,14 +116,14 @@ def test_tikzstyles_sit_beside_their_drawing(tmp_path):
 
 @mark.parametrize("mode", ["w", "wb"])
 def test_svg_to_an_open_file_has_the_dark_mode_style(tmp_path, mode):
-    f, path = Box('f', Ty('x'), Ty('y')), tmp_path / "box.svg"
+    f, path = Box("f", Ty("x"), Ty("y")), tmp_path / "box.svg"
     with open(path, mode) as file:
         f.draw(path=file, format="svg", show=False)
     assert path.read_text(encoding="utf-8") == f.to_svg()
 
 
 def test_svg_to_a_bytes_buffer_has_the_dark_mode_style():
-    f, buffer = Box('f', Ty('x'), Ty('y')), BytesIO()
+    f, buffer = Box("f", Ty("x"), Ty("y")), BytesIO()
     f.draw(path=buffer, format="svg", show=False)
     assert buffer.getvalue().decode("utf-8") == f.to_svg()
 
@@ -140,9 +140,9 @@ def test_tikz_spells_a_matplotlib_only_colour_by_its_rgb(
     from discopy.monoidal import Equation
     red, green, blue = (round(255 * x) for x in to_rgb(colour))
     rgb = f"{{rgb,255: red,{red}; green,{green}; blue,{blue}}}"
-    x, path = Ty('x'), tmp_path / "colour.tikz"
-    Equation(Box('f', x, x, color=colour),
-             Box('g', x, x, color=colour, draw_as_spider=True)).draw(
+    x, path = Ty("x"), tmp_path / "colour.tikz"
+    Equation(Box("f", x, x, color=colour),
+             Box("g", x, x, color=colour, draw_as_spider=True)).draw(
         path=str(path), to_tikz=True, use_tikzstyles=use_tikzstyles)
     styles = path.with_suffix(".tikzstyles")
     tikz = path.read_text() + (styles.read_text() if use_tikzstyles else "")
@@ -157,11 +157,11 @@ def test_matplotlib_draws_an_unhashable_colour(colour):
     array, see rel-int/discopy-next#482. """
     from discopy.monoidal import Equation
     from discopy.quantum.gates import Bra, Ket
-    x, ket, bra, buffer = Ty('x'), Ket(0), Bra(1), BytesIO()
+    x, ket, bra, buffer = Ty("x"), Ket(0), Bra(1), BytesIO()
     ket.color = bra.color = colour
     Equation(
-        Box('f', x, x, color=colour),
-        Box('g', x, x, color=colour, draw_as_spider=True), ket, bra).draw(
+        Box("f", x, x, color=colour),
+        Box("g", x, x, color=colour, draw_as_spider=True), ket, bra).draw(
         path=buffer, format="svg", show=False)
     assert buffer.getvalue().decode("utf-8").count("fill: #1a334c") == 4
 
@@ -174,8 +174,8 @@ def test_tikz_keeps_an_xcolor_name(colour):
 def test_triangle_flips_with_dagger_and_transpose_not_conjugate():
     from discopy import pivotal
     from discopy.drawing.backend import Backend
-    x = pivotal.Ty('x')
-    f = pivotal.Box('f', x, x, shape="triangle")
+    x = pivotal.Ty("x")
+    f = pivotal.Box("f", x, x, shape="triangle")
 
     def apex_down(diagram):
         drawing = diagram.to_drawing()
@@ -190,7 +190,7 @@ def test_triangle_flips_with_dagger_and_transpose_not_conjugate():
 def test_controlled_triangle_draws(tmp_path):
     from discopy.quantum.gates import Controlled, QuantumGate
     from discopy.quantum.circuit import qubit
-    gate = QuantumGate('U', qubit, qubit, [1, 0, 0, 1], shape="triangle")
+    gate = QuantumGate("U", qubit, qubit, [1, 0, 0, 1], shape="triangle")
     Controlled(gate).draw(path=str(tmp_path / "controlled.png"), show=False)
 
 
@@ -200,7 +200,7 @@ def test_tikz_background_has_the_edge_of_its_face(tmp_path):
             (False, "\\draw [-, fill={white}, draw={white}] "),
             (True, "\\draw [style=white_white_box] ")]:
         path = tmp_path / "box.tikz"
-        Box('f', Ty('x'), Ty('x')).draw(
+        Box("f", Ty("x"), Ty("x")).draw(
             path=str(path), to_tikz=True, use_tikzstyles=use_tikzstyles)
         polygons = [line for line in path.read_text().splitlines()
                     if line.startswith("\\draw [") and "fill" in line
@@ -211,8 +211,8 @@ def test_tikz_background_has_the_edge_of_its_face(tmp_path):
 
 def test_tikz_spider_label_is_not_scaled_with_its_node(tmp_path):
     from discopy.monoidal import Equation
-    x, path = Ty('x'), tmp_path / "equation.tikz"
-    Equation(Box('f', x, x), Box('g', x, x)).draw(
+    x, path = Ty("x"), tmp_path / "equation.tikz"
+    Equation(Box("f", x, x), Box("g", x, x)).draw(
         path=str(path), to_tikz=True)
     symbol, = [line for line in path.read_text().splitlines()
                if "{=}" in line]
@@ -222,9 +222,9 @@ def test_tikz_spider_label_is_not_scaled_with_its_node(tmp_path):
 
 def test_tikz_escapes_a_label_outside_mathematics(tmp_path):
     from discopy.monoidal import Equation
-    x, path = Ty('x_1'), tmp_path / "labels.tikz"
-    spider = Box('50% & #1', x, x, draw_as_spider=True)
-    Equation(Box('feed_forward', x, x), spider,
+    x, path = Ty("x_1"), tmp_path / "labels.tikz"
+    spider = Box("50% & #1", x, x, draw_as_spider=True)
+    Equation(Box("feed_forward", x, x), spider,
              symbol="$a_1 \\mapsto b$").draw(path=str(path), to_tikz=True)
     tikz = path.read_text()
     for label in ["{feed\\_forward}", "{x\\_1}", "{$a_1 \\mapsto b$}",
@@ -241,7 +241,7 @@ def test_typst_reads_a_label_between_dollars_as_latex(tmp_path):
     importorskip("typst")
     assert Typst.math_label("$a$ and $b$") == ("$a$ and $b$", False)
     assert Typst.math_label("$\\text{\\$5}$") == ('"$5"', True)
-    f, g = Box('f', Ty('x'), Ty('y')), Box('$\\phi_1$', Ty('x'), Ty('y'))
+    f, g = Box("f", Ty("x"), Ty("y")), Box("$\\phi_1$", Ty("x"), Ty("y"))
     equation = Equation(f, g, symbol="$\\mapsto$")
     equation.draw(format="typst", path=tmp_path / "a.svg")
     source = equation.to_drawing().to_typst().render()
@@ -251,8 +251,8 @@ def test_typst_reads_a_label_between_dollars_as_latex(tmp_path):
 
 
 def test_typst_draws_its_labels_over_its_boxes_and_wires():
-    x, y = Ty('x'), Ty('a_long_wire_name')
-    diagram = Box('hidden', x, y) >> Box('query', y, x) @ Box('k', Ty(), x)
+    x, y = Ty("x"), Ty("a_long_wire_name")
+    diagram = Box("hidden", x, y) >> Box("query", y, x) @ Box("k", Ty(), x)
     lines = diagram.to_typst().render().splitlines()
     labels = [i for i, line in enumerate(lines) if "content(" in line]
     shapes = [i for i, line in enumerate(lines)
@@ -266,8 +266,8 @@ def test_typst_fills_regions_frames_and_ribbons():
     from discopy.egraph import Join
     from discopy.markov import Ty as MTy, Box as MBox
     from discopy.drawing.backend import Typst
-    x, y = MTy('x'), ribbon.Ty('y')
-    join = Join(MBox('f', x, x), MBox('g', x, x))
+    x, y = MTy("x"), ribbon.Ty("y")
+    join = Join(MBox("f", x, x), MBox("g", x, x))
     ribbons = (ribbon.Braid(y, y) >> ribbon.Braid(y, y)).trace(
         n=2).to_ribbons()
     for diagram, bands in [(join, False), (ribbons, True)]:
@@ -283,10 +283,10 @@ def test_typst_fills_regions_frames_and_ribbons():
                             "plus"])
 def test_typst_draws_the_shape_of_a_spider(shape):
     pytest.importorskip("typst")
-    x = Ty('x')
+    x = Ty("x")
 
     def source(shape):
-        return Box('', x, x @ x, draw_as_spider=True, shape=shape)\
+        return Box("", x, x @ x, draw_as_spider=True, shape=shape)\
             .to_typst().render().splitlines()
     calls, discs = source(shape), source("circle")
     primitive = "rect(" if shape == "rectangle" else "line("
@@ -296,20 +296,20 @@ def test_typst_draws_the_shape_of_a_spider(shape):
     assert all(call.startswith(primitive) for call in added)
     colour = "stroke" if shape == "plus" else "fill"
     assert all(f'{colour}: rgb("#000000")' in call for call in added)
-    Box('', x, x @ x, draw_as_spider=True, shape=shape).draw(
+    Box("", x, x @ x, draw_as_spider=True, shape=shape).draw(
         format="typst", path=None, show=False)
 
 
 @mark.parametrize("name", ["box.typ", "box.svg"])
 def test_typst_doctest_compares_against_its_baseline(tmp_path, name):
     pytest.importorskip("typst")
-    f, path = Box('f', Ty('x'), Ty('y')), tmp_path / name
+    f, path = Box("f", Ty("x"), Ty("y")), tmp_path / name
     f.draw(format="typst", doctest=path)
     baseline = path.read_bytes()
     f.draw(format="typst", doctest=path)
     assert [file.name for file in tmp_path.iterdir()] == [name]
     with raises(ValueError, match="Drawing differs"):
-        Box('g', Ty('x'), Ty('y')).draw(format="typst", doctest=path)
+        Box("g", Ty("x"), Ty("y")).draw(format="typst", doctest=path)
     assert path.read_bytes() == baseline
     assert f.draw(format="typst", path=path, compare=True) is not None
     with raises(ValueError, match="ends in .typ or .svg"):
@@ -444,7 +444,7 @@ def test_to_typst_returns_document():
     doc = f.to_typst()
     source = doc.render()
     assert 'import "@preview/cetz' in source
-    assert 'canvas(' in source
+    assert "canvas(" in source
     assert "import draw: *" in source
 
 
@@ -686,9 +686,9 @@ def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
     class Primitive(Box, Body):
         pass
 
-    x = Ty('x')
-    f = Primitive('f', x, x)
-    body = f >> Primitive('g', x, x @ x)
+    x = Ty("x")
+    f = Primitive("f", x, x)
+    body = f >> Primitive("g", x, x @ x)
     assert body.to_svg() == body.to_svg(left_to_right=True)\
         != body.to_svg(left_to_right=False)
     assert Bubble(f[::-1], dom=x, cod=x).to_drawing().asymmetry() == 0.125
@@ -709,9 +709,9 @@ def test_bubble_of_args_drawn_in_different_directions():
     class Primitive(Box, Body):
         pass
 
-    x = Ty('x')
+    x = Ty("x")
     with raises(ValueError):
-        Bubble(Box('f', x, x), Primitive('g', x, x)).to_drawing()
+        Bubble(Box("f", x, x), Primitive("g", x, x)).to_drawing()
 
 
 def test_bubble_of_coloured_args_drawn_in_another_direction():
@@ -725,8 +725,8 @@ def test_bubble_of_coloured_args_drawn_in_another_direction():
     class Primitive(Box, Body):
         pass
 
-    x = Ty(Wire('x', Colour('red'), Colour('blue')))
-    bubble = Bubble(Primitive('f', x, x), Primitive('g', x, x))
+    x = Ty(Wire("x", Colour("red"), Colour("blue")))
+    bubble = Bubble(Primitive("f", x, x), Primitive("g", x, x))
     assert len(bubble.to_drawing().boxes[0].nested) == 2
 
 
@@ -743,13 +743,13 @@ def test_left_to_right_labels_legend_and_dagger():
     class Primitive(Box, Body):
         pass
 
-    name = 'a very long function name'
-    x = Ty(Wire('x', Colour('red'), Colour('blue')))
+    name = "a very long function name"
+    x = Ty(Wire("x", Colour("red"), Colour("blue")))
     long = Primitive(name, x, x).to_drawing()
     assert long.height >= text_width(name) + 1 > 1 == long.width
     assert sorted(Backend.region_colours(
-        Bubble(Primitive('f', x, x), dom=Ty(), cod=Ty()).to_drawing())
-    ) == ['blue', 'red']
+        Bubble(Primitive("f", x, x), dom=Ty(), cod=Ty()).to_drawing())
+    ) == ["blue", "red"]
     spider = Primitive(name, x, x, draw_as_spider=True).to_drawing()
     assert spider.height == 1
 
@@ -764,21 +764,21 @@ def test_left_to_right_labels_legend_and_dagger():
         def output(self, path=None, show=True, **params):
             pass
 
-    y = Ty('y')
+    y = Ty("y")
     bubble = Bubble(
-        Primitive('f', y, y), Primitive('g', y, y), frame_colour="red")
+        Primitive("f", y, y), Primitive("g", y, y), frame_colour="red")
     assert bubble.dagger().frame_colour == "red"
-    default = BOX_DRAWING_ATTRIBUTES['frame_colour']
-    BOX_DRAWING_ATTRIBUTES['frame_colour'] = lambda _: "blue"
+    default = BOX_DRAWING_ATTRIBUTES["frame_colour"]
+    BOX_DRAWING_ATTRIBUTES["frame_colour"] = lambda _: "blue"
     try:
-        assert Bubble(Primitive('f', y, y)).frame_colour == "blue"
+        assert Bubble(Primitive("f", y, y)).frame_colour == "blue"
     finally:
-        BOX_DRAWING_ATTRIBUTES['frame_colour'] = default
+        BOX_DRAWING_ATTRIBUTES["frame_colour"] = default
     up, down = Recorder(), Recorder()
     bubble.to_drawing().draw(backend=up)
     bubble.to_drawing().dagger().draw(backend=down)
-    assert up.heights['f'] > up.heights['g']
-    assert down.heights['f'] < down.heights['g']
+    assert up.heights["f"] > up.heights["g"]
+    assert down.heights["f"] < down.heights["g"]
 
 
 def test_bubble_drawn_in_another_direction_fits_its_framed_args():
@@ -787,7 +787,7 @@ def test_bubble_drawn_in_another_direction_fits_its_framed_args():
     class Across(Box):
         draw_left_to_right = True
 
-    x = RTy('x')
+    x = RTy("x")
     arg = DualRailCup(x @ x, x.r @ x.r)
     drawing = Across.from_args(arg, dom=Ty(), cod=Ty()).to_drawing()
     nested, = drawing.boxes[0].nested
@@ -831,16 +831,16 @@ def test_left_to_right_args_have_a_margin_and_labels_lifted():
             pass
 
     Recorder.boxes = {}
-    x = Ty('x')
+    x = Ty("x")
     recorder = Recorder()
-    Bubble(Primitive('f', x, x), Primitive('g', x, x),
+    Bubble(Primitive("f", x, x), Primitive("g", x, x),
            frame_colour="red").draw(backend=recorder)
     (g_low, g_high), (f_low, f_high) = sorted(recorder.slots)
-    assert g_low < recorder.boxes['g'] < g_high < f_low
-    assert f_low < recorder.boxes['f'] < f_high
+    assert g_low < recorder.boxes["g"] < g_high < f_low
+    assert f_low < recorder.boxes["f"] < f_high
 
     recorder = Recorder()
-    (Primitive('f', x, x) >> Primitive('g', x, x)).draw(backend=recorder)
+    (Primitive("f", x, x) >> Primitive("g", x, x)).draw(backend=recorder)
     wire_y = recorder.beziers[0][0][0][1]
     assert recorder.labels and all(j > wire_y for j in recorder.labels)
 
@@ -872,9 +872,9 @@ def test_left_to_right_label_padding_and_contrast():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = Ty(Wire('x', Colour('white'), Colour('black')))
+    x = Ty(Wire("x", Colour("white"), Colour("black")))
     recorder = Recorder()
-    Primitive('f', x, x).draw(backend=recorder, textpad=(.5, .0625))
+    Primitive("f", x, x).draw(backend=recorder, textpad=(.5, .0625))
     assert recorder.labels
     for j, color in recorder.labels:
         assert j >= recorder.wire_y + .5 - 1e-9
@@ -909,8 +909,8 @@ def test_left_to_right_labels_above_wires_in_a_daggered_box():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = Ty(Wire('x', Colour('white'), Colour('black')))
-    bubble = Bubble(Primitive('f', x, x), dom=Ty(), cod=Ty())
+    x = Ty(Wire("x", Colour("white"), Colour("black")))
+    bubble = Bubble(Primitive("f", x, x), dom=Ty(), cod=Ty())
     recorder = Recorder()
     bubble.to_drawing().dagger().draw(backend=recorder)
     assert recorder.labels
@@ -942,9 +942,9 @@ def test_labels_of_args_turned_back_top_to_bottom():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = Ty(Wire('x', Colour('white'), Colour('black')))
+    x = Ty(Wire("x", Colour("white"), Colour("black")))
     recorder = Recorder()
-    Across.from_args(Box('f', x, x), dom=Ty(), cod=Ty()).draw(
+    Across.from_args(Box("f", x, x), dom=Ty(), cod=Ty()).draw(
         backend=recorder)
     assert recorder.labels and recorder.wires
     for i, color in recorder.labels:
@@ -979,9 +979,9 @@ def test_label_contrast_through_three_turns_reflected_outside():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = Ty(Wire('x', Colour('white'), Colour('black')))
+    x = Ty(Wire("x", Colour("white"), Colour("black")))
     recorder = Recorder()
-    inside = Across.from_args(Bubble(Primitive('f', x, x)))
+    inside = Across.from_args(Bubble(Primitive("f", x, x)))
     Bubble(inside).to_drawing().dagger().draw(backend=recorder)
     assert recorder.colours and set(recorder.colours) == {"white"}
 
@@ -998,7 +998,7 @@ def test_left_to_right_labels_stand_on_their_point_in_tikz(tmp_path):
         pass
 
     path = tmp_path / "ltr.tikz"
-    Primitive('f', Ty('x'), Ty('x')).draw(
+    Primitive("f", Ty("x"), Ty("x")).draw(
         to_tikz=True, fontsize_types=2, path=str(path))
     tikz = path.read_text()
     assert "anchor=south west" in tikz and "anchor=north west" not in tikz
@@ -1030,9 +1030,9 @@ def test_frame_name_drawn_without_wire_labels():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = Ty('x')
+    x = Ty("x")
     recorder = Recorder()
-    Box('f', x, x).bubble(
+    Box("f", x, x).bubble(
         dom=x, cod=x, drawing_name="g", draw_as_frame=True
     ).draw(backend=recorder, wire_labels=False)
     assert "g" in recorder.texts and "x" not in recorder.texts
@@ -1064,9 +1064,9 @@ def test_left_to_right_frame_keeps_its_name_inside_when_reflected():
         def output(self, path=None, show=True, **params):
             pass
 
-    n = Ty('n')
-    frame = Primitive('W', Ty(), n, args=(
-        Primitive('y', Ty(), n), Primitive('x', Ty(), n)), drawing_name="W",
+    n = Ty("n")
+    frame = Primitive("W", Ty(), n, args=(
+        Primitive("y", Ty(), n), Primitive("x", Ty(), n)), drawing_name="W",
         draw_as_frame=True, draw_vertically=True)
     for dagger in (False, True):
         recorder = Recorder()
@@ -1096,16 +1096,16 @@ def test_frame_sides_have_an_edge_between_two_colours():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = Ty('x')
+    x = Ty("x")
     framed, recorder = Recorder(), Recorder()
-    Box('f', x, x).bubble(dom=x, cod=x, draw_as_frame=True).draw(
+    Box("f", x, x).bubble(dom=x, cod=x, draw_as_frame=True).draw(
         backend=framed)
     assert framed.widths and 0 not in framed.widths
-    Box('f', x, x).to_drawing().slot(None).draw(backend=recorder)
+    Box("f", x, x).to_drawing().slot(None).draw(backend=recorder)
     assert 0 in recorder.widths
-    coloured = Ty(Wire('x', Colour('red'), Colour('blue')))
+    coloured = Ty(Wire("x", Colour("red"), Colour("blue")))
     coloured_slot = Recorder()
-    Box('f', coloured, coloured).to_drawing().slot(None).draw(
+    Box("f", coloured, coloured).to_drawing().slot(None).draw(
         backend=coloured_slot)
     assert 0 not in coloured_slot.widths
 
@@ -1138,9 +1138,9 @@ def test_left_to_right_args_in_the_variants_of_a_box():
         def output(self, path=None, show=True, **params):
             pass
 
-    x, y = pivotal.Ty('x'), pivotal.Ty('y')
-    f, g = Primitive('f', x, y), Primitive('g', y, x)
-    W = pivotal.Box('W', x, y, args=(f, g), drawing_name="W",
+    x, y = pivotal.Ty("x"), pivotal.Ty("y")
+    f, g = Primitive("f", x, y), Primitive("g", y, x)
+    W = pivotal.Box("W", x, y, args=(f, g), drawing_name="W",
                     color="green", frame_colour="red")
     chopped = {}
     for name, diagram in [("W", W), ("dagger", W[::-1]),
@@ -1205,9 +1205,9 @@ def test_frame_has_the_corner_of_its_variant_cut():
         def output(self, path=None, show=True, **params):
             pass
 
-    x, y = pivotal.Ty('x'), pivotal.Ty('y')
-    f, g = pivotal.Box('f', x, y), pivotal.Box('g', y, x)
-    W = pivotal.Box('W', x, y, args=(f, g), drawing_name="W",
+    x, y = pivotal.Ty("x"), pivotal.Ty("y")
+    f, g = pivotal.Box("f", x, y), pivotal.Box("g", y, x)
+    W = pivotal.Box("W", x, y, args=(f, g), drawing_name="W",
                     draw_as_frame=True)
     chopped, labelled = {}, {}
     for name, diagram in [("W", W), ("dagger", W[::-1]),
@@ -1232,7 +1232,7 @@ def test_frame_has_the_corner_of_its_variant_cut():
     from discopy.utils import text_width
     name = "a_label_much_much_wider_than_its_frame"
     recorder = Recorder()
-    pivotal.Box('W', x, y, args=(f, ), drawing_name=name, draw_as_frame=True
+    pivotal.Box("W", x, y, args=(f, ), drawing_name=name, draw_as_frame=True
                 ).draw(backend=recorder, asymmetry=.25)
     xs = [p[0] for ps in recorder.polygons for p in ps]
     (label, ), = [recorder.texts[name]]

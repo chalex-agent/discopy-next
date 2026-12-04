@@ -50,8 +50,8 @@ Example
 >>> from discopy.lambek.pregroup import Word, Cup, Diagram, Functor
 >>> s, n = map(pregroup.Ty, "sn")
 >>> Alice, loves, Bob\\
-...     = Word('Alice', n), Word('loves', n.r @ s @ n.l), Word('Bob', n)
->>> who = Word('who', n.r @ n @ (n.r @ s).l)
+...     = Word("Alice", n), Word("loves", n.r @ s @ n.l), Word("Bob", n)
+>>> who = Word("who", n.r @ n @ (n.r @ s).l)
 >>> noun_phrase = Alice @ who @ loves @ Bob\\
 ...     >> Cup(n, n.r) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l, n)
 
@@ -59,10 +59,10 @@ Example
 >>> S, N = map(T, "SN")
 >>> F = Functor(
 ...     ob_map={s: Ty[T](S), n: Ty[T](N)},
-...     ar_map={Alice: Box('A', T(), N),
-...         who: Box('W', S @ N, N @ N),
-...         loves: Box('L', N @ N, S),
-...         Bob: Box('B', T(), N)},
+...     ar_map={Alice: Box("A", T(), N),
+...         who: Box("W", S @ N, N @ N),
+...         loves: Box("L", N @ N, S),
+...         Bob: Box("B", T(), N)},
 ...     cod=Int(D))
 >>> image = F(noun_phrase).inside.to_hypergraph().interchange(1, 3)\\
 ...     .to_diagram().interchange(1, 2).naturality(2, left=False)
@@ -214,24 +214,24 @@ class Ty[natural](Pregroup, TestableGeneric):
 
         >>> from discopy.utils import dumps, loads
         >>> from discopy.ribbon import Ty as T
-        >>> for x in (Ty[T](T('x'), T('y')), Ty[int](1, 2)):
+        >>> for x in (Ty[T](T("x"), T("y")), Ty[int](1, 2)):
         ...     assert loads(dumps(x)) == x
         """
         positive, negative = (
-            half.to_tree() if hasattr(half, 'to_tree') else half
+            half.to_tree() if hasattr(half, "to_tree") else half
             for half in (self.positive, self.negative))
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'natural': factory_name(self.natural),
-            'positive': positive, 'negative': negative}
+            "factory": factory_name(get_origin(type(self))),
+            "natural": factory_name(self.natural),
+            "positive": positive, "negative": negative}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ty:
         """ Decode a serialised integer type, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['natural'])]
+        factory = cls[resolve_factory(tree["natural"])]
         return factory(*(
             from_tree(half) if isinstance(half, dict) else half
-            for half in (tree['positive'], tree['negative'])))
+            for half in (tree["positive"], tree["negative"])))
 
     def __repr__(self):
         factory, natural = map(
@@ -256,7 +256,7 @@ class Ty[natural](Pregroup, TestableGeneric):
         The tensor of a pair with itself ``n_times``.
 
         >>> from discopy.ribbon import Ty as T
-        >>> x = Ty[T](T('x'), T('y'))
+        >>> x = Ty[T](T("x"), T("y"))
         >>> assert x ** 2 == x @ x and x ** 0 == Ty[T]()
         """
         return type(self)().tensor(*index(n_times) * [self])
@@ -350,8 +350,8 @@ class Ribbon[natural](
     Example
     -------
     >>> from discopy.ribbon import Ty as T, Box
-    >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-    >>> f = Ribbon(Box('f', T('x', 'v'), T('y', 'u')), x, y)
+    >>> x, y = Ty[T]("x", "u"), Ty[T]("y", "v")
+    >>> f = Ribbon(Box("f", T("x", "v"), T("y", "u")), x, y)
     >>> assert f.inside.dom == x.positive @ y.negative
     >>> assert f.inside.cod == y.positive @ x.negative
 
@@ -387,8 +387,8 @@ class Ribbon[natural](
         Example
         -------
         >>> from discopy.compact import Ty as T, Box as B, Diagram as D
-        >>> x = Ty[T](T('x'), T())
-        >>> f = Ribbon[D](B('f', T('x'), T('x')), x, x)
+        >>> x = Ty[T](T("x"), T())
+        >>> f = Ribbon[D](B("f", T("x"), T("x")), x, x)
         >>> assert Ribbon[D].Equation(f, f >> Ribbon[D].id(x))
         >>> assert not Ribbon[D].Equation(f, f >> f)
         """
@@ -433,23 +433,23 @@ class Ribbon[natural](
 
         >>> from discopy.utils import dumps, loads
         >>> from discopy.ribbon import Ty as T, Box
-        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
-        >>> f = Ribbon(Box('f', T('x', 'v'), T('y', 'u')), x, y)
+        >>> x, y = Ty[T]("x", "u"), Ty[T]("y", "v")
+        >>> f = Ribbon(Box("f", T("x", "v"), T("y", "u")), x, y)
         >>> assert loads(dumps(f)) == f
         """
         return {
-            'factory': factory_name(get_origin(type(self))),
-            'natural': factory_name(self.natural),
-            'inside': self.inside.to_tree(),
-            'dom': self.dom.to_tree(),
-            'cod': self.cod.to_tree()}
+            "factory": factory_name(get_origin(type(self))),
+            "natural": factory_name(self.natural),
+            "inside": self.inside.to_tree(),
+            "dom": self.dom.to_tree(),
+            "cod": self.cod.to_tree()}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Ribbon:
         """ Decode a serialised integer diagram, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['natural'])]
+        factory = cls[resolve_factory(tree["natural"])]
         return factory(*map(from_tree, (
-            tree['inside'], tree['dom'], tree['cod'])))
+            tree["inside"], tree["dom"], tree["cod"])))
 
     @classmethod
     def has_dagger(cls) -> bool:
@@ -512,9 +512,9 @@ class Ribbon[natural](
         >>> x0, y0, z0 = map(T, [obj + "0" for obj in "xyz"])
         >>> x1, y1, z1 = map(T, [obj + "1" for obj in "xyz"])
         >>> X, Y, Z = Ty[T](x0, x1), Ty[T](y0, y1), Ty[T](z0, z1)
-        >>> f = Int(D)(B('f', x0 @ y1, y0 @ x1), X, Y)
-        >>> g = Int(D)(B('g', y0 @ z1, z0 @ y1), Y, Z)
-        >>> (f >> g).draw(doctest='docs/_static/int/composition.svg')
+        >>> f = Int(D)(B("f", x0 @ y1, y0 @ x1), X, Y)
+        >>> g = Int(D)(B("g", y0 @ z1, z0 @ y1), Y, Z)
+        >>> (f >> g).draw(doctest="docs/_static/int/composition.svg")
 
         .. image:: /_static/int/composition.svg
             :align: center
@@ -528,13 +528,13 @@ class Ribbon[natural](
         >>> from discopy.compact import Ty, Box, Swap, Cup, Cap
         >>> x0, y0, z0 = map(Ty, ["x0", "y0", "z0"])
         >>> x1, y1, z1 = map(Ty, ["x1", "y1", "z1"])
-        >>> f_, g_ = Box('f', x0 @ y1, x1 @ y0), Box('g', y0 @ z1, y1 @ z0)
+        >>> f_, g_ = Box("f", x0 @ y1, x1 @ y0), Box("g", y0 @ z1, y1 @ z0)
         >>> caps = (x0 @ Cap(y1, y1.r) @ Cap(y0.r, y0) @ z1).foliation()
         >>> cups = (x1 @ Cup(y0, y0.r) @ Cup(y1.r, y1) @ z0).foliation()
         >>> symmetric_feedback =\\
         ...     caps >> (f_ @ Swap(y1.r, y0.r) @ g_).foliation() >> cups
         >>> symmetric_feedback.draw(
-        ...     doctest='docs/_static/int/symmetric-feedback.svg')
+        ...     doctest="docs/_static/int/symmetric-feedback.svg")
 
         .. image:: /_static/int/symmetric-feedback.svg
             :align: center
@@ -566,15 +566,15 @@ class Ribbon[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> f = Int(D)(B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> f = Int(D)(B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
         >>> (Int(D).id(x @ -u) >> f).draw(
-        ...     doctest='docs/_static/int/idl.svg')
+        ...     doctest="docs/_static/int/idl.svg")
 
         .. image:: /_static/int/idl.svg
             :align: center
 
         >>> (f >> Int(D).id(y @ -v)).draw(
-        ...     doctest='docs/_static/int/idr.svg')
+        ...     doctest="docs/_static/int/idr.svg")
 
         .. image:: /_static/int/idr.svg
             :align: center
@@ -597,11 +597,11 @@ class Ribbon[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> x_, y_, u_, v_ = map(lambda x: Ty[T](x + '_'), "xyuv")
-        >>> f = Int(D)(B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> x_, y_, u_, v_ = map(lambda x: Ty[T](x + "_"), "xyuv")
+        >>> f = Int(D)(B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
         >>> f_ = Int(D)(
-        ...     B('f_', T('x_', 'v_'), T('y_', 'u_')), x_ @ -u_, y_ @ -v_)
-        >>> (f @ f_).draw(doctest='docs/_static/int/tensor.svg')
+        ...     B("f_", T("x_", "v_"), T("y_", "u_")), x_ @ -u_, y_ @ -v_)
+        >>> (f @ f_).draw(doctest="docs/_static/int/tensor.svg")
 
         .. image:: /_static/int/tensor.svg
             :align: center
@@ -655,11 +655,11 @@ class Ribbon[natural](
         This is what the snake equations look like:
 
         >>> from discopy.monoidal import Equation
-        >>> x = Ty('x')
+        >>> X = Ty("X")
         >>> Equation(
-        ...     Ribbon.caps(x, -x) @ x >> x @ Ribbon.cups(-x, x),
-        ...     Ribbon.id(x),
-        ...     x @ Ribbon.caps(-x, x) >> Ribbon.cups(x, -x) @ x).draw(
+        ...     Ribbon.caps(X, -X) @ X >> X @ Ribbon.cups(-X, X),
+        ...     Ribbon.id(X),
+        ...     X @ Ribbon.caps(-X, X) >> Ribbon.cups(X, -X) @ X).draw(
         ...         doctest="docs/_static/int/int-snake-equations.svg")
 
         .. image:: /_static/int/int-snake-equations.svg
@@ -688,7 +688,7 @@ class Ribbon[natural](
 
         >>> from discopy.ribbon import Ty as T, Diagram as D, Box as B
         >>> x, y, u, v = map(Ty[T], "xyuv")
-        >>> f = Int(D)(B('f', T('x', 'v'), T('y', 'u')), x @ -u, y @ -v)
+        >>> f = Int(D)(B("f", T("x", "v"), T("y", "u")), x @ -u, y @ -v)
         >>> from discopy.monoidal import Equation
         >>> Equation(f, f[::-1], symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/int/dagger.svg")
@@ -714,7 +714,7 @@ class Ribbon[natural](
         Example
         -------
         >>> from discopy import frobenius
-        >>> x = Ty[frobenius.Ty]('x')
+        >>> x = Ty[frobenius.Ty]("x")
         >>> D = Int(frobenius.Diagram)
         >>> left_snake = D.id(-x).transpose(left=True)
         >>> right_snake = D.id(-x).transpose(left=False)
@@ -755,7 +755,7 @@ class Ribbon[natural](
         >>> a, a_, u, u_, b, b_ = map(T, ["a", "a'", "u", "u'", "b", "b'"])
         >>> A, U, B = Ty[T](a, a_), Ty[T](u, u_), Ty[T](b, b_)
         >>> f = Int(D)(
-        ...     Box('f', a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
+        ...     Box("f", a @ u @ u_ @ b_, b @ u @ u_ @ a_), A @ U, B @ U)
         >>> assert f.trace().dom == A and f.trace().cod == B
         >>> f.trace().draw(doctest="docs/_static/int/trace.svg")
 
@@ -804,7 +804,7 @@ class Ribbon[natural](
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> a, a_, u, u_ = map(T, ["a", "a'", "u", "u'"])
         >>> A, U = Ty[T](a, a_), Ty[T](u, u_)
-        >>> box = Box('f', a @ u @ u_ @ a_, a @ u @ u_ @ a_)
+        >>> box = Box("f", a @ u @ u_ @ a_, a @ u @ u_ @ a_)
         >>> f = Int(D)(box, A @ U, A @ U)
         >>> assert f.split_memory() == f.split_memory(mem=U) == (A, A, U)
         >>> assert f.trace(mem=U) == f.trace() == f.feedback(cod=A)
@@ -845,8 +845,8 @@ class Ribbon[natural](
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> assert Ribbon.twist(x).dom == x == Ribbon.twist(x).cod
+        >>> X = Ty("X")
+        >>> assert Ribbon.twist(X).dom == X == Ribbon.twist(X).cod
         """
         return cls.braid(dom, dom).trace(
             tuple(map(len, dom)))  # ty: ignore[invalid-argument-type]
@@ -868,7 +868,7 @@ class Ribbon[natural](
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> x, x_, y, y_ = map(T, ["x", "x'", "y", "y'"])
         >>> X, Y = Ty[T](x, x_), Ty[T](y, y_)
-        >>> f = Int(D)(Box('f', x @ y_, y @ x_), X, Y)
+        >>> f = Int(D)(Box("f", x @ y_, y @ x_), X, Y)
         >>> assert f.curry().dom == Ty[T]() and f.curry().cod == Y @ -X
         >>> assert f.curry().uncurry().inside.to_hypergraph()\\
         ...     == f.inside.to_hypergraph()
@@ -1016,7 +1016,7 @@ class Compact(Ribbon, CompactCategory):
         Example
         -------
         >>> from discopy import compact
-        >>> X = Ty[compact.Ty]('x')
+        >>> X = Ty[compact.Ty]("x")
         >>> assert Int(compact.Diagram).twist(X)\\
         ...     == Int(compact.Diagram).id(X)
         """
@@ -1034,7 +1034,7 @@ class Compact(Ribbon, CompactCategory):
         Example
         -------
         >>> from discopy.compact import Ty as T, Diagram as D
-        >>> x, y = Ty[T]('x', 'u'), Ty[T]('y', 'v')
+        >>> x, y = Ty[T]("x", "u"), Ty[T]("y", "v")
         >>> assert Int(D).swap(x, y) == Int(D).braid(x, y)
         """
         return cls.braid(left, right)
@@ -1069,10 +1069,10 @@ class Functor(cat.Functor):
     Example
     -------
     >>> from discopy.compact import Ty as T, Box, Diagram as D, Functor as F
-    >>> x, y = T('x'), T('y')
-    >>> G = F({x: y, y: x}, {Box('f', x, y): Box('g', y, x)}, cod=D)
-    >>> f = Int(D)(Box('f', x, y), Ty[T](x), Ty[T](y))
-    >>> assert Int(G)(f) == Int(D)(Box('g', y, x), Ty[T](y), Ty[T](x))
+    >>> x, y = T("x"), T("y")
+    >>> G = F({x: y, y: x}, {Box("f", x, y): Box("g", y, x)}, cod=D)
+    >>> f = Int(D)(Box("f", x, y), Ty[T](x), Ty[T](y))
+    >>> assert Int(G)(f) == Int(D)(Box("g", y, x), Ty[T](y), Ty[T](x))
     >>> assert Int(G).dom is Int(D) is Int(G).cod
     """
     def __init__(self, functor: cat.Functor):
@@ -1094,7 +1094,7 @@ class Functor(cat.Functor):
         Example
         -------
         >>> from discopy import compact
-        >>> X = Ty[compact.Ty]('x')
+        >>> X = Ty[compact.Ty]("x")
         >>> I = Functor.id(Int(compact.Diagram))
         >>> assert I(X) == X and I(Int(compact.Diagram).id(X))\\
         ...     == Int(compact.Diagram).id(X)
@@ -1135,7 +1135,7 @@ class Functor(cat.Functor):
 
         >>> from discopy.compact import Ty as T, Box, Diagram as D
         >>> from discopy.utils import dumps, loads
-        >>> x = T('x')
+        >>> x = T("x")
         >>> F = Int(D.Functor({x: x}, {}, cod=D))
         >>> assert loads(dumps(F)) == F
         """
@@ -1236,8 +1236,8 @@ class Net(compact.Diagram):
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, gamma_r = Agent('γ', A @ A, A), Agent('γ', A.r @ A.r, A.r)
+    >>> A = compact.Ty("A")
+    >>> gamma, gamma_r = Agent("γ", A @ A, A), Agent("γ", A.r @ A.r, A.r)
     >>> pair = gamma @ gamma_r >> Net.cups(A, A.r)
     >>> assert isinstance(pair, Net) and pair.cod == compact.Ty()
     >>> assert pair.to_hypergraph().to_diagram().boxes[:2] == [
@@ -1246,19 +1246,15 @@ class Net(compact.Diagram):
     ob = compact.Ty
     Trace = classmethod(compact.Diagram.dual_trace.__func__)
 
-    str_transparency = compact.Diagram.str_transparency.failing(
-        "The string of a self-dual wire reads back as a typed one, see "
-        "https://github.com/rel-int/discopy-next/issues/901.")
-
     @classmethod
     def environment(cls) -> dict:
         """
         The namespace of a compact diagram, with ``Id`` and ``Ty`` those of a
         net rather than those of :class:`Ribbon`, which this module binds.
 
-        >>> x = compact.Ty('x')
-        >>> assert eval(str(Net.id(x)), Net.str_environment(Net.id(x)))\\
-        ...     == Net.id(x)
+        >>> X = compact.Ty("X")
+        >>> assert eval(str(Net.id(X)), Net.str_environment(Net.id(X)))\\
+        ...     == Net.id(X)
         """
         return {**super().environment(), "Id": cls.id, "Ty": compact.Ty}
 
@@ -1283,9 +1279,9 @@ class Net(compact.Diagram):
         >>> from hypothesis import find
         >>> net = find(Net.strategy(), lambda net: len(net.boxes) > 2)
         >>> assert isinstance(net, Net)
-        >>> x, y = compact.Ty('x'), compact.Ty('y')
-        >>> net = find(Net.strategy(dom=x, cod=y.r), lambda net: True)
-        >>> assert (net.dom, net.cod) == (x, y.r)
+        >>> X, Y = compact.Ty("X"), compact.Ty("Y")
+        >>> net = find(Net.strategy(dom=X, cod=Y.r), lambda net: True)
+        >>> assert (net.dom, net.cod) == (X, Y.r)
         """
         # pylint: disable=unused-argument  # a net is drawn the same way
         from hypothesis import strategies as st
@@ -1298,7 +1294,7 @@ class Net(compact.Diagram):
         @st.composite
         def graphs(draw) -> hypergraph.Hypergraph:
             typ = draw(st.sampled_from(
-                [compact.Ty('x'), compact.Ty(frobenius.Wire('x'))]))
+                [compact.Ty("x"), compact.Ty(frobenius.Wire("x"))]))
             self_dual = typ.r == typ
             cells = draw(st.lists(st.tuples(
                 st.sampled_from("γδε"), st.sampled_from([None, 0, 1]),
@@ -1397,8 +1393,8 @@ class Net(compact.Diagram):
         :class:`~discopy.frobenius.Wire` in a compact type, with no spiders.
 
         >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire('x'))
-        >>> gamma, delta = Agent('γ', x @ x, x), Agent('δ', x @ x, x)
+        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> gamma, delta = Agent("γ", x @ x, x), Agent("δ", x @ x, x)
         >>> fig11 = (Net.caps(x, x) >> delta[::-1] @ delta[::-1]
         ...     >> x @ Net.cups(x, x) @ x >> gamma[::-1].transpose()
         ...     >> delta[::-1] >> gamma[::-1] @ gamma[::-1])
@@ -1429,9 +1425,9 @@ class Net(compact.Diagram):
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
-        >>> epsilon = Agent('ε', compact.Ty(), A)
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+        >>> epsilon = Agent("ε", compact.Ty(), A)
         >>> net = epsilon @ epsilon >> gamma >> delta[::-1]
         >>> reduction = net.reduction(combinators)
         >>> print(reduction.cod)
@@ -1467,8 +1463,8 @@ class Box(compact.Box, Net):
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma = Agent('γ', A @ A, A)
+    >>> A = compact.Ty("A")
+    >>> gamma = Agent("γ", A @ A, A)
     >>> assert all(isinstance(box, Box) for box in (
     ...     gamma @ A.r >> Net.cups(A, A.r)).boxes)
     """
@@ -1490,12 +1486,12 @@ class Agent(Box):
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, delta_0 = Agent('γ', A @ A, A), Agent('δ', A @ A, A, data=0)
+    >>> A = compact.Ty("A")
+    >>> gamma, delta_0 = Agent("γ", A @ A, A), Agent("δ", A @ A, A, data=0)
     >>> assert (gamma >> delta_0.dagger()).boxes == [gamma, delta_0[::-1]]
     >>> assert delta_0[::-1][::-1] == delta_0 == delta_0.r.l
     >>> assert len(delta_0.r.dom) == 1 and len(delta_0.r[::-1].cod) == 1
-    >>> Agent('f', A, A @ A)
+    >>> Agent("f", A, A @ A)
     Traceback (most recent call last):
      ...
     ValueError: Agent has one principal port, got A @ A.
@@ -1514,8 +1510,8 @@ class Agent(Box):
         Whether the principal port is the input, i.e. the agent is a dagger
         or an odd rotation of one with its principal port as output.
 
-        >>> A = compact.Ty('A')
-        >>> gamma = Agent('γ', A @ A, A)
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
         >>> assert gamma[::-1].is_upside_down and gamma.r.is_upside_down
         >>> assert not gamma.is_upside_down and not gamma.r.r.is_upside_down
         """
@@ -1529,7 +1525,7 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
 
     Example
     -------
-    >>> A = compact.Ty('A')
+    >>> A = compact.Ty("A")
     >>> assert Net.cups(A, A.r).boxes == [Cup(A, A.r)]
     """
 
@@ -1541,7 +1537,7 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
 
     Example
     -------
-    >>> A = compact.Ty('A')
+    >>> A = compact.Ty("A")
     >>> assert Net.caps(A.r, A).boxes == [Cap(A.r, A)]
     """
 
@@ -1553,7 +1549,7 @@ class Permutation(compact.Permutation, Box):
 
     Example
     -------
-    >>> A, B = compact.Ty('A'), compact.Ty('B')
+    >>> A, B = compact.Ty("A"), compact.Ty("B")
     >>> assert Net.permutation([1, 0], A @ B).cod == B @ A
     """
 
@@ -1566,7 +1562,7 @@ class Swap(  # ty: ignore[inconsistent-mro]
 
     Example
     -------
-    >>> A, B = compact.Ty('A'), compact.Ty('B')
+    >>> A, B = compact.Ty("A"), compact.Ty("B")
     >>> assert Net.swap(A, B) == Swap(A, B)
     """
 
@@ -1579,11 +1575,11 @@ class Brauer(compact.Brauer, Box):
 
     Example
     -------
-    >>> x, y = compact.Ty('x'), compact.Ty('y')
-    >>> crossed = Cup(x, x.r) @ y >> Cap(x, x.r) @ y >> x @ Swap(x.r, y)
+    >>> X, Y = compact.Ty("X"), compact.Ty("Y")
+    >>> crossed = Cup(X, X.r) @ Y >> Cap(X, X.r) @ Y >> X @ Swap(X.r, Y)
     >>> brauer = crossed.foliation().inside[0][0]
     >>> assert isinstance(brauer, Brauer) and brauer == Brauer(
-    ...     x @ x.r @ y, x @ y @ x.r, [(0, 1), (2, 4), (3, 5)])
+    ...     X @ X.r @ Y, X @ Y @ X.r, [(0, 1), (2, 4), (3, 5)])
     """
 
 
@@ -1609,15 +1605,15 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
-    >>> epsilon = Agent('ε', compact.Ty(), A)
+    >>> A = compact.Ty("A")
+    >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+    >>> epsilon = Agent("ε", compact.Ty(), A)
     >>> assert combinators(gamma, gamma) == Net.id(A @ A)
     >>> assert combinators(gamma, delta).to_hypergraph() == (
     ...     delta[::-1] @ delta[::-1] >> A @ Net.swap(A, A) @ A
     ...     >> gamma @ gamma).to_hypergraph()
     >>> assert combinators(gamma, epsilon) == epsilon[::-1] @ epsilon[::-1]
-    >>> assert combinators(gamma, Agent('f', A, A)) is None
+    >>> assert combinators(gamma, Agent("f", A, A)) is None
 
     Each rule is parallel to its active pair, so it is a double-pushout
     rule of :class:`~discopy.hypergraph.Hypergraph`, which rewrites a net
@@ -1653,7 +1649,7 @@ def invariance(left: str, right: str, data=None) -> Axiom:
     >>> law = invariance("γ", "δ").bind(Token)
     >>> assert law(Token({("δ", None): (0, )}))
     """
-    A = compact.Ty('A')
+    A = compact.Ty("A")
     alpha, beta = (Agent(name, compact.Ty() if name == "ε" else A @ A, A,
                          data=label)
                    for name, label in ((left, None), (right, data)))
@@ -1685,18 +1681,18 @@ class Token(Testable):
 
     Example
     -------
-    >>> token = Token({('γ', None): (0, 1)}).push(('δ', None), 1)
+    >>> token = Token({("γ", None): (0, 1)}).push(("δ", None), 1)
     >>> assert token == eval(repr(token))
-    >>> assert token.pop(('γ', None)) == (1, Token({
-    ...     ('γ', None): (0, ), ('δ', None): (1, )}))
-    >>> assert token.pop(('ε', None)) is None
+    >>> assert token.pop(("γ", None)) == (1, Token({
+    ...     ("γ", None): (0, ), ("δ", None): (1, )}))
+    >>> assert token.pop(("ε", None)) is None
 
     Its laws are Prop. 5 (iv) of :cite:t:`Lafont97`: the :class:`Execution`
     of a net is invariant under reduction. As it is a functor, it suffices
     to check that it is for each rule of the :func:`combinators`, on each
     token, e.g. a ``γ`` meeting a ``δ``:
 
-    >>> assert Token.invariance_gamma_delta(Token({('γ', None): (1, )}))
+    >>> assert Token.invariance_gamma_delta(Token({("γ", None): (1, )}))
     """
     stacks: dict
 
@@ -1720,7 +1716,7 @@ class Token(Testable):
 
     @classmethod
     def strategy(cls, keys: tuple = (
-            ('γ', None), ('δ', None), ('δ', 1)), width: int = 2):
+            ("γ", None), ("δ", None), ("δ", 1)), width: int = 2):
         """
         Generate the tokens of the combinators: a stack for each of the
         ``keys``, of auxiliary ports below ``width``.
@@ -1759,9 +1755,9 @@ class Execution(compact.Functor):
     Lafont's Fig. 11 reduces to two wires, which its execution computes
     without reducing it, here with the types of a compact diagram:
 
-    >>> A = compact.Ty('A')
-    >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
-    >>> delta_r, gamma_t = Agent('δ', A.r @ A.r, A.r), Agent('γ', A @ A.r, A)
+    >>> A = compact.Ty("A")
+    >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+    >>> delta_r, gamma_t = Agent("δ", A.r @ A.r, A.r), Agent("γ", A @ A.r, A)
     >>> net = Net.caps(A, A.r) >> delta[::-1] @ delta_r[::-1]\\
     ...     >> A @ Net.cups(A, A.r) @ A.r\\
     ...     >> gamma_t >> delta[::-1] >> gamma[::-1] @ gamma[::-1]
@@ -1791,20 +1787,20 @@ class Execution(compact.Functor):
         token enters through to the one it exits through, see
         :class:`Execution`.
 
-        >>> A = compact.Ty('A')
-        >>> gamma = Agent('γ', A @ A, A)
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
         >>> F = Execution()
         >>> assert F(gamma).inside(Token(), 0).value == Token({
-        ...     ('γ', None): (0, )})
+        ...     ("γ", None): (0, )})
         >>> assert F(gamma).inside(Token(), 2) is None
-        >>> assert F(gamma).inside(Token({('γ', None): (-1, )}), 2) is None
+        >>> assert F(gamma).inside(Token({("γ", None): (-1, )}), 2) is None
 
         A rotated agent is the rotation of its token machine, its ports
         keeping their names, e.g. ``gamma.r`` has its principal port first:
 
         >>> assert F(gamma.r).inside(Token(), 0) is None
         >>> assert F(gamma.r).inside(Token(), 1).value == Token({
-        ...     ('γ', None): (0, )})
+        ...     ("γ", None): (0, )})
         """
         n, m, key = len(box.dom), len(box.cod), (box.name, box.data)
         ports = [("dom", i) for i in range(n)]\
@@ -1854,8 +1850,8 @@ class Rewriter(hypergraph.Rewriter):
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+    >>> A = compact.Ty("A")
+    >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     >>> rewriter = Rewriter((gamma >> delta[::-1]).to_hypergraph())
     >>> assert rewriter.interact(combinators) == 1
     >>> assert rewriter.to_hypergraph()\\
@@ -1925,8 +1921,8 @@ class Rewriter(hypergraph.Rewriter):
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
         >>> rewriter = Rewriter((gamma >> delta[::-1]).to_hypergraph())
         >>> spider = rewriter.principal(0)
         >>> _ = rewriter.step(spider, *rewriter.redex(combinators, spider))
@@ -1984,11 +1980,11 @@ class Name:
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> x = Name('x', A)
+    >>> A = compact.Ty("A")
+    >>> x = Name("x", A)
     >>> print(x)
     x
-    >>> assert x.names == [x] and x.substitute('x', Name('y', A)).name == 'y'
+    >>> assert x.names == [x] and x.substitute("x", Name("y", A)).name == "y"
     """
     def __init__(self, name: str, cod: compact.Ty):
         if len(cod) != 1:
@@ -2039,14 +2035,14 @@ class Term:
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
-    >>> term = Term(gamma, Name('x', A), Term(epsilon))
+    >>> A = compact.Ty("A")
+    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+    >>> term = Term(gamma, Name("x", A), Term(epsilon))
     >>> print(term)
     γ(x, ε)
-    >>> assert term.cod == A and term.names == [Name('x', A)]
-    >>> assert Term(gamma.dagger(), Name('x', A.r), Name('y', A.r)).cod == A.r
-    >>> Term(gamma, Name('x', A))
+    >>> assert term.cod == A and term.names == [Name("x", A)]
+    >>> assert Term(gamma.dagger(), Name("x", A.r), Name("y", A.r)).cod == A.r
+    >>> Term(gamma, Name("x", A))
     Traceback (most recent call last):
      ...
     ValueError: γ of auxiliary ports [A, A] does not apply to (x).
@@ -2126,12 +2122,12 @@ class Configuration:
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
-    >>> x, y = Name('x', A), Name('y', A)
+    >>> A = compact.Ty("A")
+    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+    >>> x, y = Name("x", A), Name("y", A)
     >>> config = Configuration((y, ), ((
     ...     Term(gamma, x, Term(epsilon)),
-    ...     Term(gamma.dagger(), Name('x', A.r), Name('y', A.r))), ))
+    ...     Term(gamma.dagger(), Name("x", A.r), Name("y", A.r))), ))
     >>> print(config)
     ⟨y | γ(x, ε) = γ[::-1](x, y)⟩
     >>> print(Configuration.from_net(config.to_net()))
@@ -2198,11 +2194,11 @@ class Configuration:
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma = Agent('γ', A @ A, A)
-        >>> x, y = Name('x', A), Name('y', A)
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
+        >>> x, y = Name("x", A), Name("y", A)
         >>> config = Configuration(
-        ...     (Term(gamma, x, y), ), inputs=(Name('x', A.r), Name('y', A.r)))
+        ...     (Term(gamma, x, y), ), inputs=(Name("x", A.r), Name("y", A.r)))
         >>> print(config)
         ⟨x, y → γ(x, y) | ⟩
         >>> assert config.to_net() == gamma
@@ -2264,8 +2260,8 @@ class Configuration:
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+        >>> A = compact.Ty("A")
+        >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
         >>> print(Configuration.from_net(epsilon @ A >> gamma))
         ⟨x0 → γ(ε, x0) | ⟩
         >>> print(Configuration.from_net(gamma >> gamma.dagger()))
@@ -2349,11 +2345,11 @@ class Configuration:
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
-        >>> config = Configuration((Name('x', A), ), (
-        ...     (Name('x', A.r), Term(gamma, Name('y', A), Term(epsilon))),
-        ...     (Name('y', A.r), Term(epsilon))))
+        >>> A = compact.Ty("A")
+        >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+        >>> config = Configuration((Name("x", A), ), (
+        ...     (Name("x", A.r), Term(gamma, Name("y", A), Term(epsilon))),
+        ...     (Name("y", A.r), Term(epsilon))))
         >>> print(config.indirect(0))
         ⟨γ(y, ε) | y = ε⟩
         >>> print(config.indirect(1))
@@ -2385,10 +2381,10 @@ class Configuration:
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
-        >>> x, y = Name('x', A), Name('y', A)
-        >>> config = Configuration((Name('x', A.r), Name('y', A.r)), ((
+        >>> A = compact.Ty("A")
+        >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
+        >>> x, y = Name("x", A), Name("y", A)
+        >>> config = Configuration((Name("x", A.r), Name("y", A.r)), ((
         ...     Term(epsilon.dagger()), Term(gamma, x, y)), ))
         >>> print(config)
         ⟨x, y | ε[::-1] = γ(x, y)⟩
@@ -2431,9 +2427,9 @@ class Configuration:
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
-        >>> epsilon = Agent('ε', compact.Ty(), A)
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+        >>> epsilon = Agent("ε", compact.Ty(), A)
         >>> net = epsilon @ epsilon >> gamma >> delta.dagger()
         >>> config = Configuration.from_net(net)
         >>> print(config)
@@ -2473,14 +2469,14 @@ class Interaction[category](rewrite.Step):
 
     Example
     -------
-    >>> A = compact.Ty('A')
-    >>> gamma, epsilon = Agent('γ', A @ A, A), Agent('ε', compact.Ty(), A)
+    >>> A = compact.Ty("A")
+    >>> gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
     >>> step = Interaction(gamma, epsilon, combinators)
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     γ >> ε[::-1] | ε[::-1] @ A >> ε[::-1]
     >>> assert step.dagger().cod == step.dom
-    >>> Interaction(gamma, Agent('f', A, A), combinators)
+    >>> Interaction(gamma, Agent("f", A, A), combinators)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Agents γ and f do not interact.
@@ -2557,9 +2553,9 @@ class Interaction[category](rewrite.Step):
 
         Example
         -------
-        >>> A = compact.Ty('A')
-        >>> gamma, delta = Agent('γ', A @ A, A), Agent('δ', A @ A, A)
-        >>> epsilon = Agent('ε', compact.Ty(), A)
+        >>> A = compact.Ty("A")
+        >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+        >>> epsilon = Agent("ε", compact.Ty(), A)
         >>> net = epsilon @ gamma >> Net.swap(A, A) >> A @ delta[::-1]
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)

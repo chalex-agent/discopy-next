@@ -47,7 +47,7 @@ Summary
 
 Example
 -------
->>> x = frobenius.Ty('x')
+>>> x = frobenius.Ty("x")
 >>> graph = instance([("neq", (0, 1)), ("neq", (1, 2))], 3 * [x])
 >>> language = Language({x: 2}, {"neq": lambda a, b: a != b})
 >>> sorted(language.solutions(graph))
@@ -131,7 +131,7 @@ def scopes(graph: frobenius.Hypergraph) -> list[Constraint]:
 
     Example
     -------
-    >>> x = frobenius.Ty('x')
+    >>> x = frobenius.Ty("x")
     >>> neq = frobenius.Box("neq", x, x)
     >>> chain = (frobenius.Spider(0, 1, x) >> neq >> neq).to_hypergraph()
     >>> scopes(chain)
@@ -164,7 +164,7 @@ class Language:
 
     Example
     -------
-    >>> x = frobenius.Ty('x')
+    >>> x = frobenius.Ty("x")
     >>> language = Language({x: 3}, {"lt": lambda a, b: a < b})
     >>> graph = instance([("lt", (0, 1))], [x, x], outputs=(1, ))
     >>> language.holds(graph, (0, 2)), language.holds(graph, (2, 0))
@@ -209,7 +209,7 @@ class Language:
 
         Example
         -------
-        >>> x = frobenius.Ty('x')
+        >>> x = frobenius.Ty("x")
         >>> language = Language({x: 3}, {"neq": lambda a, b: a != b})
         >>> triangle = instance(
         ...     [("neq", (0, 1)), ("neq", (1, 2)), ("neq", (0, 2))], 3 * [x])
@@ -296,7 +296,7 @@ class Language:
 
         Example
         -------
-        >>> x = frobenius.Ty('x')
+        >>> x = frobenius.Ty("x")
         >>> language = Language({x: 3}, {"lt": lambda a, b: a < b})
         >>> chain = instance([("lt", (0, 1)), ("lt", (1, 2))], 3 * [x])
         >>> language.propagate(chain)
@@ -391,7 +391,7 @@ def negation(bit: int, other: int) -> bool:
     return bit != other
 
 
-BIT = frobenius.Ty('bit')
+BIT = frobenius.Ty("bit")
 """ The sort of the Boolean variables, of size two. """
 
 
@@ -413,7 +413,7 @@ def sudoku(n: int) -> tuple[frobenius.Hypergraph, Language]:
     >>> language.functor(int)(graph)
     Tensor[int]([288], dom=Dim(1), cod=Dim(1))
     """
-    side, digit = n * n, frobenius.Ty('digit')
+    side, digit = n * n, frobenius.Ty("digit")
     rows = [tuple(range(side * r, side * (r + 1))) for r in range(side)]
     columns = [tuple(column) for column in zip(*rows)]
     blocks = [tuple(rows[n * i + k][n * j + m]
@@ -519,19 +519,19 @@ def maze_diagram(grid: Sequence[str]) -> frobenius.Diagram:
     ...         "..G#."]
     >>> maze_diagram(grid).draw(
     ...     wire_labels=False, figsize=(5, 5),
-    ...     doctest='docs/_static/csp/maze.svg')
+    ...     doctest="docs/_static/csp/maze.svg")
 
     .. image:: /_static/csp/maze.svg
         :align: center
     """
     def walkable(r, c):
         return 0 <= r < len(grid) and 0 <= c < len(grid[r])\
-            and grid[r][c] != '#'
+            and grid[r][c] != "#"
     diagram = frobenius.Id()
     for r, row in enumerate(grid):
         boxes, plumbing = frobenius.Id(), frobenius.Id()
         for c, char in enumerate(row):
-            if char == '#':
+            if char == "#":
                 continue
             up, left, down, right = (walkable(r + i, c + j) for i, j in (
                 (-1, 0), (0, -1), (1, 0), (0, 1)))
@@ -568,4 +568,4 @@ def maze(grid: Sequence[str]) -> tuple[frobenius.Hypergraph, Language]:
     """
     graph = frobenius.Hypergraph.from_diagram(maze_diagram(grid))
     return graph, Language({BIT: 2}, {
-        'S': exactly_one, 'G': exactly_one, '.': zero_or_two})
+        "S": exactly_one, "G": exactly_one, ".": zero_or_two})

@@ -33,10 +33,10 @@ Example
 -------
 A running sum feeds its output back, delayed, into its second input.
 
->>> x = Ty('x')
->>> plus = Box('+', x @ x.delay(), x)
->>> running_sum = (plus >> Copy(x)).feedback()
->>> assert (running_sum.dom, running_sum.cod) == (x, x)
+>>> X = Ty("X")
+>>> plus = Box("+", X @ X.delay(), X)
+>>> running_sum = (plus >> Copy(X)).feedback()
+>>> assert (running_sum.dom, running_sum.cod) == (X, X)
 
 See :mod:`~discopy.dataflow` for the head and the tail of streams.
 """
@@ -64,9 +64,9 @@ class Ty(markov.Ty, symmetric.Ty):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> term = X(lambda a: Constant(f)(a))
     >>> assert isinstance(term, Kappa) and term.eval() == f
     """
     def fix(self, function: Callable) -> feedback.TraceTerm:
@@ -83,12 +83,12 @@ class Ty(markov.Ty, symmetric.Ty):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Constant(Box('f', x, x))
+        >>> x = Ty("x")
+        >>> f = Constant(Box("f", x, x))
         >>> term = x.fix(lambda a: f(a))
         >>> print(term)
         x.fix(lambda a: f(a))
-        >>> assert term.eval() == (Box('f', x, x) >> Diagram.copy(x)).trace()
+        >>> assert term.eval() == (Box("f", x, x) >> Diagram.copy(x)).trace()
         """
         return self.binder(function, self, self.TermBase.TraceTerm)
 
@@ -105,18 +105,18 @@ class Ty(markov.Ty, symmetric.Ty):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> f = Constant(Box('f', x.d, x))
-        >>> term = x.gfix(lambda a: f(a))
+        >>> X = Ty("X")
+        >>> f = Constant(Box("f", X.d, X))
+        >>> term = X.gfix(lambda a: f(a))
         >>> print(term)
-        x.gfix(lambda a: f(a))
+        X.gfix(lambda a: f(a))
         >>> print(term.body)
         let(f(a), lambda y: (y, y))
-        >>> Ty().gfix(lambda: Constant(Box('g', Ty(), x)))
+        >>> Ty().gfix(lambda: Constant(Box("g", Ty(), X)))
         Traceback (most recent call last):
             ...
         ValueError: Expected the expression of the fixpoint of Ty() to be of \
-that type, got x.
+that type, got X.
         """
         return self.binder(
             function, self.delay(), lambda state, body:
@@ -128,8 +128,8 @@ that type, got x.
         variable of ``typ`` for each parameter of the function, over the
         body that copies its expression.
 
-        >>> x = Ty('x')
-        >>> f = Constant(Box('f', x, x))
+        >>> x = Ty("x")
+        >>> f = Constant(Box("f", x, x))
         >>> term = x.binder(lambda a: f(a), x, TraceTerm)
         >>> assert term == x.fix(lambda a: f(a))
         >>> (x @ x).gfix(lambda a: f(a))
@@ -174,8 +174,8 @@ class Diagram(markov.Diagram, symmetric.Diagram):
         in, and the traces of copies, with none, i.e. what tracing a copy back
         into its own input encodes to as a hypergraph.
 
-        >>> x = Ty('x')
-        >>> assert Diagram.Spider(0, 1, x) == Copy(x).trace(left=True)
+        >>> X = Ty("X")
+        >>> assert Diagram.Spider(0, 1, X) == Copy(X).trace(left=True)
         """
         if not n_legs_in and phase is None:
             return cls.copy(typ, n_legs_out + 1).trace(left=True)
@@ -219,9 +219,9 @@ class Let:
     :meth:`~discopy.feedback.Let.contractible`.
 
     >>> from discopy.monoidal import let
-    >>> x, u = Ty('x'), Ty('u')
-    >>> f, g = Constant(Box('f', x, x)), Constant(Box('g', x @ u, x @ u))
-    >>> term = let(f(Variable('a', x)), lambda b: u.trace(
+    >>> x, u = Ty("x"), Ty("u")
+    >>> f, g = Constant(Box("f", x, x)), Constant(Box("g", x @ u, x @ u))
+    >>> term = let(f(Variable("a", x)), lambda b: u.trace(
     ...     lambda w: g(b, w)))
     >>> assert term.canonical_form() == term
     """

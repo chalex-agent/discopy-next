@@ -33,6 +33,9 @@ Summary
     Monoid
     Groupoid
     Group
+    CMonCategory
+    Rig
+    Ring
     Nat
     MonoidalCategory
     DaggerMonoidalCategory
@@ -55,6 +58,7 @@ Summary
     PROB
     SymmetricCategory
     PROP
+    RigCategory
     MarkovCategory
     ComarkovCategory
     BiproductCategory
@@ -79,21 +83,22 @@ Summary
 
 from __future__ import annotations
 
+import sys
 from abc import ABC, abstractmethod
+from copy import copy
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import wraps
 from inspect import signature
 from operator import index
-from types import NoneType
+from types import FunctionType, NoneType
 from typing import TYPE_CHECKING, ClassVar, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
     Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Under, Unit, Var, axiom,
-    rule)
+    Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -154,7 +159,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         Example
         -------
         >>> from discopy.cat import Ob, Box
-        >>> f, g = Box('f', Ob('x'), Ob('x')), Box('g', Ob('x'), Ob('x'))
+        >>> f, g = Box("f", Ob("x"), Ob("x")), Box("g", Ob("x"), Ob("x"))
         >>> assert Category.Equation(f, f) and not Category.Equation(f, g)
         """
         return Equation(*terms)
@@ -169,8 +174,8 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         quotient, e.g. :class:`~discopy.stream.Stream`, says which.
 
         >>> from discopy.monoidal import Ty, Diagram
-        >>> assert Diagram.ob_equation(Ty('x'), Ty('x'))
-        >>> assert not Diagram.ob_equation(Ty('x'), Ty('y'))
+        >>> assert Diagram.ob_equation(Ty("x"), Ty("x"))
+        >>> assert not Diagram.ob_equation(Ty("x"), Ty("y"))
         """
         return Equation(*objects)
 
@@ -430,6 +435,140 @@ class Group[C1: Group](
     """
 
 
+class CMonCategory[C0, C1: CMonCategory](Category[C0, C1]):
+    """
+    A `CMon-enriched category
+    <https://ncatlab.org/nlab/show/CMon-enriched+category>`_ is a category
+    whose homs are commutative monoids, with the sum ``+`` of parallel
+    arrows and the :meth:`zero` between any two objects as unit, such that
+    composition is bilinear: it distributes over sums on either side and
+    the zero absorbs it.
+
+    Example
+    -------
+    >>> from discopy.scalar import Natural
+    >>> f, g = Natural(2), Natural(3)
+    >>> assert f + g == g + f == Natural(5)
+    >>> assert sum([f, g]) == f + g and f + Natural.zero() == f
+    """
+    @abstractmethod
+    def __add__(self, other: C1) -> C1:
+        """ The sum of two parallel arrows. """
+
+    def __radd__(self, other):
+        """ The sum starting from ``0``, as the builtin :func:`sum` does. """
+        return self if other == 0 else NotImplemented
+
+    @classmethod
+    @abstractmethod
+    def zero(cls, dom: C0, cod: C0) -> C1:
+        """ The zero arrow, the unit of the sum, from ``dom`` to ``cod``. """
+
+    @axiom
+    def sum_associativity[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B], h: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ The sum of arrows is associative. """
+        return cls.Equation((f + g) + h, f + (g + h))
+
+    @axiom
+    def sum_commutativity[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, A, B]]:
+        """ The sum of arrows is commutative. """
+        return cls.Equation(f + g, g + f)
+
+    @axiom
+    def sum_unitality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ The zero is a unit for the sum, on either side. """
+        zero = cls.zero(f.dom, f.cod)
+        return cls.Equation(zero + f, f, f + zero)
+
+    @axiom
+    def bilinearity[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, B, C], g: Hom[C1, B, C], h: Hom[C1, A, B],
+            k: Hom[C1, C, D]
+    ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, B, D]]]:
+        """ Composition distributes over the sum, on either side. """
+        return cls.Equation(
+            (h.then(f + g), (f + g).then(k)),
+            (h.then(f) + h.then(g), f.then(k) + g.then(k)))
+
+    @axiom
+    def zero_absorption[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]
+    ) -> Equation[tuple[Hom[C1, A, C], Hom[C1, A, C]]]:
+        """ Composing with a zero gives the zero, on either side. """
+        return cls.Equation(
+            (cls.zero(f.dom, f.cod).then(g), f.then(cls.zero(g.dom, g.cod))),
+            (cls.zero(f.dom, g.cod), cls.zero(f.dom, g.cod)))
+
+    @rule
+    def plus[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, A, B]) -> Hom[C1, A, B]:
+        """ The sum of two parallel arrows is parallel to them. """
+        return f + g
+
+    @rule
+    def nil[A: Obj[C0], B: Obj[C0]](
+            cls, a: Var[C0, A], b: Var[C0, B]) -> Hom[C1, A, B]:
+        """ The zero goes between the objects it is given. """
+        return cls.zero(a, b)
+
+
+class Rig[C1: Rig](
+        CMonCategory[type(None), C1],  # ty: ignore[invalid-type-form]
+        Monoid[C1]):
+    """
+    A `rig <https://ncatlab.org/nlab/show/rig>`_, a ring without negatives,
+    is a monoid whose elements also have a commutative sum over which the
+    product distributes: a :class:`CMonCategory` with a single object, as a
+    :class:`Group` is a :class:`Groupoid` with one. Its product is its
+    composition, and :meth:`~CMonCategory.zero` ignores its two objects.
+
+    Its zero and one are the ``zero()`` and ``id()`` of the class, and its
+    laws are those of a CMon-category: :meth:`~CMonCategory.bilinearity` is
+    distributivity, :meth:`~CMonCategory.zero_absorption` the zero absorbing
+    the product. Rigs of scalars are in :mod:`~discopy.scalar`.
+
+    Example
+    -------
+    >>> assert issubclass(Rig, CMonCategory) and issubclass(Rig, Monoid)
+    >>> assert Rig.sum_commutativity.name == "sum_commutativity"
+    """
+
+
+class Ring[C1: Ring](Rig[C1]):
+    """
+    A `ring <https://ncatlab.org/nlab/show/ring>`_ is a :class:`Rig` whose
+    elements have negatives, their inverses for the sum.
+
+    Example
+    -------
+    >>> assert issubclass(Ring, Rig) and "negation" in Ring.axioms
+    """
+    @abstractmethod
+    def __neg__(self) -> C1:
+        """ The negative of an element, its inverse for the sum. """
+
+    def __sub__(self, other):
+        return self + -other
+
+    @axiom
+    def negation[A: Obj[NoneType], B: Obj[NoneType]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ An element plus its negative is the zero, on either side. """
+        return cls.Equation(
+            f + -f, cls.zero(f.dom, f.cod), -f + f)
+
+    @rule
+    def minus[A: Obj[NoneType], B: Obj[NoneType]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, A, B]:
+        """ The negative of an element is parallel to it. """
+        return -f
+
+
 @dataclass
 class Nat(Monoid["Nat"]):
     """
@@ -491,12 +630,12 @@ class Nat(Monoid["Nat"]):
 
     def to_tree(self) -> dict:
         """ The tree of a natural number, see :func:`~discopy.utils.dumps`. """
-        return {'factory': factory_name(type(self)), 'n': self.n}
+        return {"factory": factory_name(type(self)), "n": self.n}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Nat:
         """ The natural number of a tree, see :func:`~discopy.utils.loads`. """
-        return cls(tree['n'])
+        return cls(tree["n"])
 
     @classmethod
     def strategy(cls, *, max_size=3, **_):
@@ -556,7 +695,7 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         Example
         -------
         >>> from discopy.monoidal import Ty, Box
-        >>> f, g = Box('f', Ty('x'), Ty('y')), Box('g', Ty('y'), Ty('z'))
+        >>> f, g = Box("f", Ty("x"), Ty("y")), Box("g", Ty("y"), Ty("z"))
         >>> assert f.tensor() == f and f.tensor(g, f) == f @ g @ f
         """
 
@@ -870,7 +1009,7 @@ class FeedbackCategory[
         -------
         >>> from discopy.feedback import Ty, Box
         >>> x, y, m = map(Ty, "xym")
-        >>> f = Box('f', x @ m.delay(), y @ m)
+        >>> f = Box("f", x @ m.delay(), y @ m)
         >>> assert f.split_memory() == f.split_memory(mem=m) == (x, y, m)
         >>> assert f.split_memory(cod=y) == f.split_memory(1) == (x, y, m)
         """
@@ -1200,8 +1339,8 @@ class TracedCategory[
             outside in, the boxes of ``f``, then the ``n`` cups inside out.
 
         >>> from discopy.compact import Ty, Box, Cup, Cap, Diagram
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', x @ y, x @ y)
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Box("f", x @ y, x @ y)
         >>> dom, cod, legs, order, boxes = Diagram.trace_boundary(
         ...     f.dom, f.cod, (f, ))
         >>> assert dom == cod == x and legs == [(y, y.r)] and order == (0, )
@@ -1361,7 +1500,7 @@ class SpacialTracedCategory[
     Example
     -------
     >>> from discopy.feedback.symmetric import Ty, Box, Diagram
-    >>> f = Box('f', Ty('x'), Ty('x'))
+    >>> f = Box("f", Ty("x"), Ty("x"))
     >>> assert Diagram.spherical(f=f)
     """
     @axiom
@@ -1926,7 +2065,7 @@ class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
             other : The alleged left or right adjoint.
 
         >>> from discopy.rigid import Ty
-        >>> x = Ty('x')
+        >>> x = Ty("x")
         >>> assert x.is_adjoint(x.l) and x.is_adjoint(x.r)
         >>> assert not x.is_adjoint(x)
         """
@@ -2040,7 +2179,7 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
         >>> from discopy.monoidal import Equation
         >>> from discopy.rigid import Ty, Box
         >>> x, y = map(Ty, "xy")
-        >>> f = Box('f', x, y)
+        >>> f = Box("f", x, y)
         >>> Equation(f.transpose(left=True), f, f.transpose(),
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/transpose.svg")
@@ -2197,7 +2336,7 @@ class BraidedCategory[
         Example
         -------
         >>> from discopy.braided import Ty, Diagram
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> assert Diagram.braid_inverse(x, y) == Diagram.braid(x, y).dagger()
         """
         return cls.braid(left, right).dagger()
@@ -2332,7 +2471,7 @@ class SymmetricCategory[
             dom : The object on which to take the twist.
 
         >>> from discopy.symmetric import Ty, Diagram
-        >>> assert Diagram.twist(Ty('x')) == Diagram.id(Ty('x'))
+        >>> assert Diagram.twist(Ty("x")) == Diagram.id(Ty("x"))
         """
         return cls.id(dom)
 
@@ -2376,7 +2515,7 @@ class SymmetricCategory[
         :meth:`permutation`, and a free one writes it as a box of its own.
 
         >>> from discopy.symmetric import Diagram, Permutation, Ty
-        >>> x, y = Ty('x'), Ty('y')
+        >>> x, y = Ty("x"), Ty("y")
         >>> perm = Diagram.permuting([1, 0], (x, y))
         >>> assert perm == Permutation(x @ y, [1, 0]) == Diagram.swap(x, y)
         """
@@ -2467,7 +2606,7 @@ class SymmetricCategory[
         The inverse of the twist of an atom, the identity.
 
         >>> from discopy.symmetric import Ty, Diagram
-        >>> assert Diagram.inverse_twisting(Ty('x')) == Diagram.id(Ty('x'))
+        >>> assert Diagram.inverse_twisting(Ty("x")) == Diagram.id(Ty("x"))
         """
         return cls.id(x)
 
@@ -2494,6 +2633,196 @@ class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
     A PROP is a :class:`SymmetricCategory` whose objects are the natural
     numbers :class:`Nat`, i.e. the free symmetric category on one generator.
     """
+
+
+class RigCategory[C0: ColouredMonoid, C1: RigCategory](
+        SymmetricCategory[C0, C1]):
+    """
+    A `rig category <https://ncatlab.org/nlab/show/rig+category>`_, also
+    called bimonoidal, is a :class:`SymmetricCategory` whose tensor ``@`` is
+    the sum :math:`\\oplus`, also written ``|``, with a second monoidal
+    product :meth:`otimes`, :math:`\\otimes`, which distributes over it,
+    see :cite:t:`Laplaza72`. The sum is the default product: it is the
+    symmetric one, the product need not even be bifunctorial, and the
+    objects ``C0`` are sums of products, which their own ``@`` adds.
+
+    The two monoidal categories it is made of are derived from it: the
+    class is its own :meth:`additive` view, and :meth:`multiplicative` is a
+    subclass whose tensor is :meth:`otimes`. Its objects are sums of
+    products in normal form: the right distributor and the annihilators are
+    identities, the left distributor :meth:`distributor` a permutation. Of
+    Laplaza's coherence conditions, those stated as laws are the
+    associativity and unitality of the product, the naturality of the
+    distributors and the annihilation by the zero, the unit of the sum.
+
+    Example
+    -------
+    >>> from discopy.python.finset import Function
+    >>> f, g = Function([0, 0], 2, 1), Function([1, 0], 2, 2)
+    >>> assert f | g == f @ g == Function([0, 0, 2, 1], 4, 3)
+    >>> assert f.otimes(g) == Function([1, 0, 1, 0], 4, 2)
+    >>> times = Function.multiplicative()
+    >>> assert f.otimes(g) == Function.view(times.view(f) @ g)
+    """
+    def oplus(self, *others: C1) -> C1:
+        """ The sum of arrows, their :meth:`tensor`, also written ``|``. """
+        return self.tensor(*others)
+
+    __or__ = oplus
+
+    @abstractmethod
+    def otimes(self, *others: C1) -> C1:
+        """ The product of an arrow with ``n >= 0`` others. """
+
+    @classmethod
+    @abstractmethod
+    def one(cls) -> C0:
+        """ The unit of the product. """
+
+    @classmethod
+    @abstractmethod
+    def distributor(cls, x: C0, y: C0, z: C0) -> C1:
+        """
+        The left distributor :math:`x \\otimes (y \\oplus z) \\to x
+        \\otimes y \\oplus x \\otimes z`, a permutation.
+        """
+
+    @classmethod
+    def view(cls, arrow: C1) -> C1:
+        """
+        The same arrow seen in ``cls``, a copy of it of that class: the two
+        views of a rig category share their arrows and differ in their
+        tensor alone.
+        """
+        result = copy(arrow)
+        result.__class__ = cls
+        return result
+
+    @classmethod
+    def additive(cls) -> type[SymmetricCategory[C0, C1]]:
+        """ The view whose tensor is the sum: the class itself. """
+        return cls
+
+    @classmethod
+    def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]:
+        """
+        The view whose tensor is the product: a subclass of ``cls`` whose
+        :meth:`tensor` is :meth:`otimes`, made once and bound in the module
+        of ``cls``, so that its arrows read back from their ``repr``. It is
+        only monoidal: the structure ``cls`` has beyond a monoidal category,
+        e.g. its symmetry, and the sum raise ``NotImplementedError`` there,
+        being that of the sum. It is no category of its own in the property
+        matrix, whose laws type the tensor of objects as their ``@``, the
+        sum: the laws of the product are those of ``cls``.
+
+        Example
+        -------
+        >>> from discopy.python.finset import Function
+        >>> Function.multiplicative().swap(1, 2)
+        Traceback (most recent call last):
+        ...
+        NotImplementedError: MultiplicativeFunction has no swap...
+        """
+        if "multiplicative_view" not in vars(cls):
+            def tensor(self, *others):
+                return view.view(cls.view(self).otimes(*map(cls.view, others)))
+
+            def unavailable(name):
+                def method(*_, **__):
+                    raise NotImplementedError(messages.NOT_MULTIPLICATIVE
+                                              .format(view.__name__, name,
+                                                      cls.__name__))
+                return method
+
+            structure = {
+                name: unavailable(name) for base in cls.__mro__
+                if base.__module__ == __name__ and issubclass(base, Category)
+                and not issubclass(MonoidalCategory, base)
+                and base is not RigCategory
+                for name, attr in vars(base).items()
+                if isinstance(attr, (classmethod, FunctionType))}
+            view = type(f"Multiplicative{cls.__name__}", (cls, ), {
+                **structure, "oplus": unavailable("oplus"),
+                "__or__": unavailable("oplus"),
+                "strategy": unavailable("strategy"),
+                "__module__": cls.__module__, "tensor": tensor,
+                "__doc__": f"The multiplicative view of {cls.__name__}."})
+            setattr(sys.modules[cls.__module__], view.__name__, view)
+            cls.multiplicative_view = view
+        return cls.multiplicative_view
+
+    @rule
+    def times[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Times[C1, A, C], Times[C1, B, D]]:
+        """ The product of two arrows. """
+        return f.otimes(g)
+
+    @rule
+    def distribute[X: Obj[C0], Y: Obj[C0], Z: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y], z: Var[C0, Z]
+    ) -> Hom[C1, Times[C1, X, Tensor[Y, Z]],
+             Tensor[Times[C1, X, Y], Times[C1, X, Z]]]:
+        """ The left distributor of three objects. """
+        return cls.distributor(x, y, z)
+
+    @axiom
+    def times_associativity[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, A, C, U], Times[C1, B, D, V]]]:
+        """ The product of arrows is associative. """
+        return cls.Equation(
+            f.otimes(g).otimes(h), f.otimes(g.otimes(h)))
+
+    @axiom
+    def times_unitality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+        """ The identity of the one is a unit for the product. """
+        one = cls.id(cls.one())
+        return cls.Equation(one.otimes(f), f, f.otimes(one))
+
+    @axiom
+    def times_identity[X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, X], y: Var[C0, Y]
+    ) -> Equation[Hom[C1, Times[C1, X, Y], Times[C1, X, Y]]]:
+        """ The product of identities is an identity. """
+        return cls.Equation(
+            cls.id(x).otimes(cls.id(y)), cls.id(cls.id(x).otimes(
+                cls.id(y)).dom))
+
+    @axiom
+    def distributivity_right[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, Tensor[A, C], U],
+                      Times[C1, Tensor[B, D], V]]]:
+        """ The product distributes over the sum on the right, strictly. """
+        return cls.Equation(
+            (f @ g).otimes(h), f.otimes(h) @ g.otimes(h))
+
+    @axiom
+    def distributivity_left[
+            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
+            V: Obj[C0]](
+            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
+    ) -> Equation[Hom[C1, Times[C1, A, Tensor[C, U]],
+                      Tensor[Times[C1, B, D], Times[C1, B, V]]]]:
+        """ The left distributor is natural. """
+        return cls.Equation(
+            f.otimes(g @ h) >> cls.distributor(f.cod, g.cod, h.cod),
+            cls.distributor(f.dom, g.dom, h.dom) >> (
+                f.otimes(g) @ f.otimes(h)))
+
+    @axiom
+    def annihilation[A: Obj[C0], B: Obj[C0]](
+            cls, zero: Var[C0, Unit[C0]], f: Hom[C1, A, B]
+    ) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
+        """ The product with the zero, the unit of the sum, is the zero. """
+        return cls.Equation(
+            f.otimes(cls.id(zero)), cls.id(zero), cls.id(zero).otimes(f))
 
 
 class MarkovCategory[

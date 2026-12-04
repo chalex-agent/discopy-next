@@ -48,7 +48,7 @@ def test_factory_closure():
 
 
 def test_Diagram():
-    x, y, z = Ty('x'), Ty('y'), Ty('z')
+    x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Diagram.fa(x, y) == Diagram.ev(x, y) == Eval(y >> x, left=True)
     assert Diagram.ba(x, y) == Eval(x >> y, left=False)
     fc, bc = Diagram.fc(x, y, z), Diagram.bc(x, y, z)
@@ -62,7 +62,7 @@ def test_Diagram():
 
 
 def test_Term():
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     f, a = (x >> y)("f"), x("a")
     assert type(f) is Constant is Word and f.cod == x >> y
     assert type(f(a)) is Application and f(a).cod == y

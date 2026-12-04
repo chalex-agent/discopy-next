@@ -66,8 +66,8 @@ hash-conses them, saturates in three rounds with egg's classes and extracts
 ``a``:
 
 >>> from discopy.markov import Ty, Box, Diagram
->>> x = Ty('x')
->>> one, two = Box('1', Ty(), x), Box('2', Ty(), x)
+>>> x = Ty("x")
+>>> one, two = Box("1", Ty(), x), Box("2", Ty(), x)
 >>> times, divide, shift = (Box(op, x @ x, x) for op in ("*", "/", "<<"))
 >>> rules = [(x @ two >> times, x @ one >> shift),
 ...          (times @ x >> divide, x @ divide >> times),
@@ -97,9 +97,9 @@ A ``sample`` is not deterministic and a ``condition`` not affine: under
 ``x - x = 0``, two independent samples of ``p`` stay apart, while one sample
 shared cancels, then is discarded with ``p`` unless a condition reads it:
 
->>> zero, minus = Box('0', Ty(), x), Box('-', x @ x, x)
->>> sample = Box('sample', x, x, is_deterministic=False)
->>> condition = Box('condition', x, Ty(), is_affine=False)
+>>> zero, minus = Box("0", Ty(), x), Box("-", x @ x, x)
+>>> sample = Box("sample", x, x, is_deterministic=False)
+>>> condition = Box("condition", x, Ty(), is_affine=False)
 >>> cancel = (Diagram.copy(x) >> minus, Diagram.discard(x) >> zero)
 >>> for program in (Diagram.copy(x) >> sample @ sample >> minus,
 ...                 sample >> Diagram.copy(x) >> minus,
@@ -114,7 +114,7 @@ sample >> 0 @ condition
 Rebuilding relates the outputs of two equal cartesian boxes on one input,
 never those of two samples:
 
->>> for box in (Box('f', x, x), sample):
+>>> for box in (Box("f", x, x), sample):
 ...     graph = Markov((Diagram.copy(x) >> box @ box).to_hypergraph())
 ...     print(len(set(graph.classes)), len(set(graph.rebuild().classes)))
 3 2
@@ -234,13 +234,13 @@ class Join(markov.Box):
     Example
     -------
     >>> from discopy.markov import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> join = Join(f, g)
     >>> assert join.is_affine and not join.is_deterministic
     >>> print(join)
     Join(f, g)
-    >>> print(distribute(x @ join >> Box('h', x @ x, x)))
+    >>> print(distribute(x @ join >> Box("h", x @ x, x)))
     (x @ f >> h) + (x @ g >> h)
     """
     is_id_on_objects = True
@@ -305,9 +305,9 @@ class Builder:  # pylint: disable=too-many-instance-attributes  # egg's tables
     the term to ``a`` once rebuilt, the two products being congruent:
 
     >>> from discopy.markov import Ty, Box
-    >>> x = Ty('x')
-    >>> one, two = Box('1', Ty(), x), Box('2', Ty(), x)
-    >>> times, divide = Box('*', x @ x, x), Box('/', x @ x, x)
+    >>> x = Ty("x")
+    >>> one, two = Box("1", Ty(), x), Box("2", Ty(), x)
+    >>> times, divide = Box("*", x @ x, x), Box("/", x @ x, x)
     >>> builder = Markov.id(x).builder()
     >>> (b, ), (c, ) = builder.add(two, ()), builder.add(one, ())
     >>> assert builder.add(two, ()) == (b, )
@@ -497,8 +497,8 @@ class Builder:  # pylint: disable=too-many-instance-attributes  # egg's tables
         atoms, taken from the codomain up as :meth:`EGraph.bind` does.
 
         >>> from discopy.markov import Ty, Box, Diagram
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x @ x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x @ x, x)
         >>> builder = Markov.from_diagram(f @ f >> g).builder()
         >>> builder.merge(0, 1)
         >>> builder.matches((Diagram.copy(x) >> f @ f >> g).to_hypergraph())
@@ -537,8 +537,8 @@ class Builder:  # pylint: disable=too-many-instance-attributes  # egg's tables
         each rule in once: a box before what it reads raises :class:`KeyError`.
 
         >>> from discopy.markov import Ty, Box
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x, x)
         >>> builder = Markov.from_diagram(f).builder()
         >>> builder.rewrite((0, ), (0, ), (1, ), g.to_hypergraph())
         >>> assert builder.freeze() == Markov.from_diagram(f).rewrite(
@@ -618,8 +618,8 @@ class History[category](TestableGeneric, tuple):
     Example
     -------
     >>> from discopy.markov import Ty, Box
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
+    >>> x = Ty("x")
+    >>> f = Box("f", x, x)
     >>> history = History[Markov](Markov.id(x @ x), (
     ...     ("add", f, (0, )), ("add", f, (1, )), ("merge", 0, 1),
     ...     ("rebuild", )))
@@ -743,8 +743,8 @@ class EGraph[category](
     sections, ``f`` extracted first unless it costs more:
 
     >>> from discopy.markov import Ty, Box
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
     >>> graph = Markov.from_diagram(f).rewrite(
     ...     (0, ), (0, ), (1, ), g.to_hypergraph())
     >>> assert graph.sections() == [f.to_hypergraph(), g.to_hypergraph()]
@@ -939,8 +939,8 @@ class EGraph[category](
         pattern does not read, so that ``rewrite(*match, rhs)`` applies a rule.
 
         >>> from discopy.markov import Ty, Box, Diagram
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x @ x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x @ x, x)
         >>> graph = Markov.from_diagram(Diagram.copy(x) >> f @ f >> g)
         >>> graph.matches((Diagram.copy(x) >> g).to_hypergraph())
         [((2,), (1,), (3,))]
@@ -1054,8 +1054,8 @@ class EGraph[category](
         duplicates of a box each keeps. It need not be left-monogamous.
 
         >>> from discopy.markov import Ty, Box, Diagram
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
         >>> graph = Markov((Diagram.copy(x) >> f @ f).to_hypergraph())
         >>> assert graph.rebuild().reduced() == (
         ...     f >> Diagram.copy(x)).to_hypergraph()
@@ -1184,8 +1184,8 @@ class EGraph[category](
         class once per use.
 
         >>> from discopy.markov import Ty, Box, Diagram
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x), Box('g', x @ x, x)
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x), Box("g", x @ x, x)
         >>> graph = Markov.from_diagram(Diagram.copy(x) >> f @ f >> g)
         >>> graph.cost(), graph.dag_cost()
         (5, 3)
@@ -1332,15 +1332,15 @@ class EGraph[category](
 
     def to_tree(self) -> dict:
         """ Serialise the e-hypergraph, with the name of its category. """
-        return {'factory': factory_name(EGraph),
-                'category': factory_name(self.category),
-                'graph': self.graph.to_tree(), 'classes': list(self.classes)}
+        return {"factory": factory_name(EGraph),
+                "category": factory_name(self.category),
+                "graph": self.graph.to_tree(), "classes": list(self.classes)}
 
     @classmethod
     def from_tree(cls, tree: dict) -> Self:
         """ Decode a serialised e-hypergraph, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree['category'])]
-        return factory(from_tree(tree['graph']), tuple(tree['classes']))
+        factory = cls[resolve_factory(tree["category"])]
+        return factory(from_tree(tree["graph"]), tuple(tree["classes"]))
 
     @classmethod
     def strategy(cls, effects: bool = True, max_merges: int = 3, **params

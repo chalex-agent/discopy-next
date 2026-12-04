@@ -48,11 +48,11 @@ row. Composing plumbing multiplies its matrices, which
 :meth:`~discopy.monoidal.Diagram.foliation` does: a merge then a copy is the
 matrix of ones, the bialgebra law.
 
->>> x = Ty('x')
->>> copy, merge = Copy(x), Merge(x)
+>>> X = Ty("X")
+>>> copy, merge = Copy(X), Merge(X)
 >>> assert (merge >> copy).foliation() == Matrix(
-...     x @ x, x @ x, [[1, 1], [1, 1]])
->>> assert (copy >> merge).foliation() == Matrix(x, x, [[2]])
+...     X @ X, X @ X, [[1, 1], [1, 1]])
+>>> assert (copy >> merge).foliation() == Matrix(X, X, [[2]])
 
 Axioms
 ------
@@ -61,12 +61,12 @@ Every box is natural for copy, discard, merge and noise, so that a box with
 no input is noise and one with no output a discard: the unit is a zero
 object.
 
->>> f = Box('f', x, x)
+>>> f = Box("f", X, X)
 >>> assert Equation(f >> copy, copy >> f @ f)
 >>> assert Equation(merge >> f, f @ f >> merge)
->>> assert Equation(Box('s', Ty(), x), Noise(x))
+>>> assert Equation(Box("s", Ty(), X), Noise(X))
 >>> bialgebra = Equation(merge >> copy,
-...     copy @ copy >> x @ Swap(x, x) @ x >> merge @ merge)
+...     copy @ copy >> X @ Swap(X, X) @ X >> merge @ merge)
 >>> assert bialgebra
 >>> bialgebra.draw(doctest="docs/_static/biproduct/bialgebra.svg")
 
@@ -113,10 +113,10 @@ class Layer(markov.Layer, comarkov.Layer):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Box('f', x, y)
-    >>> assert Layer(Copy(x), y, f, Merge(y)).boxes_or_types == (
-    ...     Matrix(x @ y, x @ x @ y, [[1, 1, 0], [0, 0, 1]]), f, Merge(y))
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> assert Layer(Copy(X), Y, f, Merge(Y)).boxes_or_types == (
+    ...     Matrix(X @ Y, X @ X @ Y, [[1, 1, 0], [0, 0, 1]]), f, Merge(Y))
     """
 
 
@@ -133,8 +133,8 @@ class Paths(Counter):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> F, G = Paths({((f, 0, 0), ): 1}), Paths({((g, 0, 0), ): 2})
     >>> assert F * G == Paths({((f, 0, 0), (g, 0, 0)): 2})
     >>> assert F + G == Paths({((f, 0, 0), ): 1, ((g, 0, 0), ): 2})
@@ -175,8 +175,8 @@ class Paths(Counter):
         The dagger of each path, its components daggered in reverse order,
         which :meth:`~discopy.matrix.Matrix.dagger` takes entrywise.
 
-        >>> x = Ty('x')
-        >>> f, g = Box('f', x, x @ x), Box('g', x, x)
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X @ X), Box("g", X, X)
         >>> assert Paths({((f, 0, 1), (g, 0, 0)): 2}).conjugate() == Paths(
         ...     {((g.dagger(), 0, 0), (f.dagger(), 1, 0)): 2})
         """
@@ -200,9 +200,9 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
     -------
     The sum of two boxes is a copy, the two boxes side by side, then a merge:
 
-    >>> x = Ty('x')
-    >>> f, g = Box('f', x, x), Box('g', x, x)
-    >>> assert Equation(f + g, Copy(x) >> f @ g >> Merge(x))
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> assert Equation(f + g, Copy(X) >> f @ g >> Merge(X))
     """
     Matrix: ClassVar[type["Matrix"]]
     Copy: ClassVar[type["Copy"]]
@@ -254,10 +254,10 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         into ``n_legs_out``, i.e. the matrix of ones, which is how a
         hypergraph reads the spiders it fuses copies and merges into.
 
-        >>> x = Ty('x')
-        >>> assert Diagram.Spider(0, 1, x) == Noise(x)
-        >>> assert Diagram.Spider(2, 2, x) == Matrix(
-        ...     x @ x, x @ x, [[1, 1], [1, 1]])
+        >>> X = Ty("X")
+        >>> assert Diagram.Spider(0, 1, X) == Noise(X)
+        >>> assert Diagram.Spider(2, 2, X) == Matrix(
+        ...     X @ X, X @ X, [[1, 1], [1, 1]])
         """
         if phase is not None:
             raise ValueError(messages.NO_SUCH_SPIDER.format(
@@ -271,9 +271,9 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         """
         The equation of a law, compared by the :class:`Paths` of its terms.
 
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
-        >>> assert Diagram.Equation(f >> Discard(x), Discard(x))
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> assert Diagram.Equation(f >> Discard(X), Discard(X))
         """
         return Equation(*terms)
 
@@ -292,8 +292,8 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
 
         Example
         -------
-        >>> x = Ty('x')
-        >>> assert Diagram.from_matrix([[1, 1]], x, x @ x) == Copy(x)
+        >>> X = Ty("X")
+        >>> assert Diagram.from_matrix([[1, 1]], X, X @ X) == Copy(X)
         """
         if cls.Matrix.ar is cls:
             return cls.Matrix(dom, cod, array)
@@ -304,10 +304,10 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         """
         The matrix of a cofunction, with one path into each output.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Diagram.from_cofunction([1, 0, 0], x @ y)
-        >>> assert f == Matrix(x @ y, y @ x @ x, [[0, 1, 1], [1, 0, 0]])
-        >>> Diagram.from_cofunction([-1], x @ y)
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Diagram.from_cofunction([1, 0, 0], X @ Y)
+        >>> assert f == Matrix(X @ Y, Y @ X @ X, [[0, 1, 1], [1, 0, 0]])
+        >>> Diagram.from_cofunction([-1], X @ Y)
         Traceback (most recent call last):
             ...
         ValueError: Expected indices below 2, got [-1] instead.
@@ -324,9 +324,9 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         """
         The matrix of a function, with one path out of each input.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Diagram.from_function([1, 0, 0], x @ y)
-        >>> assert f == Matrix(y @ x @ x, x @ y, [[0, 1], [1, 0], [1, 0]])
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Diagram.from_function([1, 0, 0], X @ Y)
+        >>> assert f == Matrix(Y @ X @ X, X @ Y, [[0, 1], [1, 0], [1, 0]])
         """
         func = [index(j) for j in func]
         if any(not 0 <= j < len(cod) for j in func):
@@ -344,9 +344,9 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         outputs, which two diagrams share if and only if they are equal in
         every biproduct category, see :cite:t:`Selinger10` Theorem 6.3.
 
-        >>> x = Ty('x')
-        >>> f = Box('f', x, x)
-        >>> _, _, paths = (Copy(x) >> f @ f >> Merge(x)).to_paths()
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> _, _, paths = (Copy(X) >> f @ f >> Merge(X)).to_paths()
         >>> assert paths == matrix.Matrix[Paths](
         ...     [Paths({((f, 0, 0), ): 2})], 1, 1)
         """
@@ -379,15 +379,15 @@ class Matrix(Diagram.Box):
 
     Examples
     --------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> f = Matrix(x @ y, x @ y @ x, [[2, 0, 1], [0, 1, 0]])
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Matrix(X @ Y, X @ Y @ X, [[2, 0, 1], [0, 1, 0]])
     >>> assert f.array == matrix.Matrix[int]([[2, 0, 1], [0, 1, 0]], 2, 3)
-    >>> assert Matrix(x, x @ x, [[1, 1]]) == Copy(x)
-    >>> assert Matrix(x @ y, y @ x, [[0, 1], [1, 0]]) == Swap(x, y)
-    >>> assert f.dagger() == Matrix(x @ y @ x, x @ y, [[2, 0], [0, 1], [1, 0]])
-    >>> assert Copy(x) @ Merge(y) == Matrix(
-    ...     x @ y @ y, x @ x @ y, [[1, 1, 0], [0, 0, 1], [0, 0, 1]])
-    >>> f.draw(doctest='docs/_static/biproduct/matrix.svg')
+    >>> assert Matrix(X, X @ X, [[1, 1]]) == Copy(X)
+    >>> assert Matrix(X @ Y, Y @ X, [[0, 1], [1, 0]]) == Swap(X, Y)
+    >>> assert f.dagger() == Matrix(X @ Y @ X, X @ Y, [[2, 0], [0, 1], [1, 0]])
+    >>> assert Copy(X) @ Merge(Y) == Matrix(
+    ...     X @ Y @ Y, X @ X @ Y, [[1, 1, 0], [0, 0, 1], [0, 0, 1]])
+    >>> f.draw(doctest="docs/_static/biproduct/matrix.svg")
 
     .. image:: /_static/biproduct/matrix.svg
         :align: center
@@ -420,11 +420,11 @@ class Matrix(Diagram.Box):
         """
         The rows of a matrix of paths from ``dom`` to ``cod``, checked.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> Matrix(x, y, [[1]])
+        >>> X, Y = map(Ty, "XY")
+        >>> Matrix(X, Y, [[1]])
         Traceback (most recent call last):
             ...
-        discopy.utils.AxiomError: There is no path from x to y.
+        discopy.utils.AxiomError: There is no path from X to Y.
         """
         array = getattr(array, "array", array)
         rows = [[index(n) for n in row] for row in getattr(
@@ -446,8 +446,8 @@ class Matrix(Diagram.Box):
         The arguments of :meth:`__new__`, which a pickle reads.
 
         >>> from pickle import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(Matrix(x, x, [[2]]))) == Matrix(x, x, [[2]])
+        >>> X = Ty("X")
+        >>> assert loads(dumps(Matrix(X, X, [[2]]))) == Matrix(X, X, [[2]])
         """
         return self.dom, self.cod, self.rows
 
@@ -471,9 +471,9 @@ class Matrix(Diagram.Box):
         and outputs with other than one path, so that a permutation counts
         zero.
 
-        >>> x = Ty('x')
-        >>> assert Copy(x).size == Merge(x).size == 1
-        >>> assert Matrix(x, x, [[2]]).size == 2
+        >>> X = Ty("X")
+        >>> assert Copy(X).size == Merge(X).size == 1
+        >>> assert Matrix(X, X, [[2]]).size == 2
         """
         rows = self.rows
         columns = [[row[j] for row in rows] for j in range(len(self.cod))]
@@ -511,8 +511,8 @@ class Matrix(Diagram.Box):
         Serialise a matrix, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> for f in (Matrix(x, x, [[2]]), Copy(x), Noise(x)):
+        >>> X = Ty("X")
+        >>> for f in (Matrix(X, X, [[2]]), Copy(X), Noise(X)):
         ...     assert loads(dumps(f)) == f
         """
         return dict(factory=factory_name(type(self)), dom=self.dom.to_tree(),
@@ -521,7 +521,7 @@ class Matrix(Diagram.Box):
     @classmethod
     def from_tree(cls, tree: dict) -> Diagram:
         return cls.ar.Matrix(
-            from_tree(tree['dom']), from_tree(tree['cod']), tree['array'])
+            from_tree(tree["dom"]), from_tree(tree["cod"]), tree["array"])
 
     def dagger(self) -> Diagram:
         """ The transpose, i.e. the paths the other way round. """
@@ -537,9 +537,9 @@ class Matrix(Diagram.Box):
         Parameters:
             other : The matrix to compose with.
 
-        >>> x = Ty('x')
-        >>> assert Merge(x).fuse(Copy(x)) == Matrix(
-        ...     x @ x, x @ x, [[1, 1], [1, 1]])
+        >>> X = Ty("X")
+        >>> assert Merge(X).fuse(Copy(X)) == Matrix(
+        ...     X @ X, X @ X, [[1, 1], [1, 1]])
         """
         assert_iscomposable(self, other)
         return self.ar.from_matrix(
@@ -551,9 +551,9 @@ class Matrix(Diagram.Box):
         sum of their arrays, from which point the layers are those of an
         ordinary :meth:`~discopy.monoidal.Diagram.tensor`.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert Copy(x).tensor(y, Noise(x)) == Matrix(
-        ...     x @ y, x @ x @ y @ x, [[1, 1, 0, 0], [0, 0, 1, 0]])
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Copy(X).tensor(Y, Noise(X)) == Matrix(
+        ...     X @ Y, X @ X @ Y @ X, [[1, 1, 0, 0], [0, 0, 1, 0]])
         """
         arrays, dom, cod, plumbing = [self.array], self.dom, self.cod, 0
         while plumbing < len(others) and (
@@ -607,11 +607,11 @@ class Permutation:
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert isinstance(Swap(x, y), Matrix)
-    >>> assert Swap(x, y).rows == [[0, 1], [1, 0]]
-    >>> assert Swap(x, y) @ Copy(x) == Matrix(
-    ...     x @ y @ x, y @ x @ x @ x,
+    >>> X, Y = map(Ty, "XY")
+    >>> assert isinstance(Swap(X, Y), Matrix)
+    >>> assert Swap(X, Y).rows == [[0, 1], [1, 0]]
+    >>> assert Swap(X, Y) @ Copy(X) == Matrix(
+    ...     X @ Y @ X, Y @ X @ X @ X,
     ...     [[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 1]])
     """
     array = property(lambda self: matrix.Matrix[int](
@@ -635,8 +635,8 @@ class Copy(Matrix):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Copy(x, 3).rows == [[1, 1, 1]] and Copy(x, 0) == Discard(x)
+    >>> X = Ty("X")
+    >>> assert Copy(X, 3).rows == [[1, 1, 1]] and Copy(X, 0) == Discard(X)
     """
     serialised_attrs = ()
 
@@ -663,9 +663,9 @@ class Copy(Matrix):
         The arguments of :meth:`__new__`, which a pickle needs.
 
         >>> from pickle import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(Copy(x))) == Copy(x)
-        >>> assert loads(dumps(Discard(x))) == Discard(x)
+        >>> X = Ty("X")
+        >>> assert loads(dumps(Copy(X))) == Copy(X)
+        >>> assert loads(dumps(Discard(X))) == Discard(X)
         """
         return self.dom, len(self.cod)
 
@@ -693,8 +693,8 @@ class Discard(Copy):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Discard(x).dagger() == Noise(x)
+    >>> X = Ty("X")
+    >>> assert Discard(X).dagger() == Noise(X)
     """
     def __init__(self, x: monoidal.Ty, n=0, array=None):
         super().__init__(x, n, array)
@@ -714,8 +714,8 @@ class Merge(Matrix):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Merge(x, 3).rows == [[1], [1], [1]] and Merge(x, 0) == Noise(x)
+    >>> X = Ty("X")
+    >>> assert Merge(X, 3).rows == [[1], [1], [1]] and Merge(X, 0) == Noise(X)
     """
     serialised_attrs = ()
 
@@ -742,9 +742,9 @@ class Merge(Matrix):
         The arguments of :meth:`__new__`, which a pickle needs.
 
         >>> from pickle import dumps, loads
-        >>> x = Ty('x')
-        >>> assert loads(dumps(Merge(x))) == Merge(x)
-        >>> assert loads(dumps(Noise(x))) == Noise(x)
+        >>> X = Ty("X")
+        >>> assert loads(dumps(Merge(X))) == Merge(X)
+        >>> assert loads(dumps(Noise(X))) == Noise(X)
         """
         return self.cod, len(self.dom)
 
@@ -767,8 +767,8 @@ class Noise(Merge):
 
     Example
     -------
-    >>> x = Ty('x')
-    >>> assert Equation(Noise(x) >> Box('f', x, x), Noise(x))
+    >>> X = Ty("X")
+    >>> assert Equation(Noise(X) >> Box("f", X, X), Noise(X))
     """
     def __init__(self, x: monoidal.Ty, n=0, array=None):
         super().__init__(x, n, array)
@@ -793,16 +793,17 @@ class Functor(markov.Functor, comarkov.Functor):
     Into integer matrices, a box ``f`` goes to the matrix of its components
     and plumbing to its matrix of paths:
 
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> F = Functor({x: 1}, {f: [[3]]}, cod=matrix.Matrix[int])
-    >>> assert F(Copy(x) >> f @ x >> Merge(x)) == matrix.Matrix[int](
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> F = Functor({X: 1}, {f: [[3]]}, cod=matrix.Matrix[int])
+    >>> assert F(Copy(X) >> f @ X >> Merge(X)) == matrix.Matrix[int](
     ...     [[4]], 1, 1)
-    >>> G = Functor({x: x @ x}, {f: Matrix(x @ x, x @ x, [[1, 1], [0, 1]])})
-    >>> assert G(Matrix(x, x, [[2]])) == Matrix(
-    ...     x @ x, x @ x, [[2, 0], [0, 2]])
+    >>> G = Functor({X: X @ X}, {f: Matrix(X @ X, X @ X, [[1, 1], [0, 1]])})
+    >>> assert G(Matrix(X, X, [[2]])) == Matrix(
+    ...     X @ X, X @ X, [[2, 0], [0, 2]])
     """
     dom = cod = Diagram
+    requires = BiproductCategory
 
     def __call__(self, other):
         if not isinstance(other, Matrix)\
@@ -828,15 +829,36 @@ class Equation(symmetric.Equation):
     The :class:`symmetric.Equation` of biproduct diagrams, compared by their
     :meth:`Diagram.to_paths`.
 
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> assert Equation(Noise(x) >> f, Noise(x))
-    >>> assert not Equation(Copy(x) >> Merge(x), Id(x))
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> assert Equation(Noise(X) >> f, Noise(X))
+    >>> assert not Equation(Copy(X) >> Merge(X), Id(X))
     """
     up_to = staticmethod(Diagram.to_paths)
 
 
 TermBase = kappa_calculus(Diagram)
+
+
+def rewire(cls, box: Diagram.Box, arguments: list) -> list:
+    """
+    A matrix with one path into each output, i.e. the matrix of a
+    cofunction, see :meth:`Diagram.from_cofunction`, is read as its inputs,
+    copied and discarded, as a cofunction is in :mod:`~discopy.markov`.
+
+    >>> X = Ty("X")
+    >>> term = (Copy(X) >> Box("f", X @ X, X)).to_term()
+    >>> print(term)
+    X(lambda x0: f(x0, x0))
+    """
+    if isinstance(box, Matrix):
+        columns = [[row[j] for row in box.rows] for j in range(len(box.cod))]
+        if all(sum(column) == 1 for column in columns):  # natural numbers
+            return [arguments[column.index(1)] for column in columns]
+    return markov.TermBase.rewire.__func__(cls, box, arguments)
+
+
+TermBase.rewire = classmethod(rewire)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
     | TermBase.Kappa | TermBase.Let
 
