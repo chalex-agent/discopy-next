@@ -50,6 +50,31 @@ Summary
 .. autodata:: Or
 .. autodata:: Implies
 .. autodata:: Iff
+
+Example
+-------
+A formula of higher-order logic is compiled in the same way: a variable of
+the sort ``X >> Prop`` is a wire of the subsets of ``X``, applied by the box
+``In`` of membership. ``Forall(X >> Prop)(lambda P: Exists(X)(lambda x:
+P(x)))``, every subset has an element, reads back with ``In`` as an atom and
+is false in every model, the empty subset having none:
+
+>>> from discopy.peirce.alpha import Model
+>>> X = Sort("X")
+>>> formula = Forall(X >> Prop)(lambda P: Exists(X)(lambda x: P(x)))
+>>> diagram = formula.to_diagram()
+>>> print(diagram)
+~(Spider(0, 1, (X >> Prop)) >> ~((X >> Prop) @ Spider(0, 1, X) >> In))
+>>> print(diagram.to_formula())
+~Exists((X >> Prop))(lambda x0: ~Exists(X)(lambda x1: In(x0, x1)))
+>>> for n in (1, 2, 3):
+...     M = Model(ob={"X": n})
+...     assert not formula.eval(M).array.any()
+...     assert formula.eval(M) == M(diagram) == diagram.to_formula().eval(M)
+>>> diagram.draw(doctest="docs/_static/peirce/powerset.svg")
+
+.. image:: /_static/peirce/powerset.svg
+    :align: center
 """
 
 from __future__ import annotations
