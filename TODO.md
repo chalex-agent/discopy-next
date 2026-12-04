@@ -55,6 +55,6 @@
 - [WIP] @T-f7550135-2026-12-04 14:41 Types E, Predicate, Quantifier and the lexical combinators, closed-class English defaults
 - [WIP] @T-f7550135-2026-12-04 14:41 Lexicon: default ob_map, every input of Bobcat and SPINDLE, type-driven open class, readings
 - [WIP] @T-f7550135-2026-12-04 14:41 Tree: a derivation annotated with its formulas, drawn, Thetis loves a mortal with its beta diagram and model
-- [ ] Classic examples in docstrings and test/montague/: scope, de re / de dicto, arXiv:2311.17813, open vocabulary
+- [WIP] @T-f7550135-2026-12-04 14:41 Classic examples in docstrings and test/montague/: scope, de re / de dicto, arXiv:2311.17813, open vocabulary
 - [ ] Export, docs/api, changelog.d fragment, checks of CONTRIBUTING (pflake8, ruff, ty, vulture, doctest coverage, pytest)
 - [ ] PR, CI, cubic review, merge
