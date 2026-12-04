@@ -1329,6 +1329,13 @@ class TermBase(Serialisable):
     dom: Ty
     cod: Ty
     serialised_attrs: ClassVar[tuple[str, ...]]
+    restrictions: ClassVar[dict[type, tuple[Callable, bool]]] = {
+        symmetric.Diagram: (lambda pops: pops == (True, False), False),
+        markov.Diagram: (
+            lambda pops: pops[:1] == (True, ) and not any(pops[1:]), False),
+        comarkov.Diagram: (
+            lambda pops: pops[-1:] == (False, ) and all(pops[:-1]), False),
+        compact.Diagram: (lambda pops: len(pops) == 2, True)}
 
     @property
     def parts(self) -> tuple:
@@ -1540,6 +1547,103 @@ class TermBase(Serialisable):
         """ The free variables of the term, in order of occurrence. """
         return list(dict.fromkeys(
             atom for atom in self.atoms() if isinstance(atom, Variable)))
+
+    def uses(self) -> list[tuple[Variable | monoidal.Box, bool]]:
+        """
+        The pushes and pops of the free variables and the boxes of a term
+        with no choice, in the order the machine runs them: each with
+        whether it is popped. A box is pushed when it is applied and popped
+        when its converse is.
+
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f = Box('f', x, y)
+        >>> a, b = Variable('a', x), Variable('b', y)
+        >>> assert (b.dagger() << f(a)).uses() == [(a, False), (f, False),
+        ...                                        (b, True)]
+        >>> assert f(a).dagger().uses() == [(f, True), (a, True)]
+        >>> assert y(lambda b: b << b).uses() == []
+        """
+        raise ValueError(f"Expected a term with no choice, got {self}.")
+
+    def scopes(self) -> list[tuple[Variable, object, tuple[bool, ...]]]:
+        """
+        Each binding of a variable in a term with no choice, with the phase
+        of its spider and whether each of the :meth:`uses` of the variable
+        in its scope pops it, in the order the machine runs them.
+
+        >>> x = Ty('x')
+        >>> copy = x(lambda a: a << a)
+        >>> assert copy.scopes() == [(Variable('a', x), None,
+        ...                           (True, False, False))]
+        """
+        return [scope for part in self.parts for term in (
+            part if isinstance(part, tuple) else (part, ))
+            if isinstance(term, TermBase) for scope in term.scopes()]
+
+    def lives_in(self, category: type) -> bool:
+        """
+        Whether the term uses its variables as the terms of a category of
+        a level below, so that its diagram lives in that category, each of
+        its branches when it is a choice and never when it has a star:
+
+        - :class:`~discopy.symmetric.Diagram`: each variable popped once,
+          then pushed once, and no box popped
+        - :class:`~discopy.markov.Diagram`: each variable popped once, then
+          pushed any number of times, no box popped
+        - :class:`~discopy.comarkov.Diagram`, its dual: each variable
+          popped any number of times, then pushed once, no box popped
+        - :class:`~discopy.compact.Diagram`: each variable used twice,
+          pushed or popped in any order, and boxes popped too
+
+        A free variable is a spider of no boundary, so it is used as if it
+        were bound, and a spider with a phase lives in none of them.
+
+        Parameters:
+            category : The category of the level.
+
+        Example
+        -------
+        >>> from discopy import symmetric, markov, comarkov, compact
+        >>> x, y = Ty('x'), Ty('y')
+        >>> f, g = Box('f', x, y), Box('g', y @ y, x)
+        >>> term = x(lambda a: g(f(a), f(a)))
+        >>> assert term.lives_in(markov.Diagram)
+        >>> assert not term.lives_in(symmetric.Diagram)
+        >>> assert not term.dagger().lives_in(comarkov.Diagram)
+        >>> unbox = y(lambda b: f(x('a')).dagger() << b)
+        >>> assert unbox.lives_in(compact.Diagram)
+        >>> assert not unbox.lives_in(symmetric.Diagram)
+        >>> merge = x.exists(lambda a: a << a.dagger() << a.dagger())
+        >>> assert merge.lives_in(comarkov.Diagram)
+        >>> assert not merge.lives_in(markov.Diagram)
+        >>> loop = x.exists(lambda a: a.dagger() << a)
+        >>> assert loop.lives_in(compact.Diagram)
+        >>> assert not loop.lives_in(symmetric.Diagram)
+        """
+        if category not in self.restrictions:
+            raise ValueError(f"Expected one of {', '.join(map(
+                factory_name, self.restrictions))}, got {category}.")
+        rule, unbox = self.restrictions[category]
+        try:
+            branches = self.branches()
+        except ValueError:
+            return False
+        return all(branch.follows(rule, unbox) for branch in branches)
+
+    def follows(self, rule: Callable[[tuple[bool, ...]], bool],
+                unbox: bool) -> bool:
+        """
+        Whether a term with no choice uses each variable as a rule says and
+        pops no box unless ``unbox``, see :meth:`lives_in`.
+        """
+        uses = self.uses()
+        free = [(variable, None, tuple(
+            pop for atom, pop in uses if atom == variable))
+            for variable in self.freevars]
+        return all(not phase and rule(pops)
+                   for _, phase, pops in self.scopes() + free)\
+            and (unbox or not any(
+                pop for atom, pop in uses if not isinstance(atom, Variable)))
 
     def substitute(self, substitution: dict[Variable, Value]) -> TermBase:
         """
@@ -1974,6 +2078,27 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         return Equation(cls.from_diagram(diagram).eval(), diagram)
 
     @axiom
+    def restriction_soundness(cls, term: Self) -> AbstractEquation:
+        """
+        A term that uses its variables as the terms of a level below, see
+        :meth:`lives_in`, evaluates to a hypergraph of that level: a
+        symmetric one is monogamous, a markov one left monogamous and a
+        comarkov one right monogamous, each with no cycle, and a compact
+        one bijective.
+        """
+        dom = {location: typ for location, (typ, _) in term.typing.items()}
+        graphs = [branch.to_hypergraph(dom) for branch in term.branches()]
+        shapes: dict[type, Callable] = {
+            symmetric.Diagram: lambda g: g.is_monogamous and g.is_acyclic,
+            markov.Diagram: lambda g: g.is_left_monogamous and g.is_acyclic,
+            comarkov.Diagram:
+                lambda g: g.is_right_monogamous and g.is_acyclic,
+            compact.Diagram: lambda g: g.is_bijective}
+        levels = [level for level in cls.restrictions if term.lives_in(level)]
+        return AbstractEquation(levels, [
+            level for level in levels if all(map(shapes[level], graphs))])
+
+    @axiom
     def dagger_involution(cls, term: Self) -> AbstractEquation:
         """
         The dagger of a term is an involution on the nose, once its kappas
@@ -2023,6 +2148,10 @@ class Value(TermBase):
         self.push(machine, DEFAULT, scope)
 
     @abstractmethod
+    def uses(self, popped: bool = False):  # pylint: disable=arguments-differ
+        """ The uses of its push, or of its pop when ``popped``. """
+
+    @abstractmethod
     def push(self, machine: Machine, location: str, scope: dict) -> None:
         """ Push the spiders of the value on a stack of the machine. """
 
@@ -2057,6 +2186,9 @@ class Variable(Value):
 
     def substitute(self, substitution):
         return substitution.get(self, self)
+
+    def uses(self, popped=False):
+        return [(self, popped)]
 
     def push(self, machine, location, scope):
         machine.put(location, [machine.lookup(self, scope)])
@@ -2104,6 +2236,12 @@ class Application(Value):
     def atoms(self):
         return self.box.atoms() + [
             atom for arg in self.args for atom in arg.atoms()]
+
+    def uses(self, popped=False):
+        args = [use for arg in (self.args if popped else self.args[::-1])
+                for use in arg.uses(popped)]
+        return [(self.box, True), *args] if popped\
+            else [*args, (self.box, False)]
 
     def push(self, machine, location, scope):
         for arg in reversed(self.args):
@@ -2155,6 +2293,9 @@ class Push(TermBase):
     def dagger(self):
         return Pop(self.value, self.location)
 
+    def uses(self):
+        return self.value.uses()
+
     def run(self, machine, scope):
         self.value.push(machine, self.location, scope)
 
@@ -2192,6 +2333,9 @@ class Pop(TermBase):
 
     def dagger(self):
         return self.value.at(self.location)
+
+    def uses(self):
+        return self.value.uses(True)
 
     def run(self, machine, scope):
         self.value.pop(machine, self.location, scope)
@@ -2243,6 +2387,9 @@ class Sequence(TermBase):
 
     def dagger(self):
         return self.id().then(*(term.dagger() for term in self.terms))
+
+    def uses(self):
+        return [use for term in self.terms[::-1] for use in term.uses()]
 
     def branches(self):
         return [self.id().then(*reversed(terms)) for terms in product(
@@ -2429,6 +2576,18 @@ class Exists(TermBase):
     def dagger(self):
         return Exists(self.variables, self.body.dagger(), self.phases)
 
+    def uses(self):
+        return [(atom, pop) for atom, pop in self.body.uses()
+                if atom not in self.variables]
+
+    def scopes(self):
+        uses = self.body.uses()
+        return [(variable, phase, tuple(
+            pop for atom, pop in uses if atom == variable))
+            for variable, phase in zip(
+                self.variables, self.phases or repeat(None))
+        ] + self.body.scopes()
+
     def substitute(self, substitution):
         inner = {variable: value for variable, value in substitution.items()
                  if variable not in self.variables}
@@ -2502,6 +2661,12 @@ class Kappa(Exists):
 
     def dagger(self):
         return self.desugar().dagger()
+
+    def uses(self):
+        return self.desugar().uses()
+
+    def scopes(self):
+        return self.desugar().scopes()
 
     def run(self, machine, scope):
         self.desugar().run(machine, scope)
