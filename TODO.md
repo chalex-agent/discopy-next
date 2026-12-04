@@ -6,4 +6,4 @@
 - [x] The inclusion of the feedback category is faithful and full
 - [x] Compact semicategories as a structure: the term model is one, and it is the free one, filed as #973
 - [x] Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
-- [ ] A theorem linking StrictFeedback to the compiled DisCoLean.ABC.FeedbackCategory
+- [x] A theorem linking StrictFeedback to the compiled DisCoLean.ABC.FeedbackCategory, filed as #973
