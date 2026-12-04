@@ -21,14 +21,14 @@ def test_Ob_hash():
 
 
 def test_Ty_over_under():
-    x, y = Ty("x"), Ty("y")
-    assert x.over(y) == x @ y.l == x << y
-    assert y.under(x) == x.r @ y == x >> y
+    X, Y = map(Ty, "XY")
+    assert X.over(Y) == X @ Y.l == X << Y
+    assert Y.under(X) == X.r @ Y == X >> Y
 
 
 def test_Box_hash():
-    x, y = Ty("x"), Ty("y")
-    f = Box("f", x, y)
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
     assert f == f @ Id()
     assert hash(f) == hash(f @ Id())
     assert hash(f) == hash(Id() @ f)
@@ -41,16 +41,16 @@ def test_Box_hash_winding():
     Rigid boxes that differ only by their winding number must not be equal
     nor hash equally, see https://github.com/discopy/discopy/pull/387
     """
-    x = Ty("x")
-    f = Box("f", x, x)
+    X = Ty("X")
+    f = Box("f", X, X)
     assert f != f.rotate() and hash(f) != hash(f.rotate())
-    assert f == Box("f", x, x) and hash(f) == hash(Box("f", x, x))
+    assert f == Box("f", X, X) and hash(f) == hash(Box("f", X, X))
 
 
 def test_Box_dagger_keeps_winding():
     from discopy import rigid
-    x, y = Ty("x"), Ty("y")
-    f = Box("f", x, y)
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
     for box in [f.r, f.l, f.r.r, f.l.l]:
         assert box[::-1].z == box.z and box[::-1][::-1] == box
         assert eval(repr(box[::-1])) == box[::-1]
@@ -90,10 +90,10 @@ def test_the_empty_type_of_a_colour_is_its_own_adjoint():
 
 def test_Ty_z():
     with raises(ValueError):
-        Ty("x", "y").z
+        Ty("X", "Y").z
     with raises(ValueError):
         Ty().z
-    assert Ty("x").l.z == -1
+    assert Ty("X").l.z == -1
 
 
 def test_Nat_r():
@@ -102,21 +102,21 @@ def test_Nat_r():
 
 def test_Diagram_cups():
     with raises(TypeError) as err:
-        Diagram.cups("x", Ty("x"))
+        Diagram.cups("x", Ty("X"))
     with raises(TypeError) as err:
-        Diagram.cups(Ty("x"), "x")
+        Diagram.cups(Ty("X"), "x")
 
 
 def test_Diagram_caps():
     with raises(TypeError) as err:
-        Diagram.caps("x", Ty("x"))
+        Diagram.caps("x", Ty("X"))
     with raises(TypeError) as err:
-        Diagram.caps(Ty("x"), "x")
+        Diagram.caps(Ty("X"), "x")
 
 
 def test_Diagram_cups_caps_of_unequal_lengths():
-    x = Ty("x")
-    for left, right in [(Ty(), x.r), (x, Ty()), (x @ x, x.r)]:
+    X = Ty("X")
+    for left, right in [(Ty(), X.r), (X, Ty()), (X @ X, X.r)]:
         with raises(AxiomError):
             Diagram.cups(left, right)
         with raises(AxiomError):
@@ -124,19 +124,19 @@ def test_Diagram_cups_caps_of_unequal_lengths():
 
 
 def test_Diagram_normal_form():
-    x = Ty("x")
-    assert Id(x).transpose(left=True).normal_form() == Id(x.l)
-    assert Id(x).transpose().normal_form() == Id(x.r)
+    X = Ty("X")
+    assert Id(X).transpose(left=True).normal_form() == Id(X.l)
+    assert Id(X).transpose().normal_form() == Id(X.r)
 
-    f = Box("f", Ty("a"), Ty("b") @ Ty("c"))
+    f = Box("f", Ty("A"), Ty("B") @ Ty("C"))
     assert f.normal_form() == f
     assert f.transpose().transpose(left=True).normal_form() == f
     assert f.transpose(left=True).transpose().normal_form() == f
     diagram = f\
         .transpose(left=True).transpose(left=True).transpose().transpose()
     assert diagram.normal_form() == f
-    snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-    assert (f @ snake).foliation().normal_form() == f @ x
+    snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    assert (f @ snake).foliation().normal_form() == f @ X
 
     Eckmann_Hilton = Box("s0", Ty(), Ty()) @ Box("s1", Ty(), Ty())
     with raises(NotImplementedError) as err:
@@ -146,9 +146,9 @@ def test_Diagram_normal_form():
 
 def test_Cup_init():
     with raises(TypeError):
-        Cup("x", Ty("y"))
+        Cup("x", Ty("Y"))
     with raises(TypeError):
-        Cup(Ty("x"), "y")
+        Cup(Ty("X"), "y")
     t = Ty("n", "s")
     with raises(ValueError) as err:
         Cup(t, t.r)
@@ -158,9 +158,9 @@ def test_Cup_init():
 
 def test_Cap_init():
     with raises(TypeError):
-        Cap("x", Ty("y"))
+        Cap("x", Ty("Y"))
     with raises(TypeError):
-        Cap(Ty("x"), "y")
+        Cap(Ty("X"), "y")
     t = Ty("n", "s")
     with raises(ValueError) as err:
         Cap(t, t.l)
@@ -201,16 +201,16 @@ def test_id_adjoint():
 
 
 def test_sum_adjoint():
-    x = Ty("x")
-    two, boxes = Box("two", x, x), Box("boxes", x, x)
+    X = Ty("X")
+    two, boxes = Box("two", X, X), Box("boxes", X, X)
     two_boxes = two + boxes
     assert two_boxes.l == two.l + boxes.l
     assert two_boxes.l.r == two_boxes
 
 
 def test_curry_uncurry():
-    x, y, z = map(Ty, "xyz")
-    f = Box("f", x @ y, z)
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ Y, Z)
     assert f.curry(n=0) == f == f.uncurry(n=0)
     assert f.curry().uncurry().normal_form() == f
     assert f.curry(left=False).uncurry(left=False).normal_form() == f
@@ -222,30 +222,30 @@ def test_curry_uncurry():
 
 
 def test_curry_zero():
-    x = Ty("x")
-    f = Box("f", x @ x, x)
+    X = Ty("X")
+    f = Box("f", X @ X, X)
     assert f.curry(0) == f == f.curry(0, left=False)
 
 
 def test_functor_factory():
     """ The functor of a rigid diagram rotates, so a boundary keeps its z. """
-    x, y = Ty("x"), Ty("y")
+    X, Y = map(Ty, "XY")
     assert Diagram.Functor is Functor
-    assert Diagram.Functor({x: y}, {})(x.r) == y.r
+    assert Diagram.Functor({X: Y}, {})(X.r) == Y.r
 
 
 def test_to_rigid_is_the_identity_on_rigid_diagrams():
-    x, y = Ty("x"), Ty("y")
-    f, g = Box("f", x, y, data=7), Box("g", x.r, y)
-    for diagram in (g, f.r, f.l, Cup(x, x.r) >> Cap(y, y.l)):
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, Y, data=7), Box("g", X.r, Y)
+    for diagram in (g, f.r, f.l, Cup(X, X.r) >> Cap(Y, Y.l)):
         assert diagram.to_rigid() == diagram
     assert f.l.to_rigid().data == 7
 
 
 def test_Layer_merge_to_identity():
-    x = Ty("x")
+    X = Ty("X")
     with raises(AxiomError):  # a snake is no layer, see #599.
-        Layer(Cap(x, x.l), x).merge(Layer(x, Cup(x.l, x)))
+        Layer(Cap(X, X.l), X).merge(Layer(X, Cup(X.l, X)))
 
 
 def test_rotated_box_serialisation():
@@ -255,7 +255,7 @@ def test_rotated_box_serialisation():
         assert find(Box.strategy(), lambda box, z=z: box.z == z).z == z
 
     from discopy import pivotal
-    f = pivotal.Box("f", pivotal.Ty("x"), pivotal.Ty("y"))
+    f = pivotal.Box("f", pivotal.Ty("X"), pivotal.Ty("Y"))
     for box in [f.r.delay(), f.delay().l.l]:
         assert loads(dumps(box)) == box
 
@@ -269,10 +269,10 @@ def test_rotated_box_serialisation():
 def test_Bubble_rotate():
     from discopy import rigid
     from discopy.utils import dumps, loads
-    x, y = Ty("x"), Ty("y")
-    f, g = Box("f", x, y), Box("g", y, x)
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, Y), Box("g", Y, X)
     bubble = f.bubble(name="N")
-    assert (bubble.r.dom, bubble.r.cod, bubble.r.z) == (y.r, x.r, 1)
+    assert (bubble.r.dom, bubble.r.cod, bubble.r.z) == (Y.r, X.r, 1)
     assert bubble.r.args == (f, ) and bubble.r != f.r.bubble(name="N")
     assert bubble.r.l == bubble == bubble.l.r and bubble.r.r != bubble
     for rotated in (bubble.r, bubble.l.l):
@@ -281,27 +281,27 @@ def test_Bubble_rotate():
         assert eval(repr(rotated[::-1])).is_dagger
     assert str(bubble.l.l) == "(f).bubble(name='N').l.l"
     assert bubble.r[::-1] == bubble[::-1].r
-    F = Functor({x: y, y: x}, {f: g})
+    F = Functor({X: Y, Y: X}, {f: g})
     assert F(bubble.r) == F(bubble).r == g.bubble(name="N").r
 
 
 def test_Bubble_rotate_subs():
     importorskip("sympy")
     from sympy.abc import phi
-    x, y = Ty("x"), Ty("y")
-    symbolic = Box("f", x, y, data=phi).bubble()
+    X, Y = map(Ty, "XY")
+    symbolic = Box("f", X, Y, data=phi).bubble()
     assert symbolic.r.subs(phi, 1) == symbolic.subs(phi, 1).r
 
 
 def test_str_transparency_of_a_rotated_box():
     """ A rotated box prints as its unwound box rotated, e.g. ``f.r``, so
     its atom is that box, by its name, see #489. """
-    x, y = Ty("x"), Ty("y")
-    f = Box("f", x, y)
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
     for box in [f.r, f.l, f.r.r, f.l.l, f[::-1].r, f.l[::-1].l]:
         assert box.atoms()[0] == f
         assert Diagram.str_transparency(box)
-    assert Diagram.str_transparency(f.l @ f.r >> x.l @ f.r[::-1])
+    assert Diagram.str_transparency(f.l @ f.r >> X.l @ f.r[::-1])
 
 
 def test_normalization_yanks_snakes():
@@ -315,28 +315,28 @@ def test_normalization_yanks_snakes():
 
 def test_rotations_of_a_box_with_args_keep_its_drawing_name():
     from discopy import rigid
-    x = rigid.Ty("x")
-    W = rigid.Box("f", x, x).bubble(drawing_name="W")
+    X = rigid.Ty("X")
+    W = rigid.Box("f", X, X).bubble(drawing_name="W")
     for box in (W.r, W.l, W.r.l, W.l.r, W.r[::-1]):
         assert box.drawing_name == "W"
 
 
 def test_rotations_of_a_box_with_args_turn_its_args():
     from discopy import rigid
-    x, y = rigid.Ty("x"), rigid.Ty("y")
-    f, g = rigid.Box("f", x, y), rigid.Box("g", y, x)
+    X, Y = rigid.Ty("X"), rigid.Ty("Y")
+    f, g = rigid.Box("f", X, Y), rigid.Box("g", Y, X)
 
     def W(dom, cod, *args):
         return rigid.Box("W", dom, cod, args=args, drawing_name="W")
     # Drawn as the half turn of its picture: its args turned, in reverse.
-    for turned, args in [(W(x, y, f, g).r, (g.r, f.r)),
-                         (W(x, y, f, g).l, (g.l, f.l)),
-                         (W(x, y, f, g).r.r, (f.r.r, g.r.r))]:
+    for turned, args in [(W(X, Y, f, g).r, (g.r, f.r)),
+                         (W(X, Y, f, g).l, (g.l, f.l)),
+                         (W(X, Y, f, g).r.r, (f.r.r, g.r.r))]:
         assert turned.args == (f, g)
         assert turned.to_drawing() == W(turned.dom, turned.cod, *args)\
             .to_drawing()
     # An arg that cannot turn, e.g. a monoidal box, is drawn as it is.
     from discopy import monoidal
     arg = monoidal.Box("f", "x", "x")
-    turned = W(x, x, arg).r
+    turned = W(X, X, arg).r
     assert turned.to_drawing() == W(turned.dom, turned.cod, arg).to_drawing()
