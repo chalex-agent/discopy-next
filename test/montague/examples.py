@@ -49,7 +49,7 @@ def models(*predicates, relations=(), constants=(), size=2):
 
 
 def test_thetis_loves_a_mortal():
-    formula = Lexicon()(loves(a(mortal))(Thetis))
+    formula = Lexicon()(loves(Thetis)(a(mortal)))
     assert formula == Exists(E)(lambda y: predicate("mortal")(y)
                                 & relation("loves")(E("Thetis"), y))
     assert formula.to_latex() == (
@@ -67,7 +67,7 @@ def test_scope():
             (student, read, book), (woman, married, man)]:
         subject, obj, V = (predicate(noun.name), predicate(other.name),
                            relation(verb.name))
-        sentence = verb(a(other))(every(noun))
+        sentence = verb(every(noun))(a(other))
         subject_wide, object_wide = Lexicon().readings(sentence)
         assert subject_wide == Lexicon(scope="surface")(sentence)\
             == Forall(E)(lambda x: subject(x) <= Exists(E)(
@@ -87,13 +87,13 @@ def test_scope():
         assert distinguished
     M = beta.Model(ob={"E": 2}, ar={
         "woman": [1, 1], "man": [1, 1], "married": [1, 0, 0, 1]})
-    sentence = married(a(man))(every(woman))
+    sentence = married(every(woman))(a(man))
     subject_wide, object_wide = Lexicon().readings(sentence)
     assert holds(subject_wide, M) and not holds(object_wide, M)
 
 
 def test_de_re_de_dicto():
-    sentence = seeks(a(unicorn))(John)
+    sentence = seeks(John)(a(unicorn))
     de_re, de_dicto = Lexicon().readings(sentence)
     wants, find = (E >> (Prop >> Prop))("wants"), relation("find")
     J, U = E("John"), predicate("unicorn")
@@ -112,14 +112,14 @@ def test_de_re_de_dicto():
 
 def test_arxiv_2311_17813():
     L = Lexicon()
-    alice_kills = L(kills(a(mortal))(Alice))
+    alice_kills = L(kills(Alice)(a(mortal)))
     for M in models("mortal", relations=["kills"], constants=["Alice"]):
         mortals = np.array(M.ar["mortal"], dtype=bool)
         kill = np.array(M.ar["kills"], dtype=bool).reshape(2, 2)
         alice = M.ar["Alice"].index(1)
         assert holds(alice_kills, M) == bool((kill[alice] & mortals).any())
     every_big_man = L(sleeps(every(big(man))))
-    no_island = L(is_(a(island))(no(man)))
+    no_island = L(is_(no(man))(a(island)))
     for i, M in enumerate(models("big", "man", "sleeps", "island")):
         big_, man_, sleeps_, island_ = (
             np.array(M.ar[name], dtype=bool)

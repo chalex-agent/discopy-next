@@ -32,7 +32,9 @@ Summary
         adjective
         determiner
         intransitive_verb
+        verb
         transitive_verb
+        preposition
         intensional_verb
         copula
         negation
@@ -41,6 +43,8 @@ Summary
         auxiliary
         english
         eta
+        surface_order
+        to_surface
         to_term
 
 .. autodata:: E
@@ -138,7 +142,7 @@ E.exists(lambda y: book(y) & E.forall(lambda x: student(x) <= read(x, y)))
 >>> n, np, s = Ty("n"), Ty("np"), Ty("s")
 >>> John, seeks = np("John"), (np >> (np >> s))("seeks")
 >>> a, unicorn = (n >> np)("a"), n("unicorn")
->>> print(*Lexicon().readings(seeks(a(unicorn))(John)), sep="\\n")
+>>> print(*Lexicon().readings(seeks(John)(a(unicorn))), sep="\\n")
 E.exists(lambda y: unicorn(y) & wants(John, find(John, y)))
 wants(John, E.exists(lambda y: unicorn(y) & find(John, y)))
 """
@@ -152,7 +156,7 @@ from typing import Callable
 from discopy import monoidal
 from discopy.lambek import abstract, categorial
 from discopy.peirce.formula import (
-    Eq, Exists, Forall, Formula, Prop, Sort, Syntax)
+    Diagram, Eq, Exists, Forall, Formula, Prop, Sort)
 
 E = Sort("E")
 """ The sort of individuals, Montague's ``e``. """
@@ -168,6 +172,10 @@ Relation = E >> (E >> Prop)
 
 Meaning = Formula | Callable[[Sort], "Formula | None"]
 """ A formula, or a function from the semantic type to one or ``None``. """
+
+NAMES = ["S", "O", "I"]
+""" The names of the arguments of a word in the order they are said, e.g.
+the subject, object and indirect object of a verb. """
 
 PUNCTUATION = frozenset({
     ",", ".", ":", ";", "LRB", "RRB", "LQU", "RQU", "?", "!"})
@@ -253,25 +261,60 @@ def intransitive_verb(name: str) -> Formula:
     return Quantifier(lambda S: S(lambda x: Predicate(name)(x)))
 
 
+def verb(name: str, arity: int = 2, scope: str = "surface") -> Formula:
+    """
+    A verb of ``arity`` noun phrases, from their quantifiers in the order
+    they are said, subject first, to a sentence: each takes scope over the
+    next on the ``"surface"``, ``λS O. S(λx. O(λy. name(x, y)))`` for two,
+    and under it in the ``"inverse"`` reading,
+    ``λS O. O(λy. S(λx. name(x, y)))``.
+
+    >>> print(verb("gave", 3, "inverse").to_latex())
+    \\lambda S.\\, \\lambda O.\\, \\lambda I.\\, I(\\lambda z.\\, \
+O(\\lambda y.\\, S(\\lambda x.\\, \\mathrm{gave}(x, y, z))))
+    """
+    if scope not in ("surface", "inverse"):
+        raise ValueError(f"Expected 'surface' or 'inverse', got {scope}.")
+    relation = Prop
+    for _ in range(arity):
+        relation = E >> relation
+    quantifiers = [Sort.Variable(q, Quantifier) for q in (
+        NAMES + [f"Q{i}" for i in range(len(NAMES), arity)])[:arity]]
+    individuals = [Sort.Variable(x, E) for x in (
+        ["x", "y", "z"] + [f"x{i}" for i in range(3, arity)])[:arity]]
+    body = relation(name)(*individuals)
+    order = range(arity) if scope == "surface" else range(arity)[::-1]
+    for i in reversed(order):
+        body = quantifiers[i](Sort.Kappa(individuals[i], body))
+    for quantifier in reversed(quantifiers):
+        body = Sort.Kappa(quantifier, body)
+    return body
+
+
 def transitive_verb(name: str, scope: str = "surface") -> Formula:
     """
-    A transitive verb, from the quantifiers of its object then its subject
-    to a sentence: the subject takes scope over the object on the
-    ``"surface"``, ``λO S. S(λx. O(λy. name(x, y)))``, and under it in the
-    ``"inverse"`` reading, ``λO S. O(λy. S(λx. name(x, y)))``.
+    A transitive verb, from the quantifiers of its subject then its object
+    to a sentence, see :func:`verb`.
 
     >>> print(transitive_verb("loves", "inverse"))
-    ((E >> Prop) >> Prop)(lambda O: ((E >> Prop) >> Prop)(lambda S: \
+    ((E >> Prop) >> Prop)(lambda S: ((E >> Prop) >> Prop)(lambda O: \
 O(lambda y: S(lambda x: loves(x, y)))))
     """
-    verb = Relation(name)
-    if scope == "surface":
-        return Quantifier(lambda O: Quantifier(lambda S: S(
-            lambda x: O(lambda y: verb(x, y)))))
-    if scope == "inverse":
-        return Quantifier(lambda O: Quantifier(lambda S: O(
-            lambda y: S(lambda x: verb(x, y)))))
-    raise ValueError(f"Expected 'surface' or 'inverse', got {scope}.")
+    return verb(name, 2, scope)
+
+
+def preposition(name: str) -> Formula:
+    """
+    A preposition on a noun, *cat on the mat*, from the predicate of the
+    noun then the quantifier of its object to a predicate,
+    ``λP O x. P(x) ∧ O(λy. name(x, y))``.
+
+    >>> print(preposition("on"))
+    (E >> Prop)(lambda P: ((E >> Prop) >> Prop)(lambda O: E(\
+lambda x: P(x) & O(lambda y: on(x, y)))))
+    """
+    return Predicate(lambda P: Quantifier(lambda O: E(
+        lambda x: P(x) & O(lambda y: Relation(name)(x, y)))))
 
 
 def intensional_verb(reading: str = "de_re", wants: str = "wants",
@@ -284,15 +327,15 @@ def intensional_verb(reading: str = "de_re", wants: str = "wants",
     there to be something they find.
 
     >>> print(intensional_verb("de_dicto"))
-    ((E >> Prop) >> Prop)(lambda O: ((E >> Prop) >> Prop)(lambda S: \
+    ((E >> Prop) >> Prop)(lambda S: ((E >> Prop) >> Prop)(lambda O: \
 S(lambda x: wants(x, O(lambda y: find(x, y))))))
     """
     want, found = (E >> (Prop >> Prop))(wants), Relation(find)
     if reading == "de_re":
-        return Quantifier(lambda O: Quantifier(lambda S: S(
+        return Quantifier(lambda S: Quantifier(lambda O: S(
             lambda x: O(lambda y: want(x, found(x, y))))))
     if reading == "de_dicto":
-        return Quantifier(lambda O: Quantifier(lambda S: S(
+        return Quantifier(lambda S: Quantifier(lambda O: S(
             lambda x: want(x, O(lambda y: found(x, y))))))
     raise ValueError(f"Expected 'de_re' or 'de_dicto', got {reading}.")
 
@@ -300,13 +343,13 @@ S(lambda x: wants(x, O(lambda y: find(x, y))))))
 def copula() -> Formula:
     """
     The copula of two noun phrases, *is*, as equality,
-    ``λO S. S(λx. O(λy. x = y))``.
+    ``λS O. S(λx. O(λy. x = y))``.
 
     >>> print(copula())
-    ((E >> Prop) >> Prop)(lambda O: ((E >> Prop) >> Prop)(lambda S: \
+    ((E >> Prop) >> Prop)(lambda S: ((E >> Prop) >> Prop)(lambda O: \
 S(lambda x: O(lambda y: Eq(x, y)))))
     """
-    return Quantifier(lambda O: Quantifier(lambda S: S(
+    return Quantifier(lambda S: Quantifier(lambda O: S(
         lambda x: O(lambda y: Eq(x, y)))))
 
 
@@ -351,30 +394,30 @@ def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
 
 def relative_pronoun() -> Formula:
     """
-    A relative pronoun, *who*, from a verb phrase to a modifier of nouns,
-    ``λV P x. P(x) ∧ V(λQ. Q(x))``.
+    A relative pronoun, *who*, from the noun it follows then a verb phrase
+    to a noun, ``λP V x. P(x) ∧ V(λQ. Q(x))``.
 
     >>> print(relative_pronoun())
-    (((E >> Prop) >> Prop) >> Prop)(lambda V: (E >> Prop)(lambda P: \
+    (E >> Prop)(lambda P: (((E >> Prop) >> Prop) >> Prop)(lambda V: \
 E(lambda x: P(x) & V(lambda Q: Q(x)))))
     """
-    return (Quantifier >> Prop)(lambda V: Predicate(lambda P: E(
+    return Predicate(lambda P: (Quantifier >> Prop)(lambda V: E(
         lambda x: P(x) & V(lambda Q: Q(x)))))
 
 
 def auxiliary(name: str) -> Formula:
     """
-    An auxiliary verb, e.g. *will* or *does*, from a verb phrase to a verb
-    phrase, as a higher-order constant ``name`` of sort
+    An auxiliary verb, e.g. *will* or *does*, from its subject then a verb
+    phrase to a sentence, as a higher-order constant ``name`` of sort
     ``Predicate >> Predicate`` applied to the predicate of the verb phrase,
-    ``λV S. S(λx. name(λy. V(λP. P(y)), x))``.
+    ``λS V. S(λx. name(λy. V(λP. P(y)), x))``.
 
     >>> print(auxiliary("will"))
-    (((E >> Prop) >> Prop) >> Prop)(lambda V: ((E >> Prop) >> Prop)(\
-lambda S: S(lambda x: will(lambda y: V(lambda P: P(y)), x))))
+    ((E >> Prop) >> Prop)(lambda S: (((E >> Prop) >> Prop) >> Prop)(\
+lambda V: S(lambda x: will(lambda y: V(lambda P: P(y)), x))))
     """
     modal = (Predicate >> Predicate)(name)
-    return (Quantifier >> Prop)(lambda V: Quantifier(lambda S: S(
+    return Quantifier(lambda S: (Quantifier >> Prop)(lambda V: S(
         lambda x: modal(lambda y: V(lambda P: P(y)), x))))
 
 
@@ -409,7 +452,8 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
     each a list of candidates of which a lexicon takes the first of the
     semantic type it wants, see :meth:`Lexicon.meaning`. An auxiliary, e.g.
     *will* or *does*, is a higher-order constant, see :func:`auxiliary`, the
-    infinitive *to* is the identity and the unary rules
+    infinitive *to* is the identity, and so is *is* before an adjective,
+    applying its verb phrase to its subject, and the unary rules
     ``u`` and ``lex`` of Bobcat and depccg that make a noun phrase of a bare
     noun, e.g. *dogs* in *dogs bark*, are existential.
 
@@ -420,6 +464,9 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
     def identity(typ):
         if typ.is_exp and typ.exponent == typ.base:
             return typ.exponent(lambda x: x)
+        if typ.is_exp and typ.base.is_exp\
+                and typ.base.exponent == typ.exponent >> typ.base.base:
+            return typ.exponent(lambda a: typ.base.exponent(lambda f: f(a)))
         return None
 
     def coordinate(kind):
@@ -433,7 +480,7 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
         "no": (determiner("no"), ), "the": (determiner("the"), ),
         "is are was were be": (copula(), identity),
         "to": (identity, ),
-        "not n't": (vp(lambda V: Quantifier(lambda S: ~V(S))), negation),
+        "not n't": (Quantifier(lambda S: vp(lambda V: ~V(S))), negation),
         "and": (coordinate("and"), ), "or": (coordinate("or"), ),
         "who that which": (relative_pronoun(), ),
         "seeks": (intensional_verb(reading), )}
@@ -441,8 +488,69 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
              for word in names.split()}
     for word in AUXILIARIES:
         words[word] = [lambda typ, word=word: auxiliary(word)
-                       if typ == vp >> vp else None]
+                       if typ == Quantifier >> (vp >> Prop) else None]
     return words
+
+
+def surface_order(typ: categorial.Ty) -> list[int]:
+    r"""
+    The arguments of a categorial type in the order they are said, by their
+    positions in the order it takes them: those on its left, the last it
+    takes first, then those on its right.
+
+    >>> NP, S = categorial.Ty("NP"), categorial.Ty("S")
+    >>> surface_order((NP >> S) << NP)
+    [1, 0]
+    >>> surface_order(((NP >> S) << NP) << NP)
+    [2, 0, 1]
+    """
+    left, right, position = [], [], 0
+    while len(typ) == 1 and typ.is_exp:
+        (right if typ.is_over else left).append(position)
+        typ, position = typ.base, position + 1
+    return left[::-1] + right
+
+
+def to_surface(term: abstract.Term, words: list) -> abstract.Term:
+    """
+    The abstract term of a parse with each word of a categorial type taking
+    its arguments in the order they are said, see :func:`surface_order`: a
+    word ``w`` taking them in another order is the abstraction of a variable
+    for each, in that order, of ``w`` applied to them as they are said.
+
+    Parameters:
+        term : The abstract term of a categorial parse.
+        words : The boxes of the words of the parse, of categorial type.
+
+    >>> NP, S = categorial.Ty("NP"), categorial.Ty("S")
+    >>> loves = ((NP >> S) << NP)("loves")
+    >>> term = NP("Alice")(loves(NP("Bob")), left=True).to_abstract()
+    >>> print(term, to_surface(term, [loves.box]).normal_form(), sep="\\n")
+    loves(Bob)(Alice)
+    loves(Alice)(Bob)
+    """
+    images = {}
+    for box in words:
+        order = surface_order(box.cod)
+        if box.dom or order == sorted(order):
+            continue
+        typ = abstract.Ty.from_categorial(box.cod)
+        args = []
+        while len(args) < len(order):
+            args, typ = args + [typ.exponent], typ.base
+        names = NAMES + [f"Q{i}" for i in range(len(NAMES), len(order))]
+        variables = [None] * len(order)
+        for name, i in zip(names, order):
+            variables[i] = abstract.Ty.Variable(name, args[i])
+        for i in reversed(order):
+            typ = args[i] >> typ
+        body = typ(box.name)
+        for i in order:
+            body = body(variables[i])
+        for var in reversed(variables):
+            body = abstract.Ty.Lambda(var, body)
+        images[abstract.Ty.from_categorial(box.cod)(box.name)] = body
+    return abstract.Lexicon(ar_map=images)(term) if images else term
 
 
 def to_term(diagram: abstract.Diagram) -> abstract.Term:
@@ -553,7 +661,10 @@ class Lexicon(abstract.Lexicon):
     It takes a parse in any of the forms DisCoPy's parsers give, from SPINDLE
     an abstract term, from Bobcat a :class:`~discopy.lambek.bobcat.Derivation`,
     its tree as depccg writes it or its categorial diagram, and categorial
-    terms, see :meth:`__call__`.
+    terms, see :meth:`__call__`. A word takes its arguments in the order
+    they are said, subject first, e.g. ``loves(Alice)(Bob)``, so that a
+    categorial word, which takes its arguments by its slashes, is permuted
+    on the way, see :func:`to_surface`.
 
     Parameters:
         ob_map : The semantic type of each atom, added to :data:`OB_MAP`.
@@ -577,7 +688,7 @@ class Lexicon(abstract.Lexicon):
     >>> print(Lexicon()(sleeps(every(big(man)))))
     E.forall(lambda x: big(x) & man(x) <= sleeps(x))
     """
-    cod = Syntax
+    cod = Diagram
 
     def __init__(  # pylint: disable=too-many-arguments
             self, ob_map: dict | None = None, ar_map: dict | None = None,
@@ -588,7 +699,7 @@ class Lexicon(abstract.Lexicon):
         self.english = english(reading) if closed_class else {}
         ob_map = OB_MAP | {abstract.Ty(key) if isinstance(key, str) else key:
                            value for key, value in (ob_map or {}).items()}
-        super().__init__(ob_map=ob_map, ar_map=self.meaning, cod=Syntax)
+        super().__init__(ob_map=ob_map, ar_map=self.meaning, cod=Diagram)
 
     def __repr__(self):
         return f"montague.Lexicon(ob_map={self.ob_map!r}, "\
@@ -602,8 +713,10 @@ class Lexicon(abstract.Lexicon):
         :func:`english`, else that of an open-class word of its type: a
         :func:`proper_noun` for a :data:`Quantifier`, a :func:`common_noun`
         for a :data:`Predicate`, an :func:`adjective`, an
-        :func:`intransitive_verb`, a :func:`transitive_verb` and otherwise a
-        constant of its type, named after the word.
+        :func:`intransitive_verb`, a :func:`verb` of several noun phrases, a
+        :func:`preposition` and otherwise a constant of its type, named after
+        the word. Its arguments come in the order they are said, see
+        :func:`surface_order`.
 
         >>> from discopy.lambek.abstract import Ty
         >>> np, s = Ty("NP"), Ty("S")
@@ -622,12 +735,16 @@ class Lexicon(abstract.Lexicon):
             value = value if isinstance(value, Formula) else value(typ)
             if value is not None and value.nested().cod == typ:
                 return value
+        arity, result = 0, typ
+        while result.is_exp and result.exponent == Quantifier:
+            arity, result = arity + 1, result.base
+        if arity > 1 and result == Prop:
+            return verb(name, arity, self.scope)
         open_class = {
             Quantifier: proper_noun, Predicate: common_noun,
             Predicate >> Predicate: adjective,
-            Quantifier >> Prop: intransitive_verb,
-            Quantifier >> (Quantifier >> Prop):
-                lambda word: transitive_verb(word, self.scope)}
+            Predicate >> (Quantifier >> Predicate): preposition,
+            Quantifier >> Prop: intransitive_verb}
         return open_class.get(typ, typ)(name)
 
     def __call__(self, other):
@@ -635,7 +752,8 @@ class Lexicon(abstract.Lexicon):
         The image of a type, or the normal form of the image of a parse: an
         abstract term, e.g. SPINDLE's ``net.to_term()``, an abstract diagram,
         read by :func:`to_term`, a categorial diagram or term, e.g. Bobcat's
-        ``parser(sentence)``, forgetting planarity, or a Bobcat
+        ``parser(sentence)``, forgetting planarity but for the order its words
+        take their arguments in, see :func:`to_surface`, or a Bobcat
         :class:`~discopy.lambek.bobcat.Derivation` or its tree, read by
         :func:`~discopy.lambek.categorial.tree2diagram`.
 
@@ -645,15 +763,19 @@ class Lexicon(abstract.Lexicon):
         >>> print(Lexicon()(Alice(runs, left=True)))
         runs(Alice)
         """
+        words = None
         if isinstance(other, dict) or hasattr(other, "children"):
             other = categorial.tree2diagram(
                 other if isinstance(other, dict) else other.to_tree())
         if isinstance(other, categorial.TermBase):
-            other = other.to_abstract()
+            words, other = other.eval().boxes, other.to_abstract()
         elif isinstance(other, categorial.Diagram):
+            words = other.boxes
             other = abstract.Diagram.from_categorial(other)
         if isinstance(other, abstract.Diagram):
             other = to_term(other)
+        if words is not None:
+            other = to_surface(other, words)
         result = super().__call__(other)
         return eta(result.normal_form()) if isinstance(result, Formula)\
             else result

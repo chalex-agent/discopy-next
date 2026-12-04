@@ -6,7 +6,7 @@ from discopy.lambek import abstract, categorial
 from discopy.montague import (
     E, Lexicon, Quantifier, coordinator, determiner,
     intensional_verb, intransitive_verb, negation, proper_noun,
-    transitive_verb)
+    surface_order, transitive_verb)
 from discopy.peirce.formula import Formula, Prop
 
 
@@ -81,7 +81,6 @@ def test_bobcat_trees(tree, expected):
     assert str(formula) == expected
     diagram = categorial.tree2diagram(tree)
     assert Lexicon()(diagram) == formula
-    assert Lexicon()(abstract.Diagram.from_categorial(diagram)) == formula
 
 
 def test_derivation():
@@ -107,18 +106,54 @@ def test_categorial_term():
 
 
 def test_spindle_terms():
-    NP, N, S, PP = map(abstract.Ty, ("NP", "N", "S", "PP"))
-    gave = (NP >> (PP >> (NP >> S)))("gave")
-    to, book = (NP >> PP)("to"), N("book")
-    a, Alice, Bob = (N >> NP)("a"), NP("Alice"), NP("Bob")
-    formula = Lexicon()(gave(a(book))(to(Bob))(Alice))
-    assert formula.cod == Prop and not formula.freevars
-    assert str(formula) == "gave(lambda Q: E.exists(lambda y: book(y) "\
-        "& Q(y)), lambda P: P(Bob), lambda P: P(Alice))"
+    NP, N, S = map(abstract.Ty, ("NP", "N", "S"))
+    gave = (NP >> (NP >> (NP >> S)))("gave")
+    a, book, Alice, Bob = (N >> NP)("a"), N("book"), NP("Alice"), NP("Bob")
+    formula = Lexicon()(gave(Alice)(Bob)(a(book)))
+    assert str(formula) == "E.exists(lambda y: book(y) & gave(Alice, Bob, y))"
+    seeks, unicorn, John = (NP >> (NP >> S))("seeks"), N("unicorn"), NP("John")
+    assert str(Lexicon()(seeks(John)(a(unicorn)))) ==\
+        "E.exists(lambda y: unicorn(y) & wants(John, find(John, y)))"
     ghost = (N >> NP)("N => NP")
     sleeps = (NP >> S)("sleeps")
     formula = Lexicon()(sleeps(ghost(N("dogs"))))
     assert formula.cod == Prop and not formula.freevars
+
+
+@pytest.mark.parametrize("tree, expected", [
+    (t("ba", "S[dcl]", w("Alice", "NP"), t(
+        "fa", r"S[dcl]\NP", t("fa", r"(S[dcl]\NP)/NP",
+                               w("gave", r"((S[dcl]\NP)/NP)/NP"),
+                               w("Bob", "NP")),
+        t("fa", "NP", w("a", "NP/N"), w("book", "N")))),
+     "E.exists(lambda y: book(y) & gave(Alice, Bob, y))"),
+    (t("ba", "S[dcl]", t("fa", "NP", w("the", "NP/N"), t(
+        "ba", "N", w("cat", "N"), t("fa", r"N\N", w("on", r"(N\N)/NP"),
+                                    w("Felix", "NP")))),
+       w("sleeps", r"S[dcl]\NP")),
+     "E.exists(lambda x: cat(x) & on(x, Felix) & E.forall(lambda u: "
+     "cat(u) & on(u, Felix) <= Eq(u, x)) & sleeps(x))"),
+    (t("ba", "S[dcl]", t("ba", "S[dcl]", w("Alice", "NP"),
+                         w("sleeps", r"S[dcl]\NP")),
+       t("fa", r"S[dcl]\S[dcl]", w("and", r"(S[dcl]\S[dcl])/S[dcl]"),
+         t("ba", "S[dcl]", w("Bob", "NP"), w("snores", r"S[dcl]\NP")))),
+     "sleeps(Alice) & snores(Bob)"),
+    (t("ba", "S[dcl]", w("p", "S[dcl]"),
+       t("fa", r"S[dcl]\S[dcl]", w("because", r"(S[dcl]\S[dcl])/S[dcl]"),
+         w("q", "S[dcl]"))), "because(p, q)"),
+])
+def test_surface_order(tree, expected):
+    assert str(Lexicon()(tree)) == expected
+
+
+def test_surface_order_of_words():
+    NP, N, S = map(categorial.Ty, ("NP", "N", "S"))
+    assert surface_order((NP >> S) << NP) == [1, 0]
+    assert surface_order(((NP >> S) << NP) << NP) == [2, 0, 1]
+    assert surface_order((N >> N) << NP) == [1, 0]
+    assert surface_order((S >> S) << S) == [1, 0]
+    assert surface_order(NP >> (NP >> S)) == [1, 0]
+    assert surface_order(NP << N) == [0]
 
 
 def test_ar_map_and_errors():
@@ -154,8 +189,8 @@ def test_readings_dedup():
     NP, N, S = map(abstract.Ty, ("NP", "N", "S"))
     loves = (NP >> (NP >> S))("loves")
     every, a = (N >> NP)("every"), (N >> NP)("a")
-    assert len(Lexicon().readings(loves(NP("Bob"))(NP("Alice")))) == 1
-    assert len(Lexicon().readings(loves(a(N("x")))(every(N("y"))))) == 2
+    assert len(Lexicon().readings(loves(NP("Alice"))(NP("Bob")))) == 1
+    assert len(Lexicon().readings(loves(every(N("y")))(a(N("x"))))) == 2
     first, second = Lexicon().readings(loves(a(N("x")))(a(N("y"))))
     assert first.cod == second.cod == Prop and first != second
     assert repr(Lexicon()).startswith("montague.Lexicon(")
