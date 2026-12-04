@@ -281,10 +281,11 @@ for law in sorted(set(ComonadCategory.axioms) - set(Category.axioms)):
 @Arrow.extend
 class Functor(cat.Functor):
     """
-    A functor from the free comonad category: into a comonad category it
+    A functor from the free comonad category into a comonad category, which
     sends a :class:`BangOb`, a :class:`Bang` and the structural boxes through
-    the bang and the structure of its codomain, and into any other category
-    through its ``ob_map`` and ``ar_map``.
+    the bang and the structure of its codomain. Into any other category, map
+    with the functor :meth:`~discopy.cat.Functor.below` it, which takes them
+    through its ``ob_map`` and ``ar_map`` like generators.
 
     Example
     -------
@@ -295,6 +296,7 @@ class Functor(cat.Functor):
     ...     == Digging(Y) >> f[::-1].bang().bang() >> Dereliction(X).bang()
     """
     dom = cod = Arrow
+    requires = ComonadCategory
 
     @property
     def has_bang(self) -> bool:

@@ -533,6 +533,7 @@ class Functor(symmetric.Functor):
     >>> assert F(f @ g >> Merge(X))(21, 1) == 42
     """
     dom = cod = Diagram
+    requires = ComarkovCategory
 
     def __call__(self, other):
         if isinstance(other, Function) and hasattr(
@@ -541,12 +542,9 @@ class Functor(symmetric.Functor):
             sizes = [finset.Nat(len(self(x))) for x in other.cod]
             return self.cod.ar.from_function(list(finset.Function.function(
                 other.func, sizes)), self(other.cod))
-        if isinstance(other, Function) and hasattr(self.cod, "merge")\
-                and other.rule is None\
+        if isinstance(other, Function) and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
-            function = getattr(self.cod, "function", None)\
-                or ComarkovCategory.function.__func__.__get__(self.cod)
-            return function(  # ty: ignore[invalid-argument-type]
+            return self.cod.function(
                 list(other.func), list(map(self, other.cod)))
         return super().__call__(other)
 

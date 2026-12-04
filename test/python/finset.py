@@ -193,3 +193,31 @@ def test_Functor_into_Cospan_takes_its_dagger():
     f = monoidal.Box("f", x, x @ x)
     F = monoidal.Functor({x: Nat(1)}, {f: Cospan.copy(1)}, cod=Cospan)
     assert F(f.dagger()) == Cospan.copy(1).dagger() == Cospan.merge(1)
+
+
+def test_otimes_is_the_product_of_pairs():
+    from hypothesis import given
+    from discopy.python.finset import Function
+
+    def pairs(f, g):
+        """ The product read off pairs, independently of otimes. """
+        dom = [(i, j) for i in range(f.dom) for j in range(g.dom)]
+        cod = [(k, l) for k in range(f.cod) for l in range(g.cod)]
+        return Function(
+            [cod.index((f[i], g[j])) for i, j in dom], len(dom), len(cod))
+
+    view = Function.multiplicative()
+
+    @given(Function.strategy(), Function.strategy())
+    def check(f, g):
+        assert f.otimes(g) == pairs(f, g)
+        assert view.view(f) @ g == view.view(pairs(f, g))
+    check()
+
+
+def test_a_view_reads_back_from_its_repr():
+    import discopy
+    from discopy.python.finset import Permutation
+
+    arrow = Permutation.multiplicative().view(Permutation((1, 0)))
+    assert eval(repr(arrow), {"python": discopy.python}) == arrow

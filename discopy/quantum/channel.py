@@ -182,8 +182,6 @@ class CQ:
     def __matmul__(self, other):
         return self.tensor(other) if isinstance(other, CQ) else NotImplemented
 
-    __add__ = __matmul__
-
     def __pow__(self, n_times: int) -> CQ:
         """
         The tensor of ``n_times`` copies of a classical-quantum dimension.
@@ -325,6 +323,21 @@ class Channel(
     def id(cls, dom=CQ()) -> Channel:
         assert_isinstance(dom, CQ)
         return cls(Tensor[cls.dtype].id(dom.to_dim()).array, dom, dom)
+
+    @classmethod
+    def zero(cls, dom: CQ, cod: CQ) -> Channel:
+        """
+        The zero channel, the zero tensor of the underlying dimensions.
+
+        >>> x, y = C(Dim(2)), Q(Dim(2))
+        >>> f = Channel.id(x)
+        >>> assert f + Channel.zero(x, x) == f
+        >>> assert f >> Channel.zero(x, y) == Channel.zero(x, y)
+        """
+        assert_isinstance(dom, CQ)
+        assert_isinstance(cod, CQ)
+        return cls(Tensor[cls.dtype].zero(
+            dom.to_dim(), cod.to_dim()).array, dom, cod)
 
     @unbiased
     def then(self, other: Channel) -> Channel:
@@ -652,6 +665,7 @@ class Functor(tensor.Functor):
         dtype : The datatype for the codomain ``Channel[dtype]``.
     """
     dom, cod = frobenius.Diagram, Channel
+    requires = CompactCategory
 
     def __call__(self, other):
         if isinstance(other, Wire):

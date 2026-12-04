@@ -107,6 +107,30 @@ class Function(
         return type(self)(inside, dom, cod)
 
     @classmethod
+    def reindex(cls, phi, dom: Ty, cod: Ty, **params) -> Self:
+        """
+        The plumbing that moves a value of the summand ``tag`` of ``dom`` to
+        the summand ``phi[tag]`` of ``cod`` without looking at it: every
+        swap, permutation and merge of a disjoint union is one.
+
+        Parameters:
+            phi : The summand of ``cod`` of each summand of ``dom``.
+            dom : The domain.
+            cod : The codomain.
+            params : The other arguments of the function, e.g. ``is_swap_of``.
+
+        >>> X = Ty(int, str)
+        >>> f = Function.reindex((1, 0), X, Ty(str, int))
+        >>> assert f(1, 0) == (1, 1) and f("a", 1) == ("a", 0)
+        """
+        dom, cod = map(cls.ob.cast, (dom, cod))
+        phi = tuple(phi)
+
+        def inside(obj, tag=0):
+            return obj if len(cod) == 1 else (obj, phi[tag])
+        return cls(inside, dom, cod, **params)
+
+    @classmethod
     @cache
     def swap(cls, x: Ty, y: Ty) -> Self:
         """
@@ -117,33 +141,22 @@ class Function(
             y : The list of types on the right.
         """
         x, y = map(cls.ob.cast, (x, y))
-
-        def inside(obj, tag=0):
-            new_tag = tag + len(y) if tag < len(x) else tag - len(x)
-            if len(x) + len(y) == 1:
-                assert new_tag == 0
-                return obj
-            return (obj, new_tag)
-        return cls(inside, dom=x @ y, cod=y @ x, is_swap_of=(x, y))
+        phi = [len(y) + tag for tag in range(len(x))] + list(range(len(y)))
+        return cls.reindex(phi, x @ y, y @ x, is_swap_of=(x, y))
 
     @classmethod
     def permutation(cls, xs, doms) -> Self:
         """ Permute the tags of a disjoint union. """
         doms = list(map(cls.ob.cast, doms))
         xs = finset.Permutation(xs, len(doms))
-        offsets = [0, *accumulate(map(len, doms))]
         inverse = xs.dagger()
-
-        def inside(obj, tag=0):
-            block = next(i for i in range(len(doms))
-                         if tag < offsets[i + 1])
-            new_tag = sum(len(doms[i]) for i in xs[:inverse[block]])\
-                + tag - offsets[block]
-            return obj if offsets[-1] == 1 else (obj, new_tag)
-
+        starts = list(accumulate((len(doms[i]) for i in xs), initial=0))
+        offsets = [starts[inverse[block]] for block in range(len(doms))]
+        phi = [offsets[block] + tag for block, dom in enumerate(doms)
+               for tag in range(len(dom))]
         dom = cls.ob().tensor(*doms)
         cod = cls.ob().tensor(*(doms[i] for i in xs))
-        return cls(inside, dom, cod)
+        return cls.reindex(phi, dom, cod)
 
     def inverse(self) -> Self:
         """
@@ -193,13 +206,8 @@ class Function(
             n : The number of copies.
         """
         x = cls.ob.cast(x)
-
-        def inside(obj, tag=0):
-            if len(x) == 1:
-                assert tag % len(x) == 0
-                return obj
-            return (obj, tag % len(x))
-        return cls(inside, x ** n, x)
+        return cls.reindex(
+            [tag % len(x) for tag in range(n * len(x))], x ** n, x)
 
     @classmethod
     def twist(cls, dom: Ty) -> Self:

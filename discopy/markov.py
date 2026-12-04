@@ -828,6 +828,7 @@ class Functor(symmetric.Functor):
     .. image:: /_static/markov/bialgebra.svg
     """
     dom = cod = Diagram
+    requires = MarkovCategory
 
     def __call__(self, other):
         if isinstance(other, Cofunction) and hasattr(
@@ -836,12 +837,9 @@ class Functor(symmetric.Functor):
             sizes = [finset.Nat(len(self(x))) for x in other.dom]
             return self.cod.ar.from_cofunction(finset.Cofunction.cofunction(
                 other.cofunc.inside, sizes).inside, self(other.dom))
-        if isinstance(other, Cofunction) and hasattr(self.cod, "copy")\
-                and other.rule is None\
+        if isinstance(other, Cofunction) and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
-            cofunction = getattr(self.cod, "cofunction", None)\
-                or MarkovCategory.cofunction.__func__.__get__(self.cod)
-            return cofunction(  # ty: ignore[invalid-argument-type]
+            return self.cod.cofunction(
                 list(other.cofunc.inside), list(map(self, other.dom)))
         result = super().__call__(other)
         if isinstance(other, Box) and other.args\

@@ -62,7 +62,7 @@ from discopy.testable import (
     Atom, Axiom, Declaration, Equation, Hom, Inequation, Obj, Rule, Var,
     position, substitute)
 
-LEAN_NAMES = {"then": "comp"}
+LEAN_NAMES = {"then": "comp", "__add__": "add", "__neg__": "neg"}
 """ The Lean names of methods whose own name is a keyword there. """
 
 SORTS = {Obj: "Ob", Atom: "Ob"}
@@ -150,6 +150,12 @@ class Term:
 
     def __rshift__(self, other):
         return self.then(other)
+
+    def __add__(self, other):
+        return apply("__add__", (self, other), {}, self.sort)
+
+    def __neg__(self):
+        return apply("__neg__", (self, ), {}, self.sort)
 
     def __lshift__(self, other):
         return other.then(self)

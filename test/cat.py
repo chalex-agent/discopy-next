@@ -1000,9 +1000,10 @@ def test_Functor_tree():
             dumps(Functor(ob_map, ar_map))
     with raises(TypeError, match="A functor has no tree"):
         dumps(Functor.id())
-    for F in (Functor({}, {}, cod=int), Functor({int: X}, {})):
-        with raises(TypeError, match="not JSON serialisable"):
-            dumps(F)
+    with raises(TypeError, match="requires a codomain of abc.Category"):
+        Functor({}, {}, cod=int)
+    with raises(TypeError, match="not JSON serialisable"):
+        dumps(Functor({int: X}, {}))
     tree = Functor().to_tree()
     for name in ("int", "ndarray"):
         with raises(AttributeError, match="No class of DisCoPy"):

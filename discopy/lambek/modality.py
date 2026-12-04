@@ -110,17 +110,11 @@ class Functor(bang.Functor, categorial.Functor):
     >>> Functor(ob_map={}, ar_map={}, cod=monoidal.Diagram)
     Traceback (most recent call last):
     ...
-    TypeError: A functor from !L* needs a closed monoidal codomain, got ...
+    TypeError: lambek.modality.Functor requires a codomain of \
+abc.ClosedMonoidalCategory, got monoidal.Diagram.
     """
     dom = cod = Diagram
     requires = ClosedMonoidalCategory
-
-    def __init__(self, ob_map, ar_map, **params):
-        cod = params.get("cod") or type(self).cod
-        if not issubclass(cod, self.requires):
-            raise TypeError("A functor from !L* needs a closed monoidal "
-                            f"codomain, got {cod}.")
-        super().__init__(ob_map, ar_map, **params)
 
 
 class TermBase(bang.TermBase):

@@ -206,7 +206,7 @@ per-file-ignores = [
 paths = ["discopy", "test", "proptest", "docs", "benchmark",
          ".github/vulture_whitelist.py"]
 exclude = ["discopy/version.py", "docs/_build/"]
-ignore_decorators = ["@axiom"]
+ignore_decorators = ["@axiom", "@rule"]
 
 [tool.ruff.lint]
 select = [

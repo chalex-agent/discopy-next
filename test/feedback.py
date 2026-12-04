@@ -375,7 +375,8 @@ def test_time_stepped_wires_below_feedback():
     assert g.delay().time_step == 1 and (Y << Y).delay() != Y.d << Y.d
     for level in (closed.monoidal, closed.markov):
         Z = level.Ty("Z")
-        F = level.Functor({Z: compact.Ty("Z")}, {}, cod=compact.Diagram)
+        F = level.Functor.below(compact.Diagram)(
+            {Z: compact.Ty("Z")}, {}, dom=level.Diagram, cod=compact.Diagram)
         assert F(level.Eval(Z << Z).delay()) == F(level.Eval(Z << Z)).delay()
 
 
@@ -654,17 +655,17 @@ def test_draw_the_trace_of_ribbons():
             "ribbon_width"]
 
 
-def test_functor_into_matrix_delays_only_unmapped_boxes():
-    from discopy.matrix import Matrix
+def test_functor_into_a_traced_category_delays_only_unmapped_boxes():
+    from discopy.python import Function
     X = Ty("X")
     f = Box("f", X, X)
-    ob = {X: 1, X.delay(): 1}
-    assert Functor(ob, {f.delay(): [[2]]}, cod=Matrix[int])(f.delay())\
-        == Matrix[int]([2], 1, 1)
-    assert Functor(ob, {f: [[3]]}, cod=Matrix[int])(f.delay())\
-        == Matrix[int]([3], 1, 1)
-    assert Functor({X: 1}, {f: [[3]]}, cod=Matrix[int])((f >> f).delay())\
-        == Matrix[int]([9], 1, 1)
+    ob = {X: int, X.delay(): int}
+    double = Function(lambda n: 2 * n, int, int)
+    triple = Function(lambda n: 3 * n, int, int)
+    assert Functor(ob, {f.delay(): double}, cod=Function)(f.delay())(1) == 2
+    assert Functor(ob, {f: triple}, cod=Function)(f.delay())(1) == 3
+    assert Functor({X: int}, {f: triple}, cod=Function)(
+        (f >> f).delay())(1) == 9
 
 
 def test_functor_into_function_resets_an_unmapped_delayed_wire():
@@ -677,11 +678,11 @@ def test_functor_into_function_resets_an_unmapped_delayed_wire():
 
 
 def test_functor_maps_a_delayed_wire_it_is_given():
-    from discopy.matrix import Matrix
+    from discopy.python import Function
     X, Y, Z = map(Ty, "XYZ")
     assert Functor({X: Y, X.delay(): Z}, {})(X.delay()) == Z
-    assert Functor({X: 1, X.delay(): 2}, {}, cod=Matrix[int])(X.delay())\
-        == Matrix[int].ob(2)
+    assert Functor({X: int, X.delay(): str}, {}, cod=Function)(X.delay())\
+        == Function.ob(str)
 
 
 def test_functor_keeps_the_whisker_of_a_nested_trace():

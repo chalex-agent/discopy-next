@@ -56,7 +56,6 @@ from discopy.abc import DaggerMonoidalCategory
 from discopy.cat import factory, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
-from discopy.drawing import Drawing
 from discopy.utils import export, factory_name
 
 
@@ -220,8 +219,7 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if self.cod is not Drawing and isinstance(other, (Wire, Box))\
-                and other.time_step:
+        if isinstance(other, (Wire, Box)) and other.time_step:
             return feedback.Functor.__call__(self, other)
         return super().__call__(other)
 

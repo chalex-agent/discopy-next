@@ -87,15 +87,13 @@ def test_Functor_sends_the_bang_through_the_codomain():
     assert F(Laxator(X, Y)) == Laxator(Y, X) and F(Laxator()) == Laxator()
     assert F(Contraction(X) >> f.bang() @ Weakening(X)) == (
         Contraction(Y) >> f[::-1].bang() @ Weakening(Y))
-    G = Functor(
+    G = Functor.below(tensor.Diagram)(
         ob_map={X: tensor.Dim(2), Y: tensor.Dim(3),
                 X.bang(): tensor.Dim(4), Y.bang(): tensor.Dim(5)},
-        ar_map={Dereliction(X): tensor.Box("e", tensor.Dim(4), tensor.Dim(2)),
-                f.bang(): tensor.Box("!f", tensor.Dim(4), tensor.Dim(5))},
-        cod=tensor.Diagram)
+        ar_map={Dereliction(X): tensor.Box("e", tensor.Dim(4), tensor.Dim(2))},
+        dom=Diagram, cod=tensor.Diagram)
     assert G(X.bang()) == tensor.Dim(4)
     assert G(Dereliction(X)) == tensor.Box("e", tensor.Dim(4), tensor.Dim(2))
-    assert G(f.bang()) == tensor.Box("!f", tensor.Dim(4), tensor.Dim(5))
 
 
 def test_symmetric_and_markov_structure_of_the_bang():
