@@ -18,7 +18,7 @@ def test_hom_typing():
     "Rules bundle proofs; incompatible compositions do not typecheck."
     lake = shutil.which("lake")
     package = ABC.parents[1]
-    built = package / ".lake/build/lib/lean/DisCoLean/ABC.olean"
+    built = package / ".lake/build/lib/lean/DisCoLean/Symmetric.olean"
     if lake is None or not built.exists():
         pytest.skip("Run `lake build` in discolean/ to check hom typing.")
     subprocess.run([lake, "env", "lean", "Typing.lean"],

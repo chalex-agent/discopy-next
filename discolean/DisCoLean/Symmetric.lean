@@ -26,9 +26,25 @@ structure Permutation (S : Signature) where
   dom : Ty S
   size : (perm : FinSet.Function).dom = dom.length
 
-instance : DecidableEq (Permutation S) := sorry
-
 namespace Permutation
+
+omit [DecidableEq S.Ob] in
+@[ext] theorem ext {p q : Permutation S} (perm : p.perm = q.perm)
+    (dom : p.dom = q.dom) : p = q := by
+  cases p; cases q; cases perm; cases dom; rfl
+
+instance : DecidableEq (Permutation S) := fun p q =>
+  if h : p.perm = q.perm ∧ p.dom = q.dom
+  then isTrue (ext h.1 h.2)
+  else isFalse (by rintro rfl; exact h ⟨rfl, rfl⟩)
+
+/-- The constructor's finite permutation check, with Python's convention
+that output `i` comes from input `indices[i]`. No quotient is taken. -/
+def ofList (dom : Ty S) (indices : List Nat)
+    (permutation : indices.length = dom.length ∧ indices.Nodup
+      ∧ indices.all (· < dom.length) = true := by typecheck) :
+    Permutation S :=
+  ⟨⟨⟨indices, dom.length, permutation.2.2⟩, permutation.1, permutation.2.1⟩, dom, rfl⟩
 
 /-- Output `i` is the wire `perm.inside[i]` of the domain. -/
 def cod (p : Permutation S) : Ty S :=
@@ -49,6 +65,24 @@ def swap (X Y : Ty S) : Permutation S :=
   ⟨FinSet.Permutation.swap X.length Y.length, X.tensor Y, sorry⟩
 
 end Permutation
+
+/-- `symmetric.Swap`: a permutation of two atomic wires with indices
+`[1, 0]`, a subtype of permutations rather than an extra layer generator. -/
+def Swap (S : Signature) :=
+  {p : Permutation S // p.dom.length = 2 ∧ (p.perm : FinSet.Function).inside = [1, 0]}
+
+namespace Swap
+
+instance : Coe (Swap S) (Permutation S) := ⟨Subtype.val⟩
+
+/-- Atomicity checks of `Swap.__init__`. Swapping arbitrary blocks is
+`Permutation.swap`, not a constructor of atomic swaps. -/
+def ofAtoms (left right : Ty S)
+    (_left_atomic : left.length = 1 := by typecheck)
+    (_right_atomic : right.length = 1 := by typecheck) : Swap S :=
+  ⟨Permutation.swap left right, sorry⟩
+
+end Swap
 
 /-- The plumbing of `symmetric`. -/
 def Plumbing.permutation (S : Signature) [DecidableEq S.Ob] : Plumbing S where
@@ -72,6 +106,41 @@ that of `symmetric`. -/
 def Plumbing.ofTy : (Plumbing.ty S).Map (Plumbing.permutation S) where
   map X := ⟨Permutation.id X, sorry⟩
 
+/-- The concrete symmetric layer signature: generating boxes, identity
+wires, and finite permutations. It reuses all monoidal layer invariants. -/
+abbrev Layer (S : Signature) [DecidableEq S.Ob] :=
+  Monoidal.Layer (Plumbing.permutation S)
+
+namespace Layer
+
+abbrev Component (S : Signature) [DecidableEq S.Ob] :=
+  Monoidal.Layer.Component (Plumbing.permutation S)
+
+namespace Component
+
+/-- Identity plumbing has the same representation as wires, including
+when it is obtained from an identity permutation. -/
+def wires (X : Ty S) : Component S := Monoidal.Layer.Component.wires X
+
+def box (b : S.Box) : Component S := Monoidal.Layer.Component.box b
+
+/-- Only a non-identity permutation occupies a permutation slot. -/
+def permutation (p : Permutation S)
+    (_nonidentity : p ≠ Permutation.id p.dom := by typecheck) : Component S :=
+  .plumbing p
+
+def swap (s : Swap S) : Component S := .plumbing s.val
+
+end Component
+
+/-- The concrete signature uses the shared constructor, with no factory
+resolution and no separate copy of the layer checks. -/
+def ofComponents (inside : List (Component S))
+    (valid : Monoidal.Layer.valid inside = true := by typecheck) : Layer S :=
+  Monoidal.Layer.ofComponents inside valid
+
+end Layer
+
 /-- `symmetric.Diagram`. -/
 def Diagram (S : Signature) [DecidableEq S.Ob] := Monoidal.Diagram (Plumbing.permutation S)
 
@@ -91,6 +160,13 @@ def comp (f g : Diagram S) (h : f.cod = g.dom := by typecheck) : Diagram S :=
   Monoidal.Diagram.comp f g h
 
 def id (X : Ty S) : Diagram S := Monoidal.Diagram.id X
+
+/-- An identity permutation is the empty diagram; every other permutation
+is a single plumbing layer. Identity on repeated wire types is still
+determined by its indices, not merely by its domain and codomain. -/
+def permutation (p : Permutation S) : Diagram S :=
+  if h : p = Permutation.id p.dom then id p.dom
+  else Monoidal.Diagram.plumbing p h
 
 /-- A swap of two non-empty types permutes their wires. -/
 theorem swap_ne_id {X Y : Ty S} (h : X.length ≠ 0 ∧ Y.length ≠ 0) :

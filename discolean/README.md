@@ -54,6 +54,76 @@ homs. `Typing.lean` checks this reuse, valid raw and typed programs, and the
 rejection of raw or incompatible arguments to composition. Run it with
 `lake env lean Typing.lean` after `lake build`.
 
+## Layer signatures and shared evaluation
+
+DisCoPy's factory declarations specify the constructors available at each
+level, including their parameters, boundaries and constructor checks. They
+are the source for a precise Lean signature, not machinery to reproduce:
+there is no Lean counterpart of factory resolution, caches, class generation
+or dynamic dispatch. Each level defines its generator types and constructors
+directly, bundling boundary proofs and preconditions with them.
+
+`Signature.Box` specifies the boxes and their boundaries; `Plumbing S`
+specifies the structural arrows a layer can contain. `Layer P` combines
+these, enforcing the layer invariants as proof fields. Identity plumbing
+gives monoidal layers; permutation plumbing gives symmetric layers. Their
+diagrams reuse the same path structure and operations, without identifying
+their chosen equivalence relations. Further levels specialise or extend
+the generator signature and plumbing as their Python declarations require.
+
+The concrete flat layer signatures are:
+
+| level | layer type | components | additional condition |
+| --- | --- | --- | --- |
+| monoidal | `Monoidal.Layer (Plumbing.ty S)` | `wires X`, `box b` | at least one box |
+| symmetric | `Symmetric.Layer S` | `wires X`, `box b`, `permutation p` | a box or one non-identity permutation |
+
+Both forbid empty identity wires and adjacent plumbing in their normalised
+word. `Monoidal.Layer.valid` computes this contract; `Layer.ofComponents`
+takes its truth as a proof parameter and stores the word without rewriting
+it. This is the constructor for already normalised components, not an
+implementation of Python's `Layer.normalise`. The reflection of the boolean
+check into the layer's invariant fields is a proof stub.
+
+`Symmetric.Permutation.ofList X indices` requires the indices to have the
+length of `X`, to be distinct and to lie in range. Its codomain is read as
+`cod[i] = dom[indices[i]]`. `Symmetric.Swap` is the subtype with two input
+wires and indices `[1, 0]`; `Swap.ofAtoms` takes proofs that both arguments
+are atomic. It is not a second kind of generator alongside permutations.
+`Symmetric.Diagram.permutation` sends identity indices to the empty diagram
+and other indices to one plumbing layer, including a crossing of two wires
+with the same type. Identity permutations in components have exactly the
+representation of `wires`, rather than an extra identity-permutation tag.
+
+These signatures currently cover uncoloured types and an arbitrary supplied
+box alphabet `S.Box`. They do not yet expand decorated or nested boxes into
+recursive constructors. Python's resolved constructor signatures determine
+the layer syntax, not the list of inherited factory declarations alone:
+for example, symmetric `Braid` is `Swap`, while `Twist` returns an identity.
+
+`Cat.Functor.map` implements the shared path evaluator: begin with the
+identity and compose the images of the generators in order, with typing
+evidence threaded through the fold. `Monoidal.Functor.mapWith` reuses it on
+layers. Ordinary boxes use the supplied `ar` map; plumbing has a separate,
+boundary-checked interpretation, defined directly using the target's
+categorical operations. `Monoidal.Functor.map` specialises identity plumbing
+to identities.
+The target needs only the relevant ABC operations, not free syntax,
+decidable equality or a normal form. This also admits semantic categories.
+
+The concrete signatures of further levels and the laws of their plumbing
+interpretations remain to be specified; modelling Python's factory
+mechanism or automatically extracting these signatures is not a requirement.
+The evaluator on syntax is executable, but its general functoriality and
+the boundary proof for tensoring layer components are still proof stubs.
+Layer evaluation currently uses a right-associated binary tensor with a
+terminal unit, rather than Python's n-ary tensor call; literal program
+comparison needs a further alignment of these folds. `Typing.lean` checks
+the evaluation order using noncommuting functions and evaluates a two-box
+layer into natural-number scalars.
+
+## General interfaces and proof migration
+
 The general boundary family and hom wrapper live under
 `DisCoLean/Mathlib/CategoryTheory/Category/ArrowBoundary.lean`; the generator
 relates the DisCoPy-specific classes to that interface.

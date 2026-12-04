@@ -24,7 +24,7 @@ does not compile yet:
 - `Pregroup`: it extends ResiduatedMonoid
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `BalancedCategory`: ob is not declared
+- `BalancedCategory`: the bundled typing of dagger is not compiled yet
 - `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
 - `RigCategory`: it extends SymmetricCategory

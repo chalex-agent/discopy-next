@@ -106,4 +106,44 @@ theorem laws : (category (G := G)).Laws := sorry
 
 end Arrow
 
+/-- `cat.Functor`: the images of generating objects and arrows, in a free
+or semantic category. The source signature determines the generators;
+`ar` specifies their boundary-checked interpretation directly. -/
+structure Functor (G : Graph) (Ob Ar : Type) [C : ABC.Category Ob Ar] where
+  ob : G.Ob → Ob
+  ar : (b : G.Box) → CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary
+    (ob (G.dom b)) (ob (G.cod b))
+
+namespace Functor
+
+variable {Ob Ar : Type} [C : ABC.Category Ob Ar]
+
+/-- `Functor.__call__`: start at the identity and compose the image of
+each generator in order. The same fold evaluates paths of wires or layers;
+it needs no decidable equality or normal form in the codomain. -/
+def map (F : Functor G Ob Ar) (f : Arrow G) :
+    CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary
+      (F.ob f.dom) (F.ob f.cod) :=
+  go f.dom f.inside f.composable (C.id (F.ob f.dom))
+where
+  go (X : G.Ob) (bs : List G.Box) (h : Composable G X bs)
+      {A : Ob} (acc : CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary A (F.ob X)) :
+      CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary A (F.ob (codFrom G X bs)) :=
+    match bs with
+    | [] => acc
+    | b :: bs => go (G.cod b) bs h.2
+        (C.comp acc ((F.ar b).cast (congrArg F.ob h.1) rfl))
+
+theorem map_id (F : Functor G Ob Ar) (X : G.Ob) :
+    (F.map (Arrow.id X)).val = (C.id (F.ob X)).val := rfl
+
+/-- Composition is preserved up to the codomain's chosen equivalence,
+not necessarily as literal equality of semantic programs. -/
+theorem map_comp [Setoid Ar] [C.Laws] (F : Functor G Ob Ar)
+    (f g : Arrow G) (h : f.cod = g.dom) :
+    (F.map (f.comp g h)).val ≈
+      (C.comp (F.map f) ((F.map g).cast (congrArg F.ob h.symm) rfl)).val := sorry
+
+end Functor
+
 end DisCoLean.Cat

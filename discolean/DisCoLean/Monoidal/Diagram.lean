@@ -119,6 +119,9 @@ inductive Layer.Component (P : Plumbing S)
 
 namespace Layer
 
+/-- Identity wires, shared by every level's layer signature. -/
+def Component.wires (X : Ty S) : Component P := .plumbing (P.id X)
+
 def Component.isBox : Component P → Bool
   | .box _ => true
   | .plumbing _ => false
@@ -127,6 +130,16 @@ def Component.isBox : Component P → Bool
 def Component.isEmpty : Component P → Bool
   | .plumbing p => p = P.id Ty.unit
   | .box _ => false
+
+/-- The normalised layer signature: no empty or adjacent plumbing, and a
+box or a single non-identity plumbing component. For `Plumbing.ty` the
+second alternative is impossible, so a monoidal layer always has a box. -/
+def valid (inside : List (Component P)) : Bool :=
+  inside.all (!·.isEmpty)
+    && (inside.zip inside.tail).all (fun (a, b) => a.isBox || b.isBox)
+    && (inside.any Component.isBox || match inside with
+      | [.plumbing p] => decide (p ≠ P.id (P.dom p))
+      | _ => false)
 
 end Layer
 
@@ -146,6 +159,21 @@ structure Layer (P : Plumbing S) where
     ∨ ∃ p, inside = [.plumbing p] ∧ p ≠ P.id (P.dom p)
 
 namespace Layer
+
+/-- A layer from an already normalised word. Python's constructor checks
+and normalisation invariants are preconditions, not unchecked flags. -/
+def ofComponents (inside : List (Component P))
+    (_valid : valid inside = true := by typecheck) : Layer P :=
+  ⟨inside, sorry, sorry, sorry⟩
+
+/-- The one-box layer, available with the same signature at every level. -/
+def box (b : S.Box) : Layer P :=
+  ⟨[.box b], rfl, List.isChain_singleton _, .inl rfl⟩
+
+/-- Non-identity plumbing as a layer. Identity plumbing belongs in the
+empty diagram, not in a one-layer diagram. -/
+def plumbing (p : P.Ar) (_nonidentity : p ≠ P.id (P.dom p) := by typecheck) : Layer P :=
+  ⟨[.plumbing p], sorry, List.isChain_singleton _, .inr ⟨p, rfl, _nonidentity⟩⟩
 
 def Component.dom : Component P → Ty S
   | .plumbing p => P.dom p
@@ -190,12 +218,12 @@ def length (f : Diagram P) : Nat := f.inside.length
 
 /-- A box as a diagram of one layer. -/
 def box (b : S.Box) : Diagram P :=
-  Cat.Arrow.box ⟨[.box b], rfl, List.isChain_singleton _, .inl rfl⟩
+  Cat.Arrow.box (Layer.box b)
 
 /-- Plumbing as a diagram of one layer, e.g. `Swap` in `symmetric`, of
 plumbing that is not an identity, which would be a layer with no box. -/
 def plumbing (p : P.Ar) (h : p ≠ P.id (P.dom p) := by typecheck) : Diagram P :=
-  Cat.Arrow.box ⟨[.plumbing p], sorry, List.isChain_singleton _, .inr ⟨p, rfl, h⟩⟩
+  Cat.Arrow.box (Layer.plumbing p h)
 
 /-- `Diagram.then`, of diagrams that compose, where the Python raises
 `AxiomError`. -/
@@ -315,10 +343,47 @@ variable {Ob Ar : Type} [C : ABC.MonoidalCategory Ob Ar]
 def mapTy (F : Functor S Ob Ar) (X : Ty S) : Ob :=
   X.inside.foldr (fun x Y => C.tensorOb (F.ob x) Y) C.unitOb
 
-/-- `Functor.__call__` on the diagrams of `monoidal`, the fold of its layers. -/
+/-- The image of a layer, given the interpretation of its plumbing.
+Boxes use `ar`; plumbing is interpreted directly using the categorical
+operations appropriate to its signature, without factory dispatch. -/
+def mapLayer (F : Functor S Ob Ar)
+    (plumbing : (p : P.Ar) → CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary
+      (F.mapTy (P.dom p)) (F.mapTy (P.cod p))) (l : Layer P) :
+    CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary (F.mapTy l.dom) (F.mapTy l.cod) :=
+  go l.inside
+where
+  go (xs : List (Layer.Component P)) :
+      CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary
+        (F.mapTy (xs.foldr (Ty.tensor ·.dom ·) Ty.unit))
+        (F.mapTy (xs.foldr (Ty.tensor ·.cod ·) Ty.unit)) :=
+    match xs with
+    | [] => C.id C.unitOb
+    | c :: cs =>
+      let head : CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary
+          (F.mapTy c.dom) (F.mapTy c.cod) :=
+        match c with
+        | .plumbing p => plumbing p
+        | .box b => F.ar b
+      let image := C.tensor head (go cs)
+      ⟨image.val, sorry⟩
+
+/-- Every plumbing level inherits the path evaluator from `cat`: only the
+interpretation of a layer changes. No factory cache or class inspection is
+needed, and the codomain may be a semantic category rather than diagrams.
+This is evaluation on syntax; respecting the level's setoid is a separate
+proof obligation on its plumbing interpretation. -/
+def mapWith (F : Functor S Ob Ar)
+    (plumbing : (p : P.Ar) → CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary
+      (F.mapTy (P.dom p)) (F.mapTy (P.cod p))) (f : Diagram P) :
+    CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary (F.mapTy f.dom) (F.mapTy f.cod) :=
+  (Cat.Functor.map (C := C.toCategory)
+    ⟨F.mapTy, F.mapLayer plumbing⟩ f)
+
+/-- `Functor.__call__` on `monoidal`: identity plumbing goes to identities;
+composition is inherited from `cat.Functor` via `mapWith`. -/
 def map [DecidableEq S.Ob] (F : Functor S Ob Ar) (f : Diagram (Plumbing.ty S)) :
     CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary (F.mapTy f.dom) (F.mapTy f.cod) :=
-  sorry
+  F.mapWith (fun X => C.id (F.mapTy X)) f
 
 /-- A functor sends interchangeable diagrams to equivalent morphisms. -/
 theorem map_respects [DecidableEq S.Ob] [Setoid Ar] [C.Laws]

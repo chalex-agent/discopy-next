@@ -208,7 +208,11 @@ class Symbolic:
     """
     The category or the objects of an abstract class as symbols: calling
     one of its class methods is a term of the sort its annotation returns,
-    and calling the objects themselves is the unit.
+    and calling the objects themselves, including through the ``ob``
+    factory, is the unit.
+
+    >>> print(Symbolic(abc.MonoidalCategory).ob())
+    unitOb
     """
     def __init__(self, cls: type):
         self.cls = cls
@@ -230,6 +234,8 @@ class Symbolic:
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
+        if name == "ob":
+            return self
         if not hasattr(self.cls, name):
             raise Unsupported(f"{name} is not declared")
         returns = inspect.signature(
