@@ -520,8 +520,8 @@ class Model:
 
     def dim(self, name: str) -> int:
         """
-        The size of the set of a wire, by name: the one given in :attr:`ob`,
-        else 2 for ``"Prop"``, the truth values, and ``n ** m`` for the
+        The size of the set of a wire, by name: 2 for ``"Prop"``, the truth
+        values, else the one given in :attr:`ob`, and ``n ** m`` for the
         name ``"(X >> Y)"`` of the functions from a set of size ``m`` to one
         of size ``n``, e.g. the subsets of ``X`` for ``"(X >> Prop)"``, see
         :meth:`Formula.to_diagram`.
@@ -529,10 +529,10 @@ class Model:
         >>> M = Model(ob={"X": 3})
         >>> assert M.dim("X") == 3 and M.dim("((X >> Prop) >> Prop)") == 256
         """
-        if name in self.ob:
-            return self.ob[name]
         if name == "Prop":
             return 2
+        if name in self.ob:
+            return self.ob[name]
         depth = 0
         for i, char in enumerate(name):
             depth += {"(": 1, ")": -1}.get(char, 0)

@@ -520,7 +520,8 @@ class Formula(closed.markov.TermBase):
 
         Parameters:
             functor : A model, or the functor to evaluate the term.
-            context : The variables of a closed term, see
+            context : The variables to evaluate in, its :attr:`context` by
+                default, those of its outermost abstractions appended, see
                 :meth:`~discopy.closed.markov.TermBase.weaken`.
 
         >>> p, q = Prop("p"), Prop("q")
@@ -531,8 +532,9 @@ class Formula(closed.markov.TermBase):
         if not isinstance(functor, alpha.Model):
             return super().eval(  # pylint: disable=too-many-function-args
                 functor, context)  # a closed Markov term takes a context
-        model, context = functor, self.context
-        _, body = self.binders()
+        model, (variables, body) = functor, self.binders()
+        context = self.context if context is None else list(context) + [
+            var for var in variables if var not in context]
         dims = [model.dim(str(var.cod)) for var in context]
         array = numpy.array([
             bool(body.value(model, dict(zip(context, values))))

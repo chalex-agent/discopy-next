@@ -5,6 +5,7 @@ from pytest import raises
 
 from discopy.peirce.alpha import black, white
 from discopy.peirce.beta import *
+from discopy.tensor import Dim
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -355,3 +356,12 @@ def test_spiders_cups_and_caps_read_back():
             assert formula.eval(model) == model(formula.to_diagram())
     assert str(Diagram.cups(u, u).to_formula())\
         == "X(lambda x0: X(lambda x1: Eq(x0, x1)))"
+
+
+def test_model_of_formulas():
+    assert Model(ob={"Prop": 3}).dim("Prop") == 2
+    u, v = Variable("u", X), Variable("v", X)
+    model = Model(ob={"X": 2}, ar={"S": [1, 0]})
+    tensor = Pred(u).eval(model, context=[v, u])
+    assert tensor.dom == Dim(2, 2)
+    assert tensor.array.reshape(2, 2).astype(int).tolist() == [[1, 0], [1, 0]]
