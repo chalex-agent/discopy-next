@@ -851,11 +851,10 @@ def rewire(cls, box: Diagram.Box, arguments: list) -> list:
     x(lambda x0: f(x0, x0))
     """
     if isinstance(box, Matrix):
-        sources = [[i for i, row in enumerate(box.rows)
-                    for _ in range(row[j])] for j in range(len(box.cod))]
-        if all(len(paths) == 1 for paths in sources):
-            return [arguments[i] for i, in sources]
-    return super(TermBase, cls).rewire(box, arguments)
+        columns = [[row[j] for row in box.rows] for j in range(len(box.cod))]
+        if all(sum(column) == 1 for column in columns):  # natural numbers
+            return [arguments[column.index(1)] for column in columns]
+    return markov.TermBase.rewire.__func__(cls, box, arguments)
 
 
 TermBase.rewire = classmethod(rewire)
