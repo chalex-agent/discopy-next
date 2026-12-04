@@ -578,6 +578,23 @@ class Tail[Object](Constructor):
         return obj.tail
 
 
+class Times[Coarse, *Objects](Constructor):
+    """
+    The product of objects in a signature of a rig category ``Coarse``, read
+    off the :meth:`~discopy.abc.RigCategory.otimes` of their identities, as
+    :class:`Delay` reads an object off its identity.
+
+    >>> from discopy.abc import Nat
+    >>> from discopy.python.finset import Function
+    >>> assert Times[Function, Nat(2), Nat(3)] == Nat(6)
+    """
+    @staticmethod
+    def form(*args):
+        category, *objects = args
+        return category.id(objects[0]).otimes(
+            *map(category.id, objects[1:])).dom
+
+
 class Bang[Coarse, Object](Constructor):
     """
     The bang of an object in a signature, read off the bang of its identity
