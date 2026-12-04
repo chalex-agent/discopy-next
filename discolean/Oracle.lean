@@ -1,6 +1,6 @@
 import Lean.Data.Json
 import DisCoLean.EGraph
-import DisCoLean.Monoidal.Oracle
+import DisCoLean.Monoidal.Staircase.Oracle
 
 /-!
 The model as an executable: one JSON case per line on the standard input and
@@ -66,7 +66,7 @@ def build (g : Graph) (operations : List Operation) : Json :=
 def answer (line : String) : Except String Json := do
   let case ← Json.parse line
   if let .ok op := case.getObjValAs? String "op" then
-    return ← DisCoLean.Monoidal.answer op case
+    return ← DisCoLean.Monoidal.Staircase.answer op case
   if let .ok pairs := case.getObjValAs? (List (Nat × Nat)) "pairs" then
     let spiders ← case.getObjValAs? Nat "spiders"
     return Json.mkObj [("partition", toJson (partition spiders pairs))]

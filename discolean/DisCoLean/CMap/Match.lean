@@ -20,7 +20,8 @@ double pushout.
 -/
 
 namespace DisCoLean.CMap
-open DisCoLean.Monoidal
+open DisCoLean.Monoidal.Staircase
+open DisCoLean.Monoidal (StrictPremonoidal)
 
 variable {S : Signature}
 

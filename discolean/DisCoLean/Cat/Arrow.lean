@@ -1,0 +1,109 @@
+import DisCoLean.ABC
+import DisCoLean.Utils
+
+/-!
+# `cat.Arrow`, the arrows of the free category on a graph
+
+An arrow is a domain and the boxes `inside` it, with the proof that they
+compose, its typing judgement: the type is not indexed by its domain and
+codomain, so that rewriting an arrow never transports along an equality of
+objects. Every free category of DisCoPy is a `Cat.Arrow` of some graph:
+`monoidal.Ty` of wires, `monoidal.Diagram` of layers.
+
+A level reuses another as the Python subclasses it: its type is a `def` of
+the other, so that it gets the `Setoid` it chooses and no other, and it takes
+the operations it shares with `inferInstanceAs`.
+-/
+
+namespace DisCoLean.Cat
+
+/-- A graph: generating objects, boxes, and the domain and codomain of each
+box. -/
+structure Graph where
+  Ob : Type
+  Box : Type
+  dom : Box → Ob
+  cod : Box → Ob
+
+variable {G : Graph}
+
+/-- The boxes compose, starting from `X`: the typing judgement of arrows,
+from the rules `ax` and `cut` of `abc.Category`. -/
+def Composable (G : Graph) : G.Ob → List G.Box → Prop
+  | _, [] => True
+  | X, b :: bs => G.dom b = X ∧ Composable G (G.cod b) bs
+
+instance decidableComposable [DecidableEq G.Ob] :
+    ∀ X bs, Decidable (Composable G X bs)
+  | _, [] => isTrue trivial
+  | _, b :: bs =>
+    have := decidableComposable (G.cod b) bs
+    inferInstanceAs (Decidable (_ ∧ _))
+
+/-- Where the boxes end, starting from `X`. -/
+def codFrom (G : Graph) : G.Ob → List G.Box → G.Ob
+  | X, [] => X
+  | _, b :: bs => codFrom G (G.cod b) bs
+
+/-- `cat.Arrow`: a domain and the boxes inside, which compose. -/
+structure Arrow (G : Graph) where
+  dom : G.Ob
+  inside : List G.Box
+  composable : Composable G dom inside
+
+namespace Arrow
+
+@[ext] theorem ext {f g : Arrow G} (dom : f.dom = g.dom)
+    (inside : f.inside = g.inside) : f = g := by
+  cases f; cases g; cases dom; cases inside; rfl
+
+instance [DecidableEq G.Ob] [DecidableEq G.Box] : DecidableEq (Arrow G) :=
+  fun f g => if h : f.dom = g.dom ∧ f.inside = g.inside
+    then isTrue (ext h.1 h.2) else isFalse (by rintro rfl; exact h ⟨rfl, rfl⟩)
+
+def cod (f : Arrow G) : G.Ob := codFrom G f.dom f.inside
+
+/-- The identity, with nothing inside. -/
+def id (X : G.Ob) : Arrow G := ⟨X, [], trivial⟩
+
+/-- A box as an arrow. -/
+def box (b : G.Box) : Arrow G := ⟨G.dom b, [b], ⟨rfl, trivial⟩⟩
+
+theorem composable_append {X : G.Ob} {bs cs : List G.Box} :
+    Composable G X (bs ++ cs) ↔ Composable G X bs ∧ Composable G (codFrom G X bs) cs := by
+  induction bs generalizing X with
+  | nil => simp [Composable, codFrom]
+  | cons b bs ih => simp [Composable, codFrom, ih, and_assoc]
+
+/-- `Arrow.then`: concatenation, of arrows that compose, where the Python
+raises `AxiomError`. -/
+def comp (f g : Arrow G) (h : f.cod = g.dom := by typecheck) : Arrow G :=
+  ⟨f.dom, f.inside ++ g.inside, composable_append.2 ⟨f.composable,
+    (show codFrom G f.dom f.inside = g.dom from h) ▸ g.composable⟩⟩
+
+/-- A map of graphs, on objects and on boxes. -/
+structure _root_.DisCoLean.Cat.Graph.Hom (G H : Graph) where
+  ob : G.Ob → H.Ob
+  box : (b : G.Box) → CategoryTheory.ArrowBoundary.Hom
+    (⟨H.dom, H.cod⟩ : CategoryTheory.ArrowBoundary H.Ob H.Box)
+    (ob (G.dom b)) (ob (G.cod b))
+
+/-- An arrow sent box by box along a map of graphs. -/
+def map {H : Graph} (F : G.Hom H) (f : Arrow G) : Arrow H :=
+  ⟨F.ob f.dom, f.inside.map (fun b => (F.box b).val), sorry⟩
+
+/-- The free category is an `abc.Category`. Its operations bundle boundary
+proofs with raw arrows, without changing their representation. -/
+instance category : ABC.Category G.Ob (Arrow G) where
+  dom := dom
+  cod := cod
+  id X := ⟨id X, rfl, rfl⟩
+  comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm), sorry⟩
+
+instance setoid : Setoid (Arrow G) := ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
+
+theorem laws : (category (G := G)).Laws := sorry
+
+end Arrow
+
+end DisCoLean.Cat

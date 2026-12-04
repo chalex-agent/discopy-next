@@ -5,18 +5,15 @@ The categories of :mod:`~discopy.abc` compiled to definitions of `Lean
 Each :class:`~discopy.testable.Declaration` of a class is evaluated on
 :class:`Term`, symbols that record what is done to them, instead of the
 morphisms of a category. A :class:`~discopy.testable.Rule` gives an operation
-of the structure with its typing law, e.g. ``cut`` gives ``comp`` and
-``dom (comp f g) = A ∧ cod (comp f g) = C`` for ``f : A → B`` and
-``g : B → C``, and an :class:`~discopy.testable.Axiom` gives a law, a
-proposition about these operations. A class compiles to a ``structure`` of
-these operations and of its abstract methods, extending those of its bases,
-with one ``def`` per law, a ``Laws`` predicate of all the laws it inherits
-and a ``Functor`` structure of the maps that preserve its operations.
-Morphisms are untyped, as in the Python: one type ``Hom`` with ``dom`` and
-``cod`` into ``Ob``, or into the objects a class specialises its bases to,
-e.g. ``Nat`` for :class:`~discopy.abc.PRO`, see :func:`ob_type`, every law
-assuming its morphisms have the boundary their annotation states, so that the
-laws of a strict structure are plain equalities.
+on boundary-checked homs, e.g. ``cut`` gives ``comp : Hom C A B → Hom C B D
+→ Hom C A D``. Raw morphisms have type ``C1``, with ``dom`` and ``cod`` into
+``C0``; ``Hom C A B`` packages one with proofs of those boundaries. The raw
+type is unindexed, as in Python. A class compiles to a Lean ``class`` of
+these operations, extending its bases, with executable rules, a ``Laws``
+class for its axioms and congruences, and a ``Functor`` structure whose
+action also bundles boundary proofs. Objects are equal on the nose; arrows
+are compared up to their chosen ``Setoid``. A class may specialise its
+objects, e.g. to ``Nat`` for :class:`~discopy.abc.PRO`, see :func:`ob_type`.
 
 A category declares which of the laws it inherits are broken, see
 :meth:`~discopy.testable.Declaration.failing`: its :func:`theory` is the
@@ -258,6 +255,9 @@ class Compiled:
     conclusion: str
     output: object
     boundaries: tuple = ()
+    objects: tuple = ()
+    arrows: tuple = ()
+    result: tuple = ()
 
     def statement(self, prefix: str = "", names=()) -> str:
         """
@@ -324,9 +324,26 @@ def conclusion(decl: Declaration, output, scope: dict) -> tuple[str, list]:
                 f"{render(cod)}", [dom, cod])
     if not isinstance(output, Equation) or isinstance(output, Inequation):
         raise Unsupported(f"it evaluates to {output!r}")
-    terms = [render(term) for term in output.terms]
     return " ∧ ".join(
-        f"{left} = {right}" for left, right in zip(terms, terms[1:])), []
+        relation(left, right)
+        for left, right in zip(output.terms, output.terms[1:])), []
+
+
+def relation(left, right) -> str:
+    """
+    The Lean proposition that two terms are equal: ``=`` between objects,
+    which are equal on the nose, ``≈`` between morphisms, which are equal up
+    to the chosen ``Setoid`` of their category, componentwise on tuples.
+
+    >>> f, g = Term("f"), Term("g")
+    >>> X, Y = Term("X", (), "Ob"), Term("Y", (), "Ob")
+    >>> print(relation((f, X), (g, Y)))
+    f ≈ g ∧ X = Y
+    """
+    if isinstance(left, tuple):
+        return " ∧ ".join(map(relation, left, right))
+    symbol = "=" if getattr(left, "sort", "Hom") == "Ob" else "≈"
+    return f"{render(left)} {symbol} {render(right)}"
 
 
 def declaration(cls: type, decl: Declaration) -> Compiled:
@@ -350,7 +367,7 @@ def declaration(cls: type, decl: Declaration) -> Compiled:
 def evaluate(cls: type, decl: Declaration) -> Compiled:
     """ The body of :func:`declaration`, with :data:`CLASS` set. """
     scope, binders = variables(cls, decl)
-    arguments, premises, boundaries = {}, [], []
+    arguments, premises, boundaries, arrows = {}, [], [], []
     for parameter in decl.parameters:
         kind = substitute(decl.annotations()[parameter.name], scope)
         if get_origin(kind) is Var:
@@ -358,6 +375,7 @@ def evaluate(cls: type, decl: Declaration) -> Compiled:
         elif get_origin(kind) is Hom:
             _, dom, cod = get_args(kind)
             arguments[parameter.name] = Term(parameter.name)
+            arrows.append((parameter.name, dom, cod))
             binders.append((parameter.name, "Hom"))
             boundaries += [dom, cod]
             premises += [f"dom {parameter.name} = {render(dom)}",
@@ -368,8 +386,23 @@ def evaluate(cls: type, decl: Declaration) -> Compiled:
     if output is NotImplemented:
         return Compiled("", [], "", output)
     statement, objects = conclusion(decl, output, scope)
+    result = result_boundaries(substitute(decl.annotations()["return"], scope))
     return Compiled(group(binders), premises, statement, output,
-                    tuple(boundaries + objects))
+                    tuple(boundaries + objects),
+                    tuple(name for name, sort in binders if sort == "Ob"),
+                    tuple(arrows), result)
+
+
+def result_boundaries(annotation) -> tuple:
+    """ The hom boundaries in a rule or equation's return annotation. """
+    origin, args = get_origin(annotation), get_args(annotation)
+    if origin is Equation:
+        return result_boundaries(args[0])
+    if origin is Hom:
+        return args[1:]
+    if origin is tuple:
+        return tuple(map(result_boundaries, args))
+    return ()
 
 
 def group(binders: list[tuple[str, str]]) -> str:
@@ -433,8 +466,8 @@ def ob_type(cls: type) -> str:
 
 
 def type_arguments(cls: type, prime: str = "") -> str:
-    """ The Lean arguments of a structure, e.g. ``Ob Hom`` or ``Hom``. """
-    return f"Hom{prime}" if ob_type(cls) != "Ob" else f"Ob{prime} Hom{prime}"
+    """ The Lean arguments of a class, e.g. ``C0 C1`` or ``C1``. """
+    return f"C1{prime}" if ob_type(cls) != "Ob" else f"C0{prime} C1{prime}"
 
 
 SIGNATURE_SORTS = {"C0": "Ob", "C1": "Hom", "int": "Nat", "bool": "Bool"}
@@ -523,18 +556,122 @@ right, see `Selinger10`.
     return sentence.rstrip(".") + "."
 
 
+def typed_expression(value, arrows=(), prefix="cat.", raw=False) -> str:
+    """ Render a program on bundled homs, erasing proofs only for comparison.
+
+    Boundary projections of an annotated variable reduce to its annotation.
+    The operations themselves consume and return homs, so Lean checks the
+    boundaries of every intermediate composition too.
+    """
+    if isinstance(value, tuple):
+        terms = (typed_expression(x, arrows, prefix, raw) for x in value)
+        return f"({', '.join(terms)})"
+    if not isinstance(value, Term):
+        return render(value)
+    if value.symbol in ("dom", "cod"):
+        arg, = value.args
+        for name, dom, cod in arrows:
+            if arg == Term(name):
+                return typed_expression(dom if value.symbol == "dom" else cod,
+                                        arrows, prefix)
+    if value.applied:
+        args = [wrap(typed_expression(arg, arrows, prefix))
+                for arg in value.args]
+        if value.name == "comp":
+            args[1] = f"(Hom.cast {args[1]} (by simp) rfl)"
+        result = " ".join([prefix + value.name, *args])
+    else:
+        result = value.symbol
+    return f"({result} : C1)" if raw and value.sort == "Hom" else result
+
+
+def typed_binders(compiled: Compiled, category: str) -> str:
+    """ The annotations, with homs instead of boundary premises. """
+    binders = [(name, "C0") for name in compiled.objects]
+    binders += [(name, f"Hom {category} "
+                 + " ".join(wrap(typed_expression(x)) for x in (dom, cod)))
+                for name, dom, cod in compiled.arrows]
+    return group(binders)
+
+
+def typed_relation(left, right, arrows=(), result=()) -> str:
+    """ Compare the underlying syntax, even when object expressions differ. """
+    if isinstance(left, tuple):
+        return " ∧ ".join(
+            typed_relation(x, y, arrows, result[i] if result else ())
+            for i, (x, y) in enumerate(zip(left, right)))
+    symbol = "=" if getattr(left, "sort", "Hom") == "Ob" else "≈"
+    if symbol == "≈" and result:
+        expected = "Hom cat " + " ".join(
+            wrap(typed_expression(bound, arrows)) for bound in result)
+        terms = [f"((Hom.cast ({typed_expression(term, arrows)}) "
+                 "(by simp) (by simp) "
+                 f": {expected}) : C1)" for term in (left, right)]
+        return f"{terms[0]} ≈ {terms[1]}"
+    return (f"{typed_expression(left, arrows, raw=True)} {symbol} "
+            f"{typed_expression(right, arrows, raw=True)}")
+
+
+def operation_rule(cls: type, name: str) -> Compiled | None:
+    """ The rule that types an operation, including the inherited rules. """
+    for klass in cls.__mro__:
+        if klass.__module__ != abc.__name__:
+            continue
+        for decl, compiled in declarations(klass).values():
+            if isinstance(decl, Rule) and compiled.output.name == name:
+                return compiled
+    if name == "tensor" and cls is abc.ColouredMonoid:
+        rule = declaration(abc.Category, abc.Category.cut)
+        rule.output = Term("tensor", rule.output.args, applied=True)
+        return rule
+    # Dagger has no @rule yet: its abstract operation reverses a hom.
+    if name == "dagger":
+        a, b = Term("A", sort="Ob"), Term("B", sort="Ob")
+        return Compiled(
+            "", [], "", Term("dagger", (Term("f"),), applied=True),
+            objects=("A", "B"), arrows=(("f", a, b),), result=(b, a))
+    return None
+
+
+def typed_signature(cls: type, name: str, signature: str) -> str:
+    """ Bundle boundaries in the operation, not in separate typing axioms.
+
+    Operations whose typing cannot yet be extracted are rejected, rather
+    than silently exposing an unconstrained operation on raw syntax.
+    """
+    if "Hom" not in signature:
+        return signature.replace("Ob", "C0")
+    rule = operation_rule(cls, name)
+    if rule is None or any(not isinstance(arg, Term) or arg.applied
+                           for arg in rule.output.args):
+        raise Unsupported(f"the bundled typing of {name} is not compiled yet")
+    arguments = {arg.symbol for arg in rule.output.args}
+    implicit = [x for x in rule.objects if x not in arguments]
+    types = dict.fromkeys(rule.objects, "C0")
+    types.update({x: "Hom toArrowBoundary " + " ".join(
+        wrap(typed_expression(bound, prefix="")) for bound in (a, b))
+                  for x, a, b in rule.arrows})
+    binders = (["{" + " ".join(implicit) + " : C0}"] if implicit else [])
+    binders += [f"({arg.symbol} : {types[arg.symbol]})"
+                for arg in rule.output.args]
+    result = "Hom toArrowBoundary " + " ".join(
+        wrap(typed_expression(bound, prefix="")) for bound in rule.result)
+    return " → ".join([*binders, result])
+
+
 def structure(cls: type) -> str:
     """
-    The Lean definitions of an abstract class: a ``structure`` of the
-    operations its rules and axioms apply, extending those of its bases,
-    with the typing law of each rule, then a ``def`` for each law and the
-    ``Laws`` of the structure, extending those of its bases.
+    The Lean class of an abstract category. Raw arrows are ``C1``; rule
+    inputs and outputs are boundary-checked ``Hom`` subtypes. A rule is an
+    executable definition, not a pair of domain/codomain axioms. Axioms use
+    the same hom binders and compare the underlying arrows up to a setoid.
 
     Parameters:
         cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
 
     >>> print(structure(abc.DaggerCategory).splitlines()[2])
-      dagger : Hom → Hom
+      dagger : {A B : C0} → (f : Hom toArrowBoundary A B) → \
+Hom toArrowBoundary B A
     """
     name, parents = cls.__name__, bases(cls)
     inherited: dict[str, str] = {}
@@ -546,62 +683,102 @@ def structure(cls: type) -> str:
     declared = declarations(cls)
     extends = ", ".join(f"{base.__name__} "
                         + (type_arguments(base) if ob_type(base) != "Ob"
-                           else "Ob Hom") for base in parents)
+                           else "C0 C1") for base in parents)
+    extends = extends or "ArrowBoundary C0 C1"
     lines = [f"/-- `{abc.__name__}.{name}`: {summary(cls)} -/",
-             f"structure {name} "
-             + ("(Ob : Type u) " if ob_type(cls) == "Ob" else "")
-             + "(Hom : Type v)"
-             + (f" extends {extends}" if extends else "") + " where"]
-    lines += [f"  {operation} : {signature}"
-              for operation, signature in own.items()]
+             f"class {name} "
+             + ("(C0 : outParam (Type u)) "
+                if ob_type(cls) == "Ob" else "")
+             + "(C1 : Type v)"
+             + f" extends {extends} where"]
+    # Object operations precede arrow operations whose hom types use them.
+    ordered = sorted(own.items(), key=lambda item: "Hom" in item[1])
+    lines += [f"  {operation} : {typed_signature(cls, operation, signature)}"
+              for operation, signature in ordered
+              if operation not in ("dom", "cod")]
+    if cls is abc.MonoidalCategory:
+        lines += [
+            "  tensorOb_assoc : ∀ X Y Z, tensorOb (tensorOb X Y) Z = "
+            "tensorOb X (tensorOb Y Z)",
+            "  unitOb_tensor : ∀ X, tensorOb unitOb X = X",
+            "  tensorOb_unit : ∀ X, tensorOb X unitOb = X"]
+    lines.append("")
+    lines += [f"instance : ArrowBoundaryClass ({name} "
+              f"{type_arguments(cls)}) C0 C1 :=",
+              "  ⟨fun cat => cat.toArrowBoundary⟩", ""]
+    if cls is abc.MonoidalCategory:
+        lines += ["attribute [simp] MonoidalCategory.tensorOb_assoc "
+                  "MonoidalCategory.unitOb_tensor "
+                  "MonoidalCategory.tensorOb_unit", ""]
     for law_name, (decl, compiled) in declared.items():
         if isinstance(decl, Rule):
-            lines += [f"  /-- `{law_name}`: {summary(decl)} -/",
-                      f"  {law_name} : {compiled.statement()}"]
-    lines.append("")
+            result = " ".join(
+                wrap(typed_expression(x)) for x in compiled.result)
+            lines += [f"/-- `{law_name}`: {summary(decl)} -/",
+                      f"def {name}.{law_name} "
+                      f"(cat : {name} {type_arguments(cls)}) "
+                      f"{typed_binders(compiled, 'cat')} :",
+                      f"    Hom cat {result} :=",
+                      "  " + typed_expression(
+                          compiled.output, compiled.arrows),
+                      ""]
     axioms = [(law_name, decl, compiled)
               for law_name, (decl, compiled) in declared.items()
               if isinstance(decl, Axiom)]
+    laws = []
     for law_name, decl, compiled in axioms:
-        lines += [f"/-- {summary(decl)} -/",
+        statement = " ∧ ".join(
+            typed_relation(x, y, compiled.arrows, compiled.result)
+            for x, y in zip(compiled.output.terms, compiled.output.terms[1:]))
+        binders = typed_binders(compiled, "cat")
+        laws.append((law_name, summary(decl),
+                     f"∀ {binders}, {statement}" if binders else statement))
+    for operation, signature in own.items():
+        if not signature.endswith("Hom") or "Hom →" not in signature:
+            continue
+        rule = operation_rule(cls, operation)
+        if rule is None:
+            raise Unsupported(
+                f"the congruence of {operation} has no typing rule")
+        arrows = tuple(item for n, a, b in rule.arrows
+                       for item in ((n, a, b), (n + "'", a, b)))
+        binders = typed_binders(
+            Compiled("", [], "", None, objects=rule.objects, arrows=arrows),
+            "cat")
+        args = rule.output.args
+        left = Term(operation, args, applied=True)
+        primed = tuple(Term(a.symbol + "'") if isinstance(a, Term)
+                       and any(a.symbol == n for n, _, _ in rule.arrows) else a
+                       for a in args)
+        right = Term(operation, primed, applied=True)
+        premises = [f"{n} ≈ {n}'" for n, _, _ in rule.arrows]
+        laws.append((f"{operation}_congruence",
+                     f"`{operation}` respects equivalence of typed arrows.",
+                     f"∀ {binders}, " + " → ".join(premises + [
+                         typed_relation(left, right, arrows)])))
+    for law_name, doc, statement in laws:
+        lines += [f"/-- {doc} -/",
                   f"def {name}.{law_name} (cat : {name} {type_arguments(cls)})"
-                  " : Prop :=",
-                  f"  {compiled.statement('cat.', operations(cls))}", ""]
-    lines.append(f"/-- The laws of `{name}`. -/")
+                  " [Setoid C1] : Prop :=",
+                  f"  {statement}", ""]
+    lines.append(f"/-- The laws of `{name}`, up to the `Setoid` of `C1`. -/")
     lines.append(
-        f"structure {name}.Laws (cat : {name} {type_arguments(cls)}) : Prop"
+        f"class {name}.Laws (cat : {name} {type_arguments(cls)})"
+        " [Setoid C1] : Prop"
         + "".join(
             (" extends " if i == 0 else ", ")
             + f"to{base.__name__} : {base.__name__}.Laws cat.to{base.__name__}"
             for i, base in enumerate(parents))
-        + (" where" if axioms else ""))
-    lines += [f"  {law_name} : cat.{law_name}"
-              for law_name, _, _ in axioms]
-    text = "\n".join(lines) + "\n\n" + functor(cls, own, declared)
+        + (" where" if laws else ""))
+    lines += [f"  {law_name} : cat.{law_name}" for law_name, _, _ in laws]
+    text = "\n".join(lines) + "\n\n" + functor(cls, own)
     return text if ob_type(cls) == "Ob"\
-        else re.sub(r"\bOb\b'?", ob_type(cls), text)
+        else re.sub(r"\bC0\b'?", ob_type(cls), text)
 
 
 def wrap(expression: str) -> str:
     """ An expression in parentheses when it is an application. """
     return f"({expression})" if " " in expression else expression
-
-
-def image(value) -> str:
-    """
-    The Lean expression of a term sent by a functor ``F``, with ``ob`` and
-    ``map`` its action on objects and morphisms: a variable is sent by ``F``
-    and an operation is that of the codomain ``cat'``.
-
-    >>> f, g = Term("f"), Term("g")
-    >>> print(image(f >> g))
-    cat'.comp (map f) (map g)
-    """
-    if not isinstance(value, Term):
-        return render(value)
-    if not value.applied:
-        return f"{'ob' if value.sort == 'Ob' else 'map'} {value.symbol}"
-    return " ".join([f"cat'.{value.name}", *map(wrap, map(image, value.args))])
 
 
 def preservation(name: str, signature: str) -> Compiled:
@@ -617,49 +794,44 @@ def preservation(name: str, signature: str) -> Compiled:
     source = " ".join([f"cat.{name}", *(arg for arg, _ in args)])
     target = " ".join([f"cat'.{name}", *(
         wrap(sent[s].format(arg)) for arg, s in args)])
-    return Compiled(group(args),
+    binders = [(arg, {"Ob": "C0", "Hom": "C1"}.get(s, s)) for arg, s in args]
+    return Compiled(group(binders),
                     [], f"{sent[sort].format(wrap(source))} = {target}", None)
 
 
-def functor(cls: type, own: dict[str, str], declared: dict) -> str:
-    """
-    The Lean structure of a functor between two structures of an abstract
-    class, extending those of its bases: its action ``ob`` on objects and
-    ``map`` on morphisms preserve each operation of the class, under the
-    premises of the rule that concludes it, if any, e.g. ``comp`` on
-    composable morphisms only, as ``cut`` concludes it. A rule that fixes a
-    number, e.g. ``delaying`` the one time step of ``delay f 1``, does not:
-    the operation is preserved on every number.
-    """
+def functor(cls: type, own: dict[str, str]) -> str:
+    """ Functors map homs to homs, including boundary proofs in ``map``. """
     name, parents = cls.__name__, bases(cls)
-    fields = {}
-    for decl, compiled in declared.values():
-        if isinstance(decl, Rule) and compiled.output.name in own and all(
-                isinstance(arg, Term) for arg in compiled.output.args):
-            sort = "ob" if compiled.output.sort == "Ob" else "map"
-            source = Compiled(
-                compiled.binders, compiled.premises,
-                f"{sort} ({compiled.output})", None).statement(
-                "cat.", operations(cls))
-            fields[f"{sort}_{compiled.output.name}"] =\
-                f"{source} = {image(compiled.output)}"
-    for operation, signature in own.items():
-        sort = "ob" if signature.endswith("Ob") else "map"
-        if f"{sort}_{operation}" not in fields:
-            fields[f"{sort}_{operation}"] = preservation(
-                operation, signature).statement()
     extends = ", ".join(f"to{base.__name__} : {base.__name__}.Functor "
                         f"cat.to{base.__name__} "
                         f"cat'.to{base.__name__}" for base in parents)
-    lines = [f"/-- A functor of `{name}`: it preserves each of its"
-             " operations. -/",
+    lines = [f"/-- A functor of `{name}`",
+             "preserving typing by construction. -/",
              f"structure {name}.Functor (cat : {name} {type_arguments(cls)})"
              f" (cat' : {name} {type_arguments(cls, chr(39))})"
              + (f" extends {extends}" if extends else "") + " where"]
     if not parents:
-        lines += ["  ob : Ob → Ob'", "  map : Hom → Hom'"]
-    lines += [f"  {field} : {statement}"
-              for field, statement in fields.items()]
+        lines += ["  ob : C0 → C0'",
+                  "  map : {A B : C0} → Hom cat A B → "
+                  "Hom cat' (ob A) (ob B)"]
+    for operation, signature in own.items():
+        if operation in ("dom", "cod"):
+            continue
+        if "Hom" not in signature:
+            lines.append(f"  ob_{operation} : "
+                         + preservation(operation, signature).statement())
+            continue
+        rule = operation_rule(cls, operation)
+        if rule is None:
+            raise Unsupported(
+                f"preservation of {operation} has no typing rule")
+        source = typed_expression(rule.output, rule.arrows)
+        target = " ".join([f"cat'.{operation}", *(
+            wrap(f"{'ob' if arg.sort == 'Ob' else 'map'} "
+                 + typed_expression(arg, rule.arrows))
+            for arg in rule.output.args)])
+        lines.append(f"  map_{operation} : ∀ {typed_binders(rule, 'cat')}, "
+                     f"(map ({source}) : C1') = ({target} : C1')")
     return "\n".join(lines) + "\n"
 
 
@@ -691,7 +863,8 @@ def theory(category: type, cls: type) -> str:
     return "\n".join([
         f"/-- The laws of `{cls.__name__}` that `{module}."
         f"{category.__name__}` does not declare broken. -/",
-        f"def {module} (cat : {cls.__name__} {type_arguments(cls)}) : Prop :=",
+        f"def {module} (cat : {cls.__name__} {type_arguments(cls)})"
+        " [Setoid C1] : Prop :=",
         "  " + " ∧ ".join(f"cat.{name}" for name in laws)])
 
 
@@ -725,22 +898,26 @@ def generate() -> str:
     for category, cls in THEORIES:
         parts.append(theory(category, cls) + "\n")
     return "\n".join([
-        "/-!",
+        "import DisCoLean.Mathlib.CategoryTheory.Category.ArrowBoundary",
+        "", "/-!",
         f"# The categories of `{abc.__name__}`",
         "",
         "Generated by `python -m discopy.lean` from the classes of",
-        f"`{abc.__name__}`: do not edit. Each structure has the operations"
+        f"`{abc.__name__}`: do not edit. Each class has the operations"
         " of its",
-        "rules, axioms and abstract methods, untyped as in the Python, each"
-        " rule its",
-        "typing law and each axiom a `def`, all of them in its `Laws`. The"
-        " classes it",
+        "rules, axioms and abstract methods. The parameters `C0` and `C1`",
+        "are the objects and raw arrows, as in Python. Every rule",
+        "takes and returns `Hom`, bundling its boundary proofs. Each axiom",
+        "and congruence compares the raw arrows up to their chosen `Setoid`."
+        " The classes it",
         "does not compile yet:",
         "", *skipped, "-/", "",
         "namespace DisCoLean.ABC", "",
+        "open CategoryTheory (ArrowBoundary ArrowBoundaryClass)",
+        "open CategoryTheory.ArrowBoundary (Hom)", "",
         "universe u v u' v'", "",
-        "variable {Ob : Type u} {Hom : Type v} {Ob' : Type u'}"
-        " {Hom' : Type v'}", "",
+        "variable {C0 : Type u} {C1 : Type v} {C0' : Type u'}"
+        " {C1' : Type v'}", "",
         *parts, "end DisCoLean.ABC", ""])
 
 

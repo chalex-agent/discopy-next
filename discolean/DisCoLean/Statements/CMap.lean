@@ -24,7 +24,8 @@ implementation it rules out. `Audit.lean` covers this file.
 -/
 
 namespace DisCoLean.Statements.CMap
-open _root_.DisCoLean.CMap DisCoLean.Monoidal
+open _root_.DisCoLean.CMap DisCoLean.Monoidal.Staircase
+open DisCoLean.Monoidal (StrictPremonoidal)
 
 variable {S : Signature}
 

@@ -4,4 +4,7 @@ import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
+import DisCoLean.Python
 import DisCoLean.Statements
+import DisCoLean.Symmetric
+import DisCoLean.Utils

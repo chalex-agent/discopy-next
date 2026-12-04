@@ -14,7 +14,9 @@ one broken implementation it rules out. `Audit.lean` covers this file, and
 -/
 
 namespace DisCoLean.Statements.Monoidal
-open _root_.DisCoLean.Monoidal
+
+open _root_.DisCoLean.Monoidal.Staircase
+open _root_.DisCoLean.Monoidal (StrictPremonoidal)
 
 /-! ## Definitions: strict premonoidal categories -/
 
@@ -166,7 +168,8 @@ boxes of one output, for terms with no stack: `Open S Γ b` is `Γ ⊢ e : b`,
 nameless, a variable being where it stands in `Γ`. -/
 
 namespace DisCoLean.Statements.Monoidal.Term
-open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal
+open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal.Staircase
+open _root_.DisCoLean.Monoidal (StrictPremonoidal)
 
 variable {S : _root_.DisCoLean.Monoidal.Term.Signature} [DecidableEq S.Ob]
 
@@ -219,24 +222,31 @@ is the free model of the laws of `monoidal.Diagram`. `Audit.lean` covers this fi
 -/
 
 namespace DisCoLean.Statements.Monoidal.Coherence
-open _root_.DisCoLean.Monoidal DisCoLean
+
+/-- Equality: the laws here hold on the nose, so `≈` is `=`. -/
+local instance (priority := low) onTheNose {α : Sort _} : Setoid α :=
+  ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
+open _root_.DisCoLean.Monoidal.Staircase DisCoLean
+open _root_.DisCoLean.Monoidal (StrictPremonoidal)
 
 /-- A compiled category with its laws is a category of Mathlib whose
 morphisms from `A` to `B` are those with this boundary.
 Rules out: a compiled `cut` whose typing law does not let `comp` land in
 the hom-set it should. -/
-theorem toMathlib_hom {Ob : Type u} {Hom : Type v} (C : ABC.Category Ob Hom)
+theorem toMathlib_hom {Ob : Type u} {Ar : Type v} (C : ABC.Category Ob Ar)
     (laws : C.Laws) (A B : C.Obj) :
     @Quiver.Hom _ (C.toMathlib laws).toQuiver A B
-      = {f : Hom // C.dom f = A.ob ∧ C.cod f = B.ob} := rfl
+      = CategoryTheory.ArrowBoundary.Hom C.toArrowBoundary A.ob B.ob := rfl
 
 /-- A strict premonoidal category has the laws of `ABC.monoidal`, those of
 `abc.MonoidalCategory` but the bifunctoriality `monoidal.Diagram` declares
 broken, the tensor of morphisms being `f ⋉ dom g` then `cod f ⋊ g`.
 Rules out: a tensor of morphisms that is not the identity on identities. -/
 theorem monoidal (C : StrictPremonoidal) :
-    C.toABC.tensor = C.tensorHom ∧ ABC.monoidal C.toABC :=
-  ⟨rfl, C.toABC_monoidal⟩
+    (∀ {A B D E} (f : CategoryTheory.ArrowBoundary.Hom C.toABC.toArrowBoundary A B)
+      (g : CategoryTheory.ArrowBoundary.Hom C.toABC.toArrowBoundary D E),
+      (C.toABC.tensor f g : C.Hom) = C.tensorHom f.val g.val) ∧ ABC.monoidal C.toABC :=
+  ⟨fun _ _ => rfl, C.toABC_monoidal⟩
 
 /-- Diagram(S) has the laws of `ABC.monoidal`, not bifunctoriality: this is
 one half of `free`, the coherence theorem.
@@ -251,15 +261,16 @@ broken. A compiled functor to any model, sending each generating object and
 each box where given, exists and is unique.
 Rules out: a compiled theory too weak to pin down the tensor of diagrams,
 e.g. one without the whiskering laws, whose free model is bigger. -/
-theorem free {S : Signature} [DecidableEq S.Ob] {Ob : Type u} {Hom : Type v}
-    {M : ABC.MonoidalCategory Ob Hom} (laws : ABC.monoidal M)
-    (ob : S.Ob → Ob) (ar : S.Box → Hom)
-    (hdom : ∀ b, M.dom (ar b) = Lift.obs (ABC.MonoidalCategory.ofABC laws) ob (S.dom b))
-    (hcod : ∀ b, M.cod (ar b) = Lift.obs (ABC.MonoidalCategory.ofABC laws) ob (S.cod b)) :
+theorem free {S : Signature} [DecidableEq S.Ob] {Ob : Type u} {Ar : Type v}
+    {M : ABC.MonoidalCategory Ob Ar} (laws : ABC.monoidal M)
+    (ob : S.Ob → Ob) (ar : (b : S.Box) → CategoryTheory.ArrowBoundary.Hom M.toArrowBoundary
+      (Diagram.mapOb M ob (S.dom b)) (Diagram.mapOb M ob (S.cod b))) :
     ∃ F : ABC.MonoidalCategory.Functor (Diagram.premonoidal S).toABC M,
-      (∀ x, F.ob [x] = ob x) ∧ (∀ b, F.map (Diagram.box b) = ar b) ∧
+      (∀ x, F.ob [x] = ob x) ∧
+      (∀ b, (F.map ⟨Diagram.box b, rfl, rfl⟩ : Ar) = (ar b : Ar)) ∧
       ∀ G : ABC.MonoidalCategory.Functor (Diagram.premonoidal S).toABC M,
-        (∀ x, G.ob [x] = ob x) → (∀ b, G.map (Diagram.box b) = ar b) → G = F :=
-  Diagram.free laws ob ar hdom hcod
+        (∀ x, G.ob [x] = ob x) →
+        (∀ b, (G.map ⟨Diagram.box b, rfl, rfl⟩ : Ar) = (ar b : Ar)) → G = F :=
+  Diagram.free M laws ob ar
 
 end DisCoLean.Statements.Monoidal.Coherence

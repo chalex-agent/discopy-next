@@ -1,4 +1,4 @@
-import DisCoLean.Monoidal.Diagram
+import DisCoLean.Monoidal.Staircase.Diagram
 
 /-!
 # Diagram(S) is the free strict premonoidal category
@@ -7,7 +7,7 @@ A strict premonoidal functor out of Diagram(S) is given by where it sends
 the generating objects and the boxes, and by nothing else.
 -/
 
-namespace DisCoLean.Monoidal
+namespace DisCoLean.Monoidal.Staircase
 
 universe u v u' v'
 
@@ -31,7 +31,7 @@ theorem Functor.ext {C : StrictPremonoidal.{u, v}} {D : StrictPremonoidal.{u', v
   cases F; cases G; cases ob; cases map; rfl
 
 /-- The product of a list of objects. -/
-def StrictPremonoidal.prod (C : StrictPremonoidal.{u, v}) (Xs : List C.Ob) : C.Ob :=
+def _root_.DisCoLean.Monoidal.StrictPremonoidal.prod (C : StrictPremonoidal.{u, v}) (Xs : List C.Ob) : C.Ob :=
   Xs.foldr C.tensor C.unit
 
 namespace Lift
@@ -238,4 +238,4 @@ theorem Functor.unique {S : Signature} [DecidableEq S.Ob]
       show F.ob l.left = G.ob l.left from obs l.left,
       show F.ob l.right = G.ob l.right from obs l.right, ih l.cod h.2]
 
-end DisCoLean.Monoidal
+end DisCoLean.Monoidal.Staircase
