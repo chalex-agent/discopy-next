@@ -161,9 +161,9 @@ def test_autotyping():
     torch = pytest.importorskip("torch")
     assert Matrix([0.5, 0.5], dom=1, cod=2).dtype == float
     assert Matrix([0.5j], dom=1, cod=1).dtype == complex
-    with backend('jax'):
+    with backend("jax"):
         assert Matrix([0.5, 0.5], dom=1, cod=2).dtype == np.float32
-    with backend('pytorch'):
+    with backend("pytorch"):
         assert Matrix([0.5, 0.5], dom=1, cod=2).dtype == torch.float32
 
 
@@ -185,12 +185,12 @@ def test_trace_over_a_field_in_jax():
     assert np.allclose(traced, [[0.5 + 4 / 3]], rtol=1e-5)
 
 
-@pytest.mark.parametrize('name', ['pytorch', 'jax'])
+@pytest.mark.parametrize("name", ["pytorch", "jax"])
 def test_trace_and_composition_on_backend(name):
     """ The identity takes the dtype of the backend, so a matrix inferred
     there traces, and composes with the integer structural matrices on a
     backend whose product does not promote. """
-    pytest.importorskip({'pytorch': 'torch'}.get(name, name))
+    pytest.importorskip({"pytorch": "torch"}.get(name, name))
     with backend(name):
         f = Matrix([[0.5, 1.], [1., 0.25]], 2, 2)
         assert type(f).id(2).dtype == f.dtype
@@ -261,7 +261,7 @@ def test_permutation_on_immutable_backend():
 
 def test_matrix_valued_functor_on_permutation():
     """ Matrix is a MarkovCategory, so it is a valid symmetric codomain. """
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     perm = Permutation(x @ y @ x, [1, 2, 0])
     F = Functor(ob_map={x: 2, y: 3}, ar_map={}, cod=Matrix)
     assert F(perm) == Matrix.permutation([1, 2, 0], [2, 3, 2])
@@ -291,12 +291,12 @@ def test_composition_promotes_dtype():
     assert one_plus_one == Matrix[bool].id(1)
 
 
-@pytest.mark.parametrize('name', ['pytorch', 'jax'])
+@pytest.mark.parametrize("name", ["pytorch", "jax"])
 def test_tensor_of_many_on_backend(name):
     """ The direct sum of three matrices is built on a backend that takes
     the dtypes of two arrays at a time, and on one whose arrays are
     immutable. """
-    pytest.importorskip({'pytorch': 'torch'}.get(name, name))
+    pytest.importorskip({"pytorch": "torch"}.get(name, name))
     with backend(name):
         one, two = Matrix([1.], 1, 1), Matrix([2., 2.], 1, 2)
         result = one.tensor(two, one)
@@ -304,11 +304,11 @@ def test_tensor_of_many_on_backend(name):
         [1, 0, 0, 0], [0, 2, 2, 0], [0, 0, 0, 1]])
 
 
-@pytest.mark.parametrize('name', ['pytorch', 'jax'])
+@pytest.mark.parametrize("name", ["pytorch", "jax"])
 def test_dagger_and_round_on_backend(name):
     """ Transposing, conjugating and rounding call the functions of the
     active backend, whose arrays need not have the methods numpy's have. """
-    pytest.importorskip({'pytorch': 'torch'}.get(name, name))
+    pytest.importorskip({"pytorch": "torch"}.get(name, name))
     m = lambda: Matrix([1j, 2, 3, 4, 5, 6], 2, 3)
     run = lambda: [f.array.tolist() for f in (
         m().transpose(), m().conjugate(), m().dagger(), Matrix.merge(2),
@@ -347,14 +347,14 @@ def test_Matrix_strategy():
     assert type(find(Matrix[bool].strategy(), lambda _: True)) is Matrix[bool]
 
 
-@pytest.mark.parametrize('cls', [Matrix, Tensor])
+@pytest.mark.parametrize("cls", [Matrix, Tensor])
 def test_strategy_max_entries_on_pytorch(cls):
     """ Entries are counted from the dimensions: a torch ``size`` is a
     method. """
     torch = pytest.importorskip("torch")
     from hypothesis import find
     strategy = cls.strategy(max_entries=4)
-    with backend('pytorch'):
+    with backend("pytorch"):
         drawn = find(strategy, lambda x: x.array.numel() > 3)
     assert type(drawn.array) is torch.Tensor and drawn.array.numel() == 4
 
@@ -368,11 +368,11 @@ def test_Matrix_of_backend_scalars_keeps_their_gradient():
     for entries, dom, cod, expected in (
             ([t], 1, 1, 1.), ([0, t], 1, 2, 1.), ([[t, t], [t, t]], 2, 2, 4.)):
         t.grad = None
-        with backend('pytorch'):
+        with backend("pytorch"):
             Matrix(entries, dom, cod).array.sum().backward()
         assert t.grad == expected
     t.grad = None
-    with backend('pytorch'):
+    with backend("pytorch"):
         Matrix[complex]([t], 1, 1).array.real.sum().backward()
     assert t.grad == 1.
 
@@ -385,7 +385,7 @@ def test_asarray_leaves_an_array_alone():
     assert (asarray([0.5, 0.5]) == np.array([0.5, 0.5])).all()
     assert asarray([], dtype=float).shape == (0, )
     jax = pytest.importorskip("jax")
-    with backend('jax'):
+    with backend("jax"):
         assert jax.grad(lambda x: asarray([x, x]).sum())(.5) == 2.
 
 
@@ -450,9 +450,9 @@ def test_Matrix_monoid():
 
 
 def test_Matrix_ar():
-    """ A subscript of Matrix is its own factory, where functors build swaps. """
+    """ A subscript of Matrix is a category of its own, where functors build swaps. """
     assert Matrix[complex].ar is Matrix[complex]
-    x, y = Ty('x'), Ty('y')
+    x, y = Ty("x"), Ty("y")
     F = Functor(ob_map={x: 2, y: 3}, ar_map={}, cod=Matrix[complex])
     assert F(Swap(x, y)).dtype == complex
     assert F(Permutation(x @ y @ x, [1, 2, 0])).dtype == complex
@@ -485,11 +485,11 @@ def test_Matrix_to_tree():
 
 
 def test_repr_leaves_numpy_printoptions_alone():
-    threshold = np.get_printoptions()['threshold']
+    threshold = np.get_printoptions()["threshold"]
     with np.printoptions(threshold=1000):
         repr(Matrix(list(range(25)), 5, 5))
-        assert np.get_printoptions()['threshold'] == 1000
-    assert np.get_printoptions()['threshold'] == threshold
+        assert np.get_printoptions()["threshold"] == 1000
+    assert np.get_printoptions()["threshold"] == threshold
 
 
 def test_Matrix_map_widens():
@@ -561,11 +561,11 @@ def test_repr_nan_inf(matrix):
 
 def test_repr_symbol_named_inf():
     sympy = pytest.importorskip("sympy")
-    inf, nan = sympy.Symbol('inf'), sympy.Symbol('nan')
-    matrix = Matrix[sympy.Expr]([inf, nan + 1, float('nan')], 1, 3)
+    inf, nan = sympy.Symbol("inf"), sympy.Symbol("nan")
+    matrix = Matrix[sympy.Expr]([inf, nan + 1, float("nan")], 1, 3)
     assert "float('nan')" in repr(matrix)
-    env = {'Matrix': Matrix, 'Expr': sympy.Expr, 'Nat': Nat,
-           'inf': inf, 'nan': nan}
+    env = {"Matrix": Matrix, "Expr": sympy.Expr, "Nat": Nat,
+           "inf": inf, "nan": nan}
     other = eval(repr(matrix), env)
     entries = other.array.reshape(-1)
     assert entries[:2].tolist() == [inf, nan + 1]

@@ -42,7 +42,7 @@ the identity, the average of :math:`q P q^T` over the group:
 >>> import numpy as np
 >>> from discopy.group import LinearAction
 >>> x = Dims(Dim(2, 2))
->>> first = Box('first', x, x, module=lambda v: [[1., 0.], [0., 0.]] @ v)
+>>> first = Box("first", x, x, module=lambda v: [[1., 0.], [0., 0.]] @ v)
 >>> rotate = LinearAction.left
 >>> net = average(symmetrise(first, haar(x, 2), rotate, rotate), 100)
 >>> np.random.seed(0)
@@ -77,7 +77,7 @@ def sample(name: str, dom: Dims, cod: Dims, draw: Callable) -> Box:
     Example
     -------
     >>> import numpy as np
-    >>> ones = sample('ones', Dims(3), Dims(2), lambda batch, like: np.ones(
+    >>> ones = sample("ones", Dims(3), Dims(2), lambda batch, like: np.ones(
     ...     batch + (2, )))
     >>> ones.forward(np.zeros((5, 3))).shape
     (5, 2)
@@ -115,7 +115,7 @@ def gaussian(dom: Dims, cod: Dims) -> Box:
             return xp.randn(shape, dtype=like.dtype, device=like.device)
         return numpy.random.standard_normal(shape)
 
-    return sample('gaussian', dom, cod, draw)
+    return sample("gaussian", dom, cod, draw)
 
 
 def haar(dom: Dims, d: int, copies: int = 0) -> Box:
@@ -139,7 +139,7 @@ def haar(dom: Dims, d: int, copies: int = 0) -> Box:
     """
     shape = (copies, d, d) if copies else (d, d)
     noise = gaussian(dom, Dims(Dim(*shape)))
-    return Box('haar', dom, Dims(Dim(*shape)),
+    return Box("haar", dom, Dims(Dim(*shape)),
                module=lambda x: gram_schmidt(
                    noise.module(x)),  # ty: ignore[call-non-callable]
                vjp=noise.vjp)
@@ -164,7 +164,7 @@ def act(name: str, action: Callable, group: Dims, x: Dims,
     >>> import numpy as np
     >>> g, x = Dims(Dim(2, 2)), Dims(2)
     >>> flip = np.array([[0., 1.], [1., 0.]])
-    >>> act('flip', lambda g, v: v @ g.T, g, x).forward(flip, np.eye(2)[0])
+    >>> act("flip", lambda g, v: v @ g.T, g, x).forward(flip, np.eye(2)[0])
     array([0., 1.])
     """
     act_by = action.inverse if inverse else action
@@ -194,7 +194,7 @@ def symmetrise(k: Network, gamma: Network, act_x: Callable,
     >>> import numpy as np
     >>> from discopy.group import LinearAction
     >>> x, g = Dims(Dim(2, 2)), Dims(Dim(2, 2))
-    >>> k = Box('k', x, x, module=lambda v: v)
+    >>> k = Box("k", x, x, module=lambda v: v)
     >>> rotate = LinearAction.left
     >>> net = symmetrise(k, haar(x, 2), rotate, rotate)
     >>> v = np.random.standard_normal((3, 2, 2))
@@ -202,8 +202,8 @@ def symmetrise(k: Network, gamma: Network, act_x: Callable,
     """
     x, group = k.dom, gamma.cod
     return Network.copy(x) >> gamma @ x >> Network.copy(group) @ x\
-        >> group @ act('act_x', act_x, group, x, inverse=True)\
-        >> group @ k >> act('act_y', act_y, group, k.cod)
+        >> group @ act("act_x", act_x, group, x, inverse=True)\
+        >> group @ k >> act("act_y", act_y, group, k.cod)
 
 
 def average(network: Network, m: int) -> Network:
@@ -222,7 +222,7 @@ def average(network: Network, m: int) -> Network:
     Example
     -------
     >>> import numpy as np
-    >>> coin = sample('coin', Dims(1), Dims(1), lambda batch, like: (
+    >>> coin = sample("coin", Dims(1), Dims(1), lambda batch, like: (
     ...     np.random.random(batch + (1, )) < .5).astype(float))
     >>> np.random.seed(0)
     >>> mean = average(coin, 100).to_function()(np.zeros((1, 1)))
@@ -231,6 +231,6 @@ def average(network: Network, m: int) -> Network:
     if m < 1:
         raise ValueError(f"Expected at least one copy, got {m}.")
     y = network.cod
-    mean = Box('mean', y ** m, y, module=lambda *ys: sum(ys) / m)
+    mean = Box("mean", y ** m, y, module=lambda *ys: sum(ys) / m)
     return Network.copy(network.dom, m)\
         >> Network.tensor(*m * [network]) >> mean

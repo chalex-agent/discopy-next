@@ -2,7 +2,7 @@ semantics
 =========
 
 DisCoPy's computational core: concrete categories (functions, matrices,
-tensors, constraint satisfaction problems, finite groups, representations of Hopf algebras)
+tensors, constraint satisfaction problems, scalars, finite groups, representations of Hopf algebras)
 and constructions on categories (opposites, Kleisli categories of monads,
 change of base along a monad, streams, parametric maps, lenses,
 the Int-construction) and monoidal e-graphs, i.e. e-graphs of diagrams with
@@ -16,6 +16,7 @@ sharing.
 
     python
     group
+    scalar
     kleisli
     monad
     enriched

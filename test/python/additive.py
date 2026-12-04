@@ -96,8 +96,8 @@ def test_Hypergraph_pass_token():
     from discopy.python.additive import Function
     from discopy.utils import AxiomError
 
-    x, X = Ty('x'), Function.ob(int)
-    f, g = Box('f', x @ x, x @ x), Box('g', x, x)
+    x, X = Ty("x"), Function.ob(int)
+    f, g = Box("f", x @ x, x @ x), Box("g", x, x)
     seen = []
 
     def step(n, tag):

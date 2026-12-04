@@ -36,15 +36,15 @@ Summary
 from typing import ClassVar
 
 from discopy import rigid, frobenius, messages
+from discopy.abc import RigidCategory
 from discopy.testable import no_strategy
-from discopy.cat import factory
-from discopy.utils import (
-    BinaryBoxConstructor, AxiomError, deprecated_alias, factory_name)
+from discopy.cat import category
+from discopy.utils import export, AxiomError, deprecated_alias
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
 
-@factory
+@category
 class Ty(rigid.Ty):
     """
     A pregroup type is a rigid type.
@@ -60,7 +60,7 @@ class Ty(rigid.Ty):
 
     Example
     -------
-    >>> n = Ty('n')
+    >>> n = Ty("n")
     >>> n.assert_isadjoint(n.l)
     >>> n.assert_isadjoint(n.r)
     >>> assert Cup(n, n.l).dom == n @ n.l
@@ -80,7 +80,7 @@ class Ty(rigid.Ty):
             raise AxiomError(messages.NOT_ADJOINT.format(self, other))
 
 
-@factory
+@category
 class Diagram(frobenius.Diagram):
     """
     A pregroup diagram is a rigid diagram with :class:`Word` boxes.
@@ -97,9 +97,9 @@ class Diagram(frobenius.Diagram):
 
     Example
     -------
-    >>> s, n = Ty('s'), Ty('n')
-    >>> Alice, Bob = Word('Alice', n), Word('Bob', n)
-    >>> loves = Word('loves', n.r @ s @ n.l)
+    >>> s, n = Ty("s"), Ty("n")
+    >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
+    >>> loves = Word("loves", n.r @ s @ n.l)
     >>> grammar = Cup(n, n.r) @ Id(s) @ Cup(n.l, n)
     >>> sentence = grammar << Alice @ loves @ Bob
     >>> print(sentence[:4])
@@ -110,11 +110,11 @@ class Diagram(frobenius.Diagram):
     >>> F = tensor.Functor(ob, ar, dom=Diagram, dtype=bool)
     >>> assert F(sentence)
     """
-    swap_factory: ClassVar[type["Swap"]]
-    permutation_factory: ClassVar[type["Permutation"]]
-    cup_factory: ClassVar[type["Cup"]]
-    cap_factory: ClassVar[type["Cap"]]
-    spider_factory: ClassVar[type["Spider"]]
+    Swap: ClassVar[type["Swap"]]
+    Permutation: ClassVar[type["frobenius.Permutation"]]
+    Cup: ClassVar[type["frobenius.Cup"]]
+    Cap: ClassVar[type["frobenius.Cap"]]
+    Spider: ClassVar[type["Spider"]]
     ob = Ty
 
     def normal_form(self, **params):
@@ -127,9 +127,9 @@ class Diagram(frobenius.Diagram):
 
         Example
         -------
-        >>> s, n = Ty('s'), Ty('n')
-        >>> Alice, Bob = Word('Alice', n), Word('Bob', n)
-        >>> loves = Word('loves', n.r @ s @ n.l)
+        >>> s, n = Ty("s"), Ty("n")
+        >>> Alice, Bob = Word("Alice", n), Word("Bob", n)
+        >>> loves = Word("loves", n.r @ s @ n.l)
         >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
         >>> assert sentence.foliation().normal_form() == sentence.normal_form()
         """
@@ -149,7 +149,8 @@ class Diagram(frobenius.Diagram):
 
         wires = self[len(words):]
         is_pregroup = is_pregroup and all(
-            isinstance(box, (Cup, Cap, Swap)) for box in wires.boxes)
+            isinstance(box, (Diagram.Cup, Diagram.Cap, Swap))
+            for box in wires.boxes)
         if not is_pregroup or not words.cod:
             return rigid.Diagram.normal_form(self, **params)
         return rigid.Diagram.normal_form(words, **params)\
@@ -192,6 +193,7 @@ class Diagram(frobenius.Diagram):
     strategy = no_strategy
 
 
+@Diagram.extend
 class Box(frobenius.Box, Diagram):
     """
     A pregroup box is a frobenius box in a pregroup diagram.
@@ -200,23 +202,8 @@ class Box(frobenius.Box, Diagram):
         return self.flagged(rigid.Box.rotate(self, left))
 
 
-class Cup(frobenius.Cup, Box):
-    """
-    A pregroup cup is a frobenius cup in a pregroup diagram.
-    """
-
-
-class Cap(frobenius.Cap, Box):
-    """
-    A pregroup cap is a frobenius cap in a pregroup diagram.
-    """
-
-
-class Permutation(frobenius.Permutation, Box):
-    "A permutation in a pregroup diagram."
-
-
-class Swap(Permutation, frobenius.Swap, BinaryBoxConstructor, Box):
+@Diagram.extend
+class Swap(Diagram.Permutation, frobenius.Swap, Box):
     """
     A pregroup swap is a frobenius swap in a pregroup diagram.
     """
@@ -225,6 +212,7 @@ class Swap(Permutation, frobenius.Swap, BinaryBoxConstructor, Box):
                 type(self)(self.left.r, self.right.r))
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Box):
     """
     A pregroup spider is a frobenius spider in a pregroup diagram.
@@ -249,22 +237,14 @@ class Word(thue.Word, Box):
 
     dagger = Box.dagger
 
-    def __repr__(self):
-        extra = f", dom={repr(self.dom)}" if self.dom else ""
-        extra += ", is_dagger=True" if self.is_dagger else ""
-        extra += f", z={self.z}" if self.z != 0 else ""
-        extra += "" if self.data is None else f", data={self.data!r}"
-        extra += "".join(f", {name}=False" for name in self.flags())
-        return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{extra})"
-
 
 class Functor(frobenius.Functor):
     """ A pregroup functor is a frobenius functor with a pregroup domain. """
     dom = cod = Diagram
+    requires = RigidCategory
 
 
-def eager_parse(*words, target=Ty('s')):
+def eager_parse(*words, target=Ty("s")):
     """
     Tries to parse a given list of words in an eager fashion.
     """
@@ -275,7 +255,7 @@ def eager_parse(*words, target=Ty('s')):
         for i in range(len(scan) - 1):
             if scan[i: i + 1].r != scan[i + 1: i + 2]:
                 continue
-            cup = Cup(scan[i: i + 1], scan[i + 1: i + 2])
+            cup = Diagram.Cup(scan[i: i + 1], scan[i + 1: i + 2])
             result = result >> Id(scan[: i]) @ cup @ Id(scan[i + 2:])
             scan, fail = result.cod, False
             break
@@ -285,7 +265,7 @@ def eager_parse(*words, target=Ty('s')):
             raise NotImplementedError
 
 
-def brute_force(*vocab, target=Ty('s')):
+def brute_force(*vocab, target=Ty("s")):
     """
     Given a vocabulary, search for grammatical sentences.
     """
@@ -299,12 +279,6 @@ def brute_force(*vocab, target=Ty('s')):
             test.append(words + (word, ))
 
 
-Diagram.box_factory = Box
-Diagram.swap_factory, Diagram.spider_factory = Swap, Spider
-Diagram.permutation_factory = Permutation
-Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-
-
 Id = Diagram.id
 
 
@@ -312,3 +286,6 @@ __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
 
 
 Bubble = Box.from_args
+
+
+export(__name__)

@@ -501,11 +501,16 @@ class Create(ZWBox):
 
     draw_as_spider = True
     color = "blue"
+    serialised_attrs = (
+        "*photons", "internal_states", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self,
                  *photons: int,
                  internal_states: tuple[list[int]] = None):
         self.photons = photons or (1,)
+        if isinstance(internal_states, list) and internal_states\
+                and isinstance(internal_states[0], list):
+            internal_states = tuple(internal_states)  # read from a tree
 
         if internal_states is not None:
             # we define an internal state for each photon
@@ -546,7 +551,7 @@ class Create(ZWBox):
     def __repr__(self):
         args = ", ".join(map(repr, self.photons))
         if self.internal_states is not None:
-            args += f", internal_states={listed(self.internal_states)}"
+            args += f", internal_states={listed(self.internal_states)!r}"
         return f"{factory_name(type(self))}({args})"
 
     __str__ = diagram.unqualified_repr
@@ -760,7 +765,7 @@ class Endo(ZWBox):
     def grad(self, var):
         """Compute the gradient of the scalar with respect to a variable."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         s = self.scalar.diff(var) / self.scalar
         num_op = Split(2) >> Id(1) @ (Select() >> Create()) >> Merge(2)
         d = diagram.Scalar(s) @ (self >> num_op)

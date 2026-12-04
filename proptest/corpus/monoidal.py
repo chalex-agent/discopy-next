@@ -6,11 +6,11 @@ a box, of several outputs or none, and binding a name free around them.
 
 from discopy.monoidal import Box, Constant, TermBase, Ty, Variable, let
 
-x, y = Ty('x'), Ty('y')
-k, h = Constant(Box('k', x, y @ y)), Constant(Box('h', y @ y, x))
-f, e = Constant(Box('f', x, x)), Constant(Box('e', x, Ty()))
-m = Constant(Box('m', x @ y, x))
-a, b, c = Variable('a', x), Variable('b', x), Variable('c', y)
+x, y = Ty("x"), Ty("y")
+k, h = Constant(Box("k", x, y @ y)), Constant(Box("h", y @ y, x))
+f, e = Constant(Box("f", x, x)), Constant(Box("e", x, Ty()))
+m = Constant(Box("m", x @ y, x))
+a, b, c = Variable("a", x), Variable("b", x), Variable("c", y)
 
 nested = let(let(k(a), lambda c, d: k(h(c, d))), lambda c, d: h(c, d))
 argument = f(let(k(a), lambda c, d: h(c, d)))

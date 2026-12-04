@@ -122,7 +122,7 @@ minutes and its score moves by a few hundredths with the order it reads the modu
 unused imports and variables on every pull request, but not unused arguments, which only
 pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
-declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
+declares the `category` member a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
 category of messages the code is not going to follow is disabled there with its reason, as
 `cyclic-import` is: the package imports every module. CI lints on Python 3.14 only, and
@@ -136,7 +136,8 @@ the list only shrinks.
 
 `vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
 `benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
-law decorated `@axiom` counts as used, since the property matrix reads it.
+law decorated `@axiom` counts as used, since the property matrix reads it, and so does a rule
+decorated `@rule`, which the strategies and `discopy.lean` read.
 `.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
 read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
 the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only

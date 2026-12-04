@@ -209,14 +209,14 @@ def test_spiral_diagram_to_cmap(n):
 @case("Diagram → Hypergraph", "transpose snakes", sizes(10, 20, 50))
 def test_transpose_diagram_to_hypergraph(n):
     morphism = generator.transpose_snakes(
-        compact.Box('f', compact.Ty('x'), compact.Ty('x')), n)
+        compact.Box("f", compact.Ty("x"), compact.Ty("x")), n)
     return morphism.to_hypergraph
 
 
 @case("Diagram → CMap", "transpose snakes", sizes(10, 20, 50))
 def test_transpose_diagram_to_cmap(n):
     morphism = generator.transpose_snakes(
-        compact.Box('f', compact.Ty('x'), compact.Ty('x')), n)
+        compact.Box("f", compact.Ty("x"), compact.Ty("x")), n)
     return morphism.to_map
 
 
@@ -224,8 +224,8 @@ def test_transpose_diagram_to_cmap(n):
 
 def test_transpose_snakes_are_absorbed():
     """ Compact graph encodings remove snakes from the wrapped box. """
-    x = compact.Ty('x')
-    f = compact.Box('f', x, x)
+    x = compact.Ty("x")
+    f = compact.Box("f", x, x)
     assert generator.transpose_snakes(
         f, 3).to_hypergraph() == f.to_hypergraph()
     assert generator.transpose_snakes(f, 3).to_map() == f.to_map()
