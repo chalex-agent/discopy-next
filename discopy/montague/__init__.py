@@ -662,9 +662,12 @@ class Lexicon(abstract.Lexicon):
     an abstract term, from Bobcat a :class:`~discopy.lambek.bobcat.Derivation`,
     its tree as depccg writes it or its categorial diagram, and categorial
     terms, see :meth:`__call__`. A word takes its arguments in the order
-    they are said, subject first, e.g. ``loves(Alice)(Bob)``, so that a
-    categorial word, which takes its arguments by its slashes, is permuted
-    on the way, see :func:`to_surface`.
+    they are said, subject first, e.g. ``loves(Alice)(Bob)``. An abstract
+    term or diagram, e.g. SPINDLE's, is read in the order it gives its
+    arguments in, whereas a categorial diagram or term, a Bobcat
+    :class:`~discopy.lambek.bobcat.Derivation` or its tree is reordered by
+    the slashes of its words to the order they are said, see
+    :func:`to_surface`.
 
     Parameters:
         ob_map : The semantic type of each atom, added to :data:`OB_MAP`.
