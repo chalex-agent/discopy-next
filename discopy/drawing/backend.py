@@ -907,6 +907,16 @@ class Backend(ABC):
             if top.y < bottom.y:
                 top, bottom = bottom, top
             typ = getattr(source, "x", None) or getattr(target, "x", None)
+            if top.x == bottom.x and source.kind == "box_dom"\
+                    and target.kind == "box_cod":
+                # A wire through a box drawn as wires, e.g. into a bubble,
+                # has the colours of its dom above the box, of its cod below.
+                middle = Point(top.x, (top.y + bottom.y) / 2)
+                separators += [
+                    ((top, top, middle), getattr(typ.cod, "name", None)),
+                    ((middle, middle, bottom),
+                     getattr(target.x.cod, "name", None))]
+                continue
             separators.append(
                 ((top, control, bottom), getattr(typ.cod, "name", None)))
         for node in graph.box_nodes:
@@ -1197,6 +1207,18 @@ class Backend(ABC):
                 continue  # crossings are drawn on their own
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             color = self.foreground("black", typ)
+            if source.kind == "box_dom" and target.kind == "box_cod"\
+                    and source_position.x == target_position.x\
+                    and color != self.foreground("black", target.x):
+                # A wire into a bubble changes colour where its region does.
+                middle = Point(source_position.x, (
+                    source_position.y + target_position.y) / 2)
+                self.draw_wire(source_position, middle, color=color,
+                               adaptive=self.on_neutral_canvas(typ))
+                self.draw_wire(middle, target_position,
+                               color=self.foreground("black", target.x),
+                               adaptive=self.on_neutral_canvas(target.x))
+                continue
             if params.get("smooth_wires") and not (
                     bend_out or bend_in or is_frame_boundary):
                 middle = (source_position[1] + target_position[1]) / 2
