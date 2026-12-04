@@ -162,6 +162,11 @@ class Layer[category](cat.Box, TestableGeneric):
 
         Parameters:
             diagram : The diagram with holes.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> step = Interchange(Box("f", X, X), Box("g", X, X))
+        >>> assert list(Layer.holes(step.hole.bubble().bubble())) == [step]
         """
         for box in diagram.boxes:
             if isinstance(box.data, Step):
