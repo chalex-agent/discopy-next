@@ -304,13 +304,6 @@ def test_Functor_on_whiskered_Swap():
     from discopy import balanced
     from discopy.matrix import Matrix
     X, Y, Z = map(Ty, "XYZ")
-    bx, by, bz = map(balanced.Ty, "xyz")
-    braided = Functor({X: bx, Y: by, Z: bz}, {}, cod=balanced.Diagram)
-    assert braided(Swap(X, Y) @ Z) == balanced.Braid(bx, by) @ bz
-    assert braided(Permutation(X @ Y @ Z, [2, 0, 1]))\
-        == bx @ balanced.Braid(by, bz) >> balanced.Braid(bx, bz) @ by
-    assert braided(Permutation(X @ Y, [0, 1]))\
-        == balanced.Diagram.id(bx @ by)
     assert [type(box) for box in (Swap(X, Y) @ Z).to_braided().boxes]\
         == [balanced.DualRailBraid]
     widen = Functor({Nat(1): X @ Y}, {})
@@ -348,7 +341,8 @@ def test_Functor_id_on_Permutation():
         assert F(perm) == module.Permutation(
             y @ z @ w @ x @ x, [2, 3, 4, 0, 1])
         assert module.Equation(F(perm), staircase)
-        G = module.Functor({x: 2, y: 3, z: 1, w: 2}, {}, cod=Matrix)
+        G = module.Functor.below(Matrix)(
+            {x: 2, y: 3, z: 1, w: 2}, {}, dom=module.Diagram, cod=Matrix)
         assert G(F(perm)) == G(staircase)
 
 
@@ -594,15 +588,10 @@ def test_term_normal_form_with_exchange():
         "(X @ X)(lambda c, b: let(e(a), lambda: k(b, c, d), offset=1))")
 
 
-def test_term_eval_into_a_braided_category():
-    from discopy import balanced
+def test_term_eval_of_a_permutation():
     X, Y = map(Ty, "XY")
-    bx, by = balanced.Ty("X"), balanced.Ty("Y")
-    f, g = Box("f", Y @ X @ X, X), balanced.Box("g", by @ bx @ bx, bx)
+    f = Box("f", Y @ X @ X, X)
     diagram = Permutation(X @ X @ Y, [2, 0, 1]) >> f
-    F = Functor({X: bx, Y: by}, {f: g}, cod=balanced.Diagram)
-    expected = bx @ balanced.Braid(bx, by) >> balanced.Braid(bx, by) @ bx >> g
-    assert F(diagram) == expected == diagram.to_term().eval(F)
     assert diagram.to_term().eval() == diagram
 
 

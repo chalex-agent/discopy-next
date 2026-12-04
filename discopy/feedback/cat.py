@@ -23,10 +23,10 @@ Summary
 
 Example
 -------
->>> x, y, z = Ob("x"), Ob("y"), Ob("z")
->>> f, g = Box("f", x, y), Box("g", y, z)
+>>> X, Y, Z = map(Ob, "XYZ")
+>>> f, g = Box("f", X, Y), Box("g", Y, Z)
 >>> assert (f >> g).delay() == f.delay() >> g.delay()
->>> assert Arrow.id(x).delay() == Arrow.id(x.delay())
+>>> assert Arrow.id(X).delay() == Arrow.id(X.delay())
 >>> assert f.delay(2) == f.delay().delay() != f
 >>> print((f >> g).delay())
 f.d >> g.d
@@ -35,11 +35,11 @@ The wait is a natural transformation from the identity to the delay, a
 primitive :class:`Wait` at each object, see
 :meth:`~discopy.abc.DelayCategory.wait`.
 
->>> assert Arrow.wait(x) == Wait(x) and Wait(x).cod == x.d
->>> print(f >> Arrow.wait(y))
-f >> Wait(y)
->>> print(Arrow.wait(x) >> f.d)
-Wait(x) >> f.d
+>>> assert Arrow.wait(X) == Wait(X) and Wait(X).cod == X.d
+>>> print(f >> Arrow.wait(Y))
+f >> Wait(Y)
+>>> print(Arrow.wait(X) >> f.d)
+Wait(X) >> f.d
 """
 
 from __future__ import annotations
@@ -68,10 +68,10 @@ class Ob(cat.Ob):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ob("x")
-    >>> assert x.delay(2) == Ob("x", time_step=2) != x
-    >>> assert eval(repr(x.delay())) == x.delay() and str(x.delay()) == "x.d"
-    >>> assert x.delay(2).reset() == x
+    >>> X = Ob("X")
+    >>> assert X.delay(2) == Ob("X", time_step=2) != X
+    >>> assert eval(repr(X.delay())) == X.delay() and str(X.delay()) == "X.d"
+    >>> assert X.delay(2).reset() == X
     """
     serialised_attrs = ("name", "time_step")
 
@@ -165,17 +165,17 @@ class Box(cat.Box, Arrow):
     Example
     -------
     >>> from discopy import feedback
-    >>> f = Box("f", Ob("x"), Ob("y")).delay()
-    >>> assert f.time_step == 1 and f.dom == Ob("x").delay()
-    >>> assert eval(repr(f)) == f and f.reset() == Box("f", Ob("x"), Ob("y"))
+    >>> f = Box("f", Ob("X"), Ob("Y")).delay()
+    >>> assert f.time_step == 1 and f.dom == Ob("X").delay()
+    >>> assert eval(repr(f)) == f and f.reset() == Box("f", Ob("X"), Ob("Y"))
     >>> assert f.dagger().dagger() == f and f.dagger().time_step == 1
 
     A boundary below the box's ``time_step`` is read as the boundary of the
     box at time step zero, so it is delayed, as in :meth:`from_args`:
 
-    >>> g = Box("f", Ob("x"), Ob("y"), time_step=1)
-    >>> assert g == f and g.reset() == Box("f", Ob("x"), Ob("y"))
-    >>> assert Box("f", "x", "y", time_step=1) == f
+    >>> g = Box("f", Ob("X"), Ob("Y"), time_step=1)
+    >>> assert g == f and g.reset() == Box("f", Ob("X"), Ob("Y"))
+    >>> assert Box("f", "X", "Y", time_step=1) == f
     """
     serialised_attrs = cat.Box.serialised_attrs + ("time_step", )
 
@@ -202,9 +202,9 @@ class Box(cat.Box, Arrow):
 
         Example
         -------
-        >>> g = Box("g", Ob("x"), Ob("y"))
+        >>> g = Box("g", Ob("X"), Ob("Y"))
         >>> assert g.bubble(time_step=1) == g.bubble().delay()
-        >>> assert g.bubble(time_step=1).dom == Ob("x").delay()
+        >>> assert g.bubble(time_step=1).dom == Ob("X").delay()
         """
         boundary = [
             given if given is not None
@@ -249,8 +249,8 @@ class Wait(Box):
     Example
     -------
     >>> from discopy import feedback
-    >>> x = Ob("x")
-    >>> assert Wait(x).delay() == Wait(x.d) and eval(repr(Wait(x))) == Wait(x)
+    >>> X = Ob("X")
+    >>> assert Wait(X).delay() == Wait(X.d) and eval(repr(Wait(X))) == Wait(X)
     """
     serialised_attrs = ("arg", "is_dagger")
     arg: Ob = None  # ty: ignore[invalid-assignment]  # shadows Box.arg
@@ -287,18 +287,19 @@ class Functor(cat.Functor):
 
     Example
     -------
-    >>> x, y = Ob("x"), Ob("y")
-    >>> f = Box("f", x, y)
-    >>> F = Functor({x: y, y: x}, {f: f[::-1]})
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y)
+    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
     >>> assert F(f.delay(2)) == F(f).delay(2) == f[::-1].delay(2)
 
     Into a category whose delay is the identity, a time step goes away.
 
     >>> from discopy.python import Function
-    >>> G = Functor({x: int, y: int}, {f: lambda n: n + 1}, cod=Function)
+    >>> G = Functor({X: int, Y: int}, {f: lambda n: n + 1}, cod=Function)
     >>> assert G(f.delay())(41) == 42
     """
     dom = cod = Arrow
+    requires = DelayCategory
 
     def __call__(self, other):
         if isinstance(other, Wait) and hasattr(self.cod, "wait") and (

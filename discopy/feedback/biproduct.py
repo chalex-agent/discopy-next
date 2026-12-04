@@ -38,10 +38,10 @@ Example
 A running sum merges its input with its own output, delayed, then copies it
 out and back:
 
->>> x = Ty("x")
->>> running_sum = (Merge(x) >> Copy(x)).trace()
->>> assert (running_sum.dom, running_sum.cod) == (x, x)
->>> assert Matrix(x, x, [[2]]).delay() == Matrix(x.d, x.d, [[2]])
+>>> X = Ty("X")
+>>> running_sum = (Merge(X) >> Copy(X)).trace()
+>>> assert (running_sum.dom, running_sum.cod) == (X, X)
+>>> assert Matrix(X, X, [[2]]).delay() == Matrix(X.d, X.d, [[2]])
 
 Note
 ----
@@ -73,8 +73,8 @@ class Layer(biproduct.Layer, markov.Layer, comarkov.Layer):
     """
     A biproduct feedback layer is a biproduct layer that delays.
 
-    >>> x = Ty("x")
-    >>> assert Layer(Copy(x), x).delay() == Layer(Copy(x.d), x.d)
+    >>> X = Ty("X")
+    >>> assert Layer(Copy(X), X).delay() == Layer(Copy(X.d), X.d)
     """
 
 
@@ -91,10 +91,10 @@ class Diagram(biproduct.Diagram, markov.Diagram, comarkov.Diagram):
 
     Example
     -------
-    >>> x = Ty("x")
-    >>> f = Box("f", x, x)
-    >>> loop = (Merge(x) >> f >> Copy(x)).trace()
-    >>> assert Equation(loop >> Copy(x), Copy(x) >> loop @ loop)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> loop = (Merge(X) >> f >> Copy(X)).trace()
+    >>> assert Equation(loop >> Copy(X), Copy(X) >> loop @ loop)
     """
     Layer = Layer
     Spider = vars(biproduct.Diagram)["Spider"]
@@ -126,9 +126,9 @@ class Box:
 
     Example
     -------
-    >>> x = Ty("x")
-    >>> f = Box("f", x, x)
-    >>> assert Equation(f.delay() >> Copy(x.d), Copy(x.d) >> f.d @ f.d)
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> assert Equation(f.delay() >> Copy(X.d), Copy(X.d) >> f.d @ f.d)
     """
     serialised_attrs = markov.Box.serialised_attrs
 
@@ -139,8 +139,8 @@ class Matrix:
     A matrix of paths in a biproduct feedback diagram, which delays as its
     wires do.
 
-    >>> x = Ty("x")
-    >>> assert Matrix(x, x @ x, [[1, 1]]) == Diagram.copy(x)
+    >>> X = Ty("X")
+    >>> assert Matrix(X, X @ X, [[1, 1]]) == Diagram.copy(X)
     """
     serialised_attrs = biproduct.Matrix.serialised_attrs
 
@@ -156,8 +156,8 @@ class Copy(biproduct.Copy, Matrix):
     """
     A copy in a biproduct feedback diagram.
 
-    >>> x = Ty("x")
-    >>> assert Copy(x).delay() == Copy(x.d)
+    >>> X = Ty("X")
+    >>> assert Copy(X).delay() == Copy(X.d)
     """
 
 
@@ -166,8 +166,8 @@ class Discard(biproduct.Discard, Copy):
     """
     A discard in a biproduct feedback diagram.
 
-    >>> x = Ty("x")
-    >>> assert Discard(x).dagger() == Noise(x)
+    >>> X = Ty("X")
+    >>> assert Discard(X).dagger() == Noise(X)
     """
 
 
@@ -176,8 +176,8 @@ class Merge(biproduct.Merge, Matrix):
     """
     A merge in a biproduct feedback diagram.
 
-    >>> x = Ty("x")
-    >>> assert Merge(x).delay() == Merge(x.d)
+    >>> X = Ty("X")
+    >>> assert Merge(X).delay() == Merge(X.d)
     """
 
 
@@ -186,9 +186,9 @@ class Noise(biproduct.Noise, Merge):
     """
     A noise in a biproduct feedback diagram.
 
-    >>> x = Ty("x")
-    >>> loop = Box("f", x @ x, x @ x).trace()
-    >>> assert Equation(Noise(x) >> loop, Noise(x))
+    >>> X = Ty("X")
+    >>> loop = Box("f", X @ X, X @ X).trace()
+    >>> assert Equation(Noise(X) >> loop, Noise(X))
     """
 
 

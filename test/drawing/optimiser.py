@@ -11,7 +11,7 @@ from discopy.drawing.optimiser import (
 
 pytest.importorskip("osqp")
 
-x = Ty("x")
+X = Ty("X")
 
 
 def assert_isotopic(drawing):
@@ -34,9 +34,9 @@ def test_layout_is_isotopic(diagram):
 
 
 def test_boxes_stretch_rather_than_wires_bend():
-    f, g = Box("f", x, x ** 3), Box("g", x ** 2, x)
-    u, v = Box("u", Ty(), x ** 3), Box("v", x ** 6, Ty())
-    diagram = u >> g @ f >> x @ f @ x @ x >> v
+    f, g = Box("f", X, X ** 3), Box("g", X ** 2, X)
+    u, v = Box("u", Ty(), X ** 3), Box("v", X ** 6, Ty())
+    diagram = u >> g @ f >> X @ f @ X @ X >> v
     drawing = to_drawing(diagram)
     assert diagram.to_drawing().width == 6.5
     assert drawing.width == 6  # the six inputs of v, a unit apart
@@ -46,8 +46,8 @@ def test_boxes_stretch_rather_than_wires_bend():
 
 
 def test_width_against_straightness():
-    f, g = Box("f", x, x @ x), Box("g", x @ x, x)
-    diagram = f @ x >> x @ g
+    f, g = Box("f", X, X @ X), Box("g", X @ X, X)
+    diagram = f @ X >> X @ g
     straight, narrow = (
         to_drawing(diagram, width=w) for w in (1, 10))
     assert narrow.width < straight.width
@@ -57,24 +57,24 @@ def test_width_against_straightness():
 
 
 def test_unit_on_the_nose():
-    qp = OpenQP.functor()(Box("f", x, x @ x))
-    assert OpenQP.id(x) >> qp == qp == qp >> OpenQP.id(x @ x)
+    qp = OpenQP.functor()(Box("f", X, X @ X))
+    assert OpenQP.id(X) >> qp == qp == qp >> OpenQP.id(X @ X)
 
 
 def test_one_box_at_a_time():
     with pytest.raises(NotImplementedError):
-        OpenQP.from_drawing((Box("f", x, x) @ Box("g", x, x)).to_drawing())
+        OpenQP.from_drawing((Box("f", X, X) @ Box("g", X, X)).to_drawing())
 
 
 def test_a_picture_has_no_dagger():
-    drawing = to_drawing(Box("f", x, x @ x) >> Box("g", x @ x, x))
+    drawing = to_drawing(Box("f", X, X @ X) >> Box("g", X @ X, X))
     assert drawing.wire_nodes
     with pytest.raises(NotImplementedError):
         drawing.dagger()
 
 
 def test_waypoints_are_drawn_as_curves(tmp_path):
-    drawing = to_drawing(Box("f", x, x @ x) >> Box("g", x @ x, x))
+    drawing = to_drawing(Box("f", X, X @ X) >> Box("g", X @ X, X))
     waypoints = [(u, v) for u, v in drawing.edges
                  if "wire" in (u.kind, v.kind)
                  and drawing.positions[u] != drawing.positions[v]]
@@ -87,25 +87,25 @@ def test_waypoints_are_drawn_as_curves(tmp_path):
 def test_every_backend_draws_waypoints(tmp_path, params):
     if params:
         pytest.importorskip("typst")
-    drawing = to_drawing(Box("f", x, x @ x) >> Box("g", x @ x, x))
+    drawing = to_drawing(Box("f", X, X @ X) >> Box("g", X @ X, X))
     path = tmp_path / ("out.svg" if params else "out.png")
     drawing.draw(path=str(path), **params)
     assert path.exists() and path.stat().st_size
 
 
 def test_weights_are_not_negative():
-    qp = OpenQP.functor()(Box("f", x, x))
+    qp = OpenQP.functor()(Box("f", X, X))
     for weights in [dict(width=-1), dict(bend=-1), dict(square=-1)]:
         with pytest.raises(ValueError):
             qp.solve(**weights)
 
 
-px, py = pivotal.Ty("x"), pivotal.Ty("y")
+PX, PY = pivotal.Ty("X"), pivotal.Ty("Y")
 
 
 def test_a_waypoint_on_an_end_draws_nothing(tmp_path):
     drawing = to_pivotal_drawing(
-        px @ pivotal.Cap(px.r, px) >> pivotal.Cup(px, px.r) @ px)
+        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX)
     curves = [(u, v) for u, v in drawing.edges if "wire" in (u.kind, v.kind)
               and drawing.positions[u] != drawing.positions[v]]
     drawing.draw(path=str(tmp_path / "out.tikz"), to_tikz=True)
@@ -115,13 +115,13 @@ def test_a_waypoint_on_an_end_draws_nothing(tmp_path):
 
 def test_snake_is_pulled_straight():
     drawing = to_pivotal_drawing(
-        px @ pivotal.Cap(px.r, px) >> pivotal.Cup(px, px.r) @ px)
+        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX)
     xs = [p.x for p in drawing.positions.values()]
     assert max(xs) - min(xs) < .05
 
 
 @pytest.mark.parametrize("box", [
-    pivotal.Box("f", px, py), pivotal.Box("g", px @ px, py)])
+    pivotal.Box("f", PX, PY), pivotal.Box("g", PX @ PX, PY)])
 def test_transpose_is_upside_down(box):
     drawing = to_pivotal_drawing(box.transpose())
     angle, = (b.angle for b in drawing.boxes if b.name == box.name)
@@ -130,9 +130,9 @@ def test_transpose_is_upside_down(box):
 
 def test_words_turn_to_the_verb():
     from discopy.lambek.pregroup import Ty, Word, Cup
-    s, n = Ty("s"), Ty("n")
-    sentence = Word("Alice", n) @ Word("loves", n.r @ s @ n.l)\
-        @ Word("Bob", n) >> Cup(n, n.r) @ s @ Cup(n.l, n)
+    S, N = map(Ty, "SN")
+    sentence = Word("Alice", N) @ Word("loves", N.r @ S @ N.l)\
+        @ Word("Bob", N) >> Cup(N, N.r) @ S @ Cup(N.l, N)
     planar = PlanarMap.from_drawing(to_drawing(sentence))
     z = planar.solve()
     assert planar.is_valid(z) and planar.energy(z) < planar.energy(
@@ -143,7 +143,7 @@ def test_words_turn_to_the_verb():
 
 
 def test_crossing_wires_are_not_valid():
-    f = pivotal.Box("f", px @ px, px @ px)
+    f = pivotal.Box("f", PX @ PX, PX @ PX)
     planar = PlanarMap.from_drawing(to_drawing(f))
     assert planar.is_valid(planar.start)
     z, top = planar.start.copy(), planar.offset("top")
@@ -153,7 +153,7 @@ def test_crossing_wires_are_not_valid():
 
 def test_a_wire_crossing_itself_is_not_valid():
     snake = PlanarMap.from_drawing(to_drawing(
-        px @ pivotal.Cap(px.r, px) >> pivotal.Cup(px, px.r) @ px))
+        PX @ pivotal.Cap(PX.r, PX) >> pivotal.Cup(PX, PX.r) @ PX))
     z, points = snake.start.copy(), snake.offset("points")
     z[points: points + 2] = .3, .4
     assert not snake.is_valid(z)
@@ -161,18 +161,18 @@ def test_a_wire_crossing_itself_is_not_valid():
 
 def test_the_frame_holds_the_boxes():
     drawing = to_pivotal_drawing(
-        pivotal.Box("f", px @ px @ px, py).transpose())
+        pivotal.Box("f", PX @ PX @ PX, PY).transpose())
     corners = drawing.framed().positions.values()
     assert max(p.x for p in corners) <= drawing.width
     assert max(p.y for p in corners) <= drawing.height
 
 
 def test_wires_alone_have_height():
-    for diagram in [monoidal.Id(Ty("x", "y")), pivotal.Id(px)]:
+    for diagram in [monoidal.Id(Ty("X", "Y")), pivotal.Id(PX)]:
         drawing = to_drawing(diagram)
         assert drawing.height == 1 == max(
             p.y for p in drawing.positions.values())
-    drawing = to_pivotal_drawing(pivotal.Id(px))
+    drawing = to_pivotal_drawing(pivotal.Id(PX))
     assert drawing.height == max(p.y for p in drawing.positions.values()) > .5
 
 
@@ -193,9 +193,9 @@ def test_the_empty_diagram():
 
 
 def test_what_it_does_not_draw():
-    a = symmetric.Ty("a")
+    A = symmetric.Ty("A")
     with pytest.raises(NotImplementedError):
-        PlanarMap.from_drawing(to_drawing(symmetric.Swap(a, a)))
+        PlanarMap.from_drawing(to_drawing(symmetric.Swap(A, A)))
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
-            pivotal.Cap(px, px.l) >> pivotal.Cup(px, px.l)))
+            pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))

@@ -63,7 +63,7 @@ from copy import copy
 from dataclasses import dataclass
 
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
-from discopy.abc import BalancedCategory
+from discopy.abc import BalancedCategory, BraidedCategory
 from discopy.cat import factory, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
@@ -327,6 +327,7 @@ class Functor(braided.Functor):
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
+    requires = BalancedCategory
 
 
 @Diagram.factory
@@ -366,6 +367,7 @@ class DualRail(Functor):
     :meth:`Diagram.to_braided`
     """
     cod = Diagram
+    requires = BraidedCategory
     composes = False
     DualRailTwist = DualRailTwist
     DualRailBraid = DualRailBraid

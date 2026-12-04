@@ -32,13 +32,13 @@ The promotion of an arrow ``!x -> y`` to ``!x -> !y`` is the digging then
 the bang, and derelicting it is the arrow up to the comonad laws, which the
 free category does not quotient by.
 
->>> x, y = Ob("x"), Ob("y")
->>> g = Box("g", x.bang(), y)
->>> promotion = Digging(x) >> g.bang()
->>> assert (promotion.dom, promotion.cod) == (x.bang(), y.bang())
->>> assert promotion >> Dereliction(y) != g
->>> print(promotion >> Dereliction(y))
-Digging(x) >> (g).bang() >> Dereliction(y)
+>>> X, Y = map(Ob, "XY")
+>>> g = Box("g", X.bang(), Y)
+>>> promotion = Digging(X) >> g.bang()
+>>> assert (promotion.dom, promotion.cod) == (X.bang(), Y.bang())
+>>> assert promotion >> Dereliction(Y) != g
+>>> print(promotion >> Dereliction(Y))
+Digging(X) >> (g).bang() >> Dereliction(Y)
 """
 
 from __future__ import annotations
@@ -66,9 +66,9 @@ class Ob(cat.Ob):
 
         Example
         -------
-        >>> x = Ob("x")
-        >>> assert x.bang() == BangOb(x) != x
-        >>> assert eval(str(x.bang().bang())) == x.bang().bang()
+        >>> X = Ob("X")
+        >>> assert X.bang() == BangOb(X) != X
+        >>> assert eval(str(X.bang().bang())) == X.bang().bang()
         """
         return self.Bang(self)
 
@@ -83,9 +83,9 @@ class BangOb(Ob):
     Example
     -------
     >>> from discopy import linear
-    >>> x = Ob("x")
-    >>> assert eval(repr(BangOb(x))) == BangOb(x)
-    >>> assert str(BangOb(x)) == "x.bang()"
+    >>> X = Ob("X")
+    >>> assert eval(repr(BangOb(X))) == BangOb(X)
+    >>> assert str(BangOb(X)) == "X.bang()"
     """
     serialised_attrs = ("arg", )
     ob = Ob
@@ -157,10 +157,10 @@ class Arrow(cat.Arrow, ComonadCategory):
 
         Example
         -------
-        >>> x, y = Ob("x"), Ob("y")
-        >>> f = Box("f", x, y)
-        >>> assert f.bang() == Bang(f) and f.bang().dom == x.bang()
-        >>> assert Arrow.id(x).bang() != Arrow.id(x.bang())
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y)
+        >>> assert f.bang() == Bang(f) and f.bang().dom == X.bang()
+        >>> assert Arrow.id(X).bang() != Arrow.id(X.bang())
         """
         return self.Bang(self)
 
@@ -187,9 +187,9 @@ class Bang(Arrow.Box):
     Example
     -------
     >>> from discopy import linear
-    >>> x, y = Ob("x"), Ob("y")
-    >>> f = Box("f", x, y)
-    >>> assert Bang(f).dom == x.bang() and Bang(f).cod == y.bang()
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y)
+    >>> assert Bang(f).dom == X.bang() and Bang(f).cod == Y.bang()
     >>> assert eval(repr(Bang(f))) == Bang(f) and eval(str(Bang(f))) == Bang(f)
     >>> print(Bang(f >> f[::-1]))
     (f >> f[::-1]).bang()
@@ -221,10 +221,10 @@ class Structural(cat.Structural, Arrow.Box):
         A structural box has no dagger, but for the exchange of
         :mod:`linear.monoidal <discopy.linear.monoidal>`.
 
-        >>> Dereliction(Ob("x")).dagger()
+        >>> Dereliction(Ob("X")).dagger()
         Traceback (most recent call last):
         ...
-        discopy.utils.AxiomError: Dereliction(x) has no dagger: ...
+        discopy.utils.AxiomError: Dereliction(X) has no dagger: ...
         """
         raise AxiomError(messages.BANG_HAS_NO_DAGGER.format(self))
 
@@ -240,8 +240,8 @@ class Dereliction(Structural):
 
     Example
     -------
-    >>> x = Ob("x")
-    >>> assert Dereliction(x).dom == x.bang() and Dereliction(x).cod == x
+    >>> X = Ob("X")
+    >>> assert Dereliction(X).dom == X.bang() and Dereliction(X).cod == X
     """
     serialised_attrs = ("x", )
     drawing_name = "ε"
@@ -261,8 +261,8 @@ class Digging(Structural):
 
     Example
     -------
-    >>> x = Ob("x")
-    >>> assert Digging(x).cod == x.bang().bang()
+    >>> X = Ob("X")
+    >>> assert Digging(X).cod == X.bang().bang()
     """
     serialised_attrs = ("x", )
     drawing_name = "δ"
@@ -281,20 +281,22 @@ for law in sorted(set(ComonadCategory.axioms) - set(Category.axioms)):
 @Arrow.extend
 class Functor(cat.Functor):
     """
-    A functor from the free comonad category: into a comonad category it
+    A functor from the free comonad category into a comonad category, which
     sends a :class:`BangOb`, a :class:`Bang` and the structural boxes through
-    the bang and the structure of its codomain, and into any other category
-    through its ``ob_map`` and ``ar_map``.
+    the bang and the structure of its codomain. Into any other category, map
+    with the functor :meth:`~discopy.cat.Functor.below` it, which takes them
+    through its ``ob_map`` and ``ar_map`` like generators.
 
     Example
     -------
-    >>> x, y = Ob("x"), Ob("y")
-    >>> f = Box("f", x, y)
-    >>> F = Functor({x: y, y: x}, {f: f[::-1]})
-    >>> assert F(Digging(x) >> f.bang().bang() >> Dereliction(y).bang())\\
-    ...     == Digging(y) >> f[::-1].bang().bang() >> Dereliction(x).bang()
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y)
+    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+    >>> assert F(Digging(X) >> f.bang().bang() >> Dereliction(Y).bang())\\
+    ...     == Digging(Y) >> f[::-1].bang().bang() >> Dereliction(X).bang()
     """
     dom = cod = Arrow
+    requires = ComonadCategory
 
     @property
     def has_bang(self) -> bool:

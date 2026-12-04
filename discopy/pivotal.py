@@ -90,14 +90,14 @@ class Wire(feedback.Wire, rigid.Wire):
     Example
     -------
     >>> from discopy import pivotal
-    >>> x = Wire("x", time_step=2)
-    >>> assert x.l == x.r == Wire("x", 1, time_step=2) and x.l.l == x
-    >>> assert eval(repr(x.l)) == x.l and str(x.l) == "x.r.d.d"
+    >>> X = Wire("X", time_step=2)
+    >>> assert X.l == X.r == Wire("X", 1, time_step=2) and X.l.l == X
+    >>> assert eval(repr(X.l)) == X.l and str(X.l) == "X.r.d.d"
 
     The delay is strong monoidal, so it commutes with the adjoints.
 
-    >>> y = Wire("y")
-    >>> assert y.delay().r == y.r.delay() and y.delay() != y
+    >>> Y = Wire("Y")
+    >>> assert Y.delay().r == Y.r.delay() and Y.delay() != Y
     """
     serialised_attrs = ("name", "z", "dom", "cod", "*", "time_step")
 
@@ -972,6 +972,8 @@ class Functor:
     >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
     >>> assert Functor.id(Diagram)(matching) == matching
     """
+    requires = PivotalCategory
+
     def __call__(self, other):
         if isinstance(other, TemperleyLieb):
             result = self(other.to_generators())

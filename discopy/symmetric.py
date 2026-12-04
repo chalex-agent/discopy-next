@@ -819,11 +819,7 @@ class Functor(balanced.Functor):
     that rule in the codomain, on the images of its wires, one block per
     wire, as any generator is, see :meth:`cat.Functor.__call__`: a native
     permutation box when the codomain has one, so that the identity functor
-    is the identity and a functor commutes with whiskering on the nose. The
-    rule is admissible, i.e. derived from the braid: into a codomain with
-    braids and no permutations, a swap is sent to the braid of the images of
-    its wires and any other permutation to the image of its swaps, see
-    :meth:`Permutation.to_swaps`.
+    is the identity and a functor commutes with whiskering on the nose.
 
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
@@ -831,26 +827,18 @@ class Functor(balanced.Functor):
     >>> assert Functor.id(Diagram)(Swap(X, Y)) == Swap(X, Y)
     >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
     >>> assert G(Swap(X, Y) @ Z) == G(Swap(X, Y)) @ G(Z)
-    >>> bx, by, bz = map(balanced.Ty, "xyz")
-    >>> F = Functor({X: bx, Y: by, Z: bz}, {}, cod=balanced.Diagram)
-    >>> print(F(Swap(X, Y) @ Z))
-    Braid(x, y) @ z
+
+    A balanced category is not symmetric, so it is no codomain of a symmetric
+    functor:
+
+    >>> Functor({}, {}, cod=balanced.Diagram)
+    Traceback (most recent call last):
+    ...
+    TypeError: symmetric.Functor requires a codomain of \
+abc.SymmetricCategory, got balanced.Diagram.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Swap) and not hasattr(self.cod, "permutation")\
-                and hasattr(self.cod, "braid"):
-            return self.cod.braid(self(other.left), self(other.right))
-        if isinstance(other, Permutation) and not isinstance(other, Swap)\
-                and not hasattr(self.cod, "permutation"):
-            swaps, dom = other.to_swaps(), other.dom
-            if len(swaps) != 1:
-                return self(swaps)
-            i = next(i for i, j in enumerate(other.perm) if i != j)
-            swap = other.Swap(dom[i:i + 1], dom[i + 1:i + 2])
-            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
-        return super().__call__(other)
+    requires = SymmetricCategory
 
 
 @Diagram.extend
@@ -866,7 +854,12 @@ class DualRail(balanced.DualRail, Functor):
     """
     def __call__(self, other):
         if isinstance(other, Permutation) and not isinstance(other, Swap):
-            return Functor.__call__(self, other)
+            swaps, dom = other.to_swaps(), other.dom
+            if len(swaps) != 1:
+                return self(swaps)
+            i = next(i for i, j in enumerate(other.perm) if i != j)
+            swap = other.Swap(dom[i:i + 1], dom[i + 1:i + 2])
+            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
         return super().__call__(other)
 
 

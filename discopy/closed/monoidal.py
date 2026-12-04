@@ -37,8 +37,8 @@ Axioms
 
 :meth:`Diagram.curry` and :meth:`Diagram.uncurry` are inverses.
 
->>> x, y, z = map(Ty, "xyz")
->>> f, g, h = Box("f", x, z << y), Box("g", x @ y, z), Box("h", y, x >> z)
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> f, g, h = Box("f", X, Z << Y), Box("g", X @ Y, Z), Box("h", Y, X >> Z)
 
 >>> Equation(f.uncurry(left=True).curry(left=True), f).draw(
 ...     doctest="docs/_static/biclosed/curry-left.svg", margins=(0.1, 0.05))
@@ -79,7 +79,6 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable,
     Testable, TestableGeneric, axiom)
-from discopy.drawing import Drawing
 from discopy.cat import AlphaEquivalence, Renamed, factory
 # pylint: disable-next=unused-import  # still imported from this module
 from discopy.cat import Canonical  # noqa: F401
@@ -145,9 +144,9 @@ class Ty(monoidal.Ty):
         the default one of the two: the type itself when the exponent is the
         unit, as is any exponential of the unit.
 
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert x ** y == x << y and str(x ** y) == "(x << y)"
-        >>> assert x ** Ty() == x << Ty() == Ty() >> x == x
+        >>> X, Y = map(Ty, "XY")
+        >>> assert X ** Y == X << Y and str(X ** Y) == "(X << Y)"
+        >>> assert X ** Ty() == X << Ty() == Ty() >> X == X
         """
         return self.over(other)
 
@@ -213,8 +212,8 @@ class Ty(monoidal.Ty):
         another level, which raises. A pickled :class:`Exp` of no side
         becomes the ``over`` of its base.
 
-        >>> assert Ty(cat.Ob("x")) == Ty("x") == Ty(Wire("x"))
-        >>> Ty(monoidal.Wire("x"))
+        >>> assert Ty(cat.Ob("X")) == Ty("X") == Ty(Wire("X"))
+        >>> Ty(monoidal.Wire("X"))
         Traceback (most recent call last):
         ...
         TypeError: Expected closed.monoidal.Wire, got monoidal.Wire instead.
@@ -230,8 +229,8 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert (x ** y).is_exp and (x ** y @ Ty()).is_exp
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X ** Y).is_exp and (X ** Y @ Ty()).is_exp
         """
         return len(self) == 1 and isinstance(self.inside[0], Exp)
 
@@ -242,8 +241,8 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert (x << y).is_over and (x << y @ Ty()).is_over
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X << Y).is_over and (X << Y @ Ty()).is_over
         """
         return len(self) == 1 and isinstance(self.inside[0], Over)
 
@@ -254,8 +253,8 @@ class Ty(monoidal.Ty):
 
         Example
         -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert (x >> y).is_under and (x >> y @ Ty()).is_under
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X >> Y).is_under and (X >> Y @ Ty()).is_under
         """
         return len(self) == 1 and isinstance(self.inside[0], Under)
 
@@ -282,8 +281,8 @@ class Exp(Wire):
         base : The base type.
         exponent : The exponent type.
 
-    >>> x, y = Ty("x"), Ty("y")
-    >>> assert Exp(x, y) == Over(x, y) and Ty(Exp(x, y)) == x ** y
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Exp(X, Y) == Over(X, Y) and Ty(Exp(X, Y)) == X ** Y
     """
     serialised_attrs = ("base", "exponent")
 
@@ -413,7 +412,7 @@ class Diagram(monoidal.Diagram, ClosedMonoidalCategory):
         Currying no type is the identity, as an exponential of the unit is
         its base.
 
-        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> f = Box("f", Ty("X"), Ty("Y"))
         >>> assert f.curry(0) == f
         """
         return self.Curry(self, n, left) if n else self
@@ -522,8 +521,8 @@ class Eval(Diagram.Box):
         An evaluation has no dagger, which would be a coevaluation: a closed
         category has none unless its exponentials are dual objects.
 
-        >>> x, y = Ty("x"), Ty("y")
-        >>> Eval(x << y).dagger()
+        >>> X, Y = map(Ty, "XY")
+        >>> Eval(X << Y).dagger()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: An evaluation has no dagger.
@@ -537,9 +536,9 @@ class Eval(Diagram.Box):
 
         Example
         -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert Eval(x << y).rule == Diagram.ev_left
-        >>> assert Eval(y >> x, left=False).rule == Diagram.ev_right
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Eval(X << Y).rule == Diagram.ev_left
+        >>> assert Eval(Y >> X, left=False).rule == Diagram.ev_right
         """
         return getattr(self.ar, "ev_left" if self.left else "ev_right")
 
@@ -550,7 +549,7 @@ class Eval(Diagram.Box):
 
         Example
         -------
-        >>> ev = Eval(Ty("x") << Ty("y"))
+        >>> ev = Eval(Ty("X") << Ty("Y"))
         >>> assert ev.rule(**ev.premises) == ev
         """
         return {"base": self.x.base, "exponent": self.x.exponent}
@@ -572,8 +571,8 @@ class Curry(Diagram.Box):
 
     Example
     -------
-    >>> x, y, z = map(Ty, "xyz")
-    >>> print(Curry(Box("f", x @ y, z)))
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> print(Curry(Box("f", X @ Y, Z)))
     Curry(f, 1, True)
     """
     serialised_attrs = ("*args", "n", "left")
@@ -599,8 +598,8 @@ class Curry(Diagram.Box):
         A curry has no dagger, which would uncurry an exponential in the
         domain of a diagram.
 
-        >>> x = Ty("x")
-        >>> Box("f", x @ x, x).curry().dagger()
+        >>> X = Ty("X")
+        >>> Box("f", X @ X, X).curry().dagger()
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: A curry has no dagger.
@@ -629,7 +628,7 @@ class Functor(monoidal.Functor):
     to terms, it sends the term to a term rather than evaluating it to a
     morphism:
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x = (Y << X)("f"), X("x")
     >>> F = Functor(ob_map={X: Ty("A"), Y: Ty("B")},
     ...             ar_map={f: (Ty("B") << Ty("A"))("g"), x: Ty("A")("a")})
@@ -653,6 +652,7 @@ class Functor(monoidal.Functor):
     discopy.utils.AxiomError: Expected a term of type (B << A) for ...
     """
     dom = cod = Diagram
+    requires = ClosedMonoidalCategory
 
     def __call__(self, other):
         if isinstance(other, TermBase):
@@ -670,13 +670,9 @@ class Functor(monoidal.Functor):
                     return getattr(base, attr)(exponent)
                 if hasattr(self.cod, attr):
                     return getattr(self.cod, attr)(base, exponent)
-        if isinstance(other, Curry) and hasattr(self.cod, "curry"):
+        if isinstance(other, Curry):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
-        if self.cod is Drawing:
-            if isinstance(other, Ty) and other.inside == (other, ):
-                # Avoid infinite recursion when drawing.
-                return self.ob_map[other]
         return super().__call__(other)
 
     def map_variable(self, variable: Variable, context: dict) -> Variable:
@@ -812,7 +808,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     empty (i.e. the diagram is a process not a state) then the constant is a
     given a function type with the argument coming either the left or right:
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> x, f, g = X("x"), (X >> Y)("f"), (Y << X)("g")
 
     Terms can be the :class:`Application` of a function to an argument from its
@@ -834,7 +830,7 @@ class TermBase(Serialisable, AlphaEquivalence):
     Terms are required to be linear and planar, they are drawn as the diagram
     they evaluate to:
 
-    >>> N, S = Ty("N"), Ty("S")
+    >>> N, S = map(Ty, "NS")
     >>> Alice, loves, Bob = N("Alice"), ((N >> S) << N)("loves"), N("Bob")
     >>> Alice(loves(Bob), left=True).draw(
     ...     doctest="docs/_static/biclosed/alice-loves-bob.svg",
@@ -936,7 +932,7 @@ class TermBase(Serialisable, AlphaEquivalence):
         """
         The hypergraph of a term is that of its evaluation.
 
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> f, x = (Y << X)("f"), X("x")
         >>> assert f(x).to_hypergraph() == f(x).eval().to_hypergraph()
         """
@@ -1009,7 +1005,7 @@ class TermBase(Serialisable, AlphaEquivalence):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> term = TermBase.generate(Y << X, [8, 0, 0], [X], "xy")
         >>> print(term)
         Ty()(lambda: X(lambda x0: (Y << X)('c0')(x0)))
@@ -1153,8 +1149,8 @@ class Constant(TermBase):
         as a functor sends a box missing from it to its namesake, see
         :meth:`cat.Functor.default`.
 
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert Functor({x: y}, {})(x("c")) == y("c")
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Functor({X: Y}, {})(X("c")) == Y("c")
         """
         if isinstance(functor.ar_map.mapping, Mapping)\
                 and self.box not in functor.ar_map.mapping:
@@ -1339,7 +1335,7 @@ class Lambda(TermBase):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> term = Ty()(lambda: X(lambda x: (Y << X)("f")(x)))
     >>> assert isinstance(term, Lambda) and term.cod == Y << X
     >>> assert term.eval() == (Box("f", Ty(), Y << X) @ X >> Eval(Y << X))\\
@@ -1465,7 +1461,7 @@ class Kappa(Lambda):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f = (Y << X)("f")
     >>> term = X(lambda x: f(x))
     >>> assert isinstance(term, Kappa) and term.cod == Y
@@ -1530,7 +1526,7 @@ class Sampler:
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> sampler = Sampler(TermBase, iter([]), [X], "x")
     >>> print(sampler.spine(Y, (Variable("x0", X), )))
     (Y << X)('c0')(x0)
@@ -1721,7 +1717,7 @@ class AlphaEquation(cat.AlphaEquation, Equation):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f = (Y << X)("f")
     >>> assert AlphaEquation(X(lambda x: f(x)), X(lambda y: f(y)))
     >>> assert not AlphaEquation(f(Variable("x", X)), f(Variable("y", X)))

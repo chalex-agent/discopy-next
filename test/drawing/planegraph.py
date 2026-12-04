@@ -951,8 +951,8 @@ def test_Drawing_validate_attributes_of_a_bubble():
     or end on them in a frame, rather than through their box nodes
     (next#917). """
     a, b, c, d = map(monoidal.Ty, "abcd")
-    f = monoidal.Box('f', a, a)
-    g = monoidal.Box('g', a @ b, c @ d).to_drawing()
+    f = monoidal.Box("f", a, a)
+    g = monoidal.Box("g", a @ b, c @ d).to_drawing()
     for drawing in (f.bubble().to_drawing(), f.bubble().bubble().to_drawing(),
                     g.bubble(draw_as_square=True), g.bubble(d @ c @ c, b),
                     g.frame(g)):
@@ -1388,9 +1388,9 @@ def test_slide_a_state_or_an_effect_through_a_braid():
     gone on the other side, where the braid with the unit is an identity
     (next#891). """
     from discopy import braided
-    x, z = braided.Ty('x'), braided.Ty('z')
-    for box in (braided.Box('s', braided.Ty(), x),
-                braided.Box('e', x, braided.Ty())):
+    x, z = braided.Ty("x"), braided.Ty("z")
+    for box in (braided.Box("s", braided.Ty(), x),
+                braided.Box("e", x, braided.Ty())):
         for left in (True, False):
             for down in (True, False):
                 step = braided.Slide(box, z, left=left, down=down)
@@ -1403,8 +1403,8 @@ def test_slide_a_state_or_an_effect_through_a_braid():
                 assert all(x0 <= p.x <= x1 and y0 <= p.y <= y1
                            for node, p in middle.positions.items()
                            if node.data.get("j") not in (None, j))
-    u, v = braided.Ty('u'), braided.Ty('v')
-    step = braided.Slide(braided.Box('s', braided.Ty(), x), z)
+    u, v = braided.Ty("u"), braided.Ty("v")
+    step = braided.Slide(braided.Box("s", braided.Ty(), x), z)
     loop = braided.Braid(u, v) >> braided.Braid(u, v)[::-1]
     a, b = (step.dom @ loop).to_drawing(), (step.cod @ u @ v).to_drawing()
     with raises(ValueError):
