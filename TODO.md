@@ -46,7 +46,7 @@
 
 - [x] alpha: Sort, Prop, Formula (closed.markov.TermBase), Top, Bottom, Not, And, Or, Implies, Iff, the dunders, str and LaTeX
 - [x] beta: Forall(T), Exists(T) for any T, Eq(X), T.forall/T.exists, multi-variable quantifiers
-- [ ] eval(model): direct evaluation, finite higher order up to order 3
+- [x] eval(model): direct evaluation, finite higher order up to order 3
 - [ ] to_diagram: alpha, first-order beta, higher order through P(T) and In(T)
 - [ ] to_formula on alpha.Diagram and beta.Diagram, Formula.from_diagram, semantic round trip
 - [ ] tests: unit tests, Hypothesis agreement properties, proptest -k peirce
