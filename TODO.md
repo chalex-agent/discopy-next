@@ -14,9 +14,9 @@
 >
 > > channel.Functor is one with channels as codomain right? yeah compact sounds right
 
-- [ ] requires on cat.Functor, checked in its constructor, and on every functor class per the inventory of #771
-- [ ] linear functors require LinearCategory; their codomains declare it
-- [ ] dual rail is a braided.Functor; pregroup requires RigidCategory; quantum.channel.Functor requires CompactCategory
-- [ ] every codomain the rule rejects declares its level, neural and test-only ones included, or the test uses a functor one level down
-- [ ] call-time fallbacks (hasattr on the codomain) deleted
-- [ ] changelog, ADR, every check of CONTRIBUTING.md
+- [WIP] @T-01a23e63-c209-763a-b492-1f49b1b4de2b-2026-12-04 00:12 requires on cat.Functor, checked in its constructor, and on every functor class per the inventory of #771
+- [WIP] @T-01a23e63-c209-763a-b492-1f49b1b4de2b-2026-12-04 00:12 linear functors require LinearCategory; their codomains declare it
+- [WIP] @T-01a23e63-c209-763a-b492-1f49b1b4de2b-2026-12-04 00:12 dual rail is a braided.Functor; pregroup requires RigidCategory; quantum.channel.Functor requires CompactCategory
+- [WIP] @T-01a23e63-c209-763a-b492-1f49b1b4de2b-2026-12-04 00:12 every codomain the rule rejects declares its level, neural and test-only ones included, or the test uses a functor one level down
+- [WIP] @T-01a23e63-c209-763a-b492-1f49b1b4de2b-2026-12-04 00:12 call-time fallbacks (hasattr on the codomain) deleted
+- [WIP] @T-01a23e63-c209-763a-b492-1f49b1b4de2b-2026-12-04 00:12 changelog, ADR, every check of CONTRIBUTING.md
