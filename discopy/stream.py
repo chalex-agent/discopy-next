@@ -21,14 +21,14 @@ Monoidal streams form a feedback category as follows:
 
 >>> from discopy import feedback
 >>> from discopy.monoidal import Equation
->>> x, y, m = map(feedback.Ty, "xym")
->>> f = feedback.Box("f", x @ m.delay(), y @ m)
+>>> X, Y, M = map(feedback.Ty, "XYM")
+>>> f = feedback.Box("f", X @ M.delay(), Y @ M)
 >>> fb = f.feedback()
 
->>> X, Y, M = [Ty.sequence(symmetric.Ty(n)) for n in "xym"]
->>> Ff = Stream.sequence("f", X @ M.delay(), Y @ M)
+>>> FX, FY, FM = [Ty.sequence(symmetric.Ty(name)) for name in "XYM"]
+>>> Ff = Stream.sequence("f", FX @ FM.delay(), FY @ FM)
 
->>> F = feedback.Functor(ob_map={x: X, y: Y, m: M}, ar_map={f: Ff},
+>>> F = feedback.Functor(ob_map={X: FX, Y: FY, M: FM}, ar_map={f: Ff},
 ...                      cod=Stream)
 
 >>> Equation(fb, F(fb).unroll(2).now, symbol="$\\\\mapsto$").draw(
@@ -54,10 +54,10 @@ steps: `==` on a stream is intensional, see :class:`Ty`.
 >>> all_eq = lambda xs: len(set(xs)) == 1
 >>> eq_up_to_n = lambda *xs, n=3: all_eq(x.unroll(n).now for x in xs)
 
->>> x, y, z, w, m, n, o = map(Ty.sequence, "xyzwmno")
->>> f = Stream.sequence("f", x, y, m)
->>> g = Stream.sequence("g", y, z, n)
->>> h = Stream.sequence("h", z, w, o)
+>>> X, Y, Z, W, M, N, O = map(Ty.sequence, "XYZWMNO")
+>>> f = Stream.sequence("f", X, Y, M)
+>>> g = Stream.sequence("g", Y, Z, N)
+>>> h = Stream.sequence("h", Z, W, O)
 
 * Unitality holds on the nose, associativity of composition as hypergraphs,
   i.e. up to the axioms of symmetric categories:
@@ -257,11 +257,11 @@ class Ty[base](NamedGeneric):
         """
         Unroll a stream `x0, x1, x2, x3, ...` to `x0 @ x1, x2, x3, ...`.
 
-        >>> U = Ty.sequence("x").unroll()
+        >>> U = Ty.sequence("X").unroll()
         >>> for x in [U.now, U.later.now, U.later.later.now]: print(x)
-        x0 @ x1
-        x2
-        x3
+        X0 @ X1
+        X2
+        X3
         """
         return type(self)(self.now @ self.later.now, lambda: self.later.later)
 
@@ -270,12 +270,12 @@ class Ty[base](NamedGeneric):
         """
         The tensor of streams of types is computed pointwise.
 
-        >>> X, Y = map(Ty.sequence, "xy")
+        >>> X, Y = map(Ty.sequence, "XY")
         >>> XY = X @ Y
         >>> for x in [XY.now, XY.later.now, XY.later.later.now]: print(x)
-        x0 @ y0
-        x1 @ y1
-        x2 @ y2
+        X0 @ Y0
+        X1 @ Y1
+        X2 @ Y2
         """
         if not isinstance(other, Ty):
             return NotImplemented
@@ -304,11 +304,11 @@ class Ty[base](NamedGeneric):
         """
         A stream of types less a suffix, at every time step.
 
-        >>> X, Y = map(Ty.sequence, "xy")
+        >>> X, Y = map(Ty.sequence, "XY")
         >>> X_ = (X @ Y.delay()).without(Y.delay())
         >>> for x in [X_.now, X_.later.now]: print(x)
-        x0
-        x1
+        X0
+        X1
         """
         if self.now[len(self.now) - len(suffix.now):] != suffix.now:
             raise ValueError(messages.NOT_SPLITTABLE.format(suffix, self))
@@ -377,10 +377,10 @@ def up_to_steps(term: "Ty | Stream"):
     associativity of composition hold: it holds up to the axioms of
     symmetric categories, i.e. up to the isomorphism of hypergraphs.
 
-    >>> x, y = map(Ty.sequence, "xy")
-    >>> f = Stream.sequence("f", x, y)
-    >>> assert up_to_steps(Stream.id(x) >> f) == up_to_steps(f)
-    >>> assert up_to_steps(Stream.id(x)) != up_to_steps(f)
+    >>> X, Y = map(Ty.sequence, "XY")
+    >>> f = Stream.sequence("f", X, Y)
+    >>> assert up_to_steps(Stream.id(X) >> f) == up_to_steps(f)
+    >>> assert up_to_steps(Stream.id(X)) != up_to_steps(f)
     """
     unrolled = term.unroll(STEPS).now
     category = getattr(type(term), "category", None)
@@ -461,9 +461,9 @@ def up_to_memory(term: Stream):
     category with no boxes, e.g. :class:`~discopy.python.Function`, it is
     :func:`up_to_steps`, the memory in order.
 
-    >>> x, y, m, n = map(Ty.sequence, "xymn")
-    >>> f, g = Stream.sequence("f", x, x, m), Stream.sequence("g", y, y, n)
-    >>> h, k = Stream.sequence("h", x, x, n), Stream.sequence("k", y, y, m)
+    >>> X, Y, M, N = map(Ty.sequence, "XYMN")
+    >>> f, g = Stream.sequence("f", X, X, M), Stream.sequence("g", Y, Y, N)
+    >>> h, k = Stream.sequence("h", X, X, N), Stream.sequence("k", Y, Y, M)
     >>> LHS, RHS = f @ g >> h @ k, (f >> h) @ (g >> k)
     >>> assert up_to_steps(LHS) != up_to_steps(RHS)
     >>> assert up_to_memory(LHS) == up_to_memory(RHS)
@@ -678,10 +678,10 @@ memory m0 has no head: no step before it writes that memory.
         a law compared on the nose would be false of any two terms built
         separately.
 
-        >>> x, y = map(Ty.sequence, "xy")
-        >>> f = Stream.sequence("f", x, y)
+        >>> X, Y = map(Ty.sequence, "XY")
+        >>> f = Stream.sequence("f", X, Y)
         >>> assert Stream.Equation(f @ Stream.id(), f)
-        >>> assert not Stream.Equation(f, Stream.id(x))
+        >>> assert not Stream.Equation(f, Stream.id(X))
         """
         return testable.Equation(*terms, up_to=up_to_steps)
 
@@ -821,7 +821,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         -------
 
         >>> from discopy.monoidal import Equation
-        >>> f = Stream.sequence("f", *map(Ty.sequence, "xym"))
+        >>> f = Stream.sequence("f", *map(Ty.sequence, "XYM"))
         >>> Equation(f.now, f.unroll().now, f.unroll(2).now, symbol=",").draw(
         ...     figsize=(8, 4), doctest="docs/_static/stream/unroll.svg")
 
@@ -844,9 +844,9 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         Example
         -------
-        >>> id_x = Stream.id(Ty.sequence("x"))
+        >>> id_x = Stream.id(Ty.sequence("X"))
         >>> print(id_x.now, id_x.later.now, id_x.later.later.now)
-        Id(x0) Id(x1) Id(x2)
+        Id(X0) Id(X1) Id(X2)
         """
         x = cls.ob() if x is None else x
         assert_isinstance(x, Ty)
@@ -861,9 +861,9 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         Example
         -------
-        >>> x, y, z, m, n = map(Ty.sequence, "xyzmn")
-        >>> f = Stream.sequence("f", x, y, m)
-        >>> g = Stream.sequence("g", y, z, n)
+        >>> X, Y, Z, M, N = map(Ty.sequence, "XYZMN")
+        >>> f = Stream.sequence("f", X, Y, M)
+        >>> g = Stream.sequence("g", Y, Z, N)
         >>> (f >> g).now.draw(doctest="docs/_static/stream/stream-then.svg")
 
         .. image:: /_static/stream/stream-then.svg
@@ -886,9 +886,9 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
 
         Example
         -------
-        >>> x, y, z, w, m, n = map(Ty.sequence, "xyzwmn")
-        >>> f = Stream.sequence("f", x, y, m)
-        >>> g = Stream.sequence("g", z, w, n)
+        >>> X, Y, Z, W, M, N = map(Ty.sequence, "XYZWMN")
+        >>> f = Stream.sequence("f", X, Y, M)
+        >>> g = Stream.sequence("g", Z, W, N)
         >>> (f @ g).now.draw(doctest="docs/_static/stream/stream-tensor.svg")
 
         .. image:: /_static/stream/stream-tensor.svg

@@ -23,13 +23,13 @@ def church(n, X):
 
 
 def test_exp():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     assert X >> Y == Y ** X == Y << X
     assert X @ Ty() == X == Ty() @ X
 
 
 def test_product():
-    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    X, Y, Z = map(Ty, "XYZ")
     assert X * Y == Ty(Product(X, Y))
     assert (X * Y) * Z != X * (Y * Z) != X.product(Y, Z)
     assert (X * Y).is_product and (X * Y).factors == (X, Y)
@@ -43,7 +43,7 @@ def test_product():
 
 
 def test_product_and_exponential_names_are_lazy():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     for typ in (X * Y, X >> Y):
         ob, = typ.inside
         assert "name" not in vars(ob)
@@ -54,14 +54,14 @@ def test_product_and_exponential_names_are_lazy():
 
 
 def test_product_str_round_trip():
-    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    X, Y, Z = map(Ty, "XYZ")
     for typ in (X.product(Y, Z), X.product(), (X @ Y).product(Z, X)):
         assert eval(str(typ)) == typ
     assert eval(str(Product())) == Product()
 
 
 def test_pack_to_hypergraph():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     for box in (Pack(X * Y), Unpack(X * Y)):
         hypergraph = box.to_hypergraph()
         assert hypergraph.dom == box.dom and hypergraph.cod == box.cod
@@ -69,7 +69,7 @@ def test_pack_to_hypergraph():
 
 
 def test_constant_to_hypergraph():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     g, a = (X >> Y)("g"), X("a")
     diagram = g(a).eval()
     assert diagram == g.eval() @ a.eval() >> Eval(X >> Y)
@@ -77,13 +77,13 @@ def test_constant_to_hypergraph():
 
 
 def test_pack_to_tree():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     for box in (Pack(X * Y), Unpack(X * Y)):
         assert loads(dumps(box)) == box
 
 
 def test_term_to_tree():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     v, f = Variable("v", X), (X >> Y)("f")
     for term in (v, f, f(v), X(lambda u: f(u)), X(lambda u: f(v))):
         assert loads(dumps(term)) == term
@@ -101,7 +101,7 @@ def test_term_to_tree():
 
 
 def test_strictification():
-    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    X, Y, Z = map(Ty, "XYZ")
     F = Functor({typ: typ @ typ for typ in (X, Y, Z)}, {})
     assert F((X * Y) * Z) == (X @ X * (Y @ Y)) * (Z @ Z)
     from discopy.python import Function, Ty as PyTy
@@ -113,7 +113,7 @@ def test_strictification():
 
 
 def test_tuple():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x, y = Variable("x", X), Variable("y", Y)
     assert Tuple(x, y).cod == X * Y
     assert Tuple(x, Tuple(y, x)).cod == X * (Y * X)
@@ -123,7 +123,7 @@ def test_tuple():
 
 
 def test_projection():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x, y = Variable("x", X), Variable("y", Y)
     assert Projection(Tuple(x, y), 1).eval() == Discard(X) @ Y
     f = (X >> X * Y)("f")
@@ -137,7 +137,7 @@ def test_projection():
 
 
 def test_let():
-    X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    X, Y, Z = map(Ty, "XYZ")
     f, g = (X >> Y)("f"), (Y >> Z)("g")
     x = Variable("x", X)
     t = let(f(x), lambda y: g(y))
@@ -180,7 +180,7 @@ def test_let_shadowing():
 
 
 def test_substitution():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f = (X >> Y)("f")
     x, z = Variable("x", X), Variable("z", X)
     s = Substitution({x: z})
@@ -225,7 +225,7 @@ def test_compact_str():
 
 
 def test_to_term():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y @ Y), Box("g", Y @ Y, Y)
     diagram = Diagram.copy(X) >> f @ Diagram.discard(X) >> g
     t = diagram.to_term()
@@ -243,7 +243,7 @@ def test_to_term():
 
 
 def test_to_term_freevars_order():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     diagram = Diagram.swap(X, Y) >> Box("f", Y @ X, X)
     term = diagram.to_term()
     x0, x1 = Variable("x0", X), Variable("x1", Y)
@@ -255,7 +255,7 @@ def test_to_term_freevars_order():
 
 def test_to_term_round_trip():
     from discopy.python import Function
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y @ Y), Box("g", Y @ Y, Y)
     diagram = Diagram.copy(X) >> f @ Diagram.discard(X) >> g
     term = diagram.to_term()
@@ -275,11 +275,11 @@ def test_to_term_round_trip():
 
 def test_python_let():
     from discopy.python import Function
-    x = Ty("x")
-    f, g = (x >> x)("f"), (x.product(x) >> x)("g")
-    v = Variable("v", x)
+    X = Ty("X")
+    f, g = (X >> X)("f"), (X.product(X) >> X)("g")
+    v = Variable("v", X)
     t = let(Tuple(f(v), f(v)), lambda a, b: g(Tuple(a, b)))
-    F = Functor({x: int}, {
+    F = Functor({X: int}, {
         f: Function(lambda: lambda n: n + 1, (), Function.exp((int,), (int,))),
         g: Function(lambda: lambda a, b: a * b, (),
                     Function.exp((int,), (int, int)))}, cod=Function)
@@ -299,18 +299,18 @@ def test_unitype_tree():
 
 
 def test_str():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f = X(lambda x: (X >> Y)(lambda y: y(x)))
     assert str(f) == "X(lambda x: (X >> Y)(lambda y: y(x)))"
 
 
 def test_python_Functor():
-    x, y, z = map(Ty, "xyz")
-    f, g = Box("f", y, x >> z), Box("g", x @ y, z)
+    X, Y, Z = map(Ty, "XYZ")
+    f, g = Box("f", Y, X >> Z), Box("g", X @ Y, Z)
 
     from discopy.python import Function
     F = Functor(
-        ob_map={x: complex, y: bool, z: float},
+        ob_map={X: complex, Y: bool, Z: float},
         ar_map={f: lambda y: lambda x: abs(x) ** 2 if y else 0,
             g: lambda x, y: abs(x + 1j if y else -1j)},
         cod=Function)
@@ -470,7 +470,7 @@ def test_bohm_tree_cod():
 
 
 def test_bohm_tree_validation_and_equality():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x, y = Variable("x", X), Variable("y", Y)
     term = (X >> X)(lambda f: X(lambda x: f(x)))
     assert term.reduce() == term.reduce(budget=10)
@@ -500,7 +500,7 @@ def test_substitution_under_binder():
 
 def test_Application_without_freevars():
     """ A closed application of constants has an empty domain, see #542. """
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, x = (X >> Y)("f"), X("x")
     assert f(x).freevars == [] and f(x).dom == Ty() and f(x).cod == Y
     assert f(x).eval() == f.eval() @ x.eval() >> Diagram.ev(Y, X)
@@ -524,7 +524,7 @@ def test_Application_freevars_order():
 
 def test_Abstraction_of_unused_variable():
     """ Abstracting a variable absent from the body discards it, see #541. """
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     h = (X >> Y)("h")
     t = Ty()(lambda: X(lambda x: h))
     assert t.freevars == [] and t.cod == X >> (X >> Y)
@@ -550,7 +550,7 @@ def test_Abstraction_eval_curries_the_right_wire():
     Binders of the same type have the same `dom` and `cod` whichever wire
     is curried, so only the diagram tells them apart, see #544.
     """
-    A, Z = Ty("A"), Ty("Z")
+    A, Z = map(Ty, "AZ")
     g = (A >> (A >> Z))("g")
     swapped, straight = (A(lambda a: A(lambda b: g(a)(b))),
                          A(lambda a: A(lambda b: g(b)(a))))
@@ -560,7 +560,7 @@ def test_Abstraction_eval_curries_the_right_wire():
 
 def test_nonlinear_eval():
     """ A repeated variable is copied, an unused one is discarded. """
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     g = (X >> (X >> Y))("g")
     copied, = Ty()(lambda: X(lambda x: g(x)(x))).eval().boxes
     assert not copied.arg.is_linear
@@ -572,16 +572,16 @@ def test_nonlinear_eval():
 
 def test_is_linear():
     """ Bubbles, sums and terms are linear when their insides are. """
-    x, y = Ty("x"), Ty("y")
-    f, nonlinear = Box("f", x, y), Copy(x) >> Box("g", x @ x, x)
+    X, Y = map(Ty, "XY")
+    f, nonlinear = Box("f", X, Y), Copy(X) >> Box("g", X @ X, X)
     assert f.curry().is_linear and (f + f).is_linear
     assert not nonlinear.is_linear
     assert not nonlinear.curry().is_linear
     assert not (nonlinear + nonlinear).is_linear
 
-    g, a = (x >> (x >> y))("g"), x("a")
-    assert g(a)(a).is_linear and x(lambda v: g(v)(a)).is_linear
-    for term in [x(lambda v: g(v)(v)), x(lambda v: g(a)(a))]:
+    g, a = (X >> (X >> Y))("g"), X("a")
+    assert g(a)(a).is_linear and X(lambda v: g(v)(a)).is_linear
+    for term in [X(lambda v: g(v)(v)), X(lambda v: g(a)(a))]:
         assert not term.is_linear and not term.eval().is_linear
 
 
@@ -590,7 +590,7 @@ def test_eval_in_context():
     A term evaluated in a context discards the variables it does not use
     and permutes the others, so that the diagram has the context as domain.
     """
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x, y, f = Variable("x", X), Variable("y", Y), (X >> (Y >> Y))("f")
     assert x.eval(context=[y, x]) == Diagram.swap(Y, X) >> X @ Discard(Y)
     assert f.eval(context=[y]) == Discard(Y) >> f.eval()
@@ -604,12 +604,12 @@ def test_eval_in_context():
 
 def test_discard():
     """ A discard in a closed diagram is a Discard, not a Copy with n=0. """
-    x = Ty("x")
-    assert Diagram.discard(x) == Copy(x, 0) == Discard(x)
-    assert isinstance(Diagram.discard(x), Discard)
+    X = Ty("X")
+    assert Diagram.discard(X) == Copy(X, 0) == Discard(X)
+    assert isinstance(Diagram.discard(X), Discard)
     from discopy import cat, closed  # noqa: F401  (used by eval)
-    assert eval(repr(Discard(x))) == Discard(x)
-    assert Diagram.discard(x @ x) == Discard(x) @ Discard(x)
+    assert eval(repr(Discard(X))) == Discard(X)
+    assert Diagram.discard(X @ X) == Discard(X) @ Discard(X)
 
 
 def test_abstraction_eval_context():
@@ -618,7 +618,7 @@ def test_abstraction_eval_context():
     abstraction applied to an argument sharing a free variable evaluates
     to a diagram with the type of the term (regression test for #562).
     """
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x, f = Variable("x", X), Variable("f", X >> Y)
     g = Constant("g", X >> (X >> Y))
     t = Lambda(x, Lambda(f, f(x))(g(x)))
@@ -633,7 +633,7 @@ def test_abstraction_eval_context():
 
 def test_abstraction_eval_left():
     """ A left abstraction evaluates as its right counterpart WLOG. """
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x, f = Variable("x", X), Variable("f", X >> Y)
     assert Lambda(x, f(x), left=True).eval()\
         == Lambda(x, f(x)).eval()
@@ -651,17 +651,17 @@ def test_draw_copy_and_swap():
     one that does not raise.
     """
     from discopy import markov, symmetric
-    x, mx, sx = Ty("x"), markov.Ty("x"), symmetric.Ty("x")
+    X, mx, sx = Ty("X"), markov.Ty("X"), symmetric.Ty("X")
 
-    assert (Copy(x) >> Box("f", x @ x, x)).to_drawing()\
+    assert (Copy(X) >> Box("f", X @ X, X)).to_drawing()\
         == (markov.Copy(mx) >> markov.Box("f", mx @ mx, mx)).to_drawing()
-    assert (Swap(x, x) >> Box("g", x @ x, x)).to_drawing()\
+    assert (Swap(X, X) >> Box("g", X @ X, X)).to_drawing()\
         == (symmetric.Swap(sx, sx)
             >> symmetric.Box("g", sx @ sx, sx)).to_drawing()
-    assert (Copy(x) >> Swap(x, x) >> Box("h", x @ x, x)).to_drawing()\
+    assert (Copy(X) >> Swap(X, X) >> Box("h", X @ X, X)).to_drawing()\
         == (markov.Copy(mx) >> markov.Swap(mx, mx)
             >> markov.Box("h", mx @ mx, mx)).to_drawing()
-    assert Diagram.discard(x).to_drawing()\
+    assert Diagram.discard(X).to_drawing()\
         == markov.Diagram.discard(mx).to_drawing()
 
     # A non-linear term evaluates to such a diagram, so it draws too.
@@ -670,7 +670,7 @@ def test_draw_copy_and_swap():
 
 
 def test_alpha_eq_nonlinear():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f = (X >> (X >> Y))("f")
     assert X(lambda x: X(lambda x: x)).alpha_eq(X(lambda x: X(lambda y: y)))
     assert not X(lambda x: X(lambda x: x)).alpha_eq(X(lambda x: X(lambda y: x)))
@@ -683,14 +683,14 @@ def test_alpha_eq_nonlinear():
 
 
 def test_alpha_eq_tells_free_from_bound():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, x0 = (X >> Y)("f"), Variable("x0", X)
     assert not X(lambda x0: f(x0)).alpha_eq(X(lambda y: f(x0)))
     assert X(lambda x0: f(x0)).alpha_eq(X(lambda y: f(y)))
 
 
 def test_alpha_eq_compound():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, g = (X >> Y)("f"), (X >> (Y * Y))("g")
     x, y, z = Variable("x", X), Variable("y", Y), Variable("z", Y)
     assert Tuple(x, f(x)).alpha_eq(Tuple(x, f(x)))
@@ -718,18 +718,18 @@ def test_alpha_eq_compound():
 
 
 def test_equality_reads_the_types_of_constants():
-    a, b = Ty("a"), Ty("b")
-    first, second = (a << b)("c0")(b("c1")), (a << a)("c0")(a("c1"))
+    A, B = map(Ty, "AB")
+    first, second = (A << B)("c0")(B("c1")), (A << A)("c0")(A("c1"))
     assert str(first) == str(second) and first != second
     assert not first.alpha_eq(second)
-    assert a(lambda x: first) != a(lambda x: second)
-    shape, other = (a, [2, 1], [a, b]), [2]
+    assert A(lambda x: first) != A(lambda x: second)
+    shape, other = (A, [2, 1], [A, B]), [2]
     assert TermBase.alpha_completeness(
         closed.monoidal.Canonical[TermBase].build(shape, other, ("x", "x")))
 
 
 def test_Sampler_nonlinear():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     x0, x1 = Variable("x0", X), Variable("x1", X)
     sampler = Sampler(TermBase, iter([]), [X], "x", linear=False)
     assert [leaf() for leaf in sampler.leaves(X, (x0, x1), True)][2:] == [x0, x1]
@@ -743,8 +743,8 @@ def test_Sampler_nonlinear():
 
 
 def test_from_biclosed():
-    x, y = closed.monoidal.Ty("x"), closed.monoidal.Ty("y")
-    X, Y = Ty("x"), Ty("y")
+    x, y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
+    X, Y = map(Ty, "XY")
     assert Ty.from_biclosed(x << y) == Ty.from_biclosed(y >> x) == Y >> X
     assert Ty.from_biclosed(x @ (x >> y)) == X @ (X >> Y)
 
@@ -758,7 +758,7 @@ def test_from_biclosed():
 
 
 def test_from_biclosed_keeps_the_data_of_constants():
-    x, y, X, Y = closed.monoidal.Ty("x"), closed.monoidal.Ty("y"), Ty("x"), Ty("y")
+    x, y, X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y"), Ty("X"), Ty("Y")
     g1, g2 = (closed.monoidal.Constant("g", y << x, data=d) for d in (1, 2))
     a = x("a")
     closed_term = TermBase.from_biclosed
@@ -767,7 +767,7 @@ def test_from_biclosed_keeps_the_data_of_constants():
 
 
 def test_Substitution():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     f, a = (X >> Y)("f"), X("a")
     v, w = Variable("v", X), Variable("w", X)
     sub = Substitution({v: a})
@@ -783,14 +783,14 @@ def test_Substitution():
 
 
 def test_discard_and_nonlinear_eval():
-    x, y = Ty("x"), Ty("y")
-    assert Diagram.discard(x) == Copy(x, 0) == Discard(x)
-    assert not Copy(x).is_linear
+    X, Y = map(Ty, "XY")
+    assert Diagram.discard(X) == Copy(X, 0) == Discard(X)
+    assert not Copy(X).is_linear
 
-    g = (x >> (x >> y))("g")
-    shared_abstraction = Ty()(lambda: x(lambda v: x(lambda w: g(w)(v))(v)))
+    g = (X >> (X >> Y))("g")
+    shared_abstraction = Ty()(lambda: X(lambda v: X(lambda w: g(w)(v))(v)))
     diagram = shared_abstraction.eval()
-    assert diagram.dom == Ty() and diagram.cod == x >> y
+    assert diagram.dom == Ty() and diagram.cod == X >> Y
 
 
 def test_eval_with_context_and_composite_binders():
@@ -863,20 +863,20 @@ def test_compound_name_is_lazy():
 
 
 def test_ev_at_the_unit():
-    x = Ty("x")
-    assert Diagram.ev(x, Ty()) == Id(x) and Ty() >> x == x ** Ty() == x
+    X = Ty("X")
+    assert Diagram.ev(X, Ty()) == Id(X) and Ty() >> X == X ** Ty() == X
 
 
 def test_Eval_defaults_left():
-    X, Y = Ty("X"), Ty("Y")
+    X, Y = map(Ty, "XY")
     assert Eval(X >> Y) == Diagram.ev(Y, X) == Eval(X >> Y, left=True)
     assert Eval(X >> Y).dom == (X >> Y) @ X
 
 
 def test_Bubble_is_linear_and_has_no_term():
-    x = Ty("x")
-    f, g = Box("f", x, x), Box("g", x, x)
-    assert f.bubble().is_linear and Diagram.copy(x).bubble(cod=x).is_linear
+    X = Ty("X")
+    f, g = Box("f", X, X), Box("g", X, X)
+    assert f.bubble().is_linear and Diagram.copy(X).bubble(cod=X).is_linear
     with raises(AxiomError):
         (f.bubble() >> g).to_term()
 
@@ -885,7 +885,7 @@ def test_beta_redex_into_tensor():
     """ Regression for rel-int/discopy-next#676: β-equal terms, same tensor. """
     import numpy as np
     from discopy import tensor
-    N, S = Ty("N"), Ty("S")
+    N, S = map(Ty, "NS")
     f, g, x = Variable("f", S << N), Variable("g", (S << N) << (S << N)), \
         Variable("x", N)
     F = Functor(ob_map={N: tensor.Dim(2), S: tensor.Dim(3)}, ar_map={},
