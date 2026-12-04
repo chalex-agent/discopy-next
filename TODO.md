@@ -19,7 +19,7 @@
 
 - [x] docs/api/peirce.rst as its own Reference API page, out of semantics.rst, in index.rst's toctree
 - [x] Drawing: a wire or spider inside one dark region is drawn in the colour readable over it, so that lines of identity show in a black region
-- [ ] Doctest diagrams of Formula -> Diagram -> Formula: alpha (p <= q), beta (first order), formula (higher order), each SVG inspected
+- [WIP] @T-cc87cb0d-2026-12-04 15:50 Doctest diagrams of Formula -> Diagram -> Formula: alpha (p <= q), beta (first order), formula (higher order), each SVG inspected
 - [ ] changelog.d fragment, CONTRIBUTING checks, api_names, Sphinx build
 - [ ] Merge origin/main with #966 (Syntax -> Diagram) once it lands
 - [ ] PR, CI, cubic review, merge
