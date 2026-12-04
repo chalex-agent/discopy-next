@@ -7,7 +7,7 @@
 > - Do NOT rename `FreeCategory.factory` (`@Diagram.factory`, `@Ty.factory`, `Factory`, `factory_name`, `factory_key`), `testable.Factory`, or local helper functions unrelated to the decorator (e.g. `quantum/circuit.py:970`).
 > - Follow `RULES.md` (start with `TODO.md`, commit and push to a branch, open a PR, delete `TODO.md` when done, add a `changelog.d/` fragment, run checks from `CONTRIBUTING.md`, handle CI and cubic review, and merge when green and approved).
 
-- [ ] Rename utils.factory to utils.category, its docstring and the cat re-export, no alias
+- [WIP] @T-2fe9daf6-2026-12-04 10:21 Rename utils.factory to utils.category, its docstring and the cat re-export, no alias
 - [ ] Every import, @factory, docstring, test, notebook and doc reference in discopy/, test/, proptest/, benchmark/, docs/, README.md, CONTRIBUTING.md
 - [ ] changelog.d fragment
 - [ ] Checks of CONTRIBUTING.md's Run the unit tests
