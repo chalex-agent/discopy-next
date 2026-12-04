@@ -578,7 +578,7 @@ got white inside white.
 class Inference[category](rewrite.Step):
     """
     An inference of Peirce's, a step of the rewrites of the ``category`` of
-    its diagram, :class:`Diagram` or :class:`~discopy.peirce.beta.Diagram`.
+    its diagram, an alpha or a beta :class:`Diagram`.
 
     An inference is sound in the region of its diagrams: ``M(r.dom) <=
     M(r.cod)`` in every :class:`Model` ``M``, which reads a black diagram as
