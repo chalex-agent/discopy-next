@@ -934,16 +934,25 @@ which to_drawing recomputes.
         labels = [{node: key(node, k) for node in drawing.nodes
                    if node.data.get("j") not in moving[k]}
                   for k, drawing in enumerate(ends)]
-        touched = {
-            labels[k][v].data.get("j") for k, drawing in enumerate(ends)
-            for edge in drawing.edges for u, v in (edge, edge[::-1])
-            if u.data.get("j") in moving[k] and v in labels[k]} - {None}
+        wirings = [{
+            labels[k][v] for u in group
+            for v in nx.all_neighbors(drawing.graph, u) if v in labels[k]}
+            for k, drawing in enumerate(ends)
+            for group in nx.connected_components(drawing.graph.subgraph(
+                node for node in drawing.nodes
+                if node.data.get("j") in moving[k]).to_undirected())]
+        touched = {node.data.get("j") for nodes in wirings
+                   for node in nodes} - {None}
+        wired = set().union(*(
+            nodes for nodes in wirings
+            if any(node.data.get("j") in touched for node in nodes)))
         kept = [{(labels[k][a], labels[k][b]) for a, b in drawing.edges
                  if a in labels[k] and b in labels[k]}
                 for k, drawing in enumerate(ends)]
         if len(touched) != 1 or set(labels[0].values()) != set(
                 labels[1].values()) or not all(
-                    any(node.data.get("j") in touched for node in edge)
+                    set(edge) <= wired
+                    or any(node.data.get("j") in touched for node in edge)
                     for edge in kept[0] ^ kept[1]):
             raise ValueError(messages.NO_INTERPOLATION)
         middle = {
