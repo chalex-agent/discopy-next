@@ -698,9 +698,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
     "peirce.alpha.Box": 'c("f", data=v)',
     "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
-    "peirce.{alpha,beta}.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
+    "peirce.alpha.Cut": 'c(c.ar.Box("f", c.ob.id(sys.modules['
+    '"discopy.peirce.alpha"].black), data=v), name="b")',
+    "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
     '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
-    'cod=k)), t, data=v), name="b")',  # not the unit, #636
+    'cod=k)), t, data=v), name="b")',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -799,6 +801,7 @@ def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
     from discopy import braided, monoidal, rewrite, rigid, tensor
     from discopy.neural.network import Dims
+    from discopy.peirce import alpha
     from discopy.quantum import circuit, gates
     from discopy.rigid import Nat
     from discopy.utils import factory_name
@@ -818,7 +821,8 @@ def example(cls, value):
         if issubclass(cls, (rewrite.Rewrite, rewrite.Layer)) else cls.ob
     x, y = (Nat(1), Nat(1)) if ob is Nat\
         else (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Diagram)\
-        else (Dims(2), Dims(3)) if ob is Dims else (ob("x"), ob("y"))
+        else (Dims(2), Dims(3)) if ob is Dims\
+        else (ob(), ob()) if ob is alpha.Ty else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Circuit):
         x, y = circuit.qubit, circuit.qubit
     return eval(templates[factory_name(base)], dict(

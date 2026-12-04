@@ -140,3 +140,35 @@ def test_black_spiders_on_any_boundary():
     white_copy = Model(ob={"y": 2})(Diagram.copy(y @ y).negative())
     assert model(Diagram.copy(y @ y)) == white_copy.map(
         lambda v: not v, dtype=bool)
+
+
+def test_empty_type_is_white():
+    b = Box("b", Ty(), Ty())
+    assert b.colour == white and (~b).colour == white
+    assert (b @ R).colour == white
+    model = Model(ar={"b": True})
+    assert model(b).array.all() and not model(~b).array.any()
+
+
+def test_black_connectives_add_no_cuts():
+    Rb, Sb = R.negative(), S.negative()
+    assert Rb | Sb == Rb.conjunction(Sb) and Rb & Sb == ~(~Rb | ~Sb)
+
+
+def test_str_reads_back():
+    for term in (~R, ~~R, (~R)[::-1], ~(R >> S), R | S):
+        assert eval(str(term), type(term).str_environment(term)) == term
+    assert str(~R) == "~R" and str((~R)[::-1]) == "~R[::-1]"
+
+
+def test_cut_of_a_subclass():
+    from discopy.utils import factory
+
+    @factory
+    class Gamma(Diagram):
+        pass
+
+    y = Gamma.ob("x")
+    box = Gamma.Box("R", y, y)
+    assert isinstance(~box, Gamma.Cut) and issubclass(Gamma.Cut, Cut)
+    assert (~box).negative().arg == box
