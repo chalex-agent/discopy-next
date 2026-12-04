@@ -8,6 +8,6 @@
 > - Follow `RULES.md` (start with `TODO.md`, commit and push to a branch, open a PR, delete `TODO.md` when done, add a `changelog.d/` fragment, run checks from `CONTRIBUTING.md`, handle CI and cubic review, and merge when green and approved).
 
 - [WIP] @T-2fe9daf6-2026-12-04 10:21 Rename utils.factory to utils.category, its docstring and the cat re-export, no alias
-- [ ] Every import, @factory, docstring, test, notebook and doc reference in discopy/, test/, proptest/, benchmark/, docs/, README.md, CONTRIBUTING.md
+- [WIP] @T-2fe9daf6-2026-12-04 10:21 Every import, @factory, docstring, test, notebook and doc reference in discopy/, test/, proptest/, benchmark/, docs/, README.md, CONTRIBUTING.md
 - [ ] changelog.d fragment
 - [ ] Checks of CONTRIBUTING.md's Run the unit tests
