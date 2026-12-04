@@ -13,7 +13,7 @@ from discopy.utils import AxiomError
 
 
 def test_main():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
     assert Id(X) >> f == f == f >> Id(Y)
     assert (f >> g).dom == f.dom and (f >> g).cod == g.cod
@@ -54,7 +54,7 @@ def test_Ob_hash():
 
 
 def test_Arrow():
-    X, Y, Z, W = Ob("X"), Ob("Y"), Ob("Z"), Ob("W")
+    X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
     assert f >> g >> h == Arrow((f, g, h), X, W)
 
@@ -71,7 +71,7 @@ def test_Arrow_init():
 
 
 def test_Arrow_init_iterator():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, X), Box("g", Y, Y)
     assert Arrow(iter([f, f]), X, X) == f >> f
     with raises(AxiomError):
@@ -126,7 +126,7 @@ def test_Arrow_repr():
 
 
 def test_Arrow_str():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert str(Arrow((), X, X)) == "Id(X)"
     assert str(Arrow((f, ), X, Y)) == "f"
@@ -134,7 +134,7 @@ def test_Arrow_str():
 
 
 def test_Arrow_eq():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f >> g == Arrow((f, g), X, Z)
 
@@ -144,7 +144,7 @@ def test_Arrow_hash():
 
 
 def test_Arrow_then():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f.then(g) == f >> g == g << f
     with raises(TypeError) as err:
@@ -152,7 +152,7 @@ def test_Arrow_then():
 
 
 def test_Arrow_dagger():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
@@ -178,7 +178,7 @@ def test_Id_str():
 
 
 def test_AxiomError():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     with raises(AxiomError) as err:
         Arrow((g, ), X, Y)
@@ -247,7 +247,7 @@ def test_Box_generator_hash():
     A box and the length-one arrow made of that box are equal, so they must
     also hash equally, see https://github.com/discopy/discopy/pull/387
     """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     assert f.is_generator and f.generator is f
     arrow = Id(X) >> f
@@ -264,7 +264,7 @@ def test_Sum_generator_hash():
     A singleton ``Sum`` equals its unique term, so it must hash like it too,
     see https://github.com/discopy/discopy/pull/387
     """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     singleton = Sum((f, ), X, Y)
     assert singleton == f and hash(singleton) == hash(f)
@@ -272,7 +272,7 @@ def test_Sum_generator_hash():
 
 
 def test_Sum_generator_is_its_only_term():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, Y), Box("g", X, Y)
     singleton = Sum((f, ))
     assert singleton.is_generator and singleton.generator is f
@@ -281,7 +281,7 @@ def test_Sum_generator_is_its_only_term():
 
 
 def test_Functor():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     F = Functor({X: Y, Y: X, Z: Z}, {f: f.dagger(), g: f >> g})
     assert F((f >> g).dagger()) == F(f >> g).dagger()
@@ -289,7 +289,7 @@ def test_Functor():
 
 
 def test_Functor_eq():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     assert Functor({X: Y, Y: X}, {}) == Functor({Y: X, X: Y}, {})
     F, G = Functor({}, {}), Functor({}, {}, dom=Box)
     assert F != G
@@ -301,7 +301,7 @@ def test_Functor_repr():
 
 
 def test_Functor_call():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g = Box("f", X, Y), Box("g", Y, Z)
     F = Functor({X: Y, Y: X, Z: Z}, {f: f.dagger(), g: f >> g})
     with raises(TypeError) as err:
@@ -348,7 +348,7 @@ def test_Functor_dagger_is_declared():
 
 
 def test_Transformation():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     alpha = Transformation({X: f, Y: f[::-1]}, F, G)
@@ -357,7 +357,7 @@ def test_Transformation():
 
 
 def test_Transformation_id():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     F = Functor({X: Y, Y: X}, {})
     idF = Transformation.id(F)
     assert idF.dom == idF.cod == F
@@ -365,7 +365,7 @@ def test_Transformation_id():
 
 
 def test_Transformation_then():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     alpha = Transformation({X: f, Y: f[::-1]}, F, G)
@@ -377,7 +377,7 @@ def test_Transformation_then():
 def test_Transformation_laws():
     """ The identity is shared and dropped on either side, and dictionaries
     compose into dictionaries, so the laws of a category hold up to ==. """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     alpha = Transformation({X: f, Y: f[::-1]}, F, G)
@@ -394,7 +394,7 @@ def test_Transformation_laws():
 
 
 def test_Transformation_eq():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     F, G = Functor.id(), Functor({X: Y, Y: X}, {})
     assert Transformation({X: f, Y: f[::-1]}, F, G)\
@@ -408,7 +408,7 @@ def test_Transformation_repr():
 
 
 def test_Transformation_errors():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     F = Functor.id()
     H = Functor({X: Y, Y: X}, {})
     # Vertical composition requires self.cod == other.dom.
@@ -424,7 +424,7 @@ def test_Transformation_errors():
 
 
 def test_total_ordering():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     assert sorted([Z, Y, X]) == [X, Y, Z]
     f, g = Box("f", X, Y), Box("g", Y, Z)
     assert f < g
@@ -448,7 +448,7 @@ def test_Bubble():
 
 
 def test_Bubble_str():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     shapes = (f.bubble(name="N"), f.bubble(method="m"),
               f.bubble(dom=Y, cod=X, name="N", method="m"),
@@ -500,7 +500,7 @@ def test_subs_forms_and_data():
     pytest.importorskip("sympy")
     import numpy as np
     from sympy.abc import phi, psi
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y, data=phi + psi)
     expected = Box("f", X, Y, data=3)
     assert f.subs(phi, 1).data == f.subs([(phi, 1)]).data\
@@ -594,7 +594,7 @@ def test_Sum():
 
 
 def test_Sum_terms_is_a_tuple():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, Y), Box("g", X, Y)
     assert Sum([f, g]) == Sum(iter([f, g])) == Sum((f, g)) == f + g
     assert hash(Sum([], X, Y)) == hash(Sum((), X, Y))
@@ -602,7 +602,7 @@ def test_Sum_terms_is_a_tuple():
 
 def test_Functor_then_unit():
     """ An identity is dropped on either side of a composite (#142). """
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     F, G = Functor({X: Y, Y: X}, {}), Functor(lambda x: x, lambda f: f[::-1])
     for H in (F, G):
         assert Functor.id() >> H == H == H >> Functor.id()
@@ -626,7 +626,7 @@ def test_Functor_then_unit():
 
 
 def test_Functor_then_applies_the_first_functor():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y)
     G = Functor({X: X, Y: Y}, {f: f})
     for F in (Functor({X: "Y", Y: "X"}, {f: (f[::-1], )}),
@@ -635,7 +635,7 @@ def test_Functor_then_applies_the_first_functor():
 
 
 def test_Bubble_no_common_boundary():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, g = Box("f", X, X), Box("g", Y, X)
     with raises(ValueError, match="needs a dom given"):
         Bubble(f, g)
@@ -988,7 +988,7 @@ def test_rebuild_other_constructor():
 
 def test_Functor_tree():
     from discopy.utils import dumps, loads
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f = Box("f", X, Y, data=(1, 2))
     for F in (Functor(), Functor({X: Y, Y: X}, {f: f[::-1] >> f}),
               Functor({X: X}, {f: f}, dom=Arrow, cod=Arrow),
@@ -1033,7 +1033,7 @@ def test_Equation_tree():
 
 
 def test_term_sequence():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
     term = (f >> g >> h).to_term()
     assert str(term) == "X(lambda x0: h(g(f(x0))))"
@@ -1049,7 +1049,7 @@ def test_term_sequence():
 
 
 def test_term_normal_form():
-    X, Y, Z = Ob("X"), Ob("Y"), Ob("Z")
+    X, Y, Z = map(Ob, "XYZ")
     f, g, h = (Constant(box) for box in (
         Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)))
     a = Variable("a", X)
@@ -1068,7 +1068,7 @@ def test_term_normal_form():
 
 
 def test_term_alpha_and_substitute():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, a, b = Constant(Box("f", X, Y)), Variable("a", X), Variable("b", X)
     first, second = X(lambda a: f(a)), X(lambda b: f(b))
     assert first != second and first.alpha_eq(second)
@@ -1082,7 +1082,7 @@ def test_term_alpha_and_substitute():
 
 
 def test_term_errors():
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     f, a = Constant(Box("f", X, Y)), Variable("a", X)
     with raises(ValueError, match="does not apply"):
         f(f(a))
@@ -1187,7 +1187,7 @@ def test_terms_from_biclosed_up(level, below, terms, structure):
 
 def test_term_laws():
     from hypothesis import find
-    X, Y = Ob("X"), Ob("Y")
+    X, Y = map(Ob, "XY")
     laws = (
         TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
         TermBase.normal_form_idempotence, TermBase.normal_form_completeness,
