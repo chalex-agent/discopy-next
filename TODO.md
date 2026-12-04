@@ -3,7 +3,7 @@
 - [x] Feedback categories with a strict monoidal delay, as a structure the proof can use, linked to the compiled abc.FeedbackCategory
 - [x] The terms and the equations of the free compact semicategory on a feedback category
 - [x] The geometry of delayed interaction: a term runs on the morphisms of the feedback category, and equal terms run the same
-- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-04 21:48 The inclusion of the feedback category is faithful and full
+- [x] The inclusion of the feedback category is faithful and full
 - [ ] Compact semicategories as a structure: the term model is one, and it is the free one
 - [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-04 21:48 Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
 - [ ] A theorem linking StrictFeedback to the compiled DisCoLean.ABC.FeedbackCategory
