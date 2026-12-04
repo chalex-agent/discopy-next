@@ -506,21 +506,30 @@ which to_drawing recomputes.
             Node("cod", i=i, x=x) for i, x in enumerate(self.cod)]
         assert self.box_nodes == [
             Node("box", j=j, box=box) for j, box in enumerate(self.boxes)]
+        is_bubble = [any(getattr(box, attr, False) for attr in (
+            "bubble_opening", "bubble_closing")) for box in self.boxes]
         for j, box in enumerate(self.boxes):
             box_node = self.box_nodes[j]
             box_dom_nodes, box_cod_nodes = ([
                 Node(f"box_{kind}", i=i, j=j, x=x)
                 for i, x in enumerate(xs)] for kind, xs in [
                     ("dom", box.dom), ("cod", box.cod)])
-            assert sorted(self.graph.predecessors(box_node),
-                          key=lambda node: node.index) == box_dom_nodes
-            assert sorted(self.graph.successors(box_node),
-                          key=lambda node: node.index) == box_cod_nodes
+            dom_nodes, cod_nodes = (sorted(
+                nodes, key=lambda node: node.index) for nodes in (
+                    self.graph.predecessors(box_node),
+                    self.graph.successors(box_node)))
+            if is_bubble[j]:  # its wires may go straight through
+                assert set(dom_nodes) <= set(box_dom_nodes)
+                assert set(cod_nodes) <= set(box_cod_nodes)
+            else:
+                assert dom_nodes == box_dom_nodes
+                assert cod_nodes == box_cod_nodes
         for source, target in self.edges:
             if source.kind == "box":
                 assert target.kind == "box_cod"
             elif source.kind == "box_dom":
-                assert target.kind == "box"
+                assert target.kind == "box" or target.kind == "box_cod"\
+                    and target.j == source.j and is_bubble[source.j]
             elif source.kind in ("dom", "box_cod"):
                 assert target.kind in ("cod", "box_dom")
             else:
