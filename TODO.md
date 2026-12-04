@@ -27,4 +27,4 @@
 - [x] Cut to_tree without arg, serialised_attrs cleaned, dagger checked; drop beta.Box.flags, Ty.Constant = None and the stale ty: ignore
 - [x] beta.Model axioms declared so vulture sees @axiom; whitelist entries removed; black_copy_counit vs black_speciality checked against Fig. 3 and Fig. 9
 - [x] Coloured strategies for alpha/beta Ty and Diagram, enrolled in proptest; doctest coverage of alpha.py and beta.py
-- [ ] changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
+- [WIP] @T-01a24090-2026-12-04 11:54 changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
