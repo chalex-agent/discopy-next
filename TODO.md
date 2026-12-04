@@ -50,4 +50,4 @@
 - [x] to_diagram: alpha, first-order beta, higher order through P(T) and In(T)
 - [x] to_formula on alpha.Diagram and beta.Diagram, Formula.from_diagram, semantic round trip
 - [x] tests: unit tests, Hypothesis agreement properties, proptest -k peirce
-- [ ] changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
+- [x] changelog.d fragment, CONTRIBUTING checks, PR, CI, cubic review, merge
