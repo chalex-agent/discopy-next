@@ -4,4 +4,4 @@
 
 - [x] A kappa lifts the feedback binders in its body over the variables they capture in binder order, outermost first, for eval and canonical_form alike
 - [x] The open example as a test: every slide of a binder under a kappa has one canonical form and reads back with ==
-- [ ] Docs of FeedbackTerm.close, canonical_form and the changelog fragment say so
+- [x] Docs of FeedbackTerm.close, canonical_form and the changelog fragment say so
