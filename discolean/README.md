@@ -242,9 +242,9 @@ evaluation is a functor of compact semicategories that is `F` on `C`
 (`free_exists`), the only one (`free_unique`).
 
 - Freeness asks one law the reading above does not say: the half-delay
-  `posHalf` preserves the feedback. Without it no functor from the terms
-  need exist, since the negative loop of `F f` and the half-delay of its
-  positive loop are two negative morphisms that nothing else relates.
+  `posHalf` preserves the feedback. The evaluation uses it for the negative
+  loop, to relate the negative loop of `F f` to the half-delay of its
+  positive loop, and it is not derived from the other laws.
   `negHalf` is not asked to, since on the terms it is the delay of `C`, which
   `abc.FeedbackCategory` does not ask to preserve the feedback.
 - A composition of two terms that do not compose is the first one, picked by
