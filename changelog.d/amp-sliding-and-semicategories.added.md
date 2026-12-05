@@ -4,4 +4,4 @@ In `discolean/DisCoLean/Feedback/`, the sliding of the feedback of a
 generates has an identity, `Eqv.identity_comp` and `Eqv.comp_identity`, so
 that the free compact semicategory is a category, and
 `StrictMonoidalSemicategory` defines strict monoidal semicategories by
-whiskerings ([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).
+whiskerings ([next#983](https://github.com/rel-int/discopy-next/pull/983)).
