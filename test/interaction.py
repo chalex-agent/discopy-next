@@ -728,3 +728,5 @@ def test_Semicompact_checks_its_legs():
     assert Semicompact(X, Y, Box("f", x @ m.delay(), x), backward, memory=m)
     with raises(AxiomError):
         Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
+    with raises(TypeError):
+        Semicompact(x @ x, x @ x, Box("f", x, x), Box("g", x, x))

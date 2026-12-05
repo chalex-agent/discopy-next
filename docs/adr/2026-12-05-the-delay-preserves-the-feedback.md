@@ -7,8 +7,8 @@ generates, the geometry of delayed interaction proved in `discolean/DisCoLean/Fe
 ([next#974](https://github.com/rel-int/discopy-next/pull/974),
 [next#979](https://github.com/rel-int/discopy-next/pull/979)). A compact semicategory has a
 half-delay from its positive category to its negative one and one back, and either composite
-is the delay. Alexis (toumix) ruled that both half-delays are feedback functors, which reached
-the thread that did the work relayed, and
+is the delay. Alexis (toumix) ruled that both half-delays are feedback functors; the ruling was
+relayed to the thread that did the work by another one, and
 [next#980](https://github.com/rel-int/discopy-next/pull/980) found what it forces: the delay of
 the positive category of every compact semicategory then preserves the feedback, so a feedback
 category whose delay does not is embedded in none. On 2026-12-05 he ruled on it, in his words:

@@ -1173,6 +1173,8 @@ class Semicompact[natural](MonoidalCategory, TestableGeneric):
         unit = self.natural.ob()
         self.residual, self.memory = (
             unit if x is None else x for x in (self.residual, self.memory))
+        assert_isinstance(self.dom, self.ob)
+        assert_isinstance(self.cod, self.ob)
         (x, x_), (y, y_) = self.dom, self.cod
         equal = self.natural.ob_equation
         for leg, dom, cod in (
