@@ -9,7 +9,9 @@ pairs of a positive and a negative object of `C`. The morphisms of `C` are
 its positive morphisms and this inclusion is a fully faithful functor. The
 well typed terms are a `CompactSemicategory`, the free one on `C`. Both
 half-delays of a compact semicategory are feedback functors, which on the
-terms is the law `StrictFeedback.delay_feedback` of `C`. The
+terms is the law `StrictFeedback.delay_feedback` of `C`. The sliding of
+the feedback is that of the cup then that of the cap, and every pair of
+objects has an identity, so that the terms are a category. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. The
 Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
 feedback category, and no theorem here is about it.
@@ -230,5 +232,18 @@ theorem sliding_from_cup_and_cap (D : CompactSemicategory) (X Y M N : D.pos.Ob)
         (D.pos.comp (D.pos.whiskerLeft X (D.pos.delay k)) f))) :=
   ⟨D.cup_sliding Y M N k dom_k cod_k, D.cap_sliding X M N k dom_k cod_k,
     D.sliding_of_cup_cap X Y M N f k dom_f cod_f dom_k cod_k⟩
+
+/-- Every pair of objects has an identity, that of the positive object
+whiskered by the negative one: it is a unit for every term from the pair and
+for every term to it. The equations ask for one on a positive and on a
+negative object only, and the cup of the unit, its dinaturality and the
+naturality of whiskering give the others, so that the terms are a category. A
+broken reading would be one where composing with a mixed object costs a
+delay, as it would if composition were a feedback. -/
+theorem terms_have_identities (t : Term C) (X : C.Ob × C.Ob) :
+    identity X = whisk C.unit X.2 (pos (C.id X.1))
+    ∧ (identity X).dom = X ∧ (identity X).cod = X
+    ∧ Eqv C (comp (identity t.dom) t) t ∧ Eqv C (comp t (identity t.cod)) t :=
+  ⟨rfl, dom_identity X, cod_identity X, .identity_comp t, .comp_identity t⟩
 
 end DisCoLean.Statements.Feedback

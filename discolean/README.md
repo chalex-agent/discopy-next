@@ -92,6 +92,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
 | [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, the identity and the delay among them |
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
+| [`DisCoLean/Feedback/Identity.lean`](DisCoLean/Feedback/Identity.lean) | every pair of objects has an identity: the terms are a category |
 | [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
@@ -215,7 +216,18 @@ and these are the ones made:
   makes the positive category and the opposite of the negative one feedback
   categories, and the inclusion preserves the feedback.
 - No identity is asked on a mixed object and there is no snake equation: the
-  snake of a cap and a cup goes from `X` to `∂X`. Hence a semicategory.
+  snake of a cap and a cup goes from `X` to `∂X`. The equations give the
+  identity all the same: that of the positive object whiskered by the
+  negative one is a unit for every term from or to the pair
+  (`terms_have_identities`), by the cup of the unit, its dinaturality and the
+  naturality of whiskering. So the terms are a category, and what keeps them
+  from being compact closed is the snake alone.
+- The sliding of the feedback is two slidings, of the cup then of the cap
+  (`sliding_from_cup_and_cap`): a morphism `k` on the memory of a loop
+  slides through the cup to `neg k`, passes the morphism of the loop on
+  another wire, then slides through the cap to `pos (∂k)`. The proof uses
+  neither the sliding law of the positive category nor that its inclusion is
+  injective, which with it gives the law.
 
 The proof is a geometry of interaction. A term `t : X ⟶ Y` runs on the
 morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to
