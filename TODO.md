@@ -5,4 +5,4 @@
 - [x] The delay of a feedback category preserves its feedback: `StrictFeedback.delay_feedback`, which the law below forces on the terms (decision to veto)
 - [x] `CompactSemicategory.negHalf_feedback`, both half-delays as feedback functors, and the terms satisfy it
 - [x] Statements, README and docstrings say so; changelog fragment
-- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-05 09:02 Record the ruling on #973
+- [x] Record the ruling on #973
