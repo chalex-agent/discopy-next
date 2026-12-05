@@ -11,5 +11,5 @@
 - [x] Lean: in a compact semicategory, cup-sliding and cap-sliding give the sliding of the feedback, with no use of the sliding law of the positive category
 - [x] Lean: strict premonoidal and monoidal semicategories, whiskering by objects in place of tensoring with identities; a strict premonoidal category is one
 - [x] Lean: a compact semicategory without pairs, a strict monoidal semicategory with two faithful semifunctors, and the pairs as a theorem: its morphisms between tensors of a positive and a negative object are a `CompactSemicategory`, filed as #982
-- [ ] Statements, Audit, README, changelog fragment, checks
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-05 14:09 Statements, Audit, README, changelog fragment, checks
 - [x] Lean: every pair of objects of the terms has an identity, so the free compact semicategory is a category
