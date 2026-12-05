@@ -261,11 +261,17 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   objects is a negative morphism: a term runs from its codomain, which
   cancels cups and not caps
   ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
-- No symmetry, so no `wait`, and no link to the compiled
-  `DisCoLean.ABC.FeedbackCategory`, whose laws do not ask the delay to be a
-  functor: it states `delay_feedback`, as the Python does.
-- Nothing here models the Python: `discopy.interaction` is the geometry of
-  interaction of a traced category, where the delay is the identity.
+- No symmetry, so no `wait`, and no theorem links `StrictFeedback` to the
+  compiled `DisCoLean.ABC.FeedbackCategory`, which states the same six laws
+  and does not ask the delay to be a functor. Its feedback takes a morphism
+  and a memory, or a number of wires, and reads the domain and the codomain
+  off the morphism, which an untyped `StrictFeedback` cannot: the link has
+  to go from the compiled structure to the strict one
+  ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
+- The Python counterpart is `interaction.Semicompact`, over a symmetric
+  feedback category: the forward leg and the backward leg a term runs to,
+  with a residual and a delayed memory. No theorem says it is the compact
+  semicategory of terms, nor the free one: the Python is tested, not proved.
 
 ## Planar double-pushout rewriting is sound
 

@@ -10,9 +10,9 @@ its positive morphisms and this inclusion is a fully faithful functor. The
 well typed terms are a `CompactSemicategory`, the free one on `C`. Both
 half-delays of a compact semicategory are feedback functors, which on the
 terms is the law `StrictFeedback.delay_feedback` of `C`. The
-definitions are restated by `rfl`, and `Audit.lean` covers this file. Nothing
-here models a module of the Python: `discopy.interaction` is the geometry of
-interaction of a traced category, with no delay.
+definitions are restated by `rfl`, and `Audit.lean` covers this file. The
+Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
+feedback category, and no theorem here is about it.
 -/
 
 namespace DisCoLean.Statements.Feedback

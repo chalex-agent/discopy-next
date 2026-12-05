@@ -27,6 +27,7 @@ from discopy import (
     cmap,
     rewrite,
     interaction,
+    semicompact,
     feedback,
     dataflow,
     stream,
