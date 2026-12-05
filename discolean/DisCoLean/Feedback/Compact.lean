@@ -22,7 +22,7 @@ the left, and are compared up to `eqv`. Among them:
 
 No identity is asked on a mixed object and there is no snake equation: the
 snake of a cap and a cup goes from an object to its delay. The terms a
-feedback category generates have every identity all the same, see
+feedback category generates nevertheless have identities, see
 `DisCoLean.Feedback.Identity`.
 Both half-delays preserve the feedback, `posHalf_feedback` and
 `negHalf_feedback`: with either composite the delay, which makes them preserve
