@@ -190,9 +190,9 @@ and these are the ones made:
 
 - A feedback category is strict monoidal with no symmetry, its delay `∂` a
   strict monoidal functor, its feedback taking `f : X ⊗ ∂M ⟶ Y ⊗ M` to
-  `X ⟶ Y` with the memory on the right, under the five laws of
-  [`abc.FeedbackCategory`](../discopy/abc.py) and a sixth, the delay
-  preserves the feedback (`delay_feedback`): `StrictFeedback`.
+  `X ⟶ Y` with the memory on the right, under the six laws of
+  [`abc.FeedbackCategory`](../discopy/abc.py), the five of the papers and
+  the delay preserves the feedback (`delay_feedback`): `StrictFeedback`.
 - An object of the compact semicategory is a pair `(X⁺, X⁻)` of objects of
   `C`, read `X⁺ ⊗ X⁻`: its positive part and its negative part are kept
   apart, so that a positive object commutes with a negative one and nothing
@@ -251,9 +251,9 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   preserves the feedback in the positive and the negative category of every
   compact semicategory, so a feedback category whose delay does not is
   embedded in none. On the terms `negHalf` is the delay of `C`, and the law
-  is that of `C`. `abc.FeedbackCategory` does not ask it; the free feedback
-  diagrams of `discopy.feedback` satisfy it, and nothing here says whether
-  it follows from the five other laws.
+  is that of `C`. `abc.FeedbackCategory` asks it too, and the property
+  matrix checks it on every feedback category of the Python; nothing here
+  says whether it follows from the five other laws.
 - A composition of two terms that do not compose is the first one, picked by
   excluded middle on the equality of objects: the laws say nothing of it.
 - The negative morphisms are a subcategory, the opposite of `C`
@@ -261,11 +261,17 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   objects is a negative morphism: a term runs from its codomain, which
   cancels cups and not caps
   ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
-- No symmetry, so no `wait`, and no link to the compiled
-  `DisCoLean.ABC.FeedbackCategory`, whose laws do not ask the delay to be a
-  functor, nor to preserve the feedback.
-- Nothing here models the Python: `discopy.interaction` is the geometry of
-  interaction of a traced category, where the delay is the identity.
+- No symmetry, so no `wait`, and no theorem links `StrictFeedback` to the
+  compiled `DisCoLean.ABC.FeedbackCategory`, which states the same six laws
+  and does not ask the delay to be a functor. Its feedback takes a morphism
+  and a memory, or a number of wires, and reads the domain and the codomain
+  off the morphism, which an untyped `StrictFeedback` cannot: the link has
+  to go from the compiled structure to the strict one
+  ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
+- The Python counterpart is `interaction.Semicompact`, over a symmetric
+  feedback category: the forward leg and the backward leg a term runs to,
+  with a residual and a delayed memory. No theorem says it is the compact
+  semicategory of terms, nor the free one: the Python is tested, not proved.
 
 ## Planar double-pushout rewriting is sound
 

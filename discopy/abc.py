@@ -904,8 +904,9 @@ class FeedbackCategory[
     ``x -> y``, see :cite:t:`KatisEtAl02` and :cite:t:`DiLavoreEtAl22`.
 
     The laws of feedback are stated once here: vanishing, joining, strength,
-    tightening and sliding. A :class:`TracedCategory` is a feedback category
-    whose delay is the identity.
+    tightening and sliding, with a sixth that neither paper states, the
+    delay preserves the feedback. A :class:`TracedCategory` is a feedback
+    category whose delay is the identity.
     """
     @abstractmethod
     def feedback(
@@ -984,6 +985,21 @@ class FeedbackCategory[
         return cls.Equation(
             (f >> y @ k).feedback(dom=x, cod=y, mem=k.cod),
             (x @ k.delay() >> f).feedback(dom=x, cod=y, mem=k.dom))
+
+    @axiom
+    def delay_feedback[X: Obj[C0], Y: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[X, Delay[C1, M]], Tensor[Y, M]],
+            x: Var[C0, X], y: Var[C0, Y], m: Var[C0, M]
+    ) -> Equation[Hom[C1, Delay[C1, X], Delay[C1, Y]]]:
+        """
+        The delay preserves the feedback, i.e. it is a feedback functor: the
+        law a feedback category needs to embed in a compact semicategory,
+        whose half-delays compose to it, see :mod:`~discopy.semicompact`.
+        """
+        delayed = [cls.id(typ).delay().dom for typ in (x, y, m)]
+        return cls.Equation(
+            f.feedback(dom=x, cod=y, mem=m).delay(),
+            f.delay().feedback(**dict(zip(("dom", "cod", "mem"), delayed))))
 
     @rule
     def feedback_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](

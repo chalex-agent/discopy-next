@@ -356,6 +356,10 @@ def FeedbackCategory.tightening (cat : FeedbackCategory Ob Hom) : Prop :=
 def FeedbackCategory.sliding (cat : FeedbackCategory Ob Hom) : Prop :=
   ∀ (X Y M N : Ob) (f k : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y N → cat.dom k = N → cat.cod k = M → cat.feedbackDomCodMem (cat.comp f (cat.tensor (cat.id Y) k)) X Y (cat.cod k) = cat.feedbackDomCodMem (cat.comp (cat.tensor (cat.id X) (cat.delay k 1)) f) X Y (cat.dom k)
 
+/-- The delay preserves the feedback, i.e. it is a feedback functor: the law a feedback category needs to embed in a compact semicategory, whose half-delays compose to it, see `discopy.semicompact`. -/
+def FeedbackCategory.delay_feedback (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (X Y M : Ob) (f : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y M → cat.delay (cat.feedbackDomCodMem f X Y M) 1 = cat.feedbackDomCodMem (cat.delay f 1) (cat.dom (cat.delay (cat.id X) 1)) (cat.dom (cat.delay (cat.id Y) 1)) (cat.dom (cat.delay (cat.id M) 1))
+
 /-- The laws of `FeedbackCategory`. -/
 structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends toDelayCategory : DelayCategory.Laws cat.toDelayCategory, toMonoidalCategory : MonoidalCategory.Laws cat.toMonoidalCategory where
   vanishing : cat.vanishing
@@ -363,6 +367,7 @@ structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends t
   strength : cat.strength
   tightening : cat.tightening
   sliding : cat.sliding
+  delay_feedback : cat.delay_feedback
 
 /-- A functor of `FeedbackCategory`: it preserves each of its operations. -/
 structure FeedbackCategory.Functor (cat : FeedbackCategory Ob Hom) (cat' : FeedbackCategory Ob' Hom') extends toDelayCategory : DelayCategory.Functor cat.toDelayCategory cat'.toDelayCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
