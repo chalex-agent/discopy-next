@@ -2984,18 +2984,24 @@ class Matplotlib(Backend):
         Fill the cell between two Beziers with a single patch: down the
         ``left`` boundary, straight across the bottom, up the ``right``
         boundary and straight back across the top. Antialiasing is
-        disabled so that abutting cells of the same colour do not leave a
-        hairline seam where the background shows through.
+        disabled, which the raster backends honour, and an opaque cell is
+        stroked with a hairline in its own colour, as
+        :meth:`TikZ.draw_region_cell` does, so that abutting cells of the same
+        colour leave no seam where the background shows through, not even in
+        a browser rendering an SVG. A translucent cell is not stroked, since
+        its stroke would stack its alpha along every boundary.
         """
         def codes(curve):
             return (len(curve) - 1) * [
                 Path.CURVE3 if len(curve) == 3 else Path.CURVE4]
         vertices = list(left) + list(reversed(right)) + [left[0]]
+        colour = self.resolve(facecolor)
+        opaque = to_rgba(colour)[3] == 1
         self.axis.add_patch(PathPatch(
             Path(vertices, [Path.MOVETO] + codes(left) + [Path.LINETO]
                  + codes(right) + [Path.CLOSEPOLY]),
-            linewidth=0, antialiased=False,
-            facecolor=self.resolve(facecolor), edgecolor="none"))
+            linewidth=.25 if opaque else 0, antialiased=False,
+            facecolor=colour, edgecolor=colour if opaque else "none"))
         super().draw_region_cell(left, right, facecolor)
 
     def draw_legend(self, graph, **params):
