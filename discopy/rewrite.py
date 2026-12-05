@@ -709,6 +709,16 @@ h: X -> X @ X instead.
 
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
+        """
+        The free symbols of the step's data and of its fields that are
+        diagrams.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> assert Interchange(Box("f", X, X, data=phi), Box("g", X, X))\\
+        ...     .free_symbols == {phi}
+        """
         return super().free_symbols.union(*(
             value.free_symbols for value in self.fields().values()
             if isinstance(value, cat.Arrow)))
@@ -730,6 +740,17 @@ h: X -> X @ X instead.
             if isinstance(value, cat.Arrow)})
 
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
+        """
+        The function from values of the ``symbols`` to the step substituted
+        with them, as :meth:`subs` substitutes.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
+        >>> assert Interchange(f, g).lambdify(phi)(1)\\
+        ...     == Interchange(Box("f", X, X, data=1), g)
+        """
         step = super().lambdify(*symbols, **kwargs)
         fields = {name: value.lambdify(*symbols, **kwargs)
                   for name, value in self.fields().items()
