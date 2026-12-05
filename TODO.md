@@ -8,4 +8,4 @@
 - [x] The well typed terms up to Eqv are a compact semicategory on a feedback category, its negative inclusion faithful too
 - [x] Functors of compact semicategories, and the evaluation of a term in any compact semicategory along a feedback functor
 - [x] Freeness: the evaluation is a functor that extends the feedback functor, and the only one
-- [ ] Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-05 07:55 Restate the theorems in Statements, audit them, document in the README, add a changelog fragment
