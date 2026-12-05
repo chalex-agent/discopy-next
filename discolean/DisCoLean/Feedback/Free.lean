@@ -7,8 +7,9 @@ import DisCoLean.Feedback.Full
 The well typed terms of `DisCoLean.Feedback.Term` up to `Eqv` are a compact
 semicategory, `Term.compact C`, with the feedback category `C` both positive
 and negative, the half-delay from positive to negative its identity and the
-one back its delay. That the positive and the negative morphisms are
-subcategories is the faithfulness of `DisCoLean.Feedback.Full`.
+one back its delay, feedback functors both. That the positive and the
+negative morphisms are subcategories is the faithfulness of
+`DisCoLean.Feedback.Full`.
 
 It is the free one on `C`. A feedback functor `F` from `C` to the positive
 category of a compact semicategory `D` evaluates a term in `D`, `Term.eval`,
@@ -144,13 +145,14 @@ noncomputable def Term.compact (C : StrictFeedback.{u, v}) :
   nat_neg f u := by
     untype
     exact .nat_neg f u.1
-  posHalf := C.idFunctor
-  negHalf := C.delayFunctor
+  posHalf := C.idFunctor.toFunctor
+  negHalf := C.delayFunctor.toFunctor
   negHalf_posHalf_ob _ := rfl
   negHalf_posHalf _ := rfl
   posHalf_negHalf_ob _ := rfl
   posHalf_negHalf _ := rfl
   posHalf_feedback _ _ _ _ _ _ := rfl
+  negHalf_feedback := C.delay_feedback
   cup := Typed.cup
   dom_cup _ := rfl
   cod_cup _ := rfl

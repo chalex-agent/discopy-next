@@ -90,7 +90,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Term.lean`](DisCoLean/Feedback/Term.lean) | the terms and the equations of the compact semicategory a feedback category generates |
 | [`DisCoLean/Feedback/Interaction.lean`](DisCoLean/Feedback/Interaction.lean) | the geometry of delayed interaction: a term runs on the morphisms of the feedback category, equal terms the same |
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
-| [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, and the identity and the delay as strict monoidal functors |
+| [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, the identity and the delay among them |
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
@@ -191,7 +191,8 @@ and these are the ones made:
 - A feedback category is strict monoidal with no symmetry, its delay `∂` a
   strict monoidal functor, its feedback taking `f : X ⊗ ∂M ⟶ Y ⊗ M` to
   `X ⟶ Y` with the memory on the right, under the five laws of
-  [`abc.FeedbackCategory`](../discopy/abc.py): `StrictFeedback`.
+  [`abc.FeedbackCategory`](../discopy/abc.py) and a sixth, the delay
+  preserves the feedback (`delay_feedback`): `StrictFeedback`.
 - An object of the compact semicategory is a pair `(X⁺, X⁻)` of objects of
   `C`, read `X⁺ ⊗ X⁻`: its positive part and its negative part are kept
   apart, so that a positive object commutes with a negative one and nothing
@@ -229,8 +230,9 @@ to, bent, by induction on the term, hence full.
 A `CompactSemicategory` is this reading with nothing of `C` left in it: a
 positive and a negative feedback category `pos` and `neg`, objects the pairs
 of an object of each, morphisms compared up to `eqv`, the half-delays
-`posHalf` from `pos` to `neg` and `negHalf` back with either composite the
-delay, `cup X : (X, posHalf X) ⟶ I` for `X` positive and
+`posHalf` from `pos` to `neg` and `negHalf` back, feedback functors with
+either composite the delay (`half_delays_feedback`),
+`cup X : (X, posHalf X) ⟶ I` for `X` positive and
 `cap Y : I ⟶ (negHalf Y, Y)` for `Y` negative, and the laws the equations of
 `Eqv` are instances of. The well typed terms are one, `Term.compact C`, with
 `C` on both sides: that its positive and negative morphisms are
@@ -241,12 +243,17 @@ half-delay of `D`, equal terms evaluate the same (`eval_sound`), and this
 evaluation is a functor of compact semicategories that is `F` on `C`
 (`free_exists`), the only one up to `eqv` (`free_unique`).
 
-- Freeness asks one law the reading above does not say: the half-delay
-  `posHalf` preserves the feedback. The evaluation uses it for the negative
-  loop, to relate the negative loop of `F f` to the half-delay of its
-  positive loop, and it is not derived from the other laws.
-  `negHalf` is not asked to, since on the terms it is the delay of `C`, which
-  `abc.FeedbackCategory` does not ask to preserve the feedback.
+- Both half-delays preserve the feedback, a law of compact semicategories
+  the reading above does not say. Freeness uses that of `posHalf`: the
+  evaluation relates the negative loop of `F f` to the half-delay of its
+  positive loop. That of `negHalf` is why a feedback category is asked the
+  sixth law: the composite of the half-delays is the delay, which then
+  preserves the feedback in the positive and the negative category of every
+  compact semicategory, so a feedback category whose delay does not is
+  embedded in none. On the terms `negHalf` is the delay of `C`, and the law
+  is that of `C`. `abc.FeedbackCategory` does not ask it; the free feedback
+  diagrams of `discopy.feedback` satisfy it, and nothing here says whether
+  it follows from the five other laws.
 - A composition of two terms that do not compose is the first one, picked by
   excluded middle on the equality of objects: the laws say nothing of it.
 - The negative morphisms are a subcategory, the opposite of `C`
@@ -256,7 +263,7 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
 - No symmetry, so no `wait`, and no link to the compiled
   `DisCoLean.ABC.FeedbackCategory`, whose laws do not ask the delay to be a
-  functor.
+  functor, nor to preserve the feedback.
 - Nothing here models the Python: `discopy.interaction` is the geometry of
   interaction of a traced category, where the delay is the identity.
 

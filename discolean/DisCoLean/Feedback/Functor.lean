@@ -6,9 +6,8 @@ import DisCoLean.Monoidal.Functor
 
 A feedback functor is a strict monoidal functor between feedback categories
 that preserves the delay and the feedback, all on the nose. The identity and
-the delay of a feedback category are strict monoidal functors on it: the
-delay is not asked to preserve the feedback, and `discopy.abc.FeedbackCategory`
-does not ask it either.
+the delay of a feedback category are feedback functors on it, the delay by
+the law `StrictFeedback.delay_feedback`.
 -/
 
 namespace DisCoLean.Feedback
@@ -29,8 +28,8 @@ structure Functor (C : StrictFeedback.{u, v}) (D : StrictFeedback.{u', v'}) exte
 
 variable (C : StrictFeedback.{u, v})
 
-/-- The identity of a feedback category, as a strict monoidal functor. -/
-def idFunctor : Monoidal.Functor C.toStrictPremonoidal C.toStrictPremonoidal where
+/-- The identity of a feedback category, a feedback functor. -/
+def idFunctor : Functor C C where
   ob X := X
   map f := f
   dom_map _ := rfl
@@ -41,9 +40,12 @@ def idFunctor : Monoidal.Functor C.toStrictPremonoidal C.toStrictPremonoidal whe
   ob_tensor _ _ := rfl
   map_whiskerLeft _ _ := rfl
   map_whiskerRight _ _ := rfl
+  ob_delayOb _ := rfl
+  map_delay _ := rfl
+  map_feedback _ _ _ _ _ _ := rfl
 
-/-- The delay of a feedback category, as a strict monoidal functor. -/
-def delayFunctor : Monoidal.Functor C.toStrictPremonoidal C.toStrictPremonoidal where
+/-- The delay of a feedback category, a feedback functor. -/
+def delayFunctor : Functor C C where
   ob := C.delayOb
   map := C.delay
   dom_map := C.dom_delay
@@ -54,6 +56,9 @@ def delayFunctor : Monoidal.Functor C.toStrictPremonoidal C.toStrictPremonoidal 
   ob_tensor := C.delayOb_tensor
   map_whiskerLeft := C.delay_whiskerLeft
   map_whiskerRight := C.delay_whiskerRight
+  ob_delayOb _ := rfl
+  map_delay _ := rfl
+  map_feedback := C.delay_feedback
 
 end StrictFeedback
 
