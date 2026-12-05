@@ -93,6 +93,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, the identity and the delay among them |
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
 | [`DisCoLean/Feedback/Identity.lean`](DisCoLean/Feedback/Identity.lean) | every pair of objects has an identity: the terms are a category |
+| [`DisCoLean/Feedback/Semicategory.lean`](DisCoLean/Feedback/Semicategory.lean) | strict premonoidal and monoidal semicategories: whiskering by an object in place of the tensor with an identity |
 | [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
@@ -228,6 +229,16 @@ and these are the ones made:
   another wire, then slides through the cap to `pos (∂k)`. The proof uses
   neither the sliding law of the positive category nor that its inclusion is
   injective, which with it gives the law.
+- A strict monoidal semicategory (`StrictMonoidalSemicategory`) is a strict
+  monoidal category without identities: the laws of a strict premonoidal
+  category mention one only as an argument of the tensor, so whiskering by
+  an object is primitive and the interchange law is stated on whiskerings.
+  Only the strict one is defined: a weak one would need its associator to be
+  invertible, which without identities has no statement. An idempotent of
+  its unit whiskers to a central idempotent of every object
+  (`unit_idempotent_central`). `CompactSemicategory` is not built on it yet:
+  its objects are still pairs
+  ([next#982](https://github.com/rel-int/discopy-next/issues/982)).
 
 The proof is a geometry of interaction. A term `t : X ⟶ Y` runs on the
 morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to

@@ -11,7 +11,9 @@ well typed terms are a `CompactSemicategory`, the free one on `C`. Both
 half-delays of a compact semicategory are feedback functors, which on the
 terms is the law `StrictFeedback.delay_feedback` of `C`. The sliding of
 the feedback is that of the cup then that of the cap, and every pair of
-objects has an identity, so that the terms are a category. The
+objects has an identity, so that the terms are a category. Strict
+monoidal semicategories are defined with whiskerings in place of the tensor
+with an identity. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. The
 Python counterpart is `discopy.interaction.Semicompact`, over a symmetric
 feedback category, and no theorem here is about it.
@@ -245,5 +247,26 @@ theorem terms_have_identities (t : Term C) (X : C.Ob × C.Ob) :
     ∧ (identity X).dom = X ∧ (identity X).cod = X
     ∧ Eqv C (comp (identity t.dom) t) t ∧ Eqv C (comp t (identity t.cod)) t :=
   ⟨rfl, dom_identity X, cod_identity X, .identity_comp t, .comp_identity t⟩
+
+/-! ## Monoidal semicategories -/
+
+/-- A strict monoidal semicategory is a strict monoidal category without
+identities, its tensor given by the whiskerings: a feedback category is one,
+with its own composition, tensor and whiskerings. -/
+theorem semicategory_def (f g : C.Hom) (X Y : C.Ob) :
+    C.semicategory.comp f g = C.comp f g ∧ C.semicategory.unit = C.unit
+    ∧ C.semicategory.tensor X Y = C.tensor X Y
+    ∧ C.semicategory.whiskerLeft X f = C.whiskerLeft X f
+    ∧ C.semicategory.whiskerRight f X = C.whiskerRight f X := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- In a strict monoidal semicategory an idempotent of the unit, e.g. an
+identity of it, whiskers to an idempotent of every object that commutes with
+every morphism: this is how the terms get their identities back. A broken
+definition would drop the interchange law, where it need not commute. -/
+theorem unit_idempotent_central (S : StrictMonoidalSemicategory) (e t : S.Hom) (X : S.Ob)
+    (dom_e : S.dom e = S.unit) (cod_e : S.cod e = S.unit) (idempotent : S.comp e e = e) :
+    S.comp (S.whiskerRight e (S.dom t)) t = S.comp t (S.whiskerRight e (S.cod t))
+    ∧ S.comp (S.whiskerRight e X) (S.whiskerRight e X) = S.whiskerRight e X :=
+  ⟨S.whiskerRight_central e t dom_e cod_e, S.whiskerRight_idempotent e X dom_e cod_e idempotent⟩
 
 end DisCoLean.Statements.Feedback

@@ -44,7 +44,6 @@ end Term
 
 namespace Eqv
 
-
 /-- The identity of a positive object is that of `C`. -/
 theorem identity_pos (X : C.Ob) : Eqv C (Term.identity (X, C.unit)) (Term.pos (C.id X)) :=
   .whisk_unit _
@@ -53,11 +52,13 @@ theorem identity_pos (X : C.Ob) : Eqv C (Term.identity (X, C.unit)) (Term.pos (C
 theorem neg_id_unit : Eqv C (Term.neg (C.id C.unit)) (Term.pos (C.id C.unit)) := by
   have slide := Eqv.cup_nat (C := C) (C.id C.unit)
   rw [C.dom_id, C.cod_id] at slide
-  have left : Eqv C (Term.comp (Term.whisk C.unit C.unit (Term.neg (C.id C.unit))) (Term.cup C.unit))
+  have left : Eqv C
+      (Term.comp (Term.whisk C.unit C.unit (Term.neg (C.id C.unit))) (Term.cup C.unit))
       (Term.neg (C.id C.unit)) :=
     (Eqv.comp (.whisk_unit _) .cup_unit).trans
       (.comp_pos_id _ C.unit (by simp only [Term.cod, C.dom_id]))
-  have right : Eqv C (Term.comp (Term.whisk C.unit C.unit (Term.pos (C.id C.unit))) (Term.cup C.unit))
+  have right : Eqv C
+      (Term.comp (Term.whisk C.unit C.unit (Term.pos (C.id C.unit))) (Term.cup C.unit))
       (Term.pos (C.id C.unit)) :=
     (Eqv.comp (.whisk_unit _) .cup_unit).trans
       (.comp_pos_id _ C.unit (by simp only [Term.cod, C.cod_id]))
