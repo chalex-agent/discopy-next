@@ -3,9 +3,10 @@ from hypothesis import strategies as st
 from pytest import mark, raises
 
 from discopy import compact, frobenius, hypergraph
+from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
     Agent, Compact, Configuration, Functor, Id, Int, Interaction, Name, Net,
-    Rewriter, Ribbon, System, Term, Ty, combinators)
+    Pair, Rewriter, Ribbon, Semicompact, System, Term, Ty, combinators)
 from discopy.monoidal import Interchange
 from discopy.symmetric import Slide
 from discopy.monoidal import List
@@ -681,3 +682,49 @@ def test_Int_acts_on_functors():
     for other in (f, Ty[ribbon.Ty](R), r):
         with raises(TypeError):
             Int(G)(other)
+
+
+def semicompact_legs(names, dom, cod):
+    T, Box = feedback.Ty, feedback.Box
+    (x, x_), (y, y_), (r, m) = dom, cod, map(T, names[1:])
+    return Semicompact(
+        dom, cod, Box(names[0], x @ m.delay(), y @ r),
+        Box(names[0] + "'", r @ y_, x_ @ m), r, m)
+
+
+def test_Semicompact_is_a_category_up_to_swaps():
+    T = feedback.Ty
+    X, Y, Z, W = (Pair[T](T(x), T(x + "'")) for x in "xyzw")
+    f, g, h = (semicompact_legs(names, dom, cod) for names, dom, cod in [
+        ("frm", X, Y), ("gsn", Y, Z), ("hto", Z, W)])
+    left, right = (f >> g) >> h, f >> (g >> h)
+    assert (left.residual, left.memory) == (right.residual, right.memory)
+    for term in (right, Semicompact.id(X) >> left, left >> Semicompact.id(W)):
+        assert Semicompact.Equation(left, term)
+    assert not Semicompact.Equation(
+        f >> g, semicompact_legs("krm", X, Y) >> g)
+    with raises(AxiomError):
+        g >> f
+
+
+def test_Semicompact_cap_slides_as_feedback_does():
+    D, T, S = feedback.Diagram, feedback.Ty, Semicompact
+    x, y = T("x"), T("y")
+    g, unit = feedback.Box("g", x, y), T()
+    left = S.cap(y) >> S.id(S.ob(y.delay())) @ S.negative(g)
+    right = S.cap(x) >> S.id(S.ob(unit, x)) @ S.positive(g.delay())
+    assert left.dom == right.dom and left.cod == right.cod
+    swap, boundary = D.swap(x, y.delay()), dict(dom=x, cod=y.delay())
+    assert feedback.Equation(
+        left.comb(), (swap >> y.delay() @ g).feedback(mem=y, **boundary))
+    assert feedback.Equation(
+        right.comb(), (x @ g.delay() >> swap).feedback(mem=x, **boundary))
+
+
+def test_Semicompact_checks_its_legs():
+    T, Box = feedback.Ty, feedback.Box
+    x, m = T("x"), T("m")
+    X, Y, backward = Pair[T](x), Pair[T](x, x), Box("g", x, m)
+    assert Semicompact(X, Y, Box("f", x @ m.delay(), x), backward, memory=m)
+    with raises(AxiomError):
+        Semicompact(X, Y, Box("f", x @ m, x), backward, memory=m)
