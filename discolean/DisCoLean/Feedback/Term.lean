@@ -4,8 +4,8 @@ import DisCoLean.Feedback.Category
 # The compact semicategory a feedback category generates
 
 A feedback category `C` generates a compact semicategory, given here by
-generators and equations: there is no structure of compact semicategories
-yet. An object is a pair `(X⁺, X⁻)` of objects of `C`, a positive and a
+generators and equations: `DisCoLean.Feedback.Free` makes them a
+`CompactSemicategory` and proves it the free one on `C`. An object is a pair `(X⁺, X⁻)` of objects of `C`, a positive and a
 negative one, read `X⁺ ⊗ X⁻`. The half-delay from positive to negative is the
 identity of `C` and the one back is its delay. A morphism is a term below up
 to the equations `Eqv`:

@@ -7,6 +7,7 @@ A feedback category `C` generates a compact semicategory: its morphisms are
 the terms of `DisCoLean.Feedback.Term` up to the equations `Eqv`, between
 pairs of a positive and a negative object of `C`. The morphisms of `C` are
 its positive morphisms and this inclusion is a fully faithful functor. The
+well typed terms are a `CompactSemicategory`, the free one on `C`. The
 definitions are restated by `rfl`, and `Audit.lean` covers this file. Nothing
 here models a module of the Python: `discopy.interaction` is the geometry of
 interaction of a traced category, with no delay.
@@ -103,5 +104,89 @@ theorem inclusion_full (t : Term C) (wellTyped : t.WellTyped) {X Y : C.Ob}
     ∃ f, C.dom f = X ∧ C.cod f = Y ∧ Eqv C t (pos f) :=
   ⟨t.toHom, (t.toHom_into wellTyped dom_t cod_t).1,
     (t.toHom_into wellTyped dom_t cod_t).2, t.full wellTyped dom_t cod_t⟩
+
+/-- The inclusion of the opposite of `C` as the negative morphisms is
+faithful too. -/
+theorem inclusion_faithful_neg {f g : C.Hom} (eqv : Eqv C (neg f) (neg g)) : f = g :=
+  eqv.faithful_neg
+
+/-! ## Freeness: definitions -/
+
+/-- The compact semicategory of terms has `C` both positive and negative, the
+half-delay from positive to negative its identity and the one back its delay. -/
+theorem compact_def (f : C.Hom) (X : C.Ob) :
+    (Term.compact C).pos = C ∧ (Term.compact C).neg = C
+    ∧ (Term.compact C).posHalf.ob X = X ∧ (Term.compact C).posHalf.map f = f
+    ∧ (Term.compact C).negHalf.ob X = C.delayOb X
+    ∧ (Term.compact C).negHalf.map f = C.delay f := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Its morphisms are the well typed terms, compared up to `Eqv`, with the
+boundary and the generators of terms. -/
+theorem compact_hom_def (t u : Typed C) (f : C.Hom) (X P N : C.Ob) :
+    ((Term.compact C).eqv t u ↔ Eqv C t.1 u.1)
+    ∧ (Term.compact C).dom t = t.1.dom ∧ (Term.compact C).cod t = t.1.cod
+    ∧ ((Term.compact C).posHom f).1 = pos f ∧ ((Term.compact C).negHom f).1 = neg f
+    ∧ ((Term.compact C).cup X).1 = cup X ∧ ((Term.compact C).cap X).1 = cap X
+    ∧ ((Term.compact C).whisk P N t).1 = whisk P N t.1 :=
+  ⟨Iff.rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Two well typed terms that compose have their composition for composite. -/
+theorem compact_comp_def (t u : Typed C) (composable : t.1.cod = u.1.dom) :
+    ((Term.compact C).comp t u).1 = comp t.1 u.1 := Typed.val_comp_of composable
+
+/-- A feedback functor `F` into the positive category of a compact
+semicategory evaluates a term there: the positive side by `F`, the negative
+one by `F` then the half-delay. -/
+theorem eval_def (D : CompactSemicategory) (F : StrictFeedback.Functor C D.pos)
+    (f : C.Hom) (X P N : C.Ob) (t u : Term C) :
+    (pos f).eval D F = D.posHom (F.map f)
+    ∧ (neg f).eval D F = D.negHom (D.posHalf.map (F.map f))
+    ∧ (cup X).eval D F = D.cup (F.ob X)
+    ∧ (cap X).eval D F = D.cap (D.posHalf.ob (F.ob X))
+    ∧ (comp t u).eval D F = D.comp (t.eval D F) (u.eval D F)
+    ∧ (whisk P N t).eval D F
+      = D.whisk (F.ob P) (D.posHalf.ob (F.ob N)) (t.eval D F) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-! ## Freeness: theorems -/
+
+/-- The feedback category embeds in the compact semicategory of terms as its
+positive morphisms, and its opposite as the negative ones: both inclusions
+reflect the equivalence of terms. A broken model would add an equation that
+identifies two morphisms of `C`. -/
+theorem compact_subcategories {f g : C.Hom} :
+    ((Term.compact C).eqv ((Term.compact C).posHom f) ((Term.compact C).posHom g) → f = g)
+    ∧ ((Term.compact C).eqv ((Term.compact C).negHom f) ((Term.compact C).negHom g)
+      → f = g) :=
+  ⟨(Term.compact C).posHom_injective, (Term.compact C).negHom_injective⟩
+
+/-- Evaluation is sound: equivalent well typed terms evaluate the same in
+every compact semicategory. A broken presentation would have an equation
+that some compact semicategory does not satisfy. -/
+theorem eval_sound (D : CompactSemicategory) (F : StrictFeedback.Functor C D.pos)
+    {t u : Term C} (eqv : Eqv C t u) (wellTyped : t.WellTyped) :
+    D.eqv (t.eval D F) (u.eval D F) :=
+  eqv.eval_eqv D F wellTyped
+
+/-- Freeness, existence: a feedback functor from `C` into the positive
+category of a compact semicategory extends to a functor of compact
+semicategories from the terms, the evaluation. -/
+theorem free_exists (D : CompactSemicategory) (F : StrictFeedback.Functor C D.pos) :
+    ∃ G : CompactSemicategory.Functor (Term.compact C) D,
+      G.pos = F ∧ ∀ t, G.map t = t.1.eval D F :=
+  ⟨Term.evalFunctor D F, rfl, fun _ => rfl⟩
+
+/-- Freeness, uniqueness: two functors of compact semicategories from the
+terms that agree on `C` agree on the negative category, and on every term up
+to the equivalence of `D`. -/
+theorem free_unique (D : CompactSemicategory)
+    (G G' : CompactSemicategory.Functor (Term.compact C) D) (equal : G.pos = G'.pos) :
+    (∀ X, G.neg.ob X = G'.neg.ob X) ∧ (∀ f, G.neg.map f = G'.neg.map f)
+    ∧ ∀ t, D.eqv (G.map t) (G'.map t) := by
+  refine ⟨fun X => ?_, fun f => ?_, G.unique G' equal⟩
+  · exact (G.ob_posHalf X).trans ((congrArg (fun F => D.posHalf.ob (F.ob X)) equal).trans
+      (G'.ob_posHalf X).symm)
+  · exact (G.map_posHalf f).trans ((congrArg (fun F => D.posHalf.map (F.map f)) equal).trans
+      (G'.map_posHalf f).symm)
 
 end DisCoLean.Statements.Feedback

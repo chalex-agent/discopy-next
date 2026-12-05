@@ -90,6 +90,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Term.lean`](DisCoLean/Feedback/Term.lean) | the terms and the equations of the compact semicategory a feedback category generates |
 | [`DisCoLean/Feedback/Interaction.lean`](DisCoLean/Feedback/Interaction.lean) | the geometry of delayed interaction: a term runs on the morphisms of the feedback category, equal terms the same |
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
+| [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, and the identity and the delay as strict monoidal functors |
+| [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
+| [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -179,10 +182,11 @@ the model to the Python but its definitions: there is no differential test.
 
 [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean)
 restates what is proved: a feedback category `C` generates a compact
-semicategory, and the functor sending a morphism of `C` to itself as a
-positive morphism is faithful (`inclusion_faithful`) and full
-(`inclusion_full`). The four files of `DisCoLean/Feedback/` import no Mathlib.
-The statement leaves choices open, and these are the ones made:
+semicategory, the free one on it (`free_exists`, `free_unique`), and the
+functor sending a morphism of `C` to itself as a positive morphism is
+faithful (`inclusion_faithful`) and full (`inclusion_full`). The files of
+`DisCoLean/Feedback/` import no Mathlib. The statement leaves choices open,
+and these are the ones made:
 
 - A feedback category is strict monoidal with no symmetry, its delay `∂` a
   strict monoidal functor, its feedback taking `f : X ⊗ ∂M ⟶ Y ⊗ M` to
@@ -222,14 +226,34 @@ runs the identity of its codomain to itself, hence faithful. A term followed
 by a morphism of `C` with its output bent by a cup is what the term runs it
 to, bent, by induction on the term, hence full.
 
-- The compact semicategory is given by generators and equations. There is no
-  structure of compact semicategories and no theorem that this one is free
-  among them ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
-  The theorem holds for any equations between those of `Eqv` and those the
-  interaction validates, since the first are enough for full and the second
-  sound for faithful.
-- Nothing is proved of the negative morphisms but that they are a
-  subcategory: no fullness for the terms between negative objects.
+A `CompactSemicategory` is this reading with nothing of `C` left in it: a
+positive and a negative feedback category `pos` and `neg`, objects the pairs
+of an object of each, morphisms compared up to `eqv`, the half-delays
+`posHalf` from `pos` to `neg` and `negHalf` back with either composite the
+delay, `cup X : (X, posHalf X) ⟶ I` for `X` positive and
+`cap Y : I ⟶ (negHalf Y, Y)` for `Y` negative, and the laws the equations of
+`Eqv` are instances of. The well typed terms are one, `Term.compact C`, with
+`C` on both sides: that its positive and negative morphisms are
+subcategories is the faithfulness above, on each side. It is the free one on
+`C`: a feedback functor `F` from `C` to the positive category of a compact
+semicategory `D` evaluates a term in `D`, the negative side through the
+half-delay of `D`, equal terms evaluate the same (`eval_sound`), and this
+evaluation is a functor of compact semicategories that is `F` on `C`
+(`free_exists`), the only one up to `eqv` (`free_unique`).
+
+- Freeness asks one law the reading above does not say: the half-delay
+  `posHalf` preserves the feedback. The evaluation uses it for the negative
+  loop, to relate the negative loop of `F f` to the half-delay of its
+  positive loop, and it is not derived from the other laws.
+  `negHalf` is not asked to, since on the terms it is the delay of `C`, which
+  `abc.FeedbackCategory` does not ask to preserve the feedback.
+- A composition of two terms that do not compose is the first one, picked by
+  excluded middle on the equality of objects: the laws say nothing of it.
+- The negative morphisms are a subcategory, the opposite of `C`
+  (`inclusion_faithful_neg`), but nothing says a term between negative
+  objects is a negative morphism: a term runs from its codomain, which
+  cancels cups and not caps
+  ([next#973](https://github.com/rel-int/discopy-next/issues/973)).
 - No symmetry, so no `wait`, and no link to the compiled
   `DisCoLean.ABC.FeedbackCategory`, whose laws do not ask the delay to be a
   functor.
