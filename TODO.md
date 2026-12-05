@@ -7,6 +7,6 @@
 - [x] `abc.FeedbackCategory.delay_feedback`, the law of #980, with `ABC.lean` regenerated and its cells of the matrix
 - [x] `interaction.Semicompact`: a forward and a backward leg over a symmetric feedback category, with a residual and a delayed memory
 - [x] `semicompact`: these over the free symmetric feedback diagrams, and the functor a feedback functor induces
-- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-05 10:31 An example on streams with its drawing: does it give bidirectionality
+- [x] An example on streams with its drawing: does it give bidirectionality
 - [ ] Tests, docs, changelog fragment
 - [ ] A Lean theorem linking `StrictFeedback` to `ABC.FeedbackCategory`, or its part of #973
