@@ -16,6 +16,12 @@ morphism, which tightening makes the same. What the compiled
 `DisCoLean.ABC.FeedbackCategory` leaves out is asked here: the delay is a
 functor, strict monoidal, and the tensor is strictly associative and unital on
 objects. No theorem links the two structures yet.
+
+A sixth law is asked, which the Python does not state: `delay_feedback`, the
+delay of a feedback is the feedback of the delay, i.e. the delay is a
+feedback functor. The half-delays of a compact semicategory are feedback
+functors and compose to the delay, so that a feedback category embeds in one
+only if it satisfies this law, see `DisCoLean.Feedback.Compact`.
 -/
 
 namespace DisCoLean.Feedback
@@ -69,6 +75,10 @@ structure StrictFeedback extends StrictPremonoidal.{u, v} where
   sliding : ∀ X Y M N f k, dom f = tensor X (delayOb M) → cod f = tensor Y N →
     dom k = N → cod k = M → feedback X Y M (comp f (whiskerLeft Y k))
       = feedback X Y N (comp (whiskerLeft X (delay k)) f)
+  /-- The delay preserves the feedback: it is a feedback functor. -/
+  delay_feedback : ∀ X Y M f, dom f = tensor X (delayOb M) → cod f = tensor Y M →
+    delay (feedback X Y M f)
+      = feedback (delayOb X) (delayOb Y) (delayOb M) (delay f)
 
 /-- Close a goal on the domain or the codomain of a morphism, or on objects,
 with the typing rules of a feedback category and the hypotheses at hand. -/

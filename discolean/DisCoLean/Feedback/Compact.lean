@@ -12,9 +12,9 @@ the left, and are compared up to `eqv`. Among them:
   `negHom g : (I, cod g) ⟶ (I, dom g)` for a morphism `g` of `neg`: the
   positive morphisms are `pos` and the negative ones the opposite of `neg`,
   both subcategories, whose identities are identities for every morphism.
-- The half-delays `posHalf` from `pos` to `neg` and `negHalf` back, strict
-  monoidal functors, contravariant between the positive and the negative
-  morphisms. Either composite is the delay.
+- The half-delays `posHalf` from `pos` to `neg` and `negHalf` back, feedback
+  functors, contravariant between the positive and the negative morphisms.
+  Either composite is the delay.
 - `cup X : (X, posHalf X) ⟶ (I, I)` for a positive object `X`, and
   `cap Y : (I, I) ⟶ (negHalf Y, Y)` for a negative object `Y`, both monoidal
   and dinatural: a morphism slides around either, through a half-delay.
@@ -22,9 +22,11 @@ the left, and are compared up to `eqv`. Among them:
 
 There is no identity on a mixed object and no snake equation, hence a
 semicategory: the snake of a cap and a cup goes from an object to its delay.
-The half-delay `posHalf` preserves the feedback, which freeness needs, see
-`DisCoLean.Feedback.Free`; `negHalf` is not asked to, as the delay of a
-feedback category is not.
+Both half-delays preserve the feedback, `posHalf_feedback` and
+`negHalf_feedback`: with either composite the delay, which makes them preserve
+it too, they are feedback functors, `posHalfFunctor` and `negHalfFunctor`.
+Freeness uses the first, see `DisCoLean.Feedback.Free`, and the second is why
+the delay of a feedback category is asked to preserve its feedback.
 -/
 
 namespace DisCoLean.Feedback
@@ -109,6 +111,10 @@ structure CompactSemicategory where
   posHalf_feedback : ∀ X Y M f, pos.dom f = pos.tensor X (pos.delayOb M) →
     pos.cod f = pos.tensor Y M → posHalf.map (pos.feedback X Y M f)
       = neg.feedback (posHalf.ob X) (posHalf.ob Y) (posHalf.ob M) (posHalf.map f)
+  /-- The half-delay of the negative category preserves the feedback. -/
+  negHalf_feedback : ∀ X Y M g, neg.dom g = neg.tensor X (neg.delayOb M) →
+    neg.cod g = neg.tensor Y M → negHalf.map (neg.feedback X Y M g)
+      = pos.feedback (negHalf.ob X) (negHalf.ob Y) (negHalf.ob M) (negHalf.map g)
   /-- The cup of a positive object with its half-delay. -/
   cup : pos.Ob → Hom
   dom_cup : ∀ X, dom (cup X) = (X, posHalf.ob X)
@@ -144,6 +150,22 @@ structure CompactSemicategory where
         (whisk (negHalf.ob M) neg.unit (negHom g))) (whisk pos.unit X (cup (negHalf.ob M))))
 
 namespace CompactSemicategory
+
+variable (D : CompactSemicategory.{u, v, w})
+
+/-- The half-delay of the positive category is a feedback functor. -/
+def posHalfFunctor : StrictFeedback.Functor D.pos D.neg where
+  toFunctor := D.posHalf
+  ob_delayOb X := by rw [← D.negHalf_posHalf_ob, D.posHalf_negHalf_ob]
+  map_delay f := by rw [← D.negHalf_posHalf, D.posHalf_negHalf]
+  map_feedback := D.posHalf_feedback
+
+/-- The half-delay of the negative category is a feedback functor. -/
+def negHalfFunctor : StrictFeedback.Functor D.neg D.pos where
+  toFunctor := D.negHalf
+  ob_delayOb X := by rw [← D.posHalf_negHalf_ob, D.negHalf_posHalf_ob]
+  map_delay f := by rw [← D.posHalf_negHalf, D.negHalf_posHalf]
+  map_feedback := D.negHalf_feedback
 
 /-- A functor of compact semicategories: a feedback functor on the positive
 categories and one on the negative ones that commute with the half-delays,
