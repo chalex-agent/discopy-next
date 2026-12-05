@@ -83,6 +83,7 @@ X @ g >> Interchange(f, h, left=True)
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from discopy import cat, messages
@@ -92,6 +93,8 @@ from discopy.utils import (
     AxiomError, assert_isinstance, classproperty, category)
 
 if TYPE_CHECKING:
+    import sympy
+
     from discopy import monoidal
 
 
@@ -703,6 +706,36 @@ h: X -> X @ X instead.
                          self.dom, self.cod, _scan=False)
 
     to_tree = Layer.to_tree
+
+    @property
+    def free_symbols(self) -> "set[sympy.Symbol]":
+        return super().free_symbols.union(*(
+            value.free_symbols for value in self.fields().values()
+            if isinstance(value, cat.Arrow)))
+
+    def subs(self, *args) -> cat.Box:
+        """
+        The step with a substitution in its data and in each of its fields
+        that is a diagram, e.g. the boxes of an interchanger.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
+        >>> assert Interchange(f, g).subs(phi, 1)\\
+        ...     == Interchange(Box("f", X, X, data=1), g)
+        """
+        return super().subs(*args).rebuild(**{
+            name: value.subs(*args) for name, value in self.fields().items()
+            if isinstance(value, cat.Arrow)})
+
+    def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
+        step = super().lambdify(*symbols, **kwargs)
+        fields = {name: value.lambdify(*symbols, **kwargs)
+                  for name, value in self.fields().items()
+                  if isinstance(value, cat.Arrow)}
+        return lambda *xs: step(*xs).rebuild(
+            **{name: field(*xs) for name, field in fields.items()})
 
     def frame(self, t: float) -> Drawing:
         """
