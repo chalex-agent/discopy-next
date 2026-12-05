@@ -86,7 +86,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/CMap/Sweep.lean`](DisCoLean/CMap/Sweep.lean) | `CMap.sweep` and `Diagram.decode`, and that the order a sweep returns decodes to the map |
 | [`DisCoLean/CMap/Match.lean`](DisCoLean/CMap/Match.lean) | `CMap.complement`, `CMap.context`, `Match.substitute` and the soundness of the substitution |
 | [`DisCoLean/Statements/CMap.lean`](DisCoLean/Statements/CMap.lean) | what is proved of planar double-pushout rewriting, restated |
-| [`DisCoLean/Feedback/Category.lean`](DisCoLean/Feedback/Category.lean) | strict feedback categories: a strict monoidal category with a delay and the five laws of feedback |
+| [`DisCoLean/Feedback/Category.lean`](DisCoLean/Feedback/Category.lean) | strict feedback categories: a strict monoidal category with a delay, the five laws of feedback and a sixth, the delay preserves it |
 | [`DisCoLean/Feedback/Term.lean`](DisCoLean/Feedback/Term.lean) | the terms and the equations of the compact semicategory a feedback category generates |
 | [`DisCoLean/Feedback/Interaction.lean`](DisCoLean/Feedback/Interaction.lean) | the geometry of delayed interaction: a term runs on the morphisms of the feedback category, equal terms the same |
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
