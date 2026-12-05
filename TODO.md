@@ -9,4 +9,4 @@
 - [x] `semicompact`: these over the free symmetric feedback diagrams, and the functor a feedback functor induces
 - [x] An example on streams with its drawing: does it give bidirectionality
 - [x] Tests, docs, changelog fragment
-- [ ] A Lean theorem linking `StrictFeedback` to `ABC.FeedbackCategory`, or its part of #973
+- [x] A Lean theorem linking `StrictFeedback` to `ABC.FeedbackCategory`, or its part of #973, filed as #973
