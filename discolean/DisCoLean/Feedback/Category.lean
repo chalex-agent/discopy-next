@@ -10,16 +10,15 @@ Katis, Sabadini and Walters (2002) as Di Lavore, de Felice and Román (2022)
 state them with a delay: vanishing, joining, strength, tightening and sliding.
 There is no symmetry. Morphisms are untyped, see `DisCoLean.Cat.Category`.
 
-The five laws are those of `discopy.abc.FeedbackCategory`, under the same
+The laws are those of `discopy.abc.FeedbackCategory`, under the same
 names, with strength stated for an object where the Python tensors a
 morphism, which tightening makes the same. What the compiled
 `DisCoLean.ABC.FeedbackCategory` leaves out is asked here: the delay is a
 functor, strict monoidal, and the tensor is strictly associative and unital on
 objects. No theorem links the two structures yet.
 
-A sixth law is asked, which the Python does not state: `delay_feedback`, the
-delay of a feedback is the feedback of the delay, i.e. the delay is a
-feedback functor. The half-delays of a compact semicategory are feedback
+The sixth law, `delay_feedback`, is not in the papers: the delay of a
+feedback is the feedback of the delay, i.e. the delay is a feedback functor. The half-delays of a compact semicategory are feedback
 functors and compose to the delay, so that a feedback category embeds in one
 only if it satisfies this law, see `DisCoLean.Feedback.Compact`.
 -/
