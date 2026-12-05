@@ -12,3 +12,4 @@
 - [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-05 13:57 Lean: strict premonoidal and monoidal semicategories, whiskering by objects in place of tensoring with identities; a strict premonoidal category is one
 - [ ] Lean: a compact semicategory without pairs, a strict monoidal semicategory with two faithful semifunctors, and the pairs as a theorem: its morphisms between tensors of a positive and a negative object are a `CompactSemicategory`
 - [ ] Statements, Audit, README, changelog fragment, checks
+- [WIP] @T-7ee1c600-b1f1-421f-81b6-4dd90f98bb27-2026-12-05 14:03 Lean: every pair of objects of the terms has an identity, so the free compact semicategory is a category
