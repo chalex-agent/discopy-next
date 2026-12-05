@@ -14,8 +14,8 @@ It is the free one on `C`. A feedback functor `F` from `C` to the positive
 category of a compact semicategory `D` evaluates a term in `D`, `Term.eval`,
 and equivalent terms evaluate the same, `Eqv.eval_eqv`. This is a functor of
 compact semicategories that is `F` on the positive category,
-`Term.evalFunctor`, and any two such functors agree on every term,
-`CompactSemicategory.Functor.unique`.
+`Term.evalFunctor`, and any two such functors agree on every term up to the
+equivalence of `D`, `CompactSemicategory.Functor.unique`.
 -/
 
 namespace DisCoLean.Feedback
@@ -431,8 +431,9 @@ theorem eqv_eval (G : Functor (Term.compact C) D) (t : Term C) (wellTyped : t.We
     rw [show G.neg.ob N = D.posHalf.ob (G.pos.ob N) from G.ob_posHalf N] at key
     exact key
 
-/-- The functor out of the terms is unique: two functors of compact
-semicategories that agree on the feedback category agree on every term. -/
+/-- The functor out of the terms is unique up to `eqv`: two functors of
+compact semicategories that agree on the feedback category send every term to
+equivalent morphisms. -/
 theorem unique (G G' : Functor (Term.compact C) D) (equal : G.pos = G'.pos)
     (t : (Term.compact C).Hom) : D.eqv (G.map t) (G'.map t) := by
   have key := G'.eqv_eval t.1 t.2

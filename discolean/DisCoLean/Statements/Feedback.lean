@@ -177,7 +177,8 @@ theorem free_exists (D : CompactSemicategory) (F : StrictFeedback.Functor C D.po
   ⟨Term.evalFunctor D F, rfl, fun _ => rfl⟩
 
 /-- Freeness, uniqueness: two functors of compact semicategories from the
-terms that agree on `C` agree on the negative category and on every term. -/
+terms that agree on `C` agree on the negative category, and on every term up
+to the equivalence of `D`. -/
 theorem free_unique (D : CompactSemicategory)
     (G G' : CompactSemicategory.Functor (Term.compact C) D) (equal : G.pos = G'.pos) :
     (∀ X, G.neg.ob X = G'.neg.ob X) ∧ (∀ f, G.neg.map f = G'.neg.map f)

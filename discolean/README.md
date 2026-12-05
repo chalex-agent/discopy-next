@@ -239,7 +239,7 @@ subcategories is the faithfulness above, on each side. It is the free one on
 semicategory `D` evaluates a term in `D`, the negative side through the
 half-delay of `D`, equal terms evaluate the same (`eval_sound`), and this
 evaluation is a functor of compact semicategories that is `F` on `C`
-(`free_exists`), the only one (`free_unique`).
+(`free_exists`), the only one up to `eqv` (`free_unique`).
 
 - Freeness asks one law the reading above does not say: the half-delay
   `posHalf` preserves the feedback. The evaluation uses it for the negative
