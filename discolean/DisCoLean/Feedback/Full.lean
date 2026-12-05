@@ -275,4 +275,15 @@ theorem Eqv.faithful {f g : C.Hom} (eqv : Eqv C (Term.pos f) (Term.pos g)) :
   simp only [Term.run, C.unit_whiskerLeft] at key
   rwa [C.comp_id, C.comp_id_of cod_g] at key
 
+/-- The negative morphisms are the opposite of the feedback category too:
+equivalent negative morphisms are equal. A negative morphism runs the identity
+of its domain, the bending of a cup, to the morphism it is. -/
+theorem Eqv.faithful_neg {f g : C.Hom} (eqv : Eqv C (Term.neg f) (Term.neg g)) :
+    f = g := by
+  have dom_g : C.dom g = C.dom f := (congrArg Prod.snd eqv.cod_eq).symm
+  have key := eqv.run_eq trivial (B := C.unit) (P := C.dom f) (N := C.unit)
+    (ψ := C.id (C.dom f)) ⟨by simp only [Term.cod]; typing, by simp only [Term.cod]; typing⟩
+  simp only [Term.run, C.unit_tensor, C.unit_whiskerLeft] at key
+  rwa [C.id_comp, C.id_comp_of dom_g] at key
+
 end DisCoLean.Feedback
