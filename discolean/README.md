@@ -92,6 +92,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
 | [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, the identity and the delay among them |
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
+| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones; other files are not audited |
