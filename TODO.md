@@ -3,7 +3,7 @@
 - [x] Propose a revised scaffolding of discolean mirroring discopy's modules and types, and agree it before moving any file
 - [x] Diagram.interchange of two adjacent layers, as monoidal.Diagram.interchange, with its inverse and the relation it generates
 - [x] Interchange is a congruence and the interchange law holds up to it for any two diagrams
-- [WIP] @T-6b0a3467-9d63-4232-bd30-9d5b9dd4ae67-2026-12-07 09:33 The orbit of a diagram under interchangers, as InterchangeEquation.orbit, complete and decidable
+- [x] The orbit of a diagram under interchangers, as InterchangeEquation.orbit, complete and decidable
 - [ ] A normal form: equal normal forms if and only if equal up to interchange
 - [ ] Restate the main theorems in Statements, audit them, document in the README, add a changelog fragment
 - [x] Merge latest origin/main and adapt the DisCoLean architecture to the factory refactor, preserving the pushed prototype
