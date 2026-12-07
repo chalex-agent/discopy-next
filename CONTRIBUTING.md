@@ -267,10 +267,10 @@ on `main` after the merge. The workflow carries the report between runs of
 the whole matrix as an artifact, and on narrower terms than the example
 database: a baseline is a claim about what `main` checks rather than a pile
 of examples any completed run of `main` may add to, so it is taken from a
-**successful** run **of `main`** only. A pull request never uploads one, a dispatch on a feature branch that
-legitimately skips a cell cannot become the baseline that cell is missing
-from, and a run that died mid-suite stays available to look at without being
-compared against.
+**successful** run **of `main`** only. A pull request never uploads one. A
+dispatch on a feature branch that legitimately skips a cell cannot become the
+baseline that cell is missing from. A run that died mid-suite stays available
+to look at, but nothing is compared against it.
 
 ### The corpus
 
