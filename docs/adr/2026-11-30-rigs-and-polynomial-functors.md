@@ -189,3 +189,5 @@ Beyond the merges:
 Accepted, 2026-11-30, revised 2026-12-02.
 [next#815](https://github.com/rel-int/discopy-next/pull/815) carries out its first slice,
 `CMonCategory`, the scalars and `RigCategory` on finite sets; the later ones are the steps of the plan's roadmap, one per merge above.
+Its polynomial and analytic functors are superseded by
+[`2026-12-07-species-are-cokleisli-arrows-of-profunctors.md`](2026-12-07-species-are-cokleisli-arrows-of-profunctors.md).
