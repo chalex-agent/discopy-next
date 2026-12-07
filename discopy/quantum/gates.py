@@ -734,6 +734,31 @@ class Controlled(Structural, QuantumGate):
 
     time_step = property(lambda self: self.controlled.time_step)
 
+    @property
+    def locations(self) -> frozenset[str]:
+        """
+        The locations of a controlled gate, those of the gate it controls:
+        it has none of its own, so that it is given by the gate it controls
+        and its distance, see :meth:`setoid`.
+
+        >>> from discopy.quantum.circuit import qubit
+        >>> U = QuantumGate("U", qubit, qubit, locations={"io"})
+        >>> assert Controlled(U).locations == {"io"} and not CX.locations
+        >>> CX.locations = {"io"}
+        Traceback (most recent call last):
+        ...
+        ValueError: A controlled gate has the locations of the gate it \
+controls, set them there.
+        """
+        return self.controlled.locations
+
+    @locations.setter
+    def locations(self, locations: frozenset[str]):
+        if locations:
+            raise ValueError(
+                "A controlled gate has the locations of the gate it "
+                "controls, set them there.")
+
     def with_distance(self, distance) -> "Controlled":
         """
         The same controlled gate with the control at a given ``distance``.

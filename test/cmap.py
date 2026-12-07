@@ -1454,3 +1454,26 @@ def test_CMap_explicit_trace_keeps_an_overridden_factory(monkeypatch):
             assert cmap.explicit_trace(4, left) == onion
             monkeypatch.undo()
             assert calls == 4 * [left], (module.__name__, left, calls)
+
+
+def test_CMap_match_locations():
+    from discopy.monoidal import Ty, Box, InterchangeEquation
+    X = Ty("X")
+    io = Box("io", X, X, locations={"io"})
+    mem = Box("mem", X, X, locations={"mem"})
+    both = Box("both", X, X, locations={"io", "mem"})
+    assert list((X @ both >> io @ X).to_map().match(
+        (io @ X >> X @ both).to_map())) == []
+    assert len(list((io @ X >> X @ both).to_map().match(
+        (io @ X >> X @ both).to_map()))) == 1
+    assert len(list((X @ mem >> io @ X).to_map().match(
+        (io @ X >> X @ mem).to_map()))) == 1
+    io1, io2, io3 = (
+        Box(f"io{i}", X, X, locations={"io"}) for i in (1, 2, 3))
+    host = io1 @ X @ X >> X @ io2 @ X >> X @ X @ io3
+    pattern = io1 @ X >> X @ io3
+    assert list(host.to_map().match(pattern.to_map())) == []
+    host2 = X @ both >> io @ X
+    matches = list(host2.to_map().match((io @ X).to_map()))
+    assert len(matches) == 1
+    assert InterchangeEquation(matches[0].substitute(io @ X), host2)

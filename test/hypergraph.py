@@ -1421,6 +1421,23 @@ def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
         assert back == graph and hash(back) == hash(graph)
 
 
+def test_Hypergraph_to_diagram_locations_disjoint_layers():
+    from discopy import symmetric
+    sx = symmetric.Ty("X")
+    s_io = symmetric.Box("io", sx, sx, locations={"io"})
+    s_both = symmetric.Box("both", sx, sx, locations={"io", "mem"})
+    s_pure = symmetric.Box("a", sx, sx)
+    sd = s_io @ sx >> sx @ s_both
+    decoded = sd.to_hypergraph().to_diagram()
+    assert len(decoded) == 2
+    assert decoded.dagger().to_hypergraph() == sd.dagger().to_hypergraph()
+    assert sd.foliation().dagger().to_hypergraph() == sd.dagger().to_hypergraph()
+    sd3 = s_io @ sx @ sx >> sx @ s_pure @ sx >> sx @ sx @ s_both
+    decoded3 = sd3.to_hypergraph().to_diagram()
+    assert decoded3.to_hypergraph() == sd3.to_hypergraph()
+    assert decoded3.dagger().to_hypergraph() == sd3.dagger().to_hypergraph()
+
+
 def test_Hypergraph_box_setoid_functoriality_and_data():
     """
     ``box_setoid`` builds on ``box.setoid()``, so drawing-only attributes such
