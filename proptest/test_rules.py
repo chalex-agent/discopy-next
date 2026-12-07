@@ -7,9 +7,9 @@ import pytest
 from hypothesis import Phase, given, note, settings
 from hypothesis import strategies as st
 
-from discopy.testable import Rule, Testable, inhabits
+from discopy.testable import Rule, inhabits
 
-from proptest.conftest import PROFILE
+from proptest.conftest import selected
 
 
 def cells():
@@ -17,7 +17,7 @@ def cells():
     One parameter per rule, skipped when it does not apply and a strict
     expected failure when it is declared broken.
     """
-    for rule in Testable.axiom_matrix(once=PROFILE == "fast", kind=Rule):
+    for rule in selected(Rule):
         reason = (rule.__doc__ or "").strip()
         if not rule.applicable:
             marks = pytest.mark.skip(reason=reason)

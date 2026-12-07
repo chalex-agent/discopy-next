@@ -12,7 +12,7 @@ import pytest
 import proptest.conftest as plugin
 from proptest.conftest import cell_name
 from proptest.report import (
-    GONE, PASSED, SKIPPED, UNSETTLED, XFAILED, XPASSED,
+    DEFERRED, GONE, PASSED, SKIPPED, UNSETTLED, XFAILED, XPASSED,
     Cell, classify, dumps, exhausted, loads, render, stopped)
 
 CELL = "proptest/test_axioms.py::test_axiom[cat.Arrow.unitality]"
@@ -263,3 +263,34 @@ def test_cell_name_is_the_parameter_pytest_prints():
         "cat.Arrow.x")
     assert cell_name("proptest/test_report.py::test_the_report") is None
     assert cell_name("proptest/report.py::proptest.report.Cell") is None
+
+
+def test_deferred_omitted_cells_are_not_lost_coverage():
+    """
+    On a ``fast`` run, a baseline cell deferred to ``main`` is not reported
+    as gone, and ``render`` names both checked and deferred counts.
+    """
+    baseline = [Cell("a", PASSED), Cell("b", PASSED)]
+    ran = [Cell("a", PASSED, distinct=10, budget=10)]
+    omitted = [Cell("b", DEFERRED)]
+    assert not stopped(baseline, ran, omitted)
+    assert render(ran, baseline=baseline, omitted=omitted)[-1] == (
+        "every cell the baseline checked is still checked or deferred "
+        "(1 checked, 1 deferred)")
+
+
+@pytest.mark.parametrize("outcome", [SKIPPED, XFAILED])
+def test_statically_stopped_omitted_cell_is_still_lost_coverage(outcome):
+    """
+    An omitted cell that became inapplicable or declared broken is caught
+    even when ``fast`` did not execute it.
+    """
+    lost, = stopped([Cell("a", PASSED)], [], [Cell("a", outcome)])
+    assert (lost.name, lost.outcome) == ("a", outcome)
+
+
+def test_live_outcome_overrides_omitted_status():
+    """ An executed cell that stopped checking is caught despite omitted. """
+    lost, = stopped(
+        [Cell("a", PASSED)], [Cell("a", SKIPPED)], [Cell("a", DEFERRED)])
+    assert (lost.name, lost.outcome) == ("a", SKIPPED)
