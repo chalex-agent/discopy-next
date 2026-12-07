@@ -21,3 +21,8 @@ and optional term presentations. Coloured wires form a category of region
 paths, enriched layers reuse the same component words, and an unindexed
 2-category interface specifies horizontal composition and interchange.
 New law proofs and several algorithms remain explicit `sorry` stubs.
+Monoidal diagrams now compare up to interchange in Lean: `encode`/`decode`,
+`to_staircases`, `interchange`, `InterchangeEquation.orbit` and `normalize`
+compute as in Python, the orbit decides the chosen relation and
+`normal_form` takes a proof that no step repeats; their correctness
+theorems remain stubs.

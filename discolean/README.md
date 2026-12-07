@@ -194,9 +194,29 @@ are optional capabilities, not mandatory fields of semantic categories.
 `ABC/Presentation.lean` provides restricted-boundary `TermRepresentation`
 and Boolean comparison only with a `DecidableRel` for the chosen relation.
 The independent `Normalising` contract takes a proof of its domain and
-returns a hom with the original boundary. Monoidal normalisation uses the
-non-repeating-string condition of Python's reduction; symmetric comparison
-has a decision-procedure stub but no invented normaliser instance.
+returns a hom with the original boundary. Symmetric comparison has a
+decision-procedure stub but no invented normaliser instance.
+
+Comparison up to interchange computes: the only `sorry`s on its path are
+proofs, such as the invariants `Layer.ofComponents` stores.
+`Monoidal.Diagram.encode` and `decode?` read and write diagrams as Python
+does, a domain and items with offsets; a braid or a permutation counts as one
+more item. `toStaircases`, `swapAt?` and `interchange?` follow
+`Diagram.interchange`'s offset arithmetic, including the `left` choice for
+scalars, and return `none` where Python raises; `interchange` takes the
+success of `interchange?` as a proof. `steps` splits a diagram into
+staircases or interchanges two adjacent layers either way, and the setoid is
+the equivalence they generate. `orbit` is `InterchangeEquation.orbit`,
+breadth first, and decides that setoid. `normalize` runs Python's passes of
+right (or left) interchangers and stops at the first repeat, which Python
+detects with its faithful `str`. `normalisable`, the absence of a repeat, is
+the domain of `normalForm`. Both loops run on fuel, a bound on the orbit:
+that it suffices, that the orbit is complete, and the soundness and
+completeness of the normal form are proof stubs. Locations, and so
+`Diagram.place`, are not modelled. `Typing.lean` checks these against the
+Python doctests: `f @ X >> X @ g` has an orbit of two, four independent
+boxes one of 24, a scalar does not cross a wire, `e >> s` interchanges two
+ways, and two scalars cycle, so they are not normalisable.
 
 `Typing.lean` exercises these inherited interfaces and checks that invalid
 Artin letters and non-atomic braids or twists are rejected. Its executable

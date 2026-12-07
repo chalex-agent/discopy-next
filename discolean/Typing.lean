@@ -391,3 +391,62 @@ example : (Diagram.forget (lift
     (Monoidal.Diagram.box (P := plumbing) true))).val.inside.length = 1 := by decide
 
 end ColouredRegions
+
+/-! Interchange, orbit and normalisation compute, mirroring the doctests of
+`monoidal.Diagram.interchange`, `normalize` and `InterchangeEquation`. -/
+namespace Interchange
+
+open DisCoLean.Monoidal
+
+-- f g : X → X (0, 1), e : X → 1 (2), s : 1 → X (3), scalars s0 s1 (4, 5)
+abbrev signature : Signature := ⟨Nat, Nat,
+  (fun b => if b ≤ 2 then [0] else []),
+  (fun b => if b ≤ 1 ∨ b = 3 then [0] else [])⟩
+
+abbrev P := Plumbing.ty signature
+
+def X : Ty signature := Ty.ofList [0]
+def XX : Ty signature := Ty.ofList [0, 0]
+
+def fg : Diagram P := Diagram.decode XX [(.box 0, 0), (.box 1, 1)]
+def gf : Diagram P := Diagram.decode XX [(.box 1, 1), (.box 0, 0)]
+def seq : Diagram P := Diagram.decode X [(.box 0, 0), (.box 1, 0)]
+def qes : Diagram P := Diagram.decode X [(.box 1, 0), (.box 0, 0)]
+
+#check_failure (Diagram.decode XX [(.box 0, 2)] : Diagram P)
+
+example : Diagram.orbit fg = [fg, gf] := by decide
+example : (Diagram.orbit seq).length = 1 := by decide
+example : fg ≈ gf := by decide
+example : ¬ seq ≈ qes := by decide
+
+def es : Diagram P := Diagram.decode X [(.box 2, 0), (.box 3, 0)]
+example : Diagram.steps es =
+    [Diagram.decode X [(.box 3, 0), (.box 2, 1)], Diagram.decode X [(.box 3, 1), (.box 2, 0)]] :=
+  by decide
+example : Diagram.steps (Diagram.decode X [(.box 3, 0), (.box 2, 0)] : Diagram P) = [] := by decide
+
+-- A scalar does not cross a wire.
+example : ¬ (Diagram.decode X [(.box 4, 0)] : Diagram P) ≈ Diagram.decode X [(.box 4, 1)] :=
+  by decide
+
+def four : Diagram P :=
+  DisCoLean.Cat.Arrow.box (Layer.ofComponents [.box 0, .box 1, .box 0, .box 1])
+example : four.isStaircase = false := by decide
+example : four.toStaircases.length = 4 := by decide
+example : (Diagram.orbit four).length = 24 := by decide
+
+example : Diagram.normalize false gf = [fg] := by decide
+example : Diagram.normalize false fg = [] := by decide
+example : Diagram.normalize true fg = [gf] := by decide
+example : (Diagram.normalForm gf (_h := by decide)).val = fg := by decide
+
+def s0s1 : Diagram P := Diagram.decode Ty.unit [(.box 4, 0), (.box 5, 0)]
+def s1s0 : Diagram P := Diagram.decode Ty.unit [(.box 5, 0), (.box 4, 0)]
+example : Diagram.normalize false s0s1 = [s1s0, s0s1] := by decide
+example : ¬ Diagram.normalisable s0s1 := by decide
+
+example : seq.canInterchange ⟨0, by decide⟩ ⟨1, by decide⟩ = false := by decide
+example : fg.interchange ⟨1, by decide⟩ ⟨0, by decide⟩ = gf := by decide
+
+end Interchange

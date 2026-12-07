@@ -71,7 +71,22 @@ def whiskerLeft (X : Ty S) (l : Layer P) :
 def whiskerRight (l : Layer P) (X : Ty S) :
     CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (l.dom.tensor X) (l.cod.tensor X) := sorry
 
-instance [DecidableEq S.Ob] [DecidableEq S.Box] : DecidableEq (Layer P) := sorry
+instance Component.decEq [DecidableEq S.Box] : DecidableEq (Component P)
+  | .plumbing p, .plumbing q =>
+    if h : p = q then isTrue (by subst h; rfl) else isFalse (fun e => h (by cases e; rfl))
+  | .box a, .box b =>
+    if h : a = b then isTrue (by subst h; rfl) else isFalse (fun e => h (by cases e; rfl))
+  | .plumbing _, .box _ => isFalse (fun e => by cases e)
+  | .box _, .plumbing _ => isFalse (fun e => by cases e)
+
+/-- Layers are equal when their words are: the other fields are proofs. -/
+instance [DecidableEq S.Box] : DecidableEq (Layer P) := fun l m =>
+  if h : l.inside = m.inside then isTrue (by
+    obtain ⟨a, _, _, _⟩ := l
+    obtain ⟨b, _, _, _⟩ := m
+    change a = b at h
+    subst h; rfl)
+  else isFalse (fun e => h (congrArg Layer.inside e))
 
 abbrev graph (P : Plumbing S) : Cat.Graph := ⟨Ty S, Layer P, dom, cod⟩
 
