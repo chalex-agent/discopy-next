@@ -45,6 +45,12 @@ def codFrom (G : Graph) : G.Ob → List G.Box → G.Ob
   | X, [] => X
   | _, b :: bs => codFrom G (G.cod b) bs
 
+theorem codFrom_append (X : G.Ob) (bs cs : List G.Box) :
+    codFrom G X (bs ++ cs) = codFrom G (codFrom G X bs) cs := by
+  induction bs generalizing X with
+  | nil => rfl
+  | cons b bs ih => exact ih _
+
 /-- `cat.Arrow`: a domain and the boxes inside, which compose. -/
 structure Arrow (G : Graph) where
   dom : G.Ob

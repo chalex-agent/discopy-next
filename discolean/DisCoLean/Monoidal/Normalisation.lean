@@ -74,8 +74,9 @@ theorem orbit_equiv {f x : Diagram P} (h : x ∈ orbit f) : f ≈ x :=
     rw [List.mem_singleton.1 hy]; exact equiv_staircase f) x h
 
 /-- The orbit is complete, and so decides the relation: an interchanger
-keeps a diagram in the orbit, either way, since it is undone by another. -/
-theorem equiv_iff_mem_orbit {f g : Diagram P} : f ≈ g ↔ g.staircase ∈ orbit f := by
+keeps a diagram in the orbit, either way, since it is undone by another,
+which needs discrete plumbing. -/
+theorem equiv_iff_mem_orbit [P.Discrete] {f g : Diagram P} : f ≈ g ↔ g.staircase ∈ orbit f := by
   constructor
   · intro h
     suffices key : ∀ x y : Diagram P, Relation.EqvGen (fun f g => g ∈ steps f) x y →
@@ -97,7 +98,7 @@ theorem equiv_iff_mem_orbit {f g : Diagram P} : f ≈ g ↔ g.staircase ∈ orbi
   · intro h
     exact Setoid.trans (orbit_equiv h) (Setoid.symm (equiv_staircase g))
 
-instance : DecidableRel (α := Diagram P) (· ≈ ·) :=
+instance [P.Discrete] : DecidableRel (α := Diagram P) (· ≈ ·) :=
   fun f g => decidable_of_iff (g.staircase ∈ orbit f) equiv_iff_mem_orbit.symm
 
 /-- Whether to interchange layers `i` and `i + 1` of a staircase:

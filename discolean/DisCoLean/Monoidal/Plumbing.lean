@@ -37,6 +37,32 @@ def Plumbing.ty (S : Signature) [DecidableEq S.Ob] : Plumbing S where
   tensorOb := rfl
   unitOb := rfl
 
+variable {P : Plumbing S}
+
+@[simp] theorem Plumbing.dom_id (X : Ty S) : P.dom (P.id X) = X := (P.category.id X).property.1
+@[simp] theorem Plumbing.cod_id (X : Ty S) : P.cod (P.id X) = X := (P.category.id X).property.2
+
+theorem Plumbing.dom_tensor {A B C D : Ty S}
+    (f : CategoryTheory.ArrowBoundary.Hom P.category.toArrowBoundary A B)
+    (g : CategoryTheory.ArrowBoundary.Hom P.category.toArrowBoundary C D) :
+    P.dom (P.category.tensor f g).val = A.tensor C := by
+  simpa only [P.tensorOb] using (P.category.tensor f g).property.1
+
+theorem Plumbing.cod_tensor {A B C D : Ty S}
+    (f : CategoryTheory.ArrowBoundary.Hom P.category.toArrowBoundary A B)
+    (g : CategoryTheory.ArrowBoundary.Hom P.category.toArrowBoundary C D) :
+    P.cod (P.category.tensor f g).val = B.tensor D := by
+  simpa only [P.tensorOb] using (P.category.tensor f g).property.2
+
+/-- Plumbing whose every arrow is wires, as `Plumbing.ty`: the items of a
+layer are then its boxes. Interchange is undone by another interchange only
+then: a box with no input interchanged below a permutation widens it, and
+the wider permutation does not interchange back, in Python as here. -/
+class Plumbing.Discrete (P : Plumbing S) : Prop where
+  eq_id (p : P.Ar) : p = P.id (P.dom p)
+
+instance [DecidableEq S.Ob] : (Plumbing.ty S).Discrete := ⟨fun _ => rfl⟩
+
 structure Plumbing.Map (P Q : Plumbing S) where
   map : (p : P.Ar) → CategoryTheory.ArrowBoundary.Hom Q.category
     (P.dom p) (P.cod p)

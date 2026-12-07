@@ -213,10 +213,15 @@ detects with its faithful `str`. `normalisable`, the absence of a repeat, is
 the domain of `normalForm`. Proved: interchangeable diagrams have the same
 boundary (so `model.equiv_boundary`), every orbit member and every reduct is
 interchangeable with the diagram, the orbit decides the setoid
-(`equiv_iff_mem_orbit`), and the normal form is sound. These rest on four
-named stubs: a step keeps the boundary (`steps_boundary`), lands on a
-staircase (`steps_isStaircase`) and is undone by a step (`steps_symm`), and
-the fuel suffices (`orbit_closed`). Completeness of the normal form reduces
+(`equiv_iff_mem_orbit`), and the normal form is sound. A step keeps the
+boundary (`steps_boundary`) and lands on a staircase (`steps_isStaircase`),
+by the offset arithmetic of `interchangeOffsets` and `decode?`. A step is
+undone by another (`steps_symm`) when the plumbing is `Discrete`, i.e. only
+wires, as for monoidal diagrams; with permutations it is not, in Python as
+here: a box with no input interchanged below a swap widens it, and the wider
+permutation does not interchange back. So the orbit decides the setoid for
+discrete plumbing only. The remaining stub is that the fuel suffices
+(`orbit_closed`). Completeness of the normal form reduces
 to `lastReduct_eq_of_equiv`, Delpeuch and Vicary's theorem, stated on the
 domain where no step repeats and unproved; Python agrees with it on every
 staircase of up to three boxes from a test alphabet of six generators. Locations, and so

@@ -52,31 +52,37 @@ def Component.isWires : Component P → Bool
   | .plumbing p => decide (p = P.id (P.dom p))
   | .box _ => false
 
+/-- The items of these components, the first at offset `n`. -/
+def itemsFrom : Nat → List (Component P) → List (Component P × Nat)
+  | _, [] => []
+  | n, c :: cs => if c.isWires then itemsFrom (n + c.dom.length) cs
+    else (c, n) :: itemsFrom (n + c.cod.length) cs
+
 /-- `Layer.boxes_and_offsets`: what is not wires, with its offset, the
 length of the type on its left, the items on its left counted by their
 codomain. A braid or a permutation is one more item, as in Python. -/
-def items (l : Layer P) : List (Component P × Nat) :=
-  (l.inside.foldl (fun (acc : List (Component P × Nat) × Nat) c =>
-    if c.isWires then (acc.1, acc.2 + c.dom.length)
-    else (acc.1 ++ [(c, acc.2)], acc.2 + c.cod.length)) ([], 0)).1
+def items (l : Layer P) : List (Component P × Nat) := itemsFrom 0 l.inside
 
 /-- No component for the empty type: a layer has no empty wires. -/
 def wiresOf (xs : List S.Ob) : List (Component P) :=
   if xs.isEmpty then [] else [.wires (Ty.ofList xs)]
 
-/-- `Diagram.decode_layer` of one item on the type `X`: wires either side,
-merged into the plumbing when the item is plumbing, since a layer has no
-adjacent plumbing. `none` when the word is not a layer. -/
-def decode? (X : Ty S) (c : Component P) (offset : Nat) : Option (Layer P) :=
+/-- The word of `Diagram.decode_layer` of one item on the type `X`: wires
+either side, merged into the plumbing when the item is plumbing, since a
+layer has no adjacent plumbing. -/
+def decodeInside (X : Ty S) (c : Component P) (offset : Nat) : List (Component P) :=
   let left := X.inside.take offset
   let right := X.inside.drop (offset + c.dom.length)
-  let inside : List (Component P) := match c with
-    | .box _ => wiresOf left ++ c :: wiresOf right
-    | .plumbing p =>
-      if left.isEmpty && right.isEmpty then [c] else
-        [.plumbing (P.category.tensor (P.category.id (Ty.ofList left))
-          (P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id (Ty.ofList right)))).val]
-  if h : valid inside = true then some (ofComponents inside h) else none
+  match c with
+  | .box _ => wiresOf left ++ c :: wiresOf right
+  | .plumbing p =>
+    if left.isEmpty && right.isEmpty then [c] else
+      [.plumbing (P.category.tensor (P.category.id (Ty.ofList left))
+        (P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id (Ty.ofList right)))).val]
+
+/-- `Diagram.decode_layer`: `none` when the word is not a layer. -/
+def decode? (X : Ty S) (c : Component P) (offset : Nat) : Option (Layer P) :=
+  if h : valid (decodeInside X c offset) = true then some (ofComponents _ h) else none
 
 end Layer
 

@@ -34,4 +34,13 @@ instance [LT S.Ob] : LT (Ty S) := ⟨fun X Y =>
   X.length < Y.length ∨ X.length = Y.length ∧ List.Lex (· < ·) X.inside Y.inside⟩
 
 end Ty
+
+theorem Ty.ext_inside {X Y : Ty S} (h : X.inside = Y.inside) : X = Y :=
+  Cat.Arrow.ext rfl h
+
+@[simp] theorem Ty.ofList_inside (xs : List S.Ob) : (Ty.ofList xs).inside = xs := rfl
+@[simp] theorem Ty.tensor_inside (X Y : Ty S) : (X.tensor Y).inside = X.inside ++ Y.inside := rfl
+@[simp] theorem Ty.unit_inside : (Ty.unit : Ty S).inside = [] := rfl
+@[simp] theorem Ty.ofList_self (X : Ty S) : Ty.ofList X.inside = X := Ty.ext_inside rfl
+
 end DisCoLean.Monoidal
