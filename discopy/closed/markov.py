@@ -1526,7 +1526,15 @@ class BohmTree:
 
     @property
     def is_kappa(self) -> bool:
-        """ Whether the term of the tree is a :class:`Kappa`. """
+        """
+        Whether the term of the tree is a :class:`Kappa`.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> assert X(lambda x: x).reduce().is_kappa
+        >>> assert not Ty()(lambda: X(lambda x: x)).reduce().is_kappa
+        """
         return self.kappa is not None
 
     def cod(self, n: int = 0) -> Ty:
