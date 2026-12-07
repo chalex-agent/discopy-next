@@ -749,7 +749,7 @@ class Controlled(Structural, QuantumGate):
 
     @locations.setter
     def locations(self, locations: frozenset[str]):
-        vars(self)["locations"] = locations
+        self.__dict__["locations"] = locations
 
     def with_distance(self, distance) -> "Controlled":
         """
