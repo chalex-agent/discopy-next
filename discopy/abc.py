@@ -60,6 +60,7 @@ Summary
     PROP
     RigCategory
     MarkovCategory
+    CartesianCategory
     ComarkovCategory
     BiproductCategory
     ClosedSymmetricCategory
