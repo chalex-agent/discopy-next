@@ -14,4 +14,4 @@
 - [ ] File an issue for `linear.closed` and the closure, deferred until sorts need not be discrete (2026-12-07 ADR)
 - [ ] `Species.feedback`: Joyal's hypotheses checked from degrees 0 and 1, fixed-point iteration, Conway laws on guarded terms
 - [ ] Docs and a changelog fragment
-- [WIP] @T-01a25096-d1e5-773e-b115-81af4c75b55f-2026-12-07 13:21 ADR: species are the coKleisli arrows of profunctors, with `lift` as the comonad primitive, superseding the polynomial part of the rigs ADR
+- [x] ADR: species are the coKleisli arrows of profunctors, with `lift` as the comonad primitive, superseding the polynomial part of the rigs ADR
