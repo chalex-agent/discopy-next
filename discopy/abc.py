@@ -60,6 +60,7 @@ Summary
     PROP
     RigCategory
     MarkovCategory
+    CartesianCategory
     ComarkovCategory
     BiproductCategory
     ClosedSymmetricCategory
@@ -2971,6 +2972,41 @@ class MarkovCategory[
         return cls.copy(x, n)
 
 
+class CartesianCategory[
+        C0: ColouredMonoid, C1: CartesianCategory](MarkovCategory[C0, C1]):
+    """
+    A cartesian category is a :class:`MarkovCategory` where copy and discard
+    are natural, i.e. where every morphism is deterministic and total, so
+    that the tensor is the categorical product, see :cite:t:`Fox76`: a
+    morphism into ``x @ y`` is a pair of morphisms, its projections, and the
+    pairing of ``f`` and ``g`` is ``copy >> f @ g``.
+
+    Example
+    -------
+    Integer matrices with the direct sum are cartesian, the direct sum being
+    a biproduct, see :class:`BiproductCategory`:
+
+    >>> from discopy.matrix import Matrix
+    >>> M, x = Matrix[int], Nat(1)
+    >>> f = M([[2]], 1, 1)
+    >>> assert issubclass(M, CartesianCategory)
+    >>> assert f >> M.copy(x) == M.copy(x) >> f @ f
+    """
+    @axiom
+    def copy_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
+        """ Copying the output is applying the box to two copies. """
+        return cls.Equation(
+            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
+
+    @axiom
+    def discard_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
+        """ Discarding the output is discarding the input. """
+        return cls.Equation(
+            f >> cls.discard(f.cod), cls.discard(f.dom))
+
+
 class ComarkovCategory[
         C0: ColouredMonoid, C1: ComarkovCategory](SymmetricCategory[C0, C1]):
     """
@@ -3098,9 +3134,9 @@ class ComarkovCategory[
 
 
 class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
-        MarkovCategory[C0, C1], ComarkovCategory[C0, C1]):
+        CartesianCategory[C0, C1], ComarkovCategory[C0, C1]):
     """
-    A biproduct category is a :class:`MarkovCategory` and a
+    A biproduct category is a :class:`CartesianCategory` and a
     :class:`ComarkovCategory` where copy, discard, merge and noise are
     natural, i.e. where the tensor is both a product and a coproduct, see
     :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
@@ -3176,20 +3212,6 @@ class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
         """
         return cls.matrix(array, [dom[i:i + 1] for i in range(len(dom))],
                           [cod[j:j + 1] for j in range(len(cod))])
-
-    @axiom
-    def copy_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Tensor[B, B]]]:
-        """ Copying the output is applying the box to two copies. """
-        return cls.Equation(
-            f >> cls.copy(f.cod), cls.copy(f.dom) >> f @ f)
-
-    @axiom
-    def discard_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, Unit[C0]]]:
-        """ Discarding the output is discarding the input. """
-        return cls.Equation(
-            f >> cls.discard(f.cod), cls.discard(f.dom))
 
     @axiom
     def merge_naturality[A: Obj[C0], B: Obj[C0]](
