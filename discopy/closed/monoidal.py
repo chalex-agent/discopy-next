@@ -672,16 +672,8 @@ class Functor(monoidal.Functor):
                     isinstance(c.map(self, {}), TermBase)
                     for c in term.constants)
             return all(isinstance(v, TermBase) for v in mapping.values())
-        if term.constants:
-            return all(
-                isinstance(c.map(self, {}), TermBase)
-                for c in term.constants)
-        try:
-            dom = get_origin(self.dom)
-            probe = dom.Box("", dom.ob(), dom.ob())
-            return isinstance(self.ar_map[probe], TermBase)
-        except Exception:  # pylint: disable=broad-exception-caught
-            return False
+        return bool(term.constants) and all(
+            isinstance(c.map(self, {}), TermBase) for c in term.constants)
 
     def __call__(self, other):
         if isinstance(other, TermBase):
@@ -991,8 +983,7 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
         >>> assert (t >> u).eval().normal_form()\\
         ...     == (t.eval() >> u.eval()).normal_form()
         """
-        if not isinstance(other, TermBase):
-            return NotImplemented
+        assert_isinstance(other, TermBase)
         inputs = other.freevars + (
             [other.var] if isinstance(other, Kappa) else [])
         if len(inputs) != 1 or inputs[0].cod != self.cod:
@@ -1009,6 +1000,8 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
             if isinstance(self, Kappa) else result
 
     def __rshift__(self, other):
+        if not isinstance(other, TermBase):
+            return NotImplemented
         return self.then(other)
 
     def __lshift__(self, other):

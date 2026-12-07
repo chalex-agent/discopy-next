@@ -736,7 +736,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             ar_map=lambda c: cls.ob.Constant(
                 c.name, functor(c.cod), data=c.data),
             dom=closed.monoidal.Diagram, cod=cls.functor.cod)
-        return functor(term)
+        return functor.map_term(term)
 
     @classmethod
     def strategy(cls, **params):
@@ -1475,8 +1475,9 @@ class BohmTree:
             every node of the tree so that its budget is spent only once.
         spine : The unreduced terms of the arguments of the head variable,
             in their original left-to-right order.
-        is_kappa : Whether the outermost bound variable is a :class:`Kappa`,
-            keeping it in the domain rather than currying it.
+        kappa : The index in ``variables`` of the variable bound by an
+            outermost :class:`Kappa`, kept in the domain rather than curried,
+            or ``None`` when the term is no kappa.
 
     Example
     -------
@@ -1495,7 +1496,7 @@ class BohmTree:
     head: int
     strategy: Strategy = field(compare=False)
     spine: tuple[Term, ...]
-    is_kappa: bool = False
+    kappa: int | None = None
     cache: dict[int, BohmTree] = field(
         default_factory=dict, compare=False, repr=False, init=False)
 
@@ -1523,6 +1524,11 @@ class BohmTree:
                 f"Expected result type {head_cod}, "
                 f"got {self.head_cod} instead.")
 
+    @property
+    def is_kappa(self) -> bool:
+        """ Whether the term of the tree is a :class:`Kappa`. """
+        return self.kappa is not None
+
     def cod(self, n: int = 0) -> Ty:
         """
         The type of the term of the tree, abstracting over the variables in
@@ -1533,10 +1539,9 @@ class BohmTree:
         Parameters:
             n : The number of variables bound by the parent.
         """
-        bound = [var for var in self.variables[n:]
-                 if not isinstance(var, Constant)]
-        if self.is_kappa and bound:
-            bound = bound[1:]
+        bound = [var for i, var in enumerate(self.variables)
+                 if i >= n and i != self.kappa
+                 and not isinstance(var, Constant)]
         result = self.head_cod
         for var in reversed(bound):
             result = var.cod >> result
@@ -1573,17 +1578,15 @@ class BohmTree:
         result = self.variables[self.head]
         for i in range(len(self.spine)):
             result = result(self[i].to_term(len(self.variables)))
-        bound = [var for var in self.variables[n:]
-                 if not isinstance(var, Constant)]
-        for i, var in enumerate(reversed(bound)):
-            binder = var.cod.Kappa\
-                if self.is_kappa and i == len(bound) - 1\
-                else var.cod.Lambda
+        bound = [(i, var) for i, var in enumerate(self.variables)
+                 if i >= n and not isinstance(var, Constant)]
+        for i, var in reversed(bound):
+            binder = var.cod.Kappa if i == self.kappa else var.cod.Lambda
             result = binder(var, result)
         return result  # ty: ignore[invalid-return-type]
 
     def __repr__(self):
-        kappa = ", is_kappa=True" if self.is_kappa else ""
+        kappa = "" if self.kappa is None else f", kappa={self.kappa}"
         return factory_name(type(self)) + (
             f"({self.head_cod!r}, {self.variables!r}, {self.head}, "
             f"{self.strategy!r}, {self.spine!r}{kappa})")
@@ -1622,7 +1625,7 @@ class Strategy:
                 constants of the term followed by the ones bound by its
                 parents.
         """
-        is_kappa = isinstance(term, Kappa)
+        kappa = len(variables) if isinstance(term, Kappa) else None
         scope: list[Variable | Constant] = list(variables)
         spine = []
         while isinstance(term, (Application, Lambda)):
@@ -1645,7 +1648,7 @@ class Strategy:
         return BohmTree(
             cod,  # ty: ignore[invalid-argument-type]
             tuple(scope), head, self, tuple(reversed(spine)),
-            is_kappa=is_kappa)
+            kappa=kappa)
 
     def _normalise_many(
             self, terms: tuple[Term, ...]) -> list[Term] | None:
@@ -1681,6 +1684,15 @@ class Strategy:
 
         Parameters:
             term : The term to normalise.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> x = Variable("x", X)
+        >>> term = X(lambda x: Tuple(X(lambda z: z)(x), x))
+        >>> assert LeftmostOutermost().normal_form(term)\\
+        ...     == X(lambda x: Tuple(x, x))
+        >>> assert LeftmostOutermost(budget=0).normal_form(term) is None
         """
         is_kappa = isinstance(term, Kappa)
         binders: list[Variable] = []

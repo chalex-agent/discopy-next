@@ -928,6 +928,8 @@ def test_kappa_reduce_and_normal_form():
     assert open_tree.cod(len(open_k.freevars)) == Y
     assert open_tree.to_term(len(open_k.freevars)) == open_k
     assert open_k.normal_form() == open_k
+    assert open_tree.cod() == X >> Y
+    assert open_tree.to_term() == y.cod.Lambda(y, open_k)
 
     lam = Ty()(lambda: X(lambda x: x))
     assert not lam.reduce().is_kappa
@@ -952,7 +954,7 @@ def test_compound_normal_form():
     assert Projection(Tuple(X(lambda z: z)(x), y), 0).normal_form()\
         == Projection(Tuple(x, y), 0)
     assert Let(
-        X(lambda z: z)(f(x)), (y, ), Tuple(Y(lambda w: w)(y), y)
+        Y(lambda z: z)(f(x)), (y, ), Tuple(Y(lambda w: w)(y), y)
     ).normal_form() == Let(f(x), (y, ), Tuple(y, y))
     assert h(Tuple(X(lambda z: z)(x), x)).normal_form() == h(Tuple(x, x))
 

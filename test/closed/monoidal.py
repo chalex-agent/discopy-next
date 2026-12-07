@@ -566,10 +566,12 @@ def test_Functor_term_vs_diagram_without_constants():
     assert F(k) == Id(X) and isinstance(F(k), Diagram)
     assert F(kf) == kf.eval() and isinstance(F(kf), Diagram)
 
-    G = Functor({X: X, Y: Y}, {f: Box("g", Ty(), Y << X)}, cod=Diagram)
+    g = Box("g", Ty(), Y << X)
+    G = Functor({X: X, Y: Y}, {f: g}, cod=Diagram)
     assert G(k) == Id(X) and isinstance(G(k), Diagram)
-    assert isinstance(G(kf), Diagram)
-    assert isinstance(G(kh), Diagram)
+    assert G(kf) == kf.eval(G) and isinstance(G(kf), Diagram)
+    assert G(kh) == kh.eval(G) and isinstance(G(kh), Diagram)
+    assert G(kf) != G(kh)
 
     H = Functor({X: Y, Y: X}, {f: (X << Y)("g")}, cod=Diagram)
     assert H(k) == Y(lambda x: x) and isinstance(H(k), Kappa)
@@ -604,6 +606,10 @@ def test_Variable_casts_cod():
     from discopy import feedback
     from discopy.lambek import abstract, categorial
 
+    x = closed.markov.Variable("x", closed.markov.Ty("X"))
+    assert type(x.cod) is closed.markov.Ty
+    y = Variable("y", "Y")
+    assert type(y.cod) is Ty and y.cod == Ty("Y")
     with raises(TypeError):
         Variable("a", monoidal.Ty("x"))
     with raises(TypeError):
