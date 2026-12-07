@@ -49,6 +49,22 @@ def test_Spider():
         assert spider(abc.Nat(2), 1, .5).conjugate() == spider(2, 1, -.5)
 
 
+def test_ZBox_dagger():
+    assert ZBox(1, 2, 3).dagger() == ZBox(2, 1, 3)
+    assert ZBox(1, 2, 2 + 1j).dagger() == ZBox(2, 1, 2 - 1j)
+    assert ZBox(1, 2, 2 + 1j).dagger().dagger() == ZBox(1, 2, 2 + 1j)
+    box = ZBox(1, 2, 2 + 1j)
+    array = box.to_tensor(input_dims=[2]).eval().array.reshape(2, 4)
+    daggered = box.dagger().to_tensor(
+        input_dims=[2, 2]).eval().array.reshape(4, 2)
+    assert np.allclose(daggered, array.conj().T)
+    kraus = qubits.BitFlipError(0.3).kraus
+    kraus_arr = kraus.to_tensor(input_dims=[2]).eval().array.reshape(2, 4)
+    dag_arr = kraus.dagger().to_tensor(
+        input_dims=[2, 2]).eval().array.reshape(4, 2)
+    assert np.allclose(dag_arr, kraus_arr.conj().T)
+
+
 def test_H():
     assert str(H) == "H"
     assert np.allclose(H[::-1].to_tensor().eval().array, H.to_tensor().eval().array)

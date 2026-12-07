@@ -1,6 +1,6 @@
 """
 The property matrix: every law of every enrolled category, see
-:meth:`discopy.testable.Testable.matrix`.
+:meth:`discopy.testable.Testable.axiom_matrix`.
 """
 
 import pytest
@@ -19,7 +19,7 @@ def cells():
     failure when it is declared broken, which passes unexpectedly when the
     search finds no counterexample, e.g. once the law is fixed.
     """
-    for law in Testable.matrix(once=PROFILE == "fast"):
+    for law in Testable.axiom_matrix(once=PROFILE == "fast"):
         reason = (law.__doc__ or "").strip()
         if not law.applicable:
             marks = pytest.mark.skip(reason=reason)

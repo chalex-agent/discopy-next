@@ -773,8 +773,17 @@ def from_tree(tree: dict):
     >>> from discopy.cat import Box
     >>> f = Box("f", "x", "y", data=42)
     >>> assert from_tree(tree) == f >> f[::-1]
+
+    The name of a variable on a wire is read back too, see
+    :meth:`~discopy.cat.Ob.named`.
+
+    >>> from discopy.cat import Ob
+    >>> assert from_tree(Ob("x").named("a").to_tree()).variable == "a"
     """
-    return resolve_factory(tree["factory"]).from_tree(tree)
+    result = resolve_factory(tree["factory"]).from_tree(tree)
+    if "variable" in tree:
+        result = result.named(tree["variable"])
+    return result
 
 
 def resolve_factory(name: str) -> type:
@@ -1709,9 +1718,30 @@ class Node:
 
     def __hash__(self):
         if self.__hash is None:
-            data = sorted(self.data.items())
+            def hashable(value, active=frozenset()):
+                try:
+                    hash(value)
+                    return value
+                except TypeError:
+                    if id(value) in active:
+                        return ("cycle", )
+                    active = active | {id(value)}
+                    if isinstance(value, set):
+                        return frozenset(value)
+                    if isinstance(value, tuple):
+                        return tuple(hashable(x, active) for x in value)
+                    if isinstance(value, list):
+                        return ("list", tuple(
+                            hashable(x, active) for x in value))
+                    if isinstance(value, dict):
+                        return ("dict", frozenset(
+                            (hashable(k, active), hashable(v, active))
+                            for k, v in value.items()))
+                    return ("unhashable", factory_name(type(value)))
+
             self.__hash = hash((self.kind, tuple(
-                (key, str(value)) for key, value in data)))
+                (key, hashable(value))
+                for key, value in sorted(self.data.items()))))
         return self.__hash
 
     @property

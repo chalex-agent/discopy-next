@@ -646,7 +646,8 @@ def test_Bubble_no_common_boundary():
         Bubble()
 
 
-ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized")
+ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized",
+            "Inference")
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
@@ -784,13 +785,24 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "quantum.zx.Spider": "c(1, 2, v)",
     "quantum.zx.Scalar": "c(v)",
     "rewrite.Layer": 'c(M.Box("f", x, y))',
-    "rewrite.Step": 'c("s", M.Box("f", x, y), M.Box("g", x, y), data=v)',
-    "monoidal.Interchange": 'c(M.Box("f", x, y), M.Box("g", y, x), True)',
+    "rewrite.Step":
+    'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
+    "monoidal.Interchange":
+    'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
-    "braided.Slide": 'c(B.Box("f", B.Ty("x"), B.Ty("y")), B.Ty("z"))',
+    "peirce.alpha.DoubleCut":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
+    "peirce.alpha.Iterate": 'c((A := sys.modules["discopy.peirce.alpha"])'
+    '.Box("p"), A.Box("q"), is_dagger=True)',
+    "peirce.alpha.Erase":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
+    "peirce.alpha.Insert":
+    'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
+    "braided.Slide":
+    'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
-    '"f", S.Ty("x"), S.Ty("y")), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
@@ -882,12 +894,15 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.markov,markov,lambek.abstract,feedback.closed.markov,"
+        "{closed.markov,markov,lambek.abstract,peirce.formula,"
+        "feedback.closed.markov,"
         "feedback.markov,linear.markov,dataflow.markov}"
         ".{Copy,Discard,Cofunction} "
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "peirce.alpha.{Erase,Insert}":
+        "an erasure or an insertion is not an equivalence",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
@@ -912,7 +927,8 @@ BROKEN = {
     "subs": {},
     "tree": {
         "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
-        "rigid.Unsnake symmetric.Slide interaction.Interaction":
+        "rigid.Unsnake symmetric.Slide interaction.Interaction "
+        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate}":
         "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",

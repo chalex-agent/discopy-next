@@ -38,6 +38,7 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
 * a `CMap` (combinatorial map) data structure for string diagrams in compact categories and its restrictions to symmetric, (bi)closed and traced categories. The orientation on boxes can also help to enforce planarity.
 * a `Stream` data structure, an implementation of [monoidal streams](https://arxiv.org/abs/2212.14494) as a [category with delayed feedback](https://doi.org/10.1051/ita:2002009)
 * the `Int`-construction, also called the [geometry of interaction](https://ncatlab.org/nlab/show/Geometry+of+Interaction), i.e. the free tortile/compact closed category on a balanced/symmetric traced category
+* the geometry of delayed interaction (`interaction.Semicompact`, `discopy.semicompact`), the `Int`-construction with delayed feedback in place of the trace: processes that go both ways over a symmetric feedback category, e.g. over streams, where what comes back at a time step changes what goes out at the next
 * constructions on categories: the opposite (`op`), parametric maps (`para`), lenses (`lens`), the Kleisli category of a monad (`kleisli`) with free monads and their algebras (`monad`), and the ribbon category of representations of a Hopf algebra (`hopf`)
 
 ## How

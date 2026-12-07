@@ -1469,8 +1469,14 @@ class CMap[category](
         ...     Tensor.spiders(1, 2, Dim(2, 3)))
         """
         spiders = cls.category.spiders(n_legs_in, n_legs_out, typ, phases)
-        return cls.from_box(spiders) if len(typ) == 1\
-            and isinstance(spiders, cat.Box) else cls.from_diagram(spiders)
+        if len(typ) == 1:
+            if isinstance(spiders, cat.Box):
+                return cls.from_box(spiders)
+            factory = getattr(cls.category, "Spider", None)
+            if len(spiders) == 1 and isinstance(factory, type)\
+                    and isinstance(spiders.boxes[0], factory):
+                return cls.from_box(spiders.boxes[0])
+        return cls.from_diagram(spiders)
 
     @unbiased
     def then(self, other: "CMap") -> "CMap":

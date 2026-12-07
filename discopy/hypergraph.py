@@ -61,6 +61,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Mapping
+from copy import copy
 from functools import cached_property
 from inspect import isclass
 from itertools import chain, product
@@ -91,7 +92,6 @@ from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
 from discopy.utils import (
-    factory_key,
     factory_name,
     from_tree,
     get_origin,
@@ -220,6 +220,31 @@ def assert_transparent(diagram: "Diagram") -> None:
                     wire.dom is not None or wire.cod is not None)
                 for wire in typ.inside):
             raise AxiomError(messages.COLOURED_QUOTIENT.format(typ))
+
+
+_DERIVED_NAME = object()
+
+
+class _DiagramKey:
+    """
+    A hypergraph wrapped as a diagram stand-in for
+    :meth:`Hypergraph.box_setoid`, so a box's own :meth:`setoid` reads its
+    sub-diagrams as hypergraphs whether it stores them directly or calls
+    :meth:`setoid` on them.
+    """
+    __slots__ = ("graph", )
+
+    def __init__(self, graph):
+        self.graph = graph
+
+    def setoid(self):
+        return self.graph
+
+    def __eq__(self, other):
+        return isinstance(other, _DiagramKey) and self.graph == other.graph
+
+    def __hash__(self):
+        return hash(self.graph)
 
 
 class Hypergraph[category](
@@ -1232,7 +1257,8 @@ class Hypergraph[category](
         >>> assert (f >> g).extend_box(f, 0, 0, {}) == {0: 0, 1: 1}
         >>> assert (f >> g).extend_box(f, 0, 1, {}) is None
         """
-        if self.boxes[j] != pattern.boxes[i]:
+        box, other = self.boxes[j], pattern.boxes[i]
+        if box != other and self.box_setoid(box) != self.box_setoid(other):
             return None
         extended, used = dict(spiders), set(spiders.values())
         for spider, image in zip(
@@ -1777,13 +1803,17 @@ class Hypergraph[category](
             return self.dagger()
         raise NotImplementedError
 
-    def box_setoid(self, box: Any) -> Any:
+    @classmethod
+    def box_setoid(cls, box: Any) -> Any:
         """
-        What :meth:`__eq__` and :meth:`__hash__` compare a box by: the box
-        itself, unless it carries diagrams as ``args``, e.g. a bubble or a
-        curry, in which case its type and the arguments of its constructor,
-        each of its ``args`` read as a hypergraph, so that these compare up
-        to the axioms of the hypergraph too, recursively.
+        What :meth:`__eq__`, :meth:`__hash__`, :meth:`homomorphisms` and
+        :class:`Rewriter` compare a box by: the box itself, unless it carries
+        diagrams (as ``args`` or other diagram-valued attributes, e.g. a
+        bubble, curry or feedback loop), in which case its own :meth:`setoid`
+        with each sub-diagram read as a hypergraph, recursively. When the box
+        has no ``name`` in its :code:`serialised_attrs` and its :meth:`setoid`
+        includes its synthesized ``name``, that component is replaced by its
+        serialised attributes so hypergraph-equal sub-diagrams compare equal.
 
         Parameters:
             box : The box to compare, or ``None``.
@@ -1799,13 +1829,45 @@ class Hypergraph[category](
         >>> graph = left.to_hypergraph()
         >>> assert graph.box_setoid(left) == graph.box_setoid(right)
         """
-        if not getattr(box, "args", ()):
+        if box is None or not hasattr(box, "__dict__"):
             return box
-        return factory_key(type(box)), tuple(
-            tuple(map(self.from_diagram, box.args)) if name == "args"
-            else getattr(box, name) for name in (
-                attr.removeprefix("*") for attr in box.serialised_attrs)
-            if name)
+        from discopy.monoidal import Diagram
+
+        def convert(diagram: Diagram) -> _DiagramKey:
+            try:
+                return _DiagramKey(cls.from_diagram(diagram))
+            except AxiomError:
+                return _DiagramKey(diagram)
+
+        diagrams: dict[str, Any] = {}
+        for attr, value in vars(box).items():
+            if attr.startswith("_") or attr in ("data", "inside"):
+                continue
+            if isinstance(value, Diagram):
+                diagrams[attr] = convert(value)
+            elif isinstance(value, tuple) and value and all(
+                    isinstance(item, Diagram) for item in value):
+                diagrams[attr] = tuple(map(convert, value))
+        if not diagrams:
+            return box
+        stub = copy(box)
+        for attr, value in diagrams.items():
+            setattr(stub, attr, value)
+        attrs = tuple(
+            attr.lstrip("*")
+            for attr in getattr(box, "serialised_attrs", ()) if attr != "*")
+        derived_name = "name" not in attrs and "name" in vars(stub)
+        if derived_name:
+            stub.name = _DERIVED_NAME
+        result = stub.setoid()
+        if derived_name and isinstance(result, tuple) and any(
+                item is _DERIVED_NAME for item in result):
+            key = tuple(
+                diagrams[attr] if attr in diagrams else getattr(box, attr)
+                for attr in attrs)
+            result = tuple(
+                key if item is _DERIVED_NAME else item for item in result)
+        return result
 
     def __eq__(self, other: Any):
         if not isinstance(other, Hypergraph):
@@ -1842,8 +1904,9 @@ class Hypergraph[category](
                 frozenset(Counter(self.phases).items())))
         graph = self.to_graph()
         for _, data in graph.nodes(data=True):
-            if getattr(data["box"], "args", ()):
-                data["box"] = hash(self.box_setoid(data["box"]))
+            key = self.box_setoid(data["box"])
+            if key is not data["box"]:
+                data["box"] = hash(key)
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
             graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),
@@ -4098,6 +4161,28 @@ class Rewriter:
     extend_spiders = Hypergraph.extend_spiders
     is_convex = Hypergraph.is_convex
 
+    def box_setoid(self, box: Any) -> Any:
+        """
+        The box comparison key of :attr:`ar`, see
+        :meth:`Hypergraph.box_setoid`: a box carrying diagrams is compared
+        with each of them read as a hypergraph.
+
+        Parameters:
+            box : The box to compare, or ``None``.
+
+        Example
+        -------
+        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, X), Box("g", Y, Y)
+        >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)
+        >>> rewriter = Rewriter(left.to_hypergraph())
+        >>> assert left != right
+        >>> assert rewriter.box_setoid(left) == rewriter.box_setoid(right)
+        >>> assert rewriter.box_setoid(f) != rewriter.box_setoid(g)
+        """
+        return self.ar.box_setoid(box)
+
     def __init__(self, graph: Hypergraph):
         self.ar, self.dom, self.cod = type(graph), graph.dom, graph.cod
         self.boxes, self.box_wires = list(graph.boxes), list(graph.box_wires)
@@ -4337,8 +4422,9 @@ class Rewriter:
         The matches of a pattern with one of its boxes sent to the box ``j``,
         injective over a symmetric category, and convex unless it is compact.
         """
+        target = self.box_setoid(self.boxes[j])
         for i, box in enumerate(left.boxes):
-            if box != self.boxes[j]:
+            if box != self.boxes[j] and self.box_setoid(box) != target:
                 continue
             for match in self.homomorphisms(
                     left, boxes={i: j}, injective=self.injective):
