@@ -22,7 +22,7 @@ that holds up to a quotient or on a subspace :meth:`Axiom.modulo` and
 :meth:`Axiom.weaken`.
 
 A :class:`Testable` category generates its own objects and arrows, and
-:meth:`Testable.matrix` lists every law of every such category. A
+:meth:`Testable.axiom_matrix` lists every law of every such category. A
 :class:`Serialisable` type states the laws of writing a term down and
 reading it back: from its representation, its string, its pickle, its deep
 copy and its tree, and a :class:`Sortable` one is totally ordered by its
@@ -1891,8 +1891,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod
-    def matrix(cls, once: bool = False,
-               kind: type[Declaration] = Axiom) -> list[Declaration]:
+    def axiom_matrix(cls, once: bool = False,
+                     kind: type[Declaration] = Axiom) -> list[Declaration]:
         """
         Every law of every :meth:`enrolled` category, or every declaration
         of another ``kind``, e.g. its rules, bound to it, or only ``once``
@@ -1903,8 +1903,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
 
         >>> from discopy.abc import Category
         >>> for law in (Category.unitality, Category.cut):
-        ...     assert len([cell for cell in Testable.matrix(True, type(law))
-        ...                 if cell.function is law.function]) == 1
+        ...     assert len([cell for cell in Testable.axiom_matrix(
+        ...         True, type(law)) if cell.function is law.function]) == 1
         """
         cells = [
             law for testable in cls.enrolled()

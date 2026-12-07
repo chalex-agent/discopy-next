@@ -310,15 +310,27 @@ def test_canonical_unnamed_objects():
         Network.associativity.draw()
 
 
-def test_matrix():
+def test_axiom_matrix():
+    from discopy import biproduct, matrix
     assert monoidal.Diagram in Testable.enrolled()
     assert monoidal.Ty in Testable.enrolled()
     assert cat.FreeCategory not in Testable.enrolled()
-    once = Testable.matrix(once=True)
+    assert not hasattr(Testable, "matrix")
+    once = Testable.axiom_matrix(once=True)
     assert rigid.Diagram.dagger_involution in once
     assert cat.Arrow.dagger_involution in once
     assert rigid.Diagram.unitality not in once
-    assert set(once) <= set(Testable.matrix())
+    assert set(once) <= set(Testable.axiom_matrix())
+    assert set(biproduct.Diagram.axiom_matrix()) <= set(
+        Testable.axiom_matrix())
+    assert set(matrix.Matrix[int].axiom_matrix()) <= set(
+        Testable.axiom_matrix())
+    X = biproduct.Ty("X")
+    assert biproduct.Diagram.matrix([[2]], [X], [X]).foliation()\
+        == biproduct.Matrix(X, X, [[2]])
+    assert matrix.Matrix[int].matrix(
+        [[2]], [matrix.Nat(1)], [matrix.Nat(1)]) == matrix.Matrix[int](
+            [[2]], 1, 1)
 
 
 def test_canonical_instances():
@@ -548,9 +560,9 @@ def test_order_is_total_across_levels():
 
 
 @mark.parametrize("module", (
-    "braided", "balanced", "symmetric", "markov", "comarkov", "feedback",
-    "rigid", "pivotal", "compact", "frobenius", "closed.monoidal",
-    "linear.monoidal"))
+    "braided", "balanced", "symmetric", "markov", "comarkov", "biproduct",
+    "feedback", "feedback.biproduct", "rigid", "pivotal", "compact",
+    "frobenius", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):
     from importlib import import_module
     diagram = import_module(f"discopy.{module}").Diagram
