@@ -8,9 +8,10 @@ whose sum is `oplus` and whose Cauchy product is the `tensor`, with substitution
 product of its own. The grilling recorded in
 [Poly and analytic functors](https://ampcode.com/artifacts/poly-and-analytic-functors-4fc7e008-c550-4fe7-af2e-969afbba79ea)
 took them as arrows instead, after Fiore, Gambino, Hyland and Winskel, *The cartesian closed
-bicategory of generalised species of structures*, doi:10.1112/jlms/jdm096 (FGHW): a generalised species `A -> B` is a
-profunctor `PA -/-> B`, where `P` is the free symmetric monoidal completion; substitution is composition in the Kleisli bicategory of `P`
-as a pseudo-comonad on profunctors (their Theorem 4.3.1); and the sum of sorts is the product
+bicategory of generalised species of structures*, doi:10.1112/jlms/jdm096 (FGHW): a generalised
+species `A -> B` is a profunctor `PA -/-> B`, where `P` is the free symmetric monoidal
+completion; substitution is composition in the Kleisli bicategory of `P` as a pseudo-comonad on
+profunctors (their Theorem 4.3.1); and the sum of sorts is the product
 (Theorem 5.1.2). `discopy.species` on `amp/species` implements species that way, with
 substitution computed directly.
 
@@ -52,14 +53,14 @@ daydream6728 ruled on 2026-12-07: "Go with lift as the comonad primitive instead
 - **The comonad is given by its lift.** `abc` gains `LiftCategory(Category)`, a category with
   a comonad in extension form, i.e. a coKleisli triple:
 
-  ``python
+  ```python
   class LiftCategory[C0, C1](Category[C0, C1]):
       def lift(self: C1) -> C1: ...                  # f : !x -> y  to  f* : !x -> !y
       @classmethod
       def dereliction(cls, x: C0) -> C1: ...         # !x -> x
       @classmethod
       def banged(cls, x: C0) -> C0: ...              # !x
-  ``
+  ```
 
   Its laws are those of Manes, stated on arrows out of a bang alone:
 
