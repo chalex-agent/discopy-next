@@ -210,3 +210,18 @@ def test_up_to_memory_closes_the_memory_not_an_input():
               if isinstance(box, Memory[symmetric.Box])]
     assert [(box.dom, box.cod) for box in memory] == [
         (symmetric.Ty(), unrolled.mem_dom), (unrolled.mem_cod, symmetric.Ty())]
+
+
+def test_feedback_functor_below_stream_maps_a_loop():
+    from discopy.feedback import symmetric as feedback
+    X = feedback.Ty("X")
+    f = feedback.Box("f", X @ X.delay(), X @ X)
+    loop = f.feedback(dom=X, cod=X, mem=X)
+    S = Ty.sequence("X")
+    img = Stream.sequence("f", S @ S.delay(), S @ S)
+    F = feedback.Functor.below(Stream)
+    assert F is feedback.Functor
+    image = F({X: S}, {f: img}, cod=Stream)(loop)
+    assert image.dom == image.cod == S
+    assert image.now == feedback.Functor(
+        {X: S}, {f: img}, cod=Stream)(loop).now
