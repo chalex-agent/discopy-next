@@ -411,3 +411,11 @@ def test_Box_array_is_not_a_view_of_its_data():
     box = Box("f", qubit, qubit, data=data)
     box.array[0, 0] = 5
     assert box.data[0, 0] == 1
+
+
+def test_Controlled_keeps_its_own_locations():
+    gate = Controlled(Rz(.5))
+    gate.locations = {"a"}
+    for image in (gate.dagger(), gate.conjugate(), gate.rotate(),
+                  gate.with_distance(2)):
+        assert image.locations == {"a"}

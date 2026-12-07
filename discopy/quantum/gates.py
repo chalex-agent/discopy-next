@@ -759,14 +759,22 @@ class Controlled(Structural, QuantumGate):
         -------
         >>> assert CRz(0.25, distance=-1).with_distance(1) == CRz(0.25)
         """
-        return type(self)(self.controlled, distance=distance)
+        return self._keep_locations(
+            type(self)(self.controlled, distance=distance))
+
+    def _keep_locations(self, other: "Controlled") -> "Controlled":
+        if "locations" in vars(self):
+            other.__dict__["locations"] = vars(self)["locations"]
+        return other
 
     def dagger(self):
-        return Controlled(self.controlled.dagger(), distance=self.distance)
+        return self._keep_locations(
+            Controlled(self.controlled.dagger(), distance=self.distance))
 
     def conjugate(self):
         controlled_conj = self.controlled.conjugate()
-        return Controlled(controlled_conj, distance=-self.distance)
+        return self._keep_locations(
+            Controlled(controlled_conj, distance=-self.distance))
 
     def rotate(self, left=False):
         """
@@ -775,16 +783,18 @@ class Controlled(Structural, QuantumGate):
 
         >>> assert CRz(.3).l.eval().is_close(CRz(.3).eval().l)
         """
-        return Controlled(
-            self.controlled.rotate(left), distance=-self.distance)
+        return self._keep_locations(Controlled(
+            self.controlled.rotate(left), distance=-self.distance))
 
     def lambdify(self, *symbols, **kwargs):
         c_fn = self.controlled.lambdify(*symbols, **kwargs)
-        return lambda *xs: type(self)(c_fn(*xs), distance=self.distance)
+        return lambda *xs: self._keep_locations(
+            type(self)(c_fn(*xs), distance=self.distance))
 
     def subs(self, *args):
         controlled = self.controlled.subs(*args)
-        return type(self)(controlled, distance=self.distance)
+        return self._keep_locations(
+            type(self)(controlled, distance=self.distance))
 
     def __repr__(self):
         """
