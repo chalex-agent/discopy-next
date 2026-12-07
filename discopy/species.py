@@ -61,19 +61,16 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
-from itertools import count, permutations, product
+from itertools import count, product
 from math import factorial, prod
 from typing import Any, ClassVar
 
 from discopy.abc import CartesianCategory
 from discopy.monoidal import Ty
+from discopy.python.finset import Permutation
 from discopy.scalar import Exponential, Natural, Polynomial, monomial
 from discopy.testable import Equation as AbstractEquation
 from discopy.utils import assert_isinstance, assert_iscomposable
-
-type Perm = tuple[int, ...]
-""" A permutation of ``range(n)``, sending ``i`` to ``p[i]``. """
 
 type Part = tuple[tuple[Monomial, int], ...]
 """ A finite sum of monomials of one degree, with their multiplicities. """
@@ -84,51 +81,6 @@ NOT_SORT_PRESERVING = "Expected permutations of {} slots that keep each "\
     "slot with its input, got {}."
 DUPLICATE_NAMES = "Expected inputs with distinct names, got {}."
 INFINITE = "Cannot evaluate an infinite species without a degree."
-
-
-def then(p: Perm, q: Perm) -> Perm:
-    """
-    The permutation ``p`` then ``q``.
-
-    >>> then((1, 0, 2), (0, 2, 1))
-    (2, 0, 1)
-    """
-    return tuple(q[i] for i in p)
-
-
-def inverse(p: Perm) -> Perm:
-    """
-    The inverse of a permutation.
-
-    >>> inverse((1, 2, 0))
-    (2, 0, 1)
-    """
-    result = [0] * len(p)
-    for i, j in enumerate(p):
-        result[j] = i
-    return tuple(result)
-
-
-@cache
-def closure(generators: frozenset[Perm], size: int) -> frozenset[Perm]:
-    """
-    The group of permutations of ``range(size)`` that ``generators``
-    generate.
-
-    >>> sorted(closure(frozenset({(1, 2, 0)}), 3))
-    [(0, 1, 2), (1, 2, 0), (2, 0, 1)]
-    """
-    identity = tuple(range(size))
-    group, frontier = {identity}, [identity]
-    while frontier:
-        new = []
-        for p in frontier:
-            for g in generators:
-                if (q := then(p, g)) not in group:
-                    group.add(q)
-                    new.append(q)
-        frontier = new
-    return frozenset(group)
 
 
 def offsets(exponent: Sequence[int]) -> tuple[int, ...]:
@@ -151,58 +103,15 @@ def sorts(exponent: Sequence[int]) -> tuple[int, ...]:
     return tuple(i for i, k in enumerate(exponent) for _ in range(k))
 
 
-def relabellings(exponent: Sequence[int]) -> Iterator[Perm]:
-    """
-    The permutations of the slots that keep each slot with its input.
-
-    >>> list(relabellings((1, 2)))
-    [(0, 1, 2), (0, 2, 1)]
-    """
-    for parts in product(*(
-            permutations(range(start, start + k))
-            for start, k in zip(offsets(exponent), exponent))):
-        yield tuple(i for part in parts for i in part)
-
-
-@cache
-def canonical(exponent: tuple[int, ...], group: frozenset[Perm]
-              ) -> tuple[Perm, ...]:
-    """
-    The least conjugate of a group by the relabellings, sorted, which two
-    groups share exactly when they are conjugate. It is computed by
-    enumerating the relabellings, except for the trivial and the full group,
-    which are their own conjugates.
-
-    >>> canonical((2, ), frozenset({(0, 1)}))
-    ((0, 1),)
-    """
-    if len(group) in (1, prod(map(factorial, exponent))):
-        return tuple(sorted(group))
-    return min(tuple(sorted(then(then(inverse(s), h), s) for h in group))
-               for s in relabellings(exponent))
-
-
-def embed(p: Perm, slots: Sequence[int], size: int) -> Perm:
-    """
-    The permutation ``p`` of ``slots`` as one of ``range(size)``.
-
-    >>> embed((1, 0), (1, 3), 4)
-    (0, 3, 2, 1)
-    """
-    result = list(range(size))
-    for i, j in enumerate(p):
-        result[slots[i]] = slots[j]
-    return tuple(result)
-
-
-@dataclass(frozen=True, order=True)
+@dataclass(frozen=True)
 class Monomial:
     """
     A molecular species ``X^k/H``: the structures on ``k[i]`` labels for
     each input ``i``, identified up to a group ``H`` of permutations of the
     slots, which are in the order of the inputs and are each kept with
     their input. The group is closed and replaced by its least conjugate,
-    see :func:`canonical`, so that conjugate groups give equal monomials.
+    see :meth:`~discopy.python.finset.Permutation.least_conjugate`, so
+    that conjugate groups give equal monomials.
 
     Parameters:
         exponent : The number of labels of each input.
@@ -221,19 +130,22 @@ class Monomial:
     [Monomial((2,), ((0, 1),))]
     """
     exponent: tuple[int, ...]
-    stabiliser: tuple[Perm, ...] = ()
+    stabiliser: tuple[Permutation, ...] = ()
 
     def __post_init__(self):
         exponent = tuple(map(int, self.exponent))
         size, kinds = sum(exponent), sorts(exponent)
-        generators = frozenset(map(tuple, self.stabiliser))
+        generators = [Permutation(g, size) for g in self.stabiliser]
         for g in generators:
-            if sorted(g) != list(range(size))\
-                    or any(kinds[i] != kinds[j] for i, j in enumerate(g)):
+            if any(kinds[i] != kinds[j] for i, j in enumerate(g)):
                 raise ValueError(NOT_SORT_PRESERVING.format(size, g))
+        group = Permutation.generate(generators, size)
+        if len(group) not in (1, prod(map(factorial, exponent))):
+            group = Permutation.least_conjugate(
+                group, Permutation.blocks(exponent))
         object.__setattr__(self, "exponent", exponent)
-        object.__setattr__(self, "stabiliser", canonical(
-            exponent, closure(generators, size)))
+        object.__setattr__(
+            self, "stabiliser", tuple(sorted(group, key=tuple)))
 
     @classmethod
     def symmetric(cls, *exponent: int) -> Monomial:
@@ -243,7 +155,7 @@ class Monomial:
         >>> Monomial.symmetric(1, 1).order, Monomial.symmetric(3).order
         (1, 6)
         """
-        return cls(exponent, tuple(relabellings(exponent)))
+        return cls(exponent, tuple(Permutation.blocks(exponent)))
 
     @property
     def degree(self) -> int:
@@ -286,15 +198,23 @@ class Monomial:
         >>> len(Monomial.symmetric(2).orbits(["ab"]))
         3
         """
-        return {min(tuple(t[inverse(h)[i]] for i in range(len(t)))
+        return {min(tuple(t[h.dagger()[i]] for i in range(len(t)))
                     for h in self.stabiliser)
                 for t in product(*(sets[i] for i in sorts(self.exponent)))}
 
     def __bool__(self):
         return bool(self.exponent)
 
+    def __lt__(self, other: Monomial) -> bool:
+        return self.key < other.key
+
+    @property
+    def key(self) -> tuple:
+        """ The exponent and the group as tuples, which order monomials. """
+        return self.exponent, tuple(map(tuple, self.stabiliser))
+
     def __repr__(self):
-        return f"Monomial({self.exponent!r}, {self.stabiliser!r})"
+        return f"Monomial({self.exponent!r}, {self.key[1]!r})"
 
     def to_str(self, names: Sequence[str]) -> str:
         """ The monomial in the given names, its group by its order. """
@@ -542,7 +462,7 @@ class Species(CartesianCategory):
 
         seen, result = set(), Counter()
         for choice in assignments(0, n):
-            if min(tuple(choice[inverse(h)[i]] for i in range(size))
+            if min(tuple(choice[h.dagger()[i]] for i in range(size))
                    for h in term.stabiliser) != choice:
                 continue
             if choice in seen:
@@ -564,7 +484,7 @@ class Species(CartesianCategory):
                 for t in range(m.exponent[s]):
                     block[start + t], cursor[s] = cursor[s], cursor[s] + 1
         size = sum(exponent)
-        generators = [embed(h, block, size) for block, (m, _)
+        generators = [h.embed(block, size) for block, (m, _)
                       in zip(blocks, choice) for h in m.stabiliser]
         for h in term.stabiliser:
             if all(choice[h[i]] == choice[i] for i in range(len(choice))):

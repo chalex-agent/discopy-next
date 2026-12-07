@@ -27,7 +27,8 @@ Summary
 from __future__ import annotations
 from discopy.utils import assert_isinstance
 from typing import Any, Iterable, Self, overload
-from itertools import accumulate
+from itertools import accumulate, permutations, product
+from collections.abc import Iterator
 from collections.abc import Sequence
 from operator import index
 
@@ -592,6 +593,60 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
         relabeling = type(self)(injection + complement, size)
         embedded = self.tensor(type(self).id(size - len(self)))
         return embedded.conjugate(relabeling)
+
+    @classmethod
+    def generate(cls, generators: Iterable[Sequence[int]], size: int
+                 ) -> frozenset[Self]:
+        """
+        The group of permutations of ``range(size)`` that ``generators``
+        generate.
+
+        >>> sorted(map(tuple, Permutation.generate([(1, 2, 0)], 3)))
+        [(0, 1, 2), (1, 2, 0), (2, 0, 1)]
+        """
+        generators = [cls(g, size) for g in generators]
+        identity = cls.id(size)
+        group, frontier = {identity}, [identity]
+        while frontier:
+            new = []
+            for p in frontier:
+                for g in generators:
+                    if (q := p.then(g)) not in group:
+                        group.add(q)
+                        new.append(q)
+            frontier = new
+        return frozenset(group)
+
+    @classmethod
+    def blocks(cls, sizes: Sequence[int]) -> Iterator[Self]:
+        """
+        The permutations that keep each element in its block, the blocks
+        being consecutive with the given sizes, i.e. the tensors of a
+        permutation of each block.
+
+        >>> list(map(tuple, Permutation.blocks([1, 2])))
+        [(0, 1, 2), (0, 2, 1)]
+        """
+        for parts in product(*(permutations(range(k)) for k in sizes)):
+            yield cls.id().tensor(*map(cls, parts))
+
+    @staticmethod
+    def least_conjugate(group: Iterable[Permutation],
+                        by: Iterable[Permutation]) -> tuple[Permutation, ...]:
+        """
+        The least of the conjugates of a group by the permutations ``by``,
+        sorted, which two groups share exactly when they are conjugate by
+        one of them, given that they form a group.
+
+        >>> conjugate = Permutation.least_conjugate(
+        ...     [Permutation.id(3), Permutation((2, 1, 0))],
+        ...     Permutation.blocks([3]))
+        >>> [tuple(p) for p in conjugate]
+        [(0, 1, 2), (0, 2, 1)]
+        """
+        group = tuple(group)
+        return min((tuple(sorted((h.conjugate(s) for h in group), key=tuple))
+                    for s in by), key=lambda conj: tuple(map(tuple, conj)))
 
     def coequalizer(self, *others: Self) -> dict[int, int]:
         """
