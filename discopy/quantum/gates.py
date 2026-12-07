@@ -737,19 +737,27 @@ class Controlled(Structural, QuantumGate):
     @property
     def locations(self) -> frozenset[str]:
         """
-        The locations of a controlled gate: its own and those of the gate
-        it controls.
+        The locations of a controlled gate, those of the gate it controls:
+        it has none of its own, so that it is given by the gate it controls
+        and its distance, see :meth:`setoid`.
 
         >>> from discopy.quantum.circuit import qubit
         >>> U = QuantumGate("U", qubit, qubit, locations={"io"})
         >>> assert Controlled(U).locations == {"io"} and not CX.locations
+        >>> CX.locations = {"io"}
+        Traceback (most recent call last):
+        ...
+        ValueError: A controlled gate has the locations of the gate it \
+controls, set them there.
         """
-        return vars(self).get("locations", frozenset())\
-            | self.controlled.locations
+        return self.controlled.locations
 
     @locations.setter
     def locations(self, locations: frozenset[str]):
-        self.__dict__["locations"] = locations
+        if locations:
+            raise ValueError(
+                "A controlled gate has the locations of the gate it "
+                "controls, set them there.")
 
     def with_distance(self, distance) -> "Controlled":
         """
@@ -759,22 +767,14 @@ class Controlled(Structural, QuantumGate):
         -------
         >>> assert CRz(0.25, distance=-1).with_distance(1) == CRz(0.25)
         """
-        return self._keep_locations(
-            type(self)(self.controlled, distance=distance))
-
-    def _keep_locations(self, other: "Controlled") -> "Controlled":
-        if "locations" in vars(self):
-            other.__dict__["locations"] = vars(self)["locations"]
-        return other
+        return type(self)(self.controlled, distance=distance)
 
     def dagger(self):
-        return self._keep_locations(
-            Controlled(self.controlled.dagger(), distance=self.distance))
+        return Controlled(self.controlled.dagger(), distance=self.distance)
 
     def conjugate(self):
         controlled_conj = self.controlled.conjugate()
-        return self._keep_locations(
-            Controlled(controlled_conj, distance=-self.distance))
+        return Controlled(controlled_conj, distance=-self.distance)
 
     def rotate(self, left=False):
         """
@@ -783,18 +783,16 @@ class Controlled(Structural, QuantumGate):
 
         >>> assert CRz(.3).l.eval().is_close(CRz(.3).eval().l)
         """
-        return self._keep_locations(Controlled(
-            self.controlled.rotate(left), distance=-self.distance))
+        return Controlled(
+            self.controlled.rotate(left), distance=-self.distance)
 
     def lambdify(self, *symbols, **kwargs):
         c_fn = self.controlled.lambdify(*symbols, **kwargs)
-        return lambda *xs: self._keep_locations(
-            type(self)(c_fn(*xs), distance=self.distance))
+        return lambda *xs: type(self)(c_fn(*xs), distance=self.distance)
 
     def subs(self, *args):
         controlled = self.controlled.subs(*args)
-        return self._keep_locations(
-            type(self)(controlled, distance=self.distance))
+        return type(self)(controlled, distance=self.distance)
 
     def __repr__(self):
         """
