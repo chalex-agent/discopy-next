@@ -736,7 +736,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             ar_map=lambda c: cls.ob.Constant(
                 c.name, functor(c.cod), data=c.data),
             dom=closed.monoidal.Diagram, cod=cls.functor.cod)
-        return functor(term)
+        return functor.map_term(term)
 
     @classmethod
     def strategy(cls, **params):
@@ -814,8 +814,8 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
     def normal_form(self, budget: int | None = None,
                     strategy: type[Strategy] | None = None) -> Term:
         """
-        The beta normal form of the term, i.e. the term of its Böhm tree,
-        so that normalisation is idempotent.
+        The beta normal form of the term, contracting at most ``budget``
+        beta redexes, so that normalisation is idempotent.
 
         Parameters:
             budget : The number of beta redexes to contract, no bound if
@@ -837,12 +837,12 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         ValueError: The budget of 0 beta redexes ran out reducing \
 X(lambda x: x)(x).
         """
-        tree = self.reduce(budget, strategy)
-        if tree is None:
+        result = (strategy or self.Strategy)(budget).normal_form(self)
+        if result is None:
             raise ValueError(
                 f"The budget of {budget} beta redexes ran out "
                 f"reducing {self}.")
-        return tree.to_term(len(self.freevars))
+        return result
 
 
 type Term = Constant | Variable | Application | Lambda\
@@ -986,12 +986,16 @@ class Kappa(TermBase):
     term, its outermost abstraction: it evaluates to the diagram of its body
     with the variable as its last input, after its free variables, discarded
     or copied as the body uses it, and it is a :class:`Lambda` inside
-    another term.
+    another term. A kappa stays outermost under :meth:`reduce` and
+    :meth:`normal_form`.
 
     >>> X = Ty("X")
     >>> assert X(lambda x: Tuple(x, x)).eval()\\
     ...     == Diagram.copy(X) >> Pack(X * X)
     >>> assert X(lambda x: Tuple()).eval() == Diagram.discard(X)
+    >>> f = (X >> X)("f")
+    >>> assert X(lambda x: X(lambda y: f(y))(x)).normal_form()\\
+    ...     == X(lambda x: f(x))
     """
     def __init__(self, var: Variable, body: Term, left: bool = False):
         Lambda.__init__(self, var, body, left)
@@ -1000,20 +1004,6 @@ class Kappa(TermBase):
     def eval(self, functor=None, context=None):
         context = self.freevars if context is None else list(context)
         return self.body.eval(functor or self.functor, context + [self.var])
-
-    def normal_form(self, budget=None, strategy=None):
-        """
-        The kappa of the normal form of the body: a kappa is not a value,
-        so it stays outermost, whereas :meth:`reduce` reads it as the
-        :class:`Lambda` it is inside a term.
-
-        >>> X = Ty("X")
-        >>> f = (X >> X)("f")
-        >>> term = X(lambda x: X(lambda y: f(y))(x))
-        >>> assert term.normal_form() == X(lambda x: f(x))
-        """
-        return type(self)(
-            self.var, self.body.normal_form(budget, strategy), self.left)
 
 
 class Compound(TermBase):
@@ -1485,6 +1475,9 @@ class BohmTree:
             every node of the tree so that its budget is spent only once.
         spine : The unreduced terms of the arguments of the head variable,
             in their original left-to-right order.
+        kappa : The index in ``variables`` of the variable bound by an
+            outermost :class:`Kappa`, kept in the domain rather than curried,
+            or ``None`` when the term is no kappa.
 
     Example
     -------
@@ -1496,13 +1489,14 @@ class BohmTree:
     >>> assert tree[0] == BohmTree(X, (f, x), 1, tree.strategy, ())
     >>> assert tree == eval(repr(tree))
     >>> print(tree.to_term())
-    Ty()(lambda: (X >> X)(lambda f: X(lambda x: f(x))))
+    (X >> X)(lambda f: X(lambda x: f(x)))
     """
     head_cod: Ty
     variables: tuple[Variable | Constant, ...]
     head: int
     strategy: Strategy = field(compare=False)
     spine: tuple[Term, ...]
+    kappa: int | None = None
     cache: dict[int, BohmTree] = field(
         default_factory=dict, compare=False, repr=False, init=False)
 
@@ -1530,18 +1524,35 @@ class BohmTree:
                 f"Expected result type {head_cod}, "
                 f"got {self.head_cod} instead.")
 
+    @property
+    def is_kappa(self) -> bool:
+        """
+        Whether the term of the tree is a :class:`Kappa`.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> assert X(lambda x: x).reduce().is_kappa
+        >>> assert not Ty()(lambda: X(lambda x: x)).reduce().is_kappa
+        """
+        return self.kappa is not None
+
     def cod(self, n: int = 0) -> Ty:
         """
         The type of the term of the tree, abstracting over the variables in
         ``variables[n:]`` for ``n`` the number of variables of the parent,
-        never over a constant.
+        never over a constant, and keeping an outermost :class:`Kappa`
+        variable in the domain.
 
         Parameters:
             n : The number of variables bound by the parent.
         """
+        bound = [var for i, var in enumerate(self.variables)
+                 if i >= n and i != self.kappa
+                 and not isinstance(var, Constant)]
         result = self.head_cod
-        for var in reversed(self.variables[n:]):
-            result = result if isinstance(var, Constant) else var.cod >> result
+        for var in reversed(bound):
+            result = var.cod >> result
         return result
 
     def __getitem__(self, key: int) -> BohmTree:
@@ -1575,15 +1586,18 @@ class BohmTree:
         result = self.variables[self.head]
         for i in range(len(self.spine)):
             result = result(self[i].to_term(len(self.variables)))
-        for var in reversed(self.variables[n:]):
-            if not isinstance(var, Constant):
-                result = var.cod.Lambda(var, result)
+        bound = [(i, var) for i, var in enumerate(self.variables)
+                 if i >= n and not isinstance(var, Constant)]
+        for i, var in reversed(bound):
+            binder = var.cod.Kappa if i == self.kappa else var.cod.Lambda
+            result = binder(var, result)
         return result  # ty: ignore[invalid-return-type]
 
     def __repr__(self):
+        kappa = "" if self.kappa is None else f", kappa={self.kappa}"
         return factory_name(type(self)) + (
             f"({self.head_cod!r}, {self.variables!r}, {self.head}, "
-            f"{self.strategy!r}, {self.spine!r})")
+            f"{self.strategy!r}, {self.spine!r}{kappa})")
 
 
 @dataclass
@@ -1619,6 +1633,7 @@ class Strategy:
                 constants of the term followed by the ones bound by its
                 parents.
         """
+        kappa = len(variables) if isinstance(term, Kappa) else None
         scope: list[Variable | Constant] = list(variables)
         spine = []
         while isinstance(term, (Application, Lambda)):
@@ -1640,7 +1655,81 @@ class Strategy:
             cod = cod.base
         return BohmTree(
             cod,  # ty: ignore[invalid-argument-type]
-            tuple(scope), head, self, tuple(reversed(spine)))
+            tuple(scope), head, self, tuple(reversed(spine)),
+            kappa=kappa)
+
+    def _normalise_many(
+            self, terms: tuple[Term, ...]) -> list[Term] | None:
+        reduced: dict[int, Term] = {}
+        for i in self.order(terms):
+            item = self.normal_form(terms[i])
+            if item is None:
+                return None
+            reduced[i] = item
+        return [reduced[i] for i in range(len(terms))]
+
+    def _normalise_head(self, term: TermBase) -> TermBase | None:
+        if isinstance(term, Tuple):
+            parts = self._normalise_many(term.terms)
+            return None if parts is None else type(term)(*parts)
+        if isinstance(term, Projection):
+            assert isinstance(term.arg, TermBase)
+            arg = self.normal_form(term.arg)
+            return None if arg is None else type(term)(arg, term.index)
+        if isinstance(term, Let):
+            expr = self.normal_form(term.expression)
+            body = None if expr is None else self.normal_form(term.body)
+            return None if body is None else type(term)(
+                expr, term.variables, body)
+        assert_isinstance(term, (Variable, Constant))
+        return term
+
+    def normal_form(self, term: TermBase) -> Term | None:
+        """
+        The beta normal form of a term within the strategy's budget, or
+        ``None`` when the budget runs out, reducing subterms of compound
+        terms and keeping an outermost :class:`Kappa`.
+
+        Parameters:
+            term : The term to normalise.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> x = Variable("x", X)
+        >>> term = X(lambda x: Tuple(X(lambda z: z)(x), x))
+        >>> assert LeftmostOutermost().normal_form(term)\\
+        ...     == X(lambda x: Tuple(x, x))
+        >>> assert LeftmostOutermost(budget=0).normal_form(term) is None
+        """
+        is_kappa = isinstance(term, Kappa)
+        binders: list[Variable] = []
+        spine: list[Term] = []
+        while isinstance(term, (Application, Lambda)):
+            if isinstance(term, Application):
+                spine.append(term.argument)
+                term = term.function
+            elif spine:
+                if not self.spend():
+                    return None
+                term = Substitution({term.var: spine.pop()})(term.body)
+            else:
+                binders.append(term.var)
+                term = term.body
+        head = self._normalise_head(term)
+        args = None if head is None\
+            else self._normalise_many(tuple(reversed(spine)))
+        if head is None or args is None:
+            return None
+        result = head
+        for arg in args:
+            result = result(arg)
+        for i, var in enumerate(reversed(binders)):
+            binder = var.cod.Kappa\
+                if is_kappa and i == len(binders) - 1\
+                else var.cod.Lambda
+            result = binder(var, result)
+        return result
 
     def spend(self) -> bool:
         "Take one beta redex from the budget, or return ``False``."

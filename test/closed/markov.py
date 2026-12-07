@@ -900,3 +900,69 @@ def test_beta_redex_into_tensor():
         assert np.allclose((states >> redex.eval(F, context)).eval().array,
                            (states >> reduct.eval(F, context)).eval().array)
 
+
+def test_kappa_reduce_and_normal_form():
+    X, Y = Ty("X"), Ty("Y")
+    k = X(lambda x: x)
+    tree = k.reduce()
+    assert tree.is_kappa
+    assert tree.cod() == X == k.cod
+    assert tree.to_term() == k
+    assert tree.to_term().eval() == Id(X)
+    assert tree == eval(repr(tree))
+    assert k.normal_form() == k
+
+    h = (X >> X)(lambda f: X(lambda x: f(x)))
+    assert h.reduce().to_term() == h and h.reduce().cod() == h.cod
+    assert h.reduce().to_term().eval() == h.eval()
+
+    f = (X >> Y)("f")
+    redex = X(lambda x: X(lambda y: f(y))(x))
+    assert redex.reduce().to_term() == X(lambda x: f(x)) == redex.normal_form()
+    assert redex.reduce().cod() == Y
+
+    y = Variable("y", X)
+    g = (X >> (X >> Y))("g")
+    open_k = X(lambda x: g(y)(x))
+    open_tree = open_k.reduce()
+    assert open_tree.cod(len(open_k.freevars)) == Y
+    assert open_tree.to_term(len(open_k.freevars)) == open_k
+    assert open_k.normal_form() == open_k
+    assert open_tree.cod() == X >> Y
+    assert open_tree.to_term() == y.cod.Lambda(y, open_k)
+
+    lam = Ty()(lambda: X(lambda x: x))
+    assert not lam.reduce().is_kappa
+    assert lam.reduce().to_term() == lam and lam.reduce().cod() == X >> X
+    assert lam.reduce().to_term().eval() == Id(X).curry()
+
+
+def test_compound_normal_form():
+    X, Y = Ty("X"), Ty("Y")
+    x, y = Variable("x", X), Variable("y", Y)
+    f = (X >> Y)("f")
+    h = ((X * X) >> X)("h")
+
+    assert X(lambda x: Tuple(x, x)).normal_form() == X(lambda x: Tuple(x, x))
+    assert X(lambda x: Tuple(X(lambda z: z)(x), x)).normal_form()\
+        == X(lambda x: Tuple(x, x))
+    assert Ty()(lambda: X(lambda x: Tuple(x, x))).normal_form()\
+        == Ty()(lambda: X(lambda x: Tuple(x, x)))
+    assert Tuple().normal_form() == Tuple()
+    assert X(lambda x: Tuple(x, x))(X("a")).normal_form()\
+        == Tuple(X("a"), X("a"))
+    assert Projection(Tuple(X(lambda z: z)(x), y), 0).normal_form()\
+        == Projection(Tuple(x, y), 0)
+    assert Let(
+        Y(lambda z: z)(f(x)), (y, ), Tuple(Y(lambda w: w)(y), y)
+    ).normal_form() == Let(f(x), (y, ), Tuple(y, y))
+    assert h(Tuple(X(lambda z: z)(x), x)).normal_form() == h(Tuple(x, x))
+
+    with raises(ValueError):
+        X(lambda x: Tuple(X(lambda z: z)(x), x)).normal_form(budget=0)
+    assert X(lambda x: Tuple(X(lambda z: z)(x), x)).normal_form(budget=1)\
+        == X(lambda x: Tuple(x, x))
+    assert X(lambda x: Tuple(X(lambda z: z)(x), x)).normal_form(
+        strategy=RightmostFirst) == X(lambda x: Tuple(x, x))
+
+
