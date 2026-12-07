@@ -14,6 +14,45 @@ def Interchangeable (f g : Diagram P) : Prop :=
 instance setoid : Setoid (Diagram P) :=
   ⟨Interchangeable, Relation.EqvGen.is_equivalence _⟩
 
+/-! The facts about one step that the orbit and the normal form rest on.
+They are offset arithmetic on `interchangeOffsets` and `decode?`, checked
+in Python on every staircase of up to three boxes, and not proved yet. -/
+
+/-- A step keeps the domain and the codomain. -/
+theorem steps_boundary {f g : Diagram P} (h : g ∈ steps f) :
+    g.dom = f.dom ∧ g.cod = f.cod := sorry
+
+/-- A step lands on a staircase. -/
+theorem steps_isStaircase {f g : Diagram P} (h : g ∈ steps f) : g.isStaircase = true := sorry
+
+/-- An interchanger of a staircase is undone by one the other way, as
+`InterchangeEquation.swaps` tries both. -/
+theorem steps_symm {f g : Diagram P} (hf : f.isStaircase = true) (h : g ∈ steps f) :
+    f ∈ steps g := sorry
+
+/-- Interchangeable diagrams have the same boundary. -/
+theorem boundary_of_equiv {f g : Diagram P} (h : f ≈ g) : f.dom = g.dom ∧ f.cod = g.cod := by
+  change Relation.EqvGen _ f g at h
+  induction h with
+  | rel _ _ h => exact ⟨(steps_boundary h).1.symm, (steps_boundary h).2.symm⟩
+  | refl => exact ⟨rfl, rfl⟩
+  | symm _ _ _ ih => exact ⟨ih.1.symm, ih.2.symm⟩
+  | trans _ _ _ _ _ ih ih' => exact ⟨ih.1.trans ih'.1, ih.2.trans ih'.2⟩
+
+theorem staircase_of_isStaircase {f : Diagram P} (h : f.isStaircase = true) :
+    f.staircase = f := by simp [staircase, h]
+
+theorem staircase_isStaircase (f : Diagram P) : f.staircase.isStaircase = true := by
+  by_cases h : f.isStaircase = true
+  · rw [staircase_of_isStaircase h]; exact h
+  · exact steps_isStaircase (f := f) (by simp [staircase, steps, h])
+
+/-- A diagram is interchangeable with its staircases. -/
+theorem equiv_staircase (f : Diagram P) : f ≈ f.staircase := by
+  by_cases h : f.isStaircase = true
+  · rw [staircase_of_isStaircase h]
+  · exact Relation.EqvGen.rel _ _ (by simp [staircase, steps, h])
+
 /-- This class includes congruence for composition and tensor as well as
 their laws. Later levels may reuse it only for this same relation. -/
 theorem laws : ABC.MonoidalCategory.Laws (category (P := P)) := sorry

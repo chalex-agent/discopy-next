@@ -210,9 +210,16 @@ the equivalence they generate. `orbit` is `InterchangeEquation.orbit`,
 breadth first, and decides that setoid. `normalize` runs Python's passes of
 right (or left) interchangers and stops at the first repeat, which Python
 detects with its faithful `str`. `normalisable`, the absence of a repeat, is
-the domain of `normalForm`. Both loops run on fuel, a bound on the orbit:
-that it suffices, that the orbit is complete, and the soundness and
-completeness of the normal form are proof stubs. Locations, and so
+the domain of `normalForm`. Proved: interchangeable diagrams have the same
+boundary (so `model.equiv_boundary`), every orbit member and every reduct is
+interchangeable with the diagram, the orbit decides the setoid
+(`equiv_iff_mem_orbit`), and the normal form is sound. These rest on four
+named stubs: a step keeps the boundary (`steps_boundary`), lands on a
+staircase (`steps_isStaircase`) and is undone by a step (`steps_symm`), and
+the fuel suffices (`orbit_closed`). Completeness of the normal form reduces
+to `lastReduct_eq_of_equiv`, Delpeuch and Vicary's theorem, stated on the
+domain where no step repeats and unproved; Python agrees with it on every
+staircase of up to three boxes from a test alphabet of six generators. Locations, and so
 `Diagram.place`, are not modelled. `Typing.lean` checks these against the
 Python doctests: `f @ X >> X @ g` has an orbit of two, four independent
 boxes one of 24, a scalar does not cross a wire, `e >> s` interchanges two
