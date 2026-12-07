@@ -121,11 +121,24 @@ class Layer(markov.Layer, comarkov.Layer):
 
 
 class _BoxKey:
-    """ Hashable key wrapping a box whose ``data`` is unhashable. """
+    """
+    Hashable key wrapping a box whose ``data`` is unhashable, reading its
+    attributes as the box's.
+
+    >>> f = Box("f", Ty("X"), Ty("X"), data=[1])
+    >>> key = _box_key(f)
+    >>> assert key == f and key.name == "f" and key.data == [1]
+    >>> assert repr(key) == f"_BoxKey({f!r})"
+    """
     __slots__ = ("box", )
 
     def __init__(self, box):
         self.box = box
+
+    def __getattr__(self, attr):
+        if attr == "box":  # unset, e.g. while unpickling
+            raise AttributeError(attr)
+        return getattr(self.box, attr)
 
     def __eq__(self, other):
         return self.box == (other.box if isinstance(other, _BoxKey) else other)
@@ -140,7 +153,7 @@ class _BoxKey:
         return _box_key(self.box.dagger())
 
     def __repr__(self):
-        return repr(self.box)
+        return f"_BoxKey({self.box!r})"
 
 
 def _box_key(box):
