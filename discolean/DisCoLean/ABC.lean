@@ -18,8 +18,9 @@ does not compile yet:
 - `PROP`: it extends SymmetricCategory
 - `RigCategory`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
+- `CartesianCategory`: it extends MarkovCategory
 - `ComarkovCategory`: it extends SymmetricCategory
-- `BiproductCategory`: it extends MarkovCategory, ComarkovCategory
+- `BiproductCategory`: it extends CartesianCategory, ComarkovCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
 - `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory

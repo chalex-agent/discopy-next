@@ -30,7 +30,8 @@ from itertools import accumulate, product
 from typing import Self, get_origin
 
 from discopy import messages
-from discopy.abc import ClosedMarkovCategory, TracedCategory
+from discopy.abc import (
+    CartesianCategory, ClosedMarkovCategory, TracedCategory)
 from discopy.testable import values
 from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
@@ -54,7 +55,9 @@ def exp(base: Ty, exponent: Ty) -> Ty:
 
 
 @category
-class Function(function.Function, ClosedMarkovCategory, TracedCategory):
+class Function(
+        function.Function, ClosedMarkovCategory, CartesianCategory,
+        TracedCategory):
     """
     Python function with tuple as tensor.
 
