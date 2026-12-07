@@ -22,3 +22,14 @@ def test_foliation_of_planar_matches():
                     step for layer in rewrite.inside for step in layer.steps)))
             found.append((len(rewrite.inside), len(folded.inside)))
         assert found == expected
+
+
+def test_dict_functor_into_drawing_draws_bubbles():
+    from discopy.drawing import Drawing
+    from discopy.monoidal import Box, Functor, Ty
+    X = Ty("X")
+    f = Box("f", X, X)
+    F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
+                cod=Drawing)
+    assert F(f.bubble()) == f.bubble().to_drawing()
+

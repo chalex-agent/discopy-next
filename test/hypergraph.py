@@ -1419,3 +1419,142 @@ def test_Hypergraph_compares_the_diagram_of_a_box_as_a_hypergraph():
         back = eval(str(graph), environment).to_hypergraph()
         assert back.boxes != graph.boxes
         assert back == graph and hash(back) == hash(graph)
+
+
+def test_Hypergraph_to_diagram_locations_disjoint_layers():
+    from discopy import symmetric
+    sx = symmetric.Ty("X")
+    s_io = symmetric.Box("io", sx, sx, locations={"io"})
+    s_both = symmetric.Box("both", sx, sx, locations={"io", "mem"})
+    s_pure = symmetric.Box("a", sx, sx)
+    sd = s_io @ sx >> sx @ s_both
+    decoded = sd.to_hypergraph().to_diagram()
+    assert len(decoded) == 2
+    assert decoded.dagger().to_hypergraph() == sd.dagger().to_hypergraph()
+    assert sd.foliation().dagger().to_hypergraph() == sd.dagger().to_hypergraph()
+    sd3 = s_io @ sx @ sx >> sx @ s_pure @ sx >> sx @ sx @ s_both
+    decoded3 = sd3.to_hypergraph().to_diagram()
+    assert decoded3.to_hypergraph() == sd3.to_hypergraph()
+    assert decoded3.dagger().to_hypergraph() == sd3.dagger().to_hypergraph()
+
+
+def test_Hypergraph_box_setoid_functoriality_and_data():
+    """
+    ``box_setoid`` builds on ``box.setoid()``, so drawing-only attributes such
+    as ``drawing_name`` do not break functoriality and ``Elementwise`` bubbles
+    holding ``np.ndarray`` or ``list`` data compare and hash cleanly.
+    """
+    import numpy as np
+    from discopy import tensor
+    from discopy.quantum import gates
+
+    t = tensor.Box("t", tensor.Dim(2), tensor.Dim(2), [1, 0, 0, 1])
+    e1 = tensor.Elementwise(t @ t, drawing_name="foo")
+    e2 = tensor.Elementwise(t @ t, drawing_name="bar")
+    assert e1 == e2
+    for wrap in (lambda b: b, lambda b: b >> tensor.Diagram.spiders(
+            1, 2, b.cod)):
+        h1, h2 = wrap(e1).to_hypergraph(), wrap(e2).to_hypergraph()
+        assert h1 == h2 and hash(h1) == hash(h2)
+
+    b_arr = t.bubble(data=np.array([1, 2]))
+    b_list = t.bubble(data=[1, 2])
+    assert b_arr == b_list
+    for wrap in (lambda b: b, lambda b: b >> tensor.Diagram.spiders(
+            1, 2, b.cod)):
+        h1, h2 = wrap(b_arr).to_hypergraph(), wrap(b_list).to_hypergraph()
+        assert h1 == h2 and hash(h1) == hash(h2)
+
+    assert (t.bubble(func=abs).to_hypergraph()
+            != t.bubble(func=round).to_hypergraph())
+
+    crz, ctrl = gates.CRz(.5), gates.Controlled(gates.Rz(.5))
+    assert crz == ctrl
+    assert crz.to_hypergraph() == ctrl.to_hypergraph()
+    assert hash(crz.to_hypergraph()) == hash(ctrl.to_hypergraph())
+
+
+def test_Hypergraph_homomorphisms_and_rewriter_use_box_setoid():
+    """
+    ``homomorphisms`` (via ``extend_box``) and ``Rewriter.matches`` compare
+    boxes with ``box_setoid`` so hypergraph-equal curries match and rewrite.
+    """
+    from discopy.closed.markov import Box, Curry, Ty
+    from discopy.hypergraph import Rewriter
+
+    a, b = Ty("a"), Ty("b")
+    f, g = Box("f", a, a), Box("g", b, b)
+    c1 = Curry(f @ g, 1).to_hypergraph()
+    c2 = Curry(a @ g >> f @ b, 1).to_hypergraph()
+    assert c1 == c2 and hash(c1) == hash(c2)
+    assert list(c1.homomorphisms(c2)) == [((0, 1), (0, ))]
+
+    h = Box("h", c1.dom, c1.cod).to_hypergraph()
+    rewriter = Rewriter(c1)
+    assert rewriter.normalize((c2, h)) == 1
+    assert rewriter.to_hypergraph() == h
+
+    assert (Curry(f, 0, True).to_hypergraph()
+            != Curry(f, 0, False).to_hypergraph())
+
+
+def test_Hypergraph_box_setoid_other_diagram_fields():
+    """
+    Diagram-valued attributes outside ``args`` (such as ``state`` and
+    ``effect`` on feedback loops or a custom box's sub-diagram) are compared
+    as hypergraphs without breaking ``box.setoid()``.
+    """
+    from discopy import symmetric
+
+    x, y = symmetric.Ty("x"), symmetric.Ty("y")
+    f, g = symmetric.Box("f", x, x), symmetric.Box("g", y, y)
+    d1, d2 = f @ g, x @ g >> f @ y
+    d3 = f @ f
+
+    class LoopLike(symmetric.Box):
+        serialised_attrs = ("*args", "dom", "cod", "state", "effect")
+
+        def __init__(self, arg, state, effect):
+            self.state, self.effect = state, effect
+            super().__init__(
+                f"LoopLike({arg}, {state}, {effect})",
+                arg.dom, arg.cod, args=(arg, ))
+
+    l1 = LoopLike(d1, state=d1, effect=d2).to_hypergraph()
+    l2 = LoopLike(d2, state=d2, effect=d1).to_hypergraph()
+    l3 = LoopLike(d1, state=d3, effect=d2).to_hypergraph()
+    assert l1 == l2 and hash(l1) == hash(l2)
+    assert l1 != l3
+
+    class NamedSub(symmetric.Box):
+        serialised_attrs = ("name", "dom", "cod", "sub")
+
+        def __init__(self, name, dom, cod, sub):
+            self.sub = sub
+            super().__init__(name, dom, cod)
+
+        def setoid(self):
+            return super().setoid() + (self.sub, )
+
+    n1 = NamedSub("w", x, x, d1).to_hypergraph()
+    n2 = NamedSub("w", x, x, d2).to_hypergraph()
+    n3 = NamedSub("w", x, x, d3).to_hypergraph()
+    n4 = NamedSub("other", x, x, d1).to_hypergraph()
+    assert n1 == n2 and hash(n1) == hash(n2)
+    assert n1 != n3 and n1 != n4
+
+
+def test_Hypergraph_hash_keeps_an_ordinary_box_with_unhashable_data():
+    """
+    The slow path of ``__hash__`` hashes only the boxes whose
+    ``box_setoid`` is not the box itself, so an ordinary box with ``list``
+    data hashes off the fast path, as it did before ``box_setoid``.
+    """
+    from discopy import frobenius as fr
+
+    x = fr.Ty("x")
+    h1, h2 = (
+        (fr.Spider(1, 2, x) >> fr.Box("f", x, x, data=[1, 2]) @ fr.Id(x))
+        .to_hypergraph() for _ in range(2))
+    assert not h1.is_fast_eligible
+    assert h1 == h2 and hash(h1) == hash(h2)

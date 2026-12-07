@@ -31,7 +31,7 @@ Q 0 72 0 72
 L 36 72 
 C 36 54 72 45 108 36 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5; stroke: #e8a5a5; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 108 36 
@@ -39,7 +39,7 @@ C 72 45 36 54 36 72
 L 108 72 
 C 108 54 108 45 108 36 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #776ff3"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #776ff3; stroke: #776ff3; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 108 36 
@@ -47,7 +47,7 @@ C 108 45 108 54 108 72
 L 180 72 
 C 180 54 144 45 108 36 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5; stroke: #e8a5a5; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
     <path d="M 108 36 
@@ -55,7 +55,7 @@ C 144 45 180 54 180 72
 L 216 72 
 Q 216 72 216 36 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #776ff3"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #776ff3; stroke: #776ff3; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
     <path d="M 0 0 
@@ -63,7 +63,7 @@ Q 0 36 0 36
 L 108 36 
 C 72 27 36 18 36 0 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5; stroke: #e8a5a5; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_8">
     <path d="M 36 0 
@@ -71,7 +71,7 @@ C 36 18 72 27 108 36
 L 108 36 
 C 108 27 108 18 108 0 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #776ff3"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #776ff3; stroke: #776ff3; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_9">
     <path d="M 108 0 
@@ -79,7 +79,7 @@ C 108 18 108 27 108 36
 L 108 36 
 C 144 27 180 18 180 0 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #e8a5a5; stroke: #e8a5a5; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_10">
     <path d="M 180 0 
@@ -87,7 +87,7 @@ C 180 18 144 27 108 36
 L 216 36 
 Q 216 36 216 0 
 z
-" clip-path="url(#pb50c65d36c)" style="fill: #776ff3"/>
+" clip-path="url(#pb50c65d36c)" style="fill: #776ff3; stroke: #776ff3; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_11">
     <path d="M 180 0 

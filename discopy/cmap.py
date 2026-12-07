@@ -1469,8 +1469,14 @@ class CMap[category](
         ...     Tensor.spiders(1, 2, Dim(2, 3)))
         """
         spiders = cls.category.spiders(n_legs_in, n_legs_out, typ, phases)
-        return cls.from_box(spiders) if len(typ) == 1\
-            and isinstance(spiders, cat.Box) else cls.from_diagram(spiders)
+        if len(typ) == 1:
+            if isinstance(spiders, cat.Box):
+                return cls.from_box(spiders)
+            factory = getattr(cls.category, "Spider", None)
+            if len(spiders) == 1 and isinstance(factory, type)\
+                    and isinstance(spiders.boxes[0], factory):
+                return cls.from_box(spiders.boxes[0])
+        return cls.from_diagram(spiders)
 
     @unbiased
     def then(self, other: "CMap") -> "CMap":
@@ -1978,7 +1984,8 @@ cycles of this map.
                 and self.is_monogamous and self.is_acyclic:
             dom, vertices, cod = self.wiring()
             decoder = hypergraph.Decoder(self.category, self.dom, dom)
-            for i, offset in self.sweep(dom, vertices, cod):
+            for i, offset in self.sweep(
+                    dom, vertices, cod, before=self.location_order()):
                 decoder.place(self.boxes[i], *vertices[i], offset)
             return decoder.close(cod)
         if not self.is_causal:
@@ -2230,8 +2237,42 @@ cycles of this map.
                 return q
         return None
 
+    def location_order(
+            self, vertex_of: Sequence[int] | None = None
+    ) -> dict[int, set[int]]:
+        """
+        The vertices each vertex must follow because their boxes share a
+        :attr:`~discopy.monoidal.Diagram.locations` name, the last one before
+        it with that name, see :meth:`sweep`.
+
+        Parameters:
+            vertex_of : The vertex of each box, the box itself by default,
+                e.g. with the boxes of a hole in :meth:`match` one vertex.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, h = (Box(name, X, X, locations={"io"}) for name in "fh")
+        >>> g = Box("g", X, X, locations={"mem"})
+        >>> cmap = (f >> g >> h).to_map()
+        >>> assert cmap.location_order() == {2: {0}}
+        >>> assert cmap.location_order([0, 0, 1]) == {1: {0}}
+        """
+        before: dict[int, set[int]] = {}
+        last: dict[str, int] = {}
+        for i, box in enumerate(self.boxes):
+            vertex = i if vertex_of is None else vertex_of[i]
+            for location in getattr(box, "locations", ()):
+                prev = last.get(location)
+                if prev is not None and prev != vertex:
+                    before.setdefault(vertex, set()).add(prev)
+                last[location] = vertex
+        return before
+
     @classmethod
-    def step(cls, vertices: dict, cut: list, cod) -> tuple[int, int]:
+    def step(cls, vertices: dict, cut: list, cod,
+             before: dict[int, set[int]] | None = None) -> tuple[int, int]:
         """
         The next box a line sweeping down a planar map meets, and its offset:
         the first box whose inputs are side by side in the cut, or the first
@@ -2241,9 +2282,14 @@ cycles of this map.
             vertices : The inputs and outputs of each box below the cut.
             cut : The wires that cross the cut, from left to right.
             cod : The wires of the codomain.
+            before : Vertices that must be swept before each vertex, e.g.
+                from shared :attr:`~discopy.monoidal.Diagram.locations`.
         """
         position, faces = {wire: i for i, wire in enumerate(cut)}, None
         for vertex, (inputs, outputs) in vertices.items():
+            if before and (preds := before.get(vertex))\
+                    and not preds.isdisjoint(vertices):
+                continue
             i = position.get(inputs[0]) if inputs else None
             if i is not None and tuple(cut[i:i + len(inputs)]) == inputs:
                 return vertex, i
@@ -2260,7 +2306,9 @@ cycles of this map.
         raise AxiomError(messages.NOT_PROGRESSIVE.format(cut))
 
     @classmethod
-    def sweep(cls, dom, vertices, cod) -> list[tuple[int, int]]:
+    def sweep(cls, dom, vertices, cod,
+              before: dict[int, set[int]] | None = None
+              ) -> list[tuple[int, int]]:
         """
         The order in which a line sweeping down a planar map meets its boxes,
         each with its offset in the line, see :meth:`step`.
@@ -2274,6 +2322,7 @@ cycles of this map.
             dom : The wires of the domain.
             vertices : The inputs and outputs of each box.
             cod : The wires of the codomain.
+            before : Vertices that must be swept before each vertex.
 
         Raises:
             AxiomError : If no line sweeps the map, i.e. it is not
@@ -2281,7 +2330,7 @@ cycles of this map.
         """
         cut, remaining, order = list(dom), dict(enumerate(vertices)), []
         while remaining:
-            vertex, offset = cls.step(remaining, cut, cod)
+            vertex, offset = cls.step(remaining, cut, cod, before)
             inputs, outputs = remaining.pop(vertex)
             cut[offset:offset + len(inputs)] = outputs
             order.append((vertex, offset))
@@ -2305,7 +2354,7 @@ cycles of this map.
         """
         return self.dom, [
             (self.boxes[i], offset) for i, offset in self.sweep(
-                *self.wiring())]
+                *self.wiring(), before=self.location_order())]
 
     @property
     def is_progressive(self) -> bool:
@@ -2521,12 +2570,23 @@ cycles of this map.
         if hole is None or floating and not issubclass(
                 self.category, SpacialCategory):
             return None  # ty: ignore[invalid-return-type]
+        last: dict[str, int] = {}
+        for p, box in enumerate(pattern.boxes):
+            host_index = boxes[p]
+            for location in getattr(box, "locations", ()):
+                if location in last and last[location] > host_index:
+                    return None  # ty: ignore[invalid-return-type]
+                last[location] = host_index
         dom, vertices, cod = self.wiring(
             port for port in hole[1] if not self.ports[port].kind.is_positive)
         kept = [j for j in range(len(self.boxes)) if j not in boxes]
         vertices = [vertices[j] for j in kept] + [hole]
+        kept_index = {j: idx for idx, j in enumerate(kept)}
+        vertex_of = [kept_index.get(j, len(kept))
+                     for j in range(len(self.boxes))]
+        before = self.location_order(vertex_of)
         try:
-            order = self.sweep(dom, vertices, cod)
+            order = self.sweep(dom, vertices, cod, before=before)
         except AxiomError:
             return None  # ty: ignore[invalid-return-type]
         return self.context(vertices, order, kept)

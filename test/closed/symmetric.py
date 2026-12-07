@@ -32,8 +32,16 @@ def test_functor_keeps_swaps_and_evaluations():
 
 
 def test_curry_has_no_dagger():
+    curry = Box("f", Ty("X", "Y"), Ty("X")).curry()
     with raises(AxiomError):
-        Box("f", Ty("X", "Y"), Ty("X")).curry().dagger()
+        curry.dagger()
+    h = curry.to_hypergraph()
+    for law, args in [("dagger_involution", (h, )),
+                      ("dagger_contravariance", (h, Hypergraph.id(h.cod))),
+                      ("dagger_monoidality", (h, Hypergraph.id(h.cod)))]:
+        assert getattr(Hypergraph, law).broken
+        with raises(AxiomError):
+            getattr(Hypergraph, law)(*args)
 
 
 def test_types_make_no_terms():

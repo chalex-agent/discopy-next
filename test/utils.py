@@ -621,3 +621,51 @@ def test_Node_reads_back_from_its_repr():
     assert repr(Node("dom", x=x)) != repr(Node("dom", x=y))
     from fractions import Fraction
     assert hash(Node("box", j=Fraction(1, 1))) == hash(Node("box", j=1))
+
+
+def test_Node_hash_agrees_with_equality():
+    """
+    Equal ``Node`` instances always share a hash, including across numerically
+    equal Python types, and unhashable data values still hash safely.
+    """
+    from fractions import Fraction
+    from discopy import monoidal
+
+    for u, v in (
+            (1, 1.0),
+            (1, True),
+            (1, 1 + 0j),
+            (Fraction(1, 2), 0.5),
+            (Fraction(1, 1), 1),
+            ({1, 2}, frozenset({2, 1})),
+            ([1, 2], [1.0, 2.0]),
+            ({"a": 1, "b": 2}, {"b": 2.0, "a": 1})):
+        a, b = Node("x", v=u), Node("x", v=v)
+        assert a == b
+        assert hash(a) == hash(b)
+        assert len({a, b}) == 1
+
+    x = monoidal.Ty("x")
+    unhashable_box = monoidal.Box("f", x, x, data=[1, 2])
+    n1 = Node("box", box=unhashable_box, j=0)
+    n2 = Node("box", box=monoidal.Box("f", x, x, data=[1, 2]), j=0)
+    assert n1 is not n2 and n1 == n2 and hash(n1) == hash(n2)
+
+    class Unhashable:
+        __hash__ = None
+
+        def __eq__(self, other):
+            return isinstance(other, Unhashable)
+
+        def __str__(self):
+            return str(id(self))
+
+    a, b = Node("x", v=Unhashable()), Node("x", v=Unhashable())
+    assert a == b and hash(a) == hash(b)
+
+    cyclic_list, cyclic_dict = [1], {"a": 1}
+    cyclic_list.append(cyclic_list)
+    cyclic_dict["self"] = cyclic_dict
+    for value in (cyclic_list, cyclic_dict):
+        node = Node("x", v=value)
+        assert hash(node) == hash(node)

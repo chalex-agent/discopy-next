@@ -26,13 +26,15 @@ jobs:
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
     env:
       # A pull request runs `fast`: one cell per declaration of a law, at the
-      # enrolled category nearest the class declaring it, derandomized. Every
-      # other run checks the whole matrix under `pr`: it replays what the
-      # database remembers and generates the few examples of a pull request
-      # on top, from a fixed seed so that a run draws the same examples every
-      # time. `explore`'s thousand examples on every cell of the matrix is
-      # some 33 hours, so no run searches deeper until the strategies draw
-      # better terms for less.
+      # enrolled category nearest the class declaring it, plus every cell of
+      # any category in a module touched by the pull request diff, replaying
+      # the shared example database from a fixed seed and comparing against
+      # main's baseline. Every other run checks the whole matrix under `pr`:
+      # it replays what the database remembers and generates the few examples
+      # of a pull request on top, from a fixed seed so that a run draws the
+      # same examples every time. `explore`'s thousand examples on every cell
+      # of the matrix is some 33 hours, so no run searches deeper until the
+      # strategies draw better terms for less.
       HYPOTHESIS_PROFILE: ${{ github.event_name == 'pull_request' && 'fast' || 'pr' }}
       PYTEST_ADDOPTS: --hypothesis-seed=0
       # The repository whose example database the `shared` profile replays:
@@ -41,7 +43,17 @@ jobs:
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        fetch-depth: 0
         persist-credentials: false
+    - name: Collect changed modules
+      if: github.event_name == 'pull_request'
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      shell: bash
+      run: |
+        files="$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" -- discopy | paste -sd, -)"
+        echo "PROPTEST_CHANGED_MODULES=$files" >> "$GITHUB_ENV"
     - uses: ./.github/actions/setup
       with:
         python-version: "3.14"
@@ -49,26 +61,28 @@ jobs:
         # cotengra and sympy.
         groups: dev optyx
     - name: Download the example database
-      # Not on a pull request, whose `fast` profile reads no database.
-      if: github.event_name != 'pull_request'
+      # Pull requests also replay remembered counterexamples, without
+      # rewriting the uploaded artifact below. `branch: main` for the reason
+      # the report below gives: a dispatch on a feature branch uploads too.
       uses: dawidd6/action-download-artifact@27e4ae67c24b67d3b54bc6d6a45475be1e28031b # v26
       with:
         name: hypothesis-example-db
         path: .hypothesis/examples
+        branch: main
         search_artifacts: true
         workflow_conclusion: completed
         if_no_artifact_found: warn
     - name: Download the previous report
-      # Not on a pull request, whose `fast` run checks a sample of the cells
-      # of main's report and would name all the others as no longer checked.
-      if: github.event_name != 'pull_request'
-      # The cells the previous run checked, so that this one can name the
-      # ones it no longer checks. Missing on the first run and on a branch
-      # whose only ancestor runs predate this artifact, which the comparison
-      # reports as no baseline rather than failing.
+      # The cells main's previous run checked, so that every run — including
+      # a pull request under `fast`, which checks static declarations for its
+      # deferred cells — can name the ones it no longer checks. Missing on
+      # the first run and on a branch whose only ancestor runs predate this
+      # artifact, which the comparison reports as no baseline rather than
+      # failing.
       #
-      # Narrower than the database above, because a baseline is a claim about
-      # what `main` checks rather than a pile of examples any run may add to.
+      # Narrower than the database above, which any completed run of `main`
+      # may add to, because a baseline is a claim about what `main` checks
+      # rather than a pile of examples.
       # `branch: main` because the action searches every branch without it and
       # a dispatch may be run anywhere, so a feature branch that legitimately
       # skips a cell would otherwise become the baseline that cell is missing
@@ -87,8 +101,7 @@ jobs:
       run:
         uv run pytest proptest/ -n logical -p no:benchmark -vrxX
         --hypothesis-show-statistics
-        ${{ github.event_name != 'pull_request'
-        && '--proptest-baseline=baseline/proptest-report.json' || '' }}
+        --proptest-baseline=baseline/proptest-report.json
         --proptest-report=report/proptest-report.json
     - name: Upload the report
       # Written whether the suite passed or not, and uploaded on the same

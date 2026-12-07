@@ -116,12 +116,6 @@ class Diagram(closed.monoidal.Diagram):
                                           Diagram.to_pregroup(f.cod)),
             cod=pregroup.Diagram)(self)
 
-    dagger_involution_monoidal = closed.monoidal.Diagram\
-        .dagger_involution_monoidal.failing(messages.COMBINATOR_HAS_NO_DAGGER)
-    dagger_contravariance_monoidal = closed.monoidal.Diagram\
-        .dagger_contravariance_monoidal.failing(
-            messages.COMBINATOR_HAS_NO_DAGGER)
-
     @staticmethod
     def fa(left, right):
         """ Forward application. """

@@ -63,6 +63,11 @@ def test_Bubble_flags_rotate():
         g.bubble(is_affine=False).r)
 
 
+def test_rotated_bubble_to_hypergraph():
+    bubble = Box("f", Ty("x"), Ty("y")).bubble()
+    assert bubble.r.to_hypergraph() == bubble.to_hypergraph().transpose()
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)

@@ -2490,7 +2490,7 @@ Scalar = lambda s: Channel(  # noqa: E731
 
 
 for reason, laws in (
-        (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
+        (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.OPTYX_DELAY, (
             "delay_unit", "delay_composition", "spider_delay")),
         (messages.CHANNEL_TREE, ("serialisation", )),
