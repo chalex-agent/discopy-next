@@ -8,7 +8,7 @@
 
 - [x] `scalar`: `Polynomial[R]`, `Series[R]` and `Exponential[R]` (Hurwitz) over `R: Scalar`, monomials as sorted (name, power) tuples
 - [x] `abc`: `CartesianCategory(MarkovCategory)` with the naturality of copy and discard
-- [WIP] @T-b2d2d9c8-2026-12-07 10:48 `species`: `Monomial` (output sort, exponent, stabiliser), lazy memoised `Species` with substitution through the lift, `+`, copy, discard, `derivative`, `count`, evaluation on finite sets
+- [x] `species`: `Monomial` (output sort, exponent, stabiliser), lazy memoised `Species` with substitution through the lift, `+`, copy, discard, `derivative`, `count`, evaluation on finite sets
 - [ ] `species`: `Profunctor` as a `LinearCategory` with `Species` as its coKleisli arrows
 - [ ] `species`: `SpeciesMap`, 2-cells as orbit maps with cosets
 - [ ] `linear.closed`: linear lambda, `ev` and the `fix` rule, evaluated into `Profunctor`
