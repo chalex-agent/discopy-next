@@ -1257,8 +1257,8 @@ class Hypergraph[category](
         >>> assert (f >> g).extend_box(f, 0, 0, {}) == {0: 0, 1: 1}
         >>> assert (f >> g).extend_box(f, 0, 1, {}) is None
         """
-        if self.box_setoid(self.boxes[j]) != self.box_setoid(
-                pattern.boxes[i]):
+        box, other = self.boxes[j], pattern.boxes[i]
+        if box != other and self.box_setoid(box) != self.box_setoid(other):
             return None
         extended, used = dict(spiders), set(spiders.values())
         for spider, image in zip(
@@ -1904,8 +1904,9 @@ class Hypergraph[category](
                 frozenset(Counter(self.phases).items())))
         graph = self.to_graph()
         for _, data in graph.nodes(data=True):
-            if data["box"] is not None:
-                data["box"] = hash(self.box_setoid(data["box"]))
+            key = self.box_setoid(data["box"])
+            if key is not data["box"]:
+                data["box"] = hash(key)
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
             graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),
@@ -4157,7 +4158,25 @@ class Rewriter:
     is_convex = Hypergraph.is_convex
 
     def box_setoid(self, box: Any) -> Any:
-        """ The box comparison key of :attr:`ar`. """
+        """
+        The box comparison key of :attr:`ar`, see
+        :meth:`Hypergraph.box_setoid`: a box carrying diagrams is compared
+        with each of them read as a hypergraph.
+
+        Parameters:
+            box : The box to compare, or ``None``.
+
+        Example
+        -------
+        >>> from discopy.closed.markov import Ty, Box, Curry
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, X), Box("g", Y, Y)
+        >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)
+        >>> rewriter = Rewriter(left.to_hypergraph())
+        >>> assert left != right
+        >>> assert rewriter.box_setoid(left) == rewriter.box_setoid(right)
+        >>> assert rewriter.box_setoid(f) != rewriter.box_setoid(g)
+        """
         return self.ar.box_setoid(box)
 
     def __init__(self, graph: Hypergraph):
@@ -4401,7 +4420,7 @@ class Rewriter:
         """
         target = self.box_setoid(self.boxes[j])
         for i, box in enumerate(left.boxes):
-            if self.box_setoid(box) != target:
+            if box != self.boxes[j] and self.box_setoid(box) != target:
                 continue
             for match in self.homomorphisms(
                     left, boxes={i: j}, injective=self.injective):

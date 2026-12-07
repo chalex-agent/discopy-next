@@ -582,6 +582,15 @@ def test_attribute_key_sets_and_dicts_are_order_independent():
     db = Box("f", Ob("x"), Ob("y"), data={"b": 2, "a": 1})
     assert da == db and da.order_key() == db.order_key()
 
+    from fractions import Fraction
+    import numpy as np
+    for u, v in ((Fraction(1, 2), 0.5), (np.float32(0.5), 0.5), (1 + 0j, 1)):
+        assert {"a": u} == {"a": v}
+        assert attribute_key({"a": u}) == attribute_key({"a": v})
+    cyclic = {"a": 1}
+    cyclic["self"] = (cyclic, )
+    assert attribute_key(cyclic) == attribute_key(cyclic)
+
     snippet = (
         "from discopy import monoidal;"
         "x = monoidal.Ty('x');"
@@ -592,7 +601,8 @@ def test_attribute_key_sets_and_dicts_are_order_independent():
         subprocess.run(
             [sys.executable, "-c", snippet], check=True, text=True,
             capture_output=True,
-            env=dict(os.environ, PYTHONHASHSEED=str(seed))).stdout
+            env=dict(os.environ, PYTHONHASHSEED=str(seed),
+                     PYTHONPATH=os.pathsep.join(sys.path))).stdout
         for seed in range(6)}
     assert len(keys) == 1
 

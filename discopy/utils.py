@@ -1709,22 +1709,26 @@ class Node:
 
     def __hash__(self):
         if self.__hash is None:
-            def hashable(value):
+            def hashable(value, active=frozenset()):
                 try:
                     hash(value)
                     return value
                 except TypeError:
+                    if id(value) in active:
+                        return ("cycle", )
+                    active = active | {id(value)}
                     if isinstance(value, set):
                         return frozenset(value)
                     if isinstance(value, tuple):
-                        return tuple(map(hashable, value))
+                        return tuple(hashable(x, active) for x in value)
                     if isinstance(value, list):
-                        return ("list", tuple(map(hashable, value)))
+                        return ("list", tuple(
+                            hashable(x, active) for x in value))
                     if isinstance(value, dict):
                         return ("dict", frozenset(
-                            (hashable(k), hashable(v))
+                            (hashable(k, active), hashable(v, active))
                             for k, v in value.items()))
-                    return str(value)
+                    return ("unhashable", factory_name(type(value)))
 
             self.__hash = hash((self.kind, tuple(
                 (key, hashable(value))

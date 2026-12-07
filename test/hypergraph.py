@@ -1525,3 +1525,19 @@ def test_Hypergraph_box_setoid_other_diagram_fields():
     n4 = NamedSub("other", x, x, d1).to_hypergraph()
     assert n1 == n2 and hash(n1) == hash(n2)
     assert n1 != n3 and n1 != n4
+
+
+def test_Hypergraph_hash_keeps_an_ordinary_box_with_unhashable_data():
+    """
+    The slow path of ``__hash__`` hashes only the boxes whose
+    ``box_setoid`` is not the box itself, so an ordinary box with ``list``
+    data hashes off the fast path, as it did before ``box_setoid``.
+    """
+    from discopy import frobenius as fr
+
+    x = fr.Ty("x")
+    h1, h2 = (
+        (fr.Spider(1, 2, x) >> fr.Box("f", x, x, data=[1, 2]) @ fr.Id(x))
+        .to_hypergraph() for _ in range(2))
+    assert not h1.is_fast_eligible
+    assert h1 == h2 and hash(h1) == hash(h2)

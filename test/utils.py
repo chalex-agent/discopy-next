@@ -648,5 +648,24 @@ def test_Node_hash_agrees_with_equality():
     x = monoidal.Ty("x")
     unhashable_box = monoidal.Box("f", x, x, data=[1, 2])
     n1 = Node("box", box=unhashable_box, j=0)
-    n2 = Node("box", box=unhashable_box, j=0)
-    assert n1 == n2 and hash(n1) == hash(n2)
+    n2 = Node("box", box=monoidal.Box("f", x, x, data=[1, 2]), j=0)
+    assert n1 is not n2 and n1 == n2 and hash(n1) == hash(n2)
+
+    class Unhashable:
+        __hash__ = None
+
+        def __eq__(self, other):
+            return isinstance(other, Unhashable)
+
+        def __str__(self):
+            return str(id(self))
+
+    a, b = Node("x", v=Unhashable()), Node("x", v=Unhashable())
+    assert a == b and hash(a) == hash(b)
+
+    cyclic_list, cyclic_dict = [1], {"a": 1}
+    cyclic_list.append(cyclic_list)
+    cyclic_dict["self"] = cyclic_dict
+    for value in (cyclic_list, cyclic_dict):
+        node = Node("x", v=value)
+        assert hash(node) == hash(node)

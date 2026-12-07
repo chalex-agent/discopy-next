@@ -92,6 +92,7 @@ from __future__ import annotations
 import ast
 import builtins
 import inspect
+import numbers
 import textwrap
 import pickle
 import sys
@@ -100,7 +101,8 @@ from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
-from functools import cached_property, partialmethod, reduce, wraps
+from functools import (
+    cached_property, partial, partialmethod, reduce, wraps)
 from operator import ge, gt, index, le, lt, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
@@ -1933,13 +1935,16 @@ matrix until it implements its own.
 """
 
 
-def attribute_key(value) -> tuple:
+def attribute_key(value, _active: frozenset = frozenset()) -> tuple:
     """
     The key an attribute is compared by in :meth:`Sortable.order_key`,
     ranked by kind so that any two keys compare: ``None``, then numbers,
     strings, terms with :code:`serialised_attrs`, tuples, sets and frozensets
     (sorted by element key), dicts (sorted by item key), shortest first then
-    lexicographically, and anything else by its ``repr``.
+    lexicographically, and anything else by its ``repr``. A real number is
+    ranked by its value, whatever its type, and so is a complex one with no
+    imaginary part; a container met again inside itself is keyed by its
+    ``repr``, the ids of those being read held in ``_active``.
 
     >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
     >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
@@ -1950,19 +1955,25 @@ def attribute_key(value) -> tuple:
     """
     if value is None:
         return (0, )
-    if isinstance(value, (int, float)) and value == value:
+    if isinstance(value, numbers.Complex) and not isinstance(
+            value, numbers.Real) and value.imag == 0:
+        value = value.real
+    if isinstance(value, numbers.Real) and value == value:
         return (1, value)
     if isinstance(value, str):
         return (2, value)
     if isinstance(value, Sortable) and hasattr(value, "serialised_attrs"):
         return (3, value.order_key())
-    if isinstance(value, tuple):
-        return (4, len(value), tuple(map(attribute_key, value)))
-    if isinstance(value, (frozenset, set)):
-        return (5, len(value), tuple(sorted(map(attribute_key, value))))
-    if isinstance(value, dict):
+    if isinstance(value, (tuple, frozenset, set, dict)):
+        if id(value) in _active:
+            return (7, repr(value))
+        key = partial(attribute_key, _active=_active | {id(value)})
+        if isinstance(value, tuple):
+            return (4, len(value), tuple(map(key, value)))
+        if isinstance(value, (frozenset, set)):
+            return (5, len(value), tuple(sorted(map(key, value))))
         return (6, len(value), tuple(sorted(
-            (attribute_key(k), attribute_key(v)) for k, v in value.items())))
+            (key(k), key(v)) for k, v in value.items())))
     return (7, repr(value))
 
 
