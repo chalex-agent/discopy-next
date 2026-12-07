@@ -570,8 +570,7 @@ def test_Functor_term_vs_diagram_without_constants():
     G = Functor({X: X, Y: Y}, {f: g}, cod=Diagram)
     assert G(k) == Id(X) and isinstance(G(k), Diagram)
     assert G(kf) == kf.eval(G) and isinstance(G(kf), Diagram)
-    assert G(kh) == kh.eval(G) and isinstance(G(kh), Diagram)
-    assert G(kf) != G(kh)
+    assert G(kh) == kh and isinstance(G(kh), Kappa)
 
     H = Functor({X: Y, Y: X}, {f: (X << Y)("g")}, cod=Diagram)
     assert H(k) == Y(lambda x: x) and isinstance(H(k), Kappa)

@@ -662,18 +662,12 @@ class Functor(monoidal.Functor):
         constant = getattr(origin.ob, "Constant", None)
         if constant is None or constant.functor.cod is not origin:
             return False
+        if term.constants:
+            return all(
+                isinstance(c.map(self, {}), TermBase) for c in term.constants)
         mapping = self.ar_map.mapping
-        if isinstance(mapping, Mapping):
-            if not mapping:
-                return True
-            if term.constants and any(
-                    c.box in mapping for c in term.constants):
-                return all(
-                    isinstance(c.map(self, {}), TermBase)
-                    for c in term.constants)
-            return all(isinstance(v, TermBase) for v in mapping.values())
-        return bool(term.constants) and all(
-            isinstance(c.map(self, {}), TermBase) for c in term.constants)
+        return isinstance(mapping, Mapping) and all(
+            isinstance(v, TermBase) for v in mapping.values())
 
     def __call__(self, other):
         if isinstance(other, TermBase):
