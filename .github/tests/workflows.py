@@ -134,8 +134,10 @@ def test_proptest_pull_request_replays_db_and_compares_baseline(proptest_job):
     assert "if" not in steps["Download the previous report"]
     assert "--proptest-baseline=baseline/proptest-report.json" in (
         steps["Run property tests"]["run"])
-    assert "pull_request" in steps["Upload the report"]["if"]
-    assert "pull_request" in steps["Upload the example database"]["if"]
+    assert steps["Download the example database"]["with"]["branch"] == "main"
+    assert steps["Download the previous report"]["with"]["branch"] == "main"
+    for upload in ("Upload the report", "Upload the example database"):
+        assert "github.event_name != 'pull_request'" in steps[upload]["if"]
     checkout = proptest_job["steps"][0]
     assert checkout["with"]["fetch-depth"] == 0
 

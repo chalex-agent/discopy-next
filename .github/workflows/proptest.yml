@@ -62,11 +62,13 @@ jobs:
         groups: dev optyx
     - name: Download the example database
       # Pull requests also replay remembered counterexamples, without
-      # rewriting the uploaded artifact below.
+      # rewriting the uploaded artifact below. `branch: main` for the reason
+      # the report below gives: a dispatch on a feature branch uploads too.
       uses: dawidd6/action-download-artifact@27e4ae67c24b67d3b54bc6d6a45475be1e28031b # v26
       with:
         name: hypothesis-example-db
         path: .hypothesis/examples
+        branch: main
         search_artifacts: true
         workflow_conclusion: completed
         if_no_artifact_found: warn
@@ -78,8 +80,9 @@ jobs:
       # artifact, which the comparison reports as no baseline rather than
       # failing.
       #
-      # Narrower than the database above, because a baseline is a claim about
-      # what `main` checks rather than a pile of examples any run may add to.
+      # Narrower than the database above, which any completed run of `main`
+      # may add to, because a baseline is a claim about what `main` checks
+      # rather than a pile of examples.
       # `branch: main` because the action searches every branch without it and
       # a dispatch may be run anywhere, so a feature branch that legitimately
       # skips a cell would otherwise become the baseline that cell is missing

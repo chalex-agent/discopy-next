@@ -19,8 +19,8 @@ from proptest.conftest import (
     LOCAL, artifact, category_modules, module_for_path, omitted_cells,
     parse_changed_modules, partition_matrix, static_cell)
 from proptest.report import (
-    DEFERRED, GONE, PASSED, SKIPPED, UNSETTLED, XFAILED, Cell, render,
-    stopped)
+    DEFERRED, GONE, PASSED, SKIPPED, UNSETTLED, XFAILED, XPASSED, Cell,
+    render, stopped)
 
 
 def test_shared_replays_upstream_by_default(monkeypatch):
@@ -167,7 +167,9 @@ def test_partition_matrix_expands_touched_module_and_wrappers():
 
     cat_sel, _ = partition_matrix(
         Axiom, once=True, changed=frozenset({"discopy.cat"}))
-    assert len(cat_sel) < len(once_names) + 50
+    assert {repr(law) for law in cat_sel} == once_names | {
+        repr(law) for law in full
+        if "discopy.cat" in category_modules(law.category)}
 
 
 def test_omitted_cells_baseline_catches_drops_and_new_breaks():
@@ -209,6 +211,12 @@ def test_omitted_cells_baseline_catches_drops_and_new_breaks():
         for c in omitted)
     assert stopped(baseline, executed, newly_broken) == (
         Cell(deferred_cell.name, XFAILED), )
+
+    if broken := next((c for c in omitted if c.outcome == XFAILED), None):
+        stale = tuple(
+            Cell(c.name, XPASSED) if c.name == broken.name else c
+            for c in baseline)
+        assert stopped(stale, executed, omitted) == ()
 
     ran_passed = next(c for c in executed if c.outcome == PASSED)
     regressed = tuple(

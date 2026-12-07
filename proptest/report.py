@@ -179,12 +179,22 @@ def stopped(baseline, cells, omitted=()):
     >>> [(cell.name, cell.outcome) for cell in stopped(
     ...     [Cell("a", PASSED)], [], [Cell("a", XFAILED)])]
     [('a', 'xfailed')]
+
+    An omitted cell declared broken that the baseline xpassed was declared
+    broken there too, so it is deferred rather than newly broken:
+
+    >>> stopped([Cell("a", XPASSED)], [], [Cell("a", XFAILED)])
+    ()
     """
-    here = {cell.name: cell for cell in omitted}
+    checked = {
+        cell.name: cell.outcome for cell in baseline
+        if cell.outcome in CHECKED}
+    here = {
+        cell.name: Cell(cell.name, DEFERRED)
+        if cell.outcome == XFAILED and checked.get(cell.name) == XPASSED
+        else cell for cell in omitted}
     here.update({cell.name: cell for cell in cells})
-    checked = sorted(
-        cell.name for cell in baseline if cell.outcome in CHECKED)
-    now = (here.get(name, Cell(name, GONE)) for name in checked)
+    now = (here.get(name, Cell(name, GONE)) for name in sorted(checked))
     return tuple(cell for cell in now if cell.outcome in STOPPED + (GONE, ))
 
 
