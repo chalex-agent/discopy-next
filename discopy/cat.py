@@ -132,7 +132,8 @@ from typing import (
 
 
 from discopy import messages, utils
-from discopy.abc import Category, DaggerCategory, Nat
+from discopy.abc import (
+    Category, DaggerCategory, FeedbackCategory, Nat, TracedCategory)
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -1779,6 +1780,10 @@ which JSON cannot hold.
         a hypergraph or a map, whose ``ar_map`` maps the other generators as
         boxes, e.g. an evaluation drawn as a box.
 
+        The traces of a feedback level do not count against a codomain with
+        feedback: the feedback functor is kept, and a trace met on the way
+        raises, e.g. into streams.
+
         Parameters:
             cod : The category to map into.
 
@@ -1789,11 +1794,19 @@ which JSON cannot hold.
         >>> from discopy.drawing import Drawing
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
         >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> from discopy import stream
+        >>> from discopy.feedback import symmetric as feedback
+        >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
+        def has(dom, level):
+            return issubclass(cod, level) or (
+                issubclass(level, TracedCategory)
+                and issubclass(dom, FeedbackCategory)
+                and issubclass(cod, FeedbackCategory))
         return next(functor for functor in cls.__mro__
                     if issubclass(functor, Functor)
                     and issubclass(cod, functor.requires) and all(
-                        issubclass(cod, getattr(functor.dom, name).level)
+                        has(functor.dom, getattr(functor.dom, name).level)
                         for klass in getattr(functor.dom, "__mro__", ())
                         for name, rule in vars(klass).items()
                         if isinstance(rule, Rule)))
