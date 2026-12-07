@@ -26,5 +26,6 @@ Monoidal diagrams now compare up to interchange in Lean: `encode`/`decode`,
 compute as in Python, the orbit decides the chosen relation and
 `normal_form` takes a proof that no step repeats. A step is proved to keep
 the boundary, land on a staircase and, for discrete plumbing, be undone by
-another; that the orbit's fuel suffices and the normal form's completeness
-remain stubs.
+another, so that for discrete plumbing the orbit, whose fuel is proved to
+suffice, decides the relation; the normal form's completeness remains a
+stub.

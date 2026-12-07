@@ -220,8 +220,10 @@ undone by another (`steps_symm`) when the plumbing is `Discrete`, i.e. only
 wires, as for monoidal diagrams; with permutations it is not, in Python as
 here: a box with no input interchanged below a swap widens it, and the wider
 permutation does not interchange back. So the orbit decides the setoid for
-discrete plumbing only. The remaining stub is that the fuel suffices
-(`orbit_closed`). Completeness of the normal form reduces
+discrete plumbing only. Its fuel suffices there (`orbit_closed`): every
+staircase it reaches is determined by its items, a reordering of those it
+starts from, each at an offset bounded by its width, so `orbitBound` counts
+them all, and the search adds a new one at each turn. Completeness of the normal form reduces
 to `lastReduct_eq_of_equiv`, Delpeuch and Vicary's theorem, stated on the
 domain where no step repeats and unproved; Python agrees with it on every
 staircase of up to three boxes from a test alphabet of six generators. Locations, and so
