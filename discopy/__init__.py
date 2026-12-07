@@ -45,6 +45,7 @@ from discopy import (
     hopf,
     group,
     scalar,
+    species,
     quantum,
     lambek,
     peirce,

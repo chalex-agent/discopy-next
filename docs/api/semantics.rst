@@ -17,6 +17,7 @@ sharing.
     python
     group
     scalar
+    species
     kleisli
     monad
     enriched
