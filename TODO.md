@@ -7,7 +7,7 @@
 > yes, let's go past the thousand-line limit for this one time, we can always split later. start the implementation.
 
 - [x] `scalar`: `Polynomial[R]`, `Series[R]` and `Exponential[R]` (Hurwitz) over `R: Scalar`, monomials as sorted (name, power) tuples
-- [ ] `abc`: `CartesianCategory(MarkovCategory)` with the naturality of copy and discard
+- [x] `abc`: `CartesianCategory(MarkovCategory)` with the naturality of copy and discard
 - [ ] `species`: `Monomial` (output sort, exponent, stabiliser), lazy memoised `Species` with substitution through the lift, `+`, copy, discard, `derivative`, `count`, evaluation on finite sets
 - [ ] `species`: `Profunctor` as a `LinearCategory` with `Species` as its coKleisli arrows
 - [ ] `species`: `SpeciesMap`, 2-cells as orbit maps with cosets
