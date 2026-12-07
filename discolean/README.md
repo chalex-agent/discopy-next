@@ -32,10 +32,22 @@ Rules consume and return these homs, so typing is part of their signatures,
 not separate `dom_*` and `cod_*` axioms. Axioms and congruences quantify over
 the same homs and compare their raw arrows using the chosen `Setoid`.
 Functors map homs to homs, preserving their boundaries by construction.
+Their preservation fields use the target's relation, not raw equality;
+they also require preservation of the source's relation.
 The classes it does not compile yet are listed at its top, each with the
 reason; an operation without a supported typing schema is not emitted as an
 unconstrained raw operation. Regenerate after a change to `discopy.abc`:
 `test/lean.py` fails until it is.
+
+`python -m discopy.lean --models` generates `ABC/Model.lean` from the same
+parent graph. `ABC.X.Model C0 C1` bundles `ABC.X C0 C1` with a chosen
+boundary-compatible setoid. Parent projections share both definitionally,
+including inheritance diamonds. `C.Laws` abbreviates the generated law class
+at exactly that relation; `C.Functor D` uses both models' chosen relations.
+Modules export explicit model values rather than competing global instances.
+The balanced and symmetric companions currently live in `ABC/Structural.lean`,
+pending compiler support. Inverse twist is an operation on objects, not a
+requirement for a global dagger on arbitrary semantic arrows.
 
 For example, given `C : ABC.Category C0 C1`, its composition has signature
 `Hom C A B → Hom C B D → Hom C A D`. Extrinsically typed programs can keep
@@ -95,8 +107,8 @@ and other indices to one plumbing layer, including a crossing of two wires
 with the same type. Identity permutations in components have exactly the
 representation of `wires`, rather than an extra identity-permutation tag.
 
-These signatures currently cover uncoloured types and an arbitrary supplied
-box alphabet `S.Box`. They do not yet expand decorated or nested boxes into
+These signatures take an arbitrary supplied box alphabet `S.Box`.
+They do not yet expand decorated or nested boxes into
 recursive constructors. Python's resolved constructor signatures determine
 the layer syntax, not the list of inherited factory declarations alone:
 for example, symmetric `Braid` is `Swap`, while `Twist` returns an identity.
@@ -111,9 +123,9 @@ to identities.
 The target needs only the relevant ABC operations, not free syntax,
 decidable equality or a normal form. This also admits semantic categories.
 
-The concrete signatures of further levels and the laws of their plumbing
-interpretations remain to be specified; modelling Python's factory
-mechanism or automatically extracting these signatures is not a requirement.
+The laws of the plumbing interpretations remain proof obligations;
+modelling Python's factory mechanism or automatically extracting these
+signatures is not a requirement.
 The evaluator on syntax is executable, but its general functoriality and
 the boundary proof for tensoring layer components are still proof stubs.
 Layer evaluation currently uses a right-associated binary tensor with a
@@ -167,14 +179,63 @@ setoid; symmetric diagrams retain their hypergraph-equivalence scaffold.
 Python marks scalar sliding as failing for the first three, braid naturality
 as failing for braided diagrams, and twist naturality as failing for
 balanced diagrams. No full spacial, braided or balanced law instance is
-claimed here. The generated ABC still lacks `BalancedCategory` and
-`SymmetricCategory`, so their modules currently expose the inherited
-`BraidedCategory` operations and separate typed twist operations.
+claimed here. Each level exports its corresponding `Diagram.model` and
+`Laws` obligations, including balanced and symmetric operations through the
+handwritten ABC companions. `Functor.toModel` packages the shared evaluator
+with the generated preservation obligations; the new preservation proofs
+are stubs. Braided and symmetric plumbing interpreters are computational
+stubs; balanced interpretation extends the inherited box map with twists.
+
+The public roots are import-only aggregators. `Signature`, `Ty`, `Plumbing`,
+`Layer`, `Diagram`, `Congruence`, `Model`, `Normalisation` and `Functor` have
+separate ownership where there is an implementation to separate; levels
+reuse parent files rather than adding empty parts. Terms and normalisation
+are optional capabilities, not mandatory fields of semantic categories.
+`ABC/Presentation.lean` provides restricted-boundary `TermRepresentation`
+and Boolean comparison only with a `DecidableRel` for the chosen relation.
+The independent `Normalising` contract takes a proof of its domain and
+returns a hom with the original boundary. Monoidal normalisation uses the
+non-repeating-string condition of Python's reduction; symmetric comparison
+has a decision-procedure stub but no invented normaliser instance.
 
 `Typing.lean` exercises these inherited interfaces and checks that invalid
 Artin letters and non-atomic braids or twists are rejected. Its executable
 examples distinguish crossing signs, a nontrivial pure braid from the
 identity, and left- from right-descents of an asymmetric permutation.
+
+## Objects are categories of regions and wires
+
+`Monoidal.Ty` already reuses `Cat.Arrow` over a single region. The companion
+`Monoidal.Colouring S` equips the same wire and box signature with arbitrary
+regions, source and target regions for wires, and a specified region for
+each box, including scalars. Its `Ty` is again `Cat.Arrow`: an empty path at
+region 0 is not an empty path at region 1, and types still use literal
+equality. Composition of types requires a shared region.
+
+`Colouring.Layer C P` enriches the existing component word with its starting
+region and a recursive composability check. Plumbing must have composable,
+parallel input and output paths; a valid wire permutation is not necessarily
+valid coloured plumbing. `Colouring.Diagram C P` reuses `Cat.Arrow` over those
+layers, with the same raw-arrow/typed-hom separation. Its model takes the
+level's relation explicitly and restricts it to equal coloured boundaries.
+`Symmetric.Diagram.colouredModel` therefore retains symmetric comparison,
+not merely the monoidal interchange relation.
+
+The independent `Mathlib/CategoryTheory/TwoCategory/Unindexed.lean` specifies
+the two category structures, globularity and boundary-checked horizontal
+composition. Its laws keep object composition literally equal and compare
+2-cells by a setoid, including interchange and congruences. The ABC adapter
+deloops any monoidal operations over `Unit`; full 2-category laws require a
+full monoidal law witness, not just premonoidal operations. Coloured layers
+and diagrams expose the same interface, with horizontal composition still
+a computational stub. Singleton colouring lifts and forgets the original
+component words; the round-trip theorem is a proof stub.
+
+`Typing.lean` includes asymmetric coloured paths, scalars at a nonzero
+region, invalid reordered outputs, semantic parity equivalence, inherited
+model diamonds and typed normalisation. These are interface and computation
+checks, not proofs of normalisation or coherence. No new scaffold theorem
+has been added to the audited `Statements` surface.
 
 ## General interfaces and proof migration
 

@@ -270,3 +270,124 @@ example : Hom Balanced.Diagram.category A A := Balanced.Diagram.twist A
 end TypedPrograms
 
 end Hierarchy
+
+namespace ModelContracts
+
+open DisCoLean
+
+-- The inheritance diamond shares operations AND its chosen relation.
+example {C0 C1 : Type} (C : DaggerMonoidalCategory.Model C0 C1) :
+    C.toDaggerCategoryModel.toCategoryModel.toCategory =
+      C.toMonoidalCategoryModel.toCategoryModel.toCategory := rfl
+
+example {C0 C1 : Type} (C : DaggerMonoidalCategory.Model C0 C1) :
+    C.toDaggerCategoryModel.toSetoid = C.toMonoidalCategoryModel.toSetoid := rfl
+
+example {C0 C1 : Type} (C : SymmetricCategory.Model C0 C1) [h : C.Laws] :
+    C.toBalancedCategoryModel.Laws := h.toBalancedCategory
+
+-- A semantic model requires neither syntax nor a normal form.
+@[instance_reducible] def parityScalars : MonoidalCategory.Model Unit Nat where
+  toMonoidalCategory := Evaluation.scalars
+  r m n := m % 2 = n % 2
+  iseqv := ⟨fun _ => rfl, Eq.symm, Eq.trans⟩
+  equiv_boundary := fun _ => rfl
+
+local instance : Setoid Nat := parityScalars.toSetoid
+
+local instance : DecidableRel parityScalars.r :=
+  fun m n => inferInstanceAs (Decidable (m % 2 = n % 2))
+
+example : parityScalars.toCategoryModel.equiv? 2 4 = true := by decide
+example : parityScalars.toCategoryModel.equiv? 1 4 = false := by decide
+
+-- Preservation is intentionally up to parity, not equality of programs.
+def shift : parityScalars.toCategoryModel.Functor parityScalars.toCategoryModel where
+  ob := id
+  map f := ⟨f.val + 2, rfl, rfl⟩
+  respects := by
+    intro A B f g h
+    change f.val % 2 = g.val % 2 at h
+    change (f.val + 2) % 2 = (g.val + 2) % 2
+    omega
+  map_id := by
+    intro X
+    change 2 % 2 = 0 % 2
+    rfl
+  map_comp := by
+    intro A B C f g
+    change (f.val + g.val + 2) % 2 = (f.val + 2 + (g.val + 2)) % 2
+    omega
+
+example : (shift.map (parityScalars.id ())).val = 2 := rfl
+example : (shift.map (parityScalars.id ())).val ≠ (parityScalars.id ()).val := by decide
+example : parityScalars.r (shift.map (parityScalars.id ())).val
+    (parityScalars.id ()).val := shift.map_id ()
+
+example : (parityScalars.toMonoidalCategory.toTwoCategory.objects.comp
+    ⟨(), rfl, rfl⟩ ⟨(), rfl, rfl⟩).val = () := rfl
+
+example {C0 C1 : Type} (C : Category.Model C0 C1) (N : C.Normalising)
+    (f : C1) (h : N.normalisable f) : Hom C (C.dom f) (C.cod f) :=
+  N.normalForm f (_h := h)
+
+end ModelContracts
+
+namespace ColouredRegions
+
+open DisCoLean
+open Monoidal.Colouring
+
+-- One scalar lives at region 2; the other generator spans 0 → 1 → 2.
+abbrev signature : Monoidal.Signature :=
+  ⟨Bool, Bool, (fun b => if b then [false, true] else []),
+    (fun b => if b then [false, true] else [])⟩
+
+abbrev colouring : Monoidal.Colouring signature where
+  Region := Nat
+  source b := if b then 1 else 0
+  target b := if b then 2 else 1
+  boxRegion b := if b then 0 else 2
+  domTyped b := by cases b <;> decide
+  codTyped b := by cases b <;> decide
+  parallel b := rfl
+
+abbrev plumbing := Monoidal.Plumbing.ty signature
+
+def X : colouring.Ty := ⟨0, [false], by decide⟩
+def Y : colouring.Ty := ⟨1, [true], by decide⟩
+
+example : (colouring.objectCategory.comp ⟨X, rfl, rfl⟩ ⟨Y, rfl, rfl⟩).val.inside =
+    [false, true] := rfl
+
+-- Reversed noncomposable wires are rejected, not silently concatenated.
+example : ¬ Cat.Composable colouring.wireGraph 0 [true, false] := by decide
+
+example : (Cat.Arrow.id (G := colouring.wireGraph) 0 : colouring.Ty) ≠
+    Cat.Arrow.id (G := colouring.wireGraph) 1 := by decide
+
+example : componentsTyped (C := colouring) (P := plumbing) 0 [.box true] := by decide
+example : ¬ componentsTyped (C := colouring) (P := plumbing) 0 [.box false] := by decide
+example : componentsTyped (C := colouring) (P := plumbing) 2 [.box false] := by decide
+
+def scalar : Diagram colouring plumbing := Diagram.box false
+
+example : (Diagram.twoCategory (C := colouring) (P := plumbing)).objects =
+    colouring.objectCategory.toUnindexedCategory := rfl
+
+example : scalar.dom.dom = 2 := rfl
+example : scalar.dom.inside = [] := rfl
+example : scalar.cod.dom = 2 := rfl
+
+-- Well-typed input is not enough: the permuted output must typecheck too.
+def reversed : Symmetric.Permutation signature :=
+  Symmetric.Permutation.ofList (Monoidal.Ty.ofList [false, true]) [1, 0]
+
+example : ¬ componentTyped (C := colouring)
+    (P := Symmetric.Plumbing.permutation signature) 0 (.plumbing reversed) := by decide
+
+-- Singleton-region enrichment preserves and computes on the original word.
+example : (Diagram.forget (lift
+    (Monoidal.Diagram.box (P := plumbing) true))).val.inside.length = 1 := by decide
+
+end ColouredRegions

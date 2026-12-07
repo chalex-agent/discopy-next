@@ -1,4 +1,4 @@
-import DisCoLean.Mathlib.CategoryTheory.Category.ArrowBoundary
+import DisCoLean.Mathlib.CategoryTheory.Category.Unindexed
 
 /-!
 # The categories of `discopy.abc`
@@ -43,7 +43,7 @@ does not compile yet:
 
 namespace DisCoLean.ABC
 
-open CategoryTheory (ArrowBoundary ArrowBoundaryClass)
+open CategoryTheory (ArrowBoundary ArrowBoundaryClass UnindexedCategory)
 open CategoryTheory.ArrowBoundary (Hom)
 
 universe u v u' v'
@@ -51,9 +51,7 @@ universe u v u' v'
 variable {C0 : Type u} {C1 : Type v} {C0' : Type u'} {C1' : Type v'}
 
 /-- `discopy.abc.Category`: A category is a class with two class variables `ob, ar`, two attributes `dom, cod` and two methods `id, then`. -/
-class Category (C0 : outParam (Type u)) (C1 : Type v) extends ArrowBoundary C0 C1 where
-  id : (X : C0) → Hom toArrowBoundary X X
-  comp : {A B C : C0} → (f : Hom toArrowBoundary A B) → (g : Hom toArrowBoundary B C) → Hom toArrowBoundary A C
+class Category (C0 : outParam (Type u)) (C1 : Type v) extends UnindexedCategory C0 C1 where
 
 instance : ArrowBoundaryClass (Category C0 C1) C0 C1 :=
   ⟨fun cat => cat.toArrowBoundary⟩
@@ -88,11 +86,12 @@ class Category.Laws (cat : Category C0 C1) [Setoid C1] : Prop where
 
 /-- A functor of `Category`
 preserving typing by construction. -/
-structure Category.Functor (cat : Category C0 C1) (cat' : Category C0' C1') where
+structure Category.Functor (cat : Category C0 C1) (cat' : Category C0' C1') [Setoid C1] [Setoid C1'] where
   ob : C0 → C0'
   map : {A B : C0} → Hom cat A B → Hom cat' (ob A) (ob B)
-  map_id : ∀ (X : C0), (map (cat.id X) : C1') = (cat'.id (ob X) : C1')
-  map_comp : ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), (map (cat.comp f (Hom.cast g (by simp) rfl)) : C1') = (cat'.comp (map f) (map g) : C1')
+  respects : ∀ {A B} (f g : Hom cat A B), f ≈ g → (map f : C1') ≈ (map g : C1')
+  map_id : ∀ (X : C0), (map (cat.id X) : C1') ≈ (cat'.id (ob X) : C1')
+  map_comp : ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), (map (cat.comp f (Hom.cast g (by simp) rfl)) : C1') ≈ (cat'.comp (map f) (map g) : C1')
 
 /-- `discopy.abc.DaggerCategory`: A [dagger category](https://ncatlab.org/nlab/show/dagger+category) is a `Category` with a method `dagger` for the identity-on-objects contravariant involution, i.e. such that `(f >> g).dagger() == g.dagger() >> f.dagger()` and `f.dagger().dagger() == f`. -/
 class DaggerCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
@@ -121,8 +120,8 @@ class DaggerCategory.Laws (cat : DaggerCategory C0 C1) [Setoid C1] : Prop extend
 
 /-- A functor of `DaggerCategory`
 preserving typing by construction. -/
-structure DaggerCategory.Functor (cat : DaggerCategory C0 C1) (cat' : DaggerCategory C0' C1') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_dagger : ∀ (A B : C0) (f : Hom cat A B), (map (cat.dagger f) : C1') = (cat'.dagger (map f) : C1')
+structure DaggerCategory.Functor (cat : DaggerCategory C0 C1) (cat' : DaggerCategory C0' C1') [Setoid C1] [Setoid C1'] extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_dagger : ∀ (A B : C0) (f : Hom cat A B), (map (cat.dagger f) : C1') ≈ (cat'.dagger (map f) : C1')
 
 /-- `discopy.abc.ColouredMonoid`: A coloured monoid is a category whose sequential composition `then` is given by a monoidal `tensor`, with the objects `C0` (its colours) as the boundaries of its morphisms. -/
 class ColouredMonoid (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
@@ -146,8 +145,8 @@ class ColouredMonoid.Laws (cat : ColouredMonoid C0 C1) [Setoid C1] : Prop extend
 
 /-- A functor of `ColouredMonoid`
 preserving typing by construction. -/
-structure ColouredMonoid.Functor (cat : ColouredMonoid C0 C1) (cat' : ColouredMonoid C0' C1') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_tensor : ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), (map (cat.tensor f g) : C1') = (cat'.tensor (map f) (map g) : C1')
+structure ColouredMonoid.Functor (cat : ColouredMonoid C0 C1) (cat' : ColouredMonoid C0' C1') [Setoid C1] [Setoid C1'] extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_tensor : ∀ (A B C : C0) (f : Hom cat A B) (g : Hom cat B C), (map (cat.tensor f g) : C1') ≈ (cat'.tensor (map f) (map g) : C1')
 
 /-- `discopy.abc.Monoid`: A monoid is a coloured monoid with a single, trivial colour. -/
 class Monoid (C1 : Type v) extends ColouredMonoid Unit C1 where
@@ -160,7 +159,7 @@ class Monoid.Laws (cat : Monoid C1) [Setoid C1] : Prop extends toColouredMonoid 
 
 /-- A functor of `Monoid`
 preserving typing by construction. -/
-structure Monoid.Functor (cat : Monoid C1) (cat' : Monoid C1') extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
+structure Monoid.Functor (cat : Monoid C1) (cat' : Monoid C1') [Setoid C1] [Setoid C1'] extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
 
 /-- `discopy.abc.Groupoid`: A groupoid is a category in which every arrow is invertible, its inverse being its dagger: a dagger category whose dagger is the inverse. -/
 class Groupoid (C0 : outParam (Type u)) (C1 : Type v) extends DaggerCategory C0 C1 where
@@ -178,7 +177,7 @@ class Groupoid.Laws (cat : Groupoid C0 C1) [Setoid C1] : Prop extends toDaggerCa
 
 /-- A functor of `Groupoid`
 preserving typing by construction. -/
-structure Groupoid.Functor (cat : Groupoid C0 C1) (cat' : Groupoid C0' C1') extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory where
+structure Groupoid.Functor (cat : Groupoid C0 C1) (cat' : Groupoid C0' C1') [Setoid C1] [Setoid C1'] extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory where
 
 /-- `discopy.abc.Group`: A group is a monoid whose elements are invertible, i.e. a groupoid with a single object `None`, which every element goes from and to. -/
 class Group (C1 : Type v) extends Groupoid Unit C1, Monoid C1 where
@@ -191,7 +190,7 @@ class Group.Laws (cat : Group C1) [Setoid C1] : Prop extends toGroupoid : Groupo
 
 /-- A functor of `Group`
 preserving typing by construction. -/
-structure Group.Functor (cat : Group C1) (cat' : Group C1') extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
+structure Group.Functor (cat : Group C1) (cat' : Group C1') [Setoid C1] [Setoid C1'] extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
 
 /-- `discopy.abc.CMonCategory`: A [CMon-enriched category](https://ncatlab.org/nlab/show/CMon-enriched+category) is a category whose homs are commutative monoids, with the sum `+` of parallel arrows and the `zero` between any two objects as unit, such that composition is bilinear: it distributes over sums on either side and the zero absorbs it. -/
 class CMonCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
@@ -246,9 +245,9 @@ class CMonCategory.Laws (cat : CMonCategory C0 C1) [Setoid C1] : Prop extends to
 
 /-- A functor of `CMonCategory`
 preserving typing by construction. -/
-structure CMonCategory.Functor (cat : CMonCategory C0 C1) (cat' : CMonCategory C0' C1') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_add : ∀ (A B : C0) (f g : Hom cat A B), (map (cat.add f g) : C1') = (cat'.add (map f) (map g) : C1')
-  map_zero : ∀ (A B : C0), (map (cat.zero A B) : C1') = (cat'.zero (ob A) (ob B) : C1')
+structure CMonCategory.Functor (cat : CMonCategory C0 C1) (cat' : CMonCategory C0' C1') [Setoid C1] [Setoid C1'] extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_add : ∀ (A B : C0) (f g : Hom cat A B), (map (cat.add f g) : C1') ≈ (cat'.add (map f) (map g) : C1')
+  map_zero : ∀ (A B : C0), (map (cat.zero A B) : C1') ≈ (cat'.zero (ob A) (ob B) : C1')
 
 /-- `discopy.abc.Rig`: A [rig](https://ncatlab.org/nlab/show/rig), a ring without negatives, is a monoid whose elements also have a commutative sum over which the product distributes: a `CMonCategory` with a single object, as a `Group` is a `Groupoid` with one. -/
 class Rig (C1 : Type v) extends CMonCategory Unit C1, Monoid C1 where
@@ -261,7 +260,7 @@ class Rig.Laws (cat : Rig C1) [Setoid C1] : Prop extends toCMonCategory : CMonCa
 
 /-- A functor of `Rig`
 preserving typing by construction. -/
-structure Rig.Functor (cat : Rig C1) (cat' : Rig C1') extends toCMonCategory : CMonCategory.Functor cat.toCMonCategory cat'.toCMonCategory, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
+structure Rig.Functor (cat : Rig C1) (cat' : Rig C1') [Setoid C1] [Setoid C1'] extends toCMonCategory : CMonCategory.Functor cat.toCMonCategory cat'.toCMonCategory, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
 
 /-- `discopy.abc.Ring`: A [ring](https://ncatlab.org/nlab/show/ring) is a `Rig` whose elements have negatives, their inverses for the sum. -/
 class Ring (C1 : Type v) extends Rig C1 where
@@ -290,8 +289,8 @@ class Ring.Laws (cat : Ring C1) [Setoid C1] : Prop extends toRig : Rig.Laws cat.
 
 /-- A functor of `Ring`
 preserving typing by construction. -/
-structure Ring.Functor (cat : Ring C1) (cat' : Ring C1') extends toRig : Rig.Functor cat.toRig cat'.toRig where
-  map_neg : ∀ (A B : Unit) (f : Hom cat A B), (map (cat.neg f) : C1') = (cat'.neg (map f) : C1')
+structure Ring.Functor (cat : Ring C1) (cat' : Ring C1') [Setoid C1] [Setoid C1'] extends toRig : Rig.Functor cat.toRig cat'.toRig where
+  map_neg : ∀ (A B : Unit) (f : Hom cat A B), (map (cat.neg f) : C1') ≈ (cat'.neg (map f) : C1')
 
 /-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 class MonoidalCategory (C0 : outParam (Type u)) (C1 : Type v) extends Category C0 C1 where
@@ -357,8 +356,8 @@ class MonoidalCategory.Laws (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop ex
 
 /-- A functor of `MonoidalCategory`
 preserving typing by construction. -/
-structure MonoidalCategory.Functor (cat : MonoidalCategory C0 C1) (cat' : MonoidalCategory C0' C1') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_tensor : ∀ (A B C D : C0) (f : Hom cat A B) (g : Hom cat C D), (map (cat.tensor f g) : C1') = (cat'.tensor (map f) (map g) : C1')
+structure MonoidalCategory.Functor (cat : MonoidalCategory C0 C1) (cat' : MonoidalCategory C0' C1') [Setoid C1] [Setoid C1'] extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_tensor : ∀ (A B C D : C0) (f : Hom cat A B) (g : Hom cat C D), (map (cat.tensor f g) : C1') ≈ (cat'.tensor (map f) (map g) : C1')
   ob_tensorOb : ∀ (X Y : C0), ob (cat.tensorOb X Y) = cat'.tensorOb (ob X) (ob Y)
   ob_unitOb : ob cat.unitOb = cat'.unitOb
 
@@ -378,7 +377,7 @@ class DaggerMonoidalCategory.Laws (cat : DaggerMonoidalCategory C0 C1) [Setoid C
 
 /-- A functor of `DaggerMonoidalCategory`
 preserving typing by construction. -/
-structure DaggerMonoidalCategory.Functor (cat : DaggerMonoidalCategory C0 C1) (cat' : DaggerMonoidalCategory C0' C1') extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
+structure DaggerMonoidalCategory.Functor (cat : DaggerMonoidalCategory C0 C1) (cat' : DaggerMonoidalCategory C0' C1') [Setoid C1] [Setoid C1'] extends toDaggerCategory : DaggerCategory.Functor cat.toDaggerCategory cat'.toDaggerCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
 /-- `discopy.abc.SpacialCategory`: A spacial category is a `MonoidalCategory` where scalars slide: a scalar `s : I -> I` on the left of any morphism is the same scalar on its right, see `Selinger10`. -/
 class SpacialCategory (C0 : outParam (Type u)) (C1 : Type v) extends MonoidalCategory C0 C1 where
@@ -396,7 +395,7 @@ class SpacialCategory.Laws (cat : SpacialCategory C0 C1) [Setoid C1] : Prop exte
 
 /-- A functor of `SpacialCategory`
 preserving typing by construction. -/
-structure SpacialCategory.Functor (cat : SpacialCategory C0 C1) (cat' : SpacialCategory C0' C1') extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
+structure SpacialCategory.Functor (cat : SpacialCategory C0 C1) (cat' : SpacialCategory C0' C1') [Setoid C1] [Setoid C1'] extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
 /-- `discopy.abc.PRO`: A PRO is a `MonoidalCategory` whose objects are the natural numbers `Nat`, i.e. the free monoidal category on one generator. -/
 class PRO (C1 : Type v) extends MonoidalCategory Nat C1 where
@@ -409,7 +408,7 @@ class PRO.Laws (cat : PRO C1) [Setoid C1] : Prop extends toMonoidalCategory : Mo
 
 /-- A functor of `PRO`
 preserving typing by construction. -/
-structure PRO.Functor (cat : PRO C1) (cat' : PRO C1') extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
+structure PRO.Functor (cat : PRO C1) (cat' : PRO C1') [Setoid C1] [Setoid C1'] extends toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where
 
 /-- `discopy.abc.BraidedCategory`: A braided category is a `MonoidalCategory` with a method `braid` for the natural isomorphism `x @ y -> y @ x`. -/
 class BraidedCategory (C0 : outParam (Type u)) (C1 : Type v) extends SpacialCategory C0 C1 where
@@ -459,9 +458,9 @@ class BraidedCategory.Laws (cat : BraidedCategory C0 C1) [Setoid C1] : Prop exte
 
 /-- A functor of `BraidedCategory`
 preserving typing by construction. -/
-structure BraidedCategory.Functor (cat : BraidedCategory C0 C1) (cat' : BraidedCategory C0' C1') extends toSpacialCategory : SpacialCategory.Functor cat.toSpacialCategory cat'.toSpacialCategory where
-  map_braid : ∀ (X Y : C0), (map (cat.braid X Y) : C1') = (cat'.braid (ob X) (ob Y) : C1')
-  map_braid_inverse : ∀ (X Y : C0), (map (cat.braid_inverse X Y) : C1') = (cat'.braid_inverse (ob X) (ob Y) : C1')
+structure BraidedCategory.Functor (cat : BraidedCategory C0 C1) (cat' : BraidedCategory C0' C1') [Setoid C1] [Setoid C1'] extends toSpacialCategory : SpacialCategory.Functor cat.toSpacialCategory cat'.toSpacialCategory where
+  map_braid : ∀ (X Y : C0), (map (cat.braid X Y) : C1') ≈ (cat'.braid (ob X) (ob Y) : C1')
+  map_braid_inverse : ∀ (X Y : C0), (map (cat.braid_inverse X Y) : C1') ≈ (cat'.braid_inverse (ob X) (ob Y) : C1')
 
 /-- `discopy.abc.PROB`: A PROB is a `BraidedCategory` whose objects are the natural numbers `Nat`, i.e. the free braided category on one generator. -/
 class PROB (C1 : Type v) extends PRO C1, BraidedCategory Nat C1 where
@@ -474,7 +473,7 @@ class PROB.Laws (cat : PROB C1) [Setoid C1] : Prop extends toPRO : PRO.Laws cat.
 
 /-- A functor of `PROB`
 preserving typing by construction. -/
-structure PROB.Functor (cat : PROB C1) (cat' : PROB C1') extends toPRO : PRO.Functor cat.toPRO cat'.toPRO, toBraidedCategory : BraidedCategory.Functor cat.toBraidedCategory cat'.toBraidedCategory where
+structure PROB.Functor (cat : PROB C1) (cat' : PROB C1') [Setoid C1] [Setoid C1'] extends toPRO : PRO.Functor cat.toPRO cat'.toPRO, toBraidedCategory : BraidedCategory.Functor cat.toBraidedCategory cat'.toBraidedCategory where
 
 /-- The laws of `MonoidalCategory` that `monoidal.Diagram` does not declare broken. -/
 def monoidal (cat : MonoidalCategory C0 C1) [Setoid C1] : Prop :=

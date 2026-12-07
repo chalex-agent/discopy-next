@@ -14,6 +14,8 @@ class for its axioms and congruences, and a ``Functor`` structure whose
 action also bundles boundary proofs. Objects are equal on the nose; arrows
 are compared up to their chosen ``Setoid``. A class may specialise its
 objects, e.g. to ``Nat`` for :class:`~discopy.abc.PRO`, see :func:`ob_type`.
+The companion generated with ``python -m discopy.lean --models`` bundles
+each class with that chosen relation, sharing both along its parent graph.
 
 A category declares which of the laws it inherits are broken, see
 :meth:`~discopy.testable.Declaration.failing`: its :func:`theory` is the
@@ -42,6 +44,7 @@ Summary
 
         declaration
         structure
+        model
         theory
         generate
 """
@@ -703,7 +706,7 @@ Hom toArrowBoundary B A
     extends = ", ".join(f"{base.__name__} "
                         + (type_arguments(base) if ob_type(base) != "Ob"
                            else "C0 C1") for base in parents)
-    extends = extends or "ArrowBoundary C0 C1"
+    extends = extends or "UnindexedCategory C0 C1"
     lines = [f"/-- `{abc.__name__}.{name}`: {summary(cls)} -/",
              f"class {name} "
              + ("(C0 : outParam (Type u)) "
@@ -714,7 +717,8 @@ Hom toArrowBoundary B A
     ordered = sorted(own.items(), key=lambda item: "Hom" in item[1])
     lines += [f"  {operation} : {typed_signature(cls, operation, signature)}"
               for operation, signature in ordered
-              if operation not in ("dom", "cod")]
+              if operation not in ("dom", "cod")
+              and (parents or operation not in ("id", "comp"))]
     if cls is abc.MonoidalCategory:
         lines += [
             "  tensorOb_assoc : ∀ X Y Z, tensorOb (tensorOb X Y) Z = "
@@ -828,11 +832,14 @@ def functor(cls: type, own: dict[str, str]) -> str:
              "preserving typing by construction. -/",
              f"structure {name}.Functor (cat : {name} {type_arguments(cls)})"
              f" (cat' : {name} {type_arguments(cls, chr(39))})"
+             " [Setoid C1] [Setoid C1']"
              + (f" extends {extends}" if extends else "") + " where"]
     if not parents:
         lines += ["  ob : C0 → C0'",
                   "  map : {A B : C0} → Hom cat A B → "
-                  "Hom cat' (ob A) (ob B)"]
+                  "Hom cat' (ob A) (ob B)",
+                  "  respects : ∀ {A B} (f g : Hom cat A B), "
+                  "f ≈ g → (map f : C1') ≈ (map g : C1')"]
     for operation, signature in own.items():
         if operation in ("dom", "cod"):
             continue
@@ -850,8 +857,50 @@ def functor(cls: type, own: dict[str, str]) -> str:
                  + typed_expression(arg, rule.arrows))
             for arg in rule.output.args)])
         lines.append(f"  map_{operation} : ∀ {typed_binders(rule, 'cat')}, "
-                     f"(map ({source}) : C1') = ({target} : C1')")
+                     f"(map ({source}) : C1') ≈ ({target} : C1')")
     return "\n".join(lines) + "\n"
+
+
+def model(cls: type) -> str:
+    """ Bundle operations and a chosen boundary-compatible setoid.
+
+    Parent projections share their operations and relation by construction.
+
+    >>> "toCategoryModel : Category.Model" in model(abc.MonoidalCategory)
+    True
+    """
+    name, parents = cls.__name__, bases(cls)
+    arguments = type_arguments(cls)
+    parameters = ("(C0 : outParam (Type u)) "
+                  if ob_type(cls) == "Ob" else "") + "(C1 : Type v)"
+    extends = [f"{name} {arguments}"] + [
+        f"to{base.__name__}Model : {base.__name__}.Model "
+        + (type_arguments(base) if ob_type(base) != "Ob" else "C0 C1")
+        for base in parents]
+    if not parents:
+        extends.append("Setoid C1")
+    lines = [f"/-- `{name}` with its chosen equivalence. -/",
+             f"class {name}.Model {parameters} extends "
+             + ", ".join(extends) + (" where" if not parents else "")]
+    if not parents:
+        lines += ["  equiv_boundary : ∀ {f g : C1}, r f g → "
+                  "(dom f, cod f) = (dom g, cod g)"]
+    lines += ["", f"instance : ArrowBoundaryClass ({name}.Model "
+              f"{arguments}) C0 C1 :=",
+              "  ⟨fun cat => cat.toArrowBoundary⟩", "",
+              "/-- The inherited obligations for exactly this relation. -/",
+              f"abbrev {name}.Model.Laws (cat : {name}.Model {arguments}) "
+              ": Prop :=",
+              f"  @{name}.Laws {arguments} cat.to{name} cat.toSetoid", "",
+              "/-- Functors use precisely the two models' chosen "
+              "relations. -/",
+              f"abbrev {name}.Model.Functor (cat : {name}.Model {arguments}) "
+              f"(cat' : {name}.Model {type_arguments(cls, chr(39))}) :=",
+              f"  @{name}.Functor {arguments} {type_arguments(cls, chr(39))} "
+              f"cat.to{name} cat'.to{name} cat.toSetoid cat'.toSetoid", ""]
+    text = "\n".join(lines)
+    return text if ob_type(cls) == "Ob" else re.sub(
+        r"\bC0\b'?", ob_type(cls), text)
 
 
 def theory(category: type, cls: type) -> str:
@@ -891,13 +940,14 @@ THEORIES = ((monoidal.Diagram, abc.MonoidalCategory), )
 """ The theories :func:`generate` states: of each category, with a class. """
 
 
-def generate() -> str:
+def generate(models: bool = False) -> str:
     """
     The Lean file of every class of :mod:`~discopy.abc` the compiler
     translates, in order, and of the :data:`THEORIES`, listing the classes it
     does not translate with the reason, a class whose base it does not
     translate included. Run ``python -m discopy.lean`` to print it, as
-    ``discolean/DisCoLean/ABC.lean`` is.
+    ``discolean/DisCoLean/ABC.lean`` is. With ``models=True``, generate its
+    companion ``ABC/Model.lean`` instead.
     """
     compiled, skipped, parts = set(), [], []
     for cls in vars(abc).values():
@@ -910,14 +960,25 @@ def generate() -> str:
         try:
             if missing:
                 raise Unsupported(f"it extends {', '.join(missing)}")
-            parts.append(structure(cls))
+            compiled_structure = structure(cls)
+            parts.append(model(cls) if models else compiled_structure)
             compiled.add(cls)
         except Unsupported as reason:
             skipped.append(f"- `{cls.__name__}`: {reason}")
-    for category, cls in THEORIES:
+    for category, cls in (() if models else THEORIES):
         parts.append(theory(category, cls) + "\n")
+    if models:
+        return "\n".join([
+            "import DisCoLean.ABC", "",
+            "/-! Generated by `python -m discopy.lean --models`. -/", "",
+            "namespace DisCoLean.ABC", "",
+            "open CategoryTheory (ArrowBoundaryClass)", "",
+            "universe u v u' v'", "",
+            "variable {C0 : Type u} {C1 : Type v} {C0' : Type u'}"
+            " {C1' : Type v'}", "",
+            *parts, "end DisCoLean.ABC", ""])
     return "\n".join([
-        "import DisCoLean.Mathlib.CategoryTheory.Category.ArrowBoundary",
+        "import DisCoLean.Mathlib.CategoryTheory.Category.Unindexed",
         "", "/-!",
         f"# The categories of `{abc.__name__}`",
         "",
@@ -932,7 +993,8 @@ def generate() -> str:
         "does not compile yet:",
         "", *skipped, "-/", "",
         "namespace DisCoLean.ABC", "",
-        "open CategoryTheory (ArrowBoundary ArrowBoundaryClass)",
+        "open CategoryTheory (ArrowBoundary ArrowBoundaryClass "
+        "UnindexedCategory)",
         "open CategoryTheory.ArrowBoundary (Hom)", "",
         "universe u v u' v'", "",
         "variable {C0 : Type u} {C1 : Type v} {C0' : Type u'}"
@@ -941,4 +1003,8 @@ def generate() -> str:
 
 
 if __name__ == "__main__":
-    print(generate(), end="")
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--models", action="store_true")
+    print(generate(models=parser.parse_args().models), end="")

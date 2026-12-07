@@ -14,3 +14,10 @@ The diagram hierarchy now has spacial, braided and balanced scaffolds:
 braid plumbing stores Garside coordinates, balanced boxes add signed atomic
 twists, and the maps to symmetric diagrams have bundled typing signatures.
 General braid normalisation, level maps and their proofs remain stubs.
+Generated model classes now bundle the chosen setoid and inherited laws;
+typed functors preserve those relations rather than literal arrow equality.
+The shared architecture extends through symmetric, with typed normalisation
+and optional term presentations. Coloured wires form a category of region
+paths, enriched layers reuse the same component words, and an unindexed
+2-category interface specifies horizontal composition and interchange.
+New law proofs and several algorithms remain explicit `sorry` stubs.

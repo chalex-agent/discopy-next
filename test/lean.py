@@ -9,9 +9,11 @@ from discopy import lean
 ABC = Path(__file__).parents[1] / "discolean" / "DisCoLean" / "ABC.lean"
 
 
-def test_abc_is_generated():
-    "discolean/DisCoLean/ABC.lean is what `python -m discopy.lean` prints."
-    assert ABC.read_text(encoding="utf-8") == lean.generate()
+@pytest.mark.parametrize("models", [False, True])
+def test_abc_is_generated(models):
+    "The operations and model bundles are generated from the same ABC."
+    path = ABC.with_suffix("") / "Model.lean" if models else ABC
+    assert path.read_text(encoding="utf-8") == lean.generate(models=models)
 
 
 def test_hom_typing():

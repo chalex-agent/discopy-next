@@ -1,5 +1,15 @@
 import DisCoLean.Monoidal.Category
+import DisCoLean.Monoidal.Signature
+import DisCoLean.Monoidal.Ty
+import DisCoLean.Monoidal.Plumbing
+import DisCoLean.Monoidal.Layer
 import DisCoLean.Monoidal.Diagram
+import DisCoLean.Monoidal.Congruence
+import DisCoLean.Monoidal.Model
+import DisCoLean.Monoidal.Normalisation
+import DisCoLean.Monoidal.Functor
+import DisCoLean.Monoidal.Colouring
+import DisCoLean.ABC.TwoCategory
 import DisCoLean.Monoidal.Staircase
 import DisCoLean.Monoidal.Coherence
 import DisCoLean.Monoidal.Term
