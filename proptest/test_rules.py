@@ -1,6 +1,6 @@
 """
 The rules of every enrolled category, see
-:meth:`discopy.testable.Testable.matrix`.
+:meth:`discopy.testable.Testable.axiom_matrix`.
 """
 
 import pytest

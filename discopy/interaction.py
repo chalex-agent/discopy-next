@@ -18,8 +18,10 @@ Summary
     :toctree:
 
     Ty
+    Pair
     Ribbon
     Compact
+    Semicompact
     Functor
     Net
     Box
@@ -98,8 +100,8 @@ from discopy import (
 )
 from discopy.abc import (
     BalancedCategory, CompactCategory, DaggerCategory,
-    DaggerMonoidalCategory, Nat, Pregroup, RibbonCategory, RigidCategory,
-    SymmetricCategory, TracedCategory)
+    DaggerMonoidalCategory, MonoidalCategory, Nat, Pregroup, RibbonCategory,
+    RigidCategory, SymmetricCategory, TracedCategory)
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
@@ -329,6 +331,26 @@ class Ty[natural](Pregroup, TestableGeneric):
             (negative[:cut], negative[cut:]))
         return (type(self)(positive[:i], first_negative),
                 type(self)(positive[i:], second_negative))
+
+
+class Pair(Ty):
+    """
+    A pair of :attr:`natural` types tensored side by side, the negative
+    halves in the order of the positive ones: the objects of
+    :class:`Semicompact`, over a symmetric category.
+
+    Parameters:
+        positive : The half of the type that goes forward.
+        negative : The half of the type that goes backward.
+
+    Example
+    -------
+    >>> from discopy.feedback.symmetric import Ty as T
+    >>> x, y = Pair[T](T("x"), T("x'")), Pair[T](T("y"), T("y'"))
+    >>> assert x @ y == Pair[T](T("x", "y"), T("x'", "y'"))
+    """
+    natural = traced.Ty
+    negatives = staticmethod(tuple)
 
 
 @dataclass(unsafe_hash=True)
@@ -1055,6 +1077,312 @@ class Compact(Ribbon, CompactCategory):
         )
         cod = cls.ob.tensor(*(doms[i] for i in xs)) if doms else cls.ob.unit()
         return cls(inside, dom, cod)
+
+
+@dataclass
+class Semicompact[natural](MonoidalCategory, TestableGeneric):
+    """
+    The geometry of delayed interaction: the Int construction with feedback
+    in place of the trace, over a symmetric feedback :attr:`natural`
+    category. A morphism from ``(x, x_)`` to ``(y, y_)`` is a ``forward`` leg
+    ``x @ memory.delay() -> y @ residual`` and a ``backward`` leg
+    ``residual @ y_ -> x_ @ memory``: the residual goes from the forward leg
+    to the backward one at once, as in a lens of :mod:`~discopy.lens`, and
+    the memory from the backward leg to the forward one a time step later.
+
+    Parameters:
+        dom (Pair) : The domain of the morphism.
+        cod (Pair) : The codomain of the morphism.
+        forward (natural) : The forward leg.
+        backward (natural) : The backward leg.
+        residual (natural.ob) : The residual, empty by default.
+        memory (natural.ob) : The memory, empty by default.
+
+    Note
+    ----
+    This is a compact semicategory, the structure of
+    ``discolean/DisCoLean/Feedback/Compact.lean``, with the natural category
+    both positive and negative:
+
+    - :meth:`positive` embeds the natural category and :meth:`negative` its
+      opposite. The half-delay from positive to negative is the identity of
+      the natural category and the one back its delay, so that either
+      composite is the delay.
+    - :meth:`cup` goes from ``(x, x)`` to the unit and :meth:`cap` from the
+      unit to ``(x.delay(), x)``: the cup turns a wire back at once and the
+      cap a time step later. A morphism slides around either, through a
+      half-delay.
+    - The feedback of the natural category is the loop of a cap and a cup.
+
+    Every pair has an identity, so this is a category, and what is semi is
+    its compactness: the snake of a cap and a cup is the wait, from ``x`` to
+    its delay, not the identity. Two morphisms are compared by their
+    :meth:`comb`, see :meth:`Equation`, so a law holds as far as those of
+    feedback do in the natural category: the free diagrams keep the two
+    sides of sliding apart.
+
+    Example
+    -------
+    >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram as D
+    >>> x, y, m = map(T, "xym")
+    >>> S, id_ = Semicompact[D], Semicompact[D].id
+    >>> f = Box("f", x @ m.delay(), y @ m)
+    >>> loop = id_(S.ob(x)) @ S.cap(m)\\
+    ...     >> id_(S.ob(T(), m)) @ S.positive(f) >> id_(S.ob(y)) @ S.cup(m)
+    >>> assert S.Equation(S.positive(f.feedback(mem=m)), loop)
+
+    >>> g = Box("g", x, y)
+    >>> assert S.Equation(
+    ...     id_(S.ob(x)) @ S.negative(g) >> S.cup(x),
+    ...     id_(S.ob(T(), y)) @ S.positive(g) >> S.cup(y))
+
+    >>> snake = id_(S.ob(x)) @ S.cap(x)\\
+    ...     >> S.positive(D.swap(x, x.delay())) @ id_(S.ob(T(), x))\\
+    ...     >> id_(S.ob(x.delay())) @ S.cup(x)
+    >>> assert snake.comb() == D.swap(x, x.delay()).feedback(mem=x)
+    """
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        None: the free feedback diagrams have no normal form to compare the
+        feedback of a :meth:`comb` by yet.
+        """
+        return ()
+
+    natural = traced.Diagram
+    ob = classproperty(lambda cls: Pair[cls.natural.ob])
+
+    dom: ob  # ty: ignore[invalid-type-form]
+    cod: ob  # ty: ignore[invalid-type-form]
+    forward: natural
+    backward: natural
+    residual: natural.ob = None  # ty: ignore[invalid-assignment]
+    memory: natural.ob = None  # ty: ignore[invalid-assignment]
+
+    @classmethod
+    def Equation(cls, *terms: Semicompact) -> AbstractEquation:
+        """
+        The equation of a law, compared by the boundary of its terms and
+        their :meth:`comb` up to the equation of the :attr:`natural`
+        category, whatever their residual and their memory.
+        """
+        return Equation(*terms, up_to=lambda term: (
+            term.dom, term.cod, quotient(cls.natural, term.comb())))
+
+    def __post_init__(self):
+        unit = self.natural.ob()
+        self.residual, self.memory = (
+            unit if x is None else x for x in (self.residual, self.memory))
+        assert_isinstance(self.dom, self.ob)
+        assert_isinstance(self.cod, self.ob)
+        (x, x_), (y, y_) = self.dom, self.cod
+        equal = self.natural.ob_equation
+        for leg, dom, cod in (
+                (self.forward, x @ self.delayed(self.memory),
+                 y @ self.residual),
+                (self.backward, self.residual @ y_, x_ @ self.memory)):
+            assert_isinstance(leg, self.natural)
+            if not (equal(leg.dom, dom) and equal(leg.cod, cod)):
+                raise AxiomError(messages.TYPE_ERROR.format(
+                    f"a leg from {dom} to {cod}", f"{leg.dom} -> {leg.cod}"))
+
+    def is_composable(self, other: Semicompact) -> bool:
+        """
+        Whether two morphisms compose, each half of their common boundary
+        compared as the :attr:`natural` category compares its objects, e.g.
+        a stream of types up to a number of steps.
+
+        >>> from discopy.feedback.symmetric import Ty as T
+        >>> cup, cap = Semicompact.cup(T("x")), Semicompact.cap(T("x"))
+        >>> assert cup.is_composable(cap) and not cap.is_composable(cup)
+        """
+        return all(self.natural.ob_equation(*halves)
+                   for halves in zip(self.cod, other.dom))
+
+    @classmethod
+    def delayed(cls, dom: natural.ob) -> natural.ob:
+        """
+        The delay of an object of the :attr:`natural` category.
+
+        >>> from discopy.feedback.symmetric import Ty as T
+        >>> assert Semicompact.delayed(T("x")) == T("x").delay()
+        """
+        return cls.natural.id(dom).delay().dom
+
+    @classmethod
+    def id(cls, dom: ob = None  # ty: ignore[invalid-type-form]
+           ) -> Semicompact:
+        """
+        The identity on a pair, with no residual and no memory.
+
+        >>> from discopy.feedback.symmetric import Ty as T, Diagram as D
+        >>> X = Pair[T](T("x"), T("x'"))
+        >>> assert Semicompact.id(X).comb() == D.id(T("x", "x'"))
+        """
+        dom = cls.ob() if dom is None else dom
+        return cls(dom, dom, *map(cls.natural.id, dom))
+
+    @classmethod
+    def positive(cls, forward: natural) -> Semicompact:
+        """
+        A morphism of the :attr:`natural` category going forward, between
+        positive objects.
+
+        >>> from discopy.feedback.symmetric import Ty as T, Box
+        >>> f = Box("f", T("x"), T("y"))
+        >>> assert Semicompact.positive(f).dom == Pair[T](T("x"))
+        >>> assert Semicompact.positive(f).comb() == f
+        """
+        return cls(cls.ob(forward.dom), cls.ob(forward.cod), forward,
+                   cls.natural.id(cls.natural.ob()))
+
+    @classmethod
+    def negative(cls, backward: natural) -> Semicompact:
+        """
+        A morphism of the :attr:`natural` category going backward, between
+        negative objects, from its codomain to its domain.
+
+        >>> from discopy.feedback.symmetric import Ty as T, Box
+        >>> f = Box("f", T("x"), T("y"))
+        >>> assert Semicompact.negative(f).dom == Pair[T](T(), T("y"))
+        >>> assert Semicompact.negative(f).comb() == f
+        """
+        unit = cls.natural.ob()
+        return cls(cls.ob(unit, backward.cod), cls.ob(unit, backward.dom),
+                   cls.natural.id(unit), backward)
+
+    @classmethod
+    def cup(cls, dom: natural.ob) -> Semicompact:
+        """
+        The cup of an object, from it on both sides to the unit: it goes
+        forward into the residual and comes back at once.
+
+        >>> from discopy.feedback.symmetric import Ty as T, Diagram as D
+        >>> x = T("x")
+        >>> assert Semicompact.cup(x).dom == Pair[T](x, x)
+        >>> assert Semicompact.cup(x).comb() == D.id(x)
+        """
+        identity = cls.natural.id(dom)
+        return cls(cls.ob(dom, dom), cls.ob(), identity, identity, dom)
+
+    @classmethod
+    def cap(cls, dom: natural.ob) -> Semicompact:
+        """
+        The cap of an object, from the unit to it on the negative side and
+        its delay on the positive one: it goes backward into the memory and
+        comes forward a time step later.
+
+        >>> from discopy.feedback.symmetric import Ty as T, Diagram as D
+        >>> x = T("x")
+        >>> assert Semicompact.cap(x).cod == Pair[T](x.delay(), x)
+        >>> assert Semicompact.cap(x).comb()\\
+        ...     == D.swap(x, x.delay()).feedback(mem=x)
+        """
+        delayed, identity = cls.delayed(dom), cls.natural.id
+        return cls(cls.ob(), cls.ob(delayed, dom), identity(delayed),
+                   identity(dom), memory=dom)
+
+    @unbiased
+    def then(self, other: Semicompact) -> Semicompact:
+        """
+        The composition tensors the residuals and the memories: the forward
+        legs compose forward and the backward legs backward.
+
+        Parameters:
+            other : The morphism to compose with.
+
+        Example
+        -------
+        >>> from discopy.feedback.symmetric import Ty as T, Box
+        >>> x, x_, y, y_, z, z_, r, s, m, n = map(
+        ...     T, ["x", "x'", "y", "y'", "z", "z'", "r", "s", "m", "n"])
+        >>> X, Y, Z = Pair[T](x, x_), Pair[T](y, y_), Pair[T](z, z_)
+        >>> f = Semicompact(X, Y, Box("f", x @ m.delay(), y @ r),
+        ...                 Box("f'", r @ y_, x_ @ m), r, m)
+        >>> g = Semicompact(Y, Z, Box("g", y @ n.delay(), z @ s),
+        ...                 Box("g'", s @ z_, y_ @ n), s, n)
+        >>> assert (f >> g).residual == r @ s and (f >> g).memory == m @ n
+        >>> assert (f >> g).backward == r @ g.backward >> f.backward @ n
+        >>> (f >> g).draw(doctest="docs/_static/int/semicompact-then.svg")
+
+        .. image:: /_static/int/semicompact-then.svg
+            :align: center
+        """
+        assert_isinstance(other, type(self))
+        assert_iscomposable(self, other)
+        identity, swap = self.natural.id, self.natural.swap
+        delayed, z = self.delayed(other.memory), other.cod.positive
+        forward = self.forward @ identity(delayed)\
+            >> identity(self.cod.positive) @ swap(self.residual, delayed)\
+            >> other.forward @ identity(self.residual)\
+            >> identity(z) @ swap(other.residual, self.residual)
+        backward = identity(self.residual) @ other.backward\
+            >> self.backward @ identity(other.memory)
+        return type(self)(
+            self.dom, other.cod, forward, backward,
+            self.residual @ other.residual, self.memory @ other.memory)
+
+    @unbiased
+    def tensor(self, other: Semicompact) -> Semicompact:
+        """
+        The tensor puts the forward legs side by side and the backward legs
+        too, tensoring the residuals and the memories.
+
+        Parameters:
+            other : The morphism to tensor with.
+
+        Example
+        -------
+        >>> from discopy.feedback.symmetric import Ty as T, Box, Diagram as D
+        >>> x, y = T("x"), T("y")
+        >>> f, g = Box("f", x, y), Box("g", x, y)
+        >>> S = Semicompact[D]
+        >>> assert (S.positive(f) @ S.negative(g)).comb() == f @ g
+        """
+        assert_isinstance(other, type(self))
+        identity, swap = self.natural.id, self.natural.swap
+        (x, x_), (y, y_) = self.dom, self.cod
+        (z, z_), (w, w_) = other.dom, other.cod
+        forward = identity(x) @ swap(z, self.delayed(self.memory))\
+            @ identity(self.delayed(other.memory))\
+            >> self.forward @ other.forward\
+            >> identity(y) @ swap(self.residual, w) @ identity(other.residual)
+        backward = identity(self.residual) @ swap(other.residual, y_)\
+            @ identity(w_) >> self.backward @ other.backward\
+            >> identity(x_) @ swap(self.memory, z_) @ identity(other.memory)
+        return type(self)(
+            self.dom @ other.dom, self.cod @ other.cod, forward, backward,
+            self.residual @ other.residual, self.memory @ other.memory)
+
+    def comb(self):
+        """
+        The morphism ``dom.positive @ cod.negative -> cod.positive @
+        dom.negative`` of the :attr:`natural` category: the two legs side by
+        side, the residual the wire between them and the memory fed back.
+        A morphism to the unit is a morphism of the natural category from
+        its positive half to its negative one, so that composing with one
+        then taking the comb runs a morphism on it.
+
+        >>> from discopy.feedback.symmetric import Ty as T, Box
+        >>> x, x_, y, y_, r, m = map(T, ["x", "x'", "y", "y'", "r", "m"])
+        >>> f = Semicompact(
+        ...     Pair[T](x, x_), Pair[T](y, y_), Box("f", x @ m.delay(), y @ r),
+        ...     Box("f'", r @ y_, x_ @ m), r, m)
+        >>> assert f.comb().dom == x @ y_ and f.comb().cod == y @ x_
+        >>> f.comb().draw(doctest="docs/_static/int/semicompact-comb.svg")
+
+        .. image:: /_static/int/semicompact-comb.svg
+            :align: center
+        """
+        identity, swap = self.natural.id, self.natural.swap
+        (x, x_), (y, y_) = self.dom, self.cod
+        inside = identity(x) @ swap(y_, self.delayed(self.memory))\
+            >> self.forward @ identity(y_) >> identity(y) @ self.backward
+        return inside.feedback(dom=x @ y_, cod=y @ x_, mem=self.memory)
+
+    def draw(self, **params):
+        """ The drawing of a morphism is that of its :meth:`comb`. """
+        return self.comb().draw(**params)
 
 
 class Functor(cat.Functor):

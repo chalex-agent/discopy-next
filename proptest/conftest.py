@@ -125,15 +125,15 @@ def category_modules(category):
 
 def partition_matrix(kind=Axiom, once=False, changed=frozenset()):
     """
-    Split ``Testable.matrix(once=False, kind=kind)`` into ``(selected,
+    Split ``Testable.axiom_matrix(once=False, kind=kind)`` into ``(selected,
     omitted)``. Without ``once`` every cell is selected. With ``once`` the
     selected cells are the one-per-declaration representatives plus every
     cell whose category belongs to a module in ``changed``.
     """
-    full = Testable.matrix(once=False, kind=kind)
+    full = Testable.axiom_matrix(once=False, kind=kind)
     if not once:
         return full, []
-    representatives = {repr(law) for law in Testable.matrix(True, kind)}
+    representatives = {repr(law) for law in Testable.axiom_matrix(True, kind)}
     chosen, omitted = [], []
     for law in full:
         keep = repr(law) in representatives or bool(

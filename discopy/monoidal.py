@@ -866,13 +866,18 @@ instead.
         """
         The type of a drawing: a wire for each object, labelled by its
         ``drawing_name`` when it has one, e.g. ``4`` for ``Dim(4)``, else by
-        its string.
+        its string, after the name of its variable if it carries one, see
+        :meth:`~discopy.cat.Ob.named`.
+
+        >>> x = Ty("x")
+        >>> assert x.name_wires(["a"]).to_drawing().inside[0].variable == "a"
         """
         if not self.inside:
             return Ty.id(self.dom)
         result = Ty(*(
             Wire(getattr(x, "drawing_name", None) or str(x),
                  getattr(x, "dom", None), getattr(x, "cod", None))
+            .named(getattr(x, "variable", None))
             for x in self.inside))
         for new, old in zip(result.inside, self.inside):
             for flag in ("frame_boundary", "always_draw_label"):
@@ -883,6 +888,25 @@ instead.
             ).items():
                 setattr(new, attr, getattr(old, attr, default(new)))
         return result
+
+    def name_wires(self, names: Sequence[str | None]) -> Ty:
+        """
+        The type with each wire carrying the name of a variable, or none
+        when its name is ``None``, see :meth:`~discopy.cat.Ob.named`.
+
+        Parameters:
+            names : The name of each wire.
+
+        Example
+        -------
+        >>> x, y = Ty("x"), Ty("y")
+        >>> typ = (x @ y).name_wires(["a", None])
+        >>> assert typ == x @ y and typ.inside[0].variable == "a"
+        """
+        names = list(names) + [None] * (len(self.inside) - len(names))
+        return self.ar(*(
+            wire if name is None else wire.named(name)
+            for wire, name in zip(self.inside, names)))
 
     def wire_offsets(self) -> list:
         """
@@ -2073,6 +2097,113 @@ instead.
         >>> assert c @ X != X @ c and (c @ X).to_map() == (X @ c).to_map()
         """
         return cmap.CMap[self.ar].from_diagram(self)
+
+    def name_wires(self, dom: Sequence[str | None] = (),
+                   cod: Sequence[str | None] = ()) -> Diagram:
+        """
+        The diagram with the wires of its domain and its codomain carrying
+        the names of variables, see :meth:`Ty.name_wires`: a wire of the
+        codomain is named on the output of the box it comes from, or on the
+        domain when it comes from no box, so that reading the diagram back
+        gives each wire its name, see :meth:`to_term`. A wire with a name
+        keeps it.
+
+        Parameters:
+            dom : The name of each wire of the domain, or ``None``.
+            cod : The name of each wire of the codomain, or ``None``.
+
+        Example
+        -------
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y @ y), Box("g", y, x)
+        >>> d = (f >> y @ g).name_wires(dom=["a"], cod=["b", "c"])
+        >>> assert d == f >> y @ g
+        >>> print([wire.variable for wire in d.cod.inside])
+        ['b', 'c']
+        >>> print((d >> Box("h", y @ x, x)).to_term())
+        x(lambda a: let(f(a), lambda b, x0: h(b, g(x0))))
+        """
+        if isinstance(self, Box):
+            return self.name_box(self, dom, cod)
+        named = dict(enumerate(cod))
+        inside = list(self.inside)
+        for i in reversed(range(len(inside))):
+            pieces, above, below, top = [], {}, 0, 0
+            for piece in inside[i].boxes_or_types:
+                if isinstance(piece, Ty):
+                    above.update({top + j: named[below + j]
+                                  for j in range(len(piece))
+                                  if named.get(below + j) is not None})
+                    width = len(piece)
+                    below, top = below + width, top + width
+                else:
+                    piece = self.name_box(piece, cod=[
+                        named.get(below + j) for j in range(len(piece.cod))])
+                    below, top = below + len(piece.cod), top + len(piece.dom)
+                pieces.append(piece)
+            inside[i] = type(inside[i])(*pieces, normalise=False)
+            named = above
+        names = [d if d is not None else named.get(j)
+                 for j, d in enumerate(list(dom) + [None] * (
+                     len(self.dom) - len(dom)))]
+        keep = [None if wire.variable else name
+                for wire, name in zip(self.dom.inside, names)]
+        named = {j: wire.variable for j, wire in enumerate(
+            self.dom.name_wires(keep).inside) if wire.variable}
+        for i, layer in enumerate(inside):
+            pieces, below, top = [], {}, 0
+            for piece in layer.boxes_or_types:
+                width = len(piece) if isinstance(piece, Ty) else len(
+                    piece.dom)
+                names = [named.get(top + j) for j in range(width)]
+                if isinstance(piece, Ty):
+                    piece = piece.name_wires([
+                        None if wire.variable else name
+                        for wire, name in zip(piece.inside, names)])
+                    outputs = [wire.variable for wire in piece.inside]
+                else:
+                    piece = self.name_box(piece, dom=names)
+                    outputs = [wire.variable for wire in piece.cod.inside]
+                start = len(pieces) and sum(
+                    len(p) if isinstance(p, Ty) else len(p.cod)
+                    for p in pieces)
+                below.update({start + j: name for j, name in enumerate(
+                    outputs) if name is not None})
+                pieces.append(piece)
+                top += width
+            inside[i] = type(layer)(*pieces, normalise=False)
+            named = below
+        return type(self)(
+            tuple(inside), self.dom.name_wires(keep),
+            self.cod.name_wires([
+                None if wire.variable else name
+                for wire, name in zip(self.cod.inside, cod)]),
+            _scan=False)
+
+    @staticmethod
+    def name_box(box: Box, dom: Sequence[str | None] = (),
+                 cod: Sequence[str | None] = ()) -> Box:
+        """
+        The box with the wires of its domain and its codomain carrying the
+        names of variables, but those that carry one already, see
+        :meth:`Ty.name_wires`: the same box, drawn with its wires named.
+
+        >>> x = Ty("x")
+        >>> f = Diagram.name_box(Box("f", x, x), dom=["a"])
+        >>> assert f == Box("f", x, x) and f.dom.inside[0].variable == "a"
+        """
+        def missing(typ, names):
+            return [None if wire.variable else name
+                    for wire, name in zip(typ.inside, names)]
+        dom, cod = missing(box.dom, dom), missing(box.cod, cod)
+        if all(name is None for name in dom + cod):
+            return box
+        result = copy(box)
+        result.dom = box.dom.name_wires(dom + [None] * len(box.dom))
+        result.cod = box.cod.name_wires(cod + [None] * len(box.cod))
+        if result.inside:
+            result.inside = (result.Layer(result, normalise=False), )
+        return result
 
     def to_term(self):
         """
@@ -3330,7 +3461,20 @@ class Box(cat.Box, Diagram):
         """ The number of boxes in a box, counting its arguments. """
         return 1 + sum(arg.size for arg in self.args)
 
-    def to_drawing(self):
+    def to_drawing(self, args: list[Drawing] | None = None) -> Drawing:
+        """
+        The drawing of the box around the drawings ``args`` of its args,
+        theirs by default, e.g. the frames of a rewrite inside a bubble, see
+        :meth:`~discopy.rewrite.Layer.frame`.
+
+        Parameters:
+            args : The drawings of its args, if not theirs.
+
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X)
+        >>> bubble = f.bubble()
+        >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
+        """
         if not self.args:
             result = Drawing.from_box(self)
             if not type(self).draw_left_to_right or "height" in vars(self)\
@@ -3343,15 +3487,19 @@ class Box(cat.Box, Diagram):
             if "min_width" not in vars(self):
                 box.min_width = 0
             return Drawing.from_box(box)
-        args = [arg.to_drawing() for arg in self.args]
+        given = args
+        args = [arg.to_drawing() for arg in self.args]\
+            if given is None else list(given)
         directions = {type(arg).draw_left_to_right for arg in self.args}
         if len(directions) > 1:
             raise ValueError(messages.MIXED_DIRECTIONS.format(self))
         if directions != {self.draw_left_to_right}:
             # The dagger of a box daggers its args, which its drawing does as
             # it reflects them with the box: draw them as they were.
-            framed = [(arg[::-1].to_drawing() if self.is_dagger else drawing)
-                      .framed() for arg, drawing in zip(self.args, args)]
+            framed = [(drawing if not self.is_dagger
+                       else arg[::-1].to_drawing() if given is None
+                       else drawing.dagger()).framed()
+                      for arg, drawing in zip(self.args, args)]
             height = max(arg.height for arg in framed)
             nested = tuple(
                 arg.stretch(height - arg.height) for arg in framed)
@@ -3537,6 +3685,23 @@ class Functor(cat.Functor):
         return result[:-len(suffix) if suffix else None] + (
             f", colour_map={self.colour_map!r}{suffix}")
 
+    def named_image(self, wire):
+        """
+        The image of a wire, carrying the name of its variable when it has
+        one and its image is one wire, see :meth:`~discopy.cat.Ob.named`.
+
+        >>> x = Ty("x")
+        >>> F = Functor(lambda typ: Ty("y"), cod=Diagram)
+        >>> assert F(x.name_wires(["a"])).inside[0].variable == "a"
+        """
+        result = self(wire)
+        variable = getattr(wire, "variable", None)
+        inside = getattr(result, "inside", ())
+        if variable is None or len(inside) != 1\
+                or not isinstance(inside[0], cat.Ob):
+            return result
+        return result.ar(inside[0].named(variable))
+
     def to_tree(self) -> dict:
         """
         Serialise a functor whose maps are dictionaries, its colour map
@@ -3620,7 +3785,7 @@ class Functor(cat.Functor):
                 else self.dom.ob
             token = _WIRE_LEVEL.set((self, level))
             try:
-                head, *tail = map(self, other.inside)
+                head, *tail = map(self.named_image, other.inside)
             finally:
                 _WIRE_LEVEL.reset(token)
             return head.tensor(*tail)
@@ -3643,7 +3808,9 @@ class Functor(cat.Functor):
             head = images[0] if len(images) == 1 else images[0] @ images[1]
             return head.tensor(*map(self.cod.ar.whisker, images[2:]))
         if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return other.to_drawing()
+            return other.to_drawing() if isinstance(
+                self.ar_map.mapping, Mapping)\
+                and other not in self.ar_map.mapping else self.ar_map[other]
         if isinstance(other, Box) and other.args\
                 and other.method == "bubble" and issubclass(self.cod, Diagram):
             fields = other.fields()
@@ -4021,31 +4188,46 @@ class TermBase(cat.TermBase):
     def from_diagram(cls, diagram: Diagram) -> cat.TermBase:
         """
         The term of a diagram with one output, see
-        :meth:`Diagram.to_term`, or of several from
-        :mod:`~discopy.feedback` up, where terms side by side are a
-        :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
+        :meth:`Diagram.to_term`: a variable for each wire that needs one,
+        named after the variable its wire carries, see
+        :meth:`Diagram.name_wires`, with underscores appended while a
+        variable of that name is live, as :meth:`~discopy.cat.Variable.fresh`
+        does, and ``x0, x1, ...`` for a wire that carries none, or of
+        several outputs from :mod:`~discopy.feedback` up, where terms side by
+        side are a :class:`~discopy.feedback.Tuple`, see :meth:`side_by_side`.
 
         Parameters:
             diagram : The diagram to read.
         """
         if len(diagram.cod) != 1 and cls.Tuple is None:
             raise ValueError(messages.NOT_ONE_OUTPUT.format(diagram.cod))
-        fresh = count()
+        taken = {wire.variable for typ in [diagram.dom] + [
+            box.cod for box in diagram.boxes] for wire in typ.inside}
+        fresh = (name for name in map("x{}".format, count())
+                 if name not in taken)
 
-        def name(typ):
-            return [cls.Variable(f"x{next(fresh)}", wire)
-                    for wire in cls.wires(typ)]
+        def name(typ, live):
+            result: list = []
+            for wire in cls.wires(typ):
+                variable = wire.inside[0].variable
+                names = {x.name for x in live + result}
+                if variable is None:
+                    variable = next(fresh)
+                while variable in names:
+                    variable += "_"
+                result.append(cls.Variable(variable, wire))
+            return result
 
-        inputs = name(diagram.dom)
+        inputs = name(diagram.dom, [])
         wires, steps = list(inputs), []
         for layer in diagram.inside:
             for box, offset in layer.boxes_and_offsets:
                 arguments = wires[offset:offset + len(box.dom)]
                 outputs = cls.rewire(box, arguments)
                 if outputs is None:
-                    outputs = name(box.cod)
-                    steps.append((cls.read(box)(
-                        *arguments), outputs, offset))
+                    outputs = name(box.cod, wires[:offset] + wires[
+                        offset + len(box.dom):])
+                    steps.append((cls.read(box, arguments), outputs, offset))
                 wires[offset:offset + len(box.dom)] = outputs
         for expression, outputs, offset in reversed(steps):
             wires = [expression] if outputs == wires else [cls.Let(
@@ -4068,16 +4250,20 @@ class TermBase(cat.TermBase):
         return terms[0] if len(terms) == 1 else cls.from_python(tuple(terms))
 
     @classmethod
-    def read(cls, box: Box) -> cat.TermBase:
+    def read(cls, box: Box, arguments: Sequence = ()) -> cat.TermBase:
         """
-        The term a box reads as in :meth:`from_diagram`, its constant, but
-        for a :class:`~discopy.feedback.Feedback`, which reads as the
-        :class:`~discopy.feedback.FeedbackTerm` of its argument.
+        The term a box applied to the variables on its inputs reads as in
+        :meth:`from_diagram`: its constant applied to them, but for a
+        :class:`~discopy.feedback.Feedback`, which reads as the
+        :class:`~discopy.feedback.FeedbackTerm` of its argument, and a
+        :class:`~discopy.feedback.Trace`, as its
+        :class:`~discopy.feedback.TraceTerm`.
 
-        >>> f = Box("f", Ty("X"), Ty("Y"))
-        >>> assert TermBase.read(f) == Constant(f)
+        >>> X = Ty("X")
+        >>> f, a = Box("f", X, Ty("Y")), Variable("a", X)
+        >>> assert TermBase.read(f, [a]) == Constant(f)(a)
         """
-        return cls.Constant(box)
+        return cls.Constant(box)(*arguments)
 
     @classmethod
     def rewire(cls, box: Box, arguments: list) -> list | None:
@@ -4269,7 +4455,7 @@ type Y.
         left = identity(functor(self.types(func.freevars[:func.offset])))
         right = identity(functor(
             self.stack @ self.types(func.freevars[func.offset:])))
-        return left @ self.arg.eval(functor) @ right >> func.eval(functor)
+        return left @ self.eval_arg(functor) @ right >> func.eval(functor)
 
     def canonical_form(self):
         """
@@ -4519,6 +4705,24 @@ f(a), got k.
 
     def __str__(self):
         return f"let({self.arg}, {self.func.function})"
+
+    def eval_arg(self, functor):
+        """
+        The image of the expression, its outputs carrying the names of the
+        variables of the statement, see :meth:`Diagram.name_wires`.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f = Constant(Box("f", x, y))
+        >>> term = let(f(Variable("a", x)), lambda b: b)
+        >>> image = term.eval_arg(term.identity(None))
+        >>> assert image.cod.inside[0].variable == "b"
+        """
+        result = self.arg.eval(functor)
+        if not isinstance(result, Diagram) or len(result.cod) != len(
+                self.func.variables) or not all(isinstance(
+                    wire, cat.Ob) for wire in result.cod.inside):
+            return result
+        return result.name_wires(cod=[x.name for x in self.func.variables])
 
     @staticmethod
     def contractible(func: Kappa, arg: cat.TermBase) -> bool:

@@ -1887,7 +1887,7 @@ Id = Diagram.id
 Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
-        (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
+        (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.OPTYX_DELAY, ("delay_unit", "delay_composition")),
         (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
         (messages.OPTYX_ROTATE, (

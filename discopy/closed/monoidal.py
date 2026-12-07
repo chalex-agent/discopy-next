@@ -65,6 +65,7 @@ Axioms
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from inspect import signature
@@ -654,13 +655,27 @@ class Functor(monoidal.Functor):
     dom = cod = Diagram
     requires = ClosedMonoidalCategory
 
+    def _maps_terms(self, term: "TermBase") -> bool:
+        origin = get_origin(self.cod)
+        if not issubclass(origin, Diagram):
+            return False
+        constant = getattr(origin.ob, "Constant", None)
+        if constant is None or constant.functor.cod is not origin:
+            return False
+        if term.constants:
+            return all(
+                isinstance(c.map(self, {}), TermBase) for c in term.constants)
+        mapping = self.ar_map.mapping
+        return isinstance(mapping, Mapping) and all(
+            isinstance(v, TermBase) for v in mapping.values())
+
     def __call__(self, other):
         if isinstance(other, TermBase):
-            if self.ob_map.mapping is self.ar_map.mapping is identity:
+            if (self.ob_map.mapping is self.ar_map.mapping is identity
+                    and self == self.id(self.dom)
+                    and issubclass(other.functor.cod, self.cod)):
                 return other
-            if issubclass(get_origin(self.cod), Diagram) and all(
-                    isinstance(constant.map(self, {}), TermBase)
-                    for constant in other.constants):
+            if self._maps_terms(other):
                 return self.map_term(other)
             return other.eval(self)
         for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
@@ -962,6 +977,7 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
         >>> assert (t >> u).eval().normal_form()\\
         ...     == (t.eval() >> u.eval()).normal_form()
         """
+        assert_isinstance(other, TermBase)
         inputs = other.freevars + (
             [other.var] if isinstance(other, Kappa) else [])
         if len(inputs) != 1 or inputs[0].cod != self.cod:
@@ -978,9 +994,13 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
             if isinstance(self, Kappa) else result
 
     def __rshift__(self, other):
+        if not isinstance(other, TermBase):
+            return NotImplemented
         return self.then(other)
 
     def __lshift__(self, other):
+        if not isinstance(other, TermBase):
+            return NotImplemented
         return other.then(self)
 
     def __call__(self, other, left=False):
@@ -1179,6 +1199,7 @@ class Variable(TermBase):
     serialised_attrs = ("name", "cod")
 
     def __init__(self, name: str, cod: Ty):
+        cod = self.functor.cod.ob.cast(cod)
         super().__init__(name, dom=cod, cod=cod)
         self.freevars = [self]
 

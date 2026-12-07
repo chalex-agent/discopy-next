@@ -128,8 +128,8 @@ def test_partition_matrix_without_changed_matches_once(kind):
     With no changed modules, ``fast`` selects exactly ``once=True`` and
     partitions the full matrix into disjoint selected and omitted halves.
     """
-    full = Testable.matrix(once=False, kind=kind)
-    once = Testable.matrix(once=True, kind=kind)
+    full = Testable.axiom_matrix(once=False, kind=kind)
+    once = Testable.axiom_matrix(once=True, kind=kind)
     selected, omitted = partition_matrix(kind, once=True)
     assert {repr(law) for law in selected} == {repr(law) for law in once}
     assert len(selected) + len(omitted) == len(full)
@@ -144,8 +144,8 @@ def test_partition_matrix_expands_touched_module_and_wrappers():
     cells of categories in that module and its generic wrappers, without
     exploding unrelated subclasses.
     """
-    once_names = {repr(law) for law in Testable.matrix(once=True)}
-    full = Testable.matrix(once=False)
+    once_names = {repr(law) for law in Testable.axiom_matrix(once=True)}
+    full = Testable.axiom_matrix(once=False)
 
     biproduct_sel, biproduct_om = partition_matrix(
         Axiom, once=True, changed=frozenset({"discopy.biproduct"}))
@@ -194,7 +194,7 @@ def test_omitted_cells_baseline_catches_drops_and_new_breaks():
     baseline = tuple(
         simulated_main(law)
         for kind in (Axiom, Rule)
-        for law in Testable.matrix(once=False, kind=kind))
+        for law in Testable.axiom_matrix(once=False, kind=kind))
     executed = tuple(simulated_main(law) for law in selected)
 
     assert stopped(baseline, executed, omitted) == ()
@@ -228,7 +228,7 @@ def test_omitted_cells_baseline_catches_drops_and_new_breaks():
 
 def test_static_cell_maps_declaration_flags():
     """ Static cells preserve inapplicable and broken declarations. """
-    laws = Testable.matrix(once=False)
+    laws = Testable.axiom_matrix(once=False)
     applicable = next(law for law in laws if law.applicable and not law.broken)
     assert static_cell(applicable) == Cell(repr(applicable), DEFERRED)
     if skipped := next((law for law in laws if not law.applicable), None):

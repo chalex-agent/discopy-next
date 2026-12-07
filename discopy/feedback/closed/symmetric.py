@@ -143,7 +143,18 @@ class Eval(  # ty: ignore[inconsistent-mro]
     """ The evaluation of an exponential type, with a time step. """
     serialised_attrs = closed.symmetric.Eval.serialised_attrs\
         + ("time_step", )
-    __str__ = balanced.Eval.__str__
+
+    def __str__(self):
+        """
+        The name of the evaluation, with its side and its time step.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print(Eval(X << Y, left=False).delay())
+        Eval(Y >> X, left=False).d
+        """
+        if not self.time_step:
+            return super().__str__()
+        return str(self.reset()) + feedback.str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -159,7 +170,11 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
-    __call__ = planar.Functor.__call__
+
+    def __call__(self, other):
+        if isinstance(other, (planar.Wire, planar.Box)) and other.time_step:
+            return feedback.Functor.__call__(self, other)
+        return super().__call__(other)
 
 
 CMap = cmap.CMap[Diagram]

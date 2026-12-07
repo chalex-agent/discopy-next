@@ -22,7 +22,7 @@ that holds up to a quotient or on a subspace :meth:`Axiom.modulo` and
 :meth:`Axiom.weaken`.
 
 A :class:`Testable` category generates its own objects and arrows, and
-:meth:`Testable.matrix` lists every law of every such category. A
+:meth:`Testable.axiom_matrix` lists every law of every such category. A
 :class:`Serialisable` type states the laws of writing a term down and
 reading it back: from its representation, its string, its pickle, its deep
 copy and its tree, and a :class:`Sortable` one is totally ordered by its
@@ -92,6 +92,7 @@ from __future__ import annotations
 import ast
 import builtins
 import inspect
+import numbers
 import textwrap
 import pickle
 import sys
@@ -100,7 +101,8 @@ from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
-from functools import cached_property, partialmethod, reduce, wraps
+from functools import (
+    cached_property, partial, partialmethod, reduce, wraps)
 from operator import ge, gt, index, le, lt, matmul
 from types import GenericAlias, NoneType, UnionType
 from typing import (
@@ -1891,8 +1893,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod
-    def matrix(cls, once: bool = False,
-               kind: type[Declaration] = Axiom) -> list[Declaration]:
+    def axiom_matrix(cls, once: bool = False,
+                     kind: type[Declaration] = Axiom) -> list[Declaration]:
         """
         Every law of every :meth:`enrolled` category, or every declaration
         of another ``kind``, e.g. its rules, bound to it, or only ``once``
@@ -1903,8 +1905,8 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
 
         >>> from discopy.abc import Category
         >>> for law in (Category.unitality, Category.cut):
-        ...     assert len([cell for cell in Testable.matrix(True, type(law))
-        ...                 if cell.function is law.function]) == 1
+        ...     assert len([cell for cell in Testable.axiom_matrix(
+        ...         True, type(law)) if cell.function is law.function]) == 1
         """
         cells = [
             law for testable in cls.enrolled()
@@ -1933,28 +1935,46 @@ matrix until it implements its own.
 """
 
 
-def attribute_key(value) -> tuple:
+def attribute_key(value, _active: frozenset = frozenset()) -> tuple:
     """
     The key an attribute is compared by in :meth:`Sortable.order_key`,
     ranked by kind so that any two keys compare: ``None``, then numbers,
-    strings, terms with :code:`serialised_attrs`, tuples, shortest first then
-    lexicographically, and anything else by its ``repr``.
+    strings, terms with :code:`serialised_attrs`, tuples, sets and frozensets
+    (sorted by element key), dicts (sorted by item key), shortest first then
+    lexicographically, and anything else by its ``repr``. A real number is
+    ranked by its value, whatever its type, and so is a complex one with no
+    imaginary part; a container met again inside itself is keyed by its
+    ``repr``, the ids of those being read held in ``_active``.
 
     >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
     >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
     >>> assert attribute_key(("b", )) < attribute_key(("a", "a"))
+    >>> assert attribute_key({1, 2}) == attribute_key(frozenset({2, 1}))
+    >>> assert attribute_key({"a": 1, "b": 2})\\
+    ...     == attribute_key({"b": 2, "a": 1})
     """
     if value is None:
         return (0, )
-    if isinstance(value, (int, float)) and value == value:
+    if isinstance(value, numbers.Complex) and not isinstance(
+            value, numbers.Real) and value.imag == 0:
+        value = value.real
+    if isinstance(value, numbers.Real) and value == value:
         return (1, value)
     if isinstance(value, str):
         return (2, value)
     if isinstance(value, Sortable) and hasattr(value, "serialised_attrs"):
         return (3, value.order_key())
-    if isinstance(value, tuple):
-        return (4, len(value), tuple(map(attribute_key, value)))
-    return (5, repr(value))
+    if isinstance(value, (tuple, frozenset, set, dict)):
+        if id(value) in _active:
+            return (7, repr(value))
+        key = partial(attribute_key, _active=_active | {id(value)})
+        if isinstance(value, tuple):
+            return (4, len(value), tuple(map(key, value)))
+        if isinstance(value, (frozenset, set)):
+            return (5, len(value), tuple(sorted(map(key, value))))
+        return (6, len(value), tuple(sorted(
+            (key(k), key(v)) for k, v in value.items())))
+    return (7, repr(value))
 
 
 class Sortable:
@@ -1984,7 +2004,7 @@ class Sortable:
         >>> from discopy.cat import Box, Ob
         >>> print(*Box("f", Ob("x"), Ob("y"), data=[1]).order_key())
         cat.Box (2, 'f') (3, ('cat.Ob', (2, 'x'))) (3, ('cat.Ob', (2, 'y'))) \
-(1, False) (5, '[1]') (4, 0, ()) (2, 'bubble')
+(1, False) (7, '[1]') (4, 0, ()) (2, 'bubble')
         """
         return (factory_name(type(self)), *(
             attribute_key(getattr(self, attr.lstrip("*")))
@@ -2038,8 +2058,10 @@ class Sortable:
         if not all(hasattr(term, "serialised_attrs") and isinstance(
                 term, Sortable) for term in (self, other)):
             return NotImplemented
-        return relation(
-            (self.order_key(), repr(self)), (other.order_key(), repr(other)))
+        left, right = self.order_key(), other.order_key()
+        if left != right:
+            return relation(left, right)
+        return relation(repr(self), repr(other))
 
     __lt__ = partialmethod(compare, relation=lt)
     __le__ = partialmethod(compare, relation=le)

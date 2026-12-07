@@ -1,7 +1,9 @@
 from pytest import importorskip, raises
 
 from discopy import matrix
-from discopy.biproduct import *
+from discopy.biproduct import (
+    Box, Copy, Diagram, Discard, Equation, Functor, Id, Matrix, Merge, Noise,
+    Paths, Sum, TermBase, Ty)
 from discopy.utils import AxiomError
 
 X, Y = map(Ty, "XY")
@@ -84,3 +86,99 @@ def test_TermBase_reads_a_copy_as_wiring():
     assert str((Diagram.from_cofunction([1, 0, 0], X @ Y) >> h).to_term())\
         == "(X @ Y)(lambda x0, x1: h(x1, x0, x0))"
     assert "Merge(X)" in str((Merge(X) >> f).to_term())
+
+
+def test_to_map_and_requires_biproduct_codomain():
+    from discopy import comarkov, feedback, frobenius, markov, symmetric
+    plumbing = Matrix(X @ Y, Y @ X, [[0, 2], [3, 0]])
+    for diagram in (
+            Copy(X), Merge(X), Discard(X), Noise(X),
+            Matrix(X, X, [[2]]), Matrix(X, X, [[0]]), plumbing):
+        mapped = diagram.to_map()
+        assert (mapped.dom, mapped.cod) == (diagram.dom, diagram.cod)
+    assert Copy(X).to_hypergraph().dom == X
+    assert Matrix(X, X, [[2]]).to_hypergraph().dom == X
+    assert (f >> Matrix(X, X, [[2]])).to_drawing().dom == f.dom.to_drawing()
+
+    for mod in (frobenius, markov, comarkov, symmetric):
+        with raises(TypeError, match="BiproductCategory"):
+            Functor({X: mod.Ty("X")}, {}, cod=mod.Diagram)
+
+    fbp = feedback.biproduct
+    V = fbp.Ty("V")
+    for diagram in (
+            fbp.Copy(V), fbp.Merge(V), fbp.Discard(V), fbp.Noise(V),
+            fbp.Matrix(V, V, [[2]])):
+        mapped = diagram.to_map()
+        assert (mapped.dom, mapped.cod) == (diagram.dom, diagram.cod)
+
+
+def test_Paths_cast_equality_and_arithmetic():
+    assert Paths.cast(0) == Paths() == 0
+    assert Paths.cast(2) == Paths({(): 2}) == 2
+    for invalid in (None, "", [], "foo", True, False, 1.5):
+        with raises(TypeError):
+            Paths.cast(invalid)
+        assert Paths() != invalid and invalid != Paths()
+        assert Paths({(): 1}) != invalid and invalid != Paths({(): 1})
+        assert Paths.__eq__(Paths(), invalid) is NotImplemented
+        assert Paths.__add__(Paths(), invalid) is NotImplemented
+        assert Paths.__mul__(Paths(), invalid) is NotImplemented
+        assert Paths.__rmul__(Paths(), invalid) is NotImplemented
+        with raises(TypeError):
+            _ = Paths() + invalid
+        with raises(TypeError):
+            _ = invalid + Paths()
+        with raises(TypeError):
+            _ = Paths() * invalid
+        with raises(TypeError):
+            _ = invalid * Paths()
+    neg = -1
+    with raises(ValueError):
+        Paths.cast(neg)
+    assert Paths() != neg and neg != Paths()
+    for expr in (
+            lambda: Paths() + (-1), lambda: (-1) + Paths(),
+            lambda: Paths() * (-1), lambda: (-1) * Paths()):
+        with raises(ValueError):
+            expr()
+
+
+def test_Equation_unhashable_data_and_to_paths_entries():
+    u1 = Box("f", X, X, data=[1, 2])
+    u2 = Box("f", X, X, data=[1, 2])
+    u3 = Box("f", X, X, data=[1, 3])
+    d1 = Box("f", X, X, data={"a": 1, "b": 2})
+    d2 = Box("f", X, X, data={"b": 2, "a": 1})
+    assert Equation(u1 >> Copy(X), Copy(X) >> u1 @ u1)
+    assert Equation(u1, u2)
+    assert not Equation(u1, u3)
+    assert Equation(d1, d2)
+    assert Equation(u1.dagger(), u2.dagger())
+    assert u1.to_paths()[2].conjugate() == u1.dagger().to_paths()[2]
+    assert "data=[1, 2]" in repr(u1.to_paths()[2])
+    assert Equation(u1 + u2, Copy(X) >> u1 @ u2 >> Merge(X))
+    assert Equation(u1.bubble(), u2.bubble())
+
+    for diagram in (
+            Id(X), Copy(X), Merge(X), Discard(X) >> Noise(X),
+            Matrix(X, X, [[2]]), f, u1):
+        _, _, paths = diagram.to_paths()
+        assert all(isinstance(entry, Paths) for entry in paths.array.flat)
+
+
+def test_structural_boxes():
+    from hypothesis import given, settings, strategies as st
+    from discopy import feedback
+    fbp = feedback.biproduct
+    for cls in (
+            Matrix, Copy, Discard, Merge, Noise,
+            fbp.Matrix, fbp.Copy, fbp.Discard, fbp.Merge, fbp.Noise):
+        assert cls in cls.ar.structural_boxes
+
+        @settings(max_examples=5, database=None, deadline=None)
+        @given(st.just(cls), cls.strategy())
+        def check(expected, box):
+            assert isinstance(box, expected)
+
+        check()
