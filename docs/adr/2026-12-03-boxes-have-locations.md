@@ -21,15 +21,15 @@ location is the runtime wire.
 ## Decision
 
 - A box has `locations`, a frozen set of names, empty by default. A compound box (bubble,
-  trace, feedback, curry, bang, sum) has the union of its own locations and those of its inner
-  diagrams. A diagram's are the union of its boxes', and it `is_central` when it has none.
-  Plumbing has none.
+  trace, feedback, curry, bang, controlled gate, sum) has the union of its own locations and
+  those of its inner diagrams. A diagram's locations are the union of its boxes' locations, and
+  it `is_central` when it has none. Plumbing has none.
 - Two boxes interchange iff their locations are disjoint. Boxes in the same `Layer` have
   pairwise disjoint locations (Alexis ruled on 2026-12-03: "a layer should have non intersecting
-  locations"), so `Layer`, `Layer.tensor`, `Layer.merge`, `foliation`, and
-  `Hypergraph.to_diagram` keep overlapping boxes in separate layers and `dagger` preserves
-  location order up to interchange. `dependencies()` puts every box after the earlier boxes
-  that share one of its locations.
+  locations"): `Layer`, `Layer.tensor` and `Layer.merge` raise `AxiomError` on overlapping
+  locations, while `foliation` and `Hypergraph.to_diagram` keep overlapping boxes in separate
+  layers, and `dagger` preserves location order up to interchange. `dependencies()` puts every
+  box after the earlier boxes that share one of its locations.
 - `normal_form` of a diagram with locations places its boxes one at a time, each the leftmost
   that can go next (`Diagram.place`), breaking equal-offset ties by planar left-to-right order
   and then canonically on the box. The interchange rewriting of Delpeuch and Vicary is not

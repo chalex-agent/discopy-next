@@ -2236,7 +2236,22 @@ cycles of this map.
     ) -> dict[int, set[int]]:
         """
         The vertices each vertex must follow because their boxes share a
-        :attr:`~discopy.monoidal.Diagram.locations` name.
+        :attr:`~discopy.monoidal.Diagram.locations` name, the last one before
+        it with that name, see :meth:`sweep`.
+
+        Parameters:
+            vertex_of : The vertex of each box, the box itself by default,
+                e.g. with the boxes of a hole in :meth:`match` one vertex.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, h = (Box(name, X, X, locations={"io"}) for name in "fh")
+        >>> g = Box("g", X, X, locations={"mem"})
+        >>> cmap = (f >> g >> h).to_map()
+        >>> assert cmap.location_order() == {2: {0}}
+        >>> assert cmap.location_order([0, 0, 1]) == {1: {0}}
         """
         before: dict[int, set[int]] = {}
         last: dict[str, int] = {}

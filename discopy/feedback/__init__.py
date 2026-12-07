@@ -1519,7 +1519,16 @@ class TraceTerm(TermBase):  # ty: ignore[unsupported-base]
 
     def before(self, variable: monoidal.Variable) -> frozenset[str]:
         """
-        The locations of the body, which every free variable runs inside.
+        The locations of the body, which an expression substituted for a
+        free variable runs inside, see :meth:`substitute`, none for a
+        variable fed back. A :class:`FeedbackTerm` needs none: it closes its
+        binder before substituting, so the expression stays outside.
+
+        >>> X, U = map(Ty, "XU")
+        >>> f = Constant(Box("f", X @ U, X @ U, locations={"io"}))
+        >>> a, w = Variable("a", X), Variable("w", U)
+        >>> term = TraceTerm((w, ), f(a, w))
+        >>> assert term.before(a) == {"io"} and not term.before(w)
         """
         if variable in self.variables or variable not in self.freevars:
             return frozenset()

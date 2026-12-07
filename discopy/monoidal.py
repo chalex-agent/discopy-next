@@ -1349,7 +1349,20 @@ class Layer(cat.Box, ColouredMonoid):
 
     @property
     def locations(self) -> frozenset[str]:
-        """ The locations of a layer, i.e. the union of those of its boxes. """
+        """
+        The locations of a layer, i.e. the union of those of its boxes,
+        which are pairwise disjoint.
+
+        >>> X = Ty("X")
+        >>> f = Box("f", X, X, locations={"io"})
+        >>> g = Box("g", X, X, locations={"mem"})
+        >>> assert Layer(Ty(), f, X, g, Ty()).locations == {"io", "mem"}
+        >>> Layer(Ty(), f, X, f, Ty())
+        Traceback (most recent call last):
+            ...
+        discopy.utils.AxiomError: Boxes in the same layer must have \
+disjoint locations, got shared locations: io.
+        """
         return frozenset().union(*(box.locations for box in self.boxes))
 
     def atoms(self) -> list:
@@ -4067,7 +4080,15 @@ class TermBase(cat.TermBase):
 
     @property
     def locations(self) -> frozenset[str]:
-        """ The locations of the boxes in the term. """
+        """
+        The locations of the boxes in the term.
+
+        >>> X = Ty("X")
+        >>> io = Constant(Box("io", X, X, locations={"io"}))
+        >>> h = Constant(Box("h", X @ X, X))
+        >>> u, b = Variable("u", X), Variable("b", X)
+        >>> assert h(u, io(b)).locations == {"io"} and not h(u, b).locations
+        """
         return frozenset().union(*(
             getattr(constant.box, "locations", ())
             for constant in self.constants))
@@ -4075,7 +4096,13 @@ class TermBase(cat.TermBase):
     def before(self, variable: Variable) -> frozenset[str]:
         """
         The locations of the subterms evaluated before ``variable`` in
-        :meth:`eval`, empty on a leaf.
+        :meth:`eval`, empty on a leaf: an expression substituted for the
+        variable crosses them, see :meth:`Let.contractible`.
+
+        >>> X = Ty("X")
+        >>> io = Constant(Box("io", X, X, locations={"io"}))
+        >>> u = Variable("u", X)
+        >>> assert not u.before(u) and not io.before(u)
         """
         # pylint: disable=unused-argument  # a leaf has no subterms
         return frozenset()
@@ -4335,6 +4362,20 @@ type Y.
         return left @ self.arg.eval(functor) @ right >> func.eval(functor)
 
     def before(self, variable: Variable) -> frozenset[str]:
+        """
+        The locations of the subterms evaluated before ``variable``, see
+        :meth:`TermBase.before`: those of the argument and of what runs
+        before it in the term applied, when ``variable`` is free there, and
+        none of the term applied when it is free in the argument, which
+        runs first.
+
+        >>> X = Ty("X")
+        >>> io = Constant(Box("io", X, X, locations={"io"}))
+        >>> h = Constant(Box("h", X @ X, X))
+        >>> u, b = Variable("u", X), Variable("b", X)
+        >>> assert h(u, io(b)).before(u) == {"io"}
+        >>> assert not h(u, io(b)).before(b)
+        """
         if variable in self.arg.freevars:
             return self.arg.before(variable)
         if variable in self.func.freevars:
@@ -4509,6 +4550,17 @@ f(c, b), which has no stack to say where it stands.
         return start
 
     def before(self, variable: Variable) -> frozenset[str]:
+        """
+        The locations of the subterms evaluated before a free ``variable``
+        in the body, see :meth:`TermBase.before`, none for a bound one.
+
+        >>> X = Ty("X")
+        >>> io = Constant(Box("io", X, X, locations={"io"}))
+        >>> h = Constant(Box("h", X @ X, X))
+        >>> u, b = Variable("u", X), Variable("b", X)
+        >>> assert Kappa((b, ), h(u, io(b))).before(u) == {"io"}
+        >>> assert not Kappa((u, ), h(u, io(b))).before(u)
+        """
         if variable in self.variables:
             return frozenset()
         return self.body.before(variable)

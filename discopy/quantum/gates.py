@@ -736,8 +736,20 @@ class Controlled(Structural, QuantumGate):
 
     @property
     def locations(self) -> frozenset[str]:
-        """ The locations of a controlled gate, from its controlled box. """
-        return self.controlled.locations
+        """
+        The locations of a controlled gate: its own and those of the gate
+        it controls.
+
+        >>> from discopy.quantum.circuit import qubit
+        >>> U = QuantumGate("U", qubit, qubit, locations={"io"})
+        >>> assert Controlled(U).locations == {"io"} and not CX.locations
+        """
+        return vars(self).get("locations", frozenset())\
+            | self.controlled.locations
+
+    @locations.setter
+    def locations(self, locations: frozenset[str]):
+        vars(self)["locations"] = locations
 
     def with_distance(self, distance) -> "Controlled":
         """

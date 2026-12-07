@@ -1937,12 +1937,15 @@ def attribute_key(value) -> tuple:
     """
     The key an attribute is compared by in :meth:`Sortable.order_key`,
     ranked by kind so that any two keys compare: ``None``, then numbers,
-    strings, terms with :code:`serialised_attrs`, tuples, shortest first then
-    lexicographically, and anything else by its ``repr``.
+    strings, terms with :code:`serialised_attrs`, tuples and frozensets,
+    shortest first then lexicographically, a frozenset on its sorted
+    elements, e.g. :attr:`~discopy.monoidal.Box.locations`, and anything
+    else by its ``repr``.
 
     >>> assert attribute_key(None) < attribute_key(2) < attribute_key(10)
     >>> assert attribute_key(10) < attribute_key("a") < attribute_key(("b", ))
     >>> assert attribute_key(("b", )) < attribute_key(("a", "a"))
+    >>> assert attribute_key(frozenset("ba")) == attribute_key(("a", "b"))
     """
     if value is None:
         return (0, )
