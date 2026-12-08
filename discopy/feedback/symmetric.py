@@ -94,7 +94,6 @@ class Diagram(
 @Diagram.extend
 class DualRail(symmetric.DualRail, balanced.DualRail):
     """ The dual rail encoding of a symmetric feedback diagram. """
-    dom = Diagram
 
 
 CMap = cmap.CMap[Diagram]

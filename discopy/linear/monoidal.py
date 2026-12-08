@@ -587,7 +587,6 @@ class Functor(monoidal.Functor, cat.Functor):
     ...     ar_map={Dereliction(X): e}, dom=Diagram, cod=tensor.Diagram)
     >>> assert G(Dereliction(X)) == e
     """
-    dom = cod = Diagram
     requires = LinearCategory
 
     @property

@@ -169,7 +169,6 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """
-    dom = cod = Diagram
 
     def __call__(self, other):
         if isinstance(other, (planar.Wire, planar.Box)) and other.time_step:

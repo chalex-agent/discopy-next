@@ -966,7 +966,6 @@ class Functor(markov.Functor, comarkov.Functor):
     >>> assert G(Matrix(X, X, [[2]])) == Matrix(
     ...     X @ X, X @ X, [[2, 0], [0, 2]])
     """
-    dom = cod = Diagram
     requires = BiproductCategory
 
     def __call__(self, other):

@@ -513,7 +513,6 @@ class Functor(markov.Functor, closed.symmetric.Functor):
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """
-    dom = cod = Diagram
     requires = ClosedMarkovCategory
 
     def __call__(self, other):

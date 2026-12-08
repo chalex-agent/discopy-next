@@ -564,7 +564,6 @@ class Functor(symmetric.Functor):
     ...
     discopy.utils.AxiomError: python.multiplicative.Function has no head, ...
     """
-    dom = cod = Diagram
 
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):

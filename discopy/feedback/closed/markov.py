@@ -103,7 +103,6 @@ class Product(closed.markov.Product, Wire):
     >>> assert eval(repr((X * Y).delay())) == (X * Y).delay()
     """
     serialised_attrs = ("*factors", "time_step")
-    ob = Ty
 
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # deleted by __init__
@@ -329,7 +328,6 @@ class Functor(  # ty: ignore[inconsistent-mro]
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
         cod (Category) : The codomain of the functor.
     """
-    dom = cod = Diagram
 
     def __call__(self, other):
         if isinstance(other, (Wire, Box)) and other.time_step:

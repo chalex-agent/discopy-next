@@ -1520,17 +1520,7 @@ class Factory[**P, T](Declaration[P, T]):
             value for base in level.__bases__
             if not issubclass(base, self.category) for name in self.lower
             if isinstance(value := getattr(base, name, None), type))
-        inherited = {
-            key: value for klass in reversed([
-                klass for root in (self.function, *roots)
-                for klass in root.__mro__
-                if vars(klass).get("ar") is not klass])
-            for key, value in vars(klass).items()}
-        rebound = {
-            key: level for key, value in inherited.items()
-            if isinstance(value, type) and value is not level
-            and is_level(value)
-            and issubclass(level, value)}
+        rebound = rebind(level, self.function, *roots)
         if extension is None and not roots and not lower:
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
@@ -1597,6 +1587,39 @@ class Generator[**P, T](Factory[P, T]):
         if "rule" not in vars(self.function):
             self.function.rule = classproperty(
                 lambda cls, rule=self.rule: rule.bind(cls.ar))
+
+
+def rebind(level: type, *roots: type) -> dict[str, type]:
+    """
+    The attributes of some ``roots`` that are levels above ``level``, e.g.
+    the ``dom`` and ``cod`` of a functor, bound to ``level`` instead.
+
+    >>> from discopy import balanced, symmetric
+    >>> assert rebind(symmetric.Diagram, balanced.Functor) == dict(
+    ...     dom=symmetric.Diagram, cod=symmetric.Diagram)
+    """
+    inherited = {
+        key: value for klass in reversed([
+            klass for root in roots for klass in root.__mro__
+            if vars(klass).get("ar") is not klass])
+        for key, value in vars(klass).items()}
+    return {
+        key: level for key, value in inherited.items()
+        if isinstance(value, type) and value is not level
+        and is_level(value) and issubclass(level, value)}
+
+
+def adopt[S: type](level: type, cls: S) -> S:
+    """
+    Bind to ``level`` what a class written for it inherits from the levels
+    above and does not assign, see :func:`rebind`, as a built class does.
+
+    >>> from discopy import symmetric
+    >>> assert symmetric.Functor.dom is symmetric.Diagram
+    """
+    for key, value in rebind(level, cls).items():
+        setattr(cls, key, vars(cls).get(key, value))
+    return cls
 
 
 def factories(category: type) -> dict[str, Factory]:
@@ -1702,7 +1725,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             value = vars(cls).get(name)
             if isinstance(value, type) and factory.category is not cls\
                     and issubclass(value, factory.function):
-                factory.cache[cls] = value
+                factory.cache[cls] = adopt(cls, value)
                 delattr(cls, name)
 
     @classmethod
@@ -1804,7 +1827,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             raise TypeError(
                 f"{factory_name(level)}.{factory.name} was built before "
                 f"{factory_name(extension)} extends it.")
-        factory.cache[level] = extension if issubclass(
+        factory.cache[level] = adopt(level, extension) if issubclass(
             extension, (factory.function, level))\
             else factory.build(level, extension)
         return factory.cache[level]

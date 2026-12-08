@@ -1100,7 +1100,6 @@ class Functor(closed.monoidal.Functor):
     .. image:: /_static/rigid/functor-example.svg
         :align: center
     """
-    dom = cod = Diagram
     requires = RigidCategory
 
     def __call__(self, other):

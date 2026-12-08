@@ -837,7 +837,6 @@ class Functor(balanced.Functor):
     TypeError: symmetric.Functor requires a codomain of \
 abc.SymmetricCategory, got balanced.Diagram.
     """
-    dom = cod = Diagram
     requires = SymmetricCategory
 
 
