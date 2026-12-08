@@ -7,4 +7,4 @@
 - [x] `testable.Over` and `Under` call `.over` and `.under` by name
 - [x] `Axiom.extensionally`: compare by graphs, drawing function arguments from the category's strategy; the currying laws of `python.multiplicative` use it
 - [x] `fix` raises `Divergence` on a cycle, as on `amp/python-rig`, and the fixed-point laws of `python.multiplicative` are declared failing (#1001)
-- [WIP] @T-751f3d98-2026-12-08 17:58 changelog fragments, next-checks and the matrix cells of `python.multiplicative` and of every closed category
+- [x] changelog fragments, next-checks and the matrix cells of `python.multiplicative` and of every closed category
