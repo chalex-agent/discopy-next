@@ -21,5 +21,5 @@
 - [x] #810: the dagger of a Channel, a CQMap and their subclasses (Not, DualRail, Measure, Discard) is an involution that keeps the class
 - [x] photonic.BS.dagger().dagger() == photonic.BS
 - [x] #731: the zw and CQMap trees round-trip
-- [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:04 Regression tests for every case of the family, and lift the failing declarations of the matrix that now hold
+- [x] Regression tests for every case of the family, and lift the failing declarations of the matrix that now hold
 - [ ] Changelog fragment
