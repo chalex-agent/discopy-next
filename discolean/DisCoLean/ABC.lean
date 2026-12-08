@@ -8,9 +8,9 @@ typing law and each axiom a `def`, all of them in its `Laws`. The classes it
 does not compile yet:
 
 - `NearSemiring`: it quantifies over NearSemiring
-- `TracedCategory`: it takes the length of a symbol
+- `TracedCategory`: it calls trace with left=True
 - `SpacialTracedCategory`: it extends TracedCategory
-- `ClosedMonoidalCategory`: it takes the length of a symbol
+- `ClosedMonoidalCategory`: it calls curry with left=False
 - `LinearCategory`: it slices a symbol
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory

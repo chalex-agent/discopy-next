@@ -102,7 +102,7 @@ from discopy import messages
 from discopy.testable import (
     Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Plus, TestableGeneric, Under, Unit, Var, Zero, axiom, rule)
+    Plus, TestableGeneric, Under, Unit, Var, Zero, axiom, quotient, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name, get_origin)
 
@@ -1364,7 +1364,9 @@ class TracedCategory[
     an undelayed memory.
     """
     @abstractmethod
-    def trace(self, n: int = 1, left: bool = False) -> C1:
+    def trace(self, n: int | None = None, left: bool = False, *,
+              dom: C0 | None = None, cod: C0 | None = None,
+              mem: C0 | None = None) -> C1:
         """
         The trace of a morphism, to be instantiated in its positional form,
         over the last ``n`` objects or the first when ``left``: it takes the
@@ -1378,6 +1380,9 @@ class TracedCategory[
         Parameters:
             n : The number of objects to trace over.
             left : Whether to trace the wires on the left or right.
+            dom : The domain of the trace.
+            cod : The codomain of the trace.
+            mem : The object to trace over.
         """
 
     def feedback(
@@ -1388,13 +1393,7 @@ class TracedCategory[
         The feedback of a traced category is its :meth:`trace` over the
         memory, whose delay is itself, in either form.
         """
-        # pylint: disable-next=unexpected-keyword-arg  # see keyword_form
-        return self.trace(
-            n,  # ty: ignore[invalid-argument-type]
-            left,
-            dom=dom,  # ty: ignore[unknown-argument]
-            cod=cod,  # ty: ignore[unknown-argument]
-            mem=mem)  # ty: ignore[unknown-argument]
+        return self.trace(n, left, dom=dom, cod=cod, mem=mem)
 
     @classmethod
     def trace_boundary(
@@ -1457,52 +1456,65 @@ class TracedCategory[
         # pylint: disable-next=no-member  # stated where there is a swap
         swap = cls.swap(x, x)
         return cls.Equation(
-            swap.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
+            swap.trace(mem=x, left=True),
             cls.id(x),
-            swap.trace(mem=x))  # ty: ignore[unknown-argument]
+            swap.trace(mem=x))
 
     @axiom
     def trace_vanishing[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
+            cls, f: Hom[C1, A, B], unit: Var[C0, Unit[C0]]
+    ) -> Equation[Hom[C1, A, B]]:
         """ Vanishing of a trace over the unit, on either side. """
-        return cls.Equation(f.trace(0, left=True), f, f.trace(0))
+        return cls.Equation(
+            f.trace(dom=f.dom, cod=f.cod, mem=unit, left=True), f,
+            f.trace(dom=f.dom, cod=f.cod, mem=unit))
 
     @axiom
-    def trace_iteration_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
-            cls, f: Hom[C1, Tensor[M, Γ], Tensor[M, Δ]], mem: Var[C0, M]
+    def trace_iteration_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0], N: Obj[C0]](
+            cls, f: Hom[C1, Tensor[M, N, Γ], Tensor[M, N, Δ]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], m: Var[C0, M], n: Var[C0, N]
     ) -> Equation[Hom[C1, Γ, Δ]]:
-        """ The left trace of many wires is that of each, the first first. """
-        traced = f
-        for _ in range(len(mem)):
-            traced = traced.trace(left=True)
-        return cls.Equation(f.trace(len(mem), left=True), traced)
+        """ The left trace of a tensor is that of each factor, the first
+        first. """
+        return cls.Equation(
+            f.trace(dom=dom, cod=cod, mem=m @ n, left=True),
+            f.trace(dom=n @ dom, cod=n @ cod, mem=m, left=True).trace(
+                dom=dom, cod=cod, mem=n, left=True))
 
     @axiom
-    def trace_iteration_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
-            cls, f: Hom[C1, Tensor[Γ, M], Tensor[Δ, M]], mem: Var[C0, M]
+    def trace_iteration_right[
+            Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0], N: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Γ, M, N], Tensor[Δ, M, N]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], m: Var[C0, M], n: Var[C0, N]
     ) -> Equation[Hom[C1, Γ, Δ]]:
-        """ The right trace of many wires is that of each, the last first. """
-        traced = f
-        for _ in range(len(mem)):
-            traced = traced.trace()
-        return cls.Equation(f.trace(len(mem)), traced)
+        """ The right trace of a tensor is that of each factor, the last
+        first. """
+        return cls.Equation(
+            f.trace(dom=dom, cod=cod, mem=m @ n),
+            f.trace(dom=dom @ m, cod=cod @ m, mem=n).trace(
+                dom=dom, cod=cod, mem=m))
 
     @axiom
     def trace_superposing_left[
-            Γ: Obj[C0], Δ: Obj[C0], X: Obj[C0], M: Atom[C0]](
-            cls, f: Hom[C1, Tensor[M, Γ], Tensor[M, Δ]], x: Var[C0, X]
+            Γ: Obj[C0], Δ: Obj[C0], X: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[M, Γ], Tensor[M, Δ]], x: Var[C0, X],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
     ) -> Equation[Hom[C1, Tensor[Γ, X], Tensor[Δ, X]]]:
         """ The left trace is natural with respect to the tensor. """
         return cls.Equation(
-            (f @ x).trace(left=True), f.trace(left=True) @ x)
+            (f @ x).trace(dom=dom @ x, cod=cod @ x, mem=mem, left=True),
+            f.trace(dom=dom, cod=cod, mem=mem, left=True) @ x)
 
     @axiom
     def trace_superposing_right[
-            Γ: Obj[C0], Δ: Obj[C0], X: Obj[C0], M: Atom[C0]](
-            cls, f: Hom[C1, Tensor[Γ, M], Tensor[Δ, M]], x: Var[C0, X]
+            Γ: Obj[C0], Δ: Obj[C0], X: Obj[C0], M: Obj[C0]](
+            cls, f: Hom[C1, Tensor[Γ, M], Tensor[Δ, M]], x: Var[C0, X],
+            dom: Var[C0, Γ], cod: Var[C0, Δ], mem: Var[C0, M]
     ) -> Equation[Hom[C1, Tensor[X, Γ], Tensor[X, Δ]]]:
         """ The right trace is natural with respect to the tensor. """
-        return cls.Equation((x @ f).trace(), x @ f.trace())
+        return cls.Equation(
+            (x @ f).trace(dom=x @ dom, cod=x @ cod, mem=mem),
+            x @ f.trace(dom=dom, cod=cod, mem=mem))
 
     @axiom
     def trace_naturality_left[
@@ -1511,10 +1523,10 @@ class TracedCategory[
             f: Hom[C1, Tensor[M, X, Δ], Tensor[M, X, Γ]], g: Hom[C1, Γ, Δ]
     ) -> Equation[Hom[C1, Γ, Δ]]:
         """ The left trace is natural in its domain and codomain. """
-        n = len(mem)
         return cls.Equation(
-            (mem @ g >> f >> mem @ g).trace(n, left=True),
-            g >> f.trace(n, left=True) >> g)
+            (mem @ g >> f >> mem @ g).trace(
+                dom=g.dom, cod=g.cod, mem=mem, left=True),
+            g >> f.trace(dom=g.cod, cod=g.dom, mem=mem, left=True) >> g)
 
     @axiom
     def trace_naturality_right[
@@ -1523,50 +1535,49 @@ class TracedCategory[
             f: Hom[C1, Tensor[Δ, M, X], Tensor[Γ, M, X]], g: Hom[C1, Γ, Δ]
     ) -> Equation[Hom[C1, Γ, Δ]]:
         """ The right trace is natural in its domain and codomain. """
-        n = len(mem)
         return cls.Equation(
-            (g @ mem >> f >> g @ mem).trace(n), g >> f.trace(n) >> g)
+            (g @ mem >> f >> g @ mem).trace(dom=g.dom, cod=g.cod, mem=mem),
+            g >> f.trace(dom=g.cod, cod=g.dom, mem=mem) >> g)
 
     @axiom
     def trace_dinaturality_left[
             M: Atom[C0], N: Atom[C0], S: Obj[C0], T: Obj[C0], Γ: Obj[C0],
             Δ: Obj[C0]](
             cls, f: Hom[C1, Tensor[M, S, Γ], Tensor[N, T, Δ]],
-            g: Hom[C1, Tensor[N, T], Tensor[M, S]]
+            g: Hom[C1, Tensor[N, T], Tensor[M, S]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ]
     ) -> Equation[Hom[C1, Γ, Δ]]:
         """ A morphism slides around a left trace. """
-        base, cobase = f.dom[len(g.cod):], f.cod[len(g.dom):]
         return cls.Equation(
-            (f >> g @ cobase).trace(len(g.cod), left=True),
-            (g @ base >> f).trace(len(g.dom), left=True))
+            (f >> g @ cod).trace(dom=dom, cod=cod, mem=g.cod, left=True),
+            (g @ dom >> f).trace(dom=dom, cod=cod, mem=g.dom, left=True))
 
     @axiom
     def trace_dinaturality_right[
             M: Atom[C0], N: Atom[C0], S: Obj[C0], T: Obj[C0], Γ: Obj[C0],
             Δ: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, M, S], Tensor[Δ, N, T]],
-            g: Hom[C1, Tensor[N, T], Tensor[M, S]]
+            g: Hom[C1, Tensor[N, T], Tensor[M, S]],
+            dom: Var[C0, Γ], cod: Var[C0, Δ]
     ) -> Equation[Hom[C1, Γ, Δ]]:
         """ A morphism slides around a right trace. """
-        base = f.dom[:len(f.dom) - len(g.cod)]
-        cobase = f.cod[:len(f.cod) - len(g.dom)]
         return cls.Equation(
-            (f >> cobase @ g).trace(len(g.cod)),
-            (base @ g >> f).trace(len(g.dom)))
+            (f >> cod @ g).trace(dom=dom, cod=cod, mem=g.cod),
+            (dom @ g >> f).trace(dom=dom, cod=cod, mem=g.dom))
 
     @rule
     def trace_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
             cls, f: Hom[C1, Tensor[M, Γ], Tensor[M, Δ]], mem: Var[C0, M]
     ) -> Hom[C1, Γ, Δ]:
         """ The trace of a memory on the left. """
-        return f.trace(len(mem), left=True)
+        return f.trace(mem=mem, left=True)
 
     @rule
     def trace_right[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, M], Tensor[Δ, M]], mem: Var[C0, M]
     ) -> Hom[C1, Γ, Δ]:
         """ The trace of a memory on the right. """
-        return f.trace(len(mem))
+        return f.trace(mem=mem)
 
 
 class SpacialTracedCategory[
@@ -1591,8 +1602,8 @@ class SpacialTracedCategory[
             cls, f: Hom[C1, A, A]) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
         """ The left trace of an endomorphism is its right trace. """
         return cls.Equation(
-            f.trace(mem=f.dom, left=True),  # ty: ignore[unknown-argument]
-            f.trace(mem=f.dom))  # ty: ignore[unknown-argument]
+            f.trace(mem=f.dom, left=True),
+            f.trace(mem=f.dom))
 
 
 class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
@@ -1638,15 +1649,76 @@ class ClosedMonoidalCategory[
             left : Whether to take the left or right evaluation.
         """
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "curry" in vars(cls):
+            curry = ClosedMonoidalCategory.exponent_form(vars(cls)["curry"])
+            cls.curry = curry  # ty: ignore[invalid-assignment]
+
     @abstractmethod
-    def curry(self: C1, n: int = 1, left: bool = True) -> C1:
+    def curry(self: C1, n: int | None = None, left: bool = True, *,
+              dom: C0 | None = None, exponent: C0 | None = None) -> C1:
         """
-        The currying of a morphism, to be instantiated.
+        The currying of a morphism, to be instantiated in its positional
+        form, over the last ``n`` objects of its domain, the first when not
+        ``left``: it takes the keyword form ``dom``, ``exponent`` as well,
+        the domain of the result and the object curried, see
+        :meth:`exponent_form`.
 
         Parameters:
             n : The number of objects to curry.
             left : Whether to curry on the left or right.
+            dom : The domain of the result.
+            exponent : The object to curry.
         """
+
+    @staticmethod
+    def exponent_form(curry: Callable) -> Callable:
+        """
+        A method in the positional form ``(n, left)``, e.g. a curry, that
+        takes the keyword form ``dom``, ``exponent`` as well, the two forms
+        exclusive: the exponent is passed on as its size, that of a
+        memory, see :meth:`FeedbackCategory.memory_size`, and the domain is
+        checked on the result. A method that takes ``exponent`` already is
+        returned as it is.
+
+        Parameters:
+            curry : The method in its positional form.
+
+        Example
+        -------
+        >>> from discopy.closed.monoidal import Ty, Box
+        >>> x, y, z = map(Ty, "xyz")
+        >>> f = Box("f", x @ y, z)
+        >>> assert f.curry(exponent=y) == f.curry() == f.curry(dom=x)
+        >>> f.curry(dom=y)
+        Traceback (most recent call last):
+            ...
+        discopy.utils.AxiomError: Cannot curry f with y.
+        """
+        if "exponent" in signature(curry).parameters:
+            return curry
+
+        @wraps(curry)
+        def method(self, n: int | None = None, left: bool = True, *,
+                   dom=None, exponent=None):
+            if n is not None and (dom, exponent) != (None, None):
+                raise TypeError(messages.CURRY_FORMS)
+            if (dom, exponent) == (None, None):
+                return curry(self, 1 if n is None else n, left)
+            cast = type(self.dom).cast
+            if exponent is None:
+                size = len(self.dom) - len(cast(dom))
+                exponent = self.dom[len(self.dom) - size:] if left\
+                    else self.dom[:size]
+            memory_size = getattr(
+                type(self), "memory_size", FeedbackCategory.memory_size)
+            result = curry(self, memory_size(self, cast(exponent)), left)
+            if dom is not None and result.dom != cast(dom):
+                raise AxiomError(messages.NOT_CURRIABLE.format(self, dom))
+            return result
+        method.__signature__ = signature(method, follow_wrapped=False)
+        return method
 
     def base_and_exponent(self, n: int, left: bool) -> tuple[C0, C0]:
         """
@@ -1687,18 +1759,19 @@ class ClosedMonoidalCategory[
 
     @axiom
     def currying_left[Γ: Obj[C0], X: Atom[C0], E: Atom[C0]](
-            cls, f: Hom[C1, Tensor[Γ, E], X]
-    ) -> Equation[Hom[C1, Tensor[Γ, E], X]]:
+            cls, f: Hom[C1, Tensor[Γ, E], X], dom: Var[C0, Γ],
+            exponent: Var[C0, E]) -> Equation[Hom[C1, Tensor[Γ, E], X]]:
         """ Left currying followed by evaluation. """
-        return cls.Equation(f.curry().uncurry(), f)
+        return cls.Equation(
+            f.curry(dom=dom, exponent=exponent).uncurry(), f)
 
     @axiom
     def currying_right[Γ: Obj[C0], X: Atom[C0], E: Atom[C0]](
-            cls, f: Hom[C1, Tensor[E, Γ], X]
-    ) -> Equation[Hom[C1, Tensor[E, Γ], X]]:
+            cls, f: Hom[C1, Tensor[E, Γ], X], dom: Var[C0, Γ],
+            exponent: Var[C0, E]) -> Equation[Hom[C1, Tensor[E, Γ], X]]:
         """ Right currying followed by evaluation. """
-        return cls.Equation(
-            f.curry(left=False).uncurry(left=False), f)
+        return cls.Equation(f.curry(
+            dom=dom, exponent=exponent, left=False).uncurry(left=False), f)
 
     @axiom
     def currying_eta_left[Y: Obj[C0], E: Obj[C0]](
@@ -1706,7 +1779,8 @@ class ClosedMonoidalCategory[
     ) -> Equation[Hom[C1, Over[Y, E], Over[Y, E]]]:
         """ The left currying of the left evaluation is the identity. """
         return cls.Equation(
-            cls.ev(base, exponent).curry(len(exponent)),
+            cls.ev(base, exponent).curry(
+                dom=base << exponent, exponent=exponent),
             cls.id(base << exponent))
 
     @axiom
@@ -1716,7 +1790,7 @@ class ClosedMonoidalCategory[
         """ The right currying of the right evaluation is the identity. """
         return cls.Equation(
             cls.ev(base, exponent, left=False).curry(
-                len(exponent), left=False),
+                dom=exponent >> base, exponent=exponent, left=False),
             cls.id(exponent >> base))
 
     @axiom
@@ -1725,9 +1799,9 @@ class ClosedMonoidalCategory[
             cls, f: Hom[C1, Tensor[Γ, E], Z], g: Hom[C1, Δ, Γ],
             exponent: Var[C0, E]) -> Equation[Hom[C1, Δ, Over[Z, E]]]:
         """ Left currying is natural in the context. """
-        n = len(exponent)
         return cls.Equation(
-            (g @ exponent >> f).curry(n), g >> f.curry(n))
+            (g @ exponent >> f).curry(dom=g.dom, exponent=exponent),
+            g >> f.curry(dom=g.cod, exponent=exponent))
 
     @axiom
     def currying_naturality_right[
@@ -1735,24 +1809,24 @@ class ClosedMonoidalCategory[
             cls, f: Hom[C1, Tensor[E, Γ], Z], g: Hom[C1, Δ, Γ],
             exponent: Var[C0, E]) -> Equation[Hom[C1, Δ, Under[E, Z]]]:
         """ Right currying is natural in the context. """
-        n = len(exponent)
         return cls.Equation(
-            (exponent @ g >> f).curry(n, left=False),
-            g >> f.curry(n, left=False))
+            (exponent @ g >> f).curry(
+                dom=g.dom, exponent=exponent, left=False),
+            g >> f.curry(dom=g.cod, exponent=exponent, left=False))
 
     @rule
     def curry_left[Γ: Obj[C0], E: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, E], B], exponent: Var[C0, E]
     ) -> Hom[C1, Γ, Over[B, E]]:
         """ The currying of an exponent on the left, ``Γ -> B << E``. """
-        return f.curry(len(exponent))
+        return f.curry(exponent=exponent)
 
     @rule
     def curry_right[Γ: Obj[C0], E: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, Tensor[E, Γ], B], exponent: Var[C0, E]
     ) -> Hom[C1, Γ, Under[E, B]]:
         """ The currying of an exponent on the right, ``Γ -> E >> B``. """
-        return f.curry(len(exponent), left=False)
+        return f.curry(exponent=exponent, left=False)
 
     @rule
     def ev_left[B: Obj[C0], E: Obj[C0]](
@@ -3172,6 +3246,28 @@ class Sums[summand](Monoid["Sums"], TestableGeneric):
         """ The identity: a sum has no winding, see ``monoidal.Ty.unwind``. """
         return self
 
+    @classmethod
+    def strategy(cls, dom=None, cod=None):
+        """
+        Generate the sums of the summands that ``summand`` generates.
+
+        >>> from discopy.python import Ty
+        >>> assert isinstance(Sums[Ty].strategy().example(), Sums[Ty])
+        """
+        if (dom, cod) != (None, None):
+            raise ValueError("A sum has a single object, None.")
+        return cls.summand.strategy().map(lambda x: cls(*x.summands))
+
+    @classmethod
+    def generator_strategy(cls):
+        """
+        Generate the sums of one summand, that ``summand`` generates.
+
+        >>> from discopy.python import Ty
+        >>> assert len(Sums[Ty].generator_strategy().example()) == 1
+        """
+        return cls.summand.generator_strategy().map(cls)
+
     def __eq__(self, other):
         return type(self) is type(other) and self.inside == other.inside
 
@@ -3215,8 +3311,9 @@ class Additive[category](SymmetricCategory, TestableGeneric):
 
     @classmethod
     def Equation(cls, *terms: Additive) -> AbstractEquation:
-        """ The equation of the category between the arrows inside. """
-        return cls.category.Equation(*(term.inside for term in terms))
+        """ The arrows compared as the category compares those inside. """
+        return AbstractEquation(*terms).modulo(
+            lambda term: quotient(cls.category, term.inside))
 
     @property
     def dom(self) -> Sums:
@@ -3421,13 +3518,13 @@ class ClosedSymmetricCategory[
 
     @axiom
     def currying_symmetry[Γ: Obj[C0], E: Obj[C0], Z: Obj[C0]](
-            cls, f: Hom[C1, Tensor[Γ, E], Z], exponent: Var[C0, E]
-    ) -> Equation[Hom[C1, Γ, Over[Z, E]]]:
+            cls, f: Hom[C1, Tensor[Γ, E], Z], dom: Var[C0, Γ],
+            exponent: Var[C0, E]) -> Equation[Hom[C1, Γ, Over[Z, E]]]:
         """ Currying on the left is currying on the right after a swap. """
-        n = len(exponent)
-        base = f.dom[:len(f.dom) - n]
         return cls.Equation(
-            f.curry(n), (cls.swap(exponent, base) >> f).curry(n, left=False))
+            f.curry(dom=dom, exponent=exponent),
+            (cls.swap(exponent, dom) >> f).curry(
+                dom=dom, exponent=exponent, left=False))
 
 
 class ClosedMarkovCategory[
@@ -3460,9 +3557,9 @@ class BalancedTracedCategory[
         """
         braid = cls.braid(x, x)
         return cls.Equation(
-            braid.trace(mem=x, left=True),  # ty: ignore[unknown-argument]
+            braid.trace(mem=x, left=True),
             cls.twist(x),
-            braid.trace(mem=x))  # ty: ignore[unknown-argument]
+            braid.trace(mem=x))
 
 
 class SymmetricFeedbackCategory[
@@ -3637,7 +3734,7 @@ class GoISituation[C0: ColouredMonoid, C1: GoISituation](
         inside = cls.laxator(dom, mem) >> f.bang() >> cls.colaxator(cod, mem)
         return cls.Equation(
             f.trace(
-                dom=dom, cod=cod, mem=mem  # ty: ignore[unknown-argument]
+                dom=dom, cod=cod, mem=mem
             ).bang(),
             inside.trace(
                 dom=cls.banged(dom), cod=cls.banged(cod),

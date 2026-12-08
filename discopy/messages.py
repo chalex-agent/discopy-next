@@ -43,6 +43,9 @@ STREAM_HEAD_MEMORY = (
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
+CURRY_FORMS = (
+    "Curry either a number of objects n or an exponent dom, exponent.")
+NOT_CURRIABLE = "Cannot curry {} with {}."
 NOT_ADJOINT = "{} and {} are not adjoints."
 NOT_EXPONENTIAL = "Expected {} to have an exponential type, got {}."
 NOT_MAPPING_OR_CALLABLE = "Expected a Mapping or a Callable, got {!r}."
@@ -123,6 +126,14 @@ ONLY_BIJECTION_INVERSE = (
     "Only a reindexing by bijections has an inverse: a function has no "
     "dagger.")
 NOT_ONE_ROW = "Expected one row, got {}."
+NOT_FACTOR = "Cannot factor {} out of {}."
+SEEDED_TRACE = (
+    "A trace of Python functions iterates from the default values of its "
+    "memory, so its fixed point depends on where it starts: a morphism does "
+    "not slide around it, and tracing a tensor one factor at a time restarts "
+    "the inner iteration, see rel-int/discopy-next#1001.")
+NO_FIXED_POINT = (
+    "No fixed point from {}: the iterates cycle every {} steps.")
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
     "from symmetric categories on, and there is no normal form for this "

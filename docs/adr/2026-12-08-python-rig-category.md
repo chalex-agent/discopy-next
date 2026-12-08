@@ -52,6 +52,17 @@ agreed with toumix, "@ means multiplicative tensor by default and | is oplus", f
 - `kleisli.additive` keeps one Python type per summand until its own merge.
 - `inverse` reads the bijections of a reindexing rather than a remembered swap: the inverse of
   any permutation of rows and values exists.
+- The trace of the product iterates from the default values of the memory and raises
+  `Divergence` when the iterates cycle, as the loop of `oplus_trace` does when it never exits.
+  A fixed point that depends on its seed makes the trace neither dinatural nor iterable one
+  factor at a time: `rig.Function` declares `trace_dinaturality_*`, `trace_iteration_*` and
+  `joining` broken, see [next#1001](https://github.com/rel-int/discopy-next/issues/1001).
+  The trace and currying laws are stated by object, see
+  [Trace and curry by object](2026-12-08-trace-and-curry-by-object.md).
+- The merge of the additive view forgets the tag and is natural, so the view is cocartesian.
+  A `CocartesianCategory`, the naturality of merge and noise moved out of
+  `BiproductCategory`, would be the parent of `AdditiveComarkov`; it is left to another pull
+  request.
 
 ## Status
 

@@ -44,14 +44,15 @@ from dataclasses import dataclass
 from itertools import accumulate, product
 from typing import Self, get_origin
 
-from discopy import messages
+from discopy import abc, messages
 from discopy.abc import (
     AdditiveComarkov, AdditiveTraced, CartesianCategory,
-    ClosedMarkovCategory, NearSemiring, RigCategory, TracedCategory)
+    ClosedMarkovCategory, NearSemiring, ResiduatedMonoid, RigCategory,
+    TracedCategory)
 from discopy.monoidal import List
-from discopy.testable import values
+from discopy.testable import Extensional, values
 from discopy.utils import (
-    AxiomError, assert_istraceable, category, factory_name, tuplify,
+    AxiomError, category, factory_name, tuplify,
     untuplify)
 from discopy.python import finset, function
 from discopy.python.function import check
@@ -60,12 +61,13 @@ Row = function.Ty
 """ A product of Python types, i.e. a list of them. """
 
 
-class Ty(List[Row], NearSemiring):
+class Ty(List[Row], NearSemiring, ResiduatedMonoid):
     """
     A sum of products of Python types, i.e. a list of rows: ``@`` is the
     product, which distributes the rows in lexicographic order, and ``|``
     the sum, which concatenates them. ``Ty(int, str)`` is the one row
-    int × str and ``Ty(int) | Ty(str)`` the sum int + str.
+    int × str and ``Ty(int) | Ty(str)`` the sum int + str, and ``<<`` and
+    ``>>`` the exponential, see :func:`exp`.
 
     Parameters:
         types : The types of the one row of the sum.
@@ -146,6 +148,44 @@ python.rig.Ty(str).
         return type(self)(*types) if isinstance(key, slice)\
             else type(self)(types)
 
+    def over(self, other: Ty) -> Ty:
+        """
+        The exponential ``self << other``, functions from ``other`` to
+        ``self``, see :func:`exp`.
+
+        >>> assert Ty(int) << Ty() == Ty(int) == Ty() >> Ty(int)
+        """
+        return exp(self, other)
+
+    under = over
+
+    def factor(self, other: Ty, left: bool = False) -> Ty:
+        """
+        The sum ``x`` such that ``x @ other == self``, or ``other @ x ==
+        self`` when ``left``.
+
+        Parameters:
+            other : The factor to take out.
+            left : Whether ``other`` is on the left.
+
+        Raises:
+            ValueError : When there is no such sum.
+
+        >>> X, M = Ty(int) | Ty(str), Ty(bool) | Ty()
+        >>> assert (X @ M).factor(M) == X == (M @ X).factor(M, left=True)
+        """
+        k = len(other.inside)
+        if k:
+            size = len(other.inside[0])
+            rows = self.inside[:len(self.inside) // k] if left\
+                else self.inside[::k]
+            result = self.from_rows(*(Row(*(
+                row.inside[size:] if left
+                else row.inside[:len(row) - size])) for row in rows))
+            if (other @ result if left else result @ other) == self:
+                return result
+        raise ValueError(messages.NOT_FACTOR.format(other, self))
+
     @classmethod
     def cast(cls, atoms) -> Ty:
         """
@@ -185,6 +225,16 @@ python.rig.Ty(str).
         rows = st.lists(st.sampled_from((bool, type(None))), max_size=2)
         return st.lists(rows, max_size=2).map(
             lambda rows: cls.from_rows(*(Row(*row) for row in rows)))
+
+    @classmethod
+    def generator_strategy(cls):
+        """
+        Generate the sums of one row of one type, ``bool`` or ``None``.
+
+        >>> assert len(Ty.generator_strategy().example().inside) == 1
+        """
+        from hypothesis import strategies as st
+        return st.sampled_from((bool, type(None))).map(cls)
 
     def split(self, args: tuple) -> tuple[tuple, int]:
         """
@@ -229,7 +279,10 @@ python.rig.Ty(str).
 
 def exp(base: Ty, exponent: Ty) -> Ty:
     """
-    The exponential of a product of Python types by another.
+    The exponential of a sum of products of Python types by another, i.e.
+    the type of the functions from ``exponent`` to ``base``: the base
+    itself when the exponent is the unit ``Ty()``, a ``Callable`` from
+    types to a tuple of types between rows, from sum to sum otherwise.
 
     Parameters:
         base : The base types.
@@ -237,11 +290,81 @@ def exp(base: Ty, exponent: Ty) -> Ty:
 
     >>> exp(Ty(int), Ty(str, str))
     python.rig.Ty(collections.abc.Callable[[str, str], tuple[int]])
+    >>> assert exp(Ty(int), Ty()) == Ty(int)
+    >>> assert exponential(exp(Ty(int), Ty(str) | Ty()).row.inside[0]) == (
+    ...     Ty(int), Ty(str) | Ty())
     """
     base, exponent = map(Ty.cast, (base, exponent))
-    return Ty(Callable[
-        list(exponent.row.inside),  # ty: ignore[invalid-type-form]
-        tuple[base.row.inside]])  # ty: ignore[invalid-type-form]
+    if exponent == Ty():
+        return base
+    if len(base.inside) == len(exponent.inside) == 1:
+        return Ty(Callable[
+            list(exponent.row.inside),  # ty: ignore[invalid-type-form]
+            tuple[base.row.inside]])  # ty: ignore[invalid-type-form]
+    return Ty(Callable[[exponent], base])  # ty: ignore[invalid-type-form]
+
+
+def exponential(typ) -> tuple[Ty, Ty] | None:
+    """
+    The base and the exponent of a type built by :func:`exp`, or ``None``
+    for any other type.
+
+    Parameters:
+        typ : The type, e.g. ``Callable[[int], tuple[str]]``.
+
+    >>> assert exponential(exp(Ty(int), Ty(str)).row.inside[0]) == (
+    ...     Ty(int), Ty(str))
+    >>> assert exponential(int) is None
+    """
+    if get_origin(typ) is not Callable:
+        return None
+    *exponent, base = typ.__args__
+    if isinstance(base, Ty):
+        return base, exponent[0]
+    if get_origin(base) is not tuple:
+        return None
+    return Ty(*base.__args__), Ty(*exponent)
+
+
+class Divergence(ValueError):
+    """
+    A trace with no fixed point to reach: its iterates cycle, or its memory
+    has no value to start from.
+
+    >>> Function(lambda x: not x, bool, bool).fix()()
+    Traceback (most recent call last):
+    ...
+    discopy.python.rig.Divergence: No fixed point from ((False,), 0): \
+the iterates cycle every 2 steps.
+    """
+
+
+def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
+    """
+    The fixed point of ``step`` reached by iterating it from ``seed``,
+    found by Brent's cycle detection, which compares iterates for equality
+    and never hashes them. It stops on every finite type; on an infinite one
+    it runs as long as the iterates neither repeat nor stop.
+
+    Parameters:
+        step : The function to iterate.
+        seed : The first iterate.
+
+    Raises:
+        Divergence : When the iterates cycle with no fixed point.
+
+    >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
+    """
+    power = length = 1
+    tortoise, hare = seed, step(seed)
+    while tortoise != hare:
+        if power == length:
+            tortoise, power, length = hare, 2 * power, 0
+        hare = step(hare)
+        length += 1
+    if length > 1:
+        raise Divergence(messages.NO_FIXED_POINT.format(seed, length))
+    return hare
 
 
 @dataclass(frozen=True)
@@ -342,6 +465,16 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
     """
     ob = Ty
 
+    joining = TracedCategory.joining.failing(messages.SEEDED_TRACE)
+    trace_iteration_left = TracedCategory.trace_iteration_left.failing(
+        messages.SEEDED_TRACE)
+    trace_iteration_right = TracedCategory.trace_iteration_right.failing(
+        messages.SEEDED_TRACE)
+    trace_dinaturality_left = TracedCategory.trace_dinaturality_left\
+        .failing(messages.SEEDED_TRACE)
+    trace_dinaturality_right = TracedCategory.trace_dinaturality_right\
+        .failing(messages.SEEDED_TRACE)
+
     @classmethod
     def id(cls, dom: Ty | type | tuple = ()) -> Self:
         """
@@ -365,7 +498,66 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         dom = cls.ob.cast(dom)
         return tuple(
             dom.join(xs, tag) for tag, row in enumerate(dom.inside)
-            for xs in product(*map(values, row.inside)))
+            for xs in product(*map(cls.sample, row.inside)))
+
+    @classmethod
+    def sample(cls, typ) -> tuple:
+        """
+        The values of a type an extensional equation calls functions on:
+        :func:`testable.values <discopy.testable.values>`, and for the
+        exponential of ``base`` by ``exponent`` the constant functions, one
+        for each argument of ``base``.
+
+        >>> f, g = Function.sample(exp(Ty(bool), Ty(int)).row.inside[0])
+        >>> assert (f(42), g(42)) == (False, True)
+        """
+        parts = exponential(typ)
+        if parts is None:
+            return values(typ)
+        base, _ = parts
+
+        def constant(point):
+            return lambda *_: base.wrap(*base.split(point))
+        return tuple(map(constant, cls.arguments(base)))
+
+    @classmethod
+    def graph(cls, term: Function) -> tuple:
+        """
+        The graph of a function on the arguments of its domain, in their
+        order, which those of a function type do not show since they are
+        functions themselves: for each, the tag and values of its output, a
+        function among them replaced by its own graph, or ``None`` when the
+        function diverges, see :class:`Divergence`.
+
+        >>> f = Function(lambda x: lambda y: x, bool, exp(Ty(bool), Ty(bool)))
+        >>> assert Function.graph(f) == (
+        ...     (0, (((0, (False, )), (0, (False, ))), )),
+        ...     (0, (((0, (True, )), (0, (True, ))), )))
+        """
+        def normal(x, typ):
+            parts = exponential(typ)
+            return x if parts is None else cls.graph(cls(x, *parts[::-1]))
+
+        def point(args):
+            try:
+                xs, tag = term.cod.unwrap(term(*args))
+            except Divergence:
+                return None
+            return tag, tuple(map(normal, xs, term.cod.inside[tag].inside))
+        return tuple(map(point, cls.arguments(term.dom)))
+
+    @classmethod
+    def Equation(cls, *terms: Function) -> Extensional:
+        """
+        The equation of functions, compared by their :meth:`graph`.
+
+        >>> f = Function(lambda x: lambda y: x and y, bool,
+        ...              exp(Ty(bool), Ty(bool)))
+        >>> g = Function(lambda x: lambda y: y and x, bool,
+        ...              exp(Ty(bool), Ty(bool)))
+        >>> assert Function.Equation(f, g)
+        """
+        return Extensional(*terms).modulo(cls.graph)
 
     def __call__(self, *args):
         if self.type_checking:
@@ -553,37 +745,78 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
             base : The output type.
             exponent : The input type.
             left : Whether to take the function on the left or right.
+
+        >>> X = Ty(int) | Ty(str)
+        >>> f = Function.ev(Ty(int), X)
+        >>> assert f(lambda x, tag: len(x) if tag else x, "ab", 1) == 2
         """
         base, exponent = map(cls.ob.cast, (base, exponent))
-        if left:
-            dom, cod = cls.exp(base, exponent) @ exponent, base
-            return cls(lambda f, *xs: f(*xs), dom, cod)
-        dom, cod = exponent @ cls.exp(base, exponent), base
-        return cls(lambda *xs: xs[-1](*xs[:-1]), dom, cod)
+        if exponent == Ty():
+            return cls.id(base)
+        function = cls.exp(base, exponent)
+        dom = function @ exponent if left else exponent @ function
 
-    def curry(self, n=1, left=True) -> Self:
+        def inside(*args):
+            xs, tag = dom.split(args)
+            g, xs = (xs[0], xs[1:]) if left else (xs[-1], xs[:-1])
+            return g(*exponent.join(xs, tag))
+        return cls(inside, dom, base)
+
+    def curry(self, n=None, left=True, *, dom=None, exponent=None) -> Self:
         """
-        Currying, i.e. turn a binary function into a function-valued function.
-        Currying no type is the identity.
+        Currying, i.e. turn a function on ``dom @ exponent`` into a
+        function from ``dom`` to the functions on ``exponent``, or on
+        ``exponent @ dom`` when not ``left``. Currying the unit ``Ty()`` is
+        the identity.
 
         Parameters:
-            n : The number of types to curry.
+            n : The number of types to curry, of a domain of one row.
             left : Whether to curry on the left or right.
+            dom : The domain of the result.
+            exponent : The sum to curry.
 
         Raises:
             ValueError : When ``n`` is negative or more than the domain has.
+
+        Example
+        -------
+        >>> X = Ty(int) | Ty(str)
+        >>> f = Function(lambda x, y, tag: x + (len(y) if tag else y),
+        ...              Ty(int) @ X, int)
+        >>> assert f.curry(exponent=X)(1)("ab", 1) == 3
         """
-        if n < 0 or n > len(self.dom):
-            raise ValueError(messages.NOT_SPLITTABLE.format(n, self.dom))
-        if not n:
+        if n is not None and (dom, exponent) != (None, None):
+            raise TypeError(messages.CURRY_FORMS)
+        if (dom, exponent) == (None, None):
+            n = 1 if n is None else n
+            if n < 0 or n > len(self.dom):
+                raise ValueError(messages.NOT_SPLITTABLE.format(n, self.dom))
+            exponent = self.dom[len(self.dom) - n:] if left\
+                else self.dom[:n]
+        try:
+            exponent = self.dom.factor(self.ob.cast(dom), left)\
+                if exponent is None else self.ob.cast(exponent)
+            dom = self.dom.factor(exponent, not left) if dom is None\
+                else self.ob.cast(dom)
+        except ValueError as error:
+            raise AxiomError(
+                messages.NOT_CURRIABLE.format(self, exponent)) from error
+        if self.dom != (dom @ exponent if left else exponent @ dom):
+            raise AxiomError(messages.NOT_CURRIABLE.format(self, exponent))
+        if exponent == Ty():
             return self
-        if left:
-            dom = self.dom[:len(self.dom) - n]
-            cod = self.exp(self.cod, self.dom[len(self.dom) - n:])
-        else:
-            dom, cod = self.dom[n:], self.exp(self.cod, self.dom[:n])
-        return type(self)(lambda *xs: lambda *ys: self(
-            *(xs + ys) if left else (ys + xs)), dom, cod)
+        m, k = len(dom.inside), len(exponent.inside)
+
+        def inside(*args):
+            xs, i = dom.split(args)
+
+            def curried(*args):
+                ys, j = exponent.split(args)
+                return self(*self.dom.join(
+                    xs + ys, i * k + j) if left else self.dom.join(
+                    ys + xs, j * m + i))
+            return curried
+        return type(self)(inside, dom, self.exp(self.cod, exponent))
 
     def base_and_exponent(self, n: int, left: bool) -> tuple[Ty, Ty]:
         """
@@ -595,8 +828,8 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
             left : Whether to uncurry on the left or right.
 
         Raises:
-            ValueError : When the codomain is not one ``Callable`` type
-                returning a ``tuple``, or its exponent has more than ``n``
+            ValueError : When the codomain is not one type built by
+                :func:`exp`, or its exponent is a row of more than ``n``
                 types.
 
         Example
@@ -608,18 +841,38 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         >>> assert f.curry(left=False).uncurry(left=False)(5, 2) == 3
         """
         # pylint: disable=unused-argument  # an exponential has no side
-        function_type = self.cod.inside[0].inside[0] if len(
+        parts = exponential(self.cod.inside[0].inside[0]) if len(
             self.cod.inside) == 1 and len(self.cod) == 1 else None
-        if get_origin(function_type) is not Callable:
+        if parts is None:
             raise ValueError(messages.NOT_EXPONENTIAL.format(self, self.cod))
-        *exponent, base = function_type.__args__
-        if get_origin(base) is not tuple:
-            raise ValueError(messages.NOT_EXPONENTIAL.format(self, self.cod))
-        base, exponent = Ty(*base.__args__), Ty(*exponent)
-        if n < len(exponent):
+        base, exponent = parts
+        if len(exponent.inside) == 1 and n < len(exponent):
             raise ValueError(messages.NOT_UNCURRIABLE.format(
                 n, len(exponent), self.cod))
         return base, exponent
+
+    def uncurry(self, n=1, left=True) -> Self:
+        """
+        Uncurry a function by composing it with :meth:`ev`, an exponent
+        that is a sum of several rows in one step, see
+        :meth:`~discopy.abc.ClosedMonoidalCategory.uncurry`.
+
+        Parameters:
+            n : The number of types to uncurry.
+            left : Whether to uncurry on the left or right.
+
+        >>> X = Ty(int) | Ty(str)
+        >>> f = Function(lambda x, y, tag: x + (len(y) if tag else y),
+        ...              Ty(int) @ X, int)
+        >>> assert f.curry(dom=int).uncurry()(1, 2, 0) == 3
+        """
+        if not n:
+            return self
+        base, exponent = self.base_and_exponent(n, left)
+        if len(exponent.inside) == 1:
+            return ClosedMarkovCategory.uncurry(self, n, left)
+        return self @ exponent >> self.ev(base, exponent) if left\
+            else exponent @ self >> self.ev(base, exponent, False)
 
     def fix(self, n=1) -> Self:
         """
@@ -627,8 +880,7 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         the last ``n`` types ``X`` of its domain, i.e. ``fix(f) : A -> X``
         sends ``a`` to the fixed point of ``x -> f(a, x)`` reached by
         iteration from the default instance ``t()`` of each traced type
-        ``t``, e.g. ``0`` for ``int``, which stops when two iterates are
-        equal.
+        ``t``, e.g. ``0`` for ``int``, see :func:`fixed_point`.
 
         Parameters:
             n : The number of types to take the fixed point over.
@@ -639,59 +891,127 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
 
         >>> phi = Function(lambda x: 1 + x / (1 + x), float, float).fix()
         >>> assert phi() == (1 + 5 ** .5) / 2
-
-        Note
-        ----
-        A feedback with no fixed point reachable from the seed does not
-        terminate, as the function it would compute has no value.
         """
         if n < 0 or n > len(self.dom):
-            raise ValueError
+            raise ValueError(messages.NOT_SPLITTABLE.format(n, self.dom))
         if n == 0:
             return self
         traced = self.dom[len(self.dom) - n:]
         if self.cod != traced:
             raise AxiomError(messages.NOT_TRACEABLE.format(traced, self.cod))
+        return (self >> self.copy(traced)).trace(
+            dom=self.dom[:len(self.dom) - n], cod=traced, mem=traced)
 
-        def inside(*xs):
-            ys = tuple(t() for t in traced.row.inside)
-            while (zs := tuplify(self(*xs, *ys), n)) != ys:
-                ys = zs
-            return untuplify(ys)
-        return type(self)(inside, self.dom[:len(self.dom) - n], self.cod)
-
-    def trace(self, n=1, left=False):
+    def trace(self, n=None, left=False, *, dom=None, cod=None, mem=None):
         """
-        The multiplicative trace of a function ``f : A @ X -> B @ X`` over
-        the last ``n`` types ``X``, i.e. the function sending ``a`` to the
-        ``B`` part of ``f(a, x)`` at the fixed point ``x`` of ``x -> f(a, x)``
-        given by :meth:`fix`: the trace of a cartesian category with a
-        fixed-point operator, see `nLab
-        <https://ncatlab.org/nlab/show/traced+monoidal+category>`_.
+        The multiplicative trace of a function ``f : dom @ mem -> cod @
+        mem``, or ``mem @ dom -> mem @ cod`` when ``left``: it sends ``a``
+        to the ``cod`` part of ``f(a, m)`` at the fixed point ``m`` of
+        ``m -> f(a, m)``, reached from the default values of the first row
+        of ``mem``, see :func:`fixed_point`. It is the trace of a cartesian
+        category with a fixed-point operator, see `nLab
+        <https://ncatlab.org/nlab/show/traced+monoidal+category>`_, but the
+        fixed point depends on where the iteration starts, so the trace is
+        not dinatural.
 
         Parameters:
-            n : The number of types to trace over.
-            left : Whether to trace the first ``n`` types instead, see
-                :meth:`~discopy.abc.SymmetricCategory.left_trace`.
+            n : The number of types to trace over, of a codomain of one row.
+            left : Whether to trace on the left.
+            dom : The domain of the trace.
+            cod : The codomain of the trace.
+            mem : The sum to trace over.
 
         Example
         -------
         >>> f = Function(lambda x, y: (x + y, 1), (int, int), (int, int))
-        >>> assert f.trace()(5) == 6
+        >>> assert f.trace()(5) == f.trace(mem=int)(5) == 6
         >>> g = Function(lambda y, x: (1, x + y), (int, int), (int, int))
         >>> assert g.trace(left=True)(5) == 6
+        >>> M = Ty(int) | Ty(str)
+        >>> h = Function(lambda x, m, tag: ((x + len(m), m), 1) if tag
+        ...              else ((x, str(x)), 1), Ty(int) @ M, Ty(int) @ M)
+        >>> assert h.trace(mem=M)(42) == 44
         """
+        if n is not None and (dom, cod, mem) != (None, None, None):
+            raise TypeError(messages.FEEDBACK_FORMS)
         if n == 0:
             return self
-        if left:
-            return self.left_trace(n)
-        assert_istraceable(self, n)
-        dom, cod, traced = self.dom[:-n], self.cod[:-n], self.dom[-n:]
-        fixed = (self >> self.discard(cod) @ traced).fix(n)
-        return self.copy(dom) >> dom @ fixed\
-            >> self >> cod @ self.discard(traced)
+        if (dom, cod, mem) == (None, None, None):
+            n = 1 if n is None else n
+            if not 0 <= n <= len(self.cod):
+                raise ValueError(messages.NOT_SPLITTABLE.format(n, self.cod))
+            mem = self.cod[:n] if left else self.cod[len(self.cod) - n:]
+        dom, cod = (x if x is None else self.ob.cast(x) for x in (dom, cod))
+        try:
+            if mem is None:
+                mem = self.dom.factor(dom, not left) if cod is None\
+                    else self.cod.factor(cod, not left)
+            mem = self.ob.cast(mem)
+            dom = self.dom.factor(mem, left) if dom is None else dom
+            cod = self.cod.factor(mem, left) if cod is None else cod
+        except ValueError as error:
+            raise AxiomError(
+                messages.NOT_TRACEABLE.format(self, mem)) from error
+        if (self.dom, self.cod) != ((mem @ dom, mem @ cod) if left
+                                    else (dom @ mem, cod @ mem)):
+            raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
+        if mem == Ty():
+            return self
+        k, m, c = len(mem.inside), len(dom.inside), len(cod.inside)
+
+        def inside(*args):
+            xs, i = dom.split(args)
+
+            def step(state):
+                ms, j = state
+                ys, tag = self.apply(
+                    ms + xs, j * m + i) if left else self.apply(
+                    xs + ms, i * k + j)
+                l, t = divmod(tag, c) if left else divmod(tag, k)[::-1]
+                size = len(mem.inside[l]) if left\
+                    else len(ys) - len(mem.inside[l])
+                (ms, ys) = (ys[:size], ys[size:])
+                return ((ys, t), (ms, l)) if left else ((ms, t), (ys, l))
+            if not k:
+                raise Divergence(messages.NO_FIXED_POINT.format(args, 0))
+            seed = tuple(typ() for typ in mem.inside[0].inside), 0
+            (ys, t), _ = step(fixed_point(lambda s: step(s)[1], seed))
+            return cod.wrap(ys, t)
+        return type(self)(inside, dom, cod)
 
     exp = over = under = staticmethod(lambda x, y: exp(x, y))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None):
+        """
+        Generate tabled functions: each point of ``dom``, a row and a value
+        for each of its types, goes to a point of ``cod`` drawn at random,
+        rejecting a domain with points and a codomain with none.
+
+        >>> f = Function.strategy(dom=Ty(bool), cod=Ty(bool)).example()
+        >>> assert f(True) in (False, True)
+        """
+        from hypothesis import reject, strategies as st
+
+        def points(x: Ty) -> list[tuple[int, tuple]]:
+            return [(tag, xs) for tag, row in enumerate(x.inside)
+                    for xs in product(*map(values, row.inside))]
+
+        @st.composite
+        def functions(draw):
+            x, y = (draw(cls.ob.strategy()) if z is None else cls.ob.cast(z)
+                    for z in (dom, cod))
+            if points(x) and not points(y):
+                return reject()
+            table = {
+                point: draw(st.sampled_from(points(y))) for point in points(x)}
+
+            def inside(*args):
+                xs, tag = x.split(args)
+                tag, ys = table[(tag, tuple(xs))]
+                return y.wrap(ys, tag)
+            return cls(inside, x, y)
+        return functions()
 
     @classmethod
     def oplus_swap(cls, x: Ty, y: Ty) -> Self:
@@ -726,7 +1046,8 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
     def oplus_trace(self, n=1) -> Self:
         """
         The trace of the sum, i.e. a loop: an output on one of the last
-        ``n`` rows goes back in on the same row of the domain.
+        ``n`` rows goes back in on the same row of the domain, until it
+        comes out on another, see :func:`fixed_point`.
 
         Parameters:
             n : The number of rows to trace over.
@@ -742,10 +1063,14 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         cod = self.cod.from_rows(*self.cod.inside[:-n])
         m, k = len(dom.inside), len(cod.inside)
 
+        def step(state):
+            xs, tag = state
+            return state if tag < k else self.apply(xs, tag - k + m)
+
         def inside(*args):
-            xs, tag = self.apply(*dom.split(args))
-            while tag >= k:
-                xs, tag = self.apply(xs, tag - k + m)
+            xs, tag = fixed_point(step, self.apply(*dom.split(args)))
+            if tag >= k:
+                raise Divergence(messages.NO_FIXED_POINT.format(args, 1))
             return cod.wrap(xs, tag)
         return type(self)(inside, dom, cod)
 
@@ -773,7 +1098,7 @@ class Function(function.Function, RigCategory, ClosedMarkovCategory,
         return Additive
 
 
-class Additive(AdditiveComarkov, AdditiveTraced):
+class Additive(AdditiveComarkov, AdditiveTraced, abc.Additive[Function]):
     """
     Python functions with the disjoint union as tensor: the additive view
     of the rig category :class:`Function`, a comarkov category whose merge
@@ -793,6 +1118,19 @@ class Additive(AdditiveComarkov, AdditiveTraced):
     """
     category = Function
     inside: Function
+
+    @classmethod
+    def strategy(cls, dom=None, cod=None):
+        """
+        Generate the functions :meth:`Function.strategy` generates, between
+        the sums inside ``dom`` and ``cod``.
+
+        >>> f = Additive.strategy(dom=int, cod=Ty(bool) | Ty()).example()
+        >>> assert f.dom == Additive.ob(int)
+        """
+        dom, cod = (x if x is None else cls.ob.cast(x).inside
+                    for x in (dom, cod))
+        return Function.strategy(dom=dom, cod=cod).map(cls)
 
     def __init__(self, inside, dom=None, cod=None):
         if dom is not None or cod is not None:

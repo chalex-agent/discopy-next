@@ -10,6 +10,7 @@ from discopy.quantum import zx
 from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
+from discopy.testable import AxiomFailure
 from discopy.utils import AxiomError
 
 
@@ -111,6 +112,23 @@ def test_trace_axioms():
     assert eq((h @ X >> f).trace(), h >> f.trace())  # Left-naturality
     assert eq((f >> h @ X).trace(), f.trace() >> h)  # Right-naturality
     assert eq((X @ f).trace(), X @ f.trace())  # Superposing
+
+
+def test_curry_and_trace_of_a_sum():
+    """ Currying the unit is the identity on objects too, and a seeded trace
+    is not dinatural: the counterexample of the review of the rig. """
+    assert exp(Ty(int), Ty()) == Ty(int)
+    assert Function.currying_eta_left(Ty(int), Ty())
+    B = Ty(bool)
+    f = Function(lambda m: (m, not m), B, B @ B)
+    g = Function(lambda n: not n, B, B)
+    assert (f >> B @ g).trace()() is False and (g >> f).trace()() is True
+    with raises(AxiomFailure):
+        Function.trace_dinaturality_right(f=f, g=g, dom=Ty(), cod=Ty())
+    X = Ty(int) | Ty(str)
+    h = Function(lambda x, y, tag: x + (len(y) if tag else y), Ty(int) @ X,
+                 int)
+    assert h.curry(exponent=X).uncurry()(1, "ab", 1) == 3
 
 
 def test_list_generic_in_function():
