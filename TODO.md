@@ -7,6 +7,6 @@
 > > Yes, start slice 1 with markov, comarkov and biproduct
 
 - [x] `markov.Diagram.cofunction`, `comarkov.Diagram.function` and `biproduct.Diagram.matrix` widen a block per object into one native box, as `symmetric.Diagram.permutation` does since #514
-- [WIP] @T-f537021b-2026-12-08 11:00 `markov.Functor`, `comarkov.Functor` and `biproduct.Functor` call that method on their codomain, with no `hasattr(self.cod.ar, ...)`
+- [x] `markov.Functor`, `comarkov.Functor` and `biproduct.Functor` call that method on their codomain, with no `hasattr(self.cod.ar, ...)`
 - [ ] a test that fails on `main`: a functor into a free Markov category sends a cofunction to one box through `cofunction`
 - [ ] a `changelog.d/` fragment, every check of CONTRIBUTING.md
