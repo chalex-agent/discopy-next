@@ -227,10 +227,16 @@ them all, and the search adds a new one at each turn. Where no step repeats, `no
 has the fuel to end on a staircase where no right interchanger applies
 (`lastReduct_irreducible`), so completeness of the normal form
 (`lastReduct_eq_of_equiv`) reduces to Delpeuch and Vicary's theorem that an
-interchange class has at most one such staircase (`irreducible_unique`),
-unproved; Python agrees with it on all 10,086 interchange classes of
-staircases of up to four boxes, from a test alphabet of six generators, on
-types of up to two wires. Locations, and so
+interchange class has at most one such staircase (`irreducible_unique`). That
+theorem is proved by Newman's lemma
+(`DisCoLean/Mathlib/Logic/Relation.lean`): right interchangers are locally
+confluent (`move_locallyConfluent`), each overlap closing by commuting two
+moves or by a hexagon on three boxes, and they terminate from any staircase of
+a class that has an irreducible one (`acc_of_irreducible`), unproved. Python
+agrees with both on all 10,086 interchange classes of staircases of up to four
+boxes, from a test alphabet of six generators, on types of up to two wires:
+none has two irreducible staircases, and the 584 whose right interchangers
+cycle are exactly those with none. Locations, and so
 `Diagram.place`, are not modelled. `Typing.lean` checks these against the
 Python doctests: `f @ X >> X @ g` has an orbit of two, four independent
 boxes one of 24, a scalar does not cross a wire, `e >> s` interchanges two

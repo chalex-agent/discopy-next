@@ -3,6 +3,7 @@ import Mathlib.Data.List.Permutation
 import Mathlib.Data.List.Perm.Subperm
 import Mathlib.Algebra.BigOperators.Group.List.Basic
 import DisCoLean.Monoidal.Model
+import DisCoLean.Mathlib.Logic.Relation
 
 /-!
 # Normalisation up to interchange
@@ -199,7 +200,7 @@ theorem itemList_perm_of_steps [P.Discrete] {x y : Diagram P} (hx : x.isStaircas
   rw [ite_eq_left hx] at h
   simp only [List.mem_flatMap, List.mem_range, List.mem_filterMap] at h
   obtain ⟨k, -, left, -, hg'⟩ := h
-  obtain ⟨l0, l1, m0, m1, c0, c1, off0, off1, o0, o1, -, hfin, hgin, h0, h1, hi0, hi1, -⟩ :=
+  obtain ⟨l0, l1, m0, m1, c0, c1, off0, off1, o0, o1, hfin, hgin, -, -, h0, h1, hi0, hi1, -⟩ :=
     swapAt?_discrete hy hg'
   simp only [itemList]
   rw [hgin]
@@ -644,12 +645,545 @@ theorem lastReduct_irreducible [P.Discrete] {f : Diagram P} (hf : normalisable f
       · exact hf1 (List.mem_cons_of_mem _ hx)
       · exact hs1 hx
 
+/-! ## Uniqueness of the normal form
+
+`normalize` makes right interchangers. On the items of a staircase they are
+locally confluent: two at distant layers commute and two at adjacent layers
+close a hexagon. Each lifts to the staircase, and each interchanger of a
+staircase is a right interchanger one way or the other, so Newman's lemma
+makes the irreducible staircase of a class unique where right interchangers
+terminate. -/
+
+end DisCoLean.Monoidal.Diagram
+
+namespace DisCoLean.Monoidal.Diagram
+
+variable {S : Signature} {P : Plumbing S}
+
+/-- An item of a staircase: its box or plumbing, at its offset. -/
+abbrev Item (P : Plumbing S) := Layer.Component P × Nat
+
+/-- A right interchanger on items: the upper of items `k` and `k + 1` goes
+first when it is strictly left of the lower. -/
+def moveItems (I : List (Item P)) (k : Nat) : Option (List (Item P)) :=
+  match I.drop k with
+  | (c0, o0) :: (c1, o1) :: _ =>
+    if o1 + c1.dom.length ≤ o0 then
+      some (I.take k ++ (c1, o1) :: (c0, o0 + c1.cod.length - c1.dom.length) :: I.drop (k + 2))
+    else none
+  | _ => none
+
+/-- One right interchanger on items, anywhere. -/
+def MoveItems (I J : List (Item P)) : Prop := ∃ k, moveItems I k = some J
+
+theorem moveItems_zero (c0 : Layer.Component P) (o0 : Nat) (c1 : Layer.Component P) (o1 : Nat)
+    (R : List (Item P)) : moveItems ((c0, o0) :: (c1, o1) :: R) 0 =
+      if o1 + c1.dom.length ≤ o0 then
+        some ((c1, o1) :: (c0, o0 + c1.cod.length - c1.dom.length) :: R) else none := by
+  simp [moveItems]
+
+theorem moveItems_append (A I : List (Item P)) (k : Nat) :
+    moveItems (A ++ I) (A.length + k) = (moveItems I k).map (A ++ ·) := by
+  have hd : ∀ n, (A ++ I).drop (A.length + n) = I.drop n := fun n => by
+    simp [List.drop_append]
+  have ht : (A ++ I).take (A.length + k) = A ++ I.take k := by
+    simp [List.take_append]
+  unfold moveItems
+  rw [hd k, ht, show A.length + k + 2 = A.length + (k + 2) by omega, hd]
+  split
+  · split <;> simp
+  · rfl
+
+theorem moveItems_short {I : List (Item P)} {k : Nat} (h : I.length ≤ k + 1) :
+    moveItems I k = none := by
+  unfold moveItems
+  have : (I.drop k).length ≤ 1 := by simp; omega
+  split
+  · rename_i hd; rw [hd] at this; simp at this
+  · rfl
+
+theorem MoveItems.append_left (A : List (Item P)) {I J : List (Item P)} (h : MoveItems I J) :
+    MoveItems (A ++ I) (A ++ J) := by
+  obtain ⟨k, hk⟩ := h
+  exact ⟨A.length + k, by rw [moveItems_append, hk]; rfl⟩
+
+/-- Two right interchangers at the bottom and anywhere above it join. -/
+theorem moveItems_join_zero {I J1 J2 : List (Item P)} {t : Nat} (h1 : moveItems I 0 = some J1)
+    (h2 : moveItems I t = some J2) :
+    Relation.Join (Relation.ReflTransGen MoveItems) J1 J2 := by
+  match I, t with
+  | [], _ => simp [moveItems] at h1
+  | [_], _ => simp [moveItems] at h1
+  | (ca, x) :: (cb, y) :: B, 0 =>
+    rw [h1] at h2; cases h2; exact ⟨_, .refl, .refl⟩
+  | (ca, x) :: (cb, y) :: B, 1 =>
+    rw [moveItems_zero] at h1
+    split_ifs at h1 with hab
+    cases h1
+    have h2' := h2
+    rw [show ((ca, x) :: (cb, y) :: B : List (Item P)) = [(ca, x)] ++ ((cb, y) :: B) from rfl,
+      show (1 : Nat) = [(ca, x)].length + 0 from rfl, moveItems_append] at h2'
+    match B, h2' with
+    | [], h2' => simp [moveItems] at h2'
+    | (cc, z) :: B', h2' =>
+      rw [moveItems_zero] at h2'
+      by_cases hbc : z + cc.dom.length ≤ y
+      swap
+      · rw [ite_eq_right hbc] at h2'; cases h2'
+      rw [ite_eq_left hbc] at h2'
+      simp only [Option.map_some, Option.some.injEq] at h2'
+      subst h2'
+      refine ⟨(cc, z) :: (cb, y + cc.cod.length - cc.dom.length) ::
+          (ca, x + cb.cod.length - cb.dom.length + cc.cod.length - cc.dom.length) :: B',
+        .tail (b := (cb, y) :: (cc, z) :: (ca, x + cb.cod.length - cb.dom.length +
+          cc.cod.length - cc.dom.length) :: B') (.single ⟨1, ?_⟩) ⟨0, ?_⟩,
+        .tail (b := (cc, z) :: (ca, x + cc.cod.length - cc.dom.length) ::
+          (cb, y + cc.cod.length - cc.dom.length) :: B') (.single ⟨0, ?_⟩) ⟨1, ?_⟩⟩
+      · rw [show ((cb, y) :: (ca, x + cb.cod.length - cb.dom.length) :: (cc, z) :: B' :
+            List (Item P)) = [(cb, y)] ++ ((ca, x + cb.cod.length - cb.dom.length) :: (cc, z) :: B')
+            from rfl, show (1 : Nat) = [(cb, y)].length + 0 from rfl, moveItems_append,
+          moveItems_zero, ite_eq_left (by omega)]
+        rfl
+      · rw [moveItems_zero, ite_eq_left (by omega)]
+      · simp only [List.singleton_append]
+        rw [moveItems_zero, ite_eq_left (by omega)]
+      · rw [show ((cc, z) :: (ca, x + cc.cod.length - cc.dom.length) ::
+              (cb, y + cc.cod.length - cc.dom.length) :: B' : List (Item P)) =
+            [(cc, z)] ++ ((ca, x + cc.cod.length - cc.dom.length) ::
+              (cb, y + cc.cod.length - cc.dom.length) :: B') from rfl,
+          show (1 : Nat) = [(cc, z)].length + 0 from rfl, moveItems_append,
+          moveItems_zero, ite_eq_left (by omega)]
+        simp only [Option.map_some, List.singleton_append, Option.some.injEq, List.cons.injEq,
+          Prod.mk.injEq, true_and, and_true]
+        omega
+  | (ca, x) :: (cb, y) :: B, t + 2 =>
+    rw [moveItems_zero] at h1
+    split_ifs at h1 with hab
+    cases h1
+    rw [show ((ca, x) :: (cb, y) :: B : List (Item P)) = [(ca, x), (cb, y)] ++ B from rfl,
+      show t + 2 = [(ca, x), (cb, y)].length + t by simp; omega, moveItems_append] at h2
+    obtain ⟨K, hK, rfl⟩ := Option.map_eq_some_iff.1 h2
+    refine ⟨(cb, y) :: (ca, x + cb.cod.length - cb.dom.length) :: K,
+      .single ⟨t + 2, ?_⟩, .single ⟨0, ?_⟩⟩
+    · rw [show ((cb, y) :: (ca, x + cb.cod.length - cb.dom.length) :: B : List (Item P)) =
+          [(cb, y), (ca, x + cb.cod.length - cb.dom.length)] ++ B from rfl,
+        show t + 2 = [(cb, y), (ca, x + cb.cod.length - cb.dom.length)].length + t by simp; omega,
+        moveItems_append, hK]
+      rfl
+    · simp only [List.cons_append, List.nil_append]
+      rw [moveItems_zero, ite_eq_left hab]
+
+/-- Right interchangers on items are locally confluent. -/
+theorem moveItems_locallyConfluent : Relation.LocallyConfluent (MoveItems (P := P)) := by
+  suffices key : ∀ (I J1 J2 : List (Item P)) (i j : Nat), i ≤ j → moveItems I i = some J1 →
+      moveItems I j = some J2 → Relation.Join (Relation.ReflTransGen MoveItems) J1 J2 by
+    rintro I J1 J2 ⟨i, h1⟩ ⟨j, h2⟩
+    rcases Nat.le_total i j with hij | hij
+    · exact key I J1 J2 i j hij h1 h2
+    · obtain ⟨K, h1K, h2K⟩ := key I J2 J1 j i hij h2 h1
+      exact ⟨K, h2K, h1K⟩
+  intro I J1 J2 i j hij h1 h2
+  have hi : i ≤ I.length := by
+    by_contra hc; rw [moveItems_short (by omega)] at h1; cases h1
+  obtain ⟨A, R, rfl, hA⟩ : ∃ A R, I = A ++ R ∧ A.length = i :=
+    ⟨I.take i, I.drop i, (List.take_append_drop i I).symm, by simp; omega⟩
+  obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le hij
+  rw [← hA, show A.length = A.length + 0 from rfl, moveItems_append] at h1
+  rw [← hA, moveItems_append] at h2
+  obtain ⟨K1, hK1, rfl⟩ := Option.map_eq_some_iff.1 h1
+  obtain ⟨K2, hK2, rfl⟩ := Option.map_eq_some_iff.1 h2
+  obtain ⟨K, h1K, h2K⟩ := moveItems_join_zero hK1 hK2
+  exact ⟨A ++ K, h1K.lift _ fun _ _ h => h.append_left A,
+    h2K.lift _ fun _ _ h => h.append_left A⟩
+
+end DisCoLean.Monoidal.Diagram
+
+namespace DisCoLean.Monoidal.Layer
+
+variable {S : Signature} {P : Plumbing S}
+
+theorem wires_isEmpty {xs : List S.Ob} (h : xs ≠ []) :
+    (Component.wires (Ty.ofList xs) : Component P).isEmpty = false := by
+  simp only [Component.wires, Component.isEmpty, decide_eq_false_iff_not]
+  intro e
+  have := congrArg (fun p => (P.dom p).inside) e
+  simp at this
+  exact h this
+
+/-- A box between wires is a layer. -/
+theorem valid_box (b : S.Box) (xs ys : List S.Ob) :
+    valid (wiresOf xs ++ Component.box b :: wiresOf ys : List (Component P)) = true := by
+  have hw : ∀ zs : List S.Ob, ∀ c ∈ (wiresOf zs : List (Component P)),
+      c.isEmpty = false ∧ c.isBox = false := by
+    intro zs c hc
+    unfold wiresOf at hc
+    split at hc
+    · simp at hc
+    · rename_i hz
+      rw [List.mem_singleton] at hc
+      subst hc
+      exact ⟨wires_isEmpty (by simpa using hz), rfl⟩
+  have hlen : ∀ zs : List S.Ob, (wiresOf zs : List (Component P)).length ≤ 1 := by
+    intro zs; unfold wiresOf; split <;> simp
+  have hchain : (wiresOf xs ++ Component.box b :: wiresOf ys : List (Component P)).IsChain
+      (fun a b => a.isBox ∨ b.isBox) := by
+    rw [List.isChain_split]
+    constructor
+    · match (wiresOf xs : List (Component P)), hlen xs with
+      | [], _ => exact List.isChain_singleton _
+      | [_], _ => exact List.IsChain.cons_cons (.inr rfl) (List.isChain_singleton _)
+    · match (wiresOf ys : List (Component P)), hlen ys with
+      | [], _ => exact List.isChain_singleton _
+      | [_], _ => exact List.IsChain.cons_cons (.inl rfl) (List.isChain_singleton _)
+  simp only [valid, zip_all_of_isChain hchain, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
+    List.any_eq_true, List.all_eq_true]
+  refine ⟨fun c hc => ?_, .inl ⟨.box b, by simp, rfl⟩⟩
+  rcases List.mem_append.1 hc with hc | hc
+  · simp [(hw xs c hc).1]
+  · rcases List.mem_cons.1 hc with rfl | hc
+    · rfl
+    · simp [(hw ys c hc).1]
+
+theorem decode?_box (X : Ty S) (b : S.Box) (off : Nat) :
+    ∃ l, decode? X (.box b) off = (some l : Option (Layer P)) := by
+  unfold decode?
+  split
+  · exact ⟨_, rfl⟩
+  · rename_i h; exact absurd (valid_box b _ _) h
+
+end DisCoLean.Monoidal.Layer
+
+namespace DisCoLean.Monoidal.Diagram
+
+variable {S : Signature} {P : Plumbing S}
+
+variable [DecidableEq S.Ob] [DecidableEq S.Box]
+
+/-- One right interchanger, a step of `normalize`. -/
+def Move (d e : Diagram P) : Prop := ∃ k, moveAt? false d k = some e
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+theorem flatMap_drop : ∀ {ls : List (Layer P)} (k : Nat), (∀ l ∈ ls, ∃ i, l.items = [i]) →
+    (ls.flatMap Layer.items).drop k = (ls.drop k).flatMap Layer.items
+  | [], _, _ => by simp
+  | _ :: _, 0, _ => rfl
+  | l :: ls, k + 1, h => by
+    obtain ⟨i, hi⟩ := h l (by simp)
+    simp only [List.flatMap_cons, hi, List.singleton_append, List.drop_succ_cons]
+    exact flatMap_drop k (fun m hm => h m (by simp [hm]))
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+theorem flatMap_take : ∀ {ls : List (Layer P)} (k : Nat), (∀ l ∈ ls, ∃ i, l.items = [i]) →
+    (ls.flatMap Layer.items).take k = (ls.take k).flatMap Layer.items
+  | [], _, _ => by simp
+  | _ :: _, 0, _ => by simp
+  | l :: ls, k + 1, h => by
+    obtain ⟨i, hi⟩ := h l (by simp)
+    simp only [List.flatMap_cons, hi, List.singleton_append, List.take_succ_cons]
+    rw [flatMap_take k (fun m hm => h m (by simp [hm]))]
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+theorem canMove_of {d : Diagram P} {k : Nat} {l0 l1 : Layer P} {rest : List (Layer P)}
+    {c0 c1 : Layer.Component P} {off0 off1 : Nat} (hdrop : d.inside.drop k = l0 :: l1 :: rest)
+    (h0 : l0.items = [(c0, off0)]) (h1 : l1.items = [(c1, off1)]) :
+    canMove false d k = decide (off1 + c1.dom.length ≤ off0) := by
+  unfold canMove; rw [hdrop]; simp [h0, h1]
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+theorem interchangeOffsets_right {c0 c1 : Layer.Component P} {off0 off1 : Nat}
+    (h : off1 + c1.dom.length ≤ off0) : interchangeOffsets c0 off0 c1 off1 false =
+      some (off0 + c1.cod.length - c1.dom.length, off1) := by
+  simp [interchangeOffsets, h]
+
+omit [DecidableEq S.Box] in
+theorem ofLayers?_of {X : Ty S} {ls : List (Layer P)} (h : Cat.Composable (Layer.graph P) X ls) :
+    ofLayers? X ls = some ⟨X, ls, h⟩ := by
+  unfold ofLayers?
+  split
+  · rfl
+  · exact absurd h ‹_›
+
+omit [DecidableEq S.Box] in
+/-- A right interchanger of a staircase with discrete plumbing never fails. -/
+theorem swapAt?_right [P.Discrete] {d : Diagram P} {k : Nat} {l0 l1 : Layer P}
+    {c0 c1 : Layer.Component P} {off0 off1 : Nat} (hd : d.isStaircase = true)
+    (hdrop : d.inside.drop k = l0 :: l1 :: d.inside.drop (k + 2))
+    (h0 : l0.items = [(c0, off0)]) (h1 : l1.items = [(c1, off1)])
+    (hc : off1 + c1.dom.length ≤ off0) : ∃ e, d.swapAt? k false = some e := by
+  obtain ⟨b0, rfl⟩ := Layer.isBox_of_items h0
+  obtain ⟨b1, rfl⟩ := Layer.isBox_of_items h1
+  have hfc : Cat.Composable (Layer.graph P) d.dom
+      (d.inside.take k ++ l0 :: l1 :: d.inside.drop (k + 2)) := by
+    rw [← hdrop, List.take_append_drop]; exact d.composable
+  have hsplit := Cat.Arrow.composable_append.1 hfc
+  have htc := hsplit.1
+  have hl0 : l0.dom = _ := hsplit.2.1
+  have hl1 : l1.dom = l0.cod := hsplit.2.2.1
+  have hdc := hsplit.2.2.2
+  obtain ⟨A0, B0, hd0, hc0, hA0⟩ := Layer.boundary_of_items h0
+  obtain ⟨A1, B1, hd1, hc1, hA1⟩ := Layer.boundary_of_items h1
+  have hc' : (A1 ++ (Layer.Component.box b1 : Layer.Component P).dom.inside) ++ B1 =
+      A0 ++ ((Layer.Component.box b0 : Layer.Component P).cod.inside ++ B0) := by
+    have e : l1.dom.inside = l0.cod.inside := by rw [hl1]
+    rw [hd1, hc0] at e
+    simpa using e
+  simp only [Ty.length] at hc
+  obtain ⟨M, rfl, rfl⟩ := split_of_le hc' (by simp; omega)
+  obtain ⟨m0, hm0⟩ := Layer.decode?_box (P := P) l0.dom b1 off1
+  obtain ⟨hm0d, hm0c, -⟩ := Layer.decode?_boundary hm0
+  rw [hd0, show A1 ++ (Layer.Component.box b1 : Layer.Component P).dom.inside ++ M ++
+      (Layer.Component.box b0 : Layer.Component P).dom.inside ++ B0 =
+      A1 ++ (Layer.Component.box b1 : Layer.Component P).dom.inside ++
+      (M ++ (Layer.Component.box b0 : Layer.Component P).dom.inside ++ B0) by simp,
+    replaceAt_eq (d := (Layer.Component.box b1 : Layer.Component P).dom.length) hA1.symm rfl]
+    at hm0d hm0c
+  obtain ⟨m1, hm1⟩ := Layer.decode?_box (P := P) m0.cod b0
+    (off0 + (Layer.Component.box b1 : Layer.Component P).cod.length -
+      (Layer.Component.box b1 : Layer.Component P).dom.length)
+  obtain ⟨hm1d, hm1c, -⟩ := Layer.decode?_boundary hm1
+  rw [hm0c, show A1 ++ (Layer.Component.box b1 : Layer.Component P).cod.inside ++
+      (M ++ (Layer.Component.box b0 : Layer.Component P).dom.inside ++ B0) =
+      (A1 ++ (Layer.Component.box b1 : Layer.Component P).cod.inside ++ M) ++
+      (Layer.Component.box b0 : Layer.Component P).dom.inside ++ B0 by simp,
+    replaceAt_eq (d := (Layer.Component.box b0 : Layer.Component P).dom.length)
+      (by simp [Ty.length] at hA0 ⊢; omega) rfl] at hm1d hm1c
+  have em0d : m0.dom = l0.dom := Ty.ext_inside (by rw [hm0d, hd0]; simp)
+  have em1d : m1.dom = m0.cod := Ty.ext_inside (by rw [hm1d, hm0c]; simp)
+  have em1c : m1.cod = l1.cod := Ty.ext_inside (by rw [hm1c, hc1]; simp)
+  have hmc : Cat.Composable (Layer.graph P) l0.dom [m0, m1] := ⟨em0d, em1d, trivial⟩
+  have hmid : decode? l0.dom [(.box b1, off1), (.box b0,
+      off0 + (Layer.Component.box b1 : Layer.Component P).cod.length -
+        (Layer.Component.box b1 : Layer.Component P).dom.length)] =
+      some ⟨l0.dom, [m0, m1], hmc⟩ := by
+    have hgo : decode?.go l0.dom [(.box b1, off1), (.box b0,
+        off0 + (Layer.Component.box b1 : Layer.Component P).cod.length -
+          (Layer.Component.box b1 : Layer.Component P).dom.length)] = some [m0, m1] := by
+      simp [decode?.go, hm0, hm1]
+    simp only [decode?, hgo, Option.bind_eq_bind, Option.bind_some]
+    exact ofLayers?_of hmc
+  have hcomp : Cat.Composable (Layer.graph P) d.dom
+      (d.inside.take k ++ [m0, m1] ++ d.inside.drop (k + 2)) := by
+    rw [List.append_assoc, Cat.Arrow.composable_append, Cat.Arrow.composable_append]
+    exact ⟨htc, ⟨em0d.trans hl0, em1d, trivial⟩, by
+      show Cat.Composable (Layer.graph P) m1.cod (d.inside.drop (k + 2))
+      rw [em1c]; exact hdc⟩
+  exact ⟨_, swapAt?_of hd hdrop h0 h1 (interchangeOffsets_right hc) hmid (ofLayers?_of hcomp)⟩
+
+omit [DecidableEq S.Box] in
+theorem lt_length_of_moveAt? {d e : Diagram P} {k : Nat} (h : moveAt? false d k = some e) :
+    k + 1 < d.length := by
+  by_contra hc; rw [moveAt?_of_length_le (by omega)] at h; cases h
+
+omit [DecidableEq S.Box] in
+theorem Move.boundary [P.Discrete] {d e : Diagram P} (h : Move d e) :
+    e.isStaircase = true ∧ e.dom = d.dom := by
+  obtain ⟨k, hk⟩ := h
+  have hs := moveAt?_mem_steps hk (lt_length_of_moveAt? hk)
+  exact ⟨steps_isStaircase hs, (steps_boundary hs).1⟩
+
+omit [DecidableEq S.Box] in
+/-- A right interchanger of a staircase is one of its items. -/
+theorem moveAt?_itemList [P.Discrete] {d e : Diagram P} {k : Nat}
+    (h : moveAt? false d k = some e) : moveItems d.itemList k = some e.itemList := by
+  have hk := lt_length_of_moveAt? h
+  have he : e.isStaircase = true := (Move.boundary ⟨k, h⟩).1
+  unfold moveAt? at h
+  split at h
+  swap
+  · cases h
+  rename_i hc
+  have hd : d.isStaircase = true := by
+    by_contra hs; simp [swapAt?, hs] at h
+  obtain ⟨l0, l1, m0, m1, c0, c1, off0, off1, o0, o1, hfin, hgin, hfdrop, -, h0, h1, hi0, hi1,
+    ho, -, -⟩ := swapAt?_discrete he h
+  rw [canMove_of hfdrop h0 h1, decide_eq_true_eq] at hc
+  rw [interchangeOffsets_right hc, Option.some.injEq, Prod.mk.injEq] at ho
+  obtain ⟨rfl, rfl⟩ := ho
+  have hAl : ((d.inside.take k).flatMap Layer.items).length = k := by
+    rw [← flatMap_take k (items_of_isStaircase hd), List.length_take]
+    have := length_itemList hd
+    simp only [itemList] at this
+    rw [this]; simp only [length] at hk ⊢; omega
+  have hdI : d.itemList = (d.inside.take k).flatMap Layer.items ++
+      (c0, off0) :: (c1, off1) :: (d.inside.drop (k + 2)).flatMap Layer.items := by
+    unfold itemList; conv_lhs => rw [hfin]
+    simp [List.flatMap_append, h0, h1]
+  have heI : e.itemList = (d.inside.take k).flatMap Layer.items ++
+      (c1, off1) :: (c0, off0 + c1.cod.length - c1.dom.length) ::
+        (d.inside.drop (k + 2)).flatMap Layer.items := by
+    unfold itemList; rw [hgin]; simp [List.flatMap_append, hi0, hi1]
+  generalize (d.inside.take k).flatMap Layer.items = A at hdI heI hAl
+  generalize (d.inside.drop (k + 2)).flatMap Layer.items = D at hdI heI
+  rw [hdI, heI, show k = A.length + 0 by omega, moveItems_append, moveItems_zero, ite_eq_left hc]
+  rfl
+
+omit [DecidableEq S.Box] in
+/-- A right interchanger of the items of a staircase is one of the staircase. -/
+theorem moveAt?_of_moveItems [P.Discrete] {d : Diagram P} (hd : d.isStaircase = true) {k : Nat}
+    {J : List (Item P)} (h : moveItems d.itemList k = some J) :
+    ∃ e, moveAt? false d k = some e := by
+  unfold moveItems at h
+  split at h
+  swap
+  · cases h
+  rename_i c0 o0 c1 o1 R hI
+  split_ifs at h with hc
+  have hs := items_of_isStaircase hd
+  rw [itemList, flatMap_drop k hs] at hI
+  obtain ⟨l0, l1, h0, h1, hdrop⟩ : ∃ l0 l1, l0.items = [(c0, o0)] ∧ l1.items = [(c1, o1)] ∧
+      d.inside.drop k = l0 :: l1 :: d.inside.drop (k + 2) := by
+    have hs' : ∀ l ∈ d.inside.drop k, ∃ i, l.items = [i] :=
+      fun l hl => hs l (List.mem_of_mem_drop hl)
+    have hdd : d.inside.drop (k + 2) = (d.inside.drop k).drop 2 := by
+      rw [List.drop_drop]
+    rw [hdd]
+    match hL : d.inside.drop k, hs', hI with
+    | [], _, hI => simp at hI
+    | [l], hs', hI =>
+      obtain ⟨i, hi⟩ := hs' l (by simp)
+      simp [hi] at hI
+    | l0 :: l1 :: rest, hs', hI =>
+      obtain ⟨i0, hi0⟩ := hs' l0 (by simp)
+      obtain ⟨i1, hi1⟩ := hs' l1 (by simp)
+      simp only [List.flatMap_cons, hi0, hi1, List.singleton_append, List.cons.injEq] at hI
+      exact ⟨l0, l1, hI.1 ▸ hi0, hI.2.1 ▸ hi1, rfl⟩
+  have hcm : canMove false d k = true := by rw [canMove_of hdrop h0 h1]; simpa using hc
+  obtain ⟨e, he⟩ := swapAt?_right hd hdrop h0 h1 hc
+  exact ⟨e, by simp [moveAt?, hcm, he]⟩
+
+omit [DecidableEq S.Box] in
+/-- Right interchangers of items lift to the staircase. -/
+theorem lift_moveItems [P.Discrete] {d : Diagram P} (hd : d.isStaircase = true)
+    {K : List (Item P)} (h : Relation.ReflTransGen MoveItems d.itemList K) :
+    ∃ e, Relation.ReflTransGen Move d e ∧ e.isStaircase = true ∧ e.dom = d.dom ∧
+      e.itemList = K := by
+  induction h with
+  | refl => exact ⟨d, .refl, hd, rfl, rfl⟩
+  | tail _ hJK ih =>
+    obtain ⟨e, hde, he, hed, rfl⟩ := ih
+    obtain ⟨k, hk⟩ := hJK
+    obtain ⟨e', he'⟩ := moveAt?_of_moveItems he hk
+    have hI := moveAt?_itemList he'
+    rw [hk, Option.some.injEq] at hI
+    obtain ⟨hs', hd'⟩ := Move.boundary ⟨k, he'⟩
+    exact ⟨e', hde.tail ⟨k, he'⟩, hs', hd'.trans hed, hI.symm⟩
+
+omit [DecidableEq S.Box] in
+/-- Right interchangers are locally confluent: two from one staircase meet
+again, by commuting or around a hexagon. -/
+theorem move_locallyConfluent [P.Discrete] : Relation.LocallyConfluent (Move (P := P)) := by
+  intro d d1 d2 h1 h2
+  obtain ⟨hs1, hd1⟩ := Move.boundary h1
+  obtain ⟨hs2, hd2⟩ := Move.boundary h2
+  obtain ⟨i, hi⟩ := h1
+  obtain ⟨j, hj⟩ := h2
+  obtain ⟨K, h1K, h2K⟩ := moveItems_locallyConfluent _ _ _
+    ⟨i, moveAt?_itemList hi⟩ ⟨j, moveAt?_itemList hj⟩
+  obtain ⟨e1, hd1e, hes1, hed1, hK1⟩ := lift_moveItems hs1 h1K
+  obtain ⟨e2, hd2e, hes2, hed2, hK2⟩ := lift_moveItems hs2 h2K
+  have : e1 = e2 :=
+    eq_of_itemList hes1 hes2 (by rw [hed1, hed2, hd1, hd2]) (hK1.trans hK2.symm)
+  subst this
+  exact ⟨e1, hd1e, hd2e⟩
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+theorem interchangeOffsets_cases {c0 c1 : Layer.Component P} {off0 off1 o0 o1 : Nat}
+    {left : Bool} (h : interchangeOffsets c0 off0 c1 off1 left = some (o0, o1)) :
+    (off0 + c0.cod.length ≤ off1 ∧ o0 = off0 ∧ o1 = off1 + c0.dom.length - c0.cod.length) ∨
+    (off1 + c1.dom.length ≤ off0 ∧ o0 = off0 + c1.cod.length - c1.dom.length ∧ o1 = off1 ∧
+      ¬(off0 + c0.cod.length ≤ off1 ∧ (left = true ∨ ¬off1 + c1.dom.length ≤ off0))) := by
+  unfold interchangeOffsets at h
+  dsimp only at h
+  split_ifs at h with h1 h2 <;> simp only [Option.some.injEq, Prod.mk.injEq] at h
+  · obtain ⟨rfl, rfl⟩ := h
+    simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, Bool.not_eq_true',
+      decide_eq_false_iff_not] at h1
+    exact .inl ⟨h1.1, rfl, rfl⟩
+  · obtain ⟨rfl, rfl⟩ := h
+    simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, Bool.not_eq_true',
+      decide_eq_false_iff_not] at h1 h2
+    exact .inr ⟨h2, rfl, rfl, h1⟩
+
+omit [DecidableEq S.Box] in
+/-- Every interchanger of a staircase is a right interchanger one way or the
+other. -/
+theorem steps_move [P.Discrete] {f g : Diagram P} (hf : f.isStaircase = true)
+    (h : g ∈ steps f) : Move f g ∨ Move g f := by
+  have hg := steps_isStaircase h
+  unfold steps at h
+  rw [ite_eq_left hf] at h
+  simp only [List.mem_flatMap, List.mem_range, List.mem_filterMap] at h
+  obtain ⟨k, -, left, -, hg'⟩ := h
+  obtain ⟨l0, l1, m0, m1, c0, c1, off0, off1, o0, o1, -, -, hfdrop, hgdrop, h0, h1, hi0, hi1,
+    ho, hfwd, hback⟩ := swapAt?_discrete hg hg'
+  rcases interchangeOffsets_cases ho with ⟨hl, e0, e1⟩ | ⟨hr, e0, e1, -⟩
+  · right
+    have hc : o0 + c0.dom.length ≤ o1 := by omega
+    have hcm : canMove false g k = true := by rw [canMove_of hgdrop hi0 hi1]; simpa using hc
+    refine ⟨k, ?_⟩
+    simp only [moveAt?, hcm, ite_true]
+    refine hback false ?_
+    rw [interchangeOffsets_right hc]
+    congr 2
+    omega
+  · left
+    have hcm : canMove false f k = true := by rw [canMove_of hfdrop h0 h1]; simpa using hr
+    refine ⟨k, ?_⟩
+    simp only [moveAt?, hcm, ite_true]
+    refine hfwd false ?_
+    rw [interchangeOffsets_right hr, e0, e1]
+
+omit [DecidableEq S.Box] in
+/-- Interchangeable diagrams have staircases related by right interchangers. -/
+theorem eqvGen_move [P.Discrete] {x y : Diagram P} (h : x ≈ y) :
+    Relation.EqvGen Move x.staircase y.staircase := by
+  change Relation.EqvGen _ x y at h
+  induction h with
+  | rel x y hxy =>
+    have hy := steps_isStaircase hxy
+    by_cases hx : x.isStaircase = true
+    · rw [staircase_of_isStaircase hx, staircase_of_isStaircase hy]
+      rcases steps_move hx hxy with h | h
+      · exact .rel _ _ h
+      · exact .symm _ _ (.rel _ _ h)
+    · have : y = x.toStaircases := by simpa [steps, hx] using hxy
+      have hxs : x.staircase = y := by rw [this]; simp [staircase, hx]
+      rw [hxs, staircase_of_isStaircase hy]
+      exact .refl _
+  | refl => exact .refl _
+  | symm _ _ _ ih => exact .symm _ _ ih
+  | trans _ _ _ _ _ ih ih' => exact .trans _ _ _ ih ih'
+
+/-- Right interchangers terminate on every class with a staircase where none
+applies: they cycle only where two boxes float past each other, e.g. two
+scalars, and then no staircase of the class is irreducible. Python finds
+exactly this split on every class of staircases of up to four boxes; it is
+not proved. -/
+theorem acc_of_irreducible [P.Discrete] {n : Diagram P} (hn : Irreducible n) :
+    ∀ x, Relation.EqvGen Move n x → Acc (fun y x => Move x y) x := sorry
+
 /-- Delpeuch and Vicary: an interchange class has at most one staircase
-where no right interchanger applies. Python agrees on every class of
-staircases of up to four boxes from a test alphabet of six generators;
-it is not proved. -/
+where no right interchanger applies. Right interchangers are locally
+confluent, so by Newman's lemma they are confluent wherever they terminate,
+and they terminate on the class of an irreducible staircase. -/
 theorem irreducible_unique [P.Discrete] {n m : Diagram P} (hn : Irreducible n)
-    (hm : Irreducible m) (h : n ≈ m) : n = m := sorry
+    (hm : Irreducible m) (h : n ≈ m) : n = m := by
+  have hnm := eqvGen_move h
+  rw [staircase_of_isStaircase hn.1, staircase_of_isStaircase hm.1] at hnm
+  obtain ⟨c, hnc, hmc⟩ :=
+    move_locallyConfluent.join_of_eqvGen (acc_of_irreducible hn) (.refl _) hnm
+  have stuck : ∀ {x y : Diagram P}, Irreducible x → Relation.ReflTransGen Move x y → y = x :=
+    fun hx hxy => by
+      rcases hxy.cases_head with rfl | ⟨z, ⟨k, hk⟩, -⟩
+      · rfl
+      · rw [hx.2 k] at hk; cases hk
+  rw [← stuck hn hnc, stuck hm hmc]
+
+end DisCoLean.Monoidal.Diagram
+
+namespace DisCoLean.Monoidal.Diagram
+
+variable {S : Signature} {P : Plumbing S} [DecidableEq S.Ob] [DecidableEq S.Box]
 
 /-- Interchangeable diagrams have the same normal form, wherever no step
 repeats. -/

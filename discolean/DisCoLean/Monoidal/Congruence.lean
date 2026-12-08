@@ -618,12 +618,17 @@ theorem decode?_pair [P.Discrete] {l0 l1 : Layer P} (hc : l1.dom = l0.cod)
 each by two others, of the same items swapped, and is undone by another. -/
 theorem swapAt?_discrete [P.Discrete] {f g : Diagram P} {k : Nat} {left : Bool}
     (hg : g.isStaircase = true) (hg' : f.swapAt? k left = some g) :
-    ∃ (l0 l1 m0 m1 : Layer P) (c0 c1 : Layer.Component P) (off0 off1 o0 o1 : Nat) (left' : Bool),
+    ∃ (l0 l1 m0 m1 : Layer P) (c0 c1 : Layer.Component P) (off0 off1 o0 o1 : Nat),
       f.inside = f.inside.take k ++ [l0, l1] ++ f.inside.drop (k + 2) ∧
       g.inside = f.inside.take k ++ [m0, m1] ++ f.inside.drop (k + 2) ∧
+      f.inside.drop k = l0 :: l1 :: f.inside.drop (k + 2) ∧
+      g.inside.drop k = m0 :: m1 :: g.inside.drop (k + 2) ∧
       l0.items = [(c0, off0)] ∧ l1.items = [(c1, off1)] ∧
-      m0.items = [(c1, o1)] ∧ m1.items = [(c0, o0)] ∧ g.swapAt? k left' = some f := by
-  obtain ⟨l0, l1, c0, off0, c1, off1, o0, o1, mid, -, hdrop, h0, h1, ho, hmid, hout⟩ :=
+      m0.items = [(c1, o1)] ∧ m1.items = [(c0, o0)] ∧
+      interchangeOffsets c0 off0 c1 off1 left = some (o0, o1) ∧
+      (∀ l, interchangeOffsets c0 off0 c1 off1 l = some (o0, o1) → f.swapAt? k l = some g) ∧
+      (∀ l, interchangeOffsets c1 o1 c0 o0 l = some (off1, off0) → g.swapAt? k l = some f) := by
+  obtain ⟨l0, l1, c0, off0, c1, off1, o0, o1, mid, hf, hdrop, h0, h1, ho, hmid, hout⟩ :=
     swapAt?_spec hg'
   obtain ⟨hgd, hgi⟩ := ofLayers?_eq_some hout
   obtain ⟨hmd, hgo, -, -, -⟩ := decode?_spec hmid
@@ -640,7 +645,6 @@ theorem swapAt?_discrete [P.Discrete] {f g : Diagram P} {k : Nat} {left : Bool}
   have hi0 : m0.items = [(.box b1, o1)] := Layer.decode?_items hm0 hb1
   have hi1 : m1.items = [(.box b0, o0)] :=
     Layer.decode?_items hm1 (by rw [(Layer.decode?_boundary hm0).2.1]; exact hb0)
-  obtain ⟨left', ho'⟩ := interchangeOffsets_symm ho
   have hlen : (f.inside.take k).length = k := by
     have := congrArg List.length hdrop
     simp only [List.length_drop, List.length_cons] at this
@@ -660,7 +664,8 @@ theorem swapAt?_discrete [P.Discrete] {f g : Diagram P} {k : Nat} {left : Bool}
   have hpair : decode? m0.dom [(.box b0, off0), (.box b1, off1)] =
       some ⟨l0.dom, [l0, l1], ⟨rfl, hl1, trivial⟩⟩ := by
     rw [hm0d]; exact decode?_pair hl1 h0 h1
-  have hback : g.swapAt? k left' = some f := by
+  have hback : ∀ l, interchangeOffsets (.box b1) o1 (.box b0) o0 l = some (off1, off0) →
+      g.swapAt? k l = some f := fun l ho' => by
     refine swapAt?_of hg hgdrop hi0 hi1 ho' hpair ?_
     rw [htake, hdrop2, hgd]
     change ofLayers? f.dom (f.inside.take k ++ [l0, l1] ++ f.inside.drop (k + 2)) = some f
@@ -669,8 +674,8 @@ theorem swapAt?_discrete [P.Discrete] {f g : Diagram P} {k : Nat} {left : Bool}
     split
     · rfl
     · exact absurd f.composable ‹_›
-  exact ⟨l0, l1, m0, m1, _, _, off0, off1, o0, o1, left', hfin, by rw [hgin]; simp,
-    h0, h1, hi0, hi1, hback⟩
+  exact ⟨l0, l1, m0, m1, _, _, off0, off1, o0, o1, hfin, by rw [hgin]; simp, hdrop, hgdrop,
+    h0, h1, hi0, hi1, ho, fun l ho' => swapAt?_of hf hdrop h0 h1 ho' hmid hout, hback⟩
 
 theorem steps_symm [P.Discrete] {f g : Diagram P} (hf : f.isStaircase = true)
     (h : g ∈ steps f) : f ∈ steps g := by
@@ -679,8 +684,10 @@ theorem steps_symm [P.Discrete] {f g : Diagram P} (hf : f.isStaircase = true)
   rw [ite_eq_left hf] at h
   simp only [List.mem_flatMap, List.mem_range, List.mem_filterMap] at h
   obtain ⟨k, hk, left, -, hg'⟩ := h
-  obtain ⟨l0, l1, m0, m1, -, -, -, -, -, -, left', hfin, hgin, -, -, -, -, hback⟩ :=
+  obtain ⟨l0, l1, m0, m1, c0, c1, off0, off1, o0, o1, hfin, hgin, -, -, -, -, -, -, ho, -,
+    hback⟩ :=
     swapAt?_discrete hg hg'
+  obtain ⟨left', ho'⟩ := interchangeOffsets_symm ho
   have hglen : g.length = f.length := by
     simp only [length]
     rw [hgin]; conv_rhs => rw [hfin]
@@ -688,7 +695,7 @@ theorem steps_symm [P.Discrete] {f g : Diagram P} (hf : f.isStaircase = true)
   unfold steps
   rw [ite_eq_left hg]
   simp only [List.mem_flatMap, List.mem_range, List.mem_filterMap]
-  exact ⟨k, by omega, left', by cases left' <;> simp, hback⟩
+  exact ⟨k, by omega, left', by cases left' <;> simp, hback left' ho'⟩
 
 end Diagram
 end DisCoLean.Monoidal
