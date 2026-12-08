@@ -191,7 +191,7 @@ reasons, and `-x` to stop at the first genuine failure.
 
 `proptest/conftest.py` registers four Hypothesis profiles over the
 `.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `pr` for the small budget `main` runs with, which CI
+by default, `full` for the small budget `main` runs with, which CI
 runs under `--hypothesis-seed=0` so that it draws the same examples every
 time (the profile does not fix the seed itself: pass the flag locally too,
 and the database it replays still differs from CI's), and `explore` for
@@ -227,7 +227,7 @@ gate:
 - **the cells that cannot fail**, i.e. those that drew fewer distinct terms
   than the budget allowed. `matrix.Matrix[int].copy_counitality`
   quantifies over one object and `abc.Nat.strategy` samples the numbers up
-  to three, so it draws four terms under `pr`'s twenty examples and the
+  to three, so it draws four terms under `full`'s twenty examples and the
   same four under `explore`'s thousand: it is green about copying zero to
   three wires and says nothing about the law at four. A finite support is
   not a bug — knowing which cells have one is what stops a passing cell
@@ -261,7 +261,7 @@ The `proptest` GitHub workflow runs this suite on every pull request under
 a module the pull request diff touches, each at fifty examples. It
 replays `main`'s example database and compares both executed and deferred
 cells against `main`'s baseline.
-On `main` and on manual dispatch it runs the whole matrix at `pr`'s twenty
+On `main` and on manual dispatch it runs the whole matrix at `full`'s twenty
 examples under `--hypothesis-seed=0`; every run has one worker per vCPU. So a
 law a pull request breaks only at an untouched level that inherits it fails
 on `main` after the merge. The workflow carries the report between runs of
