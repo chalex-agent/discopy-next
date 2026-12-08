@@ -11,5 +11,5 @@
 - [x] 4: the changelog links #990
 - [x] 5: measured false: the optyx diagram delays, Feedback.delay's doctest and test pass; reply with the evidence
 - [x] 6: ZBox.dagger and conjugate build type(self)
-- [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:14 7: the changelog says how Measure and Encode delay apart from the maps
+- [x] 7: the changelog says how Measure and Encode delay apart from the maps
 - [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:14 8: CQMap.rebuild reads a delay step only from an integer time step
