@@ -824,8 +824,9 @@ theorem map_whiskerRight_nil {X : Ty S} (hX : X.inside = []) (ls : List (Layer P
 The laws of `ABC.monoidal`, those of a strict premonoidal category, hold on
 the nose for Python's biased tensor, as they do in Python, except the
 associativity of the tensor, which holds on the nose when the plumbing is
-`Strict`, and the congruences. Up to interchange, bifunctoriality holds too:
-it and the congruences are stated and not yet proved. -/
+`Strict`, and the congruences, which are stated and not yet proved.
+Bifunctoriality holds up to interchange, for discrete plumbing; it and the
+laws are proved in `Monoidal.Normalisation`, on the items of staircases. -/
 
 theorem unitality : (category (P := P)).unitality := by
   rintro A B ⟨f, rfl, rfl⟩
@@ -838,10 +839,6 @@ theorem associativity : (category (P := P)).associativity := fun _ _ _ _ _ _ _ =
 /-- Interchange is a congruence for composition: a step of either side is a
 step of the composite, after splitting it into staircases. Not proved. -/
 theorem comp_congruence : (category (P := P)).comp_congruence := sorry
-
-/-- The interchange law, up to interchange: unlike Python's `==`, the chosen
-relation identifies the two sides. Not proved. -/
-theorem bifunctoriality : (category (P := P)).bifunctoriality := sorry
 
 theorem tensor_unitality : (category (P := P)).tensor_unitality := fun _ _ =>
   equiv_of_eq (Cat.Arrow.ext rfl rfl)
@@ -900,19 +897,5 @@ theorem tensor_whiskering : (category (P := P)).tensor_whiskering := by
 
 /-- `tensor` respects interchange on either side. Not proved. -/
 theorem tensor_congruence : (category (P := P)).tensor_congruence := sorry
-
-/-- The laws of a monoidal category, up to interchange, for strict plumbing. -/
-theorem laws [P.Strict] : ABC.MonoidalCategory.Laws (category (P := P)) where
-  unitality := unitality
-  associativity := associativity
-  comp_congruence := comp_congruence
-  bifunctoriality := bifunctoriality
-  tensor_unitality := tensor_unitality
-  tensor_associativity := tensor_associativity
-  tensor_unit := tensor_unit
-  left_whiskering := left_whiskering
-  right_whiskering := right_whiskering
-  tensor_whiskering := tensor_whiskering
-  tensor_congruence := tensor_congruence
 
 end DisCoLean.Monoidal.Diagram

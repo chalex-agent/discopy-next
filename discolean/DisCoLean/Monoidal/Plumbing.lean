@@ -100,6 +100,20 @@ class Plumbing.Strict (P : Plumbing S) : Prop where
   id_tensor_id (X Y : Ty S) : P.tensorAr (P.id X) (P.id Y) = P.id (X.tensor Y)
   tensor_assoc (p q r : P.Ar) : P.tensorAr (P.tensorAr p q) r = P.tensorAr p (P.tensorAr q r)
 
+theorem Plumbing.dom_tensorAr (p q : P.Ar) : P.dom (P.tensorAr p q) = (P.dom p).tensor (P.dom q) :=
+  Plumbing.dom_tensor ⟨p, rfl, rfl⟩ ⟨q, rfl, rfl⟩
+
+/-- Discrete plumbing is strict: every arrow is the identity on its domain,
+and the domains of the two sides agree. -/
+instance Plumbing.Discrete.strict [P.Discrete] : P.Strict where
+  id_tensor_id X Y := by
+    rw [Plumbing.Discrete.eq_id (P.tensorAr _ _), Plumbing.dom_tensorAr, Plumbing.dom_id,
+      Plumbing.dom_id]
+  tensor_assoc p q r := by
+    rw [Plumbing.Discrete.eq_id (P.tensorAr (P.tensorAr p q) r),
+      Plumbing.Discrete.eq_id (P.tensorAr p (P.tensorAr q r))]
+    simp only [Plumbing.dom_tensorAr, Ty.tensor_assoc]
+
 instance [DecidableEq S.Ob] : (Plumbing.ty S).Strict where
   id_tensor_id _ _ := rfl
   tensor_assoc := Ty.tensor_assoc

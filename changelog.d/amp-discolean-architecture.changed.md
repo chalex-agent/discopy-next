@@ -35,5 +35,5 @@ Whiskering and the tensor of monoidal diagrams compute as in Python's
 `Layer.normalise`, merging wires into adjacent plumbing, with their
 boundaries proved; the laws of free arrows are proved, and those of monoidal
 diagrams wherever they hold on the nose, the associativity of the tensor
-included for strict plumbing, leaving bifunctoriality and the two
-congruences as stubs.
+included for strict plumbing, and bifunctoriality up to interchange for
+discrete plumbing, leaving the two congruences as stubs.

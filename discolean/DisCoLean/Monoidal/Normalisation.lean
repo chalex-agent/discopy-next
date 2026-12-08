@@ -1292,3 +1292,335 @@ instance [P.Discrete] : Normalising (category (P := P)).toArrowBoundary where
     Setoid.trans (Setoid.symm (lastReduct_equiv f))
       (show lastReduct f ≈ g from (show lastReduct f = lastReduct g from h) ▸
         lastReduct_equiv g)⟩
+
+end DisCoLean.Monoidal.Diagram
+
+/-! ## Bifunctoriality up to interchange
+
+On the items of their staircases, the two sides of the interchange law
+differ by the items of `h`, which come after those of `g` on one side and
+before them on the other. Each item of `h` fits in the wires on the left of
+`g`, so it slides below each item of `g` by a right interchanger, which
+shifts that item by the change of width. This needs discrete plumbing: a
+whiskered permutation is one item as wide as its type, which nothing
+interchanges with, in Python as here. -/
+
+namespace DisCoLean.Monoidal.Diagram
+
+variable {S : Signature} {P : Plumbing S} [DecidableEq S.Ob]
+
+/-- Items that fit the word `W`: each sits within the word it rewrites. -/
+def Fits (W : List S.Ob) : List (Item P) → Prop
+  | [] => True
+  | (c, o) :: r => o + c.dom.length ≤ W.length ∧ Fits (replaceAt W o c.dom.length c.cod.inside) r
+
+omit [DecidableEq S.Ob] in
+theorem fits_append : ∀ (W : List S.Ob) (I J : List (Item P)),
+    Fits W (I ++ J) ↔ Fits W I ∧ Fits (foldItems W I) J
+  | W, [], J => by simp [Fits, foldItems]
+  | W, (c, o) :: I, J => by
+    simp only [List.cons_append, Fits, fits_append _ I J, and_assoc]
+    rfl
+
+omit [DecidableEq S.Ob] in
+theorem fits_itemsFrom (Pre : List S.Ob) (cs : List (Layer.Component P)) :
+    Fits (Pre ++ Layer.domOf cs) (Layer.itemsFrom Pre.length cs) := by
+  induction cs generalizing Pre with
+  | nil => simp [Layer.itemsFrom, Fits]
+  | cons d ds ih =>
+    by_cases hd : d.isWires = true
+    · have := ih (Pre ++ d.dom.inside)
+      simp only [List.length_append, List.append_assoc] at this
+      simpa only [Layer.itemsFrom, hd, ite_true, Layer.domOf_cons, Ty.length] using this
+    · have := ih (Pre ++ d.cod.inside)
+      simp only [List.length_append, List.append_assoc] at this
+      simp only [Layer.itemsFrom, hd, Bool.false_eq_true, ite_false, Layer.domOf_cons, Fits,
+        Ty.length]
+      refine ⟨by simp, ?_⟩
+      rw [show Pre ++ (d.dom.inside ++ Layer.domOf ds) = Pre ++ d.dom.inside ++ Layer.domOf ds
+        by simp, replaceAt_eq rfl rfl]
+      simpa [Ty.length] using this
+
+omit [DecidableEq S.Ob] in
+theorem fits_layers : ∀ {X : Ty S} {ls : List (Layer P)}, Cat.Composable (Layer.graph P) X ls →
+    Fits X.inside (ls.flatMap Layer.items)
+  | _, [], _ => trivial
+  | X, l :: ls, ⟨hX, h⟩ => by
+    have : l.dom = X := hX
+    subst this
+    rw [List.flatMap_cons, fits_append, Layer.foldItems_items]
+    exact ⟨by simpa [Layer.dom_inside, Layer.items] using fits_itemsFrom [] l.inside,
+      fits_layers h⟩
+
+omit [DecidableEq S.Ob] in
+theorem fits_itemList (f : Diagram P) : Fits f.dom.inside f.itemList := fits_layers f.composable
+
+omit [DecidableEq S.Ob] in
+theorem foldItems_itemList (f : Diagram P) : foldItems f.dom.inside f.itemList = f.cod.inside :=
+  foldItems_layers f.composable
+
+/-- Items moved right by `s`: what whiskering on the left by `s` wires does. -/
+def shiftItems (s : Nat) (I : List (Item P)) : List (Item P) := I.map fun i => (i.1, i.2 + s)
+
+omit [DecidableEq S.Ob] in
+theorem MoveItems.append_right (R : List (Item P)) {I J : List (Item P)} (h : MoveItems I J) :
+    MoveItems (I ++ R) (J ++ R) := by
+  obtain ⟨k, hk⟩ := h
+  refine ⟨k, ?_⟩
+  unfold moveItems at hk ⊢
+  have hlen : k ≤ I.length := by
+    by_contra hc; rw [List.drop_eq_nil_of_le (by omega)] at hk; simp at hk
+  rw [List.drop_append_of_le_length hlen]
+  split at hk
+  · rename_i c0 o0 c1 o1 rest hdrop
+    have h2 : k + 2 ≤ I.length := by
+      have := congrArg List.length hdrop; simp at this; omega
+    rw [hdrop]
+    split_ifs at hk with hc
+    cases hk
+    simp only [List.cons_append, hc, ite_true, List.take_append_of_le_length hlen,
+      List.drop_append_of_le_length h2, List.append_assoc]
+  · cases hk
+
+omit [DecidableEq S.Ob] in
+/-- An item that fits in the `w` wires on the left slides below items moved
+right by `w`, which move right by the change of width. -/
+theorem slide_one (c : Layer.Component P) (o w : Nat) (hw : o + c.dom.length ≤ w) :
+    ∀ G : List (Item P), Relation.ReflTransGen MoveItems (shiftItems w G ++ [(c, o)])
+      ((c, o) :: shiftItems (w + c.cod.length - c.dom.length) G)
+  | [] => .refl
+  | (c', o') :: G => by
+    show Relation.ReflTransGen MoveItems ((c', o' + w) :: (shiftItems w G ++ [(c, o)]))
+      ((c, o) :: (c', o' + (w + c.cod.length - c.dom.length)) ::
+        shiftItems (w + c.cod.length - c.dom.length) G)
+    refine ((slide_one c o w hw G).lift (fun I => [(c', o' + w)] ++ I)
+      fun _ _ h => h.append_left _).tail ⟨0, ?_⟩
+    simp only [List.singleton_append]
+    rw [moveItems_zero, ite_eq_left (by omega)]
+    congr 4
+    omega
+
+omit [DecidableEq S.Ob] in
+/-- Items that fit from the word `W` slide below items moved right by its
+width, which end moved right by the width they reach. -/
+theorem slide (G : List (Item P)) : ∀ (W : List S.Ob) (H : List (Item P)), Fits W H →
+    Relation.ReflTransGen MoveItems (shiftItems W.length G ++ H)
+      (H ++ shiftItems (foldItems W H).length G)
+  | W, [], _ => by simpa [foldItems] using Relation.ReflTransGen.refl
+  | W, (c, o) :: H, ⟨hfit, hH⟩ => by
+    have h1 := (slide_one c o W.length hfit G).lift (· ++ H) fun _ _ h => h.append_right H
+    have hlen : (replaceAt W o c.dom.length c.cod.inside).length =
+        W.length + c.cod.length - c.dom.length := by
+      simp only [replaceAt, List.length_append, List.length_take, List.length_drop, Ty.length]
+      simp only [Ty.length] at hfit
+      omega
+    have h2 := (slide G _ H hH).lift ((c, o) :: ·) fun _ _ h => h.append_left [(c, o)]
+    rw [hlen] at h2
+    simpa [List.append_assoc, foldItems] using h1.trans h2
+
+/-! ### The items of whiskered layers -/
+
+omit [DecidableEq S.Ob] in
+theorem isWires_plumbing [P.Discrete] (p : P.Ar) :
+    (Layer.Component.plumbing p : Layer.Component P).isWires = true := by
+  simp only [Layer.Component.isWires, decide_eq_true_eq]; exact Plumbing.Discrete.eq_id p
+
+omit [DecidableEq S.Ob] in
+theorem itemsFrom_cons_wires {c : Layer.Component P} (h : c.isWires = true) (n : Nat)
+    (cs : List (Layer.Component P)) :
+    Layer.itemsFrom n (c :: cs) = Layer.itemsFrom (n + c.dom.length) cs := by
+  simp [Layer.itemsFrom, h]
+
+omit [DecidableEq S.Ob] in
+theorem itemsFrom_cons_item {c : Layer.Component P} (h : c.isWires = false) (n : Nat)
+    (cs : List (Layer.Component P)) :
+    Layer.itemsFrom n (c :: cs) = (c, n) :: Layer.itemsFrom (n + c.cod.length) cs := by
+  simp [Layer.itemsFrom, h]
+
+omit [DecidableEq S.Ob] in
+theorem itemsFrom_add (m : Nat) : ∀ (n : Nat) (cs : List (Layer.Component P)),
+    Layer.itemsFrom (n + m) cs = shiftItems m (Layer.itemsFrom n cs)
+  | _, [] => rfl
+  | n, c :: cs => by
+    by_cases h : c.isWires = true
+    · simp only [Layer.itemsFrom, h, ite_true]
+      rw [show n + m + c.dom.length = n + c.dom.length + m by omega]
+      exact itemsFrom_add m _ cs
+    · simp only [Layer.itemsFrom, h, Bool.false_eq_true, ite_false, shiftItems, List.map_cons]
+      rw [show n + m + c.cod.length = n + c.cod.length + m by omega, itemsFrom_add m _ cs]
+      rfl
+
+omit [DecidableEq S.Ob] in
+theorem isBox_of_mem_itemsFrom [P.Discrete] : ∀ {n : Nat} {cs : List (Layer.Component P)}
+    {i : Item P}, i ∈ Layer.itemsFrom n cs → ∃ b, i.1 = .box b
+  | _, [], _, h => by simp [Layer.itemsFrom] at h
+  | n, c :: cs, i, h => by
+    by_cases hw : c.isWires = true
+    · simp only [Layer.itemsFrom, hw, ite_true] at h; exact isBox_of_mem_itemsFrom h
+    · simp only [Layer.itemsFrom, hw, Bool.false_eq_true, ite_false, List.mem_cons] at h
+      rcases h with rfl | h
+      · cases c with
+        | box b => exact ⟨b, rfl⟩
+        | plumbing p => exact absurd (isWires_plumbing p) hw
+      · exact isBox_of_mem_itemsFrom h
+
+omit [DecidableEq S.Ob] in
+theorem items_whiskerLeft [P.Discrete] (X : Ty S) (l : Layer P) :
+    (Layer.whiskerLeft X l).val.items = shiftItems X.length l.items := by
+  by_cases hX : X.inside = []
+  · rw [Layer.whiskerLeft_val_nil hX]
+    simp [shiftItems, Ty.length, hX]
+  · rw [Layer.items, Layer.whiskerLeft_inside hX, Layer.items]
+    generalize l.inside = cs
+    match cs with
+    | [] => simp [Layer.whiskerLeftInside, Layer.itemsFrom, Layer.Component.wires,
+        isWires_plumbing, shiftItems]
+    | .box b :: cs =>
+      show Layer.itemsFrom 0 (Layer.Component.wires X :: .box b :: cs) = _
+      rw [itemsFrom_cons_wires (c := Layer.Component.wires X) (isWires_plumbing (P.id X)),
+        Layer.Component.dom_wires,
+        ← itemsFrom_add, Nat.zero_add]
+    | .plumbing p :: cs =>
+      show Layer.itemsFrom 0 (.plumbing (P.category.tensor (P.category.id X) ⟨p, rfl, rfl⟩).val
+        :: cs) = _
+      have hd : (Layer.Component.plumbing (P.category.tensor (P.category.id X) ⟨p, rfl, rfl⟩).val :
+          Layer.Component P).dom.length = (Layer.Component.plumbing p : Layer.Component P).dom.length
+            + X.length := by
+        show (P.dom _).length = (P.dom p).length + X.length
+        rw [Plumbing.dom_tensor]
+        simp only [Ty.length, Ty.tensor_inside, List.length_append]
+        exact Nat.add_comm _ _
+      rw [itemsFrom_cons_wires (isWires_plumbing _), itemsFrom_cons_wires (isWires_plumbing _), hd,
+        Nat.zero_add, Nat.zero_add, itemsFrom_add]
+
+omit [DecidableEq S.Ob] in
+theorem itemsFrom_whiskerRightInside [P.Discrete] (X : Ty S) :
+    ∀ (n : Nat) (cs : List (Layer.Component P)),
+      Layer.itemsFrom n (Layer.whiskerRightInside X cs) = Layer.itemsFrom n cs
+  | n, [] => by
+    simp [Layer.whiskerRightInside, Layer.itemsFrom, Layer.Component.wires, isWires_plumbing]
+  | n, [.box b] => by
+    simp only [Layer.whiskerRightInside, Layer.itemsFrom, Layer.Component.wires,
+      isWires_plumbing, ite_true]
+  | n, [.plumbing p] => by
+    simp only [Layer.whiskerRightInside, Layer.itemsFrom, isWires_plumbing, ite_true]
+  | n, c :: d :: cs => by
+    have h1 : Layer.whiskerRightInside X (c :: d :: cs) =
+        c :: Layer.whiskerRightInside X (d :: cs) := by cases c <;> rfl
+    rw [h1]
+    cases h : c.isWires
+    · rw [itemsFrom_cons_item h, itemsFrom_cons_item h, itemsFrom_whiskerRightInside X _ (d :: cs)]
+    · rw [itemsFrom_cons_wires h, itemsFrom_cons_wires h, itemsFrom_whiskerRightInside X _ (d :: cs)]
+
+omit [DecidableEq S.Ob] in
+theorem items_whiskerRight [P.Discrete] (l : Layer P) (X : Ty S) :
+    (Layer.whiskerRight l X).val.items = l.items := by
+  by_cases hX : X.inside = []
+  · rw [Layer.whiskerRight_val_nil hX]
+  · rw [Layer.items, Layer.whiskerRight_inside hX]
+    exact itemsFrom_whiskerRightInside X 0 l.inside
+
+omit [DecidableEq S.Ob] in
+theorem itemList_tensor [P.Discrete] (f g : Diagram P) :
+    (tensor f g).itemList = f.itemList ++ shiftItems f.cod.length g.itemList := by
+  simp only [itemList, tensor_inside, List.flatMap_append, List.flatMap_map,
+    items_whiskerRight, items_whiskerLeft]
+  simp only [shiftItems, List.map_flatMap]
+
+omit [DecidableEq S.Ob] in
+theorem itemList_comp (f g : Diagram P) (h : f.cod = g.dom) :
+    (comp f g h).itemList = f.itemList ++ g.itemList := List.flatMap_append
+
+omit [DecidableEq S.Ob] in
+theorem shiftItems_append (s : Nat) (I J : List (Item P)) :
+    shiftItems s (I ++ J) = shiftItems s I ++ shiftItems s J := List.map_append
+
+/-! ### From items back to diagrams -/
+
+omit [DecidableEq S.Ob] in
+theorem isBox_of_mem_itemList [P.Discrete] {f : Diagram P} {i : Item P} (h : i ∈ f.itemList) :
+    ∃ b, i.1 = .box b := by
+  obtain ⟨l, -, hl⟩ := List.mem_flatMap.1 h
+  exact isBox_of_mem_itemsFrom hl
+
+omit [DecidableEq S.Ob] in
+/-- Decoding items that fit, one per layer, gives the same items back. -/
+theorem flatMap_decode?_go [P.Discrete] : ∀ {Y : Ty S} {I : List (Item P)} {ms : List (Layer P)},
+    decode?.go Y I = some ms → Fits Y.inside I → (∀ i ∈ I, ∃ b, i.1 = .box b) →
+      ms.flatMap Layer.items = I
+  | _, [], ms, h, _, _ => by simp [decode?.go] at h; subst h; rfl
+  | Y, (c, o) :: I, ms, h, ⟨hfit, hI⟩, hb => by
+    simp only [decode?.go, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨l, hl, ms', hms', rfl⟩ := h
+    obtain ⟨b, hcb⟩ := hb (c, o) (by simp)
+    obtain rfl : c = .box b := hcb
+    obtain ⟨-, hcod, -⟩ := Layer.decode?_boundary hl
+    have hitems := Layer.decode?_items hl (by simp only [Ty.length] at hfit; omega)
+    rw [List.flatMap_cons, hitems, List.singleton_append,
+      flatMap_decode?_go hms' (by rw [hcod]; exact hI) (fun i hi => hb i (by simp [hi]))]
+
+/-- The staircases of a diagram have its items. -/
+theorem itemList_staircase [P.Discrete] (f : Diagram P) : f.staircase.itemList = f.itemList := by
+  by_cases hs : f.isStaircase = true
+  · rw [staircase_of_isStaircase hs]
+  · obtain ⟨-, hgo, -⟩ := decode?_spec (toStaircases?_eq f)
+    simp only [staircase, hs, Bool.false_eq_true, ite_false]
+    exact flatMap_decode?_go hgo (fits_itemList f) (fun i hi => isBox_of_mem_itemList hi)
+
+/-- Diagrams on the same domain whose items are related by right
+interchangers are interchangeable. -/
+theorem equiv_of_moveItems [P.Discrete] {x y : Diagram P} (hd : x.dom = y.dom)
+    (h : Relation.ReflTransGen MoveItems x.itemList y.itemList) : x ≈ y := by
+  rw [← itemList_staircase x] at h
+  obtain ⟨e, hxe, hes, hed, hei⟩ := lift_moveItems (staircase_isStaircase x) h
+  have hdx := (boundary_of_equiv (equiv_staircase x)).1
+  have hdy := (boundary_of_equiv (equiv_staircase y)).1
+  have hey : e = y.staircase := eq_of_itemList hes (staircase_isStaircase y)
+    (by rw [hed, ← hdx, hd, hdy]) (by rw [hei, itemList_staircase])
+  subst hey
+  exact Setoid.trans (equiv_staircase x) (Setoid.trans
+    (equiv_of_eqvGen_move (Relation.EqvGen.reflTransGen_le_eqvGen (r := Move) _ _ hxe))
+    (Setoid.symm (equiv_staircase y)))
+
+/-- The interchange law on diagrams: `(f @ g) >> (h @ k)` and
+`(f >> h) @ (g >> k)` are interchangeable. -/
+theorem comp_tensor_equiv [P.Discrete] (f g h k : Diagram P) (hfh : f.cod = h.dom)
+    (hgk : g.cod = k.dom) :
+    comp (tensor f g) (tensor h k) (by rw [cod_tensor, dom_tensor, hfh, hgk]) ≈
+      tensor (comp f h hfh) (comp g k hgk) := by
+  refine equiv_of_moveItems ?_ ?_
+  · rfl
+  have hs : Relation.ReflTransGen MoveItems (shiftItems f.cod.length g.itemList ++ h.itemList)
+      (h.itemList ++ shiftItems h.cod.length g.itemList) := by
+    have := slide g.itemList h.dom.inside h.itemList (fits_itemList h)
+    rwa [foldItems_itemList, ← hfh] at this
+  rw [itemList_comp, itemList_tensor, itemList_tensor, itemList_tensor, itemList_comp,
+    itemList_comp, show (comp f h hfh).cod = h.cod from Cat.Arrow.cod_comp _ _ _,
+    shiftItems_append]
+  have := hs.lift (fun I => f.itemList ++ (I ++ shiftItems h.cod.length k.itemList))
+    fun _ _ hm => (hm.append_right _).append_left _
+  simpa only [List.append_assoc, Function.onFun] using this
+
+theorem bifunctoriality [P.Discrete] : (category (P := P)).bifunctoriality := by
+  rintro A B C D U V ⟨f, rfl, rfl⟩ ⟨g, rfl, rfl⟩ ⟨h, hh, rfl⟩ ⟨k, hk, rfl⟩
+  exact comp_tensor_equiv f g h k hh.symm hk.symm
+
+/-- The laws of a monoidal category, up to interchange, for discrete
+plumbing, which is strict. -/
+theorem laws [P.Discrete] : ABC.MonoidalCategory.Laws (category (P := P)) where
+  unitality := unitality
+  associativity := associativity
+  comp_congruence := comp_congruence
+  bifunctoriality := bifunctoriality
+  tensor_unitality := tensor_unitality
+  tensor_associativity := tensor_associativity
+  tensor_unit := tensor_unit
+  left_whiskering := left_whiskering
+  right_whiskering := right_whiskering
+  tensor_whiskering := tensor_whiskering
+  tensor_congruence := tensor_congruence
+
+theorem model_laws [P.Discrete] : (model (P := P)).Laws := laws
+
+end DisCoLean.Monoidal.Diagram

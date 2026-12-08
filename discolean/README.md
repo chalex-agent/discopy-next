@@ -213,11 +213,21 @@ associativity, `tensor_unitality`, `tensor_unit`, both whiskerings and
 `tensor_whiskering`, and `tensor_associativity` for `Strict` plumbing:
 `Plumbing.Strict` asks for `tensor_unitality` and `tensor_associativity` of
 the plumbing on the nose, so that whiskering twice, which merges wires into
-plumbing twice, is whiskering once by the tensor. Wires are strict, proved;
-permutations and braid words are, as stubs. Three laws are stubs.
-`bifunctoriality` holds up to interchange only, unlike Python's `==`.
-`comp_congruence` and `tensor_congruence` say that interchange is a
-congruence.
+plumbing twice, is whiskering once by the tensor. Discrete plumbing is
+strict, proved; permutations and braid words are, as stubs. `bifunctoriality`
+holds up to interchange, unlike Python's `==`, and is proved for discrete
+plumbing in `Monoidal/Normalisation.lean`, with the laws that need it, on the
+items of staircases: the two sides differ by the items of `h`, which come
+after those of `g` on one side and before them on the other, and each slides
+below every item of `g` by a right interchanger, since it fits in the wires
+on its left. It fails for permutations, in Python as here: a permutation
+whiskered by a wire is one permutation as wide as the type, which no box
+interchanges with. Braided diagrams state the monoidal laws as a stub, since
+`Layer.whiskerRight` merges wires into a braid word where Python keeps
+`Braid(X, X) @ Y` a braid beside a wire, which a box interchanges past. Two
+laws are stubs: `comp_congruence` and `tensor_congruence` say that
+interchange is a congruence. The proved laws rest on one stub on their path,
+`toStaircases?_isSome`: splitting a diagram into staircases always decodes.
 
 Comparison up to interchange computes: the only `sorry`s on its path are
 proofs, such as the invariants `Layer.ofComponents` stores.
