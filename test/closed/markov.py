@@ -253,6 +253,33 @@ def test_to_term_freevars_order():
     assert term.eval(context=[x0, x1]).dom == diagram.dom
 
 
+def test_to_term_product_wire():
+    from discopy.python import Function
+    X, Y, Z = map(Ty, "XYZ")
+    term = Box("f", X @ Y, X).to_term()
+    assert str(term.eval().to_term()) == "let(f, lambda x2: "\
+        "Eval((X * Y) >> X)(Tuple(x2, Tuple(x0, x1))))"
+    h, k = Box("h", X, Y * Z), Box("k", Y * Z, X)
+    diagram = h >> Diagram.copy(Y * Z) >> k @ k
+    term = diagram.to_term()
+    assert str(term) == "let(h(x0), lambda x4, x5: let(k(Tuple(x4, x5)), "\
+        "lambda x2: let(k(Tuple(x4, x5)), lambda x3: Tuple(x2, x3))))"
+    F = Functor({X: int, Y: int, Z: int}, {
+        h: Function(lambda n: (n, n + 1), (int,), (int, int)),
+        k: Function(lambda a, b: a * b, (int, int), (int,))}, cod=Function)
+    constant_h, constant_k, _ = term.constants
+    G = Functor({X: int, Y: int, Z: int}, {
+        constant_h: Function(
+            lambda: lambda n: (n, n + 1), (),
+            Function.exp((int, int), (int,))),
+        constant_k: Function(
+            lambda: lambda a, b: a * b, (),
+            Function.exp((int,), (int, int)))}, cod=Function)
+    assert F(diagram)(3) == G(term)(3) == (12, 12)
+    assert str((Unpack(X * Y) >> Box("g", X @ Y, Z)).to_term())\
+        == "let(x0, lambda x1, x2: g(Tuple(x1, x2)))"
+
+
 def test_to_term_round_trip():
     from discopy.python import Function
     X, Y = map(Ty, "XY")
