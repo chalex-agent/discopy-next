@@ -2,7 +2,7 @@
 >
 > Then build option (1): restrict `followed_by_naturality` to terms with no memory, in `dataflow/markov.py` (and `dataflow/symmetric.py` if it declares the same law), with its strategies and the property matrix declarations updated. Add a test that the law holds on the restricted terms and is refused or skipped as designed on a delayed box. Open a pull request with `Closes #909`, following `RULES.md` (a fresh `TODO.md` with this prompt verbatim at the top, deleted when done). On the issue, comment that the default was taken, that one word from toumix reverses it, and link the pull request. Then ask `@cubic-dev-ai review`, fix its findings, and merge into `main` yourself once every expected check has passed (the TODO guard can fail at startup and leave no check run, so read the workflow runs), cubic has approved, and no thread is open. Then read `main`'s `build` run on the merge commit.
 
-- [ ] Restrict followed_by_naturality in dataflow.markov to terms with no memory (within=MarkovCategory), drop the failing declaration and messages.FOLLOWED_BY_OF_A_DELAY
+- [WIP] @T-01a252fc-2026-12-08 00:16 Restrict followed_by_naturality in dataflow.markov to terms with no memory (within=MarkovCategory), drop the failing declaration and messages.FOLLOWED_BY_OF_A_DELAY
 - [ ] Test: the law holds on delayed boxes with no memory, and is out of scope on Wait(X) >> g
 - [ ] Changelog fragment, checks, PR with Closes #909, comment on the issue
 - [ ] cubic review round, merge, read main's build
