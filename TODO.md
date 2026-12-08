@@ -7,6 +7,6 @@
 > > Yes, start slice 2 and keep the delay check, ask about it on the PR
 
 - [WIP] @T-f537021b-2026-12-08 12:27 the feedback functors of `feedback/cat.py` and `feedback/__init__.py` drop the probes their `requires` implies (`wait`, the category's `delay`) and send a trace by `issubclass(cod, TracedCategory)`
-- [ ] `dataflow.symmetric.Functor` sends heads, tails and followed-bys by `issubclass(cod, DataflowCategory)`, and `stream.Stream` declares `DataflowCategory`, any law it breaks declared `failing` with its reason
+- [WIP] @T-f537021b-2026-12-08 12:27 `dataflow.symmetric.Functor` sends heads, tails and followed-bys by `issubclass(cod, DataflowCategory)`, and `stream.Stream` declares `DataflowCategory`, any law it breaks declared `failing` with its reason
 - [ ] ask on the PR whether the check that the codomain overrides `delay` stays, as Joseph asked
 - [ ] a test that fails on `main`, a `changelog.d/` fragment, every check of CONTRIBUTING.md
