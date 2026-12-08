@@ -22,20 +22,22 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    # The whole matrix on main runs for about half an hour on 4 vCPUs.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
+    # The whole matrix on main runs for about half an hour on 4 vCPUs, and a
+    # pull request touching a module most categories live in selects nearly
+    # all of it.
+    timeout-minutes: 45
     env:
       # A pull request runs `fast`: one cell per declaration of a law, at the
       # enrolled category nearest the class declaring it, plus every cell of
       # any category in a module touched by the pull request diff, replaying
       # the shared example database from a fixed seed and comparing against
-      # main's baseline. Every other run checks the whole matrix under `pr`:
-      # it replays what the database remembers and generates the few examples
-      # of a pull request on top, from a fixed seed so that a run draws the
+      # main's baseline. Every other run checks the whole matrix under
+      # `full`: it replays what the database remembers and generates its
+      # twenty examples on top, from a fixed seed so that a run draws the
       # same examples every time. `explore`'s thousand examples on every cell
       # of the matrix is some 33 hours, so no run searches deeper until the
       # strategies draw better terms for less.
-      HYPOTHESIS_PROFILE: ${{ github.event_name == 'pull_request' && 'fast' || 'pr' }}
+      HYPOTHESIS_PROFILE: ${{ github.event_name == 'pull_request' && 'fast' || 'full' }}
       PYTEST_ADDOPTS: --hypothesis-seed=0
       # The repository whose example database the `shared` profile replays:
       # this one, which uploads it below, rather than the default upstream.
