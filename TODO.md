@@ -4,5 +4,5 @@
 
 - [WIP] @T-01a252fc-2026-12-08 00:16 Restrict followed_by_naturality in dataflow.markov to terms with no memory (within=MarkovCategory), drop the failing declaration and messages.FOLLOWED_BY_OF_A_DELAY
 - [WIP] @T-01a252fc-2026-12-08 00:16 Test: the law holds on delayed boxes with no memory, and is out of scope on Wait(X) >> g
-- [ ] Changelog fragment, checks, PR with Closes #909, comment on the issue
+- [WIP] @T-01a252fc-2026-12-08 00:16 Changelog fragment, checks, PR with Closes #909, comment on the issue
 - [ ] cubic review round, merge, read main's build
