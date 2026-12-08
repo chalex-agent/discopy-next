@@ -17,6 +17,6 @@
 - [x] `python.multiplicative` re-exports it, `python.additive.Function` is its additive view
 - [x] `kleisli.additive` keeps its one-type summands (its merge is out of scope)
 - [x] ADR and changelog fragment, docs and tests
-- [ ] next-checks, notebooks and the python cells of the property matrix, with `origin/main` merged in
+- [x] next-checks, notebooks and the python cells of the property matrix, with `origin/main` merged in
 - [ ] enrol `python.rig.Function` in the property matrix: a strategy of tabled functions, with a trace that terminates on what it draws
 - [ ] follow-up issue: give `finset.Function`, `Dims` and `Nat` product-first rig classes
