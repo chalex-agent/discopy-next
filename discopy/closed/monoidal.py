@@ -652,6 +652,7 @@ class Functor(monoidal.Functor):
         ...
     discopy.utils.AxiomError: Expected a term of type (B << A) for ...
     """
+    cod: type[Diagram]
     requires = ClosedMonoidalCategory
 
     def _maps_terms(self, term: "TermBase") -> bool:
