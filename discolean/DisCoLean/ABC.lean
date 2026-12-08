@@ -7,6 +7,7 @@ rules, axioms and abstract methods, untyped as in the Python, each rule its
 typing law and each axiom a `def`, all of them in its `Laws`. The classes it
 does not compile yet:
 
+- `NearSemiring`: it quantifies over NearSemiring
 - `TracedCategory`: it takes the length of a symbol
 - `SpacialTracedCategory`: it extends TracedCategory
 - `ClosedMonoidalCategory`: it takes the length of a symbol

@@ -250,7 +250,7 @@ def test_yanking():
     from discopy.matrix import Matrix
     from discopy.testable import AxiomFailure
     from discopy.drawing import Drawing
-    from discopy.python import Function, Ty as PythonTy
+    from discopy.python import Function
     from discopy.python.additive import Function as Additive
     from discopy.kleisli.additive import Channel
     from discopy.kleisli.monad import Powerset
@@ -258,7 +258,7 @@ def test_yanking():
     assert symmetric.Diagram.yanking(X) and compact.Diagram.yanking(Y)
     assert compact.CMap.yanking(Y)
     for function in (Function, Additive, Channel[Powerset]):
-        left, identity, right = function.yanking(PythonTy(int)).terms
+        left, identity, right = function.yanking(function.ob(int)).terms
         assert left(42) == identity(42) == right(42)
     assert para.Traced[Matrix[bool]].yanking(Nat(2))
     assert lens.Traced[Matrix[bool]].yanking(lens.Ty[Nat](Nat(1), Nat(2)))

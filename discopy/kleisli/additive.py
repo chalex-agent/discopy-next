@@ -115,11 +115,11 @@ from collections.abc import Callable
 
 from discopy.abc import ComarkovCategory, TracedCategory
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric)
+    Equation, Equation as AbstractEquation, TestableGeneric, values)
 from discopy.kleisli import channel
 from discopy.kleisli.monad import Monad, Powerset, Subdistribution
 from discopy.python import function
-from discopy.python.additive import Function, Ty
+from discopy.python.function import Ty
 from discopy.utils import (
     assert_iscomposable, assert_ismember, category, factory_name, unbiased)
 
@@ -209,6 +209,19 @@ def unpack_value(value, ty: Ty) -> tuple:
     return value.value, value.tag
 
 
+def arguments(ty: Ty) -> tuple[tuple, ...]:
+    """
+    The arguments a channel on ``ty`` is called with by an equation: a
+    value of one of its types, with its tag.
+
+    >>> assert arguments(Ty(bool, type(None))) == (
+    ...     (False, 0), (True, 0), (None, 1))
+    """
+    return tuple(
+        (value, tag) for tag, typ in enumerate(Ty.cast(ty).inside)
+        for value in values(typ))
+
+
 def injection(offset: int, source: Ty, target: Ty) -> function.Function:
     """
     The injection of a disjoint union ``source`` into a bigger one
@@ -289,7 +302,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         """
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
-        :meth:`~discopy.python.additive.Function.arguments`.
+        :func:`arguments`.
 
         Example
         -------
@@ -303,7 +316,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         return Equation(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term(*args))
-                for args in Function.arguments(term.dom))))
+                for args in arguments(term.dom))))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **_):
@@ -323,10 +336,10 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
             target = draw(cls.ob.strategy()) if cod is None else cod
             outcomes = tuple(
                 pack_value(value, tag, target)
-                for value, tag in Function.arguments(target))
+                for value, tag in arguments(target))
             table = draw(st.fixed_dictionaries({
                 args: generate(outcomes)
-                for args in Function.arguments(source)}))
+                for args in arguments(source)}))
             return cls(
                 lambda obj, tag=0: table[obj, tag], source, target)
         return channels(generate)

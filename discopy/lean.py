@@ -219,6 +219,9 @@ class Symbolic:
     def __call__(self, *args):
         return apply("unit", args, {}, "Ob")
 
+    def __repr__(self):
+        return self.cls.__name__
+
     def Equation(self, *terms):
         """
         The equation of the terms, unchecked.

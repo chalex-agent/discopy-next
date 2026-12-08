@@ -38,6 +38,24 @@ Ty = List[type]
 NO_TREE = messages.NO_TREE_CALLABLE.format("A function", "inside")
 
 
+def check(values: tuple, row: Ty, error: type[Exception] = ValueError):
+    """
+    Raise ``error`` unless there is one value of each type of ``row``, a
+    callable standing for any value of a ``Callable`` type.
+
+    >>> check((1, "a"), Ty(int, str))
+    >>> check((1, ), Ty(int, str))
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected 2 values, got 1.
+    """
+    if len(values) != len(row):
+        raise error(f"Expected {len(row)} values, got {len(values)}.")
+    for value, typ in zip(values, row.inside):
+        if not callable(value):
+            assert_isinstance(value, typ)
+
+
 @category
 @dataclass(frozen=True, eq=False)
 class Composition:
@@ -60,7 +78,7 @@ class Composition:
     def __call__(self, *args):
         *before, last = self.factors
         for factor in before:
-            args = tuplify(factor(*args), len(factor.cod))
+            args = factor.as_arguments(factor(*args))
         return last(*args)
 
 
@@ -168,6 +186,15 @@ class Function(Category[Ty, "Function"]):
                 factor.inside.factors
                 if isinstance(factor.inside, Composition) else (factor, ))))
         return type(self)(inside, self.dom, others[-1].cod)
+
+    def as_arguments(self, result) -> tuple:
+        """
+        The result of the function as the arguments of the one after it in
+        a :class:`Composition`.
+
+        >>> assert Function(abs, int, int).as_arguments(1) == (1, )
+        """
+        return tuplify(result, len(self.cod))
 
     @classproperty
     @contextmanager

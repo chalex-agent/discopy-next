@@ -120,7 +120,10 @@ DRAWING_PLUMBING = (
     "so a composite of two is not the one they compose to, nor a swap then "
     "its inverse the identity, and a box slid through a swap is drawn "
     "elsewhere.")
-ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
+ONLY_BIJECTION_INVERSE = (
+    "Only a reindexing by bijections has an inverse: a function has no "
+    "dagger.")
+NOT_ONE_ROW = "Expected a function from one row to one, got {} -> {}."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
     "from symmetric categories on, and there is no normal form for this "

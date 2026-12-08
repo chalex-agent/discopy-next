@@ -807,9 +807,8 @@ class Prism(Symmetric):
     are the constructors of sum types: `match` reads a case, `build` writes
     it. The prism on the first case of `int + str`:
 
-    >>> from discopy import python
     >>> from discopy.python import additive
-    >>> S, A = Ty[python.Ty]((int, str), (int, str)), Ty[python.Ty](
+    >>> S, A = Ty[additive.Ty]((int, str), (int, str)), Ty[additive.Ty](
     ...     (int, ), (int, ))
     >>> left = Prism[additive.Function](S, A,
     ...     additive.Function(lambda obj, tag: (obj, 2 if tag == 0 else 1),

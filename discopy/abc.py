@@ -91,9 +91,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import wraps
 from inspect import signature
+from math import prod
 from operator import index
 from types import FunctionType, NoneType
-from typing import TYPE_CHECKING, ClassVar, SupportsIndex
+from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
@@ -408,6 +409,61 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
         return other
 
 
+class NearSemiring[C0, C1: NearSemiring](ColouredMonoid[C0, C1]):
+    """
+    A right `near-semiring <https://ncatlab.org/nlab/show/near-ring>`_ with
+    a two-sided zero is a coloured monoid, its tensor ``@`` the sum, with a
+    second monoid, the product :meth:`otimes` with unit :meth:`one`, which
+    distributes over the sum on the right and which the unit of the sum,
+    the zero, annihilates on both sides. The sum need not commute and the
+    product need not distribute on the left: it is a rig without those two
+    laws. Near-semirings are studied in :cite:t:`RivasEtAl15`.
+
+    These are the objects of a :class:`RigCategory` in normal form, which
+    satisfy on the nose the laws its arrows make identities, the right
+    distributor and the annihilators, while the left distributor and the
+    symmetry of the sum are arrows.
+
+    Example
+    -------
+    >>> x, y, z = Nat(2), Nat(3), Nat(4)
+    >>> assert (x @ y).otimes(z) == x.otimes(z) @ y.otimes(z) == Nat(20)
+    >>> assert Nat.one().otimes(x) == x and Nat().otimes(x) == Nat()
+    """
+    @abstractmethod
+    def otimes(self, *others: C1) -> C1:
+        """ The product of an element with ``n >= 0`` others. """
+
+    @classmethod
+    @abstractmethod
+    def one(cls) -> C1:
+        """ The unit of the product. """
+
+    @axiom
+    def times_associativity(
+            cls, x: Self, y: Self, z: Self) -> Equation[Self]:
+        """ The product is associative. """
+        return cls.Equation(x.otimes(y).otimes(z), x.otimes(y.otimes(z)))
+
+    @axiom
+    def times_unitality(cls, x: Self) -> Equation[Self]:
+        """ The one is the unit of the product, on both sides. """
+        return cls.Equation(cls.one().otimes(x), x, x.otimes(cls.one()))
+
+    @axiom
+    def distributivity_right(
+            cls, x: Self, y: Self, z: Self) -> Equation[Self]:
+        """ The product distributes over the sum on the right. """
+        return cls.Equation(
+            (x @ y).otimes(z), x.otimes(z) @ y.otimes(z))
+
+    @axiom
+    def annihilation(cls, x: Self) -> Equation[Self]:
+        """ The zero, the unit of the sum, annihilates on both sides. """
+        zero = cls.id()
+        return cls.Equation(zero.otimes(x), zero, x.otimes(zero))
+
+
 class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
     """
     A groupoid is a category in which every arrow is invertible, its inverse
@@ -571,12 +627,13 @@ class Ring[C1: Ring](Rig[C1]):
 
 
 @dataclass
-class Nat(Monoid["Nat"]):
+class Nat(Monoid["Nat"], NearSemiring[NoneType, "Nat"]):
     """
     ``Nat`` is the free monoid on one generator, i.e. the natural numbers
-    with addition as tensor. It is also a sequence over its unary encoding:
-    :meth:`__len__` gives back the natural number itself and slicing reads
-    it off as a sequence of ``1``'s, e.g. ``Nat(3)[:1] == Nat(1)``.
+    with addition as tensor, and multiplication as :meth:`otimes`. It is
+    also a sequence over its unary encoding: :meth:`__len__` gives back the
+    natural number itself and slicing reads it off as a sequence of
+    ``1``'s, e.g. ``Nat(3)[:1] == Nat(1)``.
 
     It is the sort of a law's number variable ``N: Nat`` too, see
     :class:`~discopy.testable.Declaration`, and :meth:`__index__` lets it stand
@@ -596,6 +653,23 @@ class Nat(Monoid["Nat"]):
         if any(not isinstance(other, Nat) for other in others):
             return NotImplemented  # This allows whiskering on the left.
         return type(self)(self.n + sum(other.n for other in others))
+
+    def otimes(self, *others: Nat) -> Nat:
+        """
+        The product of natural numbers.
+
+        >>> assert Nat(2).otimes(Nat(3), Nat(4)) == Nat(24)
+        """
+        return type(self)(prod((other.n for other in others), start=self.n))
+
+    @classmethod
+    def one(cls) -> Nat:
+        """
+        The unit of the product.
+
+        >>> assert Nat.one() == Nat(1)
+        """
+        return cls(1)
 
     def __len__(self) -> int:
         return self.n
@@ -2652,7 +2726,7 @@ class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
     """
 
 
-class RigCategory[C0: ColouredMonoid, C1: RigCategory](
+class RigCategory[C0: NearSemiring, C1: RigCategory](
         SymmetricCategory[C0, C1]):
     """
     A `rig category <https://ncatlab.org/nlab/show/rig+category>`_, also
@@ -2661,7 +2735,8 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](
     product :meth:`otimes`, :math:`\\otimes`, which distributes over it,
     see :cite:t:`Laplaza72`. The sum is the default product: it is the
     symmetric one, the product need not even be bifunctorial, and the
-    objects ``C0`` are sums of products, which their own ``@`` adds.
+    objects ``C0`` are sums of products, which their own ``@`` adds: a
+    :class:`NearSemiring`.
 
     The two monoidal categories it is made of are derived from it: the
     class is its own :meth:`additive` view, and :meth:`multiplicative` is a
@@ -2692,9 +2767,9 @@ class RigCategory[C0: ColouredMonoid, C1: RigCategory](
         """ The product of an arrow with ``n >= 0`` others. """
 
     @classmethod
-    @abstractmethod
     def one(cls) -> C0:
-        """ The unit of the product. """
+        """ The unit of the product, that of the objects. """
+        return cls.ob.one()
 
     @classmethod
     @abstractmethod

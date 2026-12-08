@@ -2657,8 +2657,7 @@ class Hypergraph[category](
         while spider not in exits:
             i, port = consumers[spider]
             box = self.boxes[i]
-            result = box(obj, port)  # ty: ignore[call-non-callable]
-            obj, port = (result, 0) if len(box.cod) == 1 else result
+            (obj, ), port = box.apply((obj, ), port)
             spider = self.box_wires[i][1][port]
         return obj if len(self.cod_wires) == 1 else (obj, exits[spider])
 

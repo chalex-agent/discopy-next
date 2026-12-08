@@ -34,10 +34,9 @@ from discopy.abc import (
     CartesianCategory, ClosedMarkovCategory, TracedCategory)
 from discopy.testable import values
 from discopy.utils import (
-    AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    category)
-from discopy.python import finset, function
-from discopy.python.function import Ty
+    AxiomError, assert_istraceable, tuplify, untuplify, category)
+from discopy.python import additive, finset, function
+from discopy.python.function import Ty, check
 
 
 def exp(base: Ty, exponent: Ty) -> Ty:
@@ -93,17 +92,10 @@ class Function(
 
     def __call__(self, *xs):
         if self.type_checking:
-            if len(xs) != len(self.dom):
-                raise ValueError
-            for (x, t) in zip(xs, self.dom.inside):
-                callable(x) or assert_isinstance(x, t)
+            check(xs, self.dom)
         ys = self.inside(*xs)
         if self.type_checking:
-            if len(self.cod) != 1 and (
-                    not isinstance(ys, tuple) or len(self.cod) != len(ys)):
-                raise RuntimeError
-            for (y, t) in zip(tuplify(ys, len(self.cod)), self.cod.inside):
-                callable(y) or assert_isinstance(y, t)
+            check(tuplify(ys, len(self.cod)), self.cod, RuntimeError)
         return ys
 
     def tensor(self, *others: Function) -> Self:
@@ -120,17 +112,8 @@ class Function(
         """
         if not others:
             return self
-        factors = (self, ) + others
-        offsets = [0, *accumulate(len(factor.dom) for factor in factors)]
-
-        def inside(*xs):
-            return untuplify(sum((
-                tuplify(
-                    factor(*xs[offsets[i]:offsets[i + 1]]), len(factor.cod))
-                for i, factor in enumerate(factors)), ()))
-        dom = self.dom.tensor(*(other.dom for other in others))
-        cod = self.cod.tensor(*(other.cod for other in others))
-        return type(self)(inside, dom, cod)
+        return self.view(additive.Function.view(self).otimes(
+            *map(additive.Function.view, others)))
 
     @classmethod
     def reindex(cls, psi, dom: Ty, cod: Ty) -> Self:
@@ -147,9 +130,33 @@ class Function(
         >>> f = Function.reindex((1, 0, 1), Ty(int, str), Ty(str, int, str))
         >>> assert f(1, "a") == ("a", 1, "a")
         """
-        psi = tuple(psi)
-        return cls(lambda *xs: untuplify(tuple(xs[i] for i in psi)),
-                   *map(cls.ob.cast, (dom, cod)))
+        dom, cod = map(cls.ob.cast, (dom, cod))
+        return cls.view(additive.Function.reindex(
+            [0], additive.Ty(dom), additive.Ty(cod), [psi]))
+
+    @classmethod
+    def view(cls, arrow: additive.Function) -> Self:
+        """
+        A function on the sums of one row, of the rig
+        :class:`additive.Function <discopy.python.additive.Function>`, seen
+        as one on its rows, see :meth:`additive.Function.view
+        <discopy.python.additive.Function.view>`.
+
+        Raises:
+            ValueError : When the domain or the codomain has several rows.
+
+        Example
+        -------
+        >>> from discopy.python.additive import Function as Additive
+        >>> Function.view(Additive.swap(int, str))
+        Traceback (most recent call last):
+        ...
+        ValueError: Expected a function from one row to one, got \
+python.additive.Ty(int, str) -> python.additive.Ty(str, int).
+        """
+        if len(arrow.dom) != 1 or len(arrow.cod) != 1:
+            raise ValueError(messages.NOT_ONE_ROW.format(arrow.dom, arrow.cod))
+        return cls(arrow.inside, arrow.dom.inside[0], arrow.cod.inside[0])
 
     @classmethod
     def swap(cls, x: Ty, y: Ty) -> Self:

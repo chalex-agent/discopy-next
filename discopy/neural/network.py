@@ -94,7 +94,8 @@ from discopy import (
     lens, messages, monoidal, para, python, testable)
 from discopy.feedback import comarkov, markov
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory)
+    DaggerCategory, DaggerMonoidalCategory, FeedbackCategory, MarkovCategory,
+    NearSemiring)
 from discopy.cat import Structural, category
 from discopy.monoidal import Dim
 from discopy.testable import axiom
@@ -104,18 +105,17 @@ from discopy.utils import (
 
 
 @category
-class Dims(monoidal.Ty):
+class Dims(monoidal.Ty, NearSemiring):
     """
     A list of shapes, i.e. the free monoid over :class:`Dim` with
     concatenation as tensor ``@`` and the empty list as unit: a tuple of
     tensors, one per leg.
 
-    Together with the product ``*`` of shapes, which distributes over the
-    concatenation, this is the free rig on the natural numbers: ``Dims()``
-    is the zero and ``Dims(1)`` the one, both operations commutative only
-    up to :class:`Swap`. Its laws are axioms: :meth:`product_unitality`,
-    :meth:`product_associativity`, :meth:`absorption` and
-    :meth:`distributivity_right` hold on the nose,
+    Together with the product :meth:`otimes` of shapes, also written ``*``,
+    which distributes over the concatenation, this is the free rig on the
+    natural numbers: ``Dims()`` is the zero and ``Dims(1)`` the one, both
+    operations commutative only up to :class:`Swap`. The laws of a
+    :class:`~discopy.abc.NearSemiring` hold on the nose,
     :meth:`distributivity_left` up to a permutation of the legs.
 
     Parameters:
@@ -140,33 +140,30 @@ class Dims(monoidal.Ty):
         super().__init__(
             *(Dim(x) if isinstance(x, int) else x for x in inside), **kwargs)
 
-    def __mul__(self, other: Dims) -> Dims:
-        assert_isinstance(other, Dims)
-        return type(self)(*(x @ y for x in self.inside for y in other.inside))
+    def otimes(self, *others: Dims) -> Dims:
+        """
+        The product of lists of shapes, each pair of shapes concatenated.
 
-    @axiom
-    def product_unitality(cls, x: Self) -> testable.Equation[Self]:
-        """ ``Dims(1)`` is the unit of the product, on both sides. """
-        one = type(x)(1)
-        return testable.Equation(one * x, x, x * one)
+        >>> assert Dims(2, 3).otimes(Dims(4), Dims(5)) == Dims(
+        ...     Dim(2, 4, 5), Dim(3, 4, 5))
+        """
+        result = self
+        for other in others:
+            assert_isinstance(other, Dims)
+            result = type(self)(
+                *(x @ y for x in result.inside for y in other.inside))
+        return result
 
-    @axiom
-    def product_associativity(
-            cls, x: Self, y: Self, z: Self) -> testable.Equation[Self]:
-        """ The product is associative. """
-        return testable.Equation((x * y) * z, x * (y * z))
+    __mul__ = otimes
 
-    @axiom
-    def absorption(cls, x: Self) -> testable.Equation[Self]:
-        """ ``Dims()`` absorbs the product, on both sides. """
-        zero = type(x)()
-        return testable.Equation(zero * x, zero, x * zero)
+    @classmethod
+    def one(cls) -> Dims:
+        """
+        The unit of the product, the shape of a scalar.
 
-    @axiom
-    def distributivity_right(
-            cls, x: Self, y: Self, z: Self) -> testable.Equation[Self]:
-        """ The product distributes over a concatenation on its left. """
-        return testable.Equation((x @ y) * z, (x * z) @ (y * z))
+        >>> assert Dims.one() == Dims(1)
+        """
+        return cls(1)
 
     @axiom
     def distributivity_left(
