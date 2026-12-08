@@ -251,13 +251,11 @@ class CMap[category](
     def checked_params(cls) -> tuple:
         """
         The free symmetric and compact categories, the ones a map is the
-        coherence theorem of, and the free Markov and comarkov ones, whose
-        copies and merges a map keeps as boxes.
+        coherence theorem of.
         """
         # pylint: disable-next=import-outside-toplevel  # they import this
-        from discopy import comarkov, compact, markov, symmetric
-        return (symmetric.Diagram, markov.Diagram, comarkov.Diagram,
-                compact.Diagram)
+        from discopy import compact, symmetric
+        return (symmetric.Diagram, compact.Diagram)
 
     functor = classproperty(lambda cls: cls.category.Functor)
     ob = classproperty(lambda cls: cls.category.ob)
@@ -895,8 +893,7 @@ class CMap[category](
         >>> assert f @ g != g @ f >> CMap.swap(X, X)
         >>> assert CMap.Equation(f @ g, g @ f >> CMap.swap(X, X))
         """
-        return Equation(
-            *terms, up_to=lambda term: term.to_diagram().to_hypergraph())
+        return Equation(*terms, up_to=cls.to_hypergraph)
 
     @classmethod
     def id(cls, dom=None) -> "CMap":

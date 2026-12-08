@@ -2203,7 +2203,8 @@ class Hypergraph[category](
         spider_types = tuple(self.spider_types[s] for s in order)
         phases = tuple(self.phases[s] for s in order)
         return type(self)(
-            self.dom, self.cod, boxes, wires, spider_types, phases=phases)
+            self.dom, self.cod, boxes, wires, spider_types, phases=phases,
+            _scan=False)
 
     def __repr__(self):
         """
@@ -2325,7 +2326,9 @@ class Hypergraph[category](
     def from_map(cls, old) -> "Hypergraph":
         """
         Forget orientation and return the underlying bijective hypergraph
-        given by the edge permutation.
+        given by the edge permutation. A map is a morphism of the compact
+        closure of its category, so its cups, caps and cycles are no wiring of
+        that category: the hypergraph skips :meth:`scan_level`.
 
         >>> from discopy.compact import Ty, Box, CMap, Hypergraph
         >>> X, Y = map(Ty, "XY")
@@ -2360,7 +2363,8 @@ class Hypergraph[category](
             flat_wires, dom=old.dom, boxes=old.boxes)
         factory = cls[old.category]
         return factory(
-            old.dom, old.cod, old.boxes, wires, tuple(spider_types))
+            old.dom, old.cod, old.boxes, wires, tuple(spider_types),
+            _scan=False)
 
     def to_map(self):
         """
