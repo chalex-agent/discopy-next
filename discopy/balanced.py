@@ -67,7 +67,8 @@ from discopy.abc import BalancedCategory, BraidedCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
-from discopy.utils import export, factory_name, assert_isatomic
+from discopy.utils import (
+    export, classproperty, factory_name, assert_isatomic)
 
 
 @dataclass(frozen=True)
@@ -366,7 +367,7 @@ class DualRail(Functor):
     --------
     :meth:`Diagram.to_braided`
     """
-    cod = Diagram
+    cod = classproperty(lambda _: Diagram)
     requires = BraidedCategory
     composes = False
     DualRailTwist = DualRailTwist

@@ -56,7 +56,7 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire, Tuple, wait)
-from discopy.utils import export
+from discopy.utils import export, classproperty
 
 
 class Layer(feedback.Layer, braided.Layer):
@@ -109,7 +109,7 @@ class DualRail(balanced.DualRail, Diagram.Functor):
     >>> rails = balanced.double_rail(Z @ Z)
     >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
     """
-    cod = Diagram
+    cod = classproperty(lambda _: Diagram)
     DualRailTwist = DualRailTwist
     DualRailBraid = DualRailBraid
 

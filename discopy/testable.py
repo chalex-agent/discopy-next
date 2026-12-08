@@ -1520,12 +1520,14 @@ class Factory[**P, T](Declaration[P, T]):
             value for base in level.__bases__
             if not issubclass(base, self.category) for name in self.lower
             if isinstance(value := getattr(base, name, None), type))
-        rebound = {
-            key: level for klass in reversed([
+        inherited = {
+            key: value for klass in reversed([
                 klass for root in (self.function, *roots)
                 for klass in root.__mro__
                 if vars(klass).get("ar") is not klass])
-            for key, value in vars(klass).items()
+            for key, value in vars(klass).items()}
+        rebound = {
+            key: level for key, value in inherited.items()
             if isinstance(value, type) and value is not level
             and is_level(value)
             and issubclass(level, value)}

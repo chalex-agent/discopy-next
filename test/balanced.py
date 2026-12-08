@@ -99,6 +99,17 @@ def test_dual_rail_then():
         DualRail() >> DualRail(colour="red")
 
 
+def test_to_braided_below():
+    from discopy import compact, markov, ribbon
+    for module, codomain in [
+            (markov, balanced), (feedback.markov, feedback.balanced)]:
+        X, Y = map(module.Ty, "XY")
+        x, y = (double_rail(codomain.Ty(name)) for name in "XY")
+        assert module.Swap(X, Y).to_braided() == codomain.DualRailBraid(x, y)
+    X, Y = map(compact.Ty, "XY")
+    assert isinstance(compact.Swap(X, Y).to_braided(), ribbon.DualRailBraid)
+
+
 def test_to_braided_default_and_zero_width():
     from discopy import config
 

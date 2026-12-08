@@ -639,7 +639,7 @@ class DualRail(balanced.DualRail, Functor):
     --------
     :meth:`Diagram.to_ribbons`
     """
-    cod = Diagram
+    cod = classproperty(lambda _: Diagram)
     DualRailTwist = DualRailTwist
     DualRailBraid = DualRailBraid
 
