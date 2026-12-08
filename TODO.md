@@ -11,4 +11,4 @@
 - [x] a subscript refuses at construction a wiring that is not a term of its level (producers and consumers per spider, cycles, planarity)
 - [x] `to_diagram` places a state from the wire it feeds, so the offsets of a boundary-connected hypergraph are not needed
 - [x] property matrix: the new Hypergraph and CMap cells, currying declared failing as on the free closed diagrams
-- [WIP] @T-01a252fc-2026-12-08 00:11 docs, changelog, ADR, `ABC.lean` regenerated, every check of CONTRIBUTING.md
+- [x] docs, changelog, ADR, `ABC.lean` regenerated, every check of CONTRIBUTING.md
