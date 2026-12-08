@@ -11,7 +11,9 @@ Summary
     :nosignatures:
     :toctree:
 
+    Ty
     Function
+    Divergence
 
 .. admonition:: Functions
 
@@ -21,6 +23,8 @@ Summary
         :toctree:
 
         exp
+        exponential
+        fixed_point
 """
 
 from __future__ import annotations
@@ -31,13 +35,28 @@ from typing import Self, get_origin
 
 from discopy import messages
 from discopy.abc import (
-    CartesianCategory, ClosedMarkovCategory, TracedCategory)
+    CartesianCategory, ClosedMarkovCategory, ClosedMonoidalCategory,
+    ClosedSymmetricCategory, ResiduatedMonoid, TracedCategory)
 from discopy.testable import values
 from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
     category)
 from discopy.python import finset, function
-from discopy.python.function import Ty
+
+
+class Ty(function.Ty, ResiduatedMonoid):
+    """
+    Lists of Python types, with the type of functions from one to another as
+    exponential, on either side: the residuated monoid the objects of a
+    closed category are, see :func:`exp`.
+
+    >>> assert Ty(int) << Ty(str) == Ty(str) >> Ty(int) == exp(int, str)
+    """
+    def over(self, other: Ty) -> Ty:
+        return exp(self, other)
+
+    def under(self, other: Ty) -> Ty:
+        return exp(self, other)
 
 
 def exp(base: Ty, exponent: Ty) -> Ty:
@@ -56,6 +75,66 @@ def exp(base: Ty, exponent: Ty) -> Ty:
     return Ty(Callable[
         list(exponent.inside),  # ty: ignore[invalid-type-form]
         tuple[base.inside]])  # ty: ignore[invalid-type-form]
+
+
+def exponential(typ) -> tuple[Ty, Ty] | None:
+    """
+    The base and the exponent of a type built by :func:`exp`, or ``None``
+    for any other type.
+
+    Parameters:
+        typ : The type, e.g. ``Callable[[int], tuple[str]]``.
+
+    >>> assert exponential(exp(Ty(int), Ty(str)).inside[0]) == (
+    ...     Ty(int), Ty(str))
+    >>> assert exponential(int) is None
+    """
+    if get_origin(typ) is not Callable:
+        return None
+    *exponent, base = typ.__args__
+    if get_origin(base) is not tuple:
+        return None
+    return Ty(*base.__args__), Ty(*exponent)
+
+
+class Divergence(ValueError):
+    """
+    A fixed point the iterates never reach, as they cycle.
+
+    >>> Function(lambda x: not x, bool, bool).fix()()
+    Traceback (most recent call last):
+    ...
+    discopy.python.multiplicative.Divergence: No fixed point from (False,): \
+the iterates cycle every 2 steps.
+    """
+
+
+def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
+    """
+    The fixed point of ``step`` reached by iterating it from ``seed``,
+    found by Brent's cycle detection, which compares iterates for equality
+    and never hashes them. It stops on every finite type; on an infinite one
+    it runs as long as the iterates neither repeat nor stop.
+
+    Parameters:
+        step : The function to iterate.
+        seed : The first iterate.
+
+    Raises:
+        Divergence : When the iterates cycle with no fixed point.
+
+    >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
+    """
+    power = length = 1
+    tortoise, hare = seed, step(seed)
+    while tortoise != hare:
+        if power == length:
+            tortoise, power, length = hare, 2 * power, 0
+        hare = step(hare)
+        length += 1
+    if length > 1:
+        raise Divergence(messages.NO_FIXED_POINT.format(seed, length))
+    return hare
 
 
 @category
@@ -84,6 +163,45 @@ class Function(
             fix
             trace
     """
+    ob = Ty
+
+    currying_eta_left = ClosedMonoidalCategory.currying_eta_left\
+        .extensionally()
+    currying_eta_right = ClosedMonoidalCategory.currying_eta_right\
+        .extensionally()
+    currying_naturality_left = ClosedMonoidalCategory\
+        .currying_naturality_left.extensionally()
+    currying_naturality_right = ClosedMonoidalCategory\
+        .currying_naturality_right.extensionally()
+    currying_symmetry = ClosedSymmetricCategory.currying_symmetry\
+        .extensionally()
+
+    joining = TracedCategory.joining.failing(
+        messages.SEEDED_TRACE)
+    strength = TracedCategory.strength.failing(
+        messages.SEEDED_TRACE)
+    tightening = TracedCategory.tightening.failing(
+        messages.SEEDED_TRACE)
+    sliding = TracedCategory.sliding.failing(
+        messages.SEEDED_TRACE)
+    delay_feedback = TracedCategory.delay_feedback.failing(
+        messages.SEEDED_TRACE)
+    trace_iteration_left = TracedCategory.trace_iteration_left.failing(
+        messages.SEEDED_TRACE)
+    trace_iteration_right = TracedCategory.trace_iteration_right.failing(
+        messages.SEEDED_TRACE)
+    trace_superposing_left = TracedCategory.trace_superposing_left.failing(
+        messages.SEEDED_TRACE)
+    trace_superposing_right = TracedCategory.trace_superposing_right.failing(
+        messages.SEEDED_TRACE)
+    trace_naturality_left = TracedCategory.trace_naturality_left.failing(
+        messages.SEEDED_TRACE)
+    trace_naturality_right = TracedCategory.trace_naturality_right.failing(
+        messages.SEEDED_TRACE)
+    trace_dinaturality_left = TracedCategory.trace_dinaturality_left.failing(
+        messages.SEEDED_TRACE)
+    trace_dinaturality_right = TracedCategory.trace_dinaturality_right.failing(
+        messages.SEEDED_TRACE)
 
     @classmethod
     def arguments(cls, dom: Ty) -> tuple[tuple, ...]:
@@ -94,6 +212,66 @@ class Function(
         >>> assert len(Function.arguments(Ty(bool, bool))) == 4
         """
         return tuple(product(*map(values, dom.inside)))
+
+    @classmethod
+    def graph(cls, term: Function,
+              sample: Callable[[Ty, Ty], list[Function]]) -> tuple:
+        """
+        The outputs of a function on the arguments of its domain, in their
+        order, which :meth:`~discopy.testable.Axiom.extensionally` compares:
+        the arguments of a function type are the functions ``sample`` gives
+        from its exponent to its base, and an output of a function type is
+        replaced by its own graph.
+
+        Parameters:
+            term : The function to tabulate.
+            sample : The functions to call ``term`` on, for each function
+                type of its domain, by its exponent and its base.
+
+        >>> f = Function(lambda x: lambda y: x and y, bool, exp(bool, bool))
+        >>> assert Function.graph(f, sample=None) == (
+        ...     (((False, ), (False, )), ), (((False, ), (True, )), ))
+        >>> ev = Function.ev(Ty(bool), Ty(bool))
+        >>> sample = lambda dom, cod: [Function(lambda x: not x, dom, cod)]
+        >>> assert Function.graph(ev, sample) == ((True, ), (False, ))
+        """
+        def points(typ):
+            parts = exponential(typ)
+            return values(typ) if parts is None\
+                else tuple(sample(*parts[::-1]))
+
+        def normal(x, typ):
+            parts = exponential(typ)
+            return x if parts is None\
+                else cls.graph(cls(x, *parts[::-1]), sample)
+        return tuple(
+            tuple(map(normal, tuplify(term(*args), len(term.cod)),
+                      term.cod.inside))
+            for args in product(*map(points, term.dom.inside)))
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None):
+        """
+        Generate tabled functions: each argument of ``dom``, a value of each
+        of its types, goes to an argument of ``cod`` drawn at random,
+        rejecting a domain with arguments and a codomain with none.
+
+        >>> from hypothesis import find
+        >>> f = find(Function.strategy(dom=bool, cod=bool), lambda f: f(True))
+        >>> assert f(True) is True and f(False) in (False, True)
+        """
+        from hypothesis import reject, strategies as st
+
+        @st.composite
+        def functions(draw):
+            x, y = (draw(cls.ob.strategy()) if z is None else cls.ob.cast(z)
+                    for z in (dom, cod))
+            xs, ys = cls.arguments(x), cls.arguments(y)
+            if xs and not ys:
+                return reject()
+            table = {args: draw(st.sampled_from(ys)) for args in xs}
+            return cls(lambda *args: untuplify(table[args]), x, y)
+        return functions()
 
     def __call__(self, *xs):
         if self.type_checking:
@@ -288,8 +466,7 @@ class Function(
         the last ``n`` types ``X`` of its domain, i.e. ``fix(f) : A -> X``
         sends ``a`` to the fixed point of ``x -> f(a, x)`` reached by
         iteration from the default instance ``t()`` of each traced type
-        ``t``, e.g. ``0`` for ``int``, which stops when two iterates are
-        equal.
+        ``t``, e.g. ``0`` for ``int``, see :func:`fixed_point`.
 
         Parameters:
             n : The number of types to take the fixed point over.
@@ -303,8 +480,9 @@ class Function(
 
         Note
         ----
-        A feedback with no fixed point reachable from the seed does not
-        terminate, as the function it would compute has no value.
+        A feedback whose iterates cycle raises :class:`Divergence`, and one
+        whose iterates neither repeat nor stop does not terminate, as the
+        function it would compute has no value.
         """
         if n < 0 or n > len(self.dom):
             raise ValueError
@@ -315,10 +493,9 @@ class Function(
             raise AxiomError(messages.NOT_TRACEABLE.format(traced, self.cod))
 
         def inside(*xs):
-            ys = tuple(t() for t in traced.inside)
-            while (zs := tuplify(self(*xs, *ys), n)) != ys:
-                ys = zs
-            return untuplify(ys)
+            seed = tuple(t() for t in traced.inside)
+            return untuplify(fixed_point(
+                lambda ys: tuplify(self(*xs, *ys), n), seed))
         return type(self)(inside, self.dom[:len(self.dom) - n], self.cod)
 
     def trace(self, n=1, left=False):

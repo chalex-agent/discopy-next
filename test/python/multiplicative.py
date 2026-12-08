@@ -10,6 +10,7 @@ from discopy.quantum import zx
 from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
+from discopy.python.multiplicative import Divergence
 from discopy.utils import AxiomError
 
 
@@ -83,6 +84,8 @@ def test_fixed_point():
     assert pair.fix(2).dom == Ty(int) and pair.fix(2)(3) == (3, 3)
     with raises(AxiomError):
         Function(lambda x, y: x, (int, int), str).fix()
+    with raises(Divergence):
+        Function(lambda x: (x + 1) % 3, int, int).fix()()
 
 
 def test_trace():
@@ -137,14 +140,14 @@ def test_Functor_into_Function_folds_with_matmul():
     from discopy import monoidal
     from discopy.monoidal import Ty, Box, Functor
 
-    # python.Function.ob is the free monoid List[type], so a Functor folds the
+    # python.Function.ob is a free monoid List[type], so a Functor folds the
     # image of a type with the monoid product @, not tuple + (issue #728).
-    assert Function.ob is monoidal.List[type]
+    assert issubclass(Function.ob, monoidal.List[type])
     x = Ty("x")
     g = Box("g", x @ x, x)
     F = Functor(ob_map={x: bool}, ar_map={g: lambda a, b: a and b}, cod=Function)
-    assert F(x @ x) == F(x) @ F(x) == monoidal.List[type](bool, bool)
-    assert F(Ty()) == monoidal.List[type]()
+    assert F(x @ x) == F(x) @ F(x) == Function.ob(bool, bool)
+    assert F(Ty()) == Function.ob()
     assert F(g)(True, True) is True and F(g)(True, False) is False
 
 
