@@ -42,13 +42,17 @@ from discopy.python.function import Ty
 
 def exp(base: Ty, exponent: Ty) -> Ty:
     """
-    The exponential of a list of Python types by another.
+    The exponential of a list of Python types by another, i.e. the type of
+    the functions from ``exponent`` to ``base``: the base itself when the
+    exponent is the unit ``Ty()``.
 
     Parameters:
         base : The base types.
         exponent : The exponent types.
     """
     base, exponent = map(Ty.cast, (base, exponent))
+    if exponent == Ty():
+        return base
     return Ty(Callable[
         list(exponent.inside),  # ty: ignore[invalid-type-form]
         tuple[base.inside]])  # ty: ignore[invalid-type-form]
@@ -211,6 +215,8 @@ class Function(
             left : Whether to take the function on the left or right.
         """
         base, exponent = map(cls.ob.cast, (base, exponent))
+        if exponent == Ty():
+            return cls.id(base)
         if left:
             dom, cod = cls.exp(base, exponent) @ exponent, base
             return cls(lambda f, *xs: f(*xs), dom, cod)
