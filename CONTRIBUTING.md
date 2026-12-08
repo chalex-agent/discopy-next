@@ -258,7 +258,7 @@ reading, and those are parametrised too.
 
 The `proptest` GitHub workflow runs this suite on every pull request under
 `fast`: one cell per declaration of a law, plus every cell of any category in
-a module the pull request diff touches, each at `pr`'s twenty examples. It
+a module the pull request diff touches, each at fifty examples. It
 replays `main`'s example database and compares both executed and deferred
 cells against `main`'s baseline.
 On `main` and on manual dispatch it runs the whole matrix at `pr`'s twenty

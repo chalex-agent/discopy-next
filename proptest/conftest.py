@@ -5,9 +5,9 @@ property suite, see the documentation of :mod:`discopy.testable` and of
 ``HYPOTHESIS_PROFILE``: ``dev`` by default, ``fast`` to develop with —
 one cell per declaration of a law plus every cell of any module named by
 ``PROPTEST_CHANGED_MODULES`` or ``--proptest-changed``, replaying the local
-example database at ``pr``'s budget, which a pull request runs — ``pr`` for
-the small budget of ``main`` and ``explore`` for a large one to search with
-locally.
+example database with fifty examples a cell, which a pull request runs —
+``pr`` for the small budget of ``main`` and ``explore`` for a large one to
+search with locally.
 
 Under ``CI`` a registered profile inherits Hypothesis's ``ci`` defaults,
 ``derandomize=True`` and hence ``database=None``, so both are explicit.
@@ -56,7 +56,7 @@ PROFILE = os.environ.get("HYPOTHESIS_PROFILE", "dev")
 settings.register_profile("pr", max_examples=20, **COMMON)
 settings.register_profile("explore", max_examples=1000, **COMMON)
 settings.register_profile("dev", max_examples=100, **COMMON)
-settings.register_profile("fast", max_examples=20, **COMMON)
+settings.register_profile("fast", max_examples=50, **COMMON)
 if PROFILE != "shared":
     settings.load_profile(PROFILE)
 
