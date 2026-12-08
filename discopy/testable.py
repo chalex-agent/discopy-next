@@ -627,19 +627,39 @@ class Reflexive[Coarse](Constructor):
 
 
 class Over[Base, Exponent](Constructor):
-    """ The exponential on the left in a signature, ``base << exponent``. """
+    """
+    The exponential on the left in a signature, ``base << exponent``, called
+    by its name :meth:`~discopy.abc.ResiduatedMonoid.over`: in a monoid
+    with no exponential, ``<<`` is composition, see
+    :class:`~discopy.abc.Monoid`.
+
+    >>> from discopy.closed.monoidal import Ty
+    >>> assert Over[Ty("x"), Ty("y")] == Ty("x") << Ty("y")
+    >>> from discopy.monoidal import List
+    >>> Over[List[int](1), List[int](2)]
+    Traceback (most recent call last):
+     ...
+    AttributeError: 'List[int]' object has no attribute 'over'
+    """
     @staticmethod
     def form(*args):
         base, exponent = args
-        return base << exponent
+        return base.over(exponent)
 
 
 class Under[Exponent, Base](Constructor):
-    """ The exponential on the right in a signature, ``exponent >> base``. """
+    """
+    The exponential on the right in a signature, ``exponent >> base``,
+    called by its name :meth:`~discopy.abc.ResiduatedMonoid.under`, as
+    :class:`Over` is.
+
+    >>> from discopy.closed.monoidal import Ty
+    >>> assert Under[Ty("x"), Ty("y")] == Ty("x") >> Ty("y")
+    """
     @staticmethod
     def form(*args):
         exponent, base = args
-        return exponent >> base
+        return base.under(exponent)
 
 
 class Repeat[Object, N](Constructor):
