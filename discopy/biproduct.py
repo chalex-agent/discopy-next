@@ -85,6 +85,7 @@ each input to each output.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from operator import index
 from typing import ClassVar
 
@@ -362,12 +363,25 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         >>> X, Y = map(Ty, "XY")
         >>> assert Diagram.matrix([[1, 2]], [X @ Y], [X @ Y, X @ Y])\\
         ...     == Matrix(X @ Y, X @ Y @ X @ Y, [[1, 0, 2, 0], [0, 1, 0, 2]])
+
+        The blocks are checked as :meth:`Matrix.check` checks wires, even
+        those with no wire:
+
+        >>> Diagram.matrix([[1, 1]], [X], [X])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected 1 rows of 1 entries, got [[1, 1]] instead.
+        >>> Diagram.matrix([[-1]], [Ty()], [Ty()])
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected a natural number of paths, got -1 instead.
         """
         doms, cods = list(doms), list(cods)
+        rows = Matrix.check(doms, cods, array)
         ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
         outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
         return cls.from_matrix(
-            [[array[i][j] * (k == m) for j, m in outs] for i, k in ins],
+            [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
             cls.ob().tensor(*doms), cls.ob().tensor(*cods))
 
     @classmethod
@@ -511,9 +525,13 @@ class Matrix(Diagram.Box):
         Diagram.Box.__init__(self, f"Matrix({rows})", dom, cod)
 
     @staticmethod
-    def check(dom: monoidal.Ty, cod: monoidal.Ty, array) -> list[list[int]]:
+    def check(dom: monoidal.Ty | Sequence[monoidal.Ty],
+              cod: monoidal.Ty | Sequence[monoidal.Ty],
+              array) -> list[list[int]]:
         """
-        The rows of a matrix of paths from ``dom`` to ``cod``, checked.
+        The rows of a matrix of paths from ``dom`` to ``cod``, checked: from
+        each wire to each wire, or from each block to each block, see
+        :meth:`Diagram.matrix`.
 
         >>> X, Y = map(Ty, "XY")
         >>> Matrix(X, Y, [[1]])
