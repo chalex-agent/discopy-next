@@ -971,7 +971,8 @@ class Circuit(tensor.Diagram[complex]):
             time_step = typ.inside[0].time_step
             if time_step:
                 return gates(box.delay(-time_step)).delay(time_step)
-            if typ not in (qubit, bit) or getattr(box, "phase", None):
+            if typ not in (qubit, bit)\
+                    or getattr(box, "phase", None) is not None:
                 raise NotImplementedError(f"{box} has no gates.")
             if isinstance(box, frobenius.Spider):
                 return frobenius.coherence(Circuit, spider)(
@@ -981,6 +982,8 @@ class Circuit(tensor.Diagram[complex]):
             return cup if isinstance(box, frobenius.Cup) else cup.dagger()
 
         structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        if not any(isinstance(box, structural) for box in self.boxes):
+            return self
         result = self.id(self.dom)
         for layer in self.inside:
             result >>= self.id().tensor(*(

@@ -101,7 +101,8 @@ def format_number(data, exact=False):
 class SelfConjugate(Box):
     """
     A self-conjugate box, i.e. where the transpose is the dagger, up to the
-    order of the wires: a boundary that is no palindrome is reversed.
+    order of the wires: the wires of one kind are interchangeable, so only a
+    boundary that is no palindrome is reversed.
 
     >>> box = Measure(override_bits=True)
     >>> assert box.rotate().dom == box.cod.r and box.rotate().cod == box.dom.r
@@ -449,9 +450,24 @@ class ClassicalGate(SelfConjugate):
     (a, b, c, d)
     >>> f.lambdify(*array)(1, 2, 3, 4).data
     (1, 2, 3, 4)
+
+    Its array is arbitrary, so its rotation reverses any boundary of more
+    than one wire, a palindrome included.
+
+    >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
+    ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
+    >>> assert g.rotate().eval(mixed=True) == g.eval(mixed=True).transpose()
     """
     is_mixed = False
     is_classical = True
+
+    def rotate(self, left=False):
+        del left
+        if len(self.dom) <= 1 and len(self.cod) <= 1:
+            return self.dagger()
+        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
+            >> self.dagger()\
+            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
 
 
 class Copy(ClassicalGate):
@@ -464,6 +480,8 @@ class Copy(ClassicalGate):
                          time_step=time_step)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
+
+    rotate = SelfConjugate.rotate
 
     def delay(self, n_steps=1):
         """
@@ -503,7 +521,7 @@ class Match(ClassicalGate):
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay, __str__ = Copy.delay, Copy.__str__
+    delay, rotate, __str__ = Copy.delay, Copy.rotate, Copy.__str__
 
     def dagger(self):
         return Copy(self.time_step)
