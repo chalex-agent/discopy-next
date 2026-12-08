@@ -670,9 +670,6 @@ namespace DisCoLean.Monoidal.Diagram
 
 variable {S : Signature} {P : Plumbing S}
 
-/-- An item of a staircase: its box or plumbing, at its offset. -/
-abbrev Item (P : Plumbing S) := Layer.Component P × Nat
-
 /-- A right interchanger on items: the upper of items `k` and `k + 1` goes
 first when it is strictly left of the lower. -/
 def moveItems (I : List (Item P)) (k : Nat) : Option (List (Item P)) :=

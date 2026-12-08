@@ -4,6 +4,7 @@ import DisCoLean.Monoidal.Ty
 import DisCoLean.Monoidal.Plumbing
 import DisCoLean.Monoidal.Layer
 import DisCoLean.Monoidal.Diagram
+import DisCoLean.Monoidal.Encoding
 import DisCoLean.Monoidal.Congruence
 import DisCoLean.Monoidal.Model
 import DisCoLean.Monoidal.Normalisation
