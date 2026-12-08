@@ -1,4 +1,6 @@
-from pytest import raises
+from importlib import import_module
+
+from pytest import mark, raises
 
 from discopy import balanced, feedback, symmetric
 from discopy.balanced import *
@@ -99,15 +101,27 @@ def test_dual_rail_then():
         DualRail() >> DualRail(colour="red")
 
 
-def test_to_braided_below():
-    from discopy import compact, markov, ribbon
-    for module, codomain in [
-            (markov, balanced), (feedback.markov, feedback.balanced)]:
-        X, Y = map(module.Ty, "XY")
+EXACT = [
+    "markov", "comarkov", "biproduct", "linear.markov", "linear.symmetric",
+    "feedback.markov", "feedback.comarkov", "feedback.biproduct"]
+OWN_WIRES = [
+    "compact", "frobenius", "closed.markov", "closed.symmetric",
+    "lambek.abstract", "peirce.beta", "peirce.formula", "dataflow.markov",
+    "dataflow.symmetric", "feedback.closed.markov",
+    "feedback.closed.symmetric"]
+
+
+@mark.parametrize("name", EXACT + OWN_WIRES)
+def test_to_braided_below(name):
+    module = import_module(f"discopy.{name}")
+    X, Y = map(module.Diagram.ob, "XY")
+    image = module.Diagram.Swap(X, Y).to_braided()
+    codomain = import_module(type(image).ar.__module__)
+    assert isinstance(image, codomain.DualRailBraid)
+    assert str(image) == "DualRailBraid(X @ X, Y @ Y)"
+    if name in EXACT:
         x, y = (double_rail(codomain.Ty(name)) for name in "XY")
-        assert module.Swap(X, Y).to_braided() == codomain.DualRailBraid(x, y)
-    X, Y = map(compact.Ty, "XY")
-    assert isinstance(compact.Swap(X, Y).to_braided(), ribbon.DualRailBraid)
+        assert image == codomain.DualRailBraid(x, y)
 
 
 def test_to_braided_default_and_zero_width():
