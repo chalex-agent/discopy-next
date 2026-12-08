@@ -450,18 +450,20 @@ class ClassicalGate(SelfConjugate):
     (a, b, c, d)
     >>> f.lambdify(*array)(1, 2, 3, 4).data
     (1, 2, 3, 4)
-
-    Its array is arbitrary, so its rotation reverses any boundary of more
-    than one wire, a palindrome included.
-
-    >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
-    ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
-    >>> assert g.rotate().eval(mixed=True) == g.eval(mixed=True).transpose()
     """
     is_mixed = False
     is_classical = True
 
     def rotate(self, left=False):
+        """
+        The rotation of a classical gate, whose array is arbitrary, reverses
+        any boundary of more than one wire, a palindrome included.
+
+        >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
+        ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
+        >>> assert g.rotate().eval(mixed=True)\\
+        ...     == g.eval(mixed=True).transpose()
+        """
         del left
         if len(self.dom) <= 1 and len(self.cod) <= 1:
             return self.dagger()
