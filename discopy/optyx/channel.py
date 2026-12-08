@@ -1865,7 +1865,15 @@ class Channel(Diagram, frobenius.Box):
             kraus=self.dagger_kraus(), env=self.env)
 
     def dagger_kraus(self) -> diagram.Diagram:
-        """ The Kraus map of the dagger, see :meth:`dagger`. """
+        """
+        The Kraus map of the dagger, see :meth:`dagger`: the dagger of the
+        Kraus map, the environment bent back by a cap.
+
+        >>> from discopy.optyx.photonic import PhotonLoss
+        >>> loss = PhotonLoss(.5)
+        >>> assert loss.dagger().kraus == loss.dagger_kraus()
+        >>> assert loss.dagger_kraus().dom == qmode.single()
+        """
         return self.cod.single() @ diagram.Diagram.spiders(
             0, 2, self.env) >> self.kraus.dagger() @ self.env
 
