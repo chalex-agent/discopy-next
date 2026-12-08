@@ -282,12 +282,6 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-CIRCUIT_SPIDER = (
-    "The spiders of a circuit are gates, so their laws hold only once it is "
-    "evaluated (next#807), and a phased spider raises (next#802).")
-CIRCUIT_CUP = (
-    "The cups, caps and traces of a circuit are gates, so the laws of duals "
-    "and traces hold only once it is evaluated (next#807).")
 OPTYX_FEEDBACK = (
     "An optyx feedback takes its memory undelayed and no number, so the wait "
     "raises (next#803).")

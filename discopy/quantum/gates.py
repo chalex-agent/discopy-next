@@ -101,11 +101,19 @@ def format_number(data, exact=False):
 class SelfConjugate(Box):
     """
     A self-conjugate box, i.e. where the transpose is the dagger, up to the
-    order of the wires.
+    order of the wires: a boundary that is no palindrome is reversed.
+
+    >>> box = Measure(override_bits=True)
+    >>> assert box.rotate().dom == box.cod.r and box.rotate().cod == box.dom.r
+    >>> assert box.rotate().eval() == box.eval().transpose()
     """
     def rotate(self, left=False):
         del left
-        return self.dagger()
+        if self.dom == self.dom[::-1] and self.cod == self.cod[::-1]:
+            return self.dagger()
+        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
+            >> self.dagger()\
+            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
 
 
 class AntiConjugate(Box):

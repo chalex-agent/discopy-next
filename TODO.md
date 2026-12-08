@@ -12,9 +12,10 @@ Update `WORK/discopy-next/807.md` in toumix/memory on its branch `day-2026-12-08
 
 ---
 
-- [ ] `Circuit.Cup`, `Cap` and `Spider` are the structural boxes of `tensor`, which a circuit inherits, rather than gates
+- [x] `Circuit.Cup`, `Cap` and `Spider` are the structural boxes of `tensor`, which a circuit inherits, rather than gates
 - [ ] the spider and cup laws of `Circuit` leave the failing list, with the matrix green on them
-- [ ] backends that read gates (`to_tk`, `to_pennylane`, mixed `to_tn`) send the structural boxes to the gates they used to be
-- [ ] the type names its Frobenius structure: ask on the PR which one each type names, default the computational basis
-- [ ] docs, changelog fragment, ADR
+- [x] backends that read gates (`to_tk`, `to_pennylane`, mixed `to_tn`) send the structural boxes to the gates they used to be
+- [x] the type names its Frobenius structure, the computational basis; asked on the PR whether the gates stay gates (default yes, taken)
+- [x] docs, changelog fragment, ADR
 - [ ] unit tests, doctests and the checks of CONTRIBUTING.md
+- [ ] `SelfConjugate.rotate` reverses a boundary that is no palindrome, which the matrix found once cups were structural
