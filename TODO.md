@@ -106,8 +106,8 @@
 
 (daydream6728, 2026-12-08, ruling finding 1)
 
-- [x] the strategy patch; run the matrix on `python.rig.Function`
-- [x] 1 (a): trace and curry by the traced object, `trace(mem=)`, `curry(exponent=)` and `uncurry(exponent=)` in the laws of `abc`, implemented on sums in `python.rig`
+- [x] apply the strategy patch; run the matrix on `python.rig.Function`
+- [x] finding 1 (a): trace and curry by the traced object, `trace(mem=)` and `curry(dom=, exponent=)` in the laws of `abc`, implemented on sums in `python.rig`
 - [x] finding 2: fix `curry(0)` or `exp`, with a regression test
 - [x] finding 3: detect cycles in `fix`, restate the broken trace laws
 - [x] finding 4: put `Additive[Function]` in the property matrix
