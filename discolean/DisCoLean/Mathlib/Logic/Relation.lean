@@ -5,6 +5,7 @@ Authors: nightmare6728
 -/
 module
 
+public import Mathlib.Data.Set.Card
 public import Mathlib.Logic.Relation
 
 /-!
@@ -14,6 +15,9 @@ A locally confluent relation is confluent from every element it terminates
 from, and so it joins every two elements of an equivalence class on which it
 terminates. Termination is asked only where it is used, as `Acc` of the
 converse, so that it can hold on some classes and fail on others.
+
+A relation terminates from an element with finitely many reducts, none of
+which lies on a cycle (`Relation.acc_of_finite_of_acyclic`).
 -/
 
 @[expose] public section
@@ -58,5 +62,23 @@ theorem LocallyConfluent.join_of_eqvGen (hlc : LocallyConfluent r) {a : α}
     obtain ⟨q, hyq, hzq⟩ := ih' hay
     obtain ⟨t, hpt, hqt⟩ := hlc.join (hacc y hay) hyp hyq
     exact ⟨t, hxp.trans hpt, hzq.trans hqt⟩
+
+/-- A relation terminates from an element whose reducts are finitely many and
+lie on no cycle: each step loses the element it starts from. -/
+theorem acc_of_finite_of_acyclic {a : α} (hfin : {b | ReflTransGen r a b}.Finite)
+    (hacyc : ∀ b, ReflTransGen r a b → ¬TransGen r b b) : Acc (fun y x => r x y) a := by
+  suffices key : ∀ n (a : α), {b | ReflTransGen r a b}.ncard = n →
+      {b | ReflTransGen r a b}.Finite → (∀ b, ReflTransGen r a b → ¬TransGen r b b) →
+      Acc (fun y x => r x y) a from key _ a rfl hfin hacyc
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro a hn hfin hacyc
+    refine ⟨a, fun b hab => ?_⟩
+    have hsub : {c | ReflTransGen r b c} ⊂ {c | ReflTransGen r a c} := by
+      refine ⟨fun c hc => .head hab hc, fun h => hacyc a .refl ?_⟩
+      exact TransGen.head' hab (h (ReflTransGen.refl (a := a)))
+    exact ih _ (hn ▸ Set.ncard_lt_ncard hsub hfin) b rfl (hfin.subset hsub.1)
+      fun c hc => hacyc c (.head hab hc)
 
 end Relation

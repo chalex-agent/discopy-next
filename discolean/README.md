@@ -232,8 +232,9 @@ theorem is proved by Newman's lemma
 (`DisCoLean/Mathlib/Logic/Relation.lean`): right interchangers are locally
 confluent (`move_locallyConfluent`), each overlap closing by commuting two
 moves or by a hexagon on three boxes, and they terminate from any staircase of
-a class that has an irreducible one (`acc_of_irreducible`), unproved. Python
-agrees with both on all 10,086 interchange classes of staircases of up to four
+a class that has an irreducible one (`acc_of_irreducible`): the class is finite,
+and it has no cycle of right interchangers (`not_cycle_of_irreducible`),
+unproved. Python agrees with both on all 10,086 interchange classes of staircases of up to four
 boxes, from a test alphabet of six generators, on types of up to two wires:
 none has two irreducible staircases, and the 584 whose right interchangers
 cycle are exactly those with none. Locations, and so

@@ -313,26 +313,33 @@ theorem reachable_steps [P.Discrete] {s g z : Diagram P} (hg : Reachable s g) (h
     (itemList_perm_of_steps hg.1 hz).trans hg.2.2⟩
 
 omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+/-- The items of a reachable staircase are a candidate. -/
+theorem itemList_mem_candidates [P.Discrete] {s g : Diagram P} (hss : s.isStaircase = true)
+    (hg : Reachable s g) : g.itemList ∈ candidates (s.itemList.map (·.1))
+      (s.dom.length + (s.inside.map fun l => l.dom.length + l.cod.length).sum) := by
+  have hs := items_of_isStaircase hss
+  obtain ⟨hgs, hgd, hgp⟩ := hg
+  refine mem_candidates hgp fun i hi => ?_
+  have h1 := offset_le g.composable (items_of_isStaircase hgs) i hi
+  have h2 := sum_cod_le hs
+  have h3 : (g.itemList.map (·.1.cod.length)).sum = (s.itemList.map (·.1.cod.length)).sum := by
+    have := (hgp.map (fun c => c.cod.length)).sum_eq
+    simpa [List.map_map, Function.comp_def] using this
+  change i.2 ≤ g.dom.length + (g.itemList.map _).sum at h1
+  change (s.itemList.map _).sum ≤ _ at h2
+  rw [h3, hgd] at h1
+  omega
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
 /-- There are at most `orbitBound s` of them. -/
 theorem length_le_orbitBound [P.Discrete] {s : Diagram P} (hss : s.isStaircase = true)
     {r : List (Diagram P)} (hnd : r.Nodup) (hgood : ∀ g ∈ r, Reachable s g) :
     r.length ≤ orbitBound s := by
-  have hs := items_of_isStaircase hss
   have hsub : r.map itemList ⊆ candidates (s.itemList.map (·.1))
       (s.dom.length + (s.inside.map fun l => l.dom.length + l.cod.length).sum) := by
     intro I hI
     obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hI
-    obtain ⟨hgs, hgd, hgp⟩ := hgood g hg
-    refine mem_candidates hgp fun i hi => ?_
-    have h1 := offset_le g.composable (items_of_isStaircase hgs) i hi
-    have h2 := sum_cod_le hs
-    have h3 : (g.itemList.map (·.1.cod.length)).sum = (s.itemList.map (·.1.cod.length)).sum := by
-      have := (hgp.map (fun c => c.cod.length)).sum_eq
-      simpa [List.map_map, Function.comp_def] using this
-    change i.2 ≤ g.dom.length + (g.itemList.map _).sum at h1
-    change (s.itemList.map _).sum ≤ _ at h2
-    rw [h3, hgd] at h1
-    omega
+    exact itemList_mem_candidates hss (hgood g hg)
   have hnd' : (r.map itemList).Nodup := hnd.map_on fun a ha b hb e =>
     eq_of_itemList (hgood a ha).1 (hgood b hb).1 ((hgood a ha).2.1.trans (hgood b hb).2.1.symm) e
   have := (hnd'.subperm hsub).length_le
@@ -1154,13 +1161,62 @@ theorem eqvGen_move [P.Discrete] {x y : Diagram P} (h : x ≈ y) :
   | symm _ _ _ ih => exact .symm _ _ ih
   | trans _ _ _ _ _ ih ih' => exact .trans _ _ _ ih ih'
 
+omit [DecidableEq S.Box] in
+theorem Move.isStaircase {d e : Diagram P} (h : Move d e) : d.isStaircase = true := by
+  obtain ⟨k, hk⟩ := h
+  by_contra hs
+  simp [moveAt?, swapAt?, hs] at hk
+
+omit [DecidableEq S.Box] in
+/-- A class of right interchangers is one diagram or staircases. -/
+theorem eqvGen_move_isStaircase [P.Discrete] {a b : Diagram P} (h : Relation.EqvGen Move a b) :
+    a = b ∨ a.isStaircase = true ∧ b.isStaircase = true := by
+  induction h with
+  | rel x y hxy => exact .inr ⟨hxy.isStaircase, hxy.boundary.1⟩
+  | refl => exact .inl rfl
+  | symm _ _ _ ih => rcases ih with rfl | ⟨h1, h2⟩ <;> simp_all
+  | trans _ _ _ _ _ ih ih' =>
+    rcases ih with rfl | ⟨h1, h2⟩ <;> rcases ih' with rfl | ⟨h3, h4⟩ <;> simp_all
+
+omit [DecidableEq S.Box] in
+/-- What right interchangers reach from a staircase is reachable. -/
+theorem reachable_of_move [P.Discrete] {x y : Diagram P} (hx : x.isStaircase = true)
+    (h : Relation.ReflTransGen Move x y) : Reachable x y := by
+  induction h with
+  | refl => exact reachable_self hx
+  | tail _ hyz ih =>
+    obtain ⟨k, hk⟩ := hyz
+    exact reachable_steps ih (moveAt?_mem_steps hk (lt_length_of_moveAt? hk))
+
+omit [DecidableEq S.Ob] [DecidableEq S.Box] in
+/-- The staircases reachable from a staircase are finitely many. -/
+theorem finite_reachable [P.Discrete] {s : Diagram P} (hss : s.isStaircase = true) :
+    {g | Reachable s g}.Finite := by
+  refine Set.Finite.of_finite_image (f := itemList) ((candidates (s.itemList.map (·.1))
+    (s.dom.length + (s.inside.map fun l => l.dom.length + l.cod.length).sum)).finite_toSet.subset
+    ?_) fun a ha b hb e => eq_of_itemList ha.1 hb.1 (ha.2.1.trans hb.2.1.symm) e
+  rintro _ ⟨g, hg, rfl⟩
+  exact itemList_mem_candidates hss hg
+
+/-- No staircase of a class with an irreducible one lies on a cycle of right
+interchangers: they cycle only where two components float past each other,
+e.g. two scalars, and then no staircase of the class is irreducible. Python
+finds exactly this split on every class of staircases of up to four boxes; it
+is not proved. -/
+theorem not_cycle_of_irreducible [P.Discrete] {n x : Diagram P} (hn : Irreducible n)
+    (hx : Relation.EqvGen Move n x) : ¬Relation.TransGen Move x x := sorry
+
 /-- Right interchangers terminate on every class with a staircase where none
-applies: they cycle only where two boxes float past each other, e.g. two
-scalars, and then no staircase of the class is irreducible. Python finds
-exactly this split on every class of staircases of up to four boxes; it is
-not proved. -/
+applies: the class is finite and has no cycle. -/
 theorem acc_of_irreducible [P.Discrete] {n : Diagram P} (hn : Irreducible n) :
-    ∀ x, Relation.EqvGen Move n x → Acc (fun y x => Move x y) x := sorry
+    ∀ x, Relation.EqvGen Move n x → Acc (fun y x => Move x y) x := by
+  intro x hx
+  have hxs : x.isStaircase = true := by
+    rcases eqvGen_move_isStaircase hx with rfl | ⟨-, h⟩
+    exacts [hn.1, h]
+  refine Relation.acc_of_finite_of_acyclic ((finite_reachable hxs).subset
+    fun y hy => reachable_of_move hxs hy) fun y hy => not_cycle_of_irreducible hn ?_
+  exact hx.trans _ _ _ (Relation.EqvGen.reflTransGen_le_eqvGen (r := Move) _ _ hy)
 
 /-- Delpeuch and Vicary: an interchange class has at most one staircase
 where no right interchanger applies. Right interchangers are locally
