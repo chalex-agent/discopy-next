@@ -1102,6 +1102,18 @@ class Ket(Channel):
         kraus = spider(0, 1, phase) @ diagram.Scalar(1 / np.sqrt(2))
         super().__init__(f"|{value}>", kraus, cod=cod)
 
+    def rotate(self, left=False):
+        """
+        The transpose of a ket is the bra of the same value, delayed as the
+        ket is (next#410).
+
+        >>> assert Ket("+").rotate() == Bra("+")
+        >>> assert Ket(1).delay().rotate().rotate() == Ket(1).delay()
+        """
+        del left
+        step = self.time_step or 0
+        return Bra(self.value, self.cod.delay(-step)).delay(step)
+
 
 class Bra(Channel):
     """Post-selected measurement for qubits"""
@@ -1115,6 +1127,17 @@ class Bra(Channel):
         phase = 0 if value in (0, "+") else 0.5
         kraus = spider(1, 0, phase) @ diagram.Scalar(1 / np.sqrt(2))
         super().__init__(f"<{value}|", kraus, dom=dom)
+
+    def rotate(self, left=False):
+        """
+        The transpose of a bra is the ket of the same value, see
+        :meth:`Ket.rotate`.
+
+        >>> assert Bra(0).rotate() == Ket(0)
+        """
+        del left
+        step = self.time_step or 0
+        return Ket(self.value, self.dom.delay(-step)).delay(step)
 
 
 def Id(n):

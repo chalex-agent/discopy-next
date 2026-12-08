@@ -562,8 +562,8 @@ def test_zw_and_cq_maps_load_their_own_tree(box):
     qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.Scalar(2), qubits.Ket(0),
     qubits.Bra(1), photonic.BBS(.25), photonic.TBS(.25), photonic.MZI(.25, .5),
     photonic.Phase(.25), photonic.Create(1), Measure(qmode), Encode(mode),
-    optyx.classical.Not(), optyx.classical.Add(2),
-    Channel("f", dom=qubit, cod=qubit),
+    optyx.classical.Not(), optyx.classical.Add(2), optyx.classical.Scalar(2),
+    Scalar(2), Channel("f", zx.Z(1, 1, .25), qubit, qubit),
     zx.And(), zx.Or(), zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(.5j),
     zw.Add(2), zw.Multiply(), zw.Divide(), zw.Mod2(), zw.ZBox(1, 2, [1, 2]),
     diagram.Scalar(2), diagram.DualRail(), diagram.PhotonThresholdDetector()])
@@ -573,6 +573,7 @@ def test_delay_and_dagger_commute(box):
     delayed = box.delay()
     assert delayed.dagger() == box.dagger().delay()
     if isinstance(box, Diagram):
+        assert delayed.double() == box.double().delay()
         env = Diagram.environment()
         assert eval(repr(delayed), env) == delayed
         assert eval(repr(delayed.dagger()), env) == delayed.dagger()

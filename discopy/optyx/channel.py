@@ -1743,8 +1743,10 @@ class Channel(Diagram, frobenius.Box):
         if cod is None:
             cod = Ty.from_optyx(kraus.cod)
         step = next(iter((dom @ cod).inside), Ob("bit")).time_step
-        if step and kraus.dom @ kraus.cod == (
-                dom.single() @ cod.single() @ env).delay(-step):
+        if step and (kraus.dom, kraus.cod) != (
+                dom.single(), cod.single() @ env) and (
+                kraus.dom.delay(step), kraus.cod.delay(step)) == (
+                dom.single(), cod.single() @ env.delay(step)):
             kraus, env = kraus.delay(step), env.delay(step)
         assert kraus.dom == dom.single()
         assert kraus.cod == cod.single() @ env
@@ -1909,8 +1911,10 @@ class Channel(Diagram, frobenius.Box):
         box = super().construct(fields | {
             "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False}
             if dagger else fields)
-        if box.time_step and box.kraus.dom @ box.kraus.cod[:len(box.cod)]\
-                != box.dom.single() @ box.cod.single():
+        if box.time_step and "kraus" not in takes and (
+                not (box.dom @ box.cod).inside
+                or box.kraus.dom @ box.kraus.cod[:len(box.cod)]
+                != box.dom.single() @ box.cod.single()):
             box.kraus = box.kraus.delay(box.time_step)
             box.env = box.env.delay(box.time_step)
         if dagger:
@@ -2149,8 +2153,10 @@ class CQMap(Diagram, frobenius.Box):
         box = super().construct(fields | {
             "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False}
             if dagger else fields)
-        if box.time_step and box.density_matrix.dom @ box.density_matrix.cod\
-                != box.dom.double() @ box.cod.double():
+        if box.time_step and "density_matrix" not in takes and (
+                not (box.dom @ box.cod).inside
+                or box.density_matrix.dom @ box.density_matrix.cod
+                != box.dom.double() @ box.cod.double()):
             box.density_matrix = box.density_matrix.delay(box.time_step)
         if dagger:
             box.density_matrix, box.dom, box.cod, box.is_dagger = (
