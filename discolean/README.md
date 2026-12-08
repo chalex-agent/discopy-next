@@ -210,12 +210,14 @@ whiskers each layer, and `tensor` is Python's biased `f @ g.dom >> f.cod @ g`.
 The laws of `Cat.Arrow` are proved. Those of the monoidal category of
 diagrams are proved where they hold on the nose, as in Python: unitality,
 associativity, `tensor_unitality`, `tensor_unit`, both whiskerings and
-`tensor_whiskering`. Four are stubs. `bifunctoriality` holds up to
-interchange only, unlike Python's `==`. `comp_congruence` and
-`tensor_congruence` say that interchange is a congruence.
-`tensor_associativity` needs strict plumbing, `id X @ id Y` equal to
-`id (X @ Y)` on the nose, since whiskering twice merges wires into plumbing
-twice.
+`tensor_whiskering`, and `tensor_associativity` for `Strict` plumbing:
+`Plumbing.Strict` asks for `tensor_unitality` and `tensor_associativity` of
+the plumbing on the nose, so that whiskering twice, which merges wires into
+plumbing twice, is whiskering once by the tensor. Wires are strict, proved;
+permutations and braid words are, as stubs. Three laws are stubs.
+`bifunctoriality` holds up to interchange only, unlike Python's `==`.
+`comp_congruence` and `tensor_congruence` say that interchange is a
+congruence.
 
 Comparison up to interchange computes: the only `sorry`s on its path are
 proofs, such as the invariants `Layer.ofComponents` stores.

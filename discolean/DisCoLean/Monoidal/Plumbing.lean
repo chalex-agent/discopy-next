@@ -78,6 +78,32 @@ class Plumbing.Discrete (P : Plumbing S) : Prop where
 
 instance [DecidableEq S.Ob] : (Plumbing.ty S).Discrete := ⟨fun _ => rfl⟩
 
+/-- The tensor of two plumbing arrows, each on its own boundary. -/
+def Plumbing.tensorAr (P : Plumbing S) (p q : P.Ar) : P.Ar :=
+  (P.category.tensor ⟨p, rfl, rfl⟩ ⟨q, rfl, rfl⟩).val
+
+/-- The tensor depends only on the arrows, not on the boundaries they are
+typed with. -/
+theorem Plumbing.tensor_val {A B C D : Ty S}
+    (f : CategoryTheory.ArrowBoundary.Hom P.category.toArrowBoundary A B)
+    (g : CategoryTheory.ArrowBoundary.Hom P.category.toArrowBoundary C D) :
+    (P.category.tensor f g).val = P.tensorAr f.val g.val := by
+  obtain ⟨p, rfl, rfl⟩ := f
+  obtain ⟨q, rfl, rfl⟩ := g
+  rfl
+
+/-- Strict plumbing: the laws `tensor_unitality` and `tensor_associativity`
+of `abc.MonoidalCategory` hold on the nose, as they do for wires and
+permutations in Python. Whiskering twice then whiskers once by the tensor,
+which the associativity of the tensor of diagrams needs. -/
+class Plumbing.Strict (P : Plumbing S) : Prop where
+  id_tensor_id (X Y : Ty S) : P.tensorAr (P.id X) (P.id Y) = P.id (X.tensor Y)
+  tensor_assoc (p q r : P.Ar) : P.tensorAr (P.tensorAr p q) r = P.tensorAr p (P.tensorAr q r)
+
+instance [DecidableEq S.Ob] : (Plumbing.ty S).Strict where
+  id_tensor_id _ _ := rfl
+  tensor_assoc := Ty.tensor_assoc
+
 structure Plumbing.Map (P Q : Plumbing S) where
   map : (p : P.Ar) → CategoryTheory.ArrowBoundary.Hom Q.category
     (P.dom p) (P.cod p)

@@ -34,5 +34,6 @@ termination there is cited from Delpeuch and Vicary, unproved.
 Whiskering and the tensor of monoidal diagrams compute as in Python's
 `Layer.normalise`, merging wires into adjacent plumbing, with their
 boundaries proved; the laws of free arrows are proved, and those of monoidal
-diagrams wherever they hold on the nose, leaving bifunctoriality, the
-associativity of the tensor and the two congruences as stubs.
+diagrams wherever they hold on the nose, the associativity of the tensor
+included for strict plumbing, leaving bifunctoriality and the two
+congruences as stubs.

@@ -22,4 +22,7 @@ def Plumbing.braidWord (S : Signature) [DecidableEq S.Ob] : Plumbing S where
   whiskerLeft_ne_id := sorry
   whiskerRight_ne_id := sorry
 
+/-- Braid words are strict, as their tensor concatenates; not proved. -/
+instance [DecidableEq S.Ob] : (Plumbing.braidWord S).Strict := ⟨sorry, sorry⟩
+
 end DisCoLean.Braided

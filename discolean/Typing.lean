@@ -460,6 +460,11 @@ example : (Diagram.whiskerLeft X (Diagram.whiskerLeft X (Diagram.box 0 : Diagram
     (Diagram.whiskerLeft XX (Diagram.box 0)).val := by decide
 example : ((Diagram.whiskerLeft XX (Diagram.box 0 : Diagram P)).val.inside.map
     (·.inside.length)) = [2] := by decide
+-- The tensor is associative on the nose: wires are strict plumbing.
+def box0 : Diagram P := Diagram.box 0
+def box1 : Diagram P := Diagram.box 1
+def box2 : Diagram P := Diagram.box 2
+example : (box0.tensor box2).tensor box1 = box0.tensor (box2.tensor box1) := by decide
 
 example : seq.canInterchange ⟨0, by decide⟩ ⟨1, by decide⟩ = false := by decide
 example : fg.interchange ⟨1, by decide⟩ ⟨0, by decide⟩ = gf := by decide

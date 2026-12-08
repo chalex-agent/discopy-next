@@ -13,6 +13,6 @@ def model : ABC.MonoidalCategory.Model (Ty S) (Diagram P) where
     obtain ⟨dom, cod⟩ := boundary_of_equiv (P := P) h
     exact Prod.ext dom cod
 
-theorem model_laws : (model (P := P)).Laws := laws
+theorem model_laws [P.Strict] : (model (P := P)).Laws := laws
 
 end DisCoLean.Monoidal.Diagram

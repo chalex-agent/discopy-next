@@ -403,6 +403,102 @@ theorem ext_inside {l m : Layer P} (h : l.inside = m.inside) : l = m := by
   change a = b at h
   subst h; rfl
 
+/-! ### Whiskering twice
+
+With strict plumbing, whiskering twice is whiskering once by the tensor, and
+whiskering on the left commutes with whiskering on the right: wires that
+merge into plumbing twice merge once into the tensor of their identities. -/
+
+theorem whiskerLeftInside_tensor [P.Strict] (X Y : Ty S) (cs : List (Component P)) :
+    whiskerLeftInside X (whiskerLeftInside Y cs) = whiskerLeftInside (X.tensor Y) cs := by
+  have hid : ∀ Z, (P.category.id Z).val = P.id Z := fun _ => rfl
+  match cs with
+  | [] | .box _ :: _ | .plumbing _ :: _ =>
+    simp [whiskerLeftInside, Component.wires, Plumbing.tensor_val, hid,
+      ← Plumbing.Strict.tensor_assoc, Plumbing.Strict.id_tensor_id]
+
+theorem whiskerRightInside_tensor [P.Strict] (Y Z : Ty S) :
+    ∀ cs : List (Component P),
+      whiskerRightInside Z (whiskerRightInside Y cs) = whiskerRightInside (Y.tensor Z) cs
+  | [] | [.box _] | [.plumbing _] => by
+    have hid : ∀ W, (P.category.id W).val = P.id W := fun _ => rfl
+    simp [whiskerRightInside, Component.wires, Plumbing.tensor_val, hid,
+      Plumbing.Strict.tensor_assoc, Plumbing.Strict.id_tensor_id]
+  | c :: d :: cs => by
+    have ih := whiskerRightInside_tensor Y Z (d :: cs)
+    obtain ⟨e, rest, he, -⟩ := head_whiskerRightInside Y d cs
+    have h1 : whiskerRightInside Y (c :: d :: cs) = c :: whiskerRightInside Y (d :: cs) := by
+      cases c <;> rfl
+    have h2 : whiskerRightInside Z (c :: e :: rest) = c :: whiskerRightInside Z (e :: rest) := by
+      cases c <;> rfl
+    have h3 : whiskerRightInside (Y.tensor Z) (c :: d :: cs) =
+        c :: whiskerRightInside (Y.tensor Z) (d :: cs) := by
+      cases c <;> rfl
+    rw [he] at ih
+    rw [h1, he, h2, h3, ih]
+
+theorem whiskerRightInside_box (Z : Ty S) (b : S.Box) (cs : List (Component P)) :
+    ∃ rest, whiskerRightInside Z (.box b :: cs) = .box b :: rest := by
+  match cs with
+  | [] => exact ⟨_, rfl⟩
+  | _ :: _ => exact ⟨_, rfl⟩
+
+theorem whiskerRightInside_whiskerLeftInside [P.Strict] (X Z : Ty S) (cs : List (Component P)) :
+    whiskerRightInside Z (whiskerLeftInside X cs) = whiskerLeftInside X (whiskerRightInside Z cs) := by
+  have hid : ∀ W, (P.category.id W).val = P.id W := fun _ => rfl
+  match cs with
+  | [] => simp [whiskerRightInside, whiskerLeftInside, Component.wires, Plumbing.tensor_val, hid]
+  | .box b :: cs =>
+    obtain ⟨rest, hr⟩ := whiskerRightInside_box Z b cs
+    change Component.wires X :: whiskerRightInside Z (.box b :: cs) = _
+    rw [hr]; rfl
+  | [.plumbing _] =>
+    simp [whiskerRightInside, whiskerLeftInside, Plumbing.tensor_val, hid,
+      Plumbing.Strict.tensor_assoc]
+  | .plumbing _ :: _ :: _ => rfl
+
+theorem whiskerLeft_val_nil {X : Ty S} (hX : X.inside = []) (l : Layer P) :
+    (whiskerLeft X l).val = l := by simp [whiskerLeft, hX]
+
+theorem whiskerRight_val_nil {X : Ty S} (hX : X.inside = []) (l : Layer P) :
+    (whiskerRight l X).val = l := by simp [whiskerRight, hX]
+
+theorem whiskerLeft_inside {X : Ty S} (hX : X.inside ≠ []) (l : Layer P) :
+    (whiskerLeft X l).val.inside = whiskerLeftInside X l.inside := by simp [whiskerLeft, hX]
+
+theorem whiskerRight_inside {X : Ty S} (hX : X.inside ≠ []) (l : Layer P) :
+    (whiskerRight l X).val.inside = whiskerRightInside X l.inside := by simp [whiskerRight, hX]
+
+theorem whiskerLeft_whiskerLeft [P.Strict] (X Y : Ty S) (l : Layer P) :
+    (whiskerLeft X (whiskerLeft Y l).val).val = (whiskerLeft (X.tensor Y) l).val := by
+  by_cases hX : X.inside = []
+  · rw [whiskerLeft_val_nil hX, show X.tensor Y = Y from Ty.ext_inside (by simp [hX])]
+  by_cases hY : Y.inside = []
+  · rw [whiskerLeft_val_nil hY, show X.tensor Y = X from Ty.ext_inside (by simp [hY])]
+  apply ext_inside
+  rw [whiskerLeft_inside hX, whiskerLeft_inside hY, whiskerLeft_inside (by simp [hX])]
+  exact whiskerLeftInside_tensor X Y l.inside
+
+theorem whiskerRight_whiskerRight [P.Strict] (l : Layer P) (Y Z : Ty S) :
+    (whiskerRight (whiskerRight l Y).val Z).val = (whiskerRight l (Y.tensor Z)).val := by
+  by_cases hZ : Z.inside = []
+  · rw [whiskerRight_val_nil hZ, show Y.tensor Z = Y from Ty.ext_inside (by simp [hZ])]
+  by_cases hY : Y.inside = []
+  · rw [whiskerRight_val_nil hY, show Y.tensor Z = Z from Ty.ext_inside (by simp [hY])]
+  apply ext_inside
+  rw [whiskerRight_inside hZ, whiskerRight_inside hY, whiskerRight_inside (by simp [hY])]
+  exact whiskerRightInside_tensor Y Z l.inside
+
+theorem whiskerRight_whiskerLeft [P.Strict] (X : Ty S) (l : Layer P) (Z : Ty S) :
+    (whiskerRight (whiskerLeft X l).val Z).val = (whiskerLeft X (whiskerRight l Z).val).val := by
+  by_cases hX : X.inside = []
+  · rw [whiskerLeft_val_nil hX, whiskerLeft_val_nil hX]
+  by_cases hZ : Z.inside = []
+  · rw [whiskerRight_val_nil hZ, whiskerRight_val_nil hZ]
+  apply ext_inside
+  rw [whiskerRight_inside hZ, whiskerLeft_inside hX, whiskerLeft_inside hX, whiskerRight_inside hZ]
+  exact whiskerRightInside_whiskerLeftInside X Z l.inside
+
 theorem isBox_of_isWires {c : Component P} (h : c.isWires = true) : c.isBox = false := by
   cases c <;> simp_all [Component.isWires, Component.isBox]
 
@@ -727,10 +823,9 @@ theorem map_whiskerRight_nil {X : Ty S} (hX : X.inside = []) (ls : List (Layer P
 
 The laws of `ABC.monoidal`, those of a strict premonoidal category, hold on
 the nose for Python's biased tensor, as they do in Python, except the
-associativity of the tensor, which needs the plumbing to be strict, i.e.
-`id X @ id Y` to be `id (X @ Y)` on the nose, and the congruences. Up to
-interchange, bifunctoriality holds too: those four are stated and not yet
-proved. -/
+associativity of the tensor, which holds on the nose when the plumbing is
+`Strict`, and the congruences. Up to interchange, bifunctoriality holds too:
+it and the congruences are stated and not yet proved. -/
 
 theorem unitality : (category (P := P)).unitality := by
   rintro A B ⟨f, rfl, rfl⟩
@@ -751,10 +846,31 @@ theorem bifunctoriality : (category (P := P)).bifunctoriality := sorry
 theorem tensor_unitality : (category (P := P)).tensor_unitality := fun _ _ =>
   equiv_of_eq (Cat.Arrow.ext rfl rfl)
 
-/-- Associativity of the tensor of diagrams: whiskering twice is whiskering
-once by the tensor, which merges wires into plumbing twice or once, so it
-needs the plumbing to be strict. Not proved. -/
-theorem tensor_associativity : (category (P := P)).tensor_associativity := sorry
+omit [DecidableEq S.Ob] in
+theorem tensor_inside (f g : Diagram P) : (tensor f g).inside =
+    f.inside.map (fun l => (Layer.whiskerRight l g.dom).val) ++
+      g.inside.map (fun l => (Layer.whiskerLeft f.cod l).val) := rfl
+
+omit [DecidableEq S.Ob] in
+/-- The tensor of diagrams is associative on the nose for strict plumbing:
+each layer of either side is whiskered by the same wires, once or twice. -/
+theorem tensor_assoc [P.Strict] (f g h : Diagram P) :
+    tensor (tensor f g) h = tensor f (tensor g h) :=
+  Cat.Arrow.ext (Ty.tensor_assoc _ _ _) (by
+    change (tensor (tensor f g) h).inside = (tensor f (tensor g h)).inside
+    simp only [tensor_inside, dom_tensor, List.map_append, List.map_map,
+      List.append_assoc]
+    congr 1
+    · exact List.map_congr_left fun l _ => Layer.whiskerRight_whiskerRight l g.dom h.dom
+    congr 1
+    · exact List.map_congr_left fun l _ => Layer.whiskerRight_whiskerLeft f.cod l h.dom
+    · exact List.map_congr_left fun l _ =>
+        (congrArg (fun X => (Layer.whiskerLeft X l).val) (cod_tensor f g)).trans
+          (Layer.whiskerLeft_whiskerLeft f.cod g.cod l).symm)
+
+theorem tensor_associativity [P.Strict] : (category (P := P)).tensor_associativity := by
+  rintro A B C D U V ⟨f, rfl, rfl⟩ ⟨g, rfl, rfl⟩ ⟨h, rfl, rfl⟩
+  exact equiv_of_eq (tensor_assoc f g h)
 
 theorem tensor_unit : (category (P := P)).tensor_unit := by
   rintro A B ⟨f, rfl, rfl⟩
@@ -785,8 +901,8 @@ theorem tensor_whiskering : (category (P := P)).tensor_whiskering := by
 /-- `tensor` respects interchange on either side. Not proved. -/
 theorem tensor_congruence : (category (P := P)).tensor_congruence := sorry
 
-/-- The laws of a monoidal category, up to interchange. -/
-theorem laws : ABC.MonoidalCategory.Laws (category (P := P)) where
+/-- The laws of a monoidal category, up to interchange, for strict plumbing. -/
+theorem laws [P.Strict] : ABC.MonoidalCategory.Laws (category (P := P)) where
   unitality := unitality
   associativity := associativity
   comp_congruence := comp_congruence
