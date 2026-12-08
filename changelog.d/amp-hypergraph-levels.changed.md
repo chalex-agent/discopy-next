@@ -1,11 +1,12 @@
 A hypergraph refuses when it is built a wiring that is no morphism of its
 level, e.g. `Hypergraph[symmetric.Diagram].copy` or a crossing in
 `Hypergraph[monoidal.Diagram]`, which failed only in `to_diagram` before. A
-Markov category that is not a hypergraph category, e.g. `neural.Network`,
-keeps its merges as boxes, since a spider for both copy and merge proved the
-Frobenius law: its hypergraphs are neither comarkov nor dagger, and `Network`
-declares its merge laws failing. `abc.HypergraphCategory` is an
-`abc.ClosedMarkovCategory`. Below symmetric categories,
-`Hypergraph.to_diagram` places a state where its wiring puts it, so that a
-boundary-connected hypergraph needs no offset; an offset only places a scalar
+Markov category that is neither a hypergraph nor a biproduct category, e.g.
+`neural.Network`, keeps its merges as boxes, since a spider for both copy and
+merge proved the Frobenius law: its hypergraphs are neither comarkov nor
+dagger, and `Network` declares its merge laws failing. The bare `Hypergraph`
+is no longer a dagger category, a subscript is one when its category is.
+Below symmetric categories, `Hypergraph.to_diagram` places a state where its
+wiring puts it, so that a boundary-connected hypergraph needs no offset; an
+offset only places a scalar
 ([next#783](https://github.com/rel-int/discopy-next/pull/783)).

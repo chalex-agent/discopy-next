@@ -397,7 +397,7 @@ class Hypergraph[category](
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
             and not (HypergraphCategory in mro or BiproductCategory in mro)
-        shared = one_sided and MarkovCategory in mro
+        shared = cls.keeps_merges_as_boxes(category)
         levels = [level for level in mro
                   if level.__module__ == "discopy.abc"
                   and issubclass(HypergraphCategory, level)
@@ -414,6 +414,22 @@ class Hypergraph[category](
         return tuple(level for level in levels if not any(
             other is not level and issubclass(other, level)
             for other in levels))
+
+    @staticmethod
+    def keeps_merges_as_boxes(category) -> bool:
+        """
+        Whether a hypergraph over ``category`` keeps its merges as boxes,
+        i.e. whether it is a Markov category and neither a hypergraph nor a
+        biproduct category: a spider for both its copies and its merges
+        would satisfy the Frobenius law, so its spiders copy and discard.
+
+        >>> from discopy import frobenius, markov
+        >>> assert Hypergraph.keeps_merges_as_boxes(markov.Diagram)
+        >>> assert not Hypergraph.keeps_merges_as_boxes(frobenius.Diagram)
+        """
+        return isclass(category) and issubclass(category, MarkovCategory)\
+            and not issubclass(
+                category, (HypergraphCategory, BiproductCategory))
 
     functor = classproperty(lambda cls: cls.category.Functor)
     ob = classproperty(lambda cls: cls.category.ob)
@@ -937,8 +953,7 @@ class Hypergraph[category](
         >>> assert frobenius != H.merge(x) >> H.copy(x)
         """
         category = cls.category
-        if issubclass(category, MarkovCategory) and not issubclass(
-                category, (HypergraphCategory, BiproductCategory)):
+        if cls.keeps_merges_as_boxes(category):
             merge = category.merge(typ, n)
             return cls.from_box(merge) if len(typ) == 1\
                 and isinstance(merge, cat.Box) else cls.from_diagram(merge)
@@ -3505,6 +3520,11 @@ class Hypergraph[category](
         :meth:`from_diagram`: the :meth:`rotate` of the hypergraph of that
         generator, i.e. its transpose.
 
+        Over a category that keeps its merges as boxes, see
+        :meth:`keeps_merges_as_boxes`, a function into several wires is the
+        permutation and the merges of one wire each that it factors into, so
+        that it compares with them.
+
         Parameters:
             box : The box to turn into a hypergraph.
 
@@ -3522,9 +3542,19 @@ class Hypergraph[category](
 
         >>> f = Box("f", X, Y)
         >>> assert H.from_box(f.r) == H.from_box(f).transpose()
+
+        >>> from discopy.neural.network import Dims, Function, Merge, Network
+        >>> X, Y = Dims(2), Dims(3)
+        >>> merge = Function(X @ Y, [0, 1, 0, 1])
+        >>> graph = Hypergraph[Network].from_box(merge)
+        >>> assert graph.boxes == (Merge(X), Merge(Y))
         """
         if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
             return cls.from_diagram(box)
+        if cls.keeps_merges_as_boxes(cls.category) and len(box.cod) > 1\
+                and isinstance(box, getattr(cls.category, "Function", ())):
+            return ComarkovCategory.function.__func__(
+                cls, list(box.func), list(box.cod))
         spider_types = tuple(box.dom @ box.cod)
         left = tuple(range(len(box.dom)))
         right = tuple(range(len(box.dom), len(box.dom @ box.cod)))

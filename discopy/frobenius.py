@@ -1698,7 +1698,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         names = (name for name in (f"x{i}" for i in count())
                  if name not in taken)
         variables = tuple(map(Variable, names, graph.spider_types))
-        typing = dict(sorted((typing or {
+        typing = dict(sorted((typing or {  # ty: ignore[invalid-assignment]
             DEFAULT: (graph.dom, graph.cod)}).items()))
         ins, outs = iter(graph.dom_wires), iter(graph.cod_wires)
         popped = {location: tuple(variables[i] for i in islice(ins, len(dom)))
