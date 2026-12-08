@@ -18,7 +18,7 @@
 - [x] Measure each issue's reproduction on main 18f352f53: #410, #666, #747, #804, #810, #731's zw and CQMap slices
 - [x] #804: zx spiders (Z, X, ZBox) take their fields, so a delay keeps its time step; the old names build them
 - [x] #666/#747: Measure(qubit).delay() and the delay of Channel, CQMap and Feedback
-- [ ] #810: the dagger of a Channel, a CQMap and their subclasses (Not, DualRail, Measure, Discard) is an involution that keeps the class
+- [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:03 #810: the dagger of a Channel, a CQMap and their subclasses (Not, DualRail, Measure, Discard) is an involution that keeps the class
 - [ ] photonic.BS.dagger().dagger() == photonic.BS
 - [ ] #731: the zw and CQMap trees round-trip
 - [ ] Regression tests for every case of the family, and lift the failing declarations of the matrix that now hold
