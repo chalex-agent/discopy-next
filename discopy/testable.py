@@ -85,7 +85,7 @@ Summary
         substitute
         is_open
         position
-        draw
+        draw_morphisms
 """
 
 from __future__ import annotations
@@ -385,7 +385,7 @@ class Extensional[T](Equation[T]):
             (args, term(*args)) for args in type(term).arguments(term.dom))
 
 
-def draw(category, dom, cod, max_size: int) -> list:
+def draw_morphisms(category, dom, cod, max_size: int) -> list:
     """
     Between one and ``max_size`` morphisms from ``dom`` to ``cod`` drawn from
     the strategy of a category, in the run of Hypothesis that calls it, else
@@ -393,7 +393,7 @@ def draw(category, dom, cod, max_size: int) -> list:
     :meth:`Axiom.extensionally`.
 
     >>> from discopy.python import Function
-    >>> f, = draw(Function, bool, bool, 3)
+    >>> f, = draw_morphisms(Function, bool, bool, 3)
     >>> assert (f.dom, f.cod) == (Function.ob(bool), Function.ob(bool))
     """
     # pylint: disable-next=import-outside-toplevel  # off the package
@@ -1103,7 +1103,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
 
             def sample(dom, cod):
                 if (dom, cod) not in samples:
-                    samples[dom, cod] = draw(category, dom, cod, max_size)
+                    samples[dom, cod] = draw_morphisms(
+                        category, dom, cod, max_size)
                 return samples[dom, cod]
             return self.function(category, *args, **kwargs).modulo(
                 lambda term: category.graph(term, sample))
