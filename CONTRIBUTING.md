@@ -189,14 +189,16 @@ search finds none, e.g. once the law is fixed, passes unexpectedly: pass
 `-rsxX` to list the skips, xfails and unexpected passes with their
 reasons, and `-x` to stop at the first genuine failure.
 
-`proptest/conftest.py` registers four Hypothesis profiles over the
+`proptest/conftest.py` registers five Hypothesis profiles over the
 `.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `full` for the small budget `main` runs with, which CI
-runs under `--hypothesis-seed=0` so that it draws the same examples every
+by default, `fast` for the fifty examples a cell a pull request runs with
+on the cells described below, `full` for the small budget `main` runs
+with, which CI runs under `--hypothesis-seed=0` so that it draws the same
+examples every
 time (the profile does not fix the seed itself: pass the flag locally too,
 and the database it replays still differs from CI's), and `explore` for
 a large one to search with locally: a thousand examples on every cell of
-the matrix is some 33 hours. A fourth, `shared`,
+the matrix is some 33 hours. A fifth, `shared`,
 is `dev` reading the example database that the CI of the repository named
 by `HYPOTHESIS_GITHUB_REPOSITORY` uploads as a workflow artifact, through a
 `GITHUB_TOKEN`, so a failure found on that CI replays on your machine before
