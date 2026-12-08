@@ -543,8 +543,8 @@ class Circuit(tensor.Diagram[complex]):
         """
         if not mixed and not self.is_mixed:
             return super().to_tn(dtype=complex)
-        if any(isinstance(box, (self.Spider, self.Cup, self.Cap))
-               for box in self.boxes):
+        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        if any(isinstance(box, structural) for box in self.boxes):
             return self.to_gates().to_tn(mixed=mixed)
         if any(len(layer.boxes) > 1 for layer in self.inside):
             return self.to_staircases().to_tn(mixed=mixed)
@@ -965,21 +965,22 @@ class Circuit(tensor.Diagram[complex]):
             return CX >> qubit @ Bra(0)
 
         def gates(box):
-            typ = box.typ if isinstance(box, self.Spider) else box.dom[:1]\
-                if isinstance(box, self.Cup) else box.cod[:1]
+            typ = box.typ if isinstance(box, frobenius.Spider)\
+                else box.dom[:1] if isinstance(box, frobenius.Cup)\
+                else box.cod[:1]
             time_step = typ.inside[0].time_step
             if time_step:
                 return gates(box.delay(-time_step)).delay(time_step)
             if typ not in (qubit, bit) or getattr(box, "phase", None):
                 raise NotImplementedError(f"{box} has no gates.")
-            if isinstance(box, self.Spider):
+            if isinstance(box, frobenius.Spider):
                 return frobenius.coherence(Circuit, spider)(
                     len(box.dom), len(box.cod), typ)
             cup = CX >> H @ sqrt(2) @ qubit >> Bra(0, 0) if typ == qubit\
                 else Match() >> Discard(bit)
-            return cup if isinstance(box, self.Cup) else cup.dagger()
+            return cup if isinstance(box, frobenius.Cup) else cup.dagger()
 
-        structural = (self.Spider, self.Cup, self.Cap)
+        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
         result = self.id(self.dom)
         for layer in self.inside:
             result >>= self.id().tensor(*(
