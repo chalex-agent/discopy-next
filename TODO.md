@@ -9,4 +9,4 @@
 - [x] the feedback functors of `feedback/cat.py` and `feedback/__init__.py` drop the probes their `requires` implies (`wait`, the category's `delay`) and send a trace by `issubclass(cod, TracedCategory)`
 - [x] `dataflow.symmetric.Functor` sends heads, tails and followed-bys by `issubclass(cod, DataflowCategory)`, and `stream.Stream` declares `DataflowCategory`, any law it breaks declared `failing` with its reason
 - [x] ask on the PR whether the check that the codomain overrides `delay` stays, as Joseph asked
-- [WIP] @T-f537021b-2026-12-08 12:47 a test that fails on `main`, a `changelog.d/` fragment, every check of CONTRIBUTING.md
+- [x] a test that fails on `main`, a `changelog.d/` fragment, every check of CONTRIBUTING.md
