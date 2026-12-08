@@ -62,7 +62,8 @@ def test_Functor_matrix():
     assert F(Copy(X) >> f @ X >> Merge(X)) == matrix.Matrix[int](
         [[2, 1], [0, 2]], 2, 2)
     G = Functor({X: X @ Y, Y: Ty()}, {})
-    assert G(plumbing) == Matrix(X @ Y, X @ Y, [[2, 0], [0, 2]])
+    assert G(plumbing) == Matrix(X @ Y, X @ Y, [[2, 0], [0, 2]])\
+        == Diagram.matrix([[0, 2], [3, 0]], [X @ Y, Ty()], [Ty(), X @ Y])
     assert Functor({X: X, Y: Y}, {})(plumbing) == plumbing
 
 
