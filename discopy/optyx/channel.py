@@ -1742,6 +1742,10 @@ class Channel(Diagram, frobenius.Box):
             dom = Ty.from_optyx(kraus.dom)
         if cod is None:
             cod = Ty.from_optyx(kraus.cod)
+        step = next(iter((dom @ cod).inside), Ob("bit")).time_step
+        if step and kraus.dom @ kraus.cod == (
+                dom.single() @ cod.single() @ env).delay(-step):
+            kraus, env = kraus.delay(step), env.delay(step)
         assert kraus.dom == dom.single()
         assert kraus.cod == cod.single() @ env
         self.kraus = kraus
@@ -1829,15 +1833,10 @@ class Channel(Diagram, frobenius.Box):
         """
         step = changes.get("time_step", self.time_step) - self.time_step\
             if isinstance(self.time_step, int) else 0
-        if step and "kraus" in self.serialised_attrs:
+        if step and "kraus" in signature(type(self).__init__).parameters:
             changes = {"kraus": self.kraus.delay(step),
                        "env": self.env.delay(step)} | changes
-        box = super().rebuild(**changes)
-        if box.time_step and box.kraus.dom @ box.kraus.cod[:len(box.cod)]\
-                != box.dom.single() @ box.cod.single():
-            box.kraus = box.kraus.delay(box.time_step)
-            box.env = box.env.delay(box.time_step)
-        return box
+        return super().rebuild(**changes)
 
     def dagger(self):
         """
@@ -1857,7 +1856,7 @@ class Channel(Diagram, frobenius.Box):
         >>> assert loss.dagger().dagger() == loss
         >>> assert Measure(qubit).dagger().dagger() == Measure(qubit)
         """
-        if "kraus" not in self.serialised_attrs:
+        if "kraus" not in signature(type(self).__init__).parameters:
             return self.rebuild(
                 dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
         return self.rebuild(
@@ -1873,9 +1872,18 @@ class Channel(Diagram, frobenius.Box):
         >>> loss = PhotonLoss(.5)
         >>> assert loss.dagger().kraus == loss.dagger_kraus()
         >>> assert loss.dagger_kraus().dom == qmode.single()
+
+        It is taken at time step zero then delayed, as a box of the Kraus map
+        may dagger to a box of time step zero, e.g. a ``zw.Create``.
+
+        >>> from discopy.optyx.photonic import Create
+        >>> assert Create(1).delay().dagger() == Create(1).dagger().delay()
         """
-        return self.cod.single() @ diagram.Diagram.spiders(
-            0, 2, self.env) >> self.kraus.dagger() @ self.env
+        step = self.time_step or 0
+        cod, env = self.cod.single().delay(-step), self.env.delay(-step)
+        kraus = self.kraus.delay(-step).dagger()
+        return (cod @ diagram.Diagram.spiders(0, 2, env)
+                >> kraus @ env).delay(step)
 
     @classmethod
     def construct(cls, fields: dict):
@@ -1883,19 +1891,31 @@ class Channel(Diagram, frobenius.Box):
         The channel of some fields: one whose constructor builds its own
         Kraus map from arguments of its own is built undaggered when it is a
         dagger, and its map daggered once built, so that a dagger loads its
-        tree (next#731, #810).
+        tree (next#731, #810). Its Kraus map, and its environment unless it
+        forwards keywords, are not passed: it derives them, e.g. a ket.
 
         >>> from discopy.utils import dumps, loads
         >>> assert loads(dumps(Measure(qubit).dagger())) == Measure(
         ...     qubit).dagger()
         """
-        if not fields.get("is_dagger") or "kraus" in cls.serialised_attrs\
-                or "is_dagger" in signature(cls.__init__).parameters:
-            return super().construct(fields)
+        takes = signature(cls.__init__).parameters
+        forwards = any(
+            param.kind == param.VAR_KEYWORD for param in takes.values())
+        derived = {"kraus"} if forwards else {"kraus", "env"}
+        fields = {key: value for key, value in fields.items()
+                  if key not in derived or key in takes}
+        dagger = fields.get("is_dagger")\
+            and "kraus" not in takes and "is_dagger" not in takes
         box = super().construct(fields | {
-            "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False})
-        box.kraus, box.dom, box.cod, box.is_dagger = (
-            box.dagger_kraus(), box.cod, box.dom, True)
+            "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False}
+            if dagger else fields)
+        if box.time_step and box.kraus.dom @ box.kraus.cod[:len(box.cod)]\
+                != box.dom.single() @ box.cod.single():
+            box.kraus = box.kraus.delay(box.time_step)
+            box.env = box.env.delay(box.time_step)
+        if dagger:
+            box.kraus, box.dom, box.cod, box.is_dagger = (
+                box.dagger_kraus(), box.cod, box.dom, True)
         return box
 
     def decomp(self):
@@ -2074,14 +2094,11 @@ class CQMap(Diagram, frobenius.Box):
         """
         step = changes.get("time_step", self.time_step) - self.time_step\
             if isinstance(self.time_step, int) else 0
-        if step and "density_matrix" in self.serialised_attrs:
+        if step and "density_matrix" in signature(
+                type(self).__init__).parameters:
             changes = {
                 "density_matrix": self.density_matrix.delay(step)} | changes
-        box = super().rebuild(**changes)
-        if box.time_step and box.density_matrix.dom @ box.density_matrix.cod\
-                != box.dom.double() @ box.cod.double():
-            box.density_matrix = box.density_matrix.delay(box.time_step)
-        return box
+        return super().rebuild(**changes)
 
     def dagger(self):
         """
@@ -2093,12 +2110,24 @@ class CQMap(Diagram, frobenius.Box):
         >>> assert isinstance(Not().dagger(), Not)
         >>> assert Not().dagger().dagger() == Not()
         """
-        if "density_matrix" not in self.serialised_attrs:
+        if "density_matrix" not in signature(type(self).__init__).parameters:
             return self.rebuild(
                 dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger)
         return self.rebuild(
             dom=self.cod, cod=self.dom, is_dagger=not self.is_dagger,
-            density_matrix=self.density_matrix.dagger())
+            density_matrix=self.dagger_density_matrix())
+
+    def dagger_density_matrix(self) -> diagram.Diagram:
+        """
+        The density matrix of the dagger, taken at time step zero then
+        delayed, as for :meth:`Channel.dagger_kraus`.
+
+        >>> from discopy.optyx.classical import Not
+        >>> assert Not().delay().dagger_density_matrix()\\
+        ...     == Not().dagger_density_matrix().delay()
+        """
+        step = self.time_step or 0
+        return self.density_matrix.delay(-step).dagger().delay(step)
 
     @classmethod
     def construct(cls, fields: dict):
@@ -2111,14 +2140,21 @@ class CQMap(Diagram, frobenius.Box):
         >>> from discopy.utils import dumps, loads
         >>> assert loads(dumps(Not().dagger())) == Not().dagger()
         """
-        if not fields.get("is_dagger")\
-                or "density_matrix" in cls.serialised_attrs\
-                or "is_dagger" in signature(cls.__init__).parameters:
-            return super().construct(fields)
+        takes = signature(cls.__init__).parameters
+        if "density_matrix" not in takes:
+            fields = {key: value for key, value in fields.items()
+                      if key != "density_matrix"}
+        dagger = fields.get("is_dagger")\
+            and "density_matrix" not in takes and "is_dagger" not in takes
         box = super().construct(fields | {
-            "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False})
-        box.density_matrix, box.dom, box.cod, box.is_dagger = (
-            box.density_matrix.dagger(), box.cod, box.dom, True)
+            "dom": fields["cod"], "cod": fields["dom"], "is_dagger": False}
+            if dagger else fields)
+        if box.time_step and box.density_matrix.dom @ box.density_matrix.cod\
+                != box.dom.double() @ box.cod.double():
+            box.density_matrix = box.density_matrix.delay(box.time_step)
+        if dagger:
+            box.density_matrix, box.dom, box.cod, box.is_dagger = (
+                box.dagger_density_matrix(), box.cod, box.dom, True)
         return box
 
     def inflate(self, d):

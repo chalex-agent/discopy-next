@@ -302,7 +302,6 @@ import numpy as np
 from discopy import quantum as quantum_discopy
 from discopy import symmetric
 from sympy import lambdify
-from discopy.utils import factory_name
 from discopy.optyx.utils.misc import explode_channel
 from discopy.optyx import channel
 from discopy.optyx.core import (
@@ -865,7 +864,7 @@ class Z(Channel):
             len(self.cod),
             len(self.dom),
             -self.phase
-        )
+        ).delay(self.time_step or 0)
 
 
 # pylint: disable=invalid-name
@@ -946,7 +945,7 @@ class X(Channel):
             len(self.cod),
             len(self.dom),
             -self.phase
-        )
+        ).delay(self.time_step or 0)
 
 
 # pylint: disable=invalid-name
@@ -1010,7 +1009,7 @@ class Scalar(Channel):
         return photonic.Scalar(self.data)
 
     def dagger(self):
-        return type(self)(np.conj(self.data))
+        return type(self)(np.conj(self.data)).delay(self.time_step or 0)
 
 
 class BitFlipError(Channel):
@@ -1103,10 +1102,6 @@ class Ket(Channel):
         kraus = spider(0, 1, phase) @ diagram.Scalar(1 / np.sqrt(2))
         super().__init__(f"|{value}>", kraus, cod=cod)
 
-    def __repr__(self):
-        cod = "" if self.cod == qubit else f", {self.cod!r}"
-        return f"{factory_name(type(self))}({self.value!r}{cod})"
-
 
 class Bra(Channel):
     """Post-selected measurement for qubits"""
@@ -1120,10 +1115,6 @@ class Bra(Channel):
         phase = 0 if value in (0, "+") else 0.5
         kraus = spider(1, 0, phase) @ diagram.Scalar(1 / np.sqrt(2))
         super().__init__(f"<{value}|", kraus, dom=dom)
-
-    def __repr__(self):
-        dom = "" if self.dom == qubit else f", {self.dom!r}"
-        return f"{factory_name(type(self))}({self.value!r}{dom})"
 
 
 def Id(n):

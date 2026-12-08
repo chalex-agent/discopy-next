@@ -556,10 +556,11 @@ class And(ZXBox):
         return [2] * self.n if self.is_dagger else [2]
 
     def dagger(self):
-        return And(n=self.n, is_dagger=not self.is_dagger)
+        return And(n=self.n, is_dagger=not self.is_dagger).delay(
+            self.time_step or 0)
 
     def conjugate(self):
-        return And(n=self.n, is_dagger=self.is_dagger)
+        return self
 
 
 class Or(ZXBox):
@@ -618,7 +619,8 @@ class Or(ZXBox):
         return [2] * self.n if self.is_dagger else [2]
 
     def dagger(self):
-        return Or(n=self.n, is_dagger=not self.is_dagger)
+        return Or(n=self.n, is_dagger=not self.is_dagger).delay(
+            self.time_step or 0)
 
     def conjugate(self):
-        return Or(n=self.n, is_dagger=self.is_dagger)
+        return self

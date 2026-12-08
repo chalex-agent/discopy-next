@@ -501,7 +501,8 @@ def test_conjugate_of_a_linear_optical_circuit(circuit):
     """The conjugate of a circuit of gates whose constructors take their
     own parameters rebuilds them, and taking it twice gives the circuit
     back (next#410)."""
-    assert circuit.conjugate().conjugate() == circuit
+    conjugated = circuit.conjugate()
+    assert conjugated != circuit and conjugated.conjugate() == circuit
 
 
 @pytest.mark.parametrize("box", [
@@ -509,6 +510,8 @@ def test_conjugate_of_a_linear_optical_circuit(circuit):
     qubits.Z(1, 2), qubits.H(), optyx.classical.Not(),
     Channel("f", dom=qubit, cod=bit),
     CQMap("f", diagram.Spider(1, 1, diagram.bit), bit, bit),
+    qubits.Ket(0), qubits.Bra("+"), photonic.Create(1),
+    optyx.classical.ClassicalFunction(lambda x: [1 - x[0]], bit, bit),
     zx.X(2, 1), zx.Z(1, 1, .25), zw.W(2), zw.ZBox(1, 2, [1, 2]),
     (qubits.H() @ qubit >> Diagram.swap(qubit, qubit)).feedback(mem=qubit)])
 def test_the_delay_of_an_optyx_box(box):
@@ -525,13 +528,16 @@ def test_the_delay_of_an_optyx_box(box):
     Measure(qubit), Discard(qmode), qubits.H(), photonic.BS,
     photonic.BBS(.3), photonic.TBS(.3), photonic.MZI(.3, .1),
     photonic.PhotonLoss(.5), qubits.Z(1, 2), zx.X(2, 1), zw.W(2),
-    Channel("f", dom=qubit, cod=bit),
+    Channel("f", dom=qubit, cod=bit), qubits.Ket(0), qubits.Bra(1),
+    photonic.Create(1), photonic.Create(1).delay(), Measure(qubit).delay(),
     CQMap("f", diagram.Spider(1, 1, diagram.bit), bit, bit)])
 def test_the_dagger_of_a_channel_is_an_involution(box):
     """The dagger of a channel keeps its class, and taking it twice gives
     the channel back (next#810)."""
-    assert type(box.dagger()) is type(box)
-    assert box.dagger().dagger() == box
+    dagger = box.dagger()
+    assert type(dagger) is type(box)
+    assert (dagger.dom, dagger.cod) == (box.cod, box.dom)
+    assert dagger.dagger() == box
 
 
 @pytest.mark.parametrize("box", [
@@ -541,9 +547,32 @@ def test_the_dagger_of_a_channel_is_an_involution(box):
     zw.ZBox(1, 1, [1, 2]).delay(), zx.X(2, 1).delay(),
     CQMap("f", diagram.Spider(1, 2, diagram.bit), bit, bit @ bit),
     optyx.classical.Not(), optyx.classical.Not().dagger(),
-    photonic.BS.dagger()])
+    photonic.BS.dagger(), photonic.Create(1).delay().dagger(),
+    Measure(qubit).delay().dagger(), qubits.Ket(0).delay().dagger(),
+    qubits.Bra(1).dagger(),
+    optyx.classical.Not().delay().dagger()])
 def test_zw_and_cq_maps_load_their_own_tree(box):
     """The boxes of `zw` and the maps given by a density matrix load their
     own tree (next#731)."""
     from discopy.utils import dumps, loads
     assert loads(dumps(box)) == box
+
+
+@pytest.mark.parametrize("box", [
+    qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.Scalar(2), qubits.Ket(0),
+    qubits.Bra(1), photonic.BBS(.25), photonic.TBS(.25), photonic.MZI(.25, .5),
+    photonic.Phase(.25), photonic.Create(1), Measure(qmode), Encode(mode),
+    optyx.classical.Not(), optyx.classical.Add(2),
+    Channel("f", dom=qubit, cod=qubit),
+    zx.And(), zx.Or(), zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(.5j),
+    zw.Add(2), zw.Multiply(), zw.Divide(), zw.Mod2(), zw.ZBox(1, 2, [1, 2]),
+    diagram.Scalar(2), diagram.DualRail(), diagram.PhotonThresholdDetector()])
+def test_delay_and_dagger_commute(box):
+    """The dagger of a delayed box is the delay of its dagger, and the
+    representation of a delayed channel reads back (next#666, #804)."""
+    delayed = box.delay()
+    assert delayed.dagger() == box.dagger().delay()
+    if isinstance(box, Diagram):
+        env = Diagram.environment()
+        assert eval(repr(delayed), env) == delayed
+        assert eval(repr(delayed.dagger()), env) == delayed.dagger()

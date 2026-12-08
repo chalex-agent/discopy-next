@@ -654,13 +654,13 @@ class Phase(AbstractGate):
         )
 
     def dagger(self):
-        return Phase(-self.angle)
+        return Phase(-self.angle).delay(self.time_step or 0)
 
     def conjugate(self):
         """
         Conjugate defined on the underlying matrix.
         """
-        return Phase(-self.angle)
+        return Phase(-self.angle).delay(self.time_step or 0)
 
 
 class NumOp(Channel):
@@ -882,11 +882,12 @@ class TBS(AbstractGate):
         """
         Conjugate defined on the underlying matrix.
         """
-        return TBS(self.theta, self.is_gate_dagger, not self.is_conj)
+        return TBS(self.theta, self.is_gate_dagger, not self.is_conj).delay(
+            self.time_step or 0)
 
     def dagger(self):
         return TBS(self.theta, is_gate_dagger=not self.is_gate_dagger,
-                   is_conj=self.is_conj)
+                   is_conj=self.is_conj).delay(self.time_step or 0)
 
 
 class MZI(AbstractGate):
@@ -997,13 +998,15 @@ class MZI(AbstractGate):
     def dagger(self):
         return MZI(self.theta, self.phi,
                    is_gate_dagger=not self.is_gate_dagger,
-                   is_conj=self.is_conj)
+                   is_conj=self.is_conj).delay(self.time_step or 0)
 
     def conjugate(self):
         """
         Conjugate defined on the underlying matrix.
         """
-        return MZI(self.theta, self.phi, self.is_gate_dagger, not self.is_conj)
+        return MZI(
+            self.theta, self.phi, self.is_gate_dagger, not self.is_conj
+        ).delay(self.time_step or 0)
 
 
 def ansatz(width, depth):

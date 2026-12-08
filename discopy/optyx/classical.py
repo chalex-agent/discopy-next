@@ -288,13 +288,24 @@ class BitControlledPhaseShift(Channel):
     that is controlled by classical bits.
     It uses a `ControlledPhaseShiftBox` to
     define the Kraus operators for the phase shift.
+
+    Its constructor takes its fields, so that its dagger and its delay
+    rebuild it (next#810, #666):
+
+    >>> shift = BitControlledPhaseShift(lambda x: [x[0]], 1)
+    >>> assert shift.dagger().dagger() == shift
+    >>> assert shift.delay().dom == shift.dom.delay()
     """
+    serialised_attrs = (
+        "function", "n_modes", "n_control_modes", "dom", "cod", "is_dagger",
+        "time_step")
 
     def __init__(self,
                  function: Callable[[List[int]], List[int]],
                  n_modes: int = 1,
                  n_control_modes: int = 1):
         self.function = function
+        self.n_modes, self.n_control_modes = n_modes, n_control_modes
         kraus = diagram.Diagram.swap(
             diagram.Mode(n_modes), diagram.Mode(n_control_modes)
         ) >> control.ControlledPhaseShift(function,
@@ -765,12 +776,9 @@ class ClassicalFunction(ControlChannel):
         super().__init__(
             box.name,
             box,
-            channel.Ty(
-                *[channel.Ob.classical[ob.name] for ob in box.dom.inside]
-            ),
-            channel.Ty(
-                *[channel.Ob.classical[ob.name] for ob in box.cod.inside]
-            ),
+            *(channel.Ty(*[channel.Ob(
+                channel.Ob.classical[ob.name], time_step=ob.time_step)
+                for ob in ty.inside]) for ty in (box.dom, box.cod)),
         )
 
     def __repr__(self):

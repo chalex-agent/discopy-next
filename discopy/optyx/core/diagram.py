@@ -1388,7 +1388,7 @@ class Scalar(Box):
         self.photon_preservation_behaviour = PhotonNumberPreservation.LO
 
     def conjugate(self):
-        return Scalar(self.scalar.conjugate())
+        return Scalar(self.scalar.conjugate()).delay(self.time_step or 0)
 
     def __str__(self):
         return f"scalar({format_number(self.data)})"
@@ -1397,7 +1397,7 @@ class Scalar(Box):
         return path.Matrix[dtype]([], 0, 0, scalar=self.scalar)
 
     def dagger(self) -> Diagram:
-        return Scalar(self.scalar.conjugate())
+        return Scalar(self.scalar.conjugate()).delay(self.time_step or 0)
 
     def inflate(self, d):
         return self
@@ -1516,7 +1516,8 @@ class DualRail(Box):
 
     def dagger(self) -> Diagram:
         return DualRail(not self.is_dagger,
-                        internal_state=self.internal_state)
+                        internal_state=self.internal_state).delay(
+                            self.time_step or 0)
 
 
 class PhotonThresholdDetector(Box):
@@ -1569,7 +1570,8 @@ class PhotonThresholdDetector(Box):
         return self
 
     def dagger(self):
-        return PhotonThresholdDetector(not self.is_dagger)
+        return PhotonThresholdDetector(not self.is_dagger).delay(
+            self.time_step or 0)
 
     def inflate(self, d):
         from discopy.optyx.core.zw import Add

@@ -285,7 +285,12 @@ class W(ZWBox):
         return Matrix[dtype](array, 1, int(self.n_legs))
 
     def dagger(self) -> diagram.Diagram:
-        return W(self.n_legs, not self.is_dagger)
+        """
+        The W node the other way round, delayed as the node is.
+
+        >>> assert W(2).delay().dagger() == W(2).dagger().delay()
+        """
+        return W(self.n_legs, not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -606,8 +611,8 @@ class Create(ZWBox):
         ]
 
     def dagger(self) -> diagram.Diagram:
-        return Select(*self.photons,
-                      internal_states=self.internal_states)
+        return Select(*self.photons, internal_states=self.internal_states
+                      ).delay(self.time_step or 0)
 
     def inflate(self, d):
 
@@ -722,7 +727,8 @@ class Select(ZWBox):
         return []
 
     def dagger(self) -> diagram.Diagram:
-        return Create(*self.photons, internal_states=self.internal_states)
+        return Create(*self.photons, internal_states=self.internal_states
+                      ).delay(self.time_step or 0)
 
 
 class Endo(ZWBox):
@@ -774,7 +780,7 @@ class Endo(ZWBox):
 
     def conjugate(self):
         with backend(diagram.array_backend(self.scalar)) as module:
-            return Endo(module.conj(self.scalar))
+            return Endo(module.conj(self.scalar)).delay(self.time_step or 0)
 
     def to_path(self, dtype=complex) -> Matrix:
         """Returns an equivalent :class:`Matrix` object"""
@@ -850,7 +856,7 @@ class Add(ZWBox):
         return [int(sum(input_dims))]
 
     def dagger(self):
-        return Add(self.n, not self.is_dagger)
+        return Add(self.n, not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -903,7 +909,7 @@ class Multiply(ZWBox):
         return self
 
     def dagger(self):
-        return Multiply(not self.is_dagger)
+        return Multiply(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
@@ -954,7 +960,7 @@ class Divide(ZWBox):
         return self
 
     def dagger(self):
-        return Divide(not self.is_dagger)
+        return Divide(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
@@ -1013,7 +1019,7 @@ class Mod2(ZWBox):
         return self
 
     def dagger(self):
-        return Mod2(not self.is_dagger)
+        return Mod2(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
         dagger = "is_dagger=True" if self.is_dagger else ""
