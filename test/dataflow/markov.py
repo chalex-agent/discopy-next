@@ -106,3 +106,13 @@ def test_an_undelayed_trace_has_no_stream():
     feedback = Box("g", X @ X.delay(), X @ X).feedback()
     assert str(feedback.to_stream().unroll(1).now)\
         == "g0 @ X1 >> Permutation(X0 @ X0 @ X1, [0, 2, 1]) >> X0 @ g1"
+
+
+def test_followed_by_naturality_holds_on_terms_with_no_memory():
+    X = Ty(symmetric.Wire("X", is_constant=False))
+    g = Box("g", X.delay(), X)
+    law = Diagram.followed_by_naturality
+    for f in (g, g.delay(), Copy(X.delay()) >> g @ g, g >> Discard(X)):
+        assert law(f=f)
+    assert not law(f=Diagram.wait(X) >> g)
+    assert "waiting" not in law.params["within"].rules
