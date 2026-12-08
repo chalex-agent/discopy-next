@@ -106,11 +106,11 @@
 
 (daydream6728, 2026-12-08, ruling finding 1)
 
-- [WIP] @T-fa2f5638-2026-12-08 13:12 apply the strategy patch; run the matrix on `python.rig.Function`
-- [WIP] @T-fa2f5638-2026-12-08 13:12 finding 1 (a): trace and curry by the traced object, `trace(mem=)`, `curry(exponent=)` and `uncurry(exponent=)` in the laws of `abc`, implemented on sums in `python.rig`
-- [ ] finding 2: fix `curry(0)` or `exp`, with a regression test
-- [ ] finding 3: detect cycles in `fix`, restate the broken trace laws
-- [ ] finding 4: put `Additive[Function]` in the property matrix
-- [ ] finding 5: note `CocartesianCategory` in the ADR's Consequences
-- [ ] file findings 2 and 3 as issues (they are on `main` too), and the follow-up for product-first `finset.Function`, `Dims` and `Nat` rigs
-- [ ] update the ADR, the changelog fragment and the docs; run `next-checks` and the property cells of `python.rig`
+- [x] the strategy patch; run the matrix on `python.rig.Function`
+- [x] 1 (a): trace and curry by the traced object, `trace(mem=)`, `curry(exponent=)` and `uncurry(exponent=)` in the laws of `abc`, implemented on sums in `python.rig`
+- [x] finding 2: fix `curry(0)` or `exp`, with a regression test
+- [x] finding 3: detect cycles in `fix`, restate the broken trace laws
+- [x] finding 4: put `Additive[Function]` in the property matrix
+- [x] finding 5: note `CocartesianCategory` in the ADR's Consequences
+- [x] file findings 2 and 3 as issues (they are on `main` too), and the follow-up for product-first `finset.Function`, `Dims` and `Nat` rigs, filed as #1000, #1001 and #1002
+- [x] update the ADR, the changelog fragment and the docs; run `next-checks` and the property cells of `python.rig`

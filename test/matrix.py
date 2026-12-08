@@ -101,16 +101,19 @@ def test_trace_over_a_field_satisfies_the_traced_laws():
         a, b, m, s, t = (int(x) for x in rng.integers(0, 3, 5))
         assert holds(laws["trace_vanishing"](M, matrix(a, b)))
         for side in ("left", "right"):
-            f = matrix(m + a, m + b)
-            assert holds(laws[f"trace_iteration_{side}"](M, f, Nat(m)))
+            f = matrix(m + s + a, m + s + b)
+            assert holds(laws[f"trace_iteration_{side}"](
+                M, f, Nat(a), Nat(b), Nat(m), Nat(s)))
             f = matrix(1 + a, 1 + b)
-            assert holds(laws[f"trace_superposing_{side}"](M, f, Nat(s)))
+            assert holds(laws[f"trace_superposing_{side}"](
+                M, f, Nat(s), Nat(a), Nat(b), Nat(1)))
             f, g = matrix(1 + s + b, 1 + s + a), matrix(a, b)
             assert holds(laws[f"trace_naturality_{side}"](M, Nat(1 + s), f, g))
             f, g = matrix(1 + s + a, 1 + t + b), matrix(1 + t, 1 + s)
             if side == "right":
                 f = matrix(a + 1 + s, b + 1 + t)
-            assert holds(laws[f"trace_dinaturality_{side}"](M, f, g))
+            assert holds(laws[f"trace_dinaturality_{side}"](
+                M, f, g, Nat(a), Nat(b)))
 
 
 def test_bad_composition():

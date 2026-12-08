@@ -1462,12 +1462,9 @@ class TracedCategory[
 
     @axiom
     def trace_vanishing[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B], unit: Var[C0, Unit[C0]]
-    ) -> Equation[Hom[C1, A, B]]:
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
         """ Vanishing of a trace over the unit, on either side. """
-        return cls.Equation(
-            f.trace(dom=f.dom, cod=f.cod, mem=unit, left=True), f,
-            f.trace(dom=f.dom, cod=f.cod, mem=unit))
+        return cls.Equation(f.trace(0, left=True), f, f.trace(0))
 
     @axiom
     def trace_iteration_left[Γ: Obj[C0], Δ: Obj[C0], M: Obj[C0], N: Obj[C0]](
