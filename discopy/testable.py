@@ -1520,7 +1520,7 @@ class Factory[**P, T](Declaration[P, T]):
             value for base in level.__bases__
             if not issubclass(base, self.category) for name in self.lower
             if isinstance(value := getattr(base, name, None), type))
-        rebound = rebind(level, self.function, *roots)
+        rebound = rebind(level, *roots, self.function)
         if extension is None and not roots and not lower:
             return self.function
         if extension is None and len(roots) == 1 and not self.parents\
@@ -1592,11 +1592,18 @@ class Generator[**P, T](Factory[P, T]):
 def rebind(level: type, *roots: type) -> dict[str, type]:
     """
     The attributes of some ``roots`` that are levels above ``level``, e.g.
-    the ``dom`` and ``cod`` of a functor, bound to ``level`` instead.
+    the ``dom`` and ``cod`` of a functor, bound to ``level`` instead. Each
+    is read off the first root that has it, as an attribute lookup would.
 
-    >>> from discopy import balanced, symmetric
-    >>> assert rebind(symmetric.Diagram, balanced.Functor) == dict(
-    ...     dom=symmetric.Diagram, cod=symmetric.Diagram)
+    >>> from discopy import balanced, markov
+    >>> assert rebind(markov.Diagram, balanced.Functor) == dict(
+    ...     dom=markov.Diagram, cod=markov.Diagram)
+
+    The codomain of a dual rail is no level, so it stays balanced:
+
+    >>> assert rebind(
+    ...     markov.Diagram, balanced.DualRail, balanced.Functor
+    ... ) == dict(dom=markov.Diagram)
     """
     inherited = {
         key: value for klass in reversed([
