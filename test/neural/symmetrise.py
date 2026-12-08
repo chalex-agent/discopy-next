@@ -16,8 +16,8 @@ def mlp(v):
     return np.tanh(v.reshape(*v.shape[:-2], D * D) @ W).reshape(v.shape)
 
 
-K = Box('k', X, X, module=mlp)
-CANONICAL = Box('canonical', X, G, module=gram_schmidt)
+K = Box("k", X, X, module=mlp)
+CANONICAL = Box("canonical", X, G, module=gram_schmidt)
 
 
 def orthogonal():
@@ -33,7 +33,7 @@ def test_canonicalisation_is_equivariant():
 
 
 def test_recursive_gamma_is_equivariant():
-    noisy = Box('gamma1', X, G, module=lambda v: gram_schmidt(mlp(v) + 1.))
+    noisy = Box("gamma1", X, G, module=lambda v: gram_schmidt(mlp(v) + 1.))
     gamma = symmetrise(noisy, CANONICAL, LEFT, LEFT)
     f, g = symmetrise(K, gamma, LEFT, LEFT).to_function(), orthogonal()
     x = RNG.normal(size=(5, D, D))
@@ -41,7 +41,7 @@ def test_recursive_gamma_is_equivariant():
 
 
 def test_stability():
-    equivariant = Box('k', X, X, module=lambda v: v @ W[:D, :D])
+    equivariant = Box("k", X, X, module=lambda v: v @ W[:D, :D])
     f = symmetrise(equivariant, haar(X, D), LEFT, LEFT).to_function()
     x = RNG.normal(size=(5, D, D))
     assert np.allclose(f(x), x @ W[:D, :D])
@@ -63,9 +63,9 @@ def test_torch_gradients():
     torch = importorskip("torch")
     from discopy.neural.torch import Module
     layer = torch.nn.Linear(D * D, D * D)
-    k = Box('k', X, X, module=lambda v: layer(v.flatten(-2)).unflatten(
+    k = Box("k", X, X, module=lambda v: layer(v.flatten(-2)).unflatten(
         -1, (D, D)))
-    gamma = Box('gamma', X, G, module=lambda v: gram_schmidt(
+    gamma = Box("gamma", X, G, module=lambda v: gram_schmidt(
         v + gaussian(X, G).module(v)))
     net = average(symmetrise(k, gamma, LEFT, LEFT), 4)
     module = Module(net)

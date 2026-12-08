@@ -31,15 +31,15 @@ Summary
 
 Example
 -------
->>> x = Ty('x')
->>> assert Equation(Swap(x, x).trace(), Id(x))
+>>> X = Ty("X")
+>>> assert Equation(Swap(X, X).trace(), Id(X))
 
 The wait, the small loop, is a primitive which a symmetric feedback category
 equates to the big loop of the feedback of the swap: the free diagrams keep
 the two apart, see
 :meth:`~discopy.abc.SymmetricFeedbackCategory.wait_swap`.
 
->>> wait_swap = Equation(Wait(x), Swap(x, x.delay()).feedback())
+>>> wait_swap = Equation(Wait(X), Swap(X, X.delay()).feedback())
 >>> wait_swap.draw(doctest="docs/_static/feedback/wait.svg")
 
 .. image:: /_static/feedback/wait.svg
@@ -49,52 +49,22 @@ the two apart, see
 from __future__ import annotations
 
 from discopy import cmap, feedback, hypergraph, messages, symmetric
-from discopy.utils import BinaryBoxConstructor
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import balanced
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
+    Wire, Tuple, wait)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-
-
-@factory
-class Ty(symmetric.Ty, balanced.Ty):
-    """
-    A symmetric feedback type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(symmetric.Nat, balanced.Nat, Ty):
-    """
-    A natural number ``n`` seen as a symmetric feedback type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+from discopy.utils import export
 
 
 class Layer(symmetric.Layer, feedback.Layer):
     """ A symmetric feedback layer is a symmetric layer that delays. """
 
 
-@factory
+@category
 class Diagram(
         symmetric.Diagram, balanced.Diagram, SymmetricFeedbackCategory):
     """
@@ -106,8 +76,7 @@ class Diagram(
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
-    layer_factory = Layer
+    Layer = Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)
     trace_naturality_left = TracedCategory.trace_naturality_left
@@ -122,62 +91,22 @@ class Diagram(
         messages.FREE_WAIT_SWAP)
 
 
-class Box(symmetric.Box, balanced.Box, Diagram):
-    """
-    A symmetric feedback box is a symmetric box and a balanced feedback box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        time_step (int) : The number of times the box has been delayed.
-    """
-
-
-class Permutation(symmetric.Permutation, Box):
-    """ A permutation in a symmetric feedback diagram. """
-
-
-class Swap(Permutation, symmetric.Swap, balanced.Braid, BinaryBoxConstructor,
-           Box):
-    """ A swap in a symmetric feedback diagram. """
-
-
-class Sum(symmetric.Sum, balanced.Sum, Box):
-    """ A symmetric feedback sum is a symmetric and a feedback sum. """
-
-
-class Functor(symmetric.Functor, balanced.Functor):
-    """
-    A symmetric feedback functor is a symmetric and a feedback functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
+@Diagram.extend
 class DualRail(symmetric.DualRail, balanced.DualRail):
     """ The dual rail encoding of a symmetric feedback diagram. """
     dom = Diagram
 
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
-Diagram.dual_rail_factory = DualRail
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase = kappa_calculus(Diagram)
+TermBase.extend(feedback.lifting(symmetric.Kappa))
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

@@ -252,7 +252,7 @@ class Scenario:
 
     Example
     -------
-    >>> scenario = Scenario([('x', 'y'), ('y', 'z')])
+    >>> scenario = Scenario([("x", "y"), ("y", "z")])
     >>> scenario.measurements
     ('x', 'y', 'z')
     >>> scenario.incidence()
@@ -636,7 +636,7 @@ class Model(Table):
 
         Example
         -------
-        >>> Model.deterministic(Scenario([('x', 'y')]), (0, 1)).table
+        >>> Model.deterministic(Scenario([("x", "y")]), (0, 1)).table
         ((0.0, 1.0, 0.0, 0.0),)
         """
         index = scenario.assignments.index(tuple(assignment))

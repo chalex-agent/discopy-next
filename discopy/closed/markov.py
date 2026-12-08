@@ -25,7 +25,7 @@ Summary
     Constant
     Variable
     Application
-    Abstraction
+    Lambda
     Compound
     Tuple
     Projection
@@ -65,17 +65,17 @@ Axioms
 :meth:`~discopy.closed.monoidal.Diagram.curry` and
 :meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
 
->>> x, y, z = map(Ty, "xyz")
->>> f, g = Box('f', x, z << y), Box('g', x @ y, z)
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> f, g = Box("f", X, Z << Y), Box("g", X @ Y, Z)
 
 >>> Equation(f.uncurry().curry(), f).draw(
-...     doctest='docs/_static/closed/curry-left.svg', margins=(0.1, 0.05))
+...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
 
 .. image:: /_static/closed/curry-left.svg
     :align: center
 
 >>> Equation(g.curry().uncurry(), g).draw(
-...     doctest='docs/_static/closed/uncurry.svg')
+...     doctest="docs/_static/closed/uncurry.svg")
 
 .. image:: /_static/closed/uncurry.svg
     :align: center
@@ -91,11 +91,10 @@ from discopy import closed, monoidal, markov, cmap, hypergraph, messages
 from discopy.abc import (
     ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
 from discopy.testable import Serialisable
-from discopy.cat import factory
-from discopy.drawing import Drawing
+from discopy.cat import category, Structural
 from discopy.utils import (
-    BinaryBoxConstructor, AxiomError, assert_isinstance, factory_key,
-    factory_name, from_tree)
+    export,
+    AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
 
 
 class Wire(closed.symmetric.Wire):
@@ -105,37 +104,40 @@ class Wire(closed.symmetric.Wire):
     """
 
 
-@factory
-class Ty(markov.Ty, closed.symmetric.Ty):
+@category
+class Ty(  # ty: ignore[inconsistent-mro]
+        markov.Ty, closed.symmetric.Ty):
     """
     A closed Markov type is a symmetric closed type, i.e. where left and
     right exponentials coincide, `X << Y == X ** Y == Y >> X`, with products.
 
-    Applying a closed type to a function yields an :class:`Term` e.g.
+    Applying a closed type to a function yields its :class:`Kappa`, e.g.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> t = X(lambda x: (X >> Y)(lambda f: f(x)))
     >>> t.draw(
-    ...     doctest='docs/_static/closed/diagram.svg',
+    ...     doctest="docs/_static/closed/diagram.svg",
     ...     aspect="auto", figsize=(8, 8), margins=(0.2, 0))
 
     .. image:: /_static/closed/diagram.svg
         :align: center
     """
-    generator_factory = Wire
+    Atom = Wire
     __call__ = closed.monoidal.Ty.__call__
-    product_factory: ClassVar[type["Product"]]
-    variable_factory: ClassVar[type["Variable"]]
-    constant_factory: ClassVar[type["Constant"]]
-    application_factory: ClassVar[Callable[..., "Application"]]
-    abstraction_factory: ClassVar[type["Abstraction"]]
+    Product: ClassVar[type["Product"]]
+    Variable: ClassVar[type["Variable"]]
+    Constant: ClassVar[type["Constant"]]
+    Application: ClassVar[Callable[..., "Application"]]
+    Lambda: ClassVar[type["Lambda"]]
+    Tuple: ClassVar[type["Tuple"]]
+    Let: ClassVar[type["Let"]]
 
     def __mul__(self, other: Ty) -> Ty:
         return self.product(other)
 
     def product(self, *others: Ty) -> Ty:
         "The :class:`Product` of a type with a tuple of ``others``."
-        return self.ar(self.product_factory(self, *others))
+        return self.ar(self.Product(self, *others))
 
     @property
     def is_product(self):
@@ -144,8 +146,8 @@ class Ty(markov.Ty, closed.symmetric.Ty):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert (x * y).is_product and (x * y @ Ty()).is_product
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X * Y).is_product and (X * Y @ Ty()).is_product
         """
         return len(self) == 1 and isinstance(self.inside[0], Product)
 
@@ -166,12 +168,12 @@ class Ty(markov.Ty, closed.symmetric.Ty):
 
         Example
         -------
-        >>> x, y = closed.monoidal.Ty("x"), closed.monoidal.Ty("y")
-        >>> assert Ty.from_biclosed(x << y) == Ty.from_biclosed(y >> x)
+        >>> X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
+        >>> assert Ty.from_biclosed(X << Y) == Ty.from_biclosed(Y >> X)
         """
         return closed.monoidal.Functor(
             ob_map=lambda x: cls(x.inside[0].name),
-            cod=cls.constant_factory.functor.cod)(old)
+            cod=cls.Constant.functor.cod)(old)
 
 
 class Exp(Wire, closed.symmetric.Exp):
@@ -182,6 +184,7 @@ class Exp(Wire, closed.symmetric.Exp):
     ob = Ty
 
 
+@Ty.factory
 class Product(Wire):
     """
     The product of a tuple of types, which is not strictly associative,
@@ -192,7 +195,7 @@ class Product(Wire):
 
     Example
     -------
-    >>> X, Y, Z = Ty("X"), Ty("Y"), Ty("Z")
+    >>> X, Y, Z = map(Ty, "XYZ")
     >>> assert X * Y == Ty(Product(X, Y))
     >>> assert (X * Y) * Z != X * (Y * Z) != X.product(Y, Z)
 
@@ -200,6 +203,7 @@ class Product(Wire):
     :class:`Pack`, so that the three types above are all interpreted as
     ``X @ Y @ Z``.
     """
+    serialised_attrs = ("*factors", )
     ob = Ty
 
     def __init__(self, *factors: Ty, **params):
@@ -241,12 +245,12 @@ class Product(Wire):
             + f"({', '.join(map(repr, self.factors))})"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'factors': [typ.to_tree() for typ in self.factors]}
+        return {"factory": factory_name(type(self)),
+                "factors": [typ.to_tree() for typ in self.factors]}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['factors']))
+        return cls(*map(from_tree, tree["factors"]))
 
 
 class Unitype(Exp):
@@ -259,6 +263,8 @@ class Unitype(Exp):
     >>> U = Ty(Unitype())
     >>> assert U == U >> U and U.base == U == U.exponent
     """
+    serialised_attrs = ()
+
     def __init__(self):
         monoidal.Wire.__init__(self, "U")
         self.base = self.exponent = Ty(self)
@@ -285,40 +291,37 @@ class Unitype(Exp):
         return f"{factory_name(type(self))}()"
 
     def to_tree(self):
-        return {'factory': factory_name(type(self))}
+        return {"factory": factory_name(type(self))}
 
     @classmethod
     def from_tree(cls, tree):
         return cls()
 
 
-@factory
+@category
 class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
     """
     A closed Markov diagram is both a markov and a symmetric closed diagram.
 
     A diagram applied to another post-composes their tensor with an `Eval`.
     """
-    pack_factory: ClassVar[type["Pack"]]
-    unpack_factory: ClassVar[type["Unpack"]]
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    copy_factory: ClassVar[type["Copy"]]
-    cofunction_factory: ClassVar[type["Cofunction"]]
-    swap_factory: ClassVar[type["Swap"]]
-    permutation_factory: ClassVar[type["Permutation"]]
-    curry_factory: ClassVar[type["Curry"]]
-    eval_factory: ClassVar[type["Eval"]]
-    discard_factory: ClassVar[type["Discard"]]
-    sum_factory: ClassVar[type["Sum"]]
+    Pack: ClassVar[type["Pack"]]
+    Unpack: ClassVar[type["Unpack"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Copy: ClassVar[type["markov.Copy"]]
+    Cofunction: ClassVar[type["Cofunction"]]
+    Swap: ClassVar[type["markov.Swap"]]
+    Permutation: ClassVar[type["markov.Permutation"]]
+    Curry: ClassVar[type["Curry"]]
+    Eval: ClassVar[type["closed.symmetric.Eval"]]
+    Discard: ClassVar[type["markov.Discard"]]
+    Sum: ClassVar[type["Sum"]]
     ob = Ty
 
     @property
     def is_linear(self):
         return all(box.is_linear for box in self.boxes)
-
-    def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor_factory=Functor)
 
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
         messages.CURRY_HAS_NO_DAGGER)
@@ -342,7 +345,7 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, Y @ Y), Box("g", Y @ Y, Y)
         >>> diagram = Diagram.copy(X) >> f @ Diagram.discard(X) >> g
         >>> print(diagram.to_term())
@@ -361,11 +364,12 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         graph = Hypergraph.from_diagram(self)
         if not graph.is_causal:
             raise ValueError(f"Expected a causal diagram, got {self}")
-        variables = [self.ob.variable_factory(
+        variables = [self.ob.Variable(
             f"x{i}", typ)
                      for i, typ in enumerate(graph.spider_types)]
         outputs = [variables[i] for i in graph.cod_wires]
-        result = outputs[0] if len(outputs) == 1 else Tuple(*outputs)
+        result = outputs[0] if len(outputs) == 1\
+            else self.ob.Tuple(*outputs)
         for box, (dom_wires, cod_wires) in reversed(list(zip(
                 graph.boxes, graph.box_wires))):
             expression = self.box_to_term(
@@ -374,7 +378,7 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
             trivial = bound == [result] or not bound\
                 and isinstance(result, Tuple) and not result.terms
             result = expression if trivial\
-                else Let(expression, tuple(bound), result)
+                else self.ob.Let(expression, tuple(bound), result)
         return result
 
     @classmethod
@@ -388,31 +392,27 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         exponent = box.dom if len(factors) == 1\
             else factors[0].product(*factors[1:])
         constant = (exponent >> box.cod)(box.name)
-        return constant(args[0] if len(args) == 1 else Tuple(*args))
+        return constant(args[0] if len(args) == 1 else cls.ob.Tuple(*args))
 
 
+@Diagram.extend
 class Box(markov.Box, closed.symmetric.Box, Diagram):
     "A closed Markov box is a markov and symmetric closed box."
     is_linear = True
 
 
-class Eval(closed.symmetric.Eval, Box):
-    "The evaluation of an exponential type in a closed Markov diagram."
-
-
-class Curry(closed.symmetric.Curry, Box):
+@Diagram.extend
+class Curry(  # ty: ignore[inconsistent-mro]
+        Structural, closed.symmetric.Curry, Box):
     "The currying of a closed Markov diagram, linear when its argument is."
 
     @property
     def is_linear(self):
         return self.arg.is_linear
 
-    def __getnewargs__(self):
-        """ The arguments of the constructor, which a pickle reads. """
-        return self.arg, self.n, self.left
 
-
-class Pack(Box):
+@Diagram.factory
+class Pack(Structural, Box):
     """
     The canonical isomorphism from the tensor of the factors of a
     :class:`Product` type to the product itself.
@@ -422,7 +422,7 @@ class Pack(Box):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> assert Pack(X * Y).dom == X @ Y and Pack(X * Y).cod == X * Y
     >>> assert Pack(X * Y).dagger() == Unpack(X * Y)
     """
@@ -434,28 +434,12 @@ class Pack(Box):
         dom = self.ob().tensor(*cod.factors)
         super().__init__(f"Pack({cod})", dom, cod)
 
-    def __getnewargs__(self):
-        """ The product type, which a pickle reads. """
-        return (getattr(self, self.side), )
-
     def dagger(self):
-        return self.ar.unpack_factory(*self.__getnewargs__())
-
-    def __repr__(self):
-        product, = self.__getnewargs__()
-        return factory_name(type(self)) + f"({product!r})"
-
-    def to_tree(self):
-        product, = self.__getnewargs__()
-        return {'factory': factory_name(type(self)),
-                self.side: product.to_tree()}
-
-    @classmethod
-    def from_tree(cls, tree):
-        return cls(from_tree(tree[cls.side]))
+        return self.ar.Unpack(*self.__getnewargs__())
 
 
-class Unpack(Box):
+@Diagram.factory
+class Unpack(Structural, Box):
     """
     The canonical isomorphism from a :class:`Product` type to the tensor of
     its factors, i.e. the dagger of :class:`Pack`.
@@ -465,7 +449,7 @@ class Unpack(Box):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> assert Unpack(X * Y).dom == X * Y and Unpack(X * Y).cod == X @ Y
     >>> assert Unpack(X * Y).dagger() == Pack(X * Y)
     """
@@ -478,44 +462,27 @@ class Unpack(Box):
         super().__init__(f"Unpack({dom})", dom, cod)
 
     def dagger(self):
-        return self.ar.pack_factory(*self.__getnewargs__())
-
-    __getnewargs__, __repr__ = Pack.__getnewargs__, Pack.__repr__
-    to_tree, from_tree = Pack.to_tree, classmethod(Pack.from_tree.__func__)
+        return self.ar.Pack(*self.__getnewargs__())
 
 
+@Diagram.extend
 class Cofunction(markov.Cofunction, Box):
     """
     A Markov cofunction in a closed diagram, which copies or discards.
 
-    >>> x = Ty('x')
-    >>> assert Cofunction(x, [0, 0]) == Diagram.copy(x)
+    >>> X = Ty("X")
+    >>> assert Cofunction(X, [0, 0]) == Diagram.copy(X)
     """
 
     is_linear = False
 
 
-class Permutation(markov.Permutation, closed.symmetric.Permutation, Box):
-    "A permutation in a closed diagram."
+Cofunction.register(Diagram.Permutation)
 
 
-Cofunction.register(Permutation)
-
-
-class Swap(Permutation, markov.Swap, closed.symmetric.Swap,
-           BinaryBoxConstructor, Box):
-    "Symmetric swap in a closed diagram."
-
-
-class Copy(markov.Copy, Cofunction):
-    "A markov copy in a closed category"
-
-
-class Discard(markov.Discard, Copy):
-    "A markov discard in a closed category."
-
-
-class Sum(markov.Sum, closed.symmetric.Sum, Box):
+@Diagram.extend
+class Sum(  # ty: ignore[inconsistent-mro]
+        markov.Sum, closed.symmetric.Sum, Box):
     """
     A markov sum is a symmetric sum and a markov box,
     linear when every term is.
@@ -530,7 +497,8 @@ class Sum(markov.Sum, closed.symmetric.Sum, Box):
         return all(term.is_linear for term in self.terms)
 
 
-class Functor(closed.symmetric.Functor, markov.Functor):
+@Diagram.extend
+class Functor(markov.Functor, closed.symmetric.Functor):
     """
     A closed functor is a markov functor that preserves evaluation, currying
     and packing. When the codomain has no products, i.e. its objects have no
@@ -546,24 +514,23 @@ class Functor(closed.symmetric.Functor, markov.Functor):
         cod (Category) : The codomain of the functor.
     """
     dom = cod = Diagram
+    requires = ClosedMarkovCategory
 
     def __call__(self, other):
         if isinstance(other, Unitype):
             return monoidal.Functor.__call__(self, other)
-        if self.cod is Drawing:
-            return super().__call__(other)
         if isinstance(other, Product):
             if hasattr(self.cod.ob, "product"):
-                return self.cod.ob(self.cod.ob.product_factory(
+                return self.cod.ob(self.cod.ob.Product(
                     *map(self, other.factors)))
             return self(self.dom.ob().tensor(*other.factors))
         if isinstance(other, (Pack, Unpack)):
             typ = other.cod if isinstance(other, Pack) else other.dom
             if not hasattr(self.cod.ob, "product"):
                 return self.cod.id(self(typ))
-            if hasattr(self.cod, "pack_factory"):
-                box = self.cod.pack_factory if isinstance(other, Pack)\
-                    else self.cod.unpack_factory
+            if hasattr(self.cod, "Pack"):
+                box = self.cod.Pack if isinstance(other, Pack)\
+                    else self.cod.Unpack
                 return box(self(typ))
         return super().__call__(other)
 
@@ -571,25 +538,13 @@ class Functor(closed.symmetric.Functor, markov.Functor):
 CMap = cmap.CMap[Diagram]
 
 
-Diagram.functor_factory = Functor
 Hypergraph = hypergraph.Hypergraph[Diagram]
-Diagram.copy_factory = Copy
-Diagram.cofunction_factory = Cofunction
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.box_factory = Box
-Diagram.pack_factory = Pack
-Diagram.unpack_factory = Unpack
-Diagram.curry_factory = Curry
-Diagram.eval_factory = Eval
-Diagram.discard_factory = Discard
-Diagram.sum_factory = Sum
-Ty.under_factory = Ty.over_factory = staticmethod(Exp)
+Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id
 
 
-class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
+class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
     """
     A term in the internal language of a closed category, i.e. a lambda term
     which need not be linear: this module implements closed markov categories
@@ -608,23 +563,22 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
     ``x(f, left=True)`` is ``f(x)`` and an abstraction on the left is one on
     the right.
 
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x = (X >> Y)("f"), X("x")
     >>> assert x(f, left=True) == f(x)
     """
-    functor = Functor.id(Diagram)
+    functor, ob = Functor.id(Diagram), Ty
     str_transparency = Serialisable.str_transparency
 
     def __call__(self, other, left=False):
         args = (other, self) if left else (self, other)
-        return self.cod.application_factory(*args)
+        return self.cod.Application(*args)
 
     def compose(self, *others: Term) -> Term:
         """
         The composition of terms of function types: ``t.compose(u)`` for
         ``t : x >> y`` and ``u : y >> z`` is ``x(lambda v: u(t(v)))``, i.e.
-        ``t`` is applied first, in the order of ``t >> u``, which composes
-        the diagrams that terms also are and keeps its name.
+        ``t`` is applied first, in the order of ``t.eval() >> u.eval()``.
 
         Parameters:
             others : Terms of function types, the exponent of each being
@@ -635,7 +589,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> t, u = (X >> Y)("t"), (Y >> Z)("u")
         >>> print(t.compose(u))
-        X(lambda x: u(t(x)))
+        Ty()(lambda: X(lambda x: u(t(x))))
         """
         if not others:
             return self
@@ -647,10 +601,10 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
             if before.cod.base != after.cod.exponent:
                 raise AxiomError(messages.NOT_COMPOSABLE.format(
                     before, after, before.cod.base, after.cod.exponent))
-        var = self.cod.variable_factory.fresh(
+        var = self.cod.Variable.fresh(
             "x", self.cod.exponent, *terms)
         body = reduce(lambda argument, func: func(argument), terms, var)
-        return self.cod.abstraction_factory(var, body)
+        return self.cod.Lambda(var, body)
 
     def weaken(self, functor: Functor, context=None) -> Diagram:
         """
@@ -666,7 +620,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> x, y = Variable("x", X), Variable("y", Y)
         >>> assert x.weaken(x.functor, [y, x])\\
         ...     == Diagram.swap(Y, X) >> X @ Diagram.discard(Y)
@@ -699,7 +653,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> x, y = Variable("x", X), Variable("y", Y)
         >>> term = Tuple(x, y, x)
         >>> assert term.share(term.functor, [x], [y], [x])\\
@@ -728,8 +682,18 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
             functor, context)  # ty: ignore[too-many-positional-arguments]
         if not self.cod.is_product:
             return result
-        return result >> functor(
-            Unpack(self.cod))  # ty: ignore[invalid-argument-type]
+        return result >> functor(functor.dom.Unpack(
+            self.cod))  # ty: ignore[invalid-argument-type]
+
+    @property
+    def is_linear(self) -> bool:
+        """
+        Whether each variable occurs once: a constant or a variable is.
+
+        >>> X = Ty("X")
+        >>> assert X("x").is_linear and Variable("v", X).is_linear
+        """
+        return True
 
     def occurrences(self, variable: Variable) -> int:
         "The number of free occurrences of a variable in the term."
@@ -753,7 +717,7 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         Note
         ----
         This method is inherited by :class:`Constant`, :class:`Variable`,
-        :class:`Application` and :class:`Abstraction`, i.e. every closed
+        :class:`Application` and :class:`Lambda`, i.e. every closed
         :class:`Term`.
 
         Example
@@ -765,10 +729,10 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         """
         functor = closed.monoidal.Functor(
             ob_map=lambda x: cls.ob(x.inside[0].name),
-            ar_map=lambda c: cls.ob.constant_factory(
+            ar_map=lambda c: cls.ob.Constant(
                 c.name, functor(c.cod), data=c.data),
             dom=closed.monoidal.Diagram, cod=cls.functor.cod)
-        return functor(term)
+        return functor.map_term(term)
 
     @classmethod
     def strategy(cls, **params):
@@ -793,12 +757,12 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X, Y = Ty("X"), Ty("Y")
+        >>> X, Y = map(Ty, "XY")
         >>> choices = [4, 2, 0, 2, 0, 0, 2, 2]
         >>> print(TermBase.generate(Y << X, choices, [X], "x"))
-        X(lambda x0: c0(x0)(x0))
+        Ty()(lambda: X(lambda x0: c0(x0)(x0)))
         >>> print(TermBase.generate(Y << X, [4, 0], [X], "x"))
-        X(lambda x0: c0)
+        Ty()(lambda: X(lambda x0: c0))
         """
         return closed.monoidal.Sampler(
             cls, iter(choices), types, letters, linear=False,
@@ -821,8 +785,8 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X = Ty('X')
-        >>> f, x = Variable('f', X >> X), Variable('x', X)
+        >>> X = Ty("X")
+        >>> f, x = Variable("f", X >> X), Variable("x", X)
         >>> two = (X >> X)(lambda f: X(lambda x: f(f(x))))
         >>> tree = two.reduce()
         >>> assert tree.spine == (f(x), )
@@ -832,22 +796,22 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         The constants of the term are in scope after its free variables, each
         once, so that a constant can be the head of the tree.
 
-        >>> g, a = (X >> (X >> X))('g'), X('a')
+        >>> g, a = (X >> (X >> X))("g"), X("a")
         >>> assert g(a)(x).reduce().variables == (x, g, a)
         """
         constants = []
         for constant in self.constants:
             if constant not in constants:
                 constants.append(constant)
-        return (strategy or self.strategy_factory)(budget)(
+        return (strategy or self.Strategy)(budget)(
             self, tuple(self.freevars)  # ty: ignore[invalid-argument-type]
             + tuple(constants))
 
     def normal_form(self, budget: int | None = None,
                     strategy: type[Strategy] | None = None) -> Term:
         """
-        The beta normal form of the term, i.e. the term of its Böhm tree,
-        so that normalisation is idempotent.
+        The beta normal form of the term, contracting at most ``budget``
+        beta redexes, so that normalisation is idempotent.
 
         Parameters:
             budget : The number of beta redexes to contract, no bound if
@@ -857,11 +821,11 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
 
         Example
         -------
-        >>> X = Ty('X')
-        >>> x = Variable('x', X)
+        >>> X = Ty("X")
+        >>> x = Variable("x", X)
         >>> term = X(lambda x: x)(x)
         >>> assert term.normal_form() == x == x.normal_form()
-        >>> g = (X >> X)('g')
+        >>> g = (X >> X)("g")
         >>> assert X(lambda x: g(x))(x).normal_form() == g(x)
         >>> term.normal_form(budget=0)
         Traceback (most recent call last):
@@ -869,19 +833,20 @@ class TermBase(Box, closed.monoidal.TermBase, closed.monoidal.Normalising):
         ValueError: The budget of 0 beta redexes ran out reducing \
 X(lambda x: x)(x).
         """
-        tree = self.reduce(budget, strategy)
-        if tree is None:
+        result = (strategy or self.Strategy)(budget).normal_form(self)
+        if result is None:
             raise ValueError(
                 f"The budget of {budget} beta redexes ran out "
                 f"reducing {self}.")
-        return tree.to_term(len(self.freevars))
+        return result
 
 
-type Term = Constant | Variable | Application | Abstraction\
+type Term = Constant | Variable | Application | Lambda\
     | Tuple | Projection | Let
 
 
-class Constant(TermBase, closed.monoidal.Constant):
+@Ty.extend
+class Constant(TermBase):
     """
     A constant term, evaluated in a context by discarding it. It prints as
     its bare name, so that terms read like textbook effectful lambda
@@ -903,7 +868,8 @@ class Constant(TermBase, closed.monoidal.Constant):
             >> closed.monoidal.Constant.eval(self, functor)
 
 
-class Variable(TermBase, closed.monoidal.Variable):
+@Ty.extend
+class Variable(TermBase):
     "A variable, evaluated in a context by discarding the other variables."
     serialised_attrs = closed.monoidal.Variable.serialised_attrs
 
@@ -917,7 +883,8 @@ class Variable(TermBase, closed.monoidal.Variable):
         return substitution.inside.get(self, self)
 
 
-class Application(TermBase, closed.monoidal.Application):
+@Ty.extend
+class Application(TermBase):
     """
     The application ``function(argument)`` of a term to another.
 
@@ -934,6 +901,7 @@ class Application(TermBase, closed.monoidal.Application):
         closed.monoidal.Application.__init__(self, function, argument)
 
     def __check_dom__(self, func, args, left):
+        del left  # a closed Markov category is symmetric
         self.overlap = [x for x in func.freevars if x in args.freevars]
         self.freevars = list(dict.fromkeys(func.freevars + args.freevars))
         return self.ob().tensor(*[x.cod for x in self.freevars])
@@ -962,18 +930,23 @@ class Application(TermBase, closed.monoidal.Application):
             self.argument.substitute(substitution))
 
 
-class Abstraction(TermBase, closed.monoidal.Abstraction):
+@Ty.extend
+class Lambda(TermBase):
     """
     The abstraction ``var.cod(lambda var: body)`` of a variable in a term,
     which need not occur in it or may occur several times.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> term = Ty()(lambda: X(lambda x: Tuple(x, x)))
+    >>> assert isinstance(term, Lambda) and term.cod == X >> X * X
     """
-    serialised_attrs = closed.monoidal.Abstraction.serialised_attrs
+    serialised_attrs = closed.monoidal.Lambda.serialised_attrs
     var: Variable
     body: Term
 
     def __init__(self, var: Variable, body: Term, left: bool = False):
         # pylint: disable=unused-argument  # a closed category is symmetric
-        closed.monoidal.Abstraction.__init__(self, var, body)
+        closed.monoidal.Lambda.__init__(self, var, body)
 
     def __check_dom__(self):
         self.freevars = [x for x in self.body.freevars if x != self.var]
@@ -1002,6 +975,33 @@ class Abstraction(TermBase, closed.monoidal.Abstraction):
         return type(self)(var, Substitution(inside)(body))
 
 
+@Ty.extend
+class Kappa(TermBase):
+    """
+    The kappa abstraction ``var.cod(lambda var: body)`` of a variable in a
+    term, its outermost abstraction: it evaluates to the diagram of its body
+    with the variable as its last input, after its free variables, discarded
+    or copied as the body uses it, and it is a :class:`Lambda` inside
+    another term. A kappa stays outermost under :meth:`reduce` and
+    :meth:`normal_form`.
+
+    >>> X = Ty("X")
+    >>> assert X(lambda x: Tuple(x, x)).eval()\\
+    ...     == Diagram.copy(X) >> Pack(X * X)
+    >>> assert X(lambda x: Tuple()).eval() == Diagram.discard(X)
+    >>> f = (X >> X)("f")
+    >>> assert X(lambda x: X(lambda y: f(y))(x)).normal_form()\\
+    ...     == X(lambda x: f(x))
+    """
+    def __init__(self, var: Variable, body: Term, left: bool = False):
+        Lambda.__init__(self, var, body, left)
+        self.dom, self.cod = self.dom @ var.cod, self.body.cod
+
+    def eval(self, functor=None, context=None):
+        context = self.freevars if context is None else list(context)
+        return self.body.eval(functor or self.functor, context + [self.var])
+
+
 class Compound(TermBase):
     """
     A term built from other terms, its :attr:`parts`: a :class:`Tuple`, a
@@ -1027,6 +1027,7 @@ class Compound(TermBase):
         return (factory_key(type(self)), ) + self.parts
 
 
+@Ty.factory
 class Tuple(Compound):
     """
     The tupling of terms, its codomain is the :class:`Product` of theirs.
@@ -1038,7 +1039,7 @@ class Tuple(Compound):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> x, y = Variable("x", X), Variable("y", Y)
     >>> assert Tuple(x, y).cod == X * Y
     >>> assert Tuple(x, Tuple(y, x)).cod == X * (Y * X)
@@ -1049,13 +1050,14 @@ class Tuple(Compound):
     def __init__(self, *terms: Term):
         for term in terms:
             assert_isinstance(term, TermBase)
+        terms = tuple(term.nested() for term in terms)
         self.terms = terms
         self.freevars = list(dict.fromkeys(
             sum([term.freevars for term in terms], [])))
         dom = self.ob().tensor(*[x.cod for x in self.freevars])
         cod = self.ob()
         if terms:
-            product = self.ob.product_factory(
+            product = self.ob.Product(
                 *[t.cod for t in terms])  # ty: ignore[invalid-argument-type]
             cod = self.ob(product)
         super().__init__(dom, cod)
@@ -1067,7 +1069,7 @@ class Tuple(Compound):
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # Compound deletes it
         "The term as printed, computed once from its parts when first read."
-        return f"Tuple({', '.join(map(str, self.terms))})"
+        return f"Tuple({', '.join(term.inner() for term in self.terms)})"
 
     @property
     def is_linear(self):
@@ -1082,8 +1084,8 @@ class Tuple(Compound):
                 *[term.eval(functor) for term in self.terms])
         if not (pack and self.terms):
             return result
-        return result >> functor(
-            Pack(self.cod))  # ty: ignore[invalid-argument-type]
+        return result >> functor(functor.dom.Pack(
+            self.cod))  # ty: ignore[invalid-argument-type]
 
     def eval_unpacked(self, functor=None, context=None):
         return self.eval(functor, context, pack=False)
@@ -1108,22 +1110,22 @@ class Tuple(Compound):
         return type(self)(*[
             functor.map_term(term, context) for term in self.terms])
 
-    def __repr__(self):
-        return factory_name(type(self))\
-            + f"({', '.join(map(repr, self.terms))})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
         return sum([term.constants for term in self.terms], [])
 
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({', '.join(map(repr, self.terms))})"
+
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'terms': [term.to_tree() for term in self.terms]}
+        return {"factory": factory_name(type(self)),
+                "terms": [term.to_tree() for term in self.terms]}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(*map(from_tree, tree['terms']))
+        return cls(*map(from_tree, tree["terms"]))
 
 
 class Projection(Compound):
@@ -1137,7 +1139,7 @@ class Projection(Compound):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> x, y = Variable("x", X), Variable("y", Y)
     >>> assert Projection(Tuple(x, y), 1).cod == Y
     """
@@ -1147,6 +1149,7 @@ class Projection(Compound):
     def __init__(self, arg: Term, index: int):
         assert_isinstance(arg, TermBase)
         assert_isinstance(index, int)
+        arg = arg.nested()
         if not arg.cod.is_product:
             raise TypeError(f"Expected {Product}, got {arg.cod!r}")
         if not 0 <= index < len(arg.cod.factors):
@@ -1162,7 +1165,7 @@ class Projection(Compound):
     @cached_property
     def name(self):  # pylint: disable=method-hidden  # Compound deletes it
         "The term as printed, computed once from its parts when first read."
-        return f"Projection({self.arg}, {self.index})"
+        return f"Projection({self.arg.inner()}, {self.index})"
 
     @property
     def is_linear(self):
@@ -1193,23 +1196,24 @@ class Projection(Compound):
     def map(self, functor, context):
         return type(self)(functor.map_term(self.arg, context), self.index)
 
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
         return self.arg.constants
 
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.arg!r}, {self.index!r})"
+
     def to_tree(self):
-        return {'factory': factory_name(type(self)),
-                'arg': self.arg.to_tree(), 'index': self.index}
+        return {"factory": factory_name(type(self)),
+                "arg": self.arg.to_tree(), "index": self.index}
 
     @classmethod
     def from_tree(cls, tree):
-        return cls(from_tree(tree['arg']), tree['index'])
+        return cls(from_tree(tree["arg"]), tree["index"])
 
 
+@Ty.factory
 class Let(Compound):
     """
     The evaluation of an ``expression`` term, binding a tuple of
@@ -1230,7 +1234,7 @@ class Let(Compound):
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x, y = (X >> Y)("f"), Variable("x", X), Variable("y", Y)
     >>> term = Let(f(x), (y, ), Tuple(y, y))
     >>> print(term)
@@ -1243,6 +1247,7 @@ class Let(Compound):
                  body: Term):
         assert_isinstance(expression, TermBase)
         assert_isinstance(body, TermBase)
+        expression, body = expression.nested(), body.nested()
         variables = tuple(variables)
         for var in variables:
             assert_isinstance(var, Variable)
@@ -1273,7 +1278,8 @@ class Let(Compound):
         "The term as printed, computed once from its parts when first read."
         params = " " + ", ".join(x.name for x in self.variables)\
             if self.variables else ""
-        return f"let({self.expression}, lambda{params}: {self.body})"
+        return f"let({self.expression.inner()}, "\
+            f"lambda{params}: {self.body.inner()})"
 
     @property
     def rest(self) -> list[closed.monoidal.Variable]:
@@ -1341,28 +1347,28 @@ class Let(Compound):
         return type(self)(expression, tuple(variables),
                           functor.map_term(self.body, context))
 
-    def __repr__(self):
-        return factory_name(type(self)) + f"({self.expression!r}, "\
-            + f"{self.variables!r}, {self.body!r})"
-
     @property
     def constants(self):
         "The constants of the term, in order of occurrence."
         return self.expression.constants + self.body.constants
 
+    def __repr__(self):
+        return factory_name(type(self)) + f"({self.expression!r}, "\
+            + f"{self.variables!r}, {self.body!r})"
+
     def to_tree(self):
         return {
-            'factory': factory_name(type(self)),
-            'expression': self.expression.to_tree(),
-            'variables': [var.to_tree() for var in self.variables],
-            'body': self.body.to_tree()}
+            "factory": factory_name(type(self)),
+            "expression": self.expression.to_tree(),
+            "variables": [var.to_tree() for var in self.variables],
+            "body": self.body.to_tree()}
 
     @classmethod
     def from_tree(cls, tree):
         return cls(
-            from_tree(tree['expression']),
-            tuple(map(from_tree, tree['variables'])),
-            from_tree(tree['body']))
+            from_tree(tree["expression"]),
+            tuple(map(from_tree, tree["variables"])),
+            from_tree(tree["body"]))
 
 
 def let(expression: Term, body: Callable) -> Let:
@@ -1389,7 +1395,7 @@ def let(expression: Term, body: Callable) -> Let:
     >>> block = E(lambda x: let(Tuple(query(x), key(x), value(x)),
     ...     lambda q, k, v: let(attention(Tuple(q, k, v)),
     ...         lambda a: feed_forward(a))))
-    >>> assert block.cod == E >> E
+    >>> assert block.cod == E == block.eval().dom
     >>> block.draw(doctest="docs/_static/closed/catgpt-block.svg",
     ...     aspect="auto", figsize=(6, 8), margins=(0.2, 0))
 
@@ -1408,9 +1414,9 @@ def let(expression: Term, body: Callable) -> Let:
     if len(varnames) != len(factors):
         raise ValueError(
             f"Expected {len(factors)} variables, got {len(varnames)}")
-    variables = tuple(typ.variable_factory(name, typ)
+    variables = tuple(typ.Variable(name, typ)
                       for name, typ in zip(varnames, factors))
-    return Let(expression, variables, body(*variables))
+    return expression.ob.Let(expression, variables, body(*variables))
 
 
 @dataclass
@@ -1423,7 +1429,7 @@ class Substitution:
 
     Example
     -------
-    >>> X, Y = Ty("X"), Ty("Y")
+    >>> X, Y = map(Ty, "XY")
     >>> f, x, y = (X >> Y)("f"), Variable("x", X), Variable("y", X)
     >>> assert Substitution({x: y})(X(lambda y: f(x))) == X(lambda y_: f(y))
     """
@@ -1465,12 +1471,15 @@ class BohmTree:
             every node of the tree so that its budget is spent only once.
         spine : The unreduced terms of the arguments of the head variable,
             in their original left-to-right order.
+        kappa : The index in ``variables`` of the variable bound by an
+            outermost :class:`Kappa`, kept in the domain rather than curried,
+            or ``None`` when the term is no kappa.
 
     Example
     -------
     >>> from discopy import cat, closed
-    >>> X = Ty('X')
-    >>> f, x = Variable('f', X >> X), Variable('x', X)
+    >>> X = Ty("X")
+    >>> f, x = Variable("f", X >> X), Variable("x", X)
     >>> tree = (X >> X)(lambda f: X(lambda x: f(x))).reduce()
     >>> assert tree.spine == (x, )
     >>> assert tree[0] == BohmTree(X, (f, x), 1, tree.strategy, ())
@@ -1483,6 +1492,7 @@ class BohmTree:
     head: int
     strategy: Strategy = field(compare=False)
     spine: tuple[Term, ...]
+    kappa: int | None = None
     cache: dict[int, BohmTree] = field(
         default_factory=dict, compare=False, repr=False, init=False)
 
@@ -1510,18 +1520,35 @@ class BohmTree:
                 f"Expected result type {head_cod}, "
                 f"got {self.head_cod} instead.")
 
+    @property
+    def is_kappa(self) -> bool:
+        """
+        Whether the term of the tree is a :class:`Kappa`.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> assert X(lambda x: x).reduce().is_kappa
+        >>> assert not Ty()(lambda: X(lambda x: x)).reduce().is_kappa
+        """
+        return self.kappa is not None
+
     def cod(self, n: int = 0) -> Ty:
         """
         The type of the term of the tree, abstracting over the variables in
         ``variables[n:]`` for ``n`` the number of variables of the parent,
-        never over a constant.
+        never over a constant, and keeping an outermost :class:`Kappa`
+        variable in the domain.
 
         Parameters:
             n : The number of variables bound by the parent.
         """
+        bound = [var for i, var in enumerate(self.variables)
+                 if i >= n and i != self.kappa
+                 and not isinstance(var, Constant)]
         result = self.head_cod
-        for var in reversed(self.variables[n:]):
-            result = result if isinstance(var, Constant) else var.cod >> result
+        for var in reversed(bound):
+            result = var.cod >> result
         return result
 
     def __getitem__(self, key: int) -> BohmTree:
@@ -1555,15 +1582,18 @@ class BohmTree:
         result = self.variables[self.head]
         for i in range(len(self.spine)):
             result = result(self[i].to_term(len(self.variables)))
-        for var in reversed(self.variables[n:]):
-            if not isinstance(var, Constant):
-                result = var.cod.abstraction_factory(var, result)
+        bound = [(i, var) for i, var in enumerate(self.variables)
+                 if i >= n and not isinstance(var, Constant)]
+        for i, var in reversed(bound):
+            binder = var.cod.Kappa if i == self.kappa else var.cod.Lambda
+            result = binder(var, result)
         return result  # ty: ignore[invalid-return-type]
 
     def __repr__(self):
+        kappa = "" if self.kappa is None else f", kappa={self.kappa}"
         return factory_name(type(self)) + (
             f"({self.head_cod!r}, {self.variables!r}, {self.head}, "
-            f"{self.strategy!r}, {self.spine!r})")
+            f"{self.strategy!r}, {self.spine!r}{kappa})")
 
 
 @dataclass
@@ -1599,9 +1629,10 @@ class Strategy:
                 constants of the term followed by the ones bound by its
                 parents.
         """
+        kappa = len(variables) if isinstance(term, Kappa) else None
         scope: list[Variable | Constant] = list(variables)
         spine = []
-        while isinstance(term, (Application, Abstraction)):
+        while isinstance(term, (Application, Lambda)):
             if isinstance(term, Application):
                 spine.append(term.argument)
                 term = term.function
@@ -1620,7 +1651,81 @@ class Strategy:
             cod = cod.base
         return BohmTree(
             cod,  # ty: ignore[invalid-argument-type]
-            tuple(scope), head, self, tuple(reversed(spine)))
+            tuple(scope), head, self, tuple(reversed(spine)),
+            kappa=kappa)
+
+    def _normalise_many(
+            self, terms: tuple[Term, ...]) -> list[Term] | None:
+        reduced: dict[int, Term] = {}
+        for i in self.order(terms):
+            item = self.normal_form(terms[i])
+            if item is None:
+                return None
+            reduced[i] = item
+        return [reduced[i] for i in range(len(terms))]
+
+    def _normalise_head(self, term: TermBase) -> TermBase | None:
+        if isinstance(term, Tuple):
+            parts = self._normalise_many(term.terms)
+            return None if parts is None else type(term)(*parts)
+        if isinstance(term, Projection):
+            assert isinstance(term.arg, TermBase)
+            arg = self.normal_form(term.arg)
+            return None if arg is None else type(term)(arg, term.index)
+        if isinstance(term, Let):
+            expr = self.normal_form(term.expression)
+            body = None if expr is None else self.normal_form(term.body)
+            return None if body is None else type(term)(
+                expr, term.variables, body)
+        assert_isinstance(term, (Variable, Constant))
+        return term
+
+    def normal_form(self, term: TermBase) -> Term | None:
+        """
+        The beta normal form of a term within the strategy's budget, or
+        ``None`` when the budget runs out, reducing subterms of compound
+        terms and keeping an outermost :class:`Kappa`.
+
+        Parameters:
+            term : The term to normalise.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> x = Variable("x", X)
+        >>> term = X(lambda x: Tuple(X(lambda z: z)(x), x))
+        >>> assert LeftmostOutermost().normal_form(term)\\
+        ...     == X(lambda x: Tuple(x, x))
+        >>> assert LeftmostOutermost(budget=0).normal_form(term) is None
+        """
+        is_kappa = isinstance(term, Kappa)
+        binders: list[Variable] = []
+        spine: list[Term] = []
+        while isinstance(term, (Application, Lambda)):
+            if isinstance(term, Application):
+                spine.append(term.argument)
+                term = term.function
+            elif spine:
+                if not self.spend():
+                    return None
+                term = Substitution({term.var: spine.pop()})(term.body)
+            else:
+                binders.append(term.var)
+                term = term.body
+        head = self._normalise_head(term)
+        args = None if head is None\
+            else self._normalise_many(tuple(reversed(spine)))
+        if head is None or args is None:
+            return None
+        result = head
+        for arg in args:
+            result = result(arg)
+        for i, var in enumerate(reversed(binders)):
+            binder = var.cod.Kappa\
+                if is_kappa and i == len(binders) - 1\
+                else var.cod.Lambda
+            result = binder(var, result)
+        return result
 
     def spend(self) -> bool:
         "Take one beta redex from the budget, or return ``False``."
@@ -1649,8 +1754,8 @@ class LeftmostOutermost(Strategy):
 
     Example
     -------
-    >>> X = Ty('X')
-    >>> f, x = Variable('f', X >> X), Variable('x', X)
+    >>> X = Ty("X")
+    >>> f, x = Variable("f", X >> X), Variable("x", X)
     >>> term = (X >> X)(lambda f: X(lambda x: f(X(lambda x: x)(x))))
     >>> tree = LeftmostOutermost(0)(term)
     >>> try:
@@ -1674,9 +1779,9 @@ class RightmostFirst(LeftmostOutermost):
 
     Example
     -------
-    >>> X = Ty('X')
-    >>> c, d = Variable('c', X), Variable('d', X)
-    >>> h = Variable('h', X >> (X >> X))
+    >>> X = Ty("X")
+    >>> c, d = Variable("c", X), Variable("d", X)
+    >>> h = Variable("h", X >> (X >> X))
     >>> term = h(X(lambda x: x)(c))(X(lambda x: x)(d))
     >>> tree = term.reduce(budget=1, strategy=RightmostFirst)
     >>> assert tree.strategy.order(tree.spine) == (1, 0)
@@ -1686,18 +1791,8 @@ class RightmostFirst(LeftmostOutermost):
         return tuple(reversed(range(len(terms))))
 
 
-Ty.variable_factory = Variable
-Ty.constant_factory = Constant
-Ty.application_factory = Application
-Ty.abstraction_factory = Abstraction
-Ty.product_factory = Product
-TermBase.strategy_factory = LeftmostOutermost
+TermBase.Strategy = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
-
-for law in sorted(
-        set(Box.axioms) - set(Serialisable.axioms) | set(Box.rules)):
-    setattr(TermBase, law, getattr(Box, law).inapplicable(
-        messages.TERM_IS_A_BOX))
 
 
 class Equation(markov.Equation):
@@ -1705,3 +1800,6 @@ class Equation(markov.Equation):
 
 
 Bubble = Box.from_args
+
+
+export(__name__)

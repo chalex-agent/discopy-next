@@ -47,10 +47,10 @@ from discopy.kleisli.channel import Channel
 from discopy.kleisli.monad import Monad
 from discopy.python.function import Function
 from discopy.utils import (
-    assert_iscomposable, assert_ismember, factory, factory_name)
+    assert_iscomposable, assert_ismember, category, factory_name)
 
 
-@factory
+@category
 class Homomorphism[monad](Category, TestableGeneric):
     """
     A homomorphism between the free algebras of a monad ``M`` on two types

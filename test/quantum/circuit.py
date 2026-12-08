@@ -30,7 +30,7 @@ def test_bitstring2index():
 
 def test_Circuit_eval():
     with raises(ValueError):
-        Box('f', qubit, qubit).eval()
+        Box("f", qubit, qubit).eval()
     assert MixedState().eval() == Discard().eval().dagger()
 
 
@@ -71,7 +71,7 @@ def test_Circuit_spiders():
 
 
 def test_bra_ket_inputs():
-    bad_inputs = ['0', '1', 2]
+    bad_inputs = ["0", "1", 2]
     for box in [Bra, Ket]:
         for bad_input in bad_inputs:
             with raises(Exception):
@@ -125,19 +125,19 @@ def test_delayed_circuit_measures_as_the_circuit():
 
 def test_Box():
     with raises(TypeError):
-        Box('f', rigid.Ty('x'), bit)
+        Box("f", rigid.Ty("x"), bit)
     with raises(TypeError):
-        Box('f', bit, rigid.Ty('x'))
+        Box("f", bit, rigid.Ty("x"))
 
 
 def test_pure_Box():
     with raises(ValueError):
-        Box('f', bit, qubit, is_mixed=False)
+        Box("f", bit, qubit, is_mixed=False)
 
 
 def test_pure_Box_stays_pure():
-    quantum = Box('f', qubit ** 2, qubit, data=list(range(8)), is_mixed=False)
-    classical = Box('g', bit, bit, data=[1, 2, 3, 4], is_mixed=False)
+    quantum = Box("f", qubit ** 2, qubit, data=list(range(8)), is_mixed=False)
+    classical = Box("g", bit, bit, data=[1, 2, 3, 4], is_mixed=False)
     for box in (quantum, classical):
         for rebuilt in (box.dagger(), box.rotate(), box.delay()):
             assert not rebuilt.is_mixed
@@ -170,7 +170,7 @@ def test_Discard():
     assert MixedState().dagger() == Discard()
     import discopy
     for box in [Discard(), Discard(bit @ qubit), MixedState(bit)]:
-        assert eval(repr(box), {'quantum': discopy.quantum}) == box
+        assert eval(repr(box), {"quantum": discopy.quantum}) == box
 
 
 def test_Measure():
@@ -181,16 +181,13 @@ def test_Measure():
     for box in [Measure(), Measure(2, destructive=False, override_bits=True),
                 Encode(), Encode(2, constructive=False, reset_bits=True),
                 Measure(2).delay(), Encode(reset_bits=True).delay(2)]:
-        assert eval(repr(box), {'quantum': discopy.quantum}) == box
+        assert eval(repr(box), {"quantum": discopy.quantum}) == box
 
 
 def test_ClassicalGate():
-    f = ClassicalGate('f', bit, bit, [0, 1, 1, 0])
-    assert repr(f.dagger())\
-        == "quantum.gates.ClassicalGate('f', "\
-           "quantum.circuit.Ty(quantum.circuit.Digit(2)), "\
-           "quantum.circuit.Ty(quantum.circuit.Digit(2)), "\
-           "data=[0, 1, 1, 0]).dagger()"
+    f = ClassicalGate("f", bit, bit, [0, 1, 1, 0])
+    assert repr(f.dagger()) == repr(f) + ".dagger()"
+    assert eval(repr(f.dagger()), Circuit.environment()) == f.dagger()
 
 
 def test_Digits():
@@ -342,9 +339,9 @@ def test_Controlled():
 
 
 def test_adjoint():
-    n, s = map(rigid.Ty, 'ns')
-    Bob = rigid.Box('Bob', rigid.Ty(), n)
-    eats = rigid.Box('eats', rigid.Ty(), n.r @ s)
+    n, s = map(rigid.Ty, "ns")
+    Bob = rigid.Box("Bob", rigid.Ty(), n)
+    eats = rigid.Box("eats", rigid.Ty(), n.r @ s)
     diagram = Bob @ eats >> rigid.Cup(n, n.r) @ rigid.Id(s)
 
     func_ob = {n: qubit, s: qubit}
@@ -393,12 +390,12 @@ def test_causal_cx():
 def test_eval_no_qutrits():
     qutrit = Ty(Qudit(3))
     with raises(Exception):
-        Box('qutrit box', qutrit, qutrit).to_tn(mixed=True)
+        Box("qutrit box", qutrit, qutrit).to_tn(mixed=True)
 
 
 def test_grad_unknown_controlled():
     from sympy.abc import phi
-    unknown = QuantumGate('gate', qubit, qubit, data=phi)
+    unknown = QuantumGate("gate", qubit, qubit, data=phi)
     with raises(NotImplementedError):
         Controlled(unknown).grad(phi)
 
@@ -443,7 +440,7 @@ def test_circuit_chaining():
         Id(qubit ** 2).X(999)
 
 
-@pytest.mark.parametrize('x,y', [(0, 1), (0, 2), (1, 0), (2, 0), (5, 0)])
+@pytest.mark.parametrize("x,y", [(0, 1), (0, 2), (1, 0), (2, 0), (5, 0)])
 def test_CX_decompose(x, y):
     n = abs(x - y) + 1
     binary_mat = np.eye(n, dtype=int)
@@ -463,7 +460,7 @@ def test_CX_decompose(x, y):
     assert (out == unitary_mat).all()
 
 
-@pytest.mark.parametrize('x,y, z', [(0, 1, 2), (0, 2, 4),
+@pytest.mark.parametrize("x,y, z", [(0, 1, 2), (0, 2, 4),
                                     (0, 4, 2), (4, 2, 0),
                                     (0, 4, 1), (4, 0, 1)])
 def test_CCX_decompose(x, y, z):
@@ -523,12 +520,12 @@ def is_close_smallno(a, b):
     return a.is_close(b, rtol=1.e-15, atol=1.e-15)
 
 
-@pytest.mark.parametrize('c', pure_circuits + mixed_circuits)
+@pytest.mark.parametrize("c", pure_circuits + mixed_circuits)
 def test_mixed_eval(c):
     assert is_close_smallno(c.eval(contractor=contractor), c.eval())
 
 
-@pytest.mark.parametrize('c', pure_circuits)
+@pytest.mark.parametrize("c", pure_circuits)
 def test_consistent_eval(c):
     pure_result = c.eval(mixed=False, contractor=contractor)
     mixed_result = c.eval(mixed=True, contractor=contractor)
@@ -539,8 +536,8 @@ def test_consistent_eval(c):
 
 
 def test_mixed_eval_of_dagger_and_transpose_is_doubled():
-    U = QuantumGate('U', qubit, qubit, [1, 2j, 3, 4j])
-    f = ClassicalGate('f', bit, bit, [1, 2, 3, 4])
+    U = QuantumGate("U", qubit, qubit, [1, 2j, 3, 4j])
+    f = ClassicalGate("f", bit, bit, [1, 2, 3, 4])
     for g in (S.dagger(), T.dagger(), U.dagger(), U.r, f.dagger()):
         doubled = (Channel.single if g.is_classical else Channel.double)(
             g.eval())
@@ -565,24 +562,24 @@ def test_contractor_eval_batches_others():
         assert is_close_smallno(c.eval(contractor=contractor), c.eval())
 
 
-@pytest.mark.parametrize('c', mixed_circuits)
+@pytest.mark.parametrize("c", mixed_circuits)
 def test_pytorch_mixed_eval(c):
     pytest.importorskip("torch")
-    with tn.DefaultBackend('pytorch'):
+    with tn.DefaultBackend("pytorch"):
         assert is_close_smallno(c.eval(contractor=contractor), c.eval())
 
 
-@pytest.mark.parametrize('c', pure_circuits)
+@pytest.mark.parametrize("c", pure_circuits)
 def test_pytorch_pure_eval(c):
     pytest.importorskip("torch")
-    with tn.DefaultBackend('pytorch'):
+    with tn.DefaultBackend("pytorch"):
         assert is_close_smallno(c.eval(contractor=contractor), c.eval())
 
 
-@pytest.mark.parametrize('c', pure_circuits)
+@pytest.mark.parametrize("c", pure_circuits)
 def test_pytorch_consistent_eval(c):
     pytest.importorskip("torch")
-    with tn.DefaultBackend('pytorch'):
+    with tn.DefaultBackend("pytorch"):
         pure_result = c.eval(mixed=False, contractor=contractor)
         mixed_result = c.eval(mixed=True, contractor=contractor)
 
@@ -592,7 +589,7 @@ def test_pytorch_consistent_eval(c):
         assert is_close_smallno(doubled_result, mixed_result.to_tensor())
 
 
-@pytest.mark.parametrize('c', pure_circuits)
+@pytest.mark.parametrize("c", pure_circuits)
 def test_quimb_pure_eval(c):
     pytest.importorskip("quimb")
     t = c.to_quimb().contract()
@@ -601,13 +598,13 @@ def test_quimb_pure_eval(c):
     assert np.allclose(t, c.eval().array), f"{t} != {c.eval().array}"
 
 
-@pytest.mark.parametrize('c', pure_circuits + mixed_circuits)
+@pytest.mark.parametrize("c", pure_circuits + mixed_circuits)
 def test_contractor_numpy_eval(c):
     from discopy.matrix import NumPy
     assert c.eval(contractor=NumPy()).is_close(c.eval())
 
 
-@pytest.mark.parametrize('c', pure_circuits + mixed_circuits)
+@pytest.mark.parametrize("c", pure_circuits + mixed_circuits)
 def test_contractor_quimb_eval(c):
     pytest.importorskip("quimb")
     assert c.eval(contractor=Quimb()).is_close(c.eval())
@@ -631,10 +628,26 @@ def test_logical_vs_physical_swap():
 def test_feedback_is_the_trace():
     array = CX.eval().array
     assert np.allclose(CX.feedback().eval().array,
-                       np.einsum('aibi->ab', array))
+                       np.einsum("aibi->ab", array))
     assert np.allclose(CX.feedback(left=True).eval().array,
-                       np.einsum('iaib->ab', array))
+                       np.einsum("iaib->ab", array))
     assert CX.feedback(mem=qubit) == CX.trace(mem=qubit)
+
+
+def test_wait_and_feedback_are_circuits():
+    wait = Circuit.wait(qubit)
+    assert isinstance(wait, Circuit) and (wait.dom, wait.cod) == (
+        qubit, qubit.delay())
+    assert wait >> Circuit.id(qubit.delay()) == wait
+    loop = Circuit.swap(qubit, qubit.delay()).feedback(
+        dom=qubit, cod=qubit.delay(), mem=qubit)
+    assert isinstance(loop, Feedback) and isinstance(loop, Circuit)
+    assert H >> loop == (H >> loop) >> Circuit.id(qubit.delay())
+    assert not wait.is_mixed and Circuit.wait(qubit @ bit).is_mixed
+    assert Circuit.wait(qubit @ Ty(Digit(4))).is_mixed
+    assert not loop.is_mixed and (Discard() @ Circuit.swap(
+        qubit, qubit.delay())).feedback(
+            dom=qubit @ qubit, cod=qubit.delay(), mem=qubit).is_mixed
 
 
 def test_delayed_bubbles_and_sums():
@@ -671,7 +684,7 @@ def test_delay():
     assert CX.delay() == Controlled(X.delay())
     assert CRz(.5).delay() == Controlled(Rz(.5).delay())
     assert loads(dumps(Rz(.5).delay())) == Rz(.5).delay()
-    phi = sympy.Symbol('phi')
+    phi = sympy.Symbol("phi")
     for gate in (Rz(phi), CRz(phi), CRx(phi, distance=2)):
         delayed = gate.delay()
         assert delayed.subs(phi, .5) == gate.subs(phi, .5).delay()
@@ -686,7 +699,7 @@ def test_delay():
 
 
 def test_Bubble_is_mixed_and_grad():
-    phi = sympy.Symbol('phi')
+    phi = sympy.Symbol("phi")
     assert X.bubble(cod=bit).is_mixed and not X.bubble().is_mixed
     assert X.bubble().grad(phi) == Sum((), qubit, qubit)
     with raises(NotImplementedError):
@@ -694,7 +707,7 @@ def test_Bubble_is_mixed_and_grad():
 
 
 def test_pure_Bubble_mixed_eval_is_doubled():
-    f = ClassicalGate('f', bit, bit, [0, 1, 1, 0])
+    f = ClassicalGate("f", bit, bit, [0, 1, 1, 0])
     for bubble in (X.bubble(), Ry(.3).bubble(func=np.conjugate), f.bubble()):
         doubled = (Channel.single if bubble.is_classical else Channel.double)(
             bubble.eval())

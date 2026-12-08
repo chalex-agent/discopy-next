@@ -30,11 +30,12 @@ from itertools import accumulate, product
 from typing import Self, get_origin
 
 from discopy import messages
-from discopy.abc import ClosedMarkovCategory, TracedCategory
+from discopy.abc import (
+    CartesianCategory, ClosedMarkovCategory, TracedCategory)
 from discopy.testable import values
 from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
-    factory)
+    category)
 from discopy.python import finset, function
 from discopy.python.function import Ty
 
@@ -53,8 +54,10 @@ def exp(base: Ty, exponent: Ty) -> Ty:
         tuple[base.inside]])  # ty: ignore[invalid-type-form]
 
 
-@factory
-class Function(function.Function, ClosedMarkovCategory, TracedCategory):
+@category
+class Function(
+        function.Function, ClosedMarkovCategory, CartesianCategory,
+        TracedCategory):
     """
     Python function with tuple as tensor.
 
@@ -130,6 +133,25 @@ class Function(function.Function, ClosedMarkovCategory, TracedCategory):
         return type(self)(inside, dom, cod)
 
     @classmethod
+    def reindex(cls, psi, dom: Ty, cod: Ty) -> Self:
+        """
+        The plumbing whose output ``j`` is its input ``psi[j]``, which it
+        does not look at: every swap, permutation, copy and discard of a
+        tuple is one.
+
+        Parameters:
+            psi : The input of each output.
+            dom : The domain.
+            cod : The codomain.
+
+        >>> f = Function.reindex((1, 0, 1), Ty(int, str), Ty(str, int, str))
+        >>> assert f(1, "a") == ("a", 1, "a")
+        """
+        psi = tuple(psi)
+        return cls(lambda *xs: untuplify(tuple(xs[i] for i in psi)),
+                   *map(cls.ob.cast, (dom, cod)))
+
+    @classmethod
     def swap(cls, x: Ty, y: Ty) -> Self:
         """
         The function for swapping two lists of types :code:`x` and :code:`y`.
@@ -139,10 +161,8 @@ class Function(function.Function, ClosedMarkovCategory, TracedCategory):
             y : The list of types on the right.
         """
         x, y = map(cls.ob.cast, (x, y))
-
-        def inside(*xs):
-            return untuplify(xs[len(x):] + xs[:len(x)])
-        return cls(inside, dom=x @ y, cod=y @ x)
+        psi = [*range(len(x), len(x) + len(y)), *range(len(x))]
+        return cls.reindex(psi, x @ y, y @ x)
 
     @classmethod
     def permutation(cls, xs, doms) -> Self:
@@ -150,15 +170,10 @@ class Function(function.Function, ClosedMarkovCategory, TracedCategory):
         doms = list(map(cls.ob.cast, doms))
         xs = finset.Permutation(xs, len(doms))
         offsets = [0, *accumulate(map(len, doms))]
-
-        def inside(*args):
-            blocks = [args[offsets[i]:offsets[i + 1]]
-                      for i in range(len(doms))]
-            return untuplify(sum((blocks[i] for i in xs), ()))
-
+        psi = [j for i in xs for j in range(offsets[i], offsets[i + 1])]
         dom = cls.ob().tensor(*doms)
         cod = cls.ob().tensor(*(doms[i] for i in xs))
-        return cls(inside, dom, cod)
+        return cls.reindex(psi, dom, cod)
 
     braid = swap
 
@@ -172,7 +187,7 @@ class Function(function.Function, ClosedMarkovCategory, TracedCategory):
             n : The number of copies.
         """
         x = cls.ob.cast(x)
-        return cls(lambda *xs: untuplify(n * xs), dom=x, cod=x ** n)
+        return cls.reindex(n * list(range(len(x))), x, x ** n)
 
     @classmethod
     def discard(cls, dom: Ty) -> Self:

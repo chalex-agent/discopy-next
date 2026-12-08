@@ -3,9 +3,10 @@ Hypothesis profiles, example databases and the run's own report for the
 property suite, see the documentation of :mod:`discopy.testable` and of
 :mod:`proptest.report`. The profiles are selected by
 ``HYPOTHESIS_PROFILE``: ``dev`` by default, ``fast`` to develop with —
-derandomized, one cell per declaration of a law, which a pull request
-runs — ``pr`` for the small budget of ``main`` and ``explore`` for a
-large one to search with locally.
+one cell per declaration of a law plus every cell of any module named by
+``PROPTEST_CHANGED_MODULES`` or ``--proptest-changed``, replaying the local
+example database, which a pull request runs — ``pr`` for the small budget of
+``main`` and ``explore`` for a large one to search with locally.
 
 Under ``CI`` a registered profile inherits Hypothesis's ``ci`` defaults,
 ``derandomize=True`` and hence ``database=None``, so both are explicit.
@@ -13,6 +14,7 @@ Under ``CI`` a registered profile inherits Hypothesis's ``ci`` defaults,
 
 import os
 import pathlib
+import re
 
 import pytest
 from hypothesis import HealthCheck, settings
@@ -25,9 +27,11 @@ from hypothesis.database import (
 # pictures of diagrams.
 import discopy.optyx  # noqa: F401  # pylint: disable=unused-import
 import discopy.drawing.picture  # noqa: F401  # pylint: disable=unused-import
+from discopy.testable import Axiom, Rule, Testable
 
 from proptest.report import (
-    PASSED, UNSETTLED, Cell, classify, dumps, loads, render)
+    DEFERRED, PASSED, SKIPPED, UNSETTLED, XFAILED, Cell, classify, dumps,
+    loads, render)
 
 LOCAL = DirectoryBasedExampleDatabase(".hypothesis/examples")
 """
@@ -51,10 +55,133 @@ PROFILE = os.environ.get("HYPOTHESIS_PROFILE", "dev")
 settings.register_profile("pr", max_examples=20, **COMMON)
 settings.register_profile("explore", max_examples=1000, **COMMON)
 settings.register_profile("dev", max_examples=100, **COMMON)
-settings.register_profile("fast", max_examples=100, **dict(
-    COMMON, derandomize=True, database=None))
+settings.register_profile("fast", max_examples=100, **COMMON)
 if PROFILE != "shared":
     settings.load_profile(PROFILE)
+
+
+def module_for_path(path):
+    """
+    The ``discopy`` module a repository-relative path defines, or :obj:`None`
+    for anything outside ``discopy/`` or not a Python source file.
+
+    >>> module_for_path("discopy/biproduct.py")
+    'discopy.biproduct'
+    >>> module_for_path("discopy/closed/monoidal.py")
+    'discopy.closed.monoidal'
+    >>> module_for_path("discopy/feedback/__init__.py")
+    'discopy.feedback'
+    >>> module_for_path("test/cat.py")
+    """
+    parts = pathlib.PurePosixPath(path.strip().replace("\\", "/")).parts
+    if len(parts) < 2 or parts[0] != "discopy"\
+            or not parts[-1].endswith(".py"):
+        return None
+    stem = parts[-1].removesuffix(".py")
+    names = parts[:-1] if stem == "__init__" else (*parts[:-1], stem)
+    return ".".join(names)
+
+
+def parse_changed_modules(raw):
+    """
+    The ``discopy`` modules named by comma- or whitespace-separated paths or
+    dotted module names, ignoring anything outside ``discopy``.
+
+    >>> sorted(parse_changed_modules(
+    ...     "discopy/biproduct.py, discopy.cat test/cat.py"))
+    ['discopy.biproduct', 'discopy.cat']
+    """
+    if not raw:
+        return frozenset()
+    entries = re.split(r"[\s,]+", raw) if isinstance(raw, str) else raw
+    modules = set()
+    for entry in entries:
+        entry = entry.strip()
+        if not entry:
+            continue
+        if "/" in entry or "\\" in entry or entry.endswith(".py"):
+            if (module := module_for_path(entry)) is not None:
+                modules.add(module)
+        elif (entry == "discopy" or entry.startswith("discopy."))\
+                and all(part.isidentifier() for part in entry.split(".")):
+            modules.add(entry)
+    return frozenset(modules)
+
+
+def category_modules(category):
+    """
+    The modules a category belongs to: its own ``__module__`` and, for a
+    subscripted :class:`~discopy.utils.NamedGeneric`, the modules of its
+    subscript values recursively.
+    """
+    modules = {category.__module__}
+    for value in getattr(category, "__values__", ()):
+        if isinstance(value, type):
+            modules.update(category_modules(value))
+        else:
+            modules.add(type(value).__module__)
+    return frozenset(modules)
+
+
+def partition_matrix(kind=Axiom, once=False, changed=frozenset()):
+    """
+    Split ``Testable.axiom_matrix(once=False, kind=kind)`` into ``(selected,
+    omitted)``. Without ``once`` every cell is selected. With ``once`` the
+    selected cells are the one-per-declaration representatives plus every
+    cell whose category belongs to a module in ``changed``.
+    """
+    full = Testable.axiom_matrix(once=False, kind=kind)
+    if not once:
+        return full, []
+    representatives = {repr(law) for law in Testable.axiom_matrix(True, kind)}
+    chosen, omitted = [], []
+    for law in full:
+        keep = repr(law) in representatives or bool(
+            changed and category_modules(law.category) & changed)
+        (chosen if keep else omitted).append(law)
+    return chosen, omitted
+
+
+def static_cell(law):
+    """
+    The static status of a declaration omitted from a ``fast`` run: skipped
+    if inapplicable, xfailed if declared broken, deferred otherwise.
+    """
+    if not law.applicable:
+        return Cell(repr(law), SKIPPED)
+    if law.broken:
+        return Cell(repr(law), XFAILED)
+    return Cell(repr(law), DEFERRED)
+
+
+CHANGED = set(
+    parse_changed_modules(os.environ.get("PROPTEST_CHANGED_MODULES")))
+""" The modules whose categories run in full under ``fast``. """
+
+
+def selected(kind=Axiom):
+    """
+    The declarations this run checks for ``kind``: the whole matrix unless
+    ``PROFILE == "fast"``, in which case one cell per declaration plus every
+    cell of any category in :data:`CHANGED`.
+    """
+    chosen, _ = partition_matrix(
+        kind, once=PROFILE == "fast", changed=frozenset(CHANGED))
+    return chosen
+
+
+def omitted_cells(changed=None):
+    """
+    The static :class:`~proptest.report.Cell` entries for every axiom and
+    rule omitted under ``fast``, so ``--proptest-baseline`` still catches
+    dropped, newly inapplicable and newly broken cells across the full matrix
+    without flagging intentionally deferred cells as gone.
+    """
+    modules = frozenset(CHANGED if changed is None else changed)
+    return tuple(
+        static_cell(law)
+        for kind in (Axiom, Rule)
+        for law in partition_matrix(kind, once=True, changed=modules)[1])
 
 
 def artifact():
@@ -82,6 +209,11 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", f"{CELL}: a cell of the property matrix, i.e. one law of "
         "one category, whose outcome and draws the report collects")
+    raw = config.getoption("--proptest-changed")
+    if raw is None:
+        raw = os.environ.get("PROPTEST_CHANGED_MODULES")
+    CHANGED.clear()
+    CHANGED.update(parse_changed_modules(raw))
     if PROFILE == "shared":
         database = MultiplexedDatabase(LOCAL, ReadOnlyDatabase(artifact()))
         settings.register_profile(
@@ -150,6 +282,11 @@ def pytest_addoption(parser):
         "--proptest-baseline", metavar="PATH", default=None,
         help="compare this run against the report at PATH, naming the cells "
              "it checked and this run did not")
+    group.addoption(
+        "--proptest-changed", metavar="PATHS", default=None,
+        help="comma- or whitespace-separated paths or discopy modules whose "
+             "categories run in full under fast "
+             "(defaults to PROPTEST_CHANGED_MODULES)")
 
 
 def pytest_runtest_logreport(report):
@@ -208,7 +345,9 @@ def pytest_terminal_summary(terminalreporter, config):
             baseline = ()
             terminalreporter.write_line(
                 f"unreadable baseline {baseline_path}: {error}")
-    for line in render(cells, baseline):
+    omitted = (omitted_cells() if PROFILE == "fast" and cells
+               and baseline else ())
+    for line in render(cells, baseline, omitted=omitted):
         terminalreporter.write_line(line)
     if report_path is not None:
         destination = pathlib.Path(report_path)

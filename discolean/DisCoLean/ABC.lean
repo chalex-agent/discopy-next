@@ -13,20 +13,22 @@ does not compile yet:
 - `LinearCategory`: it slices a symbol
 - `RigidCategory`: it extends ClosedMonoidalCategory
 - `PivotalCategory`: it extends RigidCategory, TracedCategory
-- `SymmetricCategory`: N is not an object
+- `BalancedCategory`: ob is not declared
+- `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
+- `RigCategory`: it extends SymmetricCategory
 - `MarkovCategory`: it extends SymmetricCategory
+- `CartesianCategory`: it extends MarkovCategory
 - `ComarkovCategory`: it extends SymmetricCategory
-- `BiproductCategory`: it extends MarkovCategory, ComarkovCategory
+- `BiproductCategory`: it extends CartesianCategory, ComarkovCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
-- `BalancedCategory`: ob is not declared
 - `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory
 - `SymmetricFeedbackCategory`: it extends SymmetricCategory
 - `RibbonCategory`: it extends PivotalCategory, BalancedTracedCategory
 - `GoISituation`: it extends LinearCategory, TracedCategory, SymmetricCategory
 - `CompactCategory`: it extends RibbonCategory, ClosedSymmetricCategory
-- `HypergraphCategory`: it extends CompactCategory, ClosedMarkovCategory, ComarkovCategory
+- `HypergraphCategory`: it extends ClosedMarkovCategory, CompactCategory, ComarkovCategory
 -/
 
 namespace DisCoLean.ABC
@@ -93,8 +95,13 @@ structure DaggerCategory.Functor (cat : DaggerCategory Ob Hom) (cat' : DaggerCat
 structure ColouredMonoid (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   tensor : Hom → Hom → Hom
 
+/-- Sequential composition is the monoid product. -/
+def ColouredMonoid.then_is_tensor (cat : ColouredMonoid Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → cat.comp f g = cat.tensor f g
+
 /-- The laws of `ColouredMonoid`. -/
-structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory
+structure ColouredMonoid.Laws (cat : ColouredMonoid Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  then_is_tensor : cat.then_is_tensor
 
 /-- A functor of `ColouredMonoid`: it preserves each of its operations. -/
 structure ColouredMonoid.Functor (cat : ColouredMonoid Ob Hom) (cat' : ColouredMonoid Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
@@ -131,6 +138,75 @@ structure Group.Laws (cat : Group Hom) : Prop extends toGroupoid : Groupoid.Laws
 
 /-- A functor of `Group`: it preserves each of its operations. -/
 structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
+
+/-- `discopy.abc.CMonCategory`: A [CMon-enriched category](https://ncatlab.org/nlab/show/CMon-enriched+category) is a category whose homs are commutative monoids, with the sum `+` of parallel arrows and the `zero` between any two objects as unit, such that composition is bilinear: it distributes over sums on either side and the zero absorbs it. -/
+structure CMonCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
+  add : Hom → Hom → Hom
+  zero : Ob → Ob → Hom
+  /-- `plus`: The sum of two parallel arrows is parallel to them. -/
+  plus : ∀ (A B : Ob) (f g : Hom), dom f = A → cod f = B → dom g = A → cod g = B → dom (add f g) = A ∧ cod (add f g) = B
+  /-- `nil`: The zero goes between the objects it is given. -/
+  nil : ∀ (A B : Ob), dom (zero A B) = A ∧ cod (zero A B) = B
+
+/-- The sum of arrows is associative. -/
+def CMonCategory.sum_associativity (cat : CMonCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f g h : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → cat.dom h = A → cat.cod h = B → cat.add (cat.add f g) h = cat.add f (cat.add g h)
+
+/-- The sum of arrows is commutative. -/
+def CMonCategory.sum_commutativity (cat : CMonCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → cat.add f g = cat.add g f
+
+/-- The zero is a unit for the sum, on either side. -/
+def CMonCategory.sum_unitality (cat : CMonCategory Ob Hom) : Prop :=
+  ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → cat.add (cat.zero (cat.dom f) (cat.cod f)) f = f ∧ f = cat.add f (cat.zero (cat.dom f) (cat.cod f))
+
+/-- Composition distributes over the sum, on either side. -/
+def CMonCategory.bilinearity (cat : CMonCategory Ob Hom) : Prop :=
+  ∀ (A B C D : Ob) (f g h k : Hom), cat.dom f = B → cat.cod f = C → cat.dom g = B → cat.cod g = C → cat.dom h = A → cat.cod h = B → cat.dom k = C → cat.cod k = D → (cat.comp h (cat.add f g), cat.comp (cat.add f g) k) = (cat.add (cat.comp h f) (cat.comp h g), cat.add (cat.comp f k) (cat.comp g k))
+
+/-- Composing with a zero gives the zero, on either side. -/
+def CMonCategory.zero_absorption (cat : CMonCategory Ob Hom) : Prop :=
+  ∀ (A B C : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = B → cat.cod g = C → (cat.comp (cat.zero (cat.dom f) (cat.cod f)) g, cat.comp f (cat.zero (cat.dom g) (cat.cod g))) = (cat.zero (cat.dom f) (cat.cod g), cat.zero (cat.dom f) (cat.cod g))
+
+/-- The laws of `CMonCategory`. -/
+structure CMonCategory.Laws (cat : CMonCategory Ob Hom) : Prop extends toCategory : Category.Laws cat.toCategory where
+  sum_associativity : cat.sum_associativity
+  sum_commutativity : cat.sum_commutativity
+  sum_unitality : cat.sum_unitality
+  bilinearity : cat.bilinearity
+  zero_absorption : cat.zero_absorption
+
+/-- A functor of `CMonCategory`: it preserves each of its operations. -/
+structure CMonCategory.Functor (cat : CMonCategory Ob Hom) (cat' : CMonCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
+  map_add : ∀ (A B : Ob) (f g : Hom), cat.dom f = A → cat.cod f = B → cat.dom g = A → cat.cod g = B → map (cat.add f g) = cat'.add (map f) (map g)
+  map_zero : ∀ (A B : Ob), map (cat.zero A B) = cat'.zero (ob A) (ob B)
+
+/-- `discopy.abc.Rig`: A [rig](https://ncatlab.org/nlab/show/rig), a ring without negatives, is a monoid whose elements also have a commutative sum over which the product distributes: a `CMonCategory` with a single object, as a `Group` is a `Groupoid` with one. -/
+structure Rig (Hom : Type v) extends CMonCategory Unit Hom, Monoid Hom where
+
+/-- The laws of `Rig`. -/
+structure Rig.Laws (cat : Rig Hom) : Prop extends toCMonCategory : CMonCategory.Laws cat.toCMonCategory, toMonoid : Monoid.Laws cat.toMonoid
+
+/-- A functor of `Rig`: it preserves each of its operations. -/
+structure Rig.Functor (cat : Rig Hom) (cat' : Rig Hom') extends toCMonCategory : CMonCategory.Functor cat.toCMonCategory cat'.toCMonCategory, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
+
+/-- `discopy.abc.Ring`: A [ring](https://ncatlab.org/nlab/show/ring) is a `Rig` whose elements have negatives, their inverses for the sum. -/
+structure Ring (Hom : Type v) extends Rig Hom where
+  neg : Hom → Hom
+  /-- `minus`: The negative of an element is parallel to it. -/
+  minus : ∀ (A B : Unit) (f : Hom), dom f = A → cod f = B → dom (neg f) = A ∧ cod (neg f) = B
+
+/-- An element plus its negative is the zero, on either side. -/
+def Ring.negation (cat : Ring Hom) : Prop :=
+  ∀ (A B : Unit) (f : Hom), cat.dom f = A → cat.cod f = B → cat.add f (cat.neg f) = cat.zero (cat.dom f) (cat.cod f) ∧ cat.zero (cat.dom f) (cat.cod f) = cat.add (cat.neg f) f
+
+/-- The laws of `Ring`. -/
+structure Ring.Laws (cat : Ring Hom) : Prop extends toRig : Rig.Laws cat.toRig where
+  negation : cat.negation
+
+/-- A functor of `Ring`: it preserves each of its operations. -/
+structure Ring.Functor (cat : Ring Hom) (cat' : Ring Hom') extends toRig : Rig.Functor cat.toRig cat'.toRig where
+  map_neg : ∀ (A B : Unit) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.neg f) = cat'.neg (map f)
 
 /-- `discopy.abc.MonoidalCategory`: A monoidal category is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
@@ -281,6 +357,10 @@ def FeedbackCategory.tightening (cat : FeedbackCategory Ob Hom) : Prop :=
 def FeedbackCategory.sliding (cat : FeedbackCategory Ob Hom) : Prop :=
   ∀ (X Y M N : Ob) (f k : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y N → cat.dom k = N → cat.cod k = M → cat.feedbackDomCodMem (cat.comp f (cat.tensor (cat.id Y) k)) X Y (cat.cod k) = cat.feedbackDomCodMem (cat.comp (cat.tensor (cat.id X) (cat.delay k 1)) f) X Y (cat.dom k)
 
+/-- The delay preserves the feedback, i.e. it is a feedback functor: the law a feedback category needs to embed in a compact semicategory, whose half-delays compose to it, see `discopy.semicompact`. -/
+def FeedbackCategory.delay_feedback (cat : FeedbackCategory Ob Hom) : Prop :=
+  ∀ (X Y M : Ob) (f : Hom), cat.dom f = cat.tensorOb X (cat.dom (cat.delay (cat.id M) 1)) → cat.cod f = cat.tensorOb Y M → cat.delay (cat.feedbackDomCodMem f X Y M) 1 = cat.feedbackDomCodMem (cat.delay f 1) (cat.dom (cat.delay (cat.id X) 1)) (cat.dom (cat.delay (cat.id Y) 1)) (cat.dom (cat.delay (cat.id M) 1))
+
 /-- The laws of `FeedbackCategory`. -/
 structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends toDelayCategory : DelayCategory.Laws cat.toDelayCategory, toMonoidalCategory : MonoidalCategory.Laws cat.toMonoidalCategory where
   vanishing : cat.vanishing
@@ -288,6 +368,7 @@ structure FeedbackCategory.Laws (cat : FeedbackCategory Ob Hom) : Prop extends t
   strength : cat.strength
   tightening : cat.tightening
   sliding : cat.sliding
+  delay_feedback : cat.delay_feedback
 
 /-- A functor of `FeedbackCategory`: it preserves each of its operations. -/
 structure FeedbackCategory.Functor (cat : FeedbackCategory Ob Hom) (cat' : FeedbackCategory Ob' Hom') extends toDelayCategory : DelayCategory.Functor cat.toDelayCategory cat'.toDelayCategory, toMonoidalCategory : MonoidalCategory.Functor cat.toMonoidalCategory cat'.toMonoidalCategory where

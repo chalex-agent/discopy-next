@@ -41,9 +41,9 @@ and embeds faithfully into the free balanced traced category.
 The trace of a braid is not its twist on the nose, and a braid delays as
 its wires do.
 
->>> x = Ty('x')
->>> assert Braid(x, x).trace() != Twist(x) and Braid(x, x).trace().dom == x
->>> assert Braid(x, x).delay() == Braid(x.d, x.d)
+>>> X = Ty("X")
+>>> assert Braid(X, X).trace() != Twist(X) and Braid(X, X).trace().dom == X
+>>> assert Braid(X, X).delay() == Braid(X.d, X.d)
 """
 
 from __future__ import annotations
@@ -53,39 +53,10 @@ from discopy import (
 from discopy.abc import BalancedTracedCategory
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.cat import factory, kappa_calculus
+from discopy.cat import category, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
-    Wire)
-
-
-@factory
-class Ty(balanced.Ty, feedback.Ty):
-    """
-    A balanced feedback type: applied to a function, a term of this
-    module.
-
-    Example
-    -------
-    >>> x = Ty('x')
-    >>> f = Box('f', x, x)
-    >>> term = x(lambda a: Constant(f)(a))
-    >>> assert isinstance(term, Kappa) and term.eval() == f
-    """
-
-
-@factory
-class Nat(balanced.Nat, feedback.Nat, Ty):
-    """
-    A natural number ``n`` seen as a balanced feedback type of length
-    ``n``.
-
-    Example
-    -------
-    >>> assert Nat(1) @ Nat(2) == Nat(3) and isinstance(Nat(3), Ty)
-    """
-
-
-Ty.nat_factory = Nat
+    Wire, Tuple, wait)
+from discopy.utils import export
 
 
 class Layer(feedback.Layer, braided.Layer):
@@ -93,14 +64,14 @@ class Layer(feedback.Layer, braided.Layer):
     A balanced feedback layer is a feedback layer whose plumbing is a
     :class:`BraidWord` when it braids its wires.
 
-    >>> x, y, z = map(Ty, "xyz")
-    >>> assert Layer(BraidWord(x @ y, [1]), z)\\
-    ...     == Layer(BraidWord(x @ y @ z, [1]))
-    >>> assert Layer.is_plumbing_box(BraidWord(x @ y, [1]))
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> assert Layer(BraidWord(X @ Y, [1]), Z)\\
+    ...     == Layer(BraidWord(X @ Y @ Z, [1]))
+    >>> assert Layer.is_plumbing_box(BraidWord(X @ Y, [1]))
     """
 
 
-@factory
+@category
 class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
     """
     A balanced feedback diagram is a balanced diagram and a feedback diagram.
@@ -110,97 +81,48 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    ob = Ty
-    layer_factory = Layer
+    Layer = Layer
     yanking = BalancedTracedCategory.yanking.failing(messages.FREE_YANKING)
     spherical = BalancedTracedCategory.spherical.failing(
         messages.FREE_SPHERICAL)
 
 
-class Box(balanced.Box, feedback.Box, Diagram):
-    """
-    A balanced feedback box is a balanced box and a feedback box.
-
-    Parameters:
-        name (str) : The name of the box.
-        dom (Ty) : The domain of the box, i.e. its input.
-        cod (Ty) : The codomain of the box, i.e. its output.
-        time_step (int) : The number of times the box has been delayed.
-    """
+Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
 
 
-class BraidWord(balanced.BraidWord, Box):
-    """
-    A braid word in a balanced feedback diagram.
-
-    >>> x, y = Ty('x'), Ty('y')
-    >>> assert BraidWord(x @ y, [1, -1]) == Id(x @ y)
-    """
-
-
-class Braid(balanced.Braid, Box):
-    """ A braid in a balanced feedback diagram. """
-
-
-class Twist(balanced.Twist, Box):
-    """ A twist in a balanced feedback diagram. """
-
-
-class DualRailBraid(balanced.DualRailBraid, Box):
+class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
     """ A dual rail braid in a balanced feedback diagram. """
 
 
-class DualRailTwist(balanced.DualRailTwist, Box):
+class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
     """ A dual rail twist in a balanced feedback diagram. """
 
 
-class Sum(balanced.Sum, feedback.Sum, Box):
-    """ A balanced feedback sum is a balanced and a feedback sum. """
-
-
-class Functor(balanced.Functor, feedback.Functor):
-    """
-    A balanced feedback functor is a balanced functor and a feedback functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
-class DualRail(balanced.DualRail, Functor):
+@Diagram.extend
+class DualRail(balanced.DualRail, Diagram.Functor):
     """
     The dual rail encoding of a balanced feedback diagram, which lands in
     balanced feedback diagrams, so that a trace has somewhere to go.
 
-    >>> z = Ty('z')
-    >>> g = Box('g', z @ z, z @ z)
-    >>> rails = balanced.double_rail(z @ z)
-    >>> assert g.trace().to_braided() == Box('g', rails, rails).trace(n=2)
+    >>> Z = Ty("Z")
+    >>> g = Box("g", Z @ Z, Z @ Z)
+    >>> rails = balanced.double_rail(Z @ Z)
+    >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
     """
     cod = Diagram
-    dual_rail_twist_factory = DualRailTwist
-    dual_rail_braid_factory = DualRailBraid
+    DualRailTwist = DualRailTwist
+    DualRailBraid = DualRailBraid
 
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.braid_factory = Braid
-Diagram.braid_word_factory = BraidWord
-Layer.plumbing = (monoidal.Ty, BraidWord)
-Diagram.twist_factory = Twist
-Diagram.sum_factory = Sum
-Diagram.dual_rail_factory = DualRail
 CMap = cmap.CMap[Diagram]
 Hypergraph = hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
-TermBase, Variable, Constant, Application, Kappa = kappa_calculus(Diagram)
-Term = Variable | Constant | Application | Kappa
+TermBase = kappa_calculus(Diagram)
+Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
+    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
 
 
-Bubble = Box.from_args
+Bubble = Diagram.Box.from_args
+
+export(__name__)

@@ -19,6 +19,7 @@ DisCoPy documentation
     api/lambek
     api/neural
     api/optyx
+    api/peirce
     api/quantum
 
 .. toctree::

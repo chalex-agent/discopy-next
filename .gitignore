@@ -31,8 +31,8 @@ __marimo__/
 docs/notebooks/layouts/
 docs/notebooks/optyx/layouts/
 # notebook pages rendered at docs build time (see docs/export_notebooks.py)
-docs/notebooks/*.rst
-docs/notebooks/optyx/*.rst
+docs/notebooks/*.ipynb
+docs/notebooks/optyx/*.ipynb
 docs/_static/notebooks/
 # drawings left behind by a failing drawing test (backend.temporary_path)
 docs/_static/*/_*.svg

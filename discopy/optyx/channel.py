@@ -137,7 +137,7 @@ A Channel is initialised by its Kraus map from `dom` to `cod @ env`.
 ...     photonic.Phase(0.56) >>
 ...     photonic.BS @ photonic.BS
 ... ).get_kraus()
->>> channel = Channel(name='circuit', kraus=circ,\\
+>>> channel = Channel(name="circuit", kraus=circ,\\
 ...                   dom=qmode ** 4, cod=qmode ** 4, env=diagram.Ty())
 
 We can check that this channel is causal:
@@ -150,8 +150,8 @@ We can check that this channel is causal:
 
 We can calculate the probability of an input-output pair:
 
->>> state = Channel('state', zw.Create(1, 0, 1, 0))
->>> effect = Channel('effect', zw.Select(1, 0, 1, 0))
+>>> state = Channel("state", zw.Create(1, 0, 1, 0))
+>>> effect = Channel("effect", zw.Select(1, 0, 1, 0))
 >>> prob = (state >> channel >> effect).double(\\
 ...     ).to_tensor().eval().array
 >>> amp = (zw.Create(1, 0, 1, 0) >> circ >> zw.Select(1, 0, 1, 0)\\
@@ -160,8 +160,8 @@ We can calculate the probability of an input-output pair:
 
 We can check that the probabilities of a normalised state sum to 1:
 
->>> bell_state = Channel('Bell', diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
->>> dual_rail = Channel('2R', diagram.dual_rail(2))
+>>> bell_state = Channel("Bell", diagram.Scalar(1/np.sqrt(2)) @ zx.Z(0, 2))
+>>> dual_rail = Channel("2R", diagram.dual_rail(2))
 >>> measure = Discard(qmode ** 3) @ Measure(qmode)
 >>> setup = bell_state >> dual_rail >> channel >> measure
 >>> assert np.isclose(sum(setup.double().to_tensor().eval().array), 1)
@@ -235,10 +235,9 @@ from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
 from discopy.abc import (
     DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
-from discopy.cat import factory
+from discopy.cat import Structural, category
 from discopy.python import finset
-from discopy.utils import (
-    AxiomError, factory_name, from_tree)
+from discopy.utils import export, AxiomError, factory_name
 from discopy.optyx.core import diagram, control, path, zw
 from discopy.optyx.utils.misc import hashable
 from discopy.optyx.sampling import Interferometer, Unravelling
@@ -366,11 +365,11 @@ def truncation_errors(block, injection, creations, max_truncation: int):
         reachable = (transfer != 0).astype(int) @ reachable.astype(int) > 0
 
 
-@factory
+@category
 class Ty(frobenius.Ty):
     """Classical and quantum types."""
 
-    generator_factory = Ob
+    Atom = Ob
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
@@ -438,13 +437,13 @@ def refuse_chi_one(needed: int, max_chi: int) -> None:
             "(pass max_chi=None for exact contraction).")
 
 
-@factory
+@category
 class Diagram(frobenius.Diagram):
     """Classical-quantum circuits over qubits and optical modes"""
 
     ob = Ty
     grad = tensor.Diagram.grad
-    trace_factory = classmethod(frobenius.Diagram.dual_trace.__func__)
+    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
 
     waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
@@ -457,22 +456,29 @@ class Diagram(frobenius.Diagram):
     __pow__ = monoidal.Ty.__pow__
 
     @classmethod
-    def cup_factory(cls, left: Ty, right: Ty) -> Spider:
+    def Cup(cls, left: Ty, right: Ty) -> Spider:
         """
         The cup of a channel type is its spider with two legs in and the
-        cap its dagger, see :meth:`diagram.Diagram.cup_factory`.
+        cap its dagger, see :meth:`diagram.Diagram.Cup`.
 
         >>> assert Diagram.cups(qubit, qubit) == Spider(2, 0, qubit)
         >>> assert Diagram.caps(qmode, qmode) == Spider(0, 2, qmode)
         """
         left.assert_isadjoint(right)
-        return cls.spider_factory(2, 0, left)
+        return cls.Spider(2, 0, left)
 
     @classmethod
-    def cap_factory(cls, left: Ty, right: Ty) -> Spider:
-        """ The cap of a channel type, the dagger of its cup. """
+    def Cap(cls, left: Ty, right: Ty) -> Spider:
+        """
+        The cap of a channel type, the dagger of its cup.
+
+        Example
+        -------
+        >>> cup = Diagram.Cup(qmode, qmode)
+        >>> assert Diagram.Cap(qmode, qmode) == cup.dagger()
+        """
         left.assert_isadjoint(right)
-        return cls.spider_factory(0, 2, left)
+        return cls.Spider(0, 2, left)
 
     trace = diagram.Diagram.trace
 
@@ -512,7 +518,7 @@ class Diagram(frobenius.Diagram):
         The result composes with any other channel diagram and is
         unrolled by :meth:`unroll`.
         """
-        return self.feedback_factory(
+        return self.Feedback(
             self, dom=dom, cod=cod, mem=mem, state=state, effect=effect)
 
     # pylint: disable=too-many-arguments
@@ -1449,7 +1455,7 @@ class Diagram(frobenius.Diagram):
                 any(not ty.is_classical for ty in generator.dom.inside)
             ):
                 return False
-            if hasattr(generator, 'env') and generator.env != diagram.Ty():
+            if hasattr(generator, "env") and generator.env != diagram.Ty():
                 return False
 
             # if we prepare quantum from classical types, it's not pure
@@ -1509,10 +1515,10 @@ class Diagram(frobenius.Diagram):
         representation of a :class:`path` and :class:`photonic` diagrams."""
         assert self.is_pure, "Diagram must be pure to convert to path."
 
-        return frobenius.Functor(
+        return frobenius.Functor.below(path.Matrix[dtype])(
             ob_map=len,
             ar_map=lambda f: f.get_kraus().to_path(dtype),
-            cod=path.Matrix[dtype],
+            dom=Diagram, cod=path.Matrix[dtype],
         )(self)
 
     def decomp(self):
@@ -1718,6 +1724,10 @@ class Channel(Diagram, frobenius.Box):
     ...     "f", diagram.bit, diagram.bit @ diagram.mode)
     """
 
+    serialised_attrs = (
+        "name", "kraus", "dom", "cod", "env", "is_dagger", "time_step")
+    env = diagram.Ty()
+
     def __init__(
             self,
             name,
@@ -1753,19 +1763,17 @@ class Channel(Diagram, frobenius.Box):
         Two channels are equal when they agree as boxes and on each of their
         :attr:`semantic_attrs`: what a channel computes is in none of
         :code:`name`, :code:`dom`, :code:`cod` or :code:`data` otherwise, so
-        e.g. a conjugated gate equalled the gate it conjugates.
+        e.g. a conjugated gate equalled the gate it conjugates. A box built
+        from the arguments of its constructor, e.g. a wait, is decided by them.
 
         >>> from discopy.optyx.photonic import BBS
         >>> assert BBS(0.5) != BBS(0.5, is_conj=True)
         >>> assert BBS(0.5) == BBS(0.5)
         """
+        if isinstance(self, Structural):
+            return super().setoid()
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
-
-    def __repr__(self):
-        env = "" if not self.env else f", env={self.env!r}"
-        return f"{factory_name(type(self))}({self.name!r}, {self.kraus!r}, "\
-            f"{self.dom!r}, {self.cod!r}{env})"
 
     def double(self):
         """
@@ -1879,7 +1887,7 @@ class Channel(Diagram, frobenius.Box):
         """
         # pylint: disable=unused-argument  # the signature of Diagram.grad
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         raise NotImplementedError(
             f"{type(self).__name__} does not support grad")
 
@@ -1900,22 +1908,25 @@ class Channel(Diagram, frobenius.Box):
         )
 
 
+@Diagram.extend
 class Spider(frobenius.Spider, Channel):
     """
     Spider as a channel.
     """
+
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
-                 **params):
+                 is_dagger=False, **params):
         super().__init__(
-            n_legs_in, n_legs_out, typ, data=data, **params
-        )
+            n_legs_in, n_legs_out, typ, data=data, is_dagger=is_dagger,
+            **params)
         self.kraus = diagram.Spider(
             n_legs_in, n_legs_out, typ.single()
         )
         self.env = diagram.Ty()
 
 
-class Sum(symmetric.Sum, Diagram):
+@Diagram.extend
+class Sum(symmetric.Diagram.Sum, Diagram):
     """
     Formal sum of optyx channel diagrams
     """
@@ -1940,11 +1951,11 @@ class Sum(symmetric.Sum, Diagram):
     def grad(self, var, **params):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
-            return self.sum_factory((), self.dom, self.cod)
+            return self.Sum((), self.dom, self.cod)
         return sum(term.grad(var, **params) for term in self.terms)
 
     def get_kraus(self):
-        return diagram.Diagram.sum_factory(
+        return diagram.Diagram.Sum(
             [term.get_kraus() for term in self.terms],
             self.dom.single(), self.cod.single())
 
@@ -1953,6 +1964,9 @@ class CQMap(Diagram, frobenius.Box):
     """
     Channel initialised by its Density matrix.
     """
+
+    serialised_attrs = (
+        "name", "density_matrix", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, name, density_matrix, dom, cod):
         assert isinstance(density_matrix, diagram.Diagram)
@@ -1978,10 +1992,6 @@ class CQMap(Diagram, frobenius.Box):
         """
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.name!r}, "\
-            f"{self.density_matrix!r}, {self.dom!r}, {self.cod!r})"
 
     @property
     def free_symbols(self):
@@ -2027,13 +2037,12 @@ class CQMap(Diagram, frobenius.Box):
         )
 
 
+@Diagram.extend
 class Permutation(frobenius.Permutation, Channel):
     """
     Permutation of the wires of a channel diagram: plumbing, with no Kraus
     map of its own, initialised as a box the way :class:`Swap` is.
     """
-
-    env = diagram.Ty()
 
     def __init__(self, dom, perm):
         self.perm = finset.Permutation(
@@ -2053,6 +2062,7 @@ class Permutation(frobenius.Permutation, Channel):
         return type(self)(self.cod, self.perm.dagger())
 
 
+@Diagram.extend
 class Swap(Permutation, frobenius.Swap, Channel):
     def __init__(self, left, right):
         frobenius.Swap.__init__(self, left, right)
@@ -2060,6 +2070,7 @@ class Swap(Permutation, frobenius.Swap, Channel):
     dagger = frobenius.Swap.dagger
 
 
+@Diagram.extend
 class Feedback(Diagram, frobenius.Box):
     """
     A feedback loop connecting the last `mem` outputs of a channel diagram
@@ -2157,18 +2168,12 @@ class Measure(Channel):
     """
     draw_as_measures = True
 
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, dom):
         cod = Ty(*[Ob.classical[ob.name] for ob in dom.inside])
         kraus = diagram.Id(dom.single())
         super().__init__(name="Measure", kraus=kraus, dom=dom, cod=cod)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.dom!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of its domain, the one argument it is built from. """
-        return cls(from_tree(tree['dom']))
 
     def inflate(self, d):
         r""" A specific choice of inflation for the Measure channel.
@@ -2192,6 +2197,9 @@ class Encode(Channel):
     """
     draw_as_measures = True
 
+    serialised_attrs = (
+        "dom", "internal_states", "cod", "is_dagger", "time_step")
+
     def __init__(self,
                  dom,
                  internal_states: tuple[list[int]] = None):
@@ -2208,31 +2216,6 @@ class Encode(Channel):
 
         super().__init__(name="Encode", kraus=kraus, dom=dom, cod=cod)
         self.internal_states = internal_states
-
-    def __repr__(self):
-        states = "" if self.internal_states is None else \
-            f", internal_states={self.internal_states!r}"
-        return f"{factory_name(type(self))}({self.dom!r}{states})"
-
-    def to_tree(self) -> dict:
-        """
-        The tree of a box, with the internal states of its modes if any.
-
-        >>> from discopy.utils import dumps, loads
-        >>> box = Encode(mode @ bit, internal_states=([1, 0], ))
-        >>> assert loads(dumps(box)) == box
-        """
-        tree = super().to_tree()
-        if self.internal_states is not None:
-            tree['internal_states'] = [
-                list(state) for state in self.internal_states]
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        states = tree.get('internal_states')
-        return cls(from_tree(tree['dom']), None if states is None
-                   else tuple(map(list, states)))
 
     def inflate(self, d):
         r"""
@@ -2276,18 +2259,12 @@ class Discard(Channel):
     """
     draw_as_discards = True
 
+    serialised_attrs = ("dom", "cod", "is_dagger", "time_step")
+
     def __init__(self, dom):
         env = dom.single()
         kraus = diagram.Id(dom.single())
         super().__init__("Discard", kraus, dom=dom, cod=Ty(), env=env)
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.dom!r})"
-
-    @classmethod
-    def from_tree(cls, tree: dict):
-        """ Decode a box of its domain, the one argument it is built from. """
-        return cls(from_tree(tree['dom']))
 
     def inflate(self, d):
         """
@@ -2339,6 +2316,7 @@ class Observable(CQMap):
     >>> assert np.isclose(bunched.expectation(hom), (
     ...     hom >> photonic.Select(2, 0)).double().to_tensor().eval().array)
     """
+
     def __init__(self, operator: Diagram = None, function=None,
                  dom: Ty = None, name: str = None):
         if (operator is None) == (function is None):
@@ -2382,6 +2360,20 @@ class Observable(CQMap):
         return value.real if np.isclose(value.imag, 0) else value
 
 
+@Diagram.extend
+class Feedforward(Diagram, frobenius.Feedforward):
+    """
+    A feedforward of channel diagrams, a channel diagram before a box as
+    its :class:`Feedback` is, so that their trace has an order.
+
+    Example
+    -------
+    >>> assert Diagram.Feedforward is Feedforward
+    >>> assert issubclass(Feedforward, frobenius.Feedforward)
+    """
+
+
+@Diagram.extend
 class Functor(frobenius.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
@@ -2402,6 +2394,7 @@ class Functor(frobenius.Functor):
         return super().__call__(other)
 
 
+@Diagram.factory
 class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
     """
     A hypergraph of channels, whose functor is that of channels, a dagger
@@ -2419,30 +2412,28 @@ class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
         return (Diagram, )
 
 
+@Diagram.extend
 class Box(Channel):
     """
     A free channel, its Kraus map a free box of the same name, built as the
     boxes of any category are, so that generic code, e.g. a bubble or an
-    e-graph, can build one with :attr:`Diagram.box_factory`.
+    e-graph, can build one with :attr:`Diagram.Box`.
 
     >>> f = Box("f", qubit, bit @ qmode)
     >>> assert f.kraus == Channel("f", dom=qubit, cod=bit @ qmode).kraus
-    >>> assert Diagram.box_factory("g", qubit, qubit).bubble().args == (
+    >>> assert Diagram.Box("g", qubit, qubit).bubble().args == (
     ...     Box("g", qubit, qubit), )
     >>> context = {"optyx": __import__("discopy").optyx}
     >>> h = Box("h", qubit, qubit, env=diagram.mode)
     >>> for box in (f, f.bubble(name="g"), h):
     ...     assert eval(repr(box), context) == box
     """
+    serialised_attrs = (
+        "name", "dom", "cod", "*", "is_dagger", "data", "args", "method",
+        "env", "time_step")
+
     def __init__(self, name, dom, cod, **params):
         super().__init__(name, dom=dom, cod=cod, **params)
-
-    def __repr__(self):
-        env = f", env={self.env!r}" if self.env else ""
-        args = f", args={self.args!r}" if self.args else ""
-        method = "" if self.method == "bubble" else f", method={self.method!r}"
-        return factory_name(type(self))\
-            + f"({self.name!r}, {self.dom!r}, {self.cod!r}{env}{args}{method})"
 
     @classmethod
     # pylint: disable-next=arguments-differ  # a terminal strategy
@@ -2502,16 +2493,8 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-Diagram.spider_factory, Diagram.box_factory = Spider, Box
-Diagram.hypergraph_factory = Hypergraph
-Diagram.swap_factory = Swap
-Diagram.permutation_factory = Permutation
-Diagram.sum_factory = Sum
-Diagram.feedback_factory = Feedback
-Diagram.functor_factory = Functor
-
 for reason, laws in (
-        (messages.OPTYX_FEEDBACK, ("joining", "vanishing")),
+        (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.OPTYX_DELAY, (
             "delay_unit", "delay_composition", "spider_delay")),
         (messages.CHANNEL_TREE, ("serialisation", )),
@@ -2519,7 +2502,7 @@ for reason, laws in (
         (messages.CHANNEL_DAGGER, (
             "dagger_involution", "dagger_involution_traced",
             "dagger_involution_rigid", "rotate_contravariance_rigid",
-            "adjunction_rigid"))):
+            "adjunction_rigid", "generation"))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 for reason, laws in (
@@ -2527,3 +2510,6 @@ for reason, laws in (
         (messages.CHANNEL_DAGGER, ("dagger_involution", ))):
     for law in laws:
         setattr(Hypergraph, law, getattr(Hypergraph, law).failing(reason))
+
+
+export(__name__)

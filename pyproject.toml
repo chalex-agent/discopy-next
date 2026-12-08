@@ -146,6 +146,7 @@ notebooks = [
 docs  = [
     "discopy[notebooks,optyx]",
     "jinja2 == 3.1.*",
+    "myst-nb == 1.1.*",
     "myst-parser == 2.0.*",
     # executed by marimo when rendering the notebooks at docs build time
     "jax",
@@ -205,12 +206,12 @@ per-file-ignores = [
 paths = ["discopy", "test", "proptest", "docs", "benchmark",
          ".github/vulture_whitelist.py"]
 exclude = ["discopy/version.py", "docs/_build/"]
-ignore_decorators = ["@axiom"]
+ignore_decorators = ["@axiom", "@rule"]
 
 [tool.ruff.lint]
 select = [
     "E4", "E7", "E9", "F", "B", "PLE", "PLW", "RUF",
-    "ARG", "C4", "PERF", "PIE", "SIM", "UP",
+    "ARG", "C4", "PERF", "PIE", "Q", "SIM", "UP",
 ]
 # The first four are flake8's; the rest are rules `main` breaks today, each
 # removed from this list by the pull request that fixes its last instance.
@@ -344,11 +345,6 @@ fail_under = 98
 exclude_also = [
     "if TYPE_CHECKING",
 ]
-
-[tool.marimo.display]
-# The docs embed the exported notebooks in iframes, where only the browser's
-# prefers-color-scheme reaches: "system" follows it, "light" ignores it.
-theme = "system"
 
 [tool.towncrier]
 directory = "changelog.d"

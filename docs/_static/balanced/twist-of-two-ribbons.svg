@@ -31,7 +31,7 @@ Q 28.8 144 28.8 144
 L 43.2 144 
 Q 43.2 144 43.2 108 
 z
-" clip-path="url(#p4497f71a07)" style="fill: #cccccc"/>
+" clip-path="url(#p4497f71a07)" style="fill: #cccccc; stroke: #cccccc; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 100.8 108 
@@ -39,7 +39,7 @@ Q 100.8 144 100.8 144
 L 115.2 144 
 Q 115.2 144 115.2 108 
 z
-" clip-path="url(#p4497f71a07)" style="fill: #cccccc"/>
+" clip-path="url(#p4497f71a07)" style="fill: #cccccc; stroke: #cccccc; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 28.8 0 
@@ -47,7 +47,7 @@ Q 28.8 36 28.8 36
 L 43.2 36 
 Q 43.2 36 43.2 0 
 z
-" clip-path="url(#p4497f71a07)" style="fill: #cccccc"/>
+" clip-path="url(#p4497f71a07)" style="fill: #cccccc; stroke: #cccccc; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
     <path d="M 100.8 0 
@@ -55,7 +55,7 @@ Q 100.8 36 100.8 36
 L 115.2 36 
 Q 115.2 36 115.2 0 
 z
-" clip-path="url(#p4497f71a07)" style="fill: #cccccc"/>
+" clip-path="url(#p4497f71a07)" style="fill: #cccccc; stroke: #cccccc; stroke-width: 0.25; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
     <path d="M 28.8 0 

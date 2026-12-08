@@ -89,8 +89,8 @@ docstring. A module whose import itself needs an extra goes in `UNIMPORTABLE` in
 `test/plugin.py`, and a package goes in `UNIMPORTABLE_PACKAGES`.
 
 CI also runs every marimo notebook in `docs/notebooks/` but those of `UNEXECUTED` below on
-each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build links to each notebook
-instead of running it, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
+each commit of `main`, not on a pull request, and fails if a cell errors; a pull request's `docs` build shows each notebook
+without running it, its outputs left out, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
 `all` group synced, run `uv run python docs/export_notebooks.py --check`, adding notebook names
 (e.g. `qnlp` or `optyx/bose_hubbard`) to check only those (a name that matches no notebook
 fails the command) and `--jobs N` to run N at a time.
@@ -98,7 +98,7 @@ A notebook that a tracked bug breaks is listed in `KNOWN_BROKEN` in that script 
 and `--check` expects it to fail: it fails when such a notebook executes, so the entry is
 removed once its bug is fixed. A notebook listed in `UNEXECUTED`, e.g. the old optyx
 README `optyx/readme_example`, runs only when named: neither `--check` nor the docs build runs
-it, and its page links to its source. Each notebook runs from its own directory on the `discopy`
+it, and its page shows its cells without outputs. Each notebook runs from its own directory on the `discopy`
 of the script's own tree, so a git worktree checks its own code, not the main checkout's
 editable install.
 
@@ -122,7 +122,7 @@ minutes and its score moves by a few hundredths with the order it reads the modu
 unused imports and variables on every pull request, but not unused arguments, which only
 pylint catches. A law stated with
 `@axiom` is an `Axiom`, a `classmethod`, which pylint reads as one with no plugin; `.pylintrc`
-declares the `factory` members a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
+declares the `category` member a `NamedGeneric` subscript sets and lets `hypothesis.strategies`
 be imported inside a method, where a strategy is built, so that the package never imports it; a
 category of messages the code is not going to follow is disabled there with its reason, as
 `cyclic-import` is: the package imports every module. CI lints on Python 3.14 only, and
@@ -136,7 +136,8 @@ the list only shrinks.
 
 `vulture` fails on code that nothing in `discopy/`, `test/`, `proptest/`, `docs/` or
 `benchmark/` uses, configured in `pyproject.toml`'s `[tool.vulture]`: delete it, or use it. A
-law decorated `@axiom` counts as used, since the property matrix reads it.
+law decorated `@axiom` counts as used, since the property matrix reads it, and so does a rule
+decorated `@rule`, which the strategies and `discopy.lean` read.
 `.github/vulture_whitelist.py` holds what it found when it began, a mix of dead code and names
 read dynamically, e.g. the `draw_*` methods of a drawing backend: an entry leaves the list with
 the code it names, so that, as with ruff's `ignore`, the list only shrinks. A name read only
@@ -256,18 +257,20 @@ keys on: `proptest/test_report.py` holds the suite's unit tests of its own
 reading, and those are parametrised too.
 
 The `proptest` GitHub workflow runs this suite on every pull request under
-`fast`, one cell per declaration of a law, and on `main` and on manual
-dispatch the whole matrix at `pr`'s twenty examples under
-`--hypothesis-seed=0`, each with one worker per vCPU: a law a pull request
-breaks only at a level that inherits it fails on `main` after the merge. It
-carries the report between runs of the whole matrix as an artifact, and on
-narrower terms than the example database:
-a baseline is a claim about what `main` checks rather than a pile of examples
-any run may add to, so it is taken from a **successful** run **of `main`**
-only. A pull request never uploads one, a dispatch on a feature branch that
-legitimately skips a cell cannot become the baseline that cell is missing
-from, and a run that died mid-suite stays available to look at without being
-compared against.
+`fast`: one cell per declaration of a law, plus every cell of any category in
+a module the pull request diff touches. It replays `main`'s example database
+and compares both executed and deferred cells against `main`'s baseline.
+On `main` and on manual dispatch it runs the whole matrix at `pr`'s twenty
+examples under `--hypothesis-seed=0`; every run has one worker per vCPU. So a
+law a pull request breaks only at an untouched level that inherits it fails
+on `main` after the merge. The workflow carries the report between runs of
+the whole matrix as an artifact, and on narrower terms than the example
+database: a baseline is a claim about what `main` checks rather than a pile
+of examples any completed run of `main` may add to, so it is taken from a
+**successful** run **of `main`** only. A pull request never uploads one. A
+dispatch on a feature branch that legitimately skips a cell cannot become the
+baseline that cell is missing from. A run that died mid-suite stays available
+to look at, but nothing is compared against it.
 
 ### The corpus
 
@@ -420,8 +423,7 @@ uv run sphinx-build -j auto docs docs/_build/html
 
 You do not need to build them to see what a pull request changes: the `docs`
 job of the `build` workflow builds them and uploads them as the `docs`
-artifact, to download, though its notebooks do not show when opened from disk
-([#526](https://github.com/discopy/discopy/issues/526)). Upstream, Read the Docs
+artifact, which you can download; its notebooks are shown without their outputs. Upstream, Read the Docs
 also builds every pull request, the marimo notebooks included, and its check
 links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's
@@ -535,9 +537,9 @@ We use the following convention so that documentation images are generated and c
 ```
 Example
 -------
->>> x, y, z, w = Ty('x'), Ty('y'), Ty('z'), Ty('w')
->>> f0, f1 = Box('f0', x, y), Box('f1', z, w)
->>> (f0 @ f1).draw(doctest='docs/_static/monoidal/tensor-example.svg')
+>>> X, Y, Z, W = Ty("X"), Ty("Y"), Ty("Z"), Ty("W")
+>>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+>>> (f0 @ f1).draw(doctest="docs/_static/monoidal/tensor-example.svg")
 
 .. image:: /_static/monoidal/tensor-example.svg
     :align: center

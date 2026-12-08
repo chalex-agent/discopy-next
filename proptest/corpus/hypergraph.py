@@ -10,8 +10,8 @@ from discopy import closed
 
 def curried(module):
     """ The hypergraph of a curry in a module, and of an identity beside. """
-    x, y = module.Ty('x'), module.Ty('y')
-    curry = module.Box('f', x @ y, x).curry().to_hypergraph()
+    x, y = module.Ty("x"), module.Ty("y")
+    curry = module.Box("f", x @ y, x).curry().to_hypergraph()
     return curry, module.Diagram.id(x).to_hypergraph()
 
 

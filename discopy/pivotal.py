@@ -33,9 +33,9 @@ Axioms
 ------
 A pivotal category is a rigid category where left and right transpose coincide.
 
->>> x, y, z = map(Ty, "xyz")
->>> assert x.r == x.l and x.l.l == x == x.r.r
->>> f = Box('f', x, y)
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> assert X.r == X.l and X.l.l == X == X.r.r
+>>> f = Box("f", X, Y)
 
 >>> Equation(f.transpose(left=True), f.r, f.transpose(left=False)).draw(
 ...     doctest="docs/_static/pivotal/axiom.svg")
@@ -45,7 +45,7 @@ A pivotal category is a rigid category where left and right transpose coincide.
 
 For each diagram, we have its conjugate:
 
->>> d = Box('g', x @ y, z).curry()
+>>> d = Box("g", X @ Y, Z).curry()
 >>> Equation(d, d.conjugate(), symbol="").draw(
 ...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
 
@@ -71,9 +71,9 @@ from discopy import cat, cmap, messages, monoidal, rigid, feedback
 from discopy.abc import (
     DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
 from discopy.feedback.closed import monoidal as planar
-from discopy.cat import factory
+from discopy.cat import category
 from discopy.utils import (
-    AxiomError, assert_iscomposable, classproperty, deprecated_alias,
+    export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
 
 
@@ -90,15 +90,17 @@ class Wire(feedback.Wire, rigid.Wire):
     Example
     -------
     >>> from discopy import pivotal
-    >>> x = Wire('x', time_step=2)
-    >>> assert x.l == x.r == Wire('x', 1, time_step=2) and x.l.l == x
-    >>> assert eval(repr(x.l)) == x.l and str(x.l) == 'x.r.d.d'
+    >>> X = Wire("X", time_step=2)
+    >>> assert X.l == X.r == Wire("X", 1, time_step=2) and X.l.l == X
+    >>> assert eval(repr(X.l)) == X.l and str(X.l) == "X.r.d.d"
 
     The delay is strong monoidal, so it commutes with the adjoints.
 
-    >>> y = Wire('y')
-    >>> assert y.delay().r == y.r.delay() and y.delay() != y
+    >>> Y = Wire("Y")
+    >>> assert Y.delay().r == Y.r.delay() and Y.delay() != Y
     """
+    serialised_attrs = ("name", "z", "dom", "cod", "*", "time_step")
+
     @property
     def l(self) -> Wire:
         """ The adjoint of the object, at the same time step. """
@@ -121,7 +123,7 @@ class Wire(feedback.Wire, rigid.Wire):
         return self.l
 
 
-@factory
+@category
 class Ty(rigid.Ty, planar.Ty):
     """
     A pivotal type is a rigid type with pivotal objects inside, and a
@@ -130,31 +132,14 @@ class Ty(rigid.Ty, planar.Ty):
     Parameters:
         inside (Wire) : The objects inside the type.
     """
-    generator_factory = Wire
-
-
-@factory
-class Nat(rigid.Nat, Ty):
-    """
-    A pivotal ``Nat`` is a natural number ``n``
-    seen as a pivotal type of length ``n``.
-
-    Parameters
-    ----------
-    n : int
-        The natural number.
-    """
-    l = r = property(lambda self: self)
-
-
-Ty.nat_factory = Nat
+    Atom = Wire
 
 
 class Layer(rigid.Layer, feedback.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 
 
-@factory
+@category
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
 class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     """
@@ -176,13 +161,13 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
     def to_drawing(self):
         return rigid.Diagram.to_drawing(
-            self, functor_factory=feedback.Functor)
+            self, functor=feedback.Functor)
 
     @classmethod
     def dual_trace(cls, diagram: Diagram, left=False) -> Diagram:
         """
         The trace of the last wire of a diagram, the first when ``left``, as
-        a cap, the diagram and a cup: the :attr:`trace_factory` of a category
+        a cap, the diagram and a cup: the :attr:`Trace` of a category
         whose trace is not a box of its own, e.g.
         :class:`~discopy.tensor.Diagram`.
 
@@ -194,10 +179,10 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom, cod = (diagram.dom[1:], diagram.cod[1:]) if left\
             else (diagram.dom[:-1], diagram.cod[:-1])
         if left:
-            return cls.cap_factory(wire.r, wire) @ dom >> wire.r @ diagram\
-                >> cls.cup_factory(wire.r, wire) @ cod
-        return dom @ cls.cap_factory(wire, wire.r) >> diagram @ wire.r\
-            >> cod @ cls.cup_factory(wire, wire.r)
+            return cls.Cap(wire.r, wire) @ dom >> wire.r @ diagram\
+                >> cls.Cup(wire.r, wire) @ cod
+        return dom @ cls.Cap(wire, wire.r) >> diagram @ wire.r\
+            >> cod @ cls.Cup(wire, wire.r)
 
     def open_traces(self) -> Diagram:
         """
@@ -208,22 +193,22 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
         Example
         -------
-        >>> x, y = Ty('x'), Ty('y')
-        >>> f = Box('f', y @ x, y @ x)
-        >>> assert f.trace().open_traces() == y @ Cap(x, x.r)\\
-        ...     >> f @ x.r >> y @ Cup(x, x.r)
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", Y @ X, Y @ X)
+        >>> assert f.trace().open_traces() == Y @ Cap(X, X.r)\\
+        ...     >> f @ X.r >> Y @ Cup(X, X.r)
         >>> assert f.trace(left=True).open_traces()\\
-        ...     == Cap(y.r, y) @ x >> y.r @ f >> Cup(y.r, y) @ x
+        ...     == Cap(Y.r, Y) @ X >> Y.r @ f >> Cup(Y.r, Y) @ X
         """
         def image(box):
-            if isinstance(box, Sum):
-                return self.sum_factory(
+            if isinstance(box, Diagram.Sum):
+                return self.Sum(
                     tuple(term.open_traces() for term in box.terms),
                     box.dom, box.cod)
-            if box.args and not isinstance(box, Trace):
+            if box.args and not isinstance(box, Diagram.Trace):
                 return box.rebuild(
                     args=tuple(arg.open_traces() for arg in box.args))
-            if not isinstance(box, Trace):
+            if not isinstance(box, Diagram.Trace):
                 return box
             result = box.arg.open_traces()
             for _ in box.mem.inside:
@@ -243,15 +228,15 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     trace_superposing_right = PivotalCategory.trace_superposing_right\
         .modulo(open_traces)
 
-    sum_factory: ClassVar[type["Sum"]]
-    box_factory: ClassVar[type["Box"]]
-    functor_factory: ClassVar[type["Functor"]]
-    plumbing_factory = classproperty(
-        lambda cls: cls.temperley_lieb_factory)
-    cup_factory: ClassVar[type["Cup"]]
-    cap_factory: ClassVar[type["Cap"]]
+    Sum: ClassVar[type["rigid.Sum"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["rigid.Functor"]]
+    Cup: ClassVar[type["Cup"]]
+    Cap: ClassVar[type["Cap"]]
+    TemperleyLieb: ClassVar[type["TemperleyLieb"]]
+    Plumbing = classproperty(lambda cls: cls.TemperleyLieb)
     ob = Ty
-    layer_factory = Layer
+    Layer = Layer
 
     def dagger(self):
         """
@@ -259,8 +244,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
         Example
         -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x @ y, z).curry()
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z).curry()
 
         >>> Equation(f, f.dagger(), symbol="$\\\\mapsto$").draw(
         ...     asymmetry=.1,
@@ -280,9 +265,9 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
         Example
         -------
-        >>> x, y, z = map(Ty, "xyz")
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f = Box('f', x @ y, z).curry()
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z).curry()
         >>> assert f.conjugate() == f[::-1].rotate() == f.rotate()[::-1]
 
         >>> Equation(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
@@ -314,7 +299,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-class Box(rigid.Box, planar.Box, Diagram):
+@Diagram.extend
+class Box(rigid.Box, planar.Diagram.Box, Diagram):
     """
     A pivotal box is a rigid box in a pivotal diagram.
 
@@ -329,12 +315,6 @@ class Box(rigid.Box, planar.Box, Diagram):
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
         self._time_step = time_step
-
-    def __repr__(self):
-        if self.is_dagger:
-            return repr(self.dagger()) + ".dagger()"
-        time_step = f", time_step={self.time_step}" if self.time_step else ""
-        return rigid.Box.__repr__(self)[:-1] + time_step + ")"
 
     def __str__(self):
         if self.args and not self.z:
@@ -351,14 +331,15 @@ class Box(rigid.Box, planar.Box, Diagram):
         """ Whether the box is a conjugate, i.e. the transpose of a dagger. """
         return self.is_dagger and bool(self.z)
 
-    def to_drawing(self):
-        result = super().to_drawing()
+    def to_drawing(self, args=None):
+        result = super().to_drawing(args)
         if not self.args:
             result.is_conjugate = self.is_conjugate
         return result
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+@Diagram.extend
 class Cup(rigid.Cup, Box):
     """
     A pivotal cup is a rigid cup of pivotal types.
@@ -370,10 +351,11 @@ class Cup(rigid.Cup, Box):
 
     def dagger(self) -> Cap:
         """ The dagger of a pivotal cup. """
-        return self.cap_factory(self.left, self.right)
+        return self.Cap(self.left, self.right)
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
+@Diagram.extend
 class Cap(rigid.Cap, Box):
     """
     A pivotal cap is a rigid cap of pivotal types.
@@ -385,10 +367,11 @@ class Cap(rigid.Cap, Box):
 
     def dagger(self) -> Cup:
         """ The dagger of a pivotal cap. """
-        return self.cup_factory(self.left, self.right)
+        return self.Cup(self.left, self.right)
 
 
-class TemperleyLieb(Box):
+@Diagram.factory
+class TemperleyLieb(Diagram.Box):
     """
     A morphism of the free pivotal category on no boxes, i.e. a planar
     matching of the boundary points of a rectangle: every point of the
@@ -420,27 +403,30 @@ class TemperleyLieb(Box):
 
     Example
     -------
-    >>> x, y = Ty('x'), Ty('y')
-    >>> snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
-    >>> assert snake.foliation() == Id(x)
-    >>> loop = Cap(x, x.r) >> Cup(x, x.r)
+    >>> X, Y = map(Ty, "XY")
+    >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> assert snake.foliation() == Id(X)
+    >>> loop = Cap(X, X.r) >> Cup(X, X.r)
     >>> assert loop.foliation() == TemperleyLieb(
-    ...     Ty(), Ty(), [], [(0, [(x, [])])])
-    >>> cups = Cup(x, x.r) @ y >> y @ Cap(x, x.r)
+    ...     Ty(), Ty(), [], [(0, [(X, [])])])
+    >>> cups = Cup(X, X.r) @ Y >> Y @ Cap(X, X.r)
     >>> assert cups.foliation() == TemperleyLieb(
-    ...     x @ x.r @ y, y @ x @ x.r, [(0, 1), (2, 3), (4, 5)])
+    ...     X @ X.r @ Y, Y @ X @ X.r, [(0, 1), (2, 3), (4, 5)])
 
     A matching draws as its cups and caps, see :meth:`to_generators`, into
     which :meth:`~discopy.monoidal.Diagram.foliation` fuses runs of them.
 
     >>> cups.foliation().draw(
-    ...     doctest='docs/_static/pivotal/temperley-lieb.svg', figsize=(3, 2))
+    ...     doctest="docs/_static/pivotal/temperley-lieb.svg", figsize=(3, 2))
 
     .. image:: /_static/pivotal/temperley-lieb.svg
         :align: center
     """
     serialised_attrs = ("dom", "cod", "pairs", "loops")
     planar = True
+
+    def __new__(cls, *_, **__):
+        return super().__new__(cls)  # its arguments are no data of a box
 
     def __init__(self, dom: Ty, cod: Ty, pairs: Iterable[Sequence[int]],
                  loops: Iterable = ()):
@@ -472,9 +458,9 @@ class TemperleyLieb(Box):
         codomain follow, from ``len(dom) + 1``. The two sides of the strip
         join the first and the last intervals of each.
 
-        >>> x = Ty('x')
-        >>> assert TemperleyLieb(x, x, [(0, 1)]).faces == (0, 1, 0, 1)
-        >>> assert TemperleyLieb(x @ x.r, Ty(), [(0, 1)]).faces == (0, 1, 0, 0)
+        >>> X = Ty("X")
+        >>> assert TemperleyLieb(X, X, [(0, 1)]).faces == (0, 1, 0, 1)
+        >>> assert TemperleyLieb(X @ X.r, Ty(), [(0, 1)]).faces == (0, 1, 0, 0)
         """
         n, m = len(self.dom), len(self.cod)
         root = list(range(n + m + 2))
@@ -506,9 +492,9 @@ class TemperleyLieb(Box):
         Parameters:
             tree : A pair of the label of a loop and a forest of loops.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert TemperleyLieb.normal_tree((x, [(y, []), (x, [])]))\\
-        ...     == (x, ((x, ()), (y, ())))
+        >>> X, Y = map(Ty, "XY")
+        >>> assert TemperleyLieb.normal_tree((X, [(Y, []), (X, [])]))\\
+        ...     == (X, ((X, ()), (Y, ())))
         """
         label, children = tree
         return label, TemperleyLieb.normal_forest(children)
@@ -521,9 +507,9 @@ class TemperleyLieb(Box):
         Parameters:
             forest : An iterable of trees of loops.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> assert TemperleyLieb.normal_forest([(y, []), (x, [])])\\
-        ...     == ((x, ()), (y, ()))
+        >>> X, Y = map(Ty, "XY")
+        >>> assert TemperleyLieb.normal_forest([(Y, []), (X, [])])\\
+        ...     == ((X, ()), (Y, ()))
         """
         key = lambda tree: (repr(tree[0]), tuple(map(key, tree[1])))
         return tuple(sorted(map(TemperleyLieb.normal_tree, forest), key=key))
@@ -537,9 +523,9 @@ class TemperleyLieb(Box):
         Parameters:
             loops : Pairs of an interval of the boundary and a forest.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> line = TemperleyLieb(x, x, [(0, 1)])
-        >>> assert line.normal_loops([(2, [(y, [])])]) == ((0, ((y, ()), )), )
+        >>> X, Y = map(Ty, "XY")
+        >>> line = TemperleyLieb(X, X, [(0, 1)])
+        >>> assert line.normal_loops([(2, [(Y, [])])]) == ((0, ((Y, ()), )), )
         """
         result, faces = {}, self.faces
         for interval, forest in loops:
@@ -553,9 +539,9 @@ class TemperleyLieb(Box):
         """
         The label of each loop, at any depth.
 
-        >>> x, y = Ty('x'), Ty('y')
-        >>> nested = TemperleyLieb(Ty(), Ty(), [], [(0, [(x, [(y, [])])])])
-        >>> assert nested.labels == (x, y)
+        >>> X, Y = map(Ty, "XY")
+        >>> nested = TemperleyLieb(Ty(), Ty(), [], [(0, [(X, [(Y, [])])])])
+        >>> assert nested.labels == (X, Y)
         """
         def flat(forest):
             return tuple(label for tree in forest
@@ -573,10 +559,10 @@ class TemperleyLieb(Box):
             top : The new interval of each interval of the domain.
             bottom : The new interval of each interval of the codomain.
 
-        >>> x = Ty('x')
-        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(x, [])])])
+        >>> X = Ty("X")
+        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(X, [])])])
         >>> assert loop.moved_loops(lambda i: i + 1, None)\\
-        ...     == ((1, ((x, ()), )), )
+        ...     == ((1, ((X, ()), )), )
         """
         n = len(self.dom)
         return tuple((top(face) if face <= n else bottom(face - n - 1),
@@ -596,10 +582,10 @@ class TemperleyLieb(Box):
             other : The matching below.
             new : The new loops.
 
-        >>> x = Ty('x')
-        >>> cap = TemperleyLieb(Ty(), x @ x.r, [(0, 1)])
-        >>> assert cap.composite_loops(cap.dagger(), [(0, x)])\\
-        ...     == ((0, [(x, [])]), )
+        >>> X = Ty("X")
+        >>> cap = TemperleyLieb(Ty(), X @ X.r, [(0, 1)])
+        >>> assert cap.composite_loops(cap.dagger(), [(0, X)])\\
+        ...     == ((0, [(X, [])]), )
         """
         n, m = len(self.dom), len(self.cod)
         offset = n + m + 2
@@ -645,8 +631,8 @@ class TemperleyLieb(Box):
         """
         Whether no two strands cross, going round the boundary.
 
-        >>> x = Ty('x')
-        >>> assert TemperleyLieb(x, x, [(0, 1)]).is_planar
+        >>> X = Ty("X")
+        >>> assert TemperleyLieb(X, X, [(0, 1)]).is_planar
         """
         n, m = len(self.dom), len(self.cod)
         position = lambda i: i if i < n else 2 * n + m - 1 - i
@@ -658,8 +644,8 @@ class TemperleyLieb(Box):
         """
         Whether the matching is the identity.
 
-        >>> x = Ty('x')
-        >>> assert TemperleyLieb(x, x, [(0, 1)]).is_identity
+        >>> X = Ty("X")
+        >>> assert TemperleyLieb(X, X, [(0, 1)]).is_identity
         """
         n = len(self.dom)
         return len(self.cod) == n and not self.loops\
@@ -691,9 +677,9 @@ class TemperleyLieb(Box):
         Parameters:
             show : ``repr`` or ``str``.
 
-        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty('x'), [])])])
+        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty("X"), [])])])
         >>> loop.loops_repr(str)
-        '[(0, [(x, [])])]'
+        '[(0, [(X, [])])]'
         """
         def forest(trees):
             return "[" + ", ".join(
@@ -711,9 +697,9 @@ class TemperleyLieb(Box):
         Parameters:
             layer : The layer.
 
-        >>> x = Ty('x')
-        >>> assert TemperleyLieb.from_layer(Layer(x, Cup(x.r, x)))\\
-        ...     == TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
+        >>> X = Ty("X")
+        >>> assert TemperleyLieb.from_layer(Layer(X, Cup(X.r, X)))\\
+        ...     == TemperleyLieb(X @ X.r @ X, X, [(0, 3), (1, 2)])
         """
         parts = []
         for value in layer:
@@ -757,25 +743,25 @@ class TemperleyLieb(Box):
         Parameters:
             other : The matching below.
 
-        >>> x = Ty('x')
-        >>> cap, cup = TemperleyLieb(Ty(), x @ x.r, [(0, 1)]),\\
-        ...     TemperleyLieb(x @ x.r, Ty(), [(0, 1)])
-        >>> assert cap.compose(cup).loops == ((0, ((x, ()), )), )
+        >>> X = Ty("X")
+        >>> cap, cup = TemperleyLieb(Ty(), X @ X.r, [(0, 1)]),\\
+        ...     TemperleyLieb(X @ X.r, Ty(), [(0, 1)])
+        >>> assert cap.compose(cup).loops == ((0, ((X, ()), )), )
         """
         assert_iscomposable(self, other)
         n, m, k = len(self.dom), len(self.cod), len(other.cod)
         link = {}
         for i, j in self.pairs:
-            a, b = [('a', i) if i < n else ('m', i - n) for i in (i, j)]
+            a, b = [("a", i) if i < n else ("m", i - n) for i in (i, j)]
             link.setdefault(a, []).append(b)
             link.setdefault(b, []).append(a)
         for i, j in other.pairs:
-            a, b = [('m', i) if i < m else ('c', i - m) for i in (i, j)]
+            a, b = [("m", i) if i < m else ("c", i - m) for i in (i, j)]
             link.setdefault(a, []).append(b)
             link.setdefault(b, []).append(a)
         seen, pairs = set(), []
-        for start in [('a', i) for i in range(n)] + [
-                ('c', i) for i in range(k)]:
+        for start in [("a", i) for i in range(n)] + [
+                ("c", i) for i in range(k)]:
             if start in seen:
                 continue
             previous, point = None, start
@@ -785,15 +771,15 @@ class TemperleyLieb(Box):
                     or link[point]
                 previous, point = point, after[0]
                 seen.add(point)
-                if point[0] != 'm':
+                if point[0] != "m":
                     break
             pairs.append(tuple(
-                i if side == 'a' else n + i for side, i in (start, point)))
+                i if side == "a" else n + i for side, i in (start, point)))
         new = []
         for j in range(m):
-            if ('m', j) in seen:
+            if ("m", j) in seen:
                 continue
-            previous, point = None, ('m', j)
+            previous, point = None, ("m", j)
             while point not in seen:
                 seen.add(point)
                 after = [x for x in link[point] if x != previous]\
@@ -811,8 +797,8 @@ class TemperleyLieb(Box):
         Parameters:
             other : The matching to compose with.
 
-        >>> x = Ty('x')
-        >>> cap = TemperleyLieb(Ty(), x @ x.r, [(0, 1)])
+        >>> X = Ty("X")
+        >>> cap = TemperleyLieb(Ty(), X @ X.r, [(0, 1)])
         >>> assert cap.fuse(cap[::-1]).loops
         """
         result = self.compose(other)
@@ -824,17 +810,17 @@ class TemperleyLieb(Box):
         removed innermost first by cups, then those of the codomain are
         added outermost first by caps.
 
-        >>> x = Ty('x')
-        >>> matching = TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
-        >>> assert matching.to_generators() == x @ Cup(x.r, x)
+        >>> X = Ty("X")
+        >>> matching = TemperleyLieb(X @ X.r @ X, X, [(0, 3), (1, 2)])
+        >>> assert matching.to_generators() == X @ Cup(X.r, X)
         """
         def grow(result, at, forest):
             for label, children in forest:
                 cod = result.cod
-                result = result >> cod[:at] @ self.cap_factory(
+                result = result >> cod[:at] @ self.Cap(
                     label, label.r) @ cod[at:]
                 result = grow(result, at + 1, children)
-                result = result >> cod[:at] @ self.cup_factory(
+                result = result >> cod[:at] @ self.Cup(
                     label, label.r) @ cod[at:]
             return result
 
@@ -855,7 +841,7 @@ class TemperleyLieb(Box):
                 result = grow(result, face, forest)
         for i in innermost(list(range(n)), matched):
             cod = result.cod
-            result = result >> cod[:i] @ self.cup_factory(
+            result = result >> cod[:i] @ self.Cup(
                 cod[i:i + 1], cod[i + 1:i + 2]) @ cod[i + 2:]
         typ, steps = self.cod, []
         for i in innermost(list(range(n, n + len(self.cod))), matched):
@@ -863,7 +849,7 @@ class TemperleyLieb(Box):
             typ = typ[:i] @ typ[i + 2:]
         for i, left, right in steps[::-1]:
             cod = result.cod
-            result = result >> cod[:i] @ self.cap_factory(left, right)\
+            result = result >> cod[:i] @ self.Cap(left, right)\
                 @ cod[i:]
         for face, forest in self.loops:
             if face > n:
@@ -879,24 +865,24 @@ class TemperleyLieb(Box):
         Serialise a matching, see :func:`~discopy.utils.dumps`.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = Ty('x')
-        >>> matching = TemperleyLieb(x @ x.r @ x, x, [(0, 3), (1, 2)])
+        >>> X = Ty("X")
+        >>> matching = TemperleyLieb(X @ X.r @ X, X, [(0, 3), (1, 2)])
         >>> assert loads(dumps(matching)) == matching
         """
         result = dict(
             factory=factory_name(type(self)), dom=self.dom.to_tree(),
             cod=self.cod.to_tree(), pairs=list(map(list, self.pairs)))
         if self.loops:
-            result['loops'] = self.loops_to_tree()
+            result["loops"] = self.loops_to_tree()
         return result
 
     def loops_to_tree(self) -> list:
         """
         The loops as nested lists, see :meth:`to_tree`.
 
-        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty('x'), [])])])
+        >>> loop = TemperleyLieb(Ty(), Ty(), [], [(0, [(Ty("X"), [])])])
         >>> assert TemperleyLieb.loops_from_tree(loop.loops_to_tree())\\
-        ...     == [(0, [(Ty('x'), [])])]
+        ...     == [(0, [(Ty("X"), [])])]
         """
         forest = lambda trees: [
             [label.to_tree(), forest(children)] for label, children in trees]
@@ -918,9 +904,9 @@ class TemperleyLieb(Box):
 
     @classmethod
     def from_tree(cls, tree: dict) -> TemperleyLieb:
-        dom, cod = map(from_tree, (tree['dom'], tree['cod']))
-        return cls(dom, cod, tree['pairs'],
-                   cls.loops_from_tree(tree.get('loops', [])))
+        dom, cod = map(from_tree, (tree["dom"], tree["cod"]))
+        return cls(dom, cod, tree["pairs"],
+                   cls.loops_from_tree(tree.get("loops", [])))
 
     def dagger(self) -> TemperleyLieb:
         n, m = len(self.dom), len(self.cod)
@@ -946,10 +932,10 @@ class TemperleyLieb(Box):
         matching. A generator interrupts the run, from which point the
         layers are those of an ordinary :meth:`.monoidal.Diagram.tensor`.
 
-        >>> x = Ty('x')
-        >>> cup = TemperleyLieb(x @ x.r, Ty(), [(0, 1)])
-        >>> assert cup.tensor(x)\\
-        ...     == TemperleyLieb(x @ x.r @ x, x, [(0, 1), (2, 3)])
+        >>> X = Ty("X")
+        >>> cup = TemperleyLieb(X @ X.r, Ty(), [(0, 1)])
+        >>> assert cup.tensor(X)\\
+        ...     == TemperleyLieb(X @ X.r @ X, X, [(0, 1), (2, 3)])
         """
         result, i = self, 0
         while i < len(others) and (
@@ -975,34 +961,18 @@ class TemperleyLieb(Box):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-class Sum(rigid.Sum, planar.Sum, Box):
-    """
-    A pivotal sum is a sum of pivotal diagrams.
-
-    Parameters:
-        terms (tuple[Diagram, ...]) : The terms of the formal sum.
-        dom (Ty) : The domain of the formal sum.
-        cod (Ty) : The codomain of the formal sum.
-    """
-
-
-class Functor(rigid.Functor, planar.Functor):
+@Diagram.extend
+class Functor:
     """
     A pivotal functor is a rigid functor on a pivotal category. It sends a
     :class:`TemperleyLieb` to the image of its cups and caps, fused into
     one matching again in a free pivotal codomain.
 
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
-
-    >>> x = Ty('x')
-    >>> matching = TemperleyLieb(x @ x.r, x @ x.r, [(0, 1), (2, 3)])
+    >>> X = Ty("X")
+    >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
     >>> assert Functor.id(Diagram)(matching) == matching
     """
-    dom = cod = Diagram
+    requires = PivotalCategory
 
     def __call__(self, other):
         if isinstance(other, TemperleyLieb):
@@ -1012,13 +982,7 @@ class Functor(rigid.Functor, planar.Functor):
         return super().__call__(other)
 
 
-Feedback, Feedforward, Trace, Wait = feedback.structural_boxes(Diagram, Box)
-Diagram.box_factory = Box
-Diagram.functor_factory = Functor
-Diagram.cup_factory, Diagram.cap_factory = Cup, Cap
-Diagram.temperley_lieb_factory = TemperleyLieb
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
-Diagram.sum_factory = Sum
 CMap = cmap.CMap[Diagram]
 Id = Diagram.id
 
@@ -1031,3 +995,5 @@ __getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})
 
 
 Bubble = Box.from_args
+
+export(__name__)

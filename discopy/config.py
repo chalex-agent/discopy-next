@@ -32,7 +32,7 @@ from typing import Any, Callable
 
 from discopy.utils import text_width
 
-DEFAULT_BACKEND = 'numpy'
+DEFAULT_BACKEND = "numpy"
 OVERRIDE_DOCTEST_IMAGES = False
 NUMPY_THRESHOLD = 16
 MAX_EINSUM_INDICES = 52
@@ -100,8 +100,21 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.name if box.name.isidentifier() else "symbol")
 }
 
+
+def wire_label(ob) -> str:
+    """
+    The label of a wire: ``x: X`` when it carries a variable ``x``.
+
+    >>> from discopy.cat import Ob
+    >>> print(wire_label(Ob("X")), wire_label(Ob("X").named("x")))
+    X x: X
+    """
+    variable = getattr(ob, "variable", None)
+    return f"{variable}: {ob}" if variable else str(ob)
+
+
 WIRE_DRAWING_ATTRIBUTES = {
-    "right_margin": lambda ob: text_width(str(ob)),
+    "right_margin": lambda ob: text_width(wire_label(ob)),
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -150,13 +163,13 @@ TRANSPARENT = "none"
 
 #: Mapping from tikz colors to hexcodes.
 COLORS = {
-    "white": '#ffffff',
-    "red": '#e8a5a5',
-    "green": '#d8f8d8',
-    "blue": '#776ff3',
-    "yellow": '#f7f700',
-    "gray": '#cccccc',
-    "black": '#000000',
+    "white": "#ffffff",
+    "red": "#e8a5a5",
+    "green": "#d8f8d8",
+    "blue": "#776ff3",
+    "yellow": "#f7f700",
+    "gray": "#cccccc",
+    "black": "#000000",
 }
 
 
@@ -168,7 +181,7 @@ def darken(hexcode, factor=0.6):
     colour filling its front, see
     :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_twist`.
     """
-    return '#' + ''.join(f'{round(int(hexcode[i:i + 2], 16) * factor):02x}'
+    return "#" + "".join(f"{round(int(hexcode[i:i + 2], 16) * factor):02x}"
                          for i in (1, 3, 5)) + hexcode[7:]
 
 
@@ -191,9 +204,9 @@ DUAL_RAIL_TWIST_TILT = .25
 
 #: Mapping from tikz shapes to matplotlib shapes.
 SHAPES = {
-    "rectangle": 's',
-    "triangle_up": '^',
-    "triangle_down": 'v',
-    "circle": 'o',
-    "plus": '+',
+    "rectangle": "s",
+    "triangle_up": "^",
+    "triangle_down": "v",
+    "circle": "o",
+    "plus": "+",
 }
