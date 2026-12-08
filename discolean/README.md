@@ -94,8 +94,8 @@ Both forbid empty identity wires and adjacent plumbing in their normalised
 word. `Monoidal.Layer.valid` computes this contract; `Layer.ofComponents`
 takes its truth as a proof parameter and stores the word without rewriting
 it. This is the constructor for already normalised components, not an
-implementation of Python's `Layer.normalise`. The reflection of the boolean
-check into the layer's invariant fields is a proof stub.
+implementation of Python's `Layer.normalise`. The boolean check is proved to
+give the layer's invariant fields.
 
 `Symmetric.Permutation.ofList X indices` requires the indices to have the
 length of `X`, to be distinct and to lie in range. Its codomain is read as

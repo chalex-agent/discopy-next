@@ -41,15 +41,40 @@ structure Layer (P : Plumbing S) where
 
 namespace Layer
 
+theorem isChain_of_zip_all : ∀ {cs : List (Component P)},
+    (cs.zip cs.tail).all (fun (a, b) => a.isBox || b.isBox) = true →
+    cs.IsChain (fun a b => a.isBox ∨ b.isBox)
+  | [], _ => List.IsChain.nil
+  | [_], _ => List.isChain_singleton _
+  | a :: b :: t, h => by
+    simp only [List.tail_cons, List.zip_cons_cons, List.all_cons, Bool.and_eq_true] at h
+    rw [List.isChain_cons_cons]
+    exact ⟨by simpa using h.1, isChain_of_zip_all (cs := b :: t) h.2⟩
+
+/-- The layer of a word that passes `valid`, Python's `Layer.__init__`. -/
 def ofComponents (inside : List (Component P))
-    (_valid : valid inside = true := by typecheck) : Layer P :=
-  ⟨inside, sorry, sorry, sorry⟩
+    (h : valid inside = true := by typecheck) : Layer P :=
+  ⟨inside,
+    by simp only [valid, Bool.and_eq_true] at h; exact h.1.1,
+    by simp only [valid, Bool.and_eq_true] at h; exact isChain_of_zip_all h.1.2,
+    by
+      simp only [valid, Bool.and_eq_true, Bool.or_eq_true] at h
+      rcases h.2 with hb | hp
+      · exact .inl hb
+      · split at hp
+        · exact .inr ⟨_, rfl, by simpa using hp⟩
+        · cases hp⟩
 
 def box (b : S.Box) : Layer P :=
   ⟨[.box b], rfl, List.isChain_singleton _, .inl rfl⟩
 
 def plumbing (p : P.Ar) (_nonidentity : p ≠ P.id (P.dom p) := by typecheck) : Layer P :=
-  ⟨[.plumbing p], sorry, List.isChain_singleton _, .inr ⟨p, rfl, _nonidentity⟩⟩
+  ⟨[.plumbing p], by
+    simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.not_eq_true',
+      Component.isEmpty, decide_eq_false_iff_not]
+    intro e
+    exact _nonidentity (by rw [e, Plumbing.dom_id]),
+    List.isChain_singleton _, .inr ⟨p, rfl, _nonidentity⟩⟩
 
 def Component.dom : Component P → Ty S
   | .plumbing p => P.dom p
