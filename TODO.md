@@ -8,7 +8,7 @@
 - [x] 1: measured false: diagram.Ob has a time_step and str(Z(1, 1)) is 'Z(1, 1)'; reply with the evidence
 - [x] 2: BBS dagger and conjugate rebuild, so a delayed beam splitter stays delayed
 - [x] 3: ZBox.is_close compares the type of the legs
-- [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:10 4: the changelog links #990
+- [x] 4: the changelog links #990
 - [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:14 5: measured false: the optyx diagram delays, Feedback.delay's doctest and test pass; reply with the evidence
 - [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:14 6: ZBox.dagger and conjugate build type(self)
 - [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 01:14 7: the changelog says how Measure and Encode delay apart from the maps
