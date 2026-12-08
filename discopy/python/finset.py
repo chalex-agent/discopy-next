@@ -91,8 +91,7 @@ class Function(
     ob = Nat
 
     def __post_init__(self):
-        self.dom = self.dom if isinstance(self.dom, Nat) else Nat(self.dom)
-        self.cod = self.cod if isinstance(self.cod, Nat) else Nat(self.cod)
+        self.dom, self.cod = map(self.ob.cast, (self.dom, self.cod))
         if isinstance(self.inside, dict):
             self.inside = [self.inside[i] for i in range(len(self.dom))]
         self.inside = [index(i) for i in self.inside]
@@ -383,7 +382,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
             )
         if sorted(inside) != list(range(size)):
             raise ValueError(messages.NOT_A_PERMUTATION.format(size, inside))
-        super().__init__(list(inside), Nat(size), Nat(size))
+        Function.__init__(self, list(inside), Nat(size), Nat(size))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, max_size=3):
@@ -420,7 +419,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     def __getitem__(self, key: int | slice) -> int | tuple[int, ...]:
         if isinstance(key, slice):
             return tuple(self)[key]
-        return super().__getitem__(key)
+        return Function.__getitem__(self, key)
 
     def __repr__(self) -> str:
         return factory_name(type(self)) + f"({tuple(self)!r})"
@@ -433,7 +432,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
             return tuple(self) == tuple(other)
         if isinstance(other, tuple):
             return tuple(self) == other
-        return super().__eq__(other)
+        return Function.__eq__(self, other)
 
     def __hash__(self) -> int:
         return hash(tuple(self))

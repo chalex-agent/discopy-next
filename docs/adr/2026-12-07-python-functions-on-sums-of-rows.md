@@ -17,7 +17,9 @@ merge](https://ampcode.com/threads/T-fa2f5638-2c19-4af2-b652-d250f928802b), firs
 notation the superclasses induce, `@` the class's tensor and the product `otimes` with no
 operator; then that the objects of a rig category are a near-semiring rather than a coloured
 monoid, folded into this merge; then "Go back to A: `Row` as the multiplicative view's
-objects".
+objects". Asked whether a rig category could be defined once with its two views extracted, they
+ruled for the rig on the additive class with the multiplicative fragment imported as extra
+structure, "an architecture that doesnt repeat anything", and to implement it.
 
 ## Decision
 
@@ -27,23 +29,37 @@ objects".
   normal form makes identities: the left distributor and the symmetry of the sum stay arrows,
   so the sum need not commute nor the product distribute on the left. `RigCategory.one()` is
   the `one()` of its objects.
+- A rig category is defined once, on its additive class, and both of its views are derived:
+  the class itself is the sum's, and `RigCategory.multiplicative()` is a subclass whose
+  `tensor` is `otimes` and whose objects are `NearSemiring.multiplicative()`, the objects with
+  `otimes` as `@`, `one()` as unit and a constructor that multiplies its generators. A functor
+  into the view reads the tensor of objects as their product. The structure beyond a monoidal
+  category of the view is a *fragment*, a class of methods that decorates itself with
+  `multiplicative`, whose name and module the view takes. The view copies the methods of the
+  classes of the rig rather than subclassing it, leaving out the structure of the sum, so that
+  `issubclass` tells what it has: a rig with no fragment, e.g. `finset.Function`, has a view
+  that is only a monoidal category, and the view of `python` is the closed cartesian traced
+  category its fragment says.
 - `python.additive.Function` is the rig category of Python functions. Its objects are
-  `additive.Ty`, sums of rows, a row being a `python.Ty`, i.e. a product of Python types.
-- Its multiplicative view is `python.multiplicative.Function`, the full subcategory on the sums
-  of one row, with the rows themselves as objects: `@` on a row is the product, so `python.Ty`
-  and every functor into `python.Function` keep their meaning. An arrow moves between the two
-  by `view`, which wraps or unwraps its row; `additive.Ty.cast` refuses a row.
+  `additive.Ty`, sums of rows, a row being a `python.function.Ty`, i.e. a list of Python types.
+- `python.multiplicative` is only the two fragments of its view: `Ty`, the positions of a sum of
+  one row, so that `python.Ty(int, str)` is int × str with length two, and `Function`, the swap,
+  copy, exponentials and fixed point of the product. Everything else, the call, the arguments,
+  the tensor and the plumbing, is the rig's.
 - A function on several rows takes its tag as its last positional argument, a function on one
   row none, so that a function of either module is called as before.
-- Every structural function is one `additive.Function.reindex(phi, dom, cod, psi)`; the
-  multiplicative `tensor` is the `otimes` of the rig, seen through `view`.
+- Every structural function of either view is one `additive.Function.reindex(phi, dom, cod,
+  psi)`, the swap and copy of the product included, on sums of any number of rows.
 
 ## Consequences
 
-- This supersedes, for `python` alone, the generic multiplicative view the rigs record plans:
-  `python.additive.Function.multiplicative()` is `python.multiplicative.Function`, not a
-  derived subclass. The functors into `finset.Function`'s derived view still fail on a tensor
-  of objects.
+- The objects of a view are not those of its rig: they differ in their class, and an arrow or
+  an object moves between the two by `view`, a copy of another class. `python.Ty` is no longer
+  `monoidal.List[type]`: its `inside` is its one row, and `len` and slicing read the row.
+- `ty` reads a decorated fragment as the view's class, without the rig it extends.
+- The classes of a rig call their bases by name, never by a bare `super()`, which a copied
+  method cannot resolve: `finset.Permutation` does so now. An arrow of the view is not an
+  instance of the rig, and `view` moves it between the two.
 - The tag is positional where the rigs record has it by keyword, so a lambda taking
   `(obj, tag)` or `(obj, n=0)` keeps working. A function on one row no longer takes a tag
   `0`: a caller that does not know how many rows the domain has passes `dom.join(values, tag)`.

@@ -88,7 +88,8 @@ from discopy.testable import (
 from discopy.kleisli import channel
 from discopy.kleisli.monad import Maybe, Monad, Powerset, Seed, Subdistribution
 from discopy.python import function
-from discopy.python.multiplicative import Function, Ty
+from discopy.python.function import Ty
+from discopy.python.multiplicative import Function
 from discopy.utils import (
     assert_iscomposable, assert_ismember, category, factory_name)
 

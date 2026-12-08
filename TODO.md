@@ -14,5 +14,6 @@
 - [x] `Dims` an instance of `NearSemiring`, losing the four axioms it states
 - [x] ADR recording option A, the near-semiring bound and the positional tag
 - [x] changelog fragment, docs and tests; next-checks and the python cells of the property matrix
+- [x] derive the multiplicative view of a rig, its objects included, with the structure of the product given by a fragment (daydream6728: "Implement all of this")
 - [ ] enrol `python.additive.Function` in the property matrix: a strategy of tabled functions, with a trace that terminates on what it draws
 - [ ] ask whether `Nat` is a `NearSemiring` at every level: it adds 172 cells to the matrix, four per level's `Nat`

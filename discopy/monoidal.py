@@ -375,7 +375,7 @@ class List[Atom](Monoid["List"], TestableGeneric):
     with concatenation as :meth:`tensor` and the empty list as unit.
 
     ``List[X]`` is the free monoid on ``X`` the way ``Hypergraph[C]`` is the
-    hypergraph category over a category ``C``, e.g. ``python.Function.ob``
+    hypergraph category over a category ``C``, e.g. ``python.function.Ty``
     is ``List[type]``, the free monoid on Python's ``type``. It has a single,
     trivial colour: :class:`Ty` is the free *coloured* monoid, with
     :class:`Colour` boundaries on its :class:`Wire` generators, and
@@ -399,10 +399,10 @@ class List[Atom](Monoid["List"], TestableGeneric):
     generator the library uses: ``repr`` is such an expression for an
     ``int``, and for a class it is not — ``repr(int)`` is ``<class 'int'>``
     where the name ``int`` is what reads back — so the free monoid on
-    Python's ``type``, i.e. :obj:`~discopy.python.Ty`, prints its atoms with
-    :func:`.factory_name` instead. A generator with no such representation
-    at all, e.g. ``object()``, has no transparent list until it overrides the
-    hook.
+    Python's ``type``, i.e. :obj:`~discopy.python.function.Ty`, prints its
+    atoms with :func:`.factory_name` instead. A generator with no such
+    representation at all, e.g. ``object()``, has no transparent list until
+    it overrides the hook.
 
     >>> from discopy import monoidal
     >>> x = List[type](int, str)
@@ -462,8 +462,8 @@ class List[Atom](Monoid["List"], TestableGeneric):
 
     def __hash__(self):
         """
-        A list's generators can themselves be classes, `python.Ty` being
-        `List[type]`, and a class hashes as its address: those take their
+        A list's generators can themselves be classes, `python.function.Ty`
+        being `List[type]`, and a class hashes as its address: those take their
         :func:`~discopy.utils.factory_key` here, as a setoid's leading
         component does.
         """
@@ -503,7 +503,7 @@ class List[Atom](Monoid["List"], TestableGeneric):
         :func:`testable.values` samples, the free monoid on any other
         generator having no strategy yet.
 
-        >>> from discopy.python import Ty
+        >>> from discopy.python.function import Ty
         >>> generator = Ty.generator_strategy().example()
         >>> assert generator in map(Ty, testable.VALUES)
         """

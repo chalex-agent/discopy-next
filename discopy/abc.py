@@ -93,7 +93,7 @@ from functools import wraps
 from inspect import signature
 from math import prod
 from operator import index
-from types import FunctionType, NoneType
+from types import NoneType
 from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
@@ -409,6 +409,68 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
         return other
 
 
+UNCOPIED = (
+    "__dict__", "__weakref__", "__module__", "__qualname__", "__doc__",
+    "__abstractmethods__", "_abc_impl", "__parameters__", "__orig_bases__",
+    "__type_params__", "multiplicative_view")
+""" The attributes of a class that its multiplicative view does not copy. """
+
+
+def derive(cls: type, fragment: type | None, body: dict,
+           bases: tuple[type, ...] = ()) -> type:
+    """
+    The multiplicative view of a :class:`NearSemiring` or a
+    :class:`RigCategory` ``cls``, made once and kept as its
+    ``multiplicative_view``: a subclass of ``cls`` with the methods ``body``
+    derives, then those of ``fragment``, the structure the view has beyond
+    them, whose bases it takes too, and whose name and module it takes. With
+    no fragment, it is ``Multiplicative`` followed by the name of ``cls``,
+    bound in the module of ``cls`` so that it reads back from its ``repr``.
+
+    Parameters:
+        cls : The class the view is of.
+        fragment : The class of its extra structure, or :obj:`None`.
+        body : The methods the view derives.
+        bases : The bases of the view other than those of ``fragment``, by
+            default ``cls`` alone.
+
+    >>> assert Nat.multiplicative().__name__ == "MultiplicativeNat"
+    """
+    own = {} if fragment is None else {
+        key: value for key, value in vars(fragment).items()
+        if key not in ("__dict__", "__weakref__")}
+    bases = (*(() if fragment is None else (
+        base for base in fragment.__bases__ if base is not object)),
+        *(bases or (cls, )))
+    name = f"Multiplicative{cls.__name__}" if fragment is None\
+        else fragment.__name__
+    view = type(name, tuple(dict.fromkeys(bases)), {
+        **body, "strategy": unavailable(name, "strategy", cls.__name__),
+        "__module__": cls.__module__,
+        "__doc__": f"The multiplicative view of {cls.__name__}.", **own})
+    if fragment is None:
+        setattr(sys.modules[cls.__module__], name, view)
+    cls.multiplicative_view = view
+    return view
+
+
+def unavailable(view: str, name: str, cls: str) -> classmethod:
+    """
+    A method ``name`` of the multiplicative ``view`` of ``cls`` that it does
+    not have, being that of the sum, which raises ``NotImplementedError``.
+
+    >>> unavailable("MultiplicativeNat", "strategy", "Nat").__func__()
+    Traceback (most recent call last):
+    ...
+    NotImplementedError: MultiplicativeNat has no strategy: that of Nat is \
+for the sum.
+    """
+    def method(*_, **__):
+        raise NotImplementedError(
+            messages.NOT_MULTIPLICATIVE.format(view, name, cls))
+    return classmethod(method)
+
+
 class NearSemiring[C0, C1: NearSemiring](ColouredMonoid[C0, C1]):
     """
     A right `near-semiring <https://ncatlab.org/nlab/show/near-ring>`_ with
@@ -438,6 +500,60 @@ class NearSemiring[C0, C1: NearSemiring](ColouredMonoid[C0, C1]):
     @abstractmethod
     def one(cls) -> C1:
         """ The unit of the product. """
+
+    @classmethod
+    def view(cls, x: C1) -> C1:
+        """
+        The same element seen in ``cls``, a copy of it of that class: the
+        two views of a near-semiring share their elements and differ in
+        their tensor alone, see :meth:`multiplicative`.
+
+        >>> times = Nat.multiplicative()
+        >>> assert Nat.view(times.view(Nat(2)) @ Nat(3)) == Nat(6)
+        """
+        result = copy(x)
+        result.__class__ = cls
+        return result
+
+    @classmethod
+    def multiplicative[F](cls, fragment: type[F] | None = None) -> type[F]:
+        """
+        The view whose tensor ``@`` is the product: a subclass of ``cls``
+        made once and bound in its module, whose :meth:`tensor` is
+        :meth:`otimes` and whose unit ``cls()`` is :meth:`one`, so that its
+        elements are built as the product of their generators, e.g.
+        ``Nat.multiplicative()(2, 3) == Nat.multiplicative()(6)``.
+
+        Parameters:
+            fragment : A class of methods the view has beyond those it
+                derives, e.g. the positions of a product, whose name and
+                module the view takes, given once by decorating it.
+
+        >>> times = Nat.multiplicative()
+        >>> assert times() == times(1) and times(2) @ times(3) == times(6)
+        >>> assert times(2) ** 3 == times(8)
+        """
+        if "multiplicative_view" in vars(cls):
+            return cls.multiplicative_view
+
+        def __init__(self, *atoms):
+            self.__dict__.update(vars(cls.one().otimes(*map(cls.cast, atoms))))
+
+        def tensor(self, *others):
+            if not all(isinstance(other, cls) for other in others):
+                return NotImplemented  # This allows whiskering on the left.
+            view = type(self)
+            return view.view(cls.view(self).otimes(*map(cls.view, others)))
+
+        def __pow__(self, n_times):
+            return type(self)().tensor(*index(n_times) * [self])
+
+        def one(view):
+            return view.view(cls.one())
+
+        return derive(cls, fragment, {
+            "__init__": __init__, "tensor": tensor, "__pow__": __pow__,
+            "one": classmethod(one)})
 
     @axiom
     def times_associativity(
@@ -2782,12 +2898,13 @@ class RigCategory[C0: NearSemiring, C1: RigCategory](
     @classmethod
     def view(cls, arrow: C1) -> C1:
         """
-        The same arrow seen in ``cls``, a copy of it of that class: the two
-        views of a rig category share their arrows and differ in their
-        tensor alone.
+        The same arrow seen in ``cls``, a copy of it of that class with its
+        boundary seen in the objects of ``cls``: the two views of a rig
+        category share their arrows and differ in their tensor alone.
         """
         result = copy(arrow)
         result.__class__ = cls
+        result.dom, result.cod = map(cls.ob.view, (arrow.dom, arrow.cod))
         return result
 
     @classmethod
@@ -2796,52 +2913,65 @@ class RigCategory[C0: NearSemiring, C1: RigCategory](
         return cls
 
     @classmethod
-    def multiplicative(cls) -> type[MonoidalCategory[C0, C1]]:
+    def multiplicative[F](cls, fragment: type[F] | None = None
+                          ) -> type[F]:
         """
-        The view whose tensor is the product: a subclass of ``cls`` whose
-        :meth:`tensor` is :meth:`otimes`, made once and bound in the module
-        of ``cls``, so that its arrows read back from their ``repr``. It is
-        only monoidal: the structure ``cls`` has beyond a monoidal category,
-        e.g. its symmetry, and the sum raise ``NotImplementedError`` there,
-        being that of the sum. It is no category of its own in the property
-        matrix, whose laws type the tensor of objects as their ``@``, the
-        sum: the laws of the product are those of ``cls``.
+        The view whose tensor is the product, made once: a monoidal
+        category with the methods of ``cls``, whose :meth:`tensor` is
+        :meth:`otimes` and whose objects are those of ``cls`` seen with the
+        product as their tensor, see :meth:`NearSemiring.multiplicative`.
+        It copies the methods of the classes of ``cls`` rather than
+        subclassing it, without the structure of ``cls`` beyond a monoidal
+        category, e.g. its symmetry, merge and sum, which are those of the
+        sum, so that it is no :class:`SymmetricCategory` or
+        :class:`ComarkovCategory` unless a ``fragment`` gives it the
+        structure of the product, e.g. its swap and copy, as a class of
+        methods whose bases, name and module the view takes, see
+        :func:`derive`. It is no category of its own in the property
+        matrix: the laws of the product are those of ``cls``.
+
+        Parameters:
+            fragment : The structure of the product, given once by
+                decorating it.
 
         Example
         -------
         >>> from discopy.python.finset import Function
-        >>> Function.multiplicative().swap(1, 2)
-        Traceback (most recent call last):
-        ...
-        NotImplementedError: MultiplicativeFunction has no swap...
+        >>> times = Function.multiplicative()
+        >>> assert not issubclass(times, SymmetricCategory)
+        >>> assert not hasattr(times, "swap") and not hasattr(times, "merge")
+
+        A functor into it reads the tensor of objects as their product:
+
+        >>> from discopy.monoidal import Ty, Box, Functor
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> F = Functor({x: 3}, {f: times.id(times.ob(3))}, cod=times)
+        >>> assert F(f @ f).dom == F(x @ x) == times.ob(9)
         """
-        if "multiplicative_view" not in vars(cls):
-            def tensor(self, *others):
-                return view.view(cls.view(self).otimes(*map(cls.view, others)))
+        if "multiplicative_view" in vars(cls):
+            return cls.multiplicative_view
+        excluded = [
+            base for base in cls.__mro__ if base.__module__ == __name__
+            and not issubclass(MonoidalCategory, base)]
+        structure = {name for base in excluded for name in vars(base)}
+        copied = [
+            base for base in cls.__mro__ if base.__module__ != __name__
+            and any(issubclass(base, sum_base) for sum_base in excluded)]
+        methods = {
+            name: attr for base in reversed(copied)
+            for name, attr in vars(base).items()
+            if name not in structure and name not in UNCOPIED}
 
-            def unavailable(name):
-                def method(*_, **__):
-                    raise NotImplementedError(messages.NOT_MULTIPLICATIVE
-                                              .format(view.__name__, name,
-                                                      cls.__name__))
-                return method
+        def tensor(self, *others):
+            view = type(self)
+            return view.view(cls.view(self).otimes(*map(cls.view, others)))
 
-            structure = {
-                name: unavailable(name) for base in cls.__mro__
-                if base.__module__ == __name__ and issubclass(base, Category)
-                and not issubclass(MonoidalCategory, base)
-                and base is not RigCategory
-                for name, attr in vars(base).items()
-                if isinstance(attr, (classmethod, FunctionType))}
-            view = type(f"Multiplicative{cls.__name__}", (cls, ), {
-                **structure, "oplus": unavailable("oplus"),
-                "__or__": unavailable("oplus"),
-                "strategy": unavailable("strategy"),
-                "__module__": cls.__module__, "tensor": tensor,
-                "__doc__": f"The multiplicative view of {cls.__name__}."})
-            setattr(sys.modules[cls.__module__], view.__name__, view)
-            cls.multiplicative_view = view
-        return cls.multiplicative_view
+        return derive(cls, fragment, {
+            **methods, "view": vars(RigCategory)["view"], "tensor": tensor,
+            "ob": cls.ob.multiplicative()}, bases=(MonoidalCategory, *(
+                base for c in copied for base in c.__bases__
+                if base not in copied and base not in excluded)))
 
     @rule
     def times[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](

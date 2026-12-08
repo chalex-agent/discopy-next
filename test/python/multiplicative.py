@@ -125,17 +125,17 @@ def test_hash():
 
 
 def test_Functor_into_Function_folds_with_matmul():
-    from discopy import monoidal
+    from discopy import python
     from discopy.monoidal import Ty, Box, Functor
 
-    # python.Function.ob is the free monoid List[type], so a Functor folds the
-    # image of a type with the monoid product @, not tuple + (issue #728).
-    assert Function.ob is monoidal.List[type]
+    # python.Function.ob has the product as @, so a Functor folds the image
+    # of a type with it, not tuple + (issue #728).
+    assert Function.ob is python.Ty
     x = Ty("x")
     g = Box("g", x @ x, x)
     F = Functor(ob_map={x: bool}, ar_map={g: lambda a, b: a and b}, cod=Function)
-    assert F(x @ x) == F(x) @ F(x) == monoidal.List[type](bool, bool)
-    assert F(Ty()) == monoidal.List[type]()
+    assert F(x @ x) == F(x) @ F(x) == python.Ty(bool, bool)
+    assert F(Ty()) == python.Ty()
     assert F(g)(True, True) is True and F(g)(True, False) is False
 
 

@@ -1344,7 +1344,7 @@ def test_encode_layers():
 
 def test_List_repr():
     from discopy import cat, monoidal
-    from discopy.python import Ty as PyTy
+    from discopy.python.function import Ty as PyTy
 
     assert repr(List[int](2, 3)) == "monoidal.List[int](2, 3)"
     assert repr(List[type](int, str)) == "monoidal.List[type](int, str)"

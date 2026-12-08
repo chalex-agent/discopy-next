@@ -6,7 +6,7 @@ union as tensor ``@`` and the product of tuples as
 :meth:`~Function.otimes`.
 
 An object is a :class:`Ty`, a sum of rows, each row a product of Python
-types, i.e. a :class:`python.Ty <discopy.python.function.Ty>`. A function
+types, i.e. a :class:`function.Ty <discopy.python.function.Ty>`. A function
 on ``dom`` is called on the values of one row of ``dom`` followed by its
 tag, the index of the row, which is left out when ``dom`` has a single row.
 It returns the values of a row of ``cod``, a single value bare as in
@@ -110,14 +110,15 @@ monoidal.List[type](str, float))
         >>> assert Ty(int).split((1, )) == ((1, ), 0)
         >>> assert Ty(int, str).split(("a", 1)) == (("a", ), 1)
         """
-        return (args, 0) if len(self) == 1 else (args[:-1], args[-1])
+        return (args, 0) if len(self.inside) == 1\
+            else (args[:-1], args[-1])
 
     def join(self, xs: tuple, tag: int) -> tuple:
         """ The arguments of a function on ``self``, inverse to :meth:`split`.
 
         >>> assert Ty(int, str).join(("a", ), 1) == ("a", 1)
         """
-        return xs if len(self) == 1 else (*xs, tag)
+        return xs if len(self.inside) == 1 else (*xs, tag)
 
     def wrap(self, xs: tuple, tag: int):
         """
@@ -127,7 +128,8 @@ monoidal.List[type](str, float))
         >>> X = Ty(int, Row(str, str))
         >>> assert X.wrap(("a", "b"), 1) == (("a", "b"), 1)
         """
-        return untuplify(xs) if len(self) == 1 else (untuplify(xs), tag)
+        return untuplify(xs) if len(self.inside) == 1\
+            else (untuplify(xs), tag)
 
     def unwrap(self, result) -> tuple[tuple, int]:
         """
@@ -137,7 +139,7 @@ monoidal.List[type](str, float))
         >>> assert Ty(int, Row(str, str)).unwrap((("a", "b"), 1)) == (
         ...     ("a", "b"), 1)
         """
-        obj, tag = (result, 0) if len(self) == 1 else result
+        obj, tag = (result, 0) if len(self.inside) == 1 else result
         return tuplify(obj, len(self.inside[tag])), tag
 
     @classmethod
@@ -147,7 +149,7 @@ monoidal.List[type](str, float))
 
         Raises:
             TypeError : On a single row, which is a product: its sum of one
-                row is ``Ty(row)``, see :meth:`Function.view`.
+                row is ``Ty(row)``.
         """
         if isinstance(atoms, Row):
             raise TypeError(messages.MIXED_LEVELS.format(
@@ -194,13 +196,14 @@ class Reindexing:
         Raises:
             ValueError : When ``phi`` or a ``psi[tag]`` is no bijection.
         """
-        bijective = sorted(self.phi) == list(range(len(self.cod))) and all(
+        n = len(self.cod.inside)
+        bijective = sorted(self.phi) == list(range(n)) and all(
             sorted(psi) == list(range(len(self.dom.inside[tag])))
             for tag, psi in enumerate(self.psi))
         if not bijective:
             raise ValueError(messages.ONLY_BIJECTION_INVERSE)
-        phi = len(self.cod) * [0]
-        psi: list[tuple[int, ...]] = len(self.cod) * [()]
+        phi = n * [0]
+        psi: list[tuple[int, ...]] = n * [()]
         for tag, (target, row) in enumerate(zip(self.phi, self.psi)):
             phi[target] = tag
             psi[target] = tuple(row.index(i) for i in range(len(row)))
@@ -214,8 +217,9 @@ class Function(
     tensor, is the disjoint union, a comarkov category whose merge is the
     codiagonal and whose noise is the empty function, with the additive
     trace. Its multiplicative view, with the product of tuples as tensor,
-    is :class:`multiplicative.Function
-    <discopy.python.multiplicative.Function>`, on the sums of one row.
+    is derived from it, see :meth:`multiplicative`, and given the
+    structure of the product by :class:`multiplicative.Function
+    <discopy.python.multiplicative.Function>`.
 
     Parameters:
         inside : The callable Python object inside the function.
@@ -242,10 +246,20 @@ class Function(
             trace
             merge
             noise
-            twist
             view
     """
     ob = Ty
+
+    @classmethod
+    def id(cls, dom: Ty | type | tuple = ()) -> Self:
+        """
+        The identity, which moves no row and no value.
+
+        >>> X = Ty(Row(int, str), Row())
+        >>> assert Function.id(X)(1, "a", 0) == ((1, "a"), 0)
+        """
+        dom = cls.ob.cast(dom)
+        return cls.reindex(range(len(dom.inside)), dom, dom)
 
     @classmethod
     def arguments(cls, dom: Ty) -> tuple[tuple, ...]:
@@ -461,42 +475,11 @@ class Function(
         return cls.reindex(
             [tag % len(x) for tag in range(n * len(x))], x ** n, x)
 
-    @classmethod
-    def twist(cls, dom: Ty) -> Self:
-        """ The twist of a disjoint union is its identity. """
-        return cls.id(dom)
-
-    @classmethod
-    def view(cls, arrow) -> Self:
-        """
-        A function seen in ``cls``: a function on rows, of the
-        multiplicative view, as one on the sums of those rows alone.
-
-        >>> from discopy.python import multiplicative
-        >>> add = multiplicative.Function(
-        ...     lambda x, y: x + y, (int, int), (int, ))
-        >>> assert Function.view(add).dom == Ty(Row(int, int))
-        >>> assert multiplicative.Function.view(Function.view(add)) == add
-        """
-        if isinstance(arrow.dom, Row):
-            return cls(arrow.inside, Ty(arrow.dom), Ty(arrow.cod))
-        return super().view(arrow)
-
-    @classmethod
-    def multiplicative(cls):
-        """
-        The view whose tensor is the product, on the sums of one row:
-        :class:`multiplicative.Function
-        <discopy.python.multiplicative.Function>`, whose objects are rows.
-
-        >>> from discopy.python import multiplicative
-        >>> assert Function.multiplicative() is multiplicative.Function
-        """
-        # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.python import multiplicative
-        return multiplicative.Function
-
 
 Swap = Function.swap
 Id = Function.id
 Merge, Noise = Function.merge, Function.noise
+
+# The views of a product, which import this module, decorate its classes.
+# pylint: disable-next=wrong-import-position,unused-import
+from discopy.python import multiplicative  # noqa: E402, F401

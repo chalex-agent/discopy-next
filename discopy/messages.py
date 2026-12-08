@@ -123,7 +123,7 @@ DRAWING_PLUMBING = (
 ONLY_BIJECTION_INVERSE = (
     "Only a reindexing by bijections has an inverse: a function has no "
     "dagger.")
-NOT_ONE_ROW = "Expected a function from one row to one, got {} -> {}."
+NOT_ONE_ROW_TY = "Expected one row, got {}."
 NO_PLANAR_NORMAL_FORM = (
     "A planar law is compared on the nose: a hypergraph is faithful only "
     "from symmetric categories on, and there is no normal form for this "
