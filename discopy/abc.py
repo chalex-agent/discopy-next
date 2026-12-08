@@ -93,7 +93,7 @@ from functools import wraps
 from inspect import signature
 from operator import index
 from types import FunctionType, NoneType
-from typing import TYPE_CHECKING, ClassVar, SupportsIndex
+from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
@@ -349,7 +349,7 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
         return cls.Equation(f.then(g), f.tensor(g))
 
     @classmethod
-    def cast(cls: type[C1], atoms) -> C1:
+    def cast(cls, atoms) -> Self:
         """
         The element of a tuple of atoms, or of a single atom; an element of
         the monoid is unchanged.

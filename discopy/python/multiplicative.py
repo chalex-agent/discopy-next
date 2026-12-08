@@ -163,6 +163,8 @@ class Function(
             fix
             trace
     """
+    dom: Ty
+    cod: Ty
     ob = Ty
 
     currying_eta_left = ClosedMonoidalCategory.currying_eta_left\
