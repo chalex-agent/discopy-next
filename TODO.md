@@ -4,4 +4,4 @@
 
 - [x] Bind the inherited level attributes of a hand-written factory class to its level, as a built class gets, and delete the 27 lines that restated them
 - [x] Fix to_braided at every level whose DualRail is built (#993), with a regression test
-- [WIP] @T-01a25126-3329-7795-8453-9309e8fa335b-2026-12-08 08:55 Add changelog fragments
+- [x] Add changelog fragments
