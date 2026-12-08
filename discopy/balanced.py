@@ -380,15 +380,15 @@ class Braid:
     """
     A braid of balanced diagrams, which a dual rail encoding sends to the
     crossing of two ribbons as a whole.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> rails = Diagram.DualRail()
+    >>> assert rails(Braid(X, Y)) == DualRailBraid(rails(X), rails(Y))
     """
     def dual_rail(self, rails: monoidal.Functor) -> Diagram:
         """
         The crossing of the ribbons of the two wires, see
         :meth:`Diagram.DualRail`.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> rails = Diagram.DualRail()
-        >>> assert rails(Braid(X, Y)) == DualRailBraid(rails(X), rails(Y))
         """
         return rails.cod.DualRailBraid(
             rails(self.left), rails(self.right), self.is_dagger)

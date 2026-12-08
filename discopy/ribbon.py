@@ -333,15 +333,15 @@ class Cup:
     """
     A cup of ribbon diagrams, which a dual rail encoding sends to a single
     fold of two ribbons.
+
+    >>> X = Ty("X")
+    >>> rails = Diagram.DualRail()
+    >>> assert rails(Cup(X, X.r)) == DualRailCup(rails(X), rails(X.r))
     """
     def dual_rail(self, rails: balanced.Functor) -> Diagram:
         """
         The fold of the ribbons of its two wires, see
         :meth:`~discopy.balanced.Diagram.DualRail`.
-
-        >>> X = Ty("X")
-        >>> rails = Diagram.DualRail()
-        >>> assert rails(Cup(X, X.r)) == DualRailCup(rails(X), rails(X.r))
         """
         return rails.cod.DualRailCup(rails(self.dom[:1]), rails(self.dom[1:]))
 
@@ -351,15 +351,15 @@ class Cap:
     """
     A cap of ribbon diagrams, which a dual rail encoding sends to a single
     fold of two ribbons.
+
+    >>> X = Ty("X")
+    >>> rails = Diagram.DualRail()
+    >>> assert rails(Cap(X, X.l)) == DualRailCap(rails(X), rails(X.l))
     """
     def dual_rail(self, rails: balanced.Functor) -> Diagram:
         """
         The fold of the ribbons of its two wires, see
         :meth:`~discopy.balanced.Diagram.DualRail`.
-
-        >>> X = Ty("X")
-        >>> rails = Diagram.DualRail()
-        >>> assert rails(Cap(X, X.l)) == DualRailCap(rails(X), rails(X.l))
         """
         return rails.cod.DualRailCap(rails(self.cod[:1]), rails(self.cod[1:]))
 
