@@ -14,7 +14,7 @@
 >
 > When finished, use send_thread_message to send thread T-fa2f5638-2c19-4af2-b652-d250f928802b the branch, what changed, the evidence that the currying cells pass, and anything you could not do. Give the same result in your final answer.
 
-- [ ] `exp(base, Ty())` is `base` and `ev(base, Ty())` is `id(base)` in `python.multiplicative`, as on `amp/python-rig`
+- [WIP] @T-751f3d98-2026-12-08 17:07 `exp(base, Ty())` is `base` and `ev(base, Ty())` is `id(base)` in `python.multiplicative`, as on `amp/python-rig`
 - [ ] one regression test in `test/python/multiplicative.py`
 - [ ] `changelog.d/` fragment under `fixed`
 - [ ] next-checks and the currying cells of `python.multiplicative` pass
