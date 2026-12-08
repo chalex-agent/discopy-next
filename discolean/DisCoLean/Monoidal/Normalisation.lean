@@ -1491,6 +1491,147 @@ theorem equiv_of_moveItems [P.Discrete] {x y : Diagram P} (hd : x.dom = y.dom)
     (equiv_of_eqvGen_move (Relation.EqvGen.reflTransGen_le_eqvGen (r := Move) _ _ hxe))
     (Setoid.symm (equiv_staircase y)))
 
+/-! ### Congruence
+
+Interchange is a congruence for composition and tensor: a right interchanger
+of the staircases of one side is one of the items of the composite, which are
+those of its sides, the second moved right by the codomain of the first in a
+tensor. -/
+
+omit [DecidableEq S.Ob] in
+theorem MoveItems.shift (s : Nat) {I J : List (Item P)} (h : MoveItems I J) :
+    MoveItems (shiftItems s I) (shiftItems s J) := by
+  obtain ⟨k, hk⟩ := h
+  refine ⟨k, ?_⟩
+  unfold moveItems at hk ⊢
+  split at hk
+  · rename_i c0 o0 c1 o1 rest hdrop
+    split_ifs at hk with hc
+    cases hk
+    have hc' : o1 + s + c1.dom.length ≤ o0 + s := by omega
+    simp only [shiftItems, ← List.map_drop, ← List.map_take]
+    rw [hdrop]
+    simp only [List.map_cons, hc', ite_true, List.map_append, Option.some.injEq,
+      List.append_cancel_left_eq, List.cons.injEq, Prod.mk.injEq, true_and, and_true]
+    omega
+  · cases hk
+
+theorem MoveItems.of_move [P.Discrete] {x y : Diagram P} (h : Move x y) :
+    MoveItems x.itemList y.itemList := by
+  obtain ⟨k, hk⟩ := h
+  exact ⟨k, moveAt?_itemList hk⟩
+
+theorem Move.cod_eq {x y : Diagram P} (h : Move x y) : y.cod = x.cod := by
+  obtain ⟨k, hk⟩ := h
+  exact (steps_boundary (moveAt?_mem_steps hk (lt_length_of_moveAt? hk))).2
+
+theorem equiv_of_itemList_eq [P.Discrete] {x y : Diagram P} (hd : x.dom = y.dom)
+    (h : x.itemList = y.itemList) : x ≈ y :=
+  equiv_of_moveItems hd (h ▸ .refl)
+
+/-- Interchange is a congruence for composition on the left. -/
+theorem comp_equiv_left [P.Discrete] {f f' g : Diagram P} (h : f ≈ f') (hf : f.cod = g.dom)
+    (hf' : f'.cod = g.dom) : comp f g hf ≈ comp f' g hf' := by
+  have hs : ∀ {x y : Diagram P}, Relation.EqvGen Move x y → ∀ (hx : x.cod = g.dom)
+      (hy : y.cod = g.dom), comp x g hx ≈ comp y g hy := by
+    intro x y hxy
+    induction hxy with
+    | rel x y hm =>
+      intro hx hy
+      refine equiv_of_moveItems hm.boundary.2.symm ?_
+      rw [itemList_comp, itemList_comp]
+      exact .single ((MoveItems.of_move hm).append_right _)
+    | refl => intro _ _; exact Setoid.refl _
+    | symm x y _ ih => intro hx hy; exact Setoid.symm (ih hy hx)
+    | trans x y z hxy _ ih ih' =>
+      intro hx hz
+      have hy := (boundary_of_equiv (equiv_of_eqvGen_move hxy)).2.symm.trans hx
+      exact Setoid.trans (ih hx hy) (ih' hy hz)
+  have bf := boundary_of_equiv (equiv_staircase f)
+  have bf' := boundary_of_equiv (equiv_staircase f')
+  refine Setoid.trans (equiv_of_itemList_eq (y := comp f.staircase g (bf.2.symm.trans hf)) bf.1
+    (by rw [itemList_comp, itemList_comp, itemList_staircase])) (Setoid.trans
+      (hs (eqvGen_move h) _ (bf'.2.symm.trans hf')) (equiv_of_itemList_eq bf'.1.symm
+        (by rw [itemList_comp, itemList_comp, itemList_staircase])))
+
+/-- Interchange is a congruence for composition on the right. -/
+theorem comp_equiv_right [P.Discrete] {f g g' : Diagram P} (h : g ≈ g') (hg : f.cod = g.dom)
+    (hg' : f.cod = g'.dom) : comp f g hg ≈ comp f g' hg' := by
+  have hs : ∀ {x y : Diagram P}, Relation.EqvGen Move x y → ∀ (hx : f.cod = x.dom)
+      (hy : f.cod = y.dom), comp f x hx ≈ comp f y hy := by
+    intro x y hxy
+    induction hxy with
+    | rel x y hm =>
+      intro hx hy
+      refine equiv_of_moveItems rfl ?_
+      rw [itemList_comp, itemList_comp]
+      exact .single ((MoveItems.of_move hm).append_left _)
+    | refl => intro _ _; exact Setoid.refl _
+    | symm x y _ ih => intro hx hy; exact Setoid.symm (ih hy hx)
+    | trans x y z hxy _ ih ih' =>
+      intro hx hz
+      have hy := hx.trans (boundary_of_equiv (equiv_of_eqvGen_move hxy)).1
+      exact Setoid.trans (ih hx hy) (ih' hy hz)
+  have bg := boundary_of_equiv (equiv_staircase g)
+  have bg' := boundary_of_equiv (equiv_staircase g')
+  refine Setoid.trans (equiv_of_itemList_eq (y := comp f g.staircase (hg.trans bg.1)) rfl
+    (by rw [itemList_comp, itemList_comp, itemList_staircase])) (Setoid.trans
+      (hs (eqvGen_move h) _ (hg'.trans bg'.1)) (equiv_of_itemList_eq rfl
+        (by rw [itemList_comp, itemList_comp, itemList_staircase])))
+
+/-- Interchange is a congruence for the tensor on the left. -/
+theorem tensor_equiv_left [P.Discrete] {f f' : Diagram P} (h : f ≈ f') (g : Diagram P) :
+    tensor f g ≈ tensor f' g := by
+  have hs : ∀ {x y : Diagram P}, Relation.EqvGen Move x y → tensor x g ≈ tensor y g := by
+    intro x y hxy
+    induction hxy with
+    | rel x y hm =>
+      refine equiv_of_moveItems (by rw [dom_tensor, dom_tensor, hm.boundary.2]) ?_
+      rw [itemList_tensor, itemList_tensor, Move.cod_eq hm]
+      exact .single ((MoveItems.of_move hm).append_right _)
+    | refl => exact Setoid.refl _
+    | symm _ _ _ ih => exact Setoid.symm ih
+    | trans _ _ _ _ _ ih ih' => exact Setoid.trans ih ih'
+  have bf := boundary_of_equiv (equiv_staircase f)
+  have bf' := boundary_of_equiv (equiv_staircase f')
+  refine Setoid.trans (equiv_of_itemList_eq (y := tensor f.staircase g)
+    (by rw [dom_tensor, dom_tensor, bf.1])
+    (by rw [itemList_tensor, itemList_tensor, itemList_staircase, bf.2])) (Setoid.trans
+      (hs (eqvGen_move h)) (equiv_of_itemList_eq (by rw [dom_tensor, dom_tensor, bf'.1])
+        (by rw [itemList_tensor, itemList_tensor, itemList_staircase, bf'.2])))
+
+/-- Interchange is a congruence for the tensor on the right. -/
+theorem tensor_equiv_right [P.Discrete] (f : Diagram P) {g g' : Diagram P} (h : g ≈ g') :
+    tensor f g ≈ tensor f g' := by
+  have hs : ∀ {x y : Diagram P}, Relation.EqvGen Move x y → tensor f x ≈ tensor f y := by
+    intro x y hxy
+    induction hxy with
+    | rel x y hm =>
+      refine equiv_of_moveItems (by rw [dom_tensor, dom_tensor, hm.boundary.2]) ?_
+      rw [itemList_tensor, itemList_tensor]
+      exact .single (((MoveItems.of_move hm).shift _).append_left _)
+    | refl => exact Setoid.refl _
+    | symm _ _ _ ih => exact Setoid.symm ih
+    | trans _ _ _ _ _ ih ih' => exact Setoid.trans ih ih'
+  have bg := boundary_of_equiv (equiv_staircase g)
+  have bg' := boundary_of_equiv (equiv_staircase g')
+  refine Setoid.trans (equiv_of_itemList_eq (y := tensor f g.staircase)
+    (by rw [dom_tensor, dom_tensor, bg.1])
+    (by rw [itemList_tensor, itemList_tensor, itemList_staircase])) (Setoid.trans
+      (hs (eqvGen_move h)) (equiv_of_itemList_eq (by rw [dom_tensor, dom_tensor, bg'.1])
+        (by rw [itemList_tensor, itemList_tensor, itemList_staircase])))
+
+theorem comp_congruence [P.Discrete] : (category (P := P)).comp_congruence := by
+  intro A B C f f' g g' hf hg
+  have h1 : f.val.cod = g.val.dom := f.property.2.trans g.property.1.symm
+  have h1' : f'.val.cod = g.val.dom := f'.property.2.trans g.property.1.symm
+  have h2 : f'.val.cod = g'.val.dom := f'.property.2.trans g'.property.1.symm
+  exact Setoid.trans (comp_equiv_left hf h1 h1') (comp_equiv_right hg h1' h2)
+
+theorem tensor_congruence [P.Discrete] : (category (P := P)).tensor_congruence := by
+  intro A B C D f f' g g' hf hg
+  exact Setoid.trans (tensor_equiv_left hf g.val) (tensor_equiv_right f'.val hg)
+
 /-- The interchange law on diagrams: `(f @ g) >> (h @ k)` and
 `(f >> h) @ (g >> k)` are interchangeable. -/
 theorem comp_tensor_equiv [P.Discrete] (f g h k : Diagram P) (hfh : f.cod = h.dom)

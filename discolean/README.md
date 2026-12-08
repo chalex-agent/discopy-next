@@ -224,9 +224,13 @@ on its left. It fails for permutations, in Python as here: a permutation
 whiskered by a wire is one permutation as wide as the type, which no box
 interchanges with. Braided diagrams state the monoidal laws as a stub, since
 `Layer.whiskerRight` merges wires into a braid word where Python keeps
-`Braid(X, X) @ Y` a braid beside a wire, which a box interchanges past. Two
-laws are stubs: `comp_congruence` and `tensor_congruence` say that
-interchange is a congruence. The proved laws use no `sorry`.
+`Braid(X, X) @ Y` a braid beside a wire, which a box interchanges past.
+`comp_congruence` and `tensor_congruence`, that interchange is a congruence,
+are proved the same way for discrete plumbing: a right interchanger of the
+staircases of one side is one of the items of the composite, whose items are
+those of its sides, the second moved right by the codomain of the first in a
+tensor. So every law of `ABC.MonoidalCategory` holds of monoidal diagrams
+over discrete plumbing up to interchange, with no `sorry` (`Diagram.laws`).
 `toStaircases?_isSome` proves that splitting a diagram into staircases
 always decodes, for any plumbing: each item sits on the wires it rewrites
 (`Fits`), and an item that is not wires decodes to a layer, by the fields

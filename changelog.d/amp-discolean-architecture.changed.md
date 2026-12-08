@@ -36,6 +36,6 @@ Whiskering and the tensor of monoidal diagrams compute as in Python's
 boundaries proved; the laws of free arrows are proved, and those of monoidal
 diagrams wherever they hold on the nose, the associativity of the tensor
 included for strict plumbing, and bifunctoriality up to interchange for
-discrete plumbing, leaving the two congruences as stubs. Splitting a
-diagram into staircases is proved to always decode, so the proved laws use no
-`sorry`.
+discrete plumbing, and that interchange is a congruence for composition and
+tensor. Splitting a diagram into staircases is proved to always decode, so
+every monoidal law is proved with no `sorry` for discrete plumbing.
