@@ -226,11 +226,15 @@ interchanges with. Braided diagrams state the monoidal laws as a stub, since
 `Layer.whiskerRight` merges wires into a braid word where Python keeps
 `Braid(X, X) @ Y` a braid beside a wire, which a box interchanges past. Two
 laws are stubs: `comp_congruence` and `tensor_congruence` say that
-interchange is a congruence. The proved laws rest on one stub on their path,
-`toStaircases?_isSome`: splitting a diagram into staircases always decodes.
+interchange is a congruence. The proved laws use no `sorry`.
+`toStaircases?_isSome` proves that splitting a diagram into staircases
+always decodes, for any plumbing: each item sits on the wires it rewrites
+(`Fits`), and an item that is not wires decodes to a layer, by the fields
+`whiskerLeft_ne_id` and `whiskerRight_ne_id` for plumbing. `toStaircases`
+takes the decoding with the diagram itself as a default it never reaches,
+since the proof needs lemmas stated after it.
 
-Comparison up to interchange computes: the only `sorry`s on its path are
-proofs, such as the invariants `Layer.ofComponents` stores.
+Comparison up to interchange computes, and its path has no `sorry`.
 `Monoidal.Diagram.encode` and `decode?` read and write diagrams as Python
 does, a domain and items with offsets; a braid or a permutation counts as one
 more item. `toStaircases`, `swapAt?` and `interchange?` follow

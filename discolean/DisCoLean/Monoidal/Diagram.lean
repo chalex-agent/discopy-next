@@ -150,12 +150,10 @@ def isStaircase (f : Diagram P) : Bool := f.inside.all (·.items.length == 1)
 def toStaircases? (f : Diagram P) : Option (Diagram P) :=
   decode? f.dom (f.inside.flatMap Layer.items)
 
-/-- Flattening the encoding always decodes. -/
-theorem toStaircases?_isSome (f : Diagram P) : (toStaircases? f).isSome = true := sorry
-
-/-- `Diagram.to_staircases`: each item in its own layer. -/
-def toStaircases (f : Diagram P) : Diagram P :=
-  (toStaircases? f).get (toStaircases?_isSome f)
+/-- `Diagram.to_staircases`: each item in its own layer. The decoding never
+fails (`toStaircases?_isSome`, proved with the offset lemmas of
+`Monoidal.Congruence`), so the default is never taken. -/
+def toStaircases (f : Diagram P) : Diagram P := (toStaircases? f).getD f
 
 /-- The diagram itself when it is a staircase, as Python leaves it. -/
 def staircase (f : Diagram P) : Diagram P := if f.isStaircase then f else f.toStaircases

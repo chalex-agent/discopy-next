@@ -309,11 +309,203 @@ theorem swapAt?_spec {f g : Diagram P} {k : Nat} {left : Bool} (h : f.swapAt? k 
   · cases h
 
 end Diagram
+/-! ## Splitting into staircases always decodes
+
+Each item of a layer sits on the wires it rewrites, and an item that is not
+wires decodes to a layer: a box between wires always, plumbing because wires
+beside it leave it plumbing that is not wires (`Plumbing.whiskerLeft_ne_id`
+and `whiskerRight_ne_id`). So the decoded layers compose. -/
+
+namespace Layer
+
+theorem zip_all_of_isChain : ∀ {cs : List (Component P)},
+    cs.IsChain (fun a b => a.isBox ∨ b.isBox) →
+    (cs.zip cs.tail).all (fun (a, b) => a.isBox || b.isBox) = true
+  | [], _ => rfl
+  | [_], _ => rfl
+  | a :: b :: t, h => by
+    rw [List.isChain_cons_cons] at h
+    have ih := zip_all_of_isChain h.2
+    simp only [List.tail_cons, List.zip_cons_cons, List.all_cons, Bool.and_eq_true] at ih ⊢
+    exact ⟨by simpa using h.1, ih⟩
+
+theorem wires_isEmpty {xs : List S.Ob} (h : xs ≠ []) :
+    (Component.wires (Ty.ofList xs) : Component P).isEmpty = false := by
+  simp only [Component.wires, Component.isEmpty, decide_eq_false_iff_not]
+  intro e
+  have := congrArg (fun p => (P.dom p).inside) e
+  simp at this
+  exact h this
+
+/-- A box between wires is a layer. -/
+theorem valid_box (b : S.Box) (xs ys : List S.Ob) :
+    valid (wiresOf xs ++ Component.box b :: wiresOf ys : List (Component P)) = true := by
+  have hw : ∀ zs : List S.Ob, ∀ c ∈ (wiresOf zs : List (Component P)),
+      c.isEmpty = false ∧ c.isBox = false := by
+    intro zs c hc
+    unfold wiresOf at hc
+    split at hc
+    · simp at hc
+    · rename_i hz
+      rw [List.mem_singleton] at hc
+      subst hc
+      exact ⟨wires_isEmpty (by simpa using hz), rfl⟩
+  have hlen : ∀ zs : List S.Ob, (wiresOf zs : List (Component P)).length ≤ 1 := by
+    intro zs; unfold wiresOf; split <;> simp
+  have hchain : (wiresOf xs ++ Component.box b :: wiresOf ys : List (Component P)).IsChain
+      (fun a b => a.isBox ∨ b.isBox) := by
+    rw [List.isChain_split]
+    constructor
+    · match (wiresOf xs : List (Component P)), hlen xs with
+      | [], _ => exact List.isChain_singleton _
+      | [_], _ => exact List.IsChain.cons_cons (.inr rfl) (List.isChain_singleton _)
+    · match (wiresOf ys : List (Component P)), hlen ys with
+      | [], _ => exact List.isChain_singleton _
+      | [_], _ => exact List.IsChain.cons_cons (.inl rfl) (List.isChain_singleton _)
+  simp only [valid, zip_all_of_isChain hchain, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
+    List.any_eq_true, List.all_eq_true]
+  refine ⟨fun c hc => ?_, .inl ⟨.box b, by simp, rfl⟩⟩
+  rcases List.mem_append.1 hc with hc | hc
+  · simp [(hw xs c hc).1]
+  · rcases List.mem_cons.1 hc with rfl | hc
+    · rfl
+    · simp [(hw ys c hc).1]
+
+theorem decode?_box (X : Ty S) (b : S.Box) (off : Nat) :
+    ∃ l, decode? X (.box b) off = (some l : Option (Layer P)) := by
+  unfold decode?
+  split
+  · exact ⟨_, rfl⟩
+  · rename_i h; exact absurd (valid_box b _ _) h
+
+/-- One plumbing arrow that is not wires is a layer. -/
+theorem valid_plumbing {q : P.Ar} (h : q ≠ P.id (P.dom q)) :
+    valid [Component.plumbing q] = true := by
+  have hne : (Component.plumbing q : Component P).isEmpty = false := by
+    simp only [Component.isEmpty, decide_eq_false_iff_not]
+    rintro rfl
+    exact h (by rw [Plumbing.dom_id])
+  simp [valid, hne, h, Component.isBox]
+
+/-- Wires on either side of plumbing that is not wires leave it so. -/
+theorem whisker_ne_id {p : P.Ar} (h : p ≠ P.id (P.dom p)) (L R : Ty S) :
+    (P.category.tensor (P.category.id L) (P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id R))).val ≠
+      P.id (P.dom (P.category.tensor (P.category.id L)
+        (P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id R))).val) := by
+  have e : (P.category.tensor (P.category.id L)
+      ⟨(P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id R)).val, rfl, rfl⟩).val =
+      (P.category.tensor (P.category.id L) (P.category.tensor ⟨p, rfl, rfl⟩ (P.category.id R))).val := by
+    simp only [Plumbing.tensor_val]
+  rw [← e]
+  exact P.whiskerLeft_ne_id L _ (P.whiskerRight_ne_id R p h)
+
+/-- An item that is not wires decodes to a layer, wherever it sits. -/
+theorem decode?_isSome {X : Ty S} {c : Component P} (hc : c.isWires = false) (off : Nat) :
+    ∃ l, decode? X c off = some l := by
+  cases c with
+  | box b => exact decode?_box X b off
+  | plumbing p =>
+    have hp : p ≠ P.id (P.dom p) := by simpa [Component.isWires] using hc
+    unfold decode?
+    split
+    · exact ⟨_, rfl⟩
+    · rename_i hv
+      exfalso; apply hv
+      simp only [decodeInside]
+      split
+      · exact valid_plumbing hp
+      · exact valid_plumbing (whisker_ne_id hp _ _)
+
+theorem isWires_of_mem_itemsFrom : ∀ {n : Nat} {cs : List (Component P)}
+    {i : Component P × Nat}, i ∈ itemsFrom n cs → i.1.isWires = false
+  | _, [], _, h => by simp [itemsFrom] at h
+  | n, c :: cs, i, h => by
+    by_cases hw : c.isWires = true
+    · simp only [itemsFrom, hw, ite_true] at h; exact isWires_of_mem_itemsFrom h
+    · simp only [itemsFrom, hw, Bool.false_eq_true, ite_false, List.mem_cons] at h
+      rcases h with rfl | h
+      · simpa using hw
+      · exact isWires_of_mem_itemsFrom h
+
+end Layer
+
+theorem replaceAt_take_drop {α : Type} (W : List α) (o d : Nat) :
+    replaceAt W o d ((W.drop o).take d) = W := by
+  simp only [replaceAt]
+  rw [← List.take_add, List.take_append_drop]
+
 namespace Diagram
+
+/-- Items that fit the word `W`: each sits on the wires it rewrites. -/
+def Fits (W : List S.Ob) : List (Layer.Component P × Nat) → Prop
+  | [] => True
+  | (c, o) :: r => o + c.dom.length ≤ W.length ∧ (W.drop o).take c.dom.length = c.dom.inside ∧
+      Fits (replaceAt W o c.dom.length c.cod.inside) r
+
+theorem fits_append : ∀ (W : List S.Ob) (I J : List (Layer.Component P × Nat)),
+    Fits W (I ++ J) ↔ Fits W I ∧ Fits (foldItems W I) J
+  | W, [], J => by simp [Fits, foldItems]
+  | W, (c, o) :: I, J => by
+    simp only [List.cons_append, Fits, fits_append _ I J, and_assoc]
+    rfl
+
+theorem fits_itemsFrom (Pre : List S.Ob) (cs : List (Layer.Component P)) :
+    Fits (Pre ++ Layer.domOf cs) (Layer.itemsFrom Pre.length cs) := by
+  induction cs generalizing Pre with
+  | nil => simp [Layer.itemsFrom, Fits]
+  | cons d ds ih =>
+    by_cases hd : d.isWires = true
+    · have := ih (Pre ++ d.dom.inside)
+      simp only [List.length_append, List.append_assoc] at this
+      simpa only [Layer.itemsFrom, hd, ite_true, Layer.domOf_cons, Ty.length] using this
+    · have := ih (Pre ++ d.cod.inside)
+      simp only [List.length_append, List.append_assoc] at this
+      simp only [Layer.itemsFrom, hd, Bool.false_eq_true, ite_false, Layer.domOf_cons, Fits,
+        Ty.length]
+      refine ⟨by simp, by simp, ?_⟩
+      rw [show Pre ++ (d.dom.inside ++ Layer.domOf ds) = Pre ++ d.dom.inside ++ Layer.domOf ds
+        by simp, replaceAt_eq rfl rfl]
+      simpa [Ty.length] using this
+
+theorem fits_layers : ∀ {X : Ty S} {ls : List (Layer P)}, Cat.Composable (Layer.graph P) X ls →
+    Fits X.inside (ls.flatMap Layer.items)
+  | _, [], _ => trivial
+  | X, l :: ls, ⟨hX, h⟩ => by
+    have : l.dom = X := hX
+    subst this
+    rw [List.flatMap_cons, fits_append, Layer.foldItems_items]
+    exact ⟨by simpa [Layer.dom_inside, Layer.items] using fits_itemsFrom [] l.inside,
+      fits_layers h⟩
+
 variable [DecidableEq S.Ob]
 
+/-- Items that fit, none of them wires, decode to layers that compose. -/
+theorem decode?_go_isSome : ∀ {Y : Ty S} {I : List (Layer.Component P × Nat)}, Fits Y.inside I →
+    (∀ i ∈ I, i.1.isWires = false) →
+    ∃ ls, decode?.go Y I = some ls ∧ Cat.Composable (Layer.graph P) Y ls
+  | _, [], _, _ => ⟨[], rfl, trivial⟩
+  | Y, (c, o) :: I, ⟨_, hs, hr⟩, hw => by
+    obtain ⟨l, hl⟩ := Layer.decode?_isSome (X := Y) (hw (c, o) (by simp)) o
+    obtain ⟨hd, hc, -⟩ := Layer.decode?_boundary hl
+    have hld : l.dom = Y := Ty.ext_inside (by rw [hd, ← hs, replaceAt_take_drop])
+    obtain ⟨ls, hls, hcomp⟩ := decode?_go_isSome (Y := l.cod) (by rw [hc]; exact hr)
+      (fun i hi => hw i (by simp [hi]))
+    exact ⟨l :: ls, by simp [decode?.go, hl, hls], hld, hcomp⟩
+
+/-- Flattening the encoding always decodes. -/
+theorem toStaircases?_isSome (f : Diagram P) : (toStaircases? f).isSome = true := by
+  obtain ⟨ls, hls, hcomp⟩ := decode?_go_isSome (Y := f.dom) (I := f.inside.flatMap Layer.items)
+      (fits_layers f.composable) fun i hi => by
+    obtain ⟨l, -, hl⟩ := List.mem_flatMap.1 hi
+    exact Layer.isWires_of_mem_itemsFrom hl
+  unfold toStaircases? decode?
+  rw [hls]
+  simp [ofLayers?, hcomp]
+  rfl
+
 theorem toStaircases?_eq (f : Diagram P) : toStaircases? f = some f.toStaircases := by
-  simp [toStaircases]
+  obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (toStaircases?_isSome f)
+  simp [toStaircases, hd]
 
 omit [DecidableEq S.Ob] in
 theorem cod_inside_eq (f : Diagram P) :
@@ -377,17 +569,6 @@ theorem steps_isStaircase {f g : Diagram P} (h : g ∈ steps f) : g.isStaircase 
 end Diagram
 
 namespace Layer
-
-theorem zip_all_of_isChain : ∀ {cs : List (Component P)},
-    cs.IsChain (fun a b => a.isBox ∨ b.isBox) →
-    (cs.zip cs.tail).all (fun (a, b) => a.isBox || b.isBox) = true
-  | [], _ => rfl
-  | [_], _ => rfl
-  | a :: b :: t, h => by
-    rw [List.isChain_cons_cons] at h
-    have ih := zip_all_of_isChain h.2
-    simp only [List.tail_cons, List.zip_cons_cons, List.all_cons, Bool.and_eq_true] at ih ⊢
-    exact ⟨by simpa using h.1, ih⟩
 
 theorem valid_of (l : Layer P) : valid l.inside = true := by
   obtain ⟨cs, hne, hsep, hbox⟩ := l

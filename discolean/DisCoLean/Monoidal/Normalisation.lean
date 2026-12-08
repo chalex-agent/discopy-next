@@ -812,55 +812,6 @@ namespace DisCoLean.Monoidal.Layer
 
 variable {S : Signature} {P : Plumbing S}
 
-theorem wires_isEmpty {xs : List S.Ob} (h : xs ≠ []) :
-    (Component.wires (Ty.ofList xs) : Component P).isEmpty = false := by
-  simp only [Component.wires, Component.isEmpty, decide_eq_false_iff_not]
-  intro e
-  have := congrArg (fun p => (P.dom p).inside) e
-  simp at this
-  exact h this
-
-/-- A box between wires is a layer. -/
-theorem valid_box (b : S.Box) (xs ys : List S.Ob) :
-    valid (wiresOf xs ++ Component.box b :: wiresOf ys : List (Component P)) = true := by
-  have hw : ∀ zs : List S.Ob, ∀ c ∈ (wiresOf zs : List (Component P)),
-      c.isEmpty = false ∧ c.isBox = false := by
-    intro zs c hc
-    unfold wiresOf at hc
-    split at hc
-    · simp at hc
-    · rename_i hz
-      rw [List.mem_singleton] at hc
-      subst hc
-      exact ⟨wires_isEmpty (by simpa using hz), rfl⟩
-  have hlen : ∀ zs : List S.Ob, (wiresOf zs : List (Component P)).length ≤ 1 := by
-    intro zs; unfold wiresOf; split <;> simp
-  have hchain : (wiresOf xs ++ Component.box b :: wiresOf ys : List (Component P)).IsChain
-      (fun a b => a.isBox ∨ b.isBox) := by
-    rw [List.isChain_split]
-    constructor
-    · match (wiresOf xs : List (Component P)), hlen xs with
-      | [], _ => exact List.isChain_singleton _
-      | [_], _ => exact List.IsChain.cons_cons (.inr rfl) (List.isChain_singleton _)
-    · match (wiresOf ys : List (Component P)), hlen ys with
-      | [], _ => exact List.isChain_singleton _
-      | [_], _ => exact List.IsChain.cons_cons (.inl rfl) (List.isChain_singleton _)
-  simp only [valid, zip_all_of_isChain hchain, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
-    List.any_eq_true, List.all_eq_true]
-  refine ⟨fun c hc => ?_, .inl ⟨.box b, by simp, rfl⟩⟩
-  rcases List.mem_append.1 hc with hc | hc
-  · simp [(hw xs c hc).1]
-  · rcases List.mem_cons.1 hc with rfl | hc
-    · rfl
-    · simp [(hw ys c hc).1]
-
-theorem decode?_box (X : Ty S) (b : S.Box) (off : Nat) :
-    ∃ l, decode? X (.box b) off = (some l : Option (Layer P)) := by
-  unfold decode?
-  split
-  · exact ⟨_, rfl⟩
-  · rename_i h; exact absurd (valid_box b _ _) h
-
 end DisCoLean.Monoidal.Layer
 
 namespace DisCoLean.Monoidal.Diagram
@@ -1309,49 +1260,6 @@ namespace DisCoLean.Monoidal.Diagram
 
 variable {S : Signature} {P : Plumbing S} [DecidableEq S.Ob]
 
-/-- Items that fit the word `W`: each sits within the word it rewrites. -/
-def Fits (W : List S.Ob) : List (Item P) → Prop
-  | [] => True
-  | (c, o) :: r => o + c.dom.length ≤ W.length ∧ Fits (replaceAt W o c.dom.length c.cod.inside) r
-
-omit [DecidableEq S.Ob] in
-theorem fits_append : ∀ (W : List S.Ob) (I J : List (Item P)),
-    Fits W (I ++ J) ↔ Fits W I ∧ Fits (foldItems W I) J
-  | W, [], J => by simp [Fits, foldItems]
-  | W, (c, o) :: I, J => by
-    simp only [List.cons_append, Fits, fits_append _ I J, and_assoc]
-    rfl
-
-omit [DecidableEq S.Ob] in
-theorem fits_itemsFrom (Pre : List S.Ob) (cs : List (Layer.Component P)) :
-    Fits (Pre ++ Layer.domOf cs) (Layer.itemsFrom Pre.length cs) := by
-  induction cs generalizing Pre with
-  | nil => simp [Layer.itemsFrom, Fits]
-  | cons d ds ih =>
-    by_cases hd : d.isWires = true
-    · have := ih (Pre ++ d.dom.inside)
-      simp only [List.length_append, List.append_assoc] at this
-      simpa only [Layer.itemsFrom, hd, ite_true, Layer.domOf_cons, Ty.length] using this
-    · have := ih (Pre ++ d.cod.inside)
-      simp only [List.length_append, List.append_assoc] at this
-      simp only [Layer.itemsFrom, hd, Bool.false_eq_true, ite_false, Layer.domOf_cons, Fits,
-        Ty.length]
-      refine ⟨by simp, ?_⟩
-      rw [show Pre ++ (d.dom.inside ++ Layer.domOf ds) = Pre ++ d.dom.inside ++ Layer.domOf ds
-        by simp, replaceAt_eq rfl rfl]
-      simpa [Ty.length] using this
-
-omit [DecidableEq S.Ob] in
-theorem fits_layers : ∀ {X : Ty S} {ls : List (Layer P)}, Cat.Composable (Layer.graph P) X ls →
-    Fits X.inside (ls.flatMap Layer.items)
-  | _, [], _ => trivial
-  | X, l :: ls, ⟨hX, h⟩ => by
-    have : l.dom = X := hX
-    subst this
-    rw [List.flatMap_cons, fits_append, Layer.foldItems_items]
-    exact ⟨by simpa [Layer.dom_inside, Layer.items] using fits_itemsFrom [] l.inside,
-      fits_layers h⟩
-
 omit [DecidableEq S.Ob] in
 theorem fits_itemList (f : Diagram P) : Fits f.dom.inside f.itemList := fits_layers f.composable
 
@@ -1407,7 +1315,7 @@ theorem slide (G : List (Item P)) : ∀ (W : List S.Ob) (H : List (Item P)), Fit
     Relation.ReflTransGen MoveItems (shiftItems W.length G ++ H)
       (H ++ shiftItems (foldItems W H).length G)
   | W, [], _ => by simpa [foldItems] using Relation.ReflTransGen.refl
-  | W, (c, o) :: H, ⟨hfit, hH⟩ => by
+  | W, (c, o) :: H, ⟨hfit, _, hH⟩ => by
     have h1 := (slide_one c o W.length hfit G).lift (· ++ H) fun _ _ h => h.append_right H
     have hlen : (replaceAt W o c.dom.length c.cod.inside).length =
         W.length + c.cod.length - c.dom.length := by
@@ -1549,7 +1457,7 @@ theorem flatMap_decode?_go [P.Discrete] : ∀ {Y : Ty S} {I : List (Item P)} {ms
     decode?.go Y I = some ms → Fits Y.inside I → (∀ i ∈ I, ∃ b, i.1 = .box b) →
       ms.flatMap Layer.items = I
   | _, [], ms, h, _, _ => by simp [decode?.go] at h; subst h; rfl
-  | Y, (c, o) :: I, ms, h, ⟨hfit, hI⟩, hb => by
+  | Y, (c, o) :: I, ms, h, ⟨hfit, _, hI⟩, hb => by
     simp only [decode?.go, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, ms', hms', rfl⟩ := h
