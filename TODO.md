@@ -15,7 +15,7 @@
 >
 > Write the `WORK/discopy-next/<n>.md` notes of the items you touched in toumix/memory, on its branch `day-2026-12-08` (pull before you push, since other sessions push there too). When finished, use send_thread_message to send T-aab881ae-f2d2-4c6f-98f1-37bd17468329 the pull request, what merged or what is left, and the checks you read.
 
-- [ ] Measure each issue's reproduction on main 18f352f53: #410, #666, #747, #804, #810, #731's zw and CQMap slices
+- [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-08 00:20 Measure each issue's reproduction on main 18f352f53: #410, #666, #747, #804, #810, #731's zw and CQMap slices
 - [ ] #804: zx spiders (Z, X, ZBox) take their fields, so a delay keeps its time step; the old names build them
 - [ ] #666/#747: Measure(qubit).delay() and the delay of Channel, CQMap and Feedback
 - [ ] #810: the dagger of a Channel, a CQMap and their subclasses (Not, DualRail, Measure, Discard) is an involution that keeps the class
