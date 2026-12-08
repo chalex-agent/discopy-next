@@ -1,5 +1,5 @@
 A hypergraph refuses to be built from a wiring that is no morphism of its
-level, e.g. `Hypergraph[symmetric.Diagram].copy` or a crossing in
+level, e.g. `Hypergraph[symmetric.Diagram].copy(x)` or a crossing in
 `Hypergraph[monoidal.Diagram]`, which failed only in `to_diagram` before. A
 Markov category that is neither a hypergraph nor a biproduct category, e.g.
 `neural.Network`, keeps its merges as boxes, since a spider for both copy and
