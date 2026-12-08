@@ -311,6 +311,14 @@ class ZBox(diagram.Spider, ZWBox):
     Tensor[complex]([2.+0.j], dom=Dim(1), cod=Dim(1))
     >>> ZBox(0, 0, lambda i: i + 1).to_tensor().eval()
     Tensor[complex]([1.+0.j], dom=Dim(1), cod=Dim(1))
+
+    Its constructor takes its fields, the type of its legs last, so that it
+    loads its tree and its delay is the box on the delayed type (next#731):
+
+    >>> from discopy.utils import dumps, loads
+    >>> box = ZBox(1, 2, [1, 2])
+    >>> assert loads(dumps(box)) == box
+    >>> assert box.delay() == ZBox(1, 2, [1, 2], diagram.Mode(1).delay())
     """
 
     def __init__(
@@ -320,20 +328,26 @@ class ZBox(diagram.Spider, ZWBox):
         amplitudes: Union[
             np.ndarray, list, callable, IndexableAmplitudes
         ] = occupation,
+        typ: diagram.Ty | None = None,
     ):
         # if amplitudes are a function then make it indexable, "conjugable"
         if callable(amplitudes):
             self.amplitudes = IndexableAmplitudes(amplitudes)
         else:
             self.amplitudes = amplitudes
-        super().__init__(legs_in, legs_out, diagram.Mode(1))
+        typ = diagram.Mode(1) if typ is None else typ
+        super().__init__(legs_in, legs_out, typ)
         self.legs_in = legs_in
         self.legs_out = legs_out
         self.photon_preservation_behaviour = \
             diagram.PhotonNumberPreservation.NON_LO
 
+    def __getnewargs__(self):
+        return self.legs_in, self.legs_out, self.amplitudes, self.typ
+
     def conjugate(self):
-        return ZBox(self.legs_in, self.legs_out, np.conj(self.amplitudes))
+        return ZBox(
+            self.legs_in, self.legs_out, np.conj(self.amplitudes), self.typ)
 
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None
@@ -430,8 +444,9 @@ class ZBox(diagram.Spider, ZWBox):
         if isinstance(self.amplitudes, IndexableAmplitudes):
             return str(self)
         amplitudes = repr_nonfinite(np.asarray(self.amplitudes).tolist())
+        typ = "" if self.typ == diagram.Mode(1) else f", {self.typ!r}"
         return f"{factory_name(type(self))}"\
-            f"({self.legs_in}, {self.legs_out}, {amplitudes})"
+            f"({self.legs_in}, {self.legs_out}, {amplitudes}{typ})"
 
     def __str__(self):
         if not isinstance(self.amplitudes, IndexableAmplitudes):
@@ -482,7 +497,8 @@ class ZBox(diagram.Spider, ZWBox):
         )
 
     def dagger(self) -> diagram.Diagram:
-        return ZBox(self.legs_out, self.legs_in, np.conj(self.amplitudes))
+        return ZBox(
+            self.legs_out, self.legs_in, np.conj(self.amplitudes), self.typ)
 
 
 class Create(ZWBox):
@@ -637,11 +653,14 @@ class Select(ZWBox):
 
     draw_as_spider = True
     color = "blue"
+    serialised_attrs = Create.serialised_attrs
 
     def __init__(self,
                  *photons: int,
                  internal_states: tuple[list[int]] = None):
-
+        if isinstance(internal_states, list) and internal_states\
+                and isinstance(internal_states[0], list):
+            internal_states = tuple(internal_states)  # read from a tree
         if internal_states is not None:
             # we define an internal state for each photon
             if not isinstance(internal_states, tuple):

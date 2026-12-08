@@ -492,3 +492,58 @@ def test_a_channel_on_a_free_kraus_map_has_a_dagger():
     assert f.dagger().is_dagger and f.dagger().name == "f"
     assert f.dagger().dagger() == f and f.dagger().dom == diagram.mode
     assert Channel("f", f).dagger().kraus == f.dagger()
+
+
+@pytest.mark.parametrize("circuit", [
+    photonic.BS >> qmode @ photonic.Phase(0.15) >> photonic.BS,
+    photonic.BBS(.3), photonic.TBS(.3), photonic.MZI(.3, .1)])
+def test_conjugate_of_a_linear_optical_circuit(circuit):
+    """The conjugate of a circuit of gates whose constructors take their
+    own parameters rebuilds them, and taking it twice gives the circuit
+    back (next#410)."""
+    assert circuit.conjugate().conjugate() == circuit
+
+
+@pytest.mark.parametrize("box", [
+    photonic.BS, Measure(qubit), Encode(bit), Discard(qmode),
+    qubits.Z(1, 2), qubits.H(), optyx.classical.Not(),
+    Channel("f", dom=qubit, cod=bit),
+    CQMap("f", diagram.Spider(1, 1, diagram.bit), bit, bit),
+    zx.X(2, 1), zx.Z(1, 1, .25), zw.W(2), zw.ZBox(1, 2, [1, 2]),
+    (qubits.H() @ qubit >> Diagram.swap(qubit, qubit)).feedback(mem=qubit)])
+def test_the_delay_of_an_optyx_box(box):
+    """The delay of an optyx box is a box of the same class on the delayed
+    boundary, and delaying back gives the box (next#666, #747, #804)."""
+    delayed = box.delay()
+    assert type(delayed) is type(box)
+    assert (delayed.dom, delayed.cod) == (box.dom.delay(), box.cod.delay())
+    assert delayed.delay(-1) == box and box.delay(2) == delayed.delay()
+
+
+@pytest.mark.parametrize("box", [
+    optyx.classical.Not(), photonic.DualRail(1), qubits.Measure(1),
+    Measure(qubit), Discard(qmode), qubits.H(), photonic.BS,
+    photonic.BBS(.3), photonic.TBS(.3), photonic.MZI(.3, .1),
+    photonic.PhotonLoss(.5), qubits.Z(1, 2), zx.X(2, 1), zw.W(2),
+    Channel("f", dom=qubit, cod=bit),
+    CQMap("f", diagram.Spider(1, 1, diagram.bit), bit, bit)])
+def test_the_dagger_of_a_channel_is_an_involution(box):
+    """The dagger of a channel keeps its class, and taking it twice gives
+    the channel back (next#810)."""
+    assert type(box.dagger()) is type(box)
+    assert box.dagger().dagger() == box
+
+
+@pytest.mark.parametrize("box", [
+    zw.W(2), zw.W(3, True), zw.Create(1, 2), zw.Select(1),
+    zw.Select(1, 0, internal_states=([1, 0], )), zw.Endo(.5), zw.Add(2),
+    zw.Multiply(), zw.Divide(), zw.Mod2(), zw.ZBox(1, 2, [1, 2]),
+    zw.ZBox(1, 1, [1, 2]).delay(), zx.X(2, 1).delay(),
+    CQMap("f", diagram.Spider(1, 2, diagram.bit), bit, bit @ bit),
+    optyx.classical.Not(), optyx.classical.Not().dagger(),
+    photonic.BS.dagger()])
+def test_zw_and_cq_maps_load_their_own_tree(box):
+    """The boxes of `zw` and the maps given by a density matrix load their
+    own tree (next#731)."""
+    from discopy.utils import dumps, loads
+    assert loads(dumps(box)) == box
