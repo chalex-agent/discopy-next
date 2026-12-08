@@ -731,6 +731,18 @@ def test_a_scalar_below_symmetric_is_planar():
             monoidal.Hypergraph(E, E, boxes, wiring)
 
 
+def test_crossing_caps_below_symmetric_are_refused():
+    from discopy import rigid
+    from discopy.utils import AxiomError
+    X, Y, E = rigid.Ty("X"), rigid.Ty("Y"), rigid.Ty()
+    R = Hypergraph[rigid.Diagram]
+    nested = R(E, X @ Y @ Y.l @ X.l, (), ((), (), (0, 1, 1, 0)))
+    assert nested.to_diagram() == rigid.Cap(X, X.l) >> X @ rigid.Cap(
+        Y, Y.l) @ X.l
+    with raises(AxiomError, match="it is not planar"):
+        R(E, X @ Y @ X.l @ Y.l, (), ((), (), (0, 1, 0, 1)))
+
+
 def test_coloured_diagram_has_no_hypergraph():
     from discopy.monoidal import Box, Colour, Diagram, Ty, Wire
     red = Colour("red")

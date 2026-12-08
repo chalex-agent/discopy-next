@@ -570,13 +570,20 @@ class Hypergraph[category](
         if not (rigid or traced or self.is_acyclic):
             raise AxiomError(messages.NOT_A_MORPHISM.format(
                 factory_name(category), "it has a cycle and no trace"))
-        if not symmetric and self.is_monogamous:
-            dom, vertices, cod = self.to_map().wiring()
+        if symmetric or not (rigid or self.is_monogamous):
+            return
+        graph_map = self.to_map()
+        if rigid and not self.is_monogamous:
+            planar = graph_map.is_planar
+        else:
             try:
-                cmap.CMap.sweep(dom, vertices, cod)
-            except AxiomError as error:
-                raise AxiomError(messages.NOT_A_MORPHISM.format(
-                    factory_name(category), "it is not planar")) from error
+                cmap.CMap.sweep(*graph_map.wiring())
+                planar = True
+            except AxiomError:
+                planar = False
+        if not planar:
+            raise AxiomError(messages.NOT_A_MORPHISM.format(
+                factory_name(category), "it is not planar"))
 
     def scan_wires(self, wires: Wiring) -> None:
         """
@@ -3803,10 +3810,12 @@ class Hypergraph[category](
             return self.make_monogamous().make_causal().to_diagram()
         if self.is_boundary_connected\
                 and not issubclass(self.category, SymmetricCategory):
-            dom, vertices, cod = self.to_map().wiring()
+            graph_map = self.to_map()
+            dom, vertices, cod = graph_map.wiring()
             decoder = Decoder(
                 self.category, self.dom, dom, foliate=True, fuse=True)
-            for i, offset in cmap.CMap.sweep(dom, vertices, cod):
+            for i, offset in cmap.CMap.sweep(
+                    dom, vertices, cod, before=graph_map.location_order()):
                 decoder.place(self.boxes[i], *vertices[i], offset)
             return decoder.close(cod)
         decoder = Decoder(
