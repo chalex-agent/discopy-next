@@ -163,7 +163,7 @@ discopy.utils.AxiomError: ... has no trace, ...
 
 from __future__ import annotations
 
-from discopy import stream
+from discopy import messages, stream
 from discopy.abc import (
     DaggerDataflowCategory, DataflowCategory, MarkovCategory,
     SymmetricCategory, SymmetricFeedbackCategory)
