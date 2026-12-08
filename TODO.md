@@ -16,5 +16,5 @@
 
 - [x] `exp(base, Ty())` is `base` and `ev(base, Ty())` is `id(base)` in `python.multiplicative`, as on `amp/python-rig`
 - [x] one regression test in `test/python/multiplicative.py`
-- [ ] `changelog.d/` fragment under `fixed`
+- [WIP] @T-751f3d98-2026-12-08 17:10 `changelog.d/` fragment under `fixed`
 - [ ] next-checks and the currying cells of `python.multiplicative` pass
