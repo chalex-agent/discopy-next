@@ -27,5 +27,6 @@ compute as in Python, the orbit decides the chosen relation and
 `normal_form` takes a proof that no step repeats. A step is proved to keep
 the boundary, land on a staircase and, for discrete plumbing, be undone by
 another, so that for discrete plumbing the orbit, whose fuel is proved to
-suffice, decides the relation; the normal form's completeness remains a
-stub.
+suffice, decides the relation. `normalize` is proved to end where no right
+interchanger applies, so the normal form's completeness rests on one stub,
+that a class has at most one such diagram.
