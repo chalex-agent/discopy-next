@@ -570,7 +570,7 @@ class Hypergraph[category](
         if not (rigid or traced or self.is_acyclic):
             raise AxiomError(messages.NOT_A_MORPHISM.format(
                 factory_name(category), "it has a cycle and no trace"))
-        if not symmetric and self.is_monogamous and self.is_boundary_connected:
+        if not symmetric and self.is_monogamous:
             dom, vertices, cod = self.to_map().wiring()
             try:
                 cmap.CMap.sweep(dom, vertices, cod)
@@ -953,7 +953,7 @@ class Hypergraph[category](
         >>> assert frobenius != H.merge(x) >> H.copy(x)
         """
         category = cls.category
-        if cls.keeps_merges_as_boxes(category):
+        if cls.keeps_merges_as_boxes(category) and hasattr(category, "merge"):
             merge = category.merge(typ, n)
             return cls.from_box(merge) if len(typ) == 1\
                 and isinstance(merge, cat.Box) else cls.from_diagram(merge)

@@ -229,7 +229,7 @@ Hypergraph = symmetric.Hypergraph[Diagram]
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(Hypergraph, law).inapplicable(
-        messages.MARKOV_HAS_NO_DAGGER))
+        messages.HYPERGRAPH_MARKOV_HAS_NO_DAGGER))
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

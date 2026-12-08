@@ -710,6 +710,25 @@ def test_a_spider_needs_a_category_with_spiders():
     for module in (symmetric, compact):
         with raises(AxiomError, match="is no morphism of"):
             module.Hypergraph.spiders(1, 2, module.Ty("X"))
+    from discopy import markov
+    with raises(AxiomError, match="each spider needs one producer"):
+        markov.Hypergraph.merge(markov.Ty("X"))
+
+
+def test_a_scalar_below_symmetric_is_planar():
+    from discopy import monoidal
+    from discopy.utils import AxiomError
+    X, Y, E = monoidal.Ty("X"), monoidal.Ty("Y"), monoidal.Ty()
+    s = monoidal.Box("s", E, X @ Y)
+    for e, wires, planar in [(monoidal.Box("e", X @ Y, E), (0, 1), True),
+                             (monoidal.Box("e", Y @ X, E), (1, 0), False)]:
+        boxes, wiring = (s, e), ((), (((), (0, 1)), (wires, ())), ())
+        if planar:
+            assert monoidal.Hypergraph(E, E, boxes, wiring).to_diagram()\
+                == s >> e
+            continue
+        with raises(AxiomError, match="it is not planar"):
+            monoidal.Hypergraph(E, E, boxes, wiring)
 
 
 def test_coloured_diagram_has_no_hypergraph():

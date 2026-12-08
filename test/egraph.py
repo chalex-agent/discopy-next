@@ -63,6 +63,8 @@ def test_rewrite_refusals():
     graph = Markov.from_diagram(sample >> f)
     with raises(AxiomError, match="each spider needs one producer"):
         Hypergraph[Diagram](x @ x, x, (), ((0, 0), (), (0, )))
+    merge = Hypergraph[Diagram](
+        x @ x, x, (), ((0, 0), (), (0, )), _scan=False)
     cyclic = Markov.from_diagram(f).merge(0, 1)
     with raises(AxiomError):
         cyclic.rewrite((0, ), (), (1, ), Box("c", Ty(), x).to_hypergraph())
@@ -74,7 +76,8 @@ def test_rewrite_refusals():
             ((0, ), (0, ), (1, ), f.to_hypergraph()),
             ((1, ), (1, ), (2, ), sample.to_hypergraph()),
             ((1, ), (0, ), (2, ), g.to_hypergraph()),
-            ((1, ), (1, ), (2, ), Box("h", x @ x, x).to_hypergraph())]:
+            ((1, ), (1, ), (2, ), Box("h", x @ x, x).to_hypergraph()),
+            ((1, ), (1, 1), (2, ), merge)]:
         with raises(AxiomError):
             graph.rewrite(region, dom, cod, rhs)
 
@@ -346,6 +349,8 @@ def test_sharing_and_classes_are_checked():
             ("no trace", (Ty(), Ty(), (f, ), ((), (((0, ), (0, )), ), ())))]:
         with raises(AxiomError, match=match):
             Hypergraph[Diagram](*wires)
+        with raises(AxiomError, match="sharing"):
+            Markov(Hypergraph[Diagram](*wires, _scan=False))
     k = Box("k", x, Ty("y"))
     for graph, classes in [(f.to_hypergraph(), (0, )),
                            (k.to_hypergraph(), (0, 0))]:

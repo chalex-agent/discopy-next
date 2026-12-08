@@ -181,7 +181,7 @@ MERGE_IS_A_BOX = (
     "A merge is a box of the hypergraph of a Markov category that is not a "
     "hypergraph category, compared on the nose: a spider for both copy and "
     "merge would prove the Frobenius law.")
-MARKOV_HAS_NO_DAGGER = (
+HYPERGRAPH_MARKOV_HAS_NO_DAGGER = (
     "A hypergraph of a Markov category that is not a hypergraph category "
     "has no dagger: the dagger of a copy, a spider, is a merge, which it "
     "keeps as a box.")
