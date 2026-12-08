@@ -25,6 +25,15 @@ def test_Function():
     assert g.curry(left=False).uncurry(left=False)(1j, True) == g(1j, True)
 
 
+def test_curry_the_unit():
+    """ Currying the unit is the identity on objects too, see #1000. """
+    B = Ty(bool)
+    f = Function(lambda x: not x, B, B)
+    assert exp(B, Ty()) == f.curry(0).cod == B
+    assert Function.currying_eta_right(B, Ty())
+    assert Function.currying_symmetry(f, Ty())
+
+
 def test_curry_uncurry_n():
     """ ``uncurry(n)`` takes abc's ``n``: no object is the identity, and it
     inverts ``curry(n)`` on either side, recursing on nested exponentials. """
