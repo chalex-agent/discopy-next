@@ -346,7 +346,7 @@ class ZBox(diagram.Spider, ZWBox):
         return self.legs_in, self.legs_out, self.amplitudes, self.typ
 
     def conjugate(self):
-        return ZBox(
+        return type(self)(
             self.legs_in, self.legs_out, np.conj(self.amplitudes), self.typ)
 
     def truncation(
@@ -483,9 +483,11 @@ class ZBox(diagram.Spider, ZWBox):
         Whether two Z boxes agree up to rounding on their common amplitudes.
 
         >>> assert ZBox(1, 1, [1]).is_close(ZBox(1, 1, [1 + 1e-10, 2]))
+        >>> assert not ZBox(1, 1, [1]).is_close(ZBox(1, 1, [1]).delay())
         """
         if (
             not isinstance(other, ZBox)
+            or self.typ != other.typ
             or self.legs_in != other.legs_in
             or self.legs_out != other.legs_out
         ):
@@ -497,7 +499,7 @@ class ZBox(diagram.Spider, ZWBox):
         )
 
     def dagger(self) -> diagram.Diagram:
-        return ZBox(
+        return type(self)(
             self.legs_out, self.legs_in, np.conj(self.amplitudes), self.typ)
 
 

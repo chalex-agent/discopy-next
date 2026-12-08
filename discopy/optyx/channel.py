@@ -2072,7 +2072,8 @@ class CQMap(Diagram, frobenius.Box):
         >>> assert f.delay().density_matrix == f.density_matrix.delay()
         >>> assert Not().delay().dom == bit.delay()
         """
-        step = changes.get("time_step", self.time_step) - self.time_step
+        step = changes.get("time_step", self.time_step) - self.time_step\
+            if isinstance(self.time_step, int) else 0
         if step and "density_matrix" in self.serialised_attrs:
             changes = {
                 "density_matrix": self.density_matrix.delay(step)} | changes

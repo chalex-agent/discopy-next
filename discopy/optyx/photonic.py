@@ -769,14 +769,18 @@ class BBS(AbstractGate):
         >>> BS = BBS(0)
         >>> assert BS.dagger().dagger() == BS
         >>> assert np.allclose(BS.dagger().array, BBS(0.5).array)
+        >>> assert BS.delay().dagger() == BS.dagger().delay()
         """
-        return BBS(self.bias, self.is_conj, not self.is_dagger)
+        return self.rebuild(is_dagger=not self.is_dagger)
 
     def conjugate(self):
         """
-        Conjugate defined on the underlying matrix.
+        Conjugate defined on the underlying matrix, delayed as the beam
+        splitter is.
+
+        >>> assert BBS(.3).delay().conjugate() == BBS(.3).conjugate().delay()
         """
-        return BBS(self.bias, not self.is_conj, self.is_dagger)
+        return self.rebuild(is_conj=not self.is_conj)
 
 
 class TBS(AbstractGate):
