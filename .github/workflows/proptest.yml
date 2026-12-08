@@ -22,8 +22,10 @@ concurrency:
 jobs:
   proptest:
     runs-on: ubuntu-latest
-    # The whole matrix on main runs for about half an hour on 4 vCPUs.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
+    # The whole matrix on main runs for about half an hour on 4 vCPUs, and a
+    # pull request touching a module most categories live in selects nearly
+    # all of it.
+    timeout-minutes: 45
     env:
       # A pull request runs `fast`: one cell per declaration of a law, at the
       # enrolled category nearest the class declaring it, plus every cell of
