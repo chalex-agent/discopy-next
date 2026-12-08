@@ -21,7 +21,7 @@ def test_additive_Function():
     assert f.trace()(42) == 1 and xs == [42, 21, 64, 32, 16, 8, 4, 2]
 
     eq = lambda *fs: all(fs[0].is_parallel(f) for f in fs) and all(
-        len(set(f(*f.dom.join((42, ), i)) for f in fs)) == 1
+        len(set(f.apply((42, ), i) for f in fs)) == 1
         for i in range(len(fs[0].dom)))
 
     assert eq(Swap(X, X) >> m, m)
@@ -146,24 +146,21 @@ def test_subclass_as_functor_codomain():
 
 
 def test_rig_of_sums_of_rows():
-    from discopy.python import multiplicative
-    from discopy.python.additive import Function, Ty, Row
+    from discopy.python.rig import Additive, Function, Ty
 
-    X, Y = Ty(int, Row(int, str)), Ty(str, Row())
+    X, Y = Ty(int) | Ty(int, str), Ty(str) | Ty()
     f = Function(lambda *args: (args[0] + len(args[1]), 0) if args[-1]
                  else ((args[0], str(args[0])), 1), X, X)
     g = Function(lambda *args: ("!", 0) if args[-1] else ((), 1), Y, Y)
-    h = Function(lambda s: len(s), str, int)
-    for law in (Function.times_associativity, Function.distributivity_left):
+    h = Function(len, str, int)
+    for law in (Function.distributivity_left, Function.distributivity_right):
         assert law(f, g, h)
-    assert f.otimes(h)(7, "ab", 0) == ((7, "7", 2), 1)
-    assert Function.distributivity_right(f, g, h)
+    assert Function.Equation((f @ g) @ h, f @ (g @ h))
+    assert Function.annihilation(f) and Function.plus_identity(X, Y)
+    assert (f @ h)(7, "ab", 0) == ((7, "7", 2), 1)
+    assert Function.swap(X, Y)(1, "a", "b", 2) == (("b", 1, "a"), 1)
 
-    row = Function.reindex(
-        [0], Ty(Row(int, str)), Ty(Row(str, int)), [[1, 0]])
+    row = Function.reindex([0], Ty(int, str), Ty(str, int), [[1, 0]])
     assert row.inverse()("a", 1) == (1, "a")
-    add = multiplicative.Function(lambda x, y: x + y, (int, int), int)
-    assert multiplicative.Function.Equation(
-        add @ add, multiplicative.Function.view(
-            Function.view(add).otimes(Function.view(add))))
-    assert (add @ add)(1, 2, 3, 4) == (3, 7)
+    x, y = Additive.ob(X), Additive.ob(Y)
+    assert Additive.swap_inverse(x, y) and Additive.hexagon_left(x, y, x)

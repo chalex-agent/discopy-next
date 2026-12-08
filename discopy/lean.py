@@ -151,6 +151,9 @@ class Term:
     def __rshift__(self, other):
         return self.then(other)
 
+    def __or__(self, other):
+        return self.oplus(other)
+
     def __add__(self, other):
         return apply("__add__", (self, other), {}, self.sort)
 

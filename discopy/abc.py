@@ -31,6 +31,7 @@ Summary
     DaggerCategory
     ColouredMonoid
     Monoid
+    NearSemiring
     Groupoid
     Group
     CMonCategory
@@ -59,6 +60,10 @@ Summary
     SymmetricCategory
     PROP
     RigCategory
+    Sums
+    Additive
+    AdditiveComarkov
+    AdditiveTraced
     MarkovCategory
     CartesianCategory
     ComarkovCategory
@@ -84,14 +89,11 @@ Summary
 
 from __future__ import annotations
 
-import sys
 from abc import ABC, abstractmethod
-from copy import copy
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import wraps
 from inspect import signature
-from math import prod
 from operator import index
 from types import NoneType
 from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
@@ -100,9 +102,9 @@ from discopy import messages
 from discopy.testable import (
     Atom, Bang, Delay, Equation, Equation as AbstractEquation, Head, Hom, L,
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
-    Times, Under, Unit, Var, axiom, rule)
+    Plus, TestableGeneric, Under, Unit, Var, Zero, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
-    AxiomError, NamedGeneric, classproperty, factory_name)
+    AxiomError, NamedGeneric, classproperty, factory_name, get_origin)
 
 
 class Category[C0, C1: Category](Testable[C1], ABC):
@@ -409,77 +411,15 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
         return other
 
 
-UNCOPIED = (
-    "__dict__", "__weakref__", "__module__", "__qualname__", "__doc__",
-    "__abstractmethods__", "_abc_impl", "__parameters__", "__orig_bases__",
-    "__type_params__", "multiplicative_view")
-""" The attributes of a class that its multiplicative view does not copy. """
-
-
-def derive(cls: type, fragment: type | None, body: dict,
-           bases: tuple[type, ...] = ()) -> type:
-    """
-    The multiplicative view of a :class:`NearSemiring` or a
-    :class:`RigCategory` ``cls``, made once and kept as its
-    ``multiplicative_view``: a subclass of ``cls`` with the methods ``body``
-    derives, then those of ``fragment``, the structure the view has beyond
-    them, whose bases it takes too, and whose name and module it takes. With
-    no fragment, it is ``Multiplicative`` followed by the name of ``cls``,
-    bound in the module of ``cls`` so that it reads back from its ``repr``.
-
-    Parameters:
-        cls : The class the view is of.
-        fragment : The class of its extra structure, or :obj:`None`.
-        body : The methods the view derives.
-        bases : The bases of the view other than those of ``fragment``, by
-            default ``cls`` alone.
-
-    >>> assert Nat.multiplicative().__name__ == "MultiplicativeNat"
-    """
-    own = {} if fragment is None else {
-        key: value for key, value in vars(fragment).items()
-        if key not in ("__dict__", "__weakref__")}
-    bases = (*(() if fragment is None else (
-        base for base in fragment.__bases__ if base is not object)),
-        *(bases or (cls, )))
-    name = f"Multiplicative{cls.__name__}" if fragment is None\
-        else fragment.__name__
-    view = type(name, tuple(dict.fromkeys(bases)), {
-        **body, "strategy": unavailable(name, "strategy", cls.__name__),
-        "__module__": cls.__module__,
-        "__doc__": f"The multiplicative view of {cls.__name__}.", **own})
-    if fragment is None:
-        setattr(sys.modules[cls.__module__], name, view)
-    cls.multiplicative_view = view
-    return view
-
-
-def unavailable(view: str, name: str, cls: str) -> classmethod:
-    """
-    A method ``name`` of the multiplicative ``view`` of ``cls`` that it does
-    not have, being that of the sum, which raises ``NotImplementedError``.
-
-    >>> unavailable("MultiplicativeNat", "strategy", "Nat").__func__()
-    Traceback (most recent call last):
-    ...
-    NotImplementedError: MultiplicativeNat has no strategy: that of Nat is \
-for the sum.
-    """
-    def method(*_, **__):
-        raise NotImplementedError(
-            messages.NOT_MULTIPLICATIVE.format(view, name, cls))
-    return classmethod(method)
-
-
 class NearSemiring[C0, C1: NearSemiring](ColouredMonoid[C0, C1]):
     """
     A right `near-semiring <https://ncatlab.org/nlab/show/near-ring>`_ with
-    a two-sided zero is a coloured monoid, its tensor ``@`` the sum, with a
-    second monoid, the product :meth:`otimes` with unit :meth:`one`, which
-    distributes over the sum on the right and which the unit of the sum,
-    the zero, annihilates on both sides. The sum need not commute and the
-    product need not distribute on the left: it is a rig without those two
-    laws. Near-semirings are studied in :cite:t:`RivasEtAl15`.
+    a two-sided zero is a coloured monoid, its tensor ``@`` the product and
+    ``cls()`` the one, with a second monoid, the sum :meth:`oplus`, also
+    written ``|``, with unit :meth:`zero`, over which the product
+    distributes on the right and whose zero annihilates the product on both
+    sides. The sum need not commute and the product need not distribute on
+    the left: it is a rig without those two laws, see :cite:t:`RivasEtAl15`.
 
     These are the objects of a :class:`RigCategory` in normal form, which
     satisfy on the nose the laws its arrows make identities, the right
@@ -488,96 +428,50 @@ class NearSemiring[C0, C1: NearSemiring](ColouredMonoid[C0, C1]):
 
     Example
     -------
-    >>> x, y, z = Nat(2), Nat(3), Nat(4)
-    >>> assert (x @ y).otimes(z) == x.otimes(z) @ y.otimes(z) == Nat(20)
-    >>> assert Nat.one().otimes(x) == x and Nat().otimes(x) == Nat()
+    >>> from discopy.python import Ty
+    >>> x, y, z = Ty(int), Ty(str), Ty(bool)
+    >>> assert (x | y) @ z == x @ z | y @ z
+    >>> assert Ty.zero() @ x == Ty.zero() == x @ Ty.zero()
     """
     @abstractmethod
-    def otimes(self, *others: C1) -> C1:
-        """ The product of an element with ``n >= 0`` others. """
+    def oplus(self, *others: C1) -> C1:
+        """ The sum of an element with ``n >= 0`` others. """
+
+    def __or__(self, other: C1) -> C1:
+        return self.oplus(other)
 
     @classmethod
     @abstractmethod
-    def one(cls) -> C1:
-        """ The unit of the product. """
+    def zero(cls) -> C1:
+        """ The unit of the sum. """
 
-    @classmethod
-    def view(cls, x: C1) -> C1:
-        """
-        The same element seen in ``cls``, a copy of it of that class: the
-        two views of a near-semiring share their elements and differ in
-        their tensor alone, see :meth:`multiplicative`.
-
-        >>> times = Nat.multiplicative()
-        >>> assert Nat.view(times.view(Nat(2)) @ Nat(3)) == Nat(6)
-        """
-        result = copy(x)
-        result.__class__ = cls
-        return result
-
-    @classmethod
-    def multiplicative[F](cls, fragment: type[F] | None = None) -> type[F]:
-        """
-        The view whose tensor ``@`` is the product: a subclass of ``cls``
-        made once and bound in its module, whose :meth:`tensor` is
-        :meth:`otimes` and whose unit ``cls()`` is :meth:`one`, so that its
-        elements are built as the product of their generators, e.g.
-        ``Nat.multiplicative()(2, 3) == Nat.multiplicative()(6)``.
-
-        Parameters:
-            fragment : A class of methods the view has beyond those it
-                derives, e.g. the positions of a product, whose name and
-                module the view takes, given once by decorating it.
-
-        >>> times = Nat.multiplicative()
-        >>> assert times() == times(1) and times(2) @ times(3) == times(6)
-        >>> assert times(2) ** 3 == times(8)
-        """
-        if "multiplicative_view" in vars(cls):
-            return cls.multiplicative_view
-
-        def __init__(self, *atoms):
-            self.__dict__.update(vars(cls.one().otimes(*map(cls.cast, atoms))))
-
-        def tensor(self, *others):
-            if not all(isinstance(other, cls) for other in others):
-                return NotImplemented  # This allows whiskering on the left.
-            view = type(self)
-            return view.view(cls.view(self).otimes(*map(cls.view, others)))
-
-        def __pow__(self, n_times):
-            return type(self)().tensor(*index(n_times) * [self])
-
-        def one(view):
-            return view.view(cls.one())
-
-        return derive(cls, fragment, {
-            "__init__": __init__, "tensor": tensor, "__pow__": __pow__,
-            "one": classmethod(one)})
+    if TYPE_CHECKING:
+        @property
+        def summands(self) -> tuple[C1, ...]:
+            """ The products the element is the sum of, in order. """
 
     @axiom
-    def times_associativity(
+    def plus_associativity(
             cls, x: Self, y: Self, z: Self) -> Equation[Self]:
-        """ The product is associative. """
-        return cls.Equation(x.otimes(y).otimes(z), x.otimes(y.otimes(z)))
+        """ The sum is associative. """
+        return cls.Equation((x | y) | z, x | (y | z))
 
     @axiom
-    def times_unitality(cls, x: Self) -> Equation[Self]:
-        """ The one is the unit of the product, on both sides. """
-        return cls.Equation(cls.one().otimes(x), x, x.otimes(cls.one()))
+    def plus_unitality(cls, x: Self) -> Equation[Self]:
+        """ The zero is the unit of the sum, on both sides. """
+        return cls.Equation(cls.zero() | x, x, x | cls.zero())
 
     @axiom
     def distributivity_right(
             cls, x: Self, y: Self, z: Self) -> Equation[Self]:
         """ The product distributes over the sum on the right. """
-        return cls.Equation(
-            (x @ y).otimes(z), x.otimes(z) @ y.otimes(z))
+        return cls.Equation((x | y) @ z, x @ z | y @ z)
 
     @axiom
     def annihilation(cls, x: Self) -> Equation[Self]:
-        """ The zero, the unit of the sum, annihilates on both sides. """
-        zero = cls.id()
-        return cls.Equation(zero.otimes(x), zero, x.otimes(zero))
+        """ The zero annihilates the product on both sides. """
+        zero = cls.zero()
+        return cls.Equation(zero @ x, zero, x @ zero)
 
 
 class Groupoid[C0, C1: Groupoid](DaggerCategory[C0, C1]):
@@ -743,13 +637,12 @@ class Ring[C1: Ring](Rig[C1]):
 
 
 @dataclass
-class Nat(Monoid["Nat"], NearSemiring[NoneType, "Nat"]):
+class Nat(Monoid["Nat"]):
     """
     ``Nat`` is the free monoid on one generator, i.e. the natural numbers
-    with addition as tensor, and multiplication as :meth:`otimes`. It is
-    also a sequence over its unary encoding: :meth:`__len__` gives back the
-    natural number itself and slicing reads it off as a sequence of
-    ``1``'s, e.g. ``Nat(3)[:1] == Nat(1)``.
+    with addition as tensor. It is also a sequence over its unary encoding:
+    :meth:`__len__` gives back the natural number itself and slicing reads
+    it off as a sequence of ``1``'s, e.g. ``Nat(3)[:1] == Nat(1)``.
 
     It is the sort of a law's number variable ``N: Nat`` too, see
     :class:`~discopy.testable.Declaration`, and :meth:`__index__` lets it stand
@@ -769,23 +662,6 @@ class Nat(Monoid["Nat"], NearSemiring[NoneType, "Nat"]):
         if any(not isinstance(other, Nat) for other in others):
             return NotImplemented  # This allows whiskering on the left.
         return type(self)(self.n + sum(other.n for other in others))
-
-    def otimes(self, *others: Nat) -> Nat:
-        """
-        The product of natural numbers.
-
-        >>> assert Nat(2).otimes(Nat(3), Nat(4)) == Nat(24)
-        """
-        return type(self)(prod((other.n for other in others), start=self.n))
-
-    @classmethod
-    def one(cls) -> Nat:
-        """
-        The unit of the product.
-
-        >>> assert Nat.one() == Nat(1)
-        """
-        return cls(1)
 
     def __len__(self) -> int:
         return self.n
@@ -2843,208 +2719,119 @@ class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
 
 
 class RigCategory[C0: NearSemiring, C1: RigCategory](
-        SymmetricCategory[C0, C1]):
+        MonoidalCategory[C0, C1]):
     """
     A `rig category <https://ncatlab.org/nlab/show/rig+category>`_, also
-    called bimonoidal, is a :class:`SymmetricCategory` whose tensor ``@`` is
-    the sum :math:`\\oplus`, also written ``|``, with a second monoidal
-    product :meth:`otimes`, :math:`\\otimes`, which distributes over it,
-    see :cite:t:`Laplaza72`. The sum is the default product: it is the
-    symmetric one, the product need not even be bifunctorial, and the
-    objects ``C0`` are sums of products, which their own ``@`` adds: a
-    :class:`NearSemiring`.
+    called bimonoidal, is a :class:`MonoidalCategory`, its tensor ``@`` the
+    product :math:`\\otimes`, with a second, symmetric monoidal product,
+    the sum :meth:`oplus` :math:`\\oplus`, also written ``|``, over which
+    it distributes, see :cite:t:`Laplaza72`. The product need not be
+    symmetric nor even bifunctorial.
 
-    The two monoidal categories it is made of are derived from it: the
-    class is its own :meth:`additive` view, and :meth:`multiplicative` is a
-    subclass whose tensor is :meth:`otimes`. Its objects are sums of
+    The symmetric monoidal structure of the sum is that of the
+    :meth:`additive` view, where the laws of :class:`SymmetricCategory`
+    check it, and its objects ``C0`` are a :class:`NearSemiring`, sums of
     products in normal form: the right distributor and the annihilators are
-    identities, the left distributor :meth:`distributor` a permutation. Of
-    Laplaza's coherence conditions, those stated as laws are the
-    associativity and unitality of the product, the naturality of the
-    distributors and the annihilation by the zero, the unit of the sum.
+    identities, the left distributor :meth:`distributor` an arrow. The laws
+    stated here are those that relate the two products.
 
     Example
     -------
-    >>> from discopy.python.finset import Function
-    >>> f, g = Function([0, 0], 2, 1), Function([1, 0], 2, 2)
-    >>> assert f | g == f @ g == Function([0, 0, 2, 1], 4, 3)
-    >>> assert f.otimes(g) == Function([1, 0, 1, 0], 4, 2)
-    >>> times = Function.multiplicative()
-    >>> assert f.otimes(g) == Function.view(times.view(f) @ g)
+    >>> from discopy.python import Function, Ty
+    >>> f, g = Function(lambda x: x + 1, int, int), Function(str, int, str)
+    >>> assert (f | g)(1, 1) == ("1", 1) and (f @ g)(1, 2) == (2, "2")
+    >>> assert Function.distributivity_right(f, g, f)
     """
-    def oplus(self, *others: C1) -> C1:
-        """ The sum of arrows, their :meth:`tensor`, also written ``|``. """
-        return self.tensor(*others)
-
-    __or__ = oplus
-
     @abstractmethod
-    def otimes(self, *others: C1) -> C1:
-        """ The product of an arrow with ``n >= 0`` others. """
+    def oplus(self, *others: C1) -> C1:
+        """ The sum of an arrow with ``n >= 0`` others. """
+
+    def __or__(self, other: C1) -> C1:
+        return self.oplus(other)
 
     @classmethod
-    def one(cls) -> C0:
-        """ The unit of the product, that of the objects. """
-        return cls.ob.one()
+    @abstractmethod
+    def oplus_swap(cls, x: C0, y: C0) -> C1:
+        """
+        The symmetry of the sum, from ``x | y`` to ``y | x``.
+
+        >>> from discopy.python import Function, Ty
+        >>> assert Function.oplus_swap(Ty(int), Ty(str))(1, 0) == (1, 1)
+        """
 
     @classmethod
     @abstractmethod
     def distributor(cls, x: C0, y: C0, z: C0) -> C1:
         """
         The left distributor :math:`x \\otimes (y \\oplus z) \\to x
-        \\otimes y \\oplus x \\otimes z`, a permutation.
+        \\otimes y \\oplus x \\otimes z`, a permutation of summands.
         """
 
     @classmethod
-    def view(cls, arrow: C1) -> C1:
+    def additive(cls) -> type[Additive]:
         """
-        The same arrow seen in ``cls``, a copy of it of that class with its
-        boundary seen in the objects of ``cls``: the two views of a rig
-        category share their arrows and differ in their tensor alone.
+        The view whose tensor is the sum, see :class:`Additive`.
+
+        >>> from discopy.python import Function
+        >>> assert issubclass(Function.additive(), SymmetricCategory)
         """
-        result = copy(arrow)
-        result.__class__ = cls
-        result.dom, result.cod = map(cls.ob.view, (arrow.dom, arrow.cod))
-        return result
-
-    @classmethod
-    def additive(cls) -> type[SymmetricCategory[C0, C1]]:
-        """ The view whose tensor is the sum: the class itself. """
-        return cls
-
-    @classmethod
-    def multiplicative[F](cls, fragment: type[F] | None = None
-                          ) -> type[F]:
-        """
-        The view whose tensor is the product, made once: a monoidal
-        category with the methods of ``cls``, whose :meth:`tensor` is
-        :meth:`otimes` and whose objects are those of ``cls`` seen with the
-        product as their tensor, see :meth:`NearSemiring.multiplicative`.
-        It copies the methods of the classes of ``cls`` rather than
-        subclassing it, without the structure of ``cls`` beyond a monoidal
-        category, e.g. its symmetry, merge and sum, which are those of the
-        sum, so that it is no :class:`SymmetricCategory` or
-        :class:`ComarkovCategory` unless a ``fragment`` gives it the
-        structure of the product, e.g. its swap and copy, as a class of
-        methods whose bases, name and module the view takes, see
-        :func:`derive`. It is no category of its own in the property
-        matrix: the laws of the product are those of ``cls``.
-
-        Parameters:
-            fragment : The structure of the product, given once by
-                decorating it.
-
-        Example
-        -------
-        >>> from discopy.python.finset import Function
-        >>> times = Function.multiplicative()
-        >>> assert not issubclass(times, SymmetricCategory)
-        >>> assert not hasattr(times, "swap") and not hasattr(times, "merge")
-
-        A functor into it reads the tensor of objects as their product:
-
-        >>> from discopy.monoidal import Ty, Box, Functor
-        >>> x = Ty("x")
-        >>> f = Box("f", x, x)
-        >>> F = Functor({x: 3}, {f: times.id(times.ob(3))}, cod=times)
-        >>> assert F(f @ f).dom == F(x @ x) == times.ob(9)
-        """
-        if "multiplicative_view" in vars(cls):
-            return cls.multiplicative_view
-        excluded = [
-            base for base in cls.__mro__ if base.__module__ == __name__
-            and not issubclass(MonoidalCategory, base)]
-        structure = {name for base in excluded for name in vars(base)}
-        copied = [
-            base for base in cls.__mro__ if base.__module__ != __name__
-            and any(issubclass(base, sum_base) for sum_base in excluded)]
-        methods = {
-            name: attr for base in reversed(copied)
-            for name, attr in vars(base).items()
-            if name not in structure and name not in UNCOPIED}
-
-        def tensor(self, *others):
-            view = type(self)
-            return view.view(cls.view(self).otimes(*map(cls.view, others)))
-
-        return derive(cls, fragment, {
-            **methods, "view": vars(RigCategory)["view"], "tensor": tensor,
-            "ob": cls.ob.multiplicative()}, bases=(MonoidalCategory, *(
-                base for c in copied for base in c.__bases__
-                if base not in copied and base not in excluded)))
+        return Additive[cls]  # ty: ignore[invalid-type-form]
 
     @rule
-    def times[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+    def plus[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
-    ) -> Hom[C1, Times[C1, A, C], Times[C1, B, D]]:
-        """ The product of two arrows. """
-        return f.otimes(g)
+    ) -> Hom[C1, Plus[A, C], Plus[B, D]]:
+        """
+        The sum of two arrows.
+
+        >>> from discopy.python import Function
+        >>> f, g = Function(lambda x: x + 1, int, int), Function(str, int, str)
+        >>> assert Function.plus(f, g)(1, 1) == ("1", 1)
+        """
+        return f | g
 
     @rule
     def distribute[X: Obj[C0], Y: Obj[C0], Z: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y], z: Var[C0, Z]
-    ) -> Hom[C1, Times[C1, X, Tensor[Y, Z]],
-             Tensor[Times[C1, X, Y], Times[C1, X, Z]]]:
+    ) -> Hom[C1, Tensor[X, Plus[Y, Z]],
+             Plus[Tensor[X, Y], Tensor[X, Z]]]:
         """ The left distributor of three objects. """
         return cls.distributor(x, y, z)
 
     @axiom
-    def times_associativity[
-            A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
-            V: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
-    ) -> Equation[Hom[C1, Times[C1, A, C, U], Times[C1, B, D, V]]]:
-        """ The product of arrows is associative. """
-        return cls.Equation(
-            f.otimes(g).otimes(h), f.otimes(g.otimes(h)))
-
-    @axiom
-    def times_unitality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, A, B]]:
-        """ The identity of the one is a unit for the product. """
-        one = cls.id(cls.one())
-        return cls.Equation(one.otimes(f), f, f.otimes(one))
-
-    @axiom
-    def times_identity[X: Obj[C0], Y: Obj[C0]](
+    def plus_identity[X: Obj[C0], Y: Obj[C0]](
             cls, x: Var[C0, X], y: Var[C0, Y]
-    ) -> Equation[Hom[C1, Times[C1, X, Y], Times[C1, X, Y]]]:
-        """ The product of identities is an identity. """
-        return cls.Equation(
-            cls.id(x).otimes(cls.id(y)), cls.id(cls.id(x).otimes(
-                cls.id(y)).dom))
+    ) -> Equation[Hom[C1, Plus[X, Y], Plus[X, Y]]]:
+        """ The sum of identities is an identity. """
+        return cls.Equation(cls.id(x) | cls.id(y), cls.id(x | y))
 
     @axiom
     def distributivity_right[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
-    ) -> Equation[Hom[C1, Times[C1, Tensor[A, C], U],
-                      Times[C1, Tensor[B, D], V]]]:
+    ) -> Equation[Hom[C1, Tensor[Plus[A, C], U], Tensor[Plus[B, D], V]]]:
         """ The product distributes over the sum on the right, strictly. """
-        return cls.Equation(
-            (f @ g).otimes(h), f.otimes(h) @ g.otimes(h))
+        return cls.Equation((f | g) @ h, (f @ h) | (g @ h))
 
     @axiom
     def distributivity_left[
             A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0], U: Obj[C0],
             V: Obj[C0]](
             cls, f: Hom[C1, A, B], g: Hom[C1, C, D], h: Hom[C1, U, V]
-    ) -> Equation[Hom[C1, Times[C1, A, Tensor[C, U]],
-                      Tensor[Times[C1, B, D], Times[C1, B, V]]]]:
+    ) -> Equation[Hom[C1, Tensor[A, Plus[C, U]],
+                      Plus[Tensor[B, D], Tensor[B, V]]]]:
         """ The left distributor is natural. """
         return cls.Equation(
-            f.otimes(g @ h) >> cls.distributor(f.cod, g.cod, h.cod),
-            cls.distributor(f.dom, g.dom, h.dom) >> (
-                f.otimes(g) @ f.otimes(h)))
+            (f @ (g | h)) >> cls.distributor(f.cod, g.cod, h.cod),
+            cls.distributor(f.dom, g.dom, h.dom) >> ((f @ g) | (f @ h)))
 
     @axiom
     def annihilation[A: Obj[C0], B: Obj[C0]](
-            cls, zero: Var[C0, Unit[C0]], f: Hom[C1, A, B]
-    ) -> Equation[Hom[C1, Unit[C0], Unit[C0]]]:
-        """ The product with the zero, the unit of the sum, is the zero. """
-        return cls.Equation(
-            f.otimes(cls.id(zero)), cls.id(zero), cls.id(zero).otimes(f))
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Zero[C0], Zero[C0]]]:
+        """ The product with the identity of the zero is that identity. """
+        zero = cls.id(cls.ob.zero())
+        return cls.Equation(f @ zero, zero, zero @ f)
 
 
 class MarkovCategory[
@@ -3336,6 +3123,165 @@ class ComarkovCategory[
     ) -> Hom[C1, Repeat[X, N], X]:
         """ The multiplication of an atom, ``n`` copies ``X ** n -> X``. """
         return cls.merge(x, n)
+
+
+class Sums[summand](Monoid["Sums"], TestableGeneric):
+    """
+    An element of a near-semiring ``summand`` seen with its sum as tensor
+    ``@``: the objects of the :class:`Additive` view of a rig category. It
+    is the sum of its arguments, each cast into ``summand``.
+
+    Parameters:
+        summands : The summands, e.g. Python types for Python functions.
+
+    Example
+    -------
+    >>> from discopy.python import Ty
+    >>> x = Sums[Ty](int, str)
+    >>> assert x.inside == Ty(int) | Ty(str) and len(x) == 2
+    >>> assert x == Sums[Ty](int) @ Sums[Ty](str) and x[1] == Sums[Ty](str)
+    """
+    summand = NearSemiring
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None: the near-semirings it wraps state their own laws. """
+        return ()
+
+    def __init__(self, *summands):
+        self.inside = self.summand.zero().oplus(
+            *map(self.summand.cast, summands))
+
+    def tensor(self, *others: Sums) -> Sums:
+        if not all(isinstance(other, type(self)) for other in others):
+            return NotImplemented  # This allows whiskering on the left.
+        return type(self)(self.inside.oplus(*(x.inside for x in others)))
+
+    def __len__(self) -> int:
+        return len(self.inside.summands)
+
+    def __getitem__(self, key: int | slice) -> Sums:
+        summands = self.inside.summands[key]
+        return type(self)(*summands) if isinstance(key, slice)\
+            else type(self)(summands)
+
+    def __pow__(self, n_times: SupportsIndex) -> Sums:
+        return type(self)(*index(n_times) * [self.inside])
+
+    def unwind(self) -> Sums:
+        """ The identity: a sum has no winding, see ``monoidal.Ty.unwind``. """
+        return self
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.inside == other.inside
+
+    def __hash__(self):
+        return hash(self.inside)
+
+    def __repr__(self):
+        return f"{factory_name(get_origin(type(self)))}"\
+            f"[{factory_name(self.summand)}]({self.inside!r})"
+
+
+@dataclass
+class Additive[category](SymmetricCategory, TestableGeneric):
+    """
+    An arrow of a rig category ``category`` seen with its sum as tensor:
+    its ``inside`` is the arrow, its boundary the :class:`Sums` of that of
+    the arrow, its tensor the :meth:`~RigCategory.oplus` of the category and
+    its swap the :meth:`~RigCategory.oplus_swap`. The laws of
+    :class:`SymmetricCategory` on it are the laws of the sum.
+
+    Parameters:
+        inside (category) : The arrow of the rig category.
+
+    Example
+    -------
+    >>> from discopy.python import Function
+    >>> view = Additive[Function]
+    >>> f = view(Function(lambda x: x + 1, int, int))
+    >>> assert (f @ f).dom == f.dom @ f.dom == view.ob(int, int)
+    >>> assert (view.swap(f.dom, f.dom) >> f @ f).inside(1, 0) == (2, 1)
+    """
+    category = RigCategory
+    inside: category
+
+    ob = classproperty(lambda cls: Sums[cls.category.ob])
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """ None until a rig category has a strategy of its own. """
+        return ()
+
+    @classmethod
+    def Equation(cls, *terms: Additive) -> AbstractEquation:
+        """ The equation of the category between the arrows inside. """
+        return cls.category.Equation(*(term.inside for term in terms))
+
+    @property
+    def dom(self) -> Sums:
+        """ The domain of the arrow inside, seen as a sum. """
+        return self.ob(self.inside.dom)
+
+    @property
+    def cod(self) -> Sums:
+        """ The codomain of the arrow inside, seen as a sum. """
+        return self.ob(self.inside.cod)
+
+    @classmethod
+    def id(cls, dom: Sums | None = None) -> Additive:
+        """ The identity of the category on the sum inside ``dom``. """
+        dom = cls.ob() if dom is None else cls.ob.cast(dom)
+        return cls(cls.category.id(dom.inside))
+
+    def then(self, *others: Additive) -> Additive:
+        """ The composition of the category. """
+        return type(self)(self.inside.then(*(f.inside for f in others)))
+
+    def tensor(self, *others: Additive) -> Additive:
+        """ The sum of the category. """
+        return type(self)(self.inside.oplus(*(f.inside for f in others)))
+
+    @classmethod
+    def swap(cls, left: Sums, right: Sums) -> Additive:
+        """ The symmetry of the sum of the category. """
+        left, right = map(cls.ob.cast, (left, right))
+        return cls(cls.category.oplus_swap(left.inside, right.inside))
+
+
+class AdditiveComarkov(Additive, ComarkovCategory):
+    """
+    The additive view of a rig category whose sum has merges, e.g. the
+    codiagonal of a disjoint union.
+
+    >>> from discopy.python import Function, Ty
+    >>> view = Function.additive()
+    >>> assert view.merge(Ty(int)).inside(3, 1) == 3
+    """
+    @classmethod
+    def merge(cls, x: Sums, n: int = 2) -> AdditiveComarkov:
+        """ The merge of ``n`` summands ``x`` in the category. """
+        return cls(cls.category.merge(cls.ob.cast(x).inside, n))
+
+
+class AdditiveTraced(Additive, TracedCategory):
+    """
+    The additive view of a rig category whose sum has a trace, e.g. a loop
+    on the tag of a disjoint union.
+
+    >>> from discopy.python import Function, Ty
+    >>> countdown = Function(
+    ...     lambda n, tag: (n - 1, 1) if n else (n, 0),
+    ...     Ty(int) | Ty(int), Ty(int) | Ty(int))
+    >>> assert Function.additive()(countdown).trace().inside(3) == 0
+    """
+    def trace(self, n: int = 1, left: bool = False) -> AdditiveTraced:
+        """ The trace of the sum of the category, its ``oplus_trace``. """
+        if n == 0:
+            return self
+        if left:
+            return self.left_trace(n)
+        return type(self)(self.inside.oplus_trace(n))
 
 
 class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](

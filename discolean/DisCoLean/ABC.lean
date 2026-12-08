@@ -17,7 +17,7 @@ does not compile yet:
 - `BalancedCategory`: ob is not declared
 - `SymmetricCategory`: it extends BalancedCategory
 - `PROP`: it extends SymmetricCategory
-- `RigCategory`: it extends SymmetricCategory
+- `RigCategory`: ob is not declared
 - `MarkovCategory`: it extends SymmetricCategory
 - `CartesianCategory`: it extends MarkovCategory
 - `ComarkovCategory`: it extends SymmetricCategory

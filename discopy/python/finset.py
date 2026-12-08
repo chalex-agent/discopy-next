@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from discopy import messages
 from discopy.abc import (
     ComarkovCategory, DaggerMonoidalCategory, Groupoid, HypergraphCategory,
-    PROP, Nat, RigCategory)
+    PROP, Nat)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
@@ -46,17 +46,16 @@ __all__ = [  # noqa: F822, Cofunction is built by __getattr__
 
 @dataclass
 class Function(
-        ComarkovCategory[Nat, "Function"], RigCategory[Nat, "Function"],
-        Sequence):
+        ComarkovCategory[Nat, "Function"], Sequence):
     """
     A function between finite sets encoded as a Python list: input ``i``
     goes to output ``inside[i]``, i.e. an arrow of the free comarkov category
     on one object, where an output that no input goes to is noise and one
     that several inputs go to is their merge.
 
-    It is a :class:`~discopy.abc.RigCategory` too, the skeleton of finite
-    sets with their disjoint union, its :meth:`tensor`, as sum and their
-    cartesian product, :meth:`otimes`, as product.
+    The cartesian product of finite sets is :meth:`otimes`, which
+    distributes over their disjoint union, the :meth:`tensor`, up to the
+    :meth:`distributor`.
 
     Functions implement the standard Python sequence protocol.
 
@@ -91,7 +90,8 @@ class Function(
     ob = Nat
 
     def __post_init__(self):
-        self.dom, self.cod = map(self.ob.cast, (self.dom, self.cod))
+        self.dom = self.dom if isinstance(self.dom, Nat) else Nat(self.dom)
+        self.cod = self.cod if isinstance(self.cod, Nat) else Nat(self.cod)
         if isinstance(self.inside, dict):
             self.inside = [self.inside[i] for i in range(len(self.dom))]
         self.inside = [index(i) for i in self.inside]
@@ -226,17 +226,7 @@ class Function(
             c = int(other.cod)
             inside = [k * c + l for k in inside for l in other.inside]
             dom, cod = dom * int(other.dom), cod * c
-        return type(self).view(Function(inside, Nat(dom), Nat(cod)))
-
-    @staticmethod
-    def one() -> Nat:
-        """
-        The unit of the product, the singleton.
-
-        >>> f = Function([1, 0], 2, 2)
-        >>> assert Function.id(Function.one()).otimes(f) == f
-        """
-        return Nat(1)
+        return Function(inside, Nat(dom), Nat(cod))
 
     @classmethod
     def distributor(
@@ -252,8 +242,8 @@ class Function(
         inside = [
             i * y + j if j < y else x * y + i * z + j - y
             for i in range(x) for j in range(y + z)]
-        return cls.view(
-            Function(inside, Nat(x * (y + z)), Nat(x * y + x * z)))
+        return Function(
+            inside, Nat(x * (y + z)), Nat(x * y + x * z))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, max_size=3):
@@ -382,7 +372,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
             )
         if sorted(inside) != list(range(size)):
             raise ValueError(messages.NOT_A_PERMUTATION.format(size, inside))
-        Function.__init__(self, list(inside), Nat(size), Nat(size))
+        super().__init__(list(inside), Nat(size), Nat(size))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, max_size=3):
@@ -419,7 +409,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     def __getitem__(self, key: int | slice) -> int | tuple[int, ...]:
         if isinstance(key, slice):
             return tuple(self)[key]
-        return Function.__getitem__(self, key)
+        return super().__getitem__(key)
 
     def __repr__(self) -> str:
         return factory_name(type(self)) + f"({tuple(self)!r})"
@@ -432,7 +422,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
             return tuple(self) == tuple(other)
         if isinstance(other, tuple):
             return tuple(self) == other
-        return Function.__eq__(self, other)
+        return super().__eq__(other)
 
     def __hash__(self) -> int:
         return hash(tuple(self))

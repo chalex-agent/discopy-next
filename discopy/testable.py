@@ -103,7 +103,7 @@ from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
 from functools import (
     cached_property, partial, partialmethod, reduce, wraps)
-from operator import ge, gt, index, le, lt, matmul
+from operator import ge, gt, index, le, lt, matmul, or_
 from types import GenericAlias, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
@@ -582,21 +582,32 @@ class Tail[Object](Constructor):
         return obj.tail
 
 
-class Times[Coarse, *Objects](Constructor):
+class Plus[*Objects](Constructor):
     """
-    The product of objects in a signature of a rig category ``Coarse``, read
-    off the :meth:`~discopy.abc.RigCategory.otimes` of their identities, as
-    :class:`Delay` reads an object off its identity.
+    The sum of objects in a signature of a rig category: ``Plus[A, B]`` is
+    the object ``A | B`` once the variables are sampled, as :class:`Tensor`
+    is their product ``A @ B``.
 
-    >>> from discopy.abc import Nat
-    >>> from discopy.python.finset import Function
-    >>> assert Times[Function, Nat(2), Nat(3)] == Nat(6)
+    >>> from discopy.python import Ty
+    >>> assert Plus[Ty(int), Ty(str)] == Ty(int) | Ty(str)
+    """
+    @staticmethod
+    def form(*objects):
+        return reduce(or_, objects)
+
+
+class Zero[Coarse](Constructor):
+    """
+    The zero of a near-semiring of objects in a signature: ``Zero[C0]`` is
+    the object ``C0.zero()``, the unit of the sum.
+
+    >>> from discopy.python import Ty
+    >>> assert Zero[Ty] == Ty.zero()
     """
     @staticmethod
     def form(*args):
-        category, *objects = args
-        return category.id(objects[0]).otimes(
-            *map(category.id, objects[1:])).dom
+        ob, = args
+        return ob.zero()
 
 
 class Bang[Coarse, Object](Constructor):

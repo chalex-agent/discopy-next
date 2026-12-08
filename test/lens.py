@@ -49,9 +49,9 @@ def test_ty():
     assert eval(repr(markov_lens()), scope) == markov_lens()
     assert eval(repr(traced()), scope) == traced() != f
     assert repr(square).startswith(
-        "lens.Markov[python.multiplicative.Function](")
+        "lens.Markov[python.rig.Function](")
     assert repr(Symmetric[Function].id(R)).startswith(
-        "lens.Symmetric[python.multiplicative.Function](")
+        "lens.Symmetric[python.rig.Function](")
     assert Ty[Nat]() == Ty[Nat](Nat(0), Nat(0)) and Ty.unit() == Ty()
     assert Ty[Nat].unit() == Ty[Nat]() \
         and Ty[python.Ty].unit() == Ty[python.Ty]()

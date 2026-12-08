@@ -127,12 +127,12 @@ class Arrow[category, monad](Category, TestableGeneric):
         Turn a boundary argument into an object of the category, as the
         category casts it: its ``cast_ob`` for a free category, the
         ``cast`` of its objects otherwise, e.g. a Python type into a product of
-        types for :class:`~discopy.python.multiplicative.Function`.
+        types for :class:`~discopy.python.rig.Function`.
 
         >>> from discopy.python import Function
         >>> from discopy.kleisli.monad import List
         >>> Arrow[Function, List].cast_ob(int)
-        python.multiplicative.Ty(int)
+        python.rig.Ty(int)
         """
         if hasattr(cls.category, "cast_ob"):
             return cls.category.cast_ob(x)
