@@ -569,7 +569,7 @@ class Functor(symmetric.Functor):
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):
             return super().__call__(other)
-        if not hasattr(self.cod, "followed_by"):
+        if not issubclass(self.cod, DataflowCategory):
             raise AxiomError(messages.NO_DATAFLOW.format(
                 factory_name(self.cod)))
         if other.time_step:

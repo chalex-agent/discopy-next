@@ -40,6 +40,9 @@ STREAM_HEAD = (
 STREAM_HEAD_MEMORY = (
     "A stream whose first step {} reads the memory {} has no head: no step "
     "before it writes that memory.")
+STREAM_HEAD_PARTIAL = (
+    "The head of a stream is partial: a stream whose first step reads or "
+    "writes a memory it cannot discard has none, see Stream.head.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
