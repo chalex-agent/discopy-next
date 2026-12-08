@@ -281,7 +281,8 @@ def test_Functor_sends_a_Cofunction_to_one_Cofunction():
     f = Cofunction(X @ Y, [1, 0, 0])
     assert Functor.id(Diagram)(f) == f
     G = Functor({X: X @ Y, Y: X}, {})
-    assert G(f) == Cofunction(X @ Y @ X, [2, 0, 1, 0, 1])
+    assert G(f) == Cofunction(X @ Y @ X, [2, 0, 1, 0, 1])\
+        == Diagram.cofunction([1, 0, 0], [X @ Y, X])
 
 
 def test_Layer():

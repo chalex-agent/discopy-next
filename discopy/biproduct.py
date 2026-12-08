@@ -344,6 +344,33 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         return Equation(*terms)
 
     @classmethod
+    def matrix(cls, array, doms, cods) -> Diagram:
+        """
+        The plumbing with ``array[i][j]`` paths from ``doms[i]`` to
+        ``cods[j]``, one block each: the matrix on their wires by
+        :meth:`from_matrix`, with ``array[i][j]`` times the identity as the
+        block from ``doms[i]`` to ``cods[j]``, so a native :class:`Matrix`
+        box when the category has one.
+
+        Parameters:
+            array : The number of paths from each input to each output.
+            doms : The types of the inputs.
+            cods : The types of the outputs.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.matrix([[1, 2]], [X @ Y], [X @ Y, X @ Y])\\
+        ...     == Matrix(X @ Y, X @ Y @ X @ Y, [[1, 0, 2, 0], [0, 1, 0, 2]])
+        """
+        doms, cods = list(doms), list(cods)
+        ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
+        outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
+        return cls.from_matrix(
+            [[array[i][j] * (k == m) for j, m in outs] for i, k in ins],
+            cls.ob().tensor(*doms), cls.ob().tensor(*cods))
+
+    @classmethod
     def from_matrix(cls, array, dom: monoidal.Ty, cod: monoidal.Ty
                     ) -> Diagram:
         """
@@ -363,7 +390,8 @@ class Diagram(markov.Diagram, comarkov.Diagram, BiproductCategory):
         """
         if cls.Matrix.ar is cls:
             return cls.Matrix(dom, cod, array)
-        return super().from_matrix(array, dom, cod)
+        return super().matrix(array, [dom[i:i + 1] for i in range(len(dom))],
+                              [cod[j:j + 1] for j in range(len(cod))])
 
     @classmethod
     def from_cofunction(cls, cofunc, dom: monoidal.Ty) -> Diagram:
@@ -973,15 +1001,8 @@ class Functor(markov.Functor, comarkov.Functor):
         if not isinstance(other, Matrix)\
                 or isinstance(other, symmetric.Permutation):
             return super().__call__(other)
-        doms, cods = list(map(self, other.dom)), list(map(self, other.cod))
-        if hasattr(self.cod.ar, "Matrix"):
-            ins = [(i, k) for i, x in enumerate(doms) for k in range(len(x))]
-            outs = [(j, k) for j, x in enumerate(cods) for k in range(len(x))]
-            rows = other.rows
-            return self.cod.ar.from_matrix(
-                [[rows[i][j] * (k == m) for j, m in outs] for i, k in ins],
-                self(other.dom), self(other.cod))
-        return self.cod.matrix(other.rows, doms, cods)
+        return self.cod.matrix(
+            other.rows, list(map(self, other.dom)), list(map(self, other.cod)))
 
 
 Id = Diagram.id
