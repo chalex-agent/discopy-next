@@ -222,9 +222,9 @@ after those of `g` on one side and before them on the other, and each slides
 below every item of `g` by a right interchanger, since it fits in the wires
 on its left. It fails for permutations, in Python as here: a permutation
 whiskered by a wire is one permutation as wide as the type, which no box
-interchanges with. Braided diagrams state the monoidal laws as a stub, since
-`Layer.whiskerRight` merges wires into a braid word where Python keeps
-`Braid(X, X) @ Y` a braid beside a wire, which a box interchanges past.
+interchanges with. The same holds of braid words, which whiskering merges
+with wires as Python's `BraidWord.tensor` does, so the braided monoidal laws
+are a stub, false for interchange alone.
 `comp_congruence` and `tensor_congruence`, that interchange is a congruence,
 are proved the same way for discrete plumbing: a right interchanger of the
 staircases of one side is one of the items of the composite, whose items are
