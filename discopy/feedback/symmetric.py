@@ -27,7 +27,6 @@ Summary
     Wait
     Sum
     Functor
-    DualRail
 
 Example
 -------
@@ -89,11 +88,6 @@ class Diagram(
 
     wait_swap = SymmetricFeedbackCategory.wait_swap.failing(
         messages.FREE_WAIT_SWAP)
-
-
-@Diagram.extend
-class DualRail(symmetric.DualRail, balanced.DualRail):
-    """ The dual rail encoding of a symmetric feedback diagram. """
 
 
 CMap = cmap.CMap[Diagram]

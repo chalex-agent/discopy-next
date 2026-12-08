@@ -28,7 +28,6 @@ Summary
     Wait
     Sum
     Functor
-    DualRail
 
 Note
 ----
@@ -56,7 +55,7 @@ from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
     Wire, Tuple, wait)
-from discopy.utils import export, classproperty
+from discopy.utils import export
 
 
 class Layer(feedback.Layer, braided.Layer):
@@ -88,30 +87,6 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
 
 
 Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
-
-
-class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
-    """ A dual rail braid in a balanced feedback diagram. """
-
-
-class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
-    """ A dual rail twist in a balanced feedback diagram. """
-
-
-@Diagram.extend
-class DualRail(balanced.DualRail, Diagram.Functor):
-    """
-    The dual rail encoding of a balanced feedback diagram, which lands in
-    balanced feedback diagrams, so that a trace has somewhere to go.
-
-    >>> Z = Ty("Z")
-    >>> g = Box("g", Z @ Z, Z @ Z)
-    >>> rails = balanced.double_rail(Z @ Z)
-    >>> assert g.trace().to_braided() == Box("g", rails, rails).trace(n=2)
-    """
-    cod = classproperty(lambda _: Diagram)
-    DualRailTwist = DualRailTwist
-    DualRailBraid = DualRailBraid
 
 
 CMap = cmap.CMap[Diagram]

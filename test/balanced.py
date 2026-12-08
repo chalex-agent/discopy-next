@@ -78,50 +78,30 @@ def test_dual_rail_braid_and_twist():
     assert twist.dom == twist.cod == double_rail(X)
 
 
-def test_dual_rail_then():
-    """S1-5 of #445: a dual rail encoding sends structure to boxes, so its
-    maps do not determine it and it composes, on either side, with no
-    functor but the identity."""
-    from pytest import raises
+def test_dual_rail_composes():
+    """S1-5 of #445: a dual rail encoding is a monoidal functor sending
+    structure to boxes, so its maps determine it and it composes."""
     from discopy import compact, ribbon
-    from discopy.utils import AxiomError
     for module in (balanced, symmetric, ribbon, compact):
-        D = module.DualRail()
-        X, y = module.Ty("X"), D.cod.ob("y")
-        before = module.Functor({X: X}, {})
-        after = D.cod.Functor({y: y}, {})
-        name = module.__name__.removeprefix("discopy.")
-        for left, right in [(D, after), (before, D)]:
-            with raises(AxiomError, match=rf"^{name}\.DualRail composes with "
-                        r"no functor .* E\(D\(f\)\)"):
-                left >> right
-        assert D >> D.cod.Functor.id(D.cod) is D
-        assert module.Functor.id(D.dom) >> D is D
-    with raises(AxiomError, match="composes with no functor"):
-        DualRail() >> DualRail(colour="red")
+        D, E = module.Diagram.DualRail(), module.Diagram.DualRail(colour="red")
+        X, Y = map(module.Ty, "XY")
+        f = module.Diagram.braid(X, Y) >> module.Diagram.twist(Y) @ X
+        assert (D >> E)(f) == E(D(f))
 
 
-EXACT = [
-    "markov", "comarkov", "biproduct", "linear.markov", "linear.symmetric",
-    "feedback.markov", "feedback.comarkov", "feedback.biproduct"]
-OWN_WIRES = [
-    "compact", "frobenius", "closed.markov", "closed.symmetric",
-    "lambek.abstract", "peirce.beta", "peirce.formula", "dataflow.markov",
-    "dataflow.symmetric", "feedback.closed.markov",
-    "feedback.closed.symmetric"]
-
-
-@mark.parametrize("name", EXACT + OWN_WIRES)
+@mark.parametrize("name", [
+    "markov", "comarkov", "biproduct", "compact", "frobenius",
+    "closed.markov", "closed.symmetric", "linear.markov", "linear.symmetric",
+    "lambek.abstract", "lambek.pregroup", "peirce.beta", "peirce.formula",
+    "dataflow.markov", "dataflow.symmetric", "feedback.markov",
+    "feedback.comarkov", "feedback.biproduct", "feedback.closed.markov",
+    "feedback.closed.symmetric"])
 def test_to_braided_below(name):
-    module = import_module(f"discopy.{name}")
-    X, Y = map(module.Diagram.ob, "XY")
-    image = module.Diagram.Swap(X, Y).to_braided()
-    codomain = import_module(type(image).ar.__module__)
-    assert isinstance(image, codomain.DualRailBraid)
-    assert str(image) == "DualRailBraid(X @ X, Y @ Y)"
-    if name in EXACT:
-        x, y = (double_rail(codomain.Ty(name)) for name in "XY")
-        assert image == codomain.DualRailBraid(x, y)
+    """#993: the dual rail of a swap is a crossing of ribbons at its level."""
+    D = import_module(f"discopy.{name}").Diagram
+    X, Y = map(D.ob, "XY")
+    x, y = (double_rail(D.ob(name)) for name in "XY")
+    assert D.Swap(X, Y).to_braided() == D.DualRailBraid(x, y)
 
 
 def test_to_braided_default_and_zero_width():
@@ -172,7 +152,7 @@ def test_dual_rail_to_tree():
     DualRailTwist falling through to cat.Box.from_tree."""
     from discopy.utils import dumps, loads
     X, Y = map(Ty, "XY")
-    diagram = DualRail()(Braid(X, Y) >> Twist(Y) @ X)
+    diagram = Diagram.DualRail()(Braid(X, Y) >> Twist(Y) @ X)
     assert loads(dumps(diagram)) == diagram
     for box in (DualRailBraid(X @ X, Y @ Y), DualRailTwist(X @ X)):
         for term in (box, box.dagger()):
@@ -189,15 +169,14 @@ def test_dual_rail_keeps_twist_dagger():
 
 def test_trace_to_braided():
     """B78 of #31: the dual rail of a trace is the trace of the doubled
-    wires, a balanced diagram with no twist, at the symmetric level too."""
+    wires, at the symmetric level too."""
     from discopy.feedback import balanced, symmetric
     for module in (balanced, symmetric):
         Z = module.Ty("Z")
         g = module.Box("g", Z @ Z, Z @ Z)
-        rails = balanced.Ty(*double_rail(Z @ Z).inside)
+        rails = double_rail(Z @ Z)
         image = g.trace().to_braided()
-        assert isinstance(image, balanced.Diagram)
-        assert image == balanced.Box("g", rails, rails).trace(n=2)
+        assert image == module.Box("g", rails, rails).trace(n=2)
 
 
 def test_dual_rail_delay():

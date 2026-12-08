@@ -28,7 +28,6 @@ Summary
     Wait
     Sum
     Functor
-    DualRail
     DualRailBraid
     DualRailTwist
     DualRailCup
@@ -97,7 +96,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import pivotal, balanced, braided, feedback, messages, monoidal
+from discopy import pivotal, balanced, braided, messages, monoidal
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import category, Structural
@@ -137,7 +136,6 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     Cap: ClassVar[type["pivotal.Cap"]]
     Twist: ClassVar[type["Twist"]]
     Sum: ClassVar[type["pivotal.Sum"]]
-    DualRail: ClassVar[type["DualRail"]]
     BraidWord: ClassVar[type["BraidWord"]]
     Tangle: ClassVar[type["Tangle"]]
     Plumbing = classproperty(lambda cls: cls.Tangle)
@@ -249,6 +247,7 @@ class Braid(traced.Diagram.Braid, Diagram.Box):
         return type(self)(*self.cod.r, is_dagger=self.is_dagger)
 
 
+@Diagram.extend
 class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
     """
     The crossing of two ribbons in the dual rail encoding of a ribbon swap.
@@ -259,10 +258,11 @@ class DualRailBraid(balanced.DualRailBraid, Diagram.Box):
     """
 
     def rotate(self, left=False):
-        del left
-        return type(self)(self.left.r, self.right.r, self.is_dagger)
+        return type(self)(*(x.l if left else x.r for x in (
+            self.left, self.right)), self.is_dagger)
 
 
+@Diagram.extend
 class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
     """
     The twist of a ribbon in the dual rail encoding of a ribbon twist.
@@ -273,10 +273,10 @@ class DualRailTwist(balanced.DualRailTwist, Diagram.Box):
     """
 
     def rotate(self, left=False):
-        del left
-        return type(self)(self.dom.r, self.is_dagger)
+        return type(self)(self.dom.l if left else self.dom.r, self.is_dagger)
 
 
+@Diagram.factory
 class DualRailCup(Structural, Diagram.Box):
     """
     A cup joining two ribbons in the dual rail encoding, drawn as a single
@@ -297,13 +297,14 @@ class DualRailCup(Structural, Diagram.Box):
             is_dagger=is_dagger, draw_as_dual_rail_cup=True)
 
     def rotate(self, left=False):
-        del left
-        return DualRailCap(self.right.r, self.left.r, self.is_dagger)
+        return self.ar.DualRailCap(*(x.l if left else x.r for x in (
+            self.right, self.left)), self.is_dagger)
 
     def dagger(self):
-        return DualRailCap(self.left, self.right, not self.is_dagger)
+        return self.ar.DualRailCap(self.left, self.right, not self.is_dagger)
 
 
+@Diagram.factory
 class DualRailCap(Structural, Diagram.Box):
     """
     A cap joining two ribbons in the dual rail encoding, see
@@ -320,11 +321,47 @@ class DualRailCap(Structural, Diagram.Box):
             is_dagger=is_dagger, draw_as_dual_rail_cap=True)
 
     def rotate(self, left=False):
-        del left
-        return DualRailCup(self.right.r, self.left.r, self.is_dagger)
+        return self.ar.DualRailCup(*(x.l if left else x.r for x in (
+            self.right, self.left)), self.is_dagger)
 
     def dagger(self):
-        return DualRailCup(self.left, self.right, not self.is_dagger)
+        return self.ar.DualRailCup(self.left, self.right, not self.is_dagger)
+
+
+@Diagram.extend
+class Cup:
+    """
+    A cup of ribbon diagrams, which a dual rail encoding sends to a single
+    fold of two ribbons.
+    """
+    def dual_rail(self, rails: balanced.Functor) -> Diagram:
+        """
+        The fold of the ribbons of its two wires, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X = Ty("X")
+        >>> rails = Diagram.DualRail()
+        >>> assert rails(Cup(X, X.r)) == DualRailCup(rails(X), rails(X.r))
+        """
+        return rails.cod.DualRailCup(rails(self.dom[:1]), rails(self.dom[1:]))
+
+
+@Diagram.extend
+class Cap:
+    """
+    A cap of ribbon diagrams, which a dual rail encoding sends to a single
+    fold of two ribbons.
+    """
+    def dual_rail(self, rails: balanced.Functor) -> Diagram:
+        """
+        The fold of the ribbons of its two wires, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X = Ty("X")
+        >>> rails = Diagram.DualRail()
+        >>> assert rails(Cap(X, X.l)) == DualRailCap(rails(X), rails(X.l))
+        """
+        return rails.cod.DualRailCap(rails(self.cod[:1]), rails(self.cod[1:]))
 
 
 @Diagram.extend
@@ -624,41 +661,6 @@ class Functor(pivotal.Functor, traced.Functor):
         if isinstance(other, Braid):
             return balanced.Functor.__call__(self, other)
         return pivotal.Functor.__call__(self, other)
-
-
-@Diagram.extend
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a ribbon diagram to its dual rail encoding, extending
-    :class:`~discopy.balanced.DualRail` with the folding of :class:`Cup` and
-    :class:`Cap` into a single box each and the doubling of a generator into a
-    box on the rails of its ribbons.
-
-    See also
-    --------
-    :meth:`Diagram.to_ribbons`
-    """
-    cod = classproperty(lambda _: Diagram)
-    DualRailTwist = DualRailTwist
-    DualRailBraid = DualRailBraid
-
-    def __call__(self, other):
-        if isinstance(other, Diagram.Cup):
-            return DualRailCup(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Diagram.Cap):
-            return DualRailCap(self(other.cod[:1]), self(other.cod[1:]))
-        if isinstance(other, (balanced.Braid, Twist)):
-            return super().__call__(other)  # A single dual rail box crossing.
-        if isinstance(other, (Tangle, BraidWord)):
-            return Functor.__call__(self, other)
-        if isinstance(other, Diagram.Box) and not other.time_step\
-                and not other.args and not isinstance(
-                    other, (Diagram.Sum, feedback.Wait)):
-            # A generator is doubled into a box on the rails of its ribbons;
-            # self doubles its domain and codomain per object.
-            return Diagram.Box(other.name, self(other.dom), self(other.cod),
-                               is_dagger=other.is_dagger)
-        return super().__call__(other)
 
 
 Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)

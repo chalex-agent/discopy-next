@@ -29,7 +29,6 @@ Summary
     Application
     Kappa
     Let
-    DualRail
     Equation
 
 .. admonition:: Functions
@@ -42,7 +41,7 @@ Summary
         double_rail
 
 The dual rail encoding :meth:`Diagram.to_braided` doubles every wire of a
-balanced diagram into its two rails, see :class:`DualRail` and
+balanced diagram into its two rails, see :meth:`Diagram.DualRail` and
 :func:`double_rail`.
 
 Axioms
@@ -63,12 +62,11 @@ from copy import copy
 from dataclasses import dataclass
 
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
-from discopy.abc import BalancedCategory, BraidedCategory
+from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
-from discopy.utils import (
-    export, classproperty, factory_name, assert_isatomic)
+from discopy.utils import export, factory_name, assert_isatomic
 
 
 @dataclass(frozen=True)
@@ -156,6 +154,56 @@ class Diagram(braided.Diagram, BalancedCategory):
         messages.FREE_TWIST)
 
     @classmethod
+    def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
+            cls, width: float | None = None, colour="gray"
+    ) -> monoidal.Functor:
+        """
+        The dual rail encoding of the category, a functor to itself doubling
+        every object into the two rails of a ribbon, see :func:`double_rail`,
+        every box into a box on the rails of its ribbons and every structural
+        box into its own ``dual_rail``, e.g. a :class:`Braid` into a single
+        :class:`DualRailBraid` crossing two ribbons as a whole, a plumbing box
+        into the dual rail of its generators.
+
+        It sends a braid or a twist to a box rather than to the same structure,
+        so it is a monoidal functor and not a balanced one, which its maps
+        determine and which composes as any other. In a feedback category it
+        is a feedback functor, so that a trace goes to a trace.
+
+        Parameters:
+            width : The gap between the two rails of each ribbon, defaults
+                to the ``ribbon_width`` of
+                :data:`~discopy.config.DRAWING_DEFAULT`.
+            colour : The name of the colour filling the inside of each ribbon
+                (or a function from object to colour name).
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> F, G = Diagram.DualRail(), Diagram.DualRail(colour="red")
+        >>> assert F(Braid(X, Y)) == DualRailBraid(F(X), F(Y))
+        >>> f = Braid(X, Y) >> Twist(Y) @ X
+        >>> assert (F >> G)(f) == G(F(f)) and len(G(F(X))) == 4
+        """
+        width = config.DRAWING_DEFAULT["ribbon_width"]\
+            if width is None else width
+        level, functor = cls.ar, monoidal.Functor
+        if issubclass(level, FeedbackCategory):
+            from discopy.feedback import Functor as functor
+
+        def image(box) -> monoidal.Diagram:
+            if hasattr(box, "to_generators"):
+                return rails(box.to_generators())
+            if hasattr(box, "dual_rail"):
+                return box.dual_rail(rails)
+            return level.Box(box.name, rails(box.dom), rails(box.cod),
+                             is_dagger=box.is_dagger)
+        rails = functor(
+            ob_map=lambda x: level.ob(*double_rail(x, width, colour).inside),
+            ar_map=image, dom=level, cod=level)
+        return rails
+
+    @classmethod
     def twist(cls, dom: monoidal.Ty) -> Diagram:
         """
         The twist on an object.
@@ -175,7 +223,7 @@ class Diagram(braided.Diagram, BalancedCategory):
 
     def to_braided(self, width: float | None = None, colour="gray"):
         """
-        The dual rail encoding of a diagram, see :class:`DualRail`: it doubles
+        The dual rail encoding of a diagram, see :meth:`DualRail`: it doubles
         every object and sends the twist to its two rails crossing twice. It
         lands in balanced :class:`Diagram`, as the dual rail of a ribbon
         diagram lands in ribbon diagrams.
@@ -207,6 +255,7 @@ class Diagram(braided.Diagram, BalancedCategory):
             else self.DualRail(width, colour)(self)
 
 
+@Diagram.factory
 class DualRailBraid(Structural, Diagram.Box):
     """
     The crossing of two ribbons in the dual rail encoding of a swap.
@@ -238,6 +287,7 @@ class DualRailBraid(Structural, Diagram.Box):
         return type(self)(self.right, self.left, not self.is_dagger)
 
 
+@Diagram.factory
 class DualRailTwist(Structural, Diagram.Box):
     """
     The twist of a ribbon in the dual rail encoding, i.e. its two rails
@@ -314,6 +364,35 @@ class Twist(Structural, Diagram.Box):
     def dagger(self):
         return type(self)(self.dom, not self.is_dagger)
 
+    def dual_rail(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The twist of a ribbon as a whole, see :meth:`Diagram.DualRail`.
+
+        >>> X = Ty("X")
+        >>> rails = Diagram.DualRail()
+        >>> assert rails(Twist(X)) == DualRailTwist(rails(X))
+        """
+        return rails.cod.DualRailTwist(rails(self.dom), self.is_dagger)
+
+
+@Diagram.extend
+class Braid:
+    """
+    A braid of balanced diagrams, which a dual rail encoding sends to the
+    crossing of two ribbons as a whole.
+    """
+    def dual_rail(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The crossing of the ribbons of the two wires, see
+        :meth:`Diagram.DualRail`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> rails = Diagram.DualRail()
+        >>> assert rails(Braid(X, Y)) == DualRailBraid(rails(X), rails(Y))
+        """
+        return rails.cod.DualRailBraid(
+            rails(self.left), rails(self.right), self.is_dagger)
+
 
 @Diagram.extend
 class Functor(braided.Functor):
@@ -328,68 +407,6 @@ class Functor(braided.Functor):
             The codomain, :code:`Diagram` by default.
     """
     requires = BalancedCategory
-
-
-@Diagram.factory
-class DualRail(Functor):
-    """
-    The functor sending a balanced diagram to its dual rail encoding, i.e.
-    doubling every object into the two rails of a ribbon, every generator into
-    a box on the rails of its ribbons and every :class:`Twist` and
-    :class:`Braid` into a single box crossing the two ribbons of a wire as a
-    whole. It lands in balanced :class:`Diagram`, as
-    :class:`~discopy.ribbon.DualRail` lands in ribbon diagrams.
-
-    Parameters:
-        width : The gap between the two rails of each ribbon, defaults to the
-            ``ribbon_width`` in :data:`~discopy.config.DRAWING_DEFAULT`.
-        colour : The name of the colour filling the inside of each ribbon (or
-            a function from object to colour name), see :func:`double_rail`.
-
-    Note
-    ----
-    A dual rail encoding is not determined by its maps: it sends a twist or a
-    braid, and at the levels above a swap, a cup or a cap, to a box rather
-    than to the same structure on the encoded wires. So it composes with no
-    functor but the identity, see :meth:`~discopy.cat.Functor.then`: apply the
-    two in turn instead.
-
-    >>> X = Ty("X")
-    >>> D, E = DualRail(), DualRail(colour="red")
-    >>> D >> E
-    Traceback (most recent call last):
-    ...
-    discopy.utils.AxiomError: balanced.DualRail composes with no functor...
-    >>> assert len(E(D(X))) == 4 and D >> Functor.id(Diagram) is D
-
-    See also
-    --------
-    :meth:`Diagram.to_braided`
-    """
-    cod = classproperty(lambda _: Diagram)
-    requires = BraidedCategory
-    composes = False
-    DualRailTwist = DualRailTwist
-    DualRailBraid = DualRailBraid
-
-    def __init__(self, width: float | None = None, colour="gray"):
-        self.width = config.DRAWING_DEFAULT["ribbon_width"]\
-            if width is None else width
-        self.colour = colour
-        super().__init__(
-            ob_map=lambda x: self.cod.ob(
-                *double_rail(x, self.width, self.colour).inside),
-            ar_map=lambda f: self.cod.Box(
-                f.name, self(f.dom), self(f.cod)))
-
-    def __call__(self, other):
-        if isinstance(other, Twist):
-            return self.DualRailTwist(
-                self(other.dom), other.is_dagger)
-        if isinstance(other, Diagram.Braid):
-            return self.DualRailBraid(
-                self(other.left), self(other.right), other.is_dagger)
-        return super().__call__(other)
 
 
 CMap = cmap.CMap[Diagram]

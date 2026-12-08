@@ -209,7 +209,7 @@ import numpy as np
 from sympy import lambdify
 from sympy.core import Symbol
 from discopy import (
-    compact, monoidal, symmetric, frobenius, tensor, hypergraph, messages
+    monoidal, symmetric, frobenius, tensor, hypergraph, messages
 )
 from discopy.abc import DelayCategory, FeedbackCategory
 from discopy import stream as monoidal_stream
@@ -1883,8 +1883,6 @@ mode = Mode(1)
 
 Diagram.ob = Ty
 Id = Diagram.id
-
-Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),

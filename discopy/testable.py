@@ -1599,11 +1599,13 @@ def rebind(level: type, *roots: type) -> dict[str, type]:
     >>> assert rebind(markov.Diagram, balanced.Functor) == dict(
     ...     dom=markov.Diagram, cod=markov.Diagram)
 
-    The codomain of a dual rail is no level, so it stays balanced:
+    A root that assigns something other than a level to a name shadows the
+    level a root after it assigns:
 
-    >>> assert rebind(
-    ...     markov.Diagram, balanced.DualRail, balanced.Functor
-    ... ) == dict(dom=markov.Diagram)
+    >>> class Fixed(balanced.Functor):
+    ...     cod = property(lambda self: balanced.Diagram)
+    >>> assert rebind(markov.Diagram, Fixed, balanced.Functor) == dict(
+    ...     dom=markov.Diagram)
     """
     inherited = {
         key: value for klass in reversed([

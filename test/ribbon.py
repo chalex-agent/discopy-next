@@ -150,7 +150,7 @@ def test_dual_rail_to_tree():
     rail cup or cap could not be read back."""
     from discopy.utils import dumps, loads
     X = Ty("X")
-    diagram = DualRail()(Cap(X, X.r) >> Cup(X, X.r))
+    diagram = Diagram.DualRail()(Cap(X, X.r) >> Cup(X, X.r))
     assert loads(dumps(diagram)) == diagram
     for box in (DualRailCup(X @ X, X.r @ X.r), DualRailCap(X @ X, X.r @ X.r)):
         for term in (box, box.dagger(), box.rotate()):
@@ -242,10 +242,10 @@ def test_ribbon_cups_and_caps_are_not_matchings():
     diagram = Cup(X, X.r) >> Cap(X, X.r)
     tangle, = diagram.foliation().boxes
     assert isinstance(tangle, Tangle)
-    assert DualRail()(tangle)\
-        == DualRail()(tangle.to_generators()).merge_layers()
+    assert Diagram.DualRail()(tangle)\
+        == Diagram.DualRail()(tangle.to_generators())
     word = BraidWord(X @ X, [1, 1])
-    assert DualRail()(word) == DualRail()(word.to_generators())
+    assert Diagram.DualRail()(word) == Diagram.DualRail()(word.to_generators())
 
 
 def test_Tangle_of_stacked_loops_is_a_fixed_point():

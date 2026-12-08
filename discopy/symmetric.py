@@ -21,7 +21,6 @@ Summary
     Slide
     Sum
     Functor
-    DualRail
     Equation
     TermBase
     Variable
@@ -637,6 +636,23 @@ class Permutation(Structural, Diagram.Box):
             else list(map(self.ob, self.dom.inside))
         return self.ar.swaps(self.perm, doms)
 
+    def dual_rail(self, rails: monoidal.Functor) -> Diagram:
+        """
+        The dual rail braids of its swaps, see
+        :meth:`~discopy.balanced.Diagram.DualRail`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> rails = Diagram.DualRail()
+        >>> diagram = rails(Permutation(X @ Y @ Z, [1, 2, 0]))
+        >>> assert diagram == rails(Swap(X, Y) @ Z >> Y @ Swap(X, Z))
+        """
+        swaps, dom = self.to_swaps(), self.dom
+        if len(swaps) != 1:
+            return rails(swaps)
+        i = next(i for i, j in enumerate(self.perm) if i != j)
+        swap = self.Swap(dom[i:i + 1], dom[i + 1:i + 2])
+        return rails(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
+
     @property
     def premises(self) -> dict:
         """
@@ -790,6 +806,8 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
     def to_swaps(self):
         return self
 
+    dual_rail = balanced.Diagram.Braid.dual_rail
+
     def to_drawing(self):
         return Diagram.Box.to_drawing(self)
 
@@ -838,28 +856,6 @@ class Functor(balanced.Functor):
 abc.SymmetricCategory, got balanced.Diagram.
     """
     requires = SymmetricCategory
-
-
-@Diagram.extend
-class DualRail(balanced.DualRail, Functor):
-    """
-    The functor sending a symmetric diagram to its dual rail encoding, i.e.
-    :class:`~discopy.balanced.DualRail` sending a :class:`Permutation` to the
-    dual rail braids of its swaps.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> diagram = (Swap(X, Y) @ Z).to_braided()
-    >>> assert [type(box) for box in diagram.boxes] == [balanced.DualRailBraid]
-    """
-    def __call__(self, other):
-        if isinstance(other, Permutation) and not isinstance(other, Swap):
-            swaps, dom = other.to_swaps(), other.dom
-            if len(swaps) != 1:
-                return self(swaps)
-            i = next(i for i, j in enumerate(other.perm) if i != j)
-            swap = other.Swap(dom[i:i + 1], dom[i + 1:i + 2])
-            return self(monoidal.Layer(dom[:i], swap, dom[i + 2:]))
-        return super().__call__(other)
 
 
 CMap = cmap.CMap[Diagram]

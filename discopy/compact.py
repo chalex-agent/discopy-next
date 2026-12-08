@@ -38,7 +38,6 @@ Summary
     Wait
     Sum
     Functor
-    DualRail
     Equation
 
 Axioms

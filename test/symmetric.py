@@ -301,11 +301,10 @@ def test_permutation_factory():
 
 
 def test_Functor_on_whiskered_Swap():
-    from discopy import balanced
     from discopy.matrix import Matrix
     X, Y, Z = map(Ty, "XYZ")
     assert [type(box) for box in (Swap(X, Y) @ Z).to_braided().boxes]\
-        == [balanced.DualRailBraid]
+        == [Diagram.DualRailBraid]
     widen = Functor({Nat(1): X @ Y}, {})
     assert Equation(
         widen(Diagram.swap(Nat(1), Nat(1)) @ Nat(1)),
