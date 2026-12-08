@@ -427,13 +427,13 @@ def test_prism_without_merge():
 
 
 def test_prism_of_sum_types():
-    S, A = (Ty[python.Ty](types, types) for types in ((int, str), (int, )))
+    S, A = (Ty[additive.Ty](types, types) for types in ((int, str), (int, )))
     left = Prism[additive.Function](
         S, A,
         additive.Function(lambda obj, tag: (obj, 2 if tag == 0 else 1),
                           (int, str), (int, str, int)),
         additive.Function(lambda obj: (obj, 0), (int, ), (int, str)))
-    nested = Ty[python.Ty]((int, str, str), (int, str, str))
+    nested = Ty[additive.Ty]((int, str, str), (int, str, str))
     outer = Prism[additive.Function](
         nested, S,
         additive.Function(lambda obj, tag: (obj, 2 if tag == 2 else tag + 3),

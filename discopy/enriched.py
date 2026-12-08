@@ -132,7 +132,7 @@ class Arrow[category, monad](Category, TestableGeneric):
         >>> from discopy.python import Function
         >>> from discopy.kleisli.monad import List
         >>> Arrow[Function, List].cast_ob(int)
-        monoidal.List[type](int)
+        python.multiplicative.Ty(int)
         """
         if hasattr(cls.category, "cast_ob"):
             return cls.category.cast_ob(x)

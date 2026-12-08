@@ -198,7 +198,7 @@ def test_multiplicative_Channel_tensor():
     increment = Safe(lambda x: x + 1, int, int)
 
     parallel = half @ increment
-    assert parallel.dom == Ty(int, int) == parallel.cod
+    assert parallel.dom == Safe.ob(int, int) == parallel.cod
     assert parallel(4, 10) == (2, 11)
     assert parallel(3, 10) is None
 
@@ -207,7 +207,7 @@ def test_multiplicative_Channel_tensor():
     assert triple(3, 10, 6) is None
 
     left_whiskered = (int, ) @ half
-    assert left_whiskered.dom == Ty(int, int) == left_whiskered.cod
+    assert left_whiskered.dom == Safe.ob(int, int) == left_whiskered.cod
     assert left_whiskered(99, 4) == (99, 2)
 
     with raises(TypeError):
