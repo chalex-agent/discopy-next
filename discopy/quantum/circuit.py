@@ -77,8 +77,6 @@ from collections.abc import Mapping
 from typing import ClassVar
 
 from discopy import messages, tensor, frobenius
-from discopy.abc import (
-    ComarkovCategory, HypergraphCategory, MarkovCategory)
 from discopy.cat import category
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
@@ -181,6 +179,15 @@ class Ty(frobenius.Ty):
     A circuit type is a frobenius type with :class:`Digit` and :class:`Qudit`
     objects inside.
 
+    Its Frobenius structure is that of the computational basis: the spiders,
+    cups and caps of a circuit are structural boxes, which evaluate on a
+    digit to its classical copy and on a qudit to the Z spider, doubled in a
+    channel, and which :meth:`Circuit.to_gates` makes of gates. So the laws
+    of spiders, duals and traces hold of circuits as circuits, e.g. yanking:
+
+    >>> swap = Circuit.swap(bit, bit)
+    >>> assert Circuit.Equation(swap.trace(), Circuit.id(bit))
+
     Parameters:
         inside (Digit | Qudit) : The digits and qudits inside the type.
 
@@ -229,9 +236,8 @@ class Circuit(tensor.Diagram[complex]):
         """
         Derive circuits from gates and free boxes with an array, see
         :meth:`Box.strategy`, by the rules of the category alone, see
-        :meth:`~discopy.cat.Arrow.search`: the hypergraphs a frobenius
-        diagram is also drawn from have spiders on bits, which a circuit
-        does not.
+        :meth:`~discopy.cat.Arrow.search`, its spiders, cups and caps
+        among them.
 
         Parameters are those of :meth:`~discopy.cat.Arrow.search`.
 
@@ -258,12 +264,6 @@ class Circuit(tensor.Diagram[complex]):
         return super().environment() | {
             name: value for name, value in vars(gates).items()
             if not name.startswith("_")}
-
-    spider = HypergraphCategory.spider.failing(messages.CIRCUIT_SPIDER)
-    multiplication = ComarkovCategory.multiplication.failing(
-        messages.CIRCUIT_SPIDER)
-    comultiplication = MarkovCategory.comultiplication.failing(
-        messages.CIRCUIT_SPIDER)
 
     @classmethod
     def id(cls, dom: int | Ty | None = None):
@@ -543,6 +543,9 @@ class Circuit(tensor.Diagram[complex]):
         """
         if not mixed and not self.is_mixed:
             return super().to_tn(dtype=complex)
+        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        if any(isinstance(box, structural) for box in self.boxes):
+            return self.to_gates().to_tn(mixed=mixed)
         if any(len(layer.boxes) > 1 for layer in self.inside):
             return self.to_staircases().to_tn(mixed=mixed)
 
@@ -923,70 +926,71 @@ class Circuit(tensor.Diagram[complex]):
             else doms
         return super().permutation(perm, doms)
 
-    @staticmethod
-    def Cup(left, right):
+    def to_gates(self) -> Circuit:
         """
-        The cup of a qubit, a Bell effect, or of a bit, a match.
+        The circuit with its spiders, cups and caps made of the gates they
+        evaluate to, which a backend runs: on a bit :class:`Copy`,
+        :class:`Match`, the discard of a bit and its dagger, on a qubit
+        :class:`CX`, :class:`H` and the kets and bras of zero.
+
+        The spiders of a circuit are structural: those of the computational
+        basis, which both :class:`Digit` and :class:`Qudit` name, so that a
+        circuit with a cup or a spider is equal as a circuit to the one its
+        laws give, and to its gates only once evaluated.
 
         Example
         -------
-        >>> assert Circuit.Cup(qubit, qubit).dom == qubit @ qubit
+        >>> from discopy.quantum.gates import (
+        ...     Copy, Match, Discard, CX, H, Bra, sqrt)
+        >>> assert Circuit.copy(bit).to_gates() == Copy()
+        >>> assert Circuit.merge(bit).to_gates() == Match()
+        >>> assert Circuit.copy(bit, 0).to_gates() == Discard(bit)
+        >>> assert Circuit.copy(bit.delay()).to_gates() == Copy(time_step=1)
+        >>> assert Circuit.cups(qubit, qubit).to_gates()\\
+        ...     == CX >> H @ sqrt(2) @ qubit >> Bra(0, 0)
+        >>> assert Circuit.cups(bit, bit).to_gates() == Match() >> Discard(bit)
+        >>> assert Circuit.copy(bit) != Copy()
+        >>> assert Circuit.copy(bit).eval() == Copy().eval()
         """
-        from discopy.quantum.gates import CX, H, sqrt, Bra, Match, Discard
+        from discopy.quantum.gates import (
+            CX, H, Bra, Ket, sqrt, Discard, Match)
 
-        if left == right == qubit:
-            return CX >> H @ sqrt(2) @ qubit >> Bra(0, 0)
-        if left == right == bit:
-            return Match() >> Discard(bit)
-        raise ValueError
-
-    @staticmethod
-    def Cap(left, right):
-        """
-        The cap of a circuit, the dagger of its cup.
-
-        Example
-        -------
-        >>> cup = Circuit.Cup(qubit, qubit)
-        >>> assert Circuit.Cap(qubit, qubit) == cup.dagger()
-        """
-        return Circuit.Cup(left, right).dagger()
-
-    @staticmethod
-    def Spider(n_legs_in, n_legs_out, typ, phase=None):
-        """
-        The spiders of a circuit with no phase: on qubits built from gates,
-        on bits from :class:`Match`, :class:`Copy` and the discard of a bit.
-
-        >>> from discopy.quantum.gates import Copy, Match, Discard
-        >>> assert Circuit.copy(bit) == Copy()
-        >>> assert Circuit.merge(bit) == Match()
-        >>> assert Circuit.copy(bit, 0) == Discard(bit)
-        >>> assert Circuit.copy(bit.delay()) == Copy(time_step=1)
-        """
-        if phase is not None:
-            raise NotImplementedError
-
-        def factory(n_legs_in, n_legs_out, typ):
-            time_step = typ.inside[0].time_step
-            if time_step:
-                return factory(
-                    n_legs_in, n_legs_out, typ.delay(-time_step)
-                ).delay(time_step)
-            if typ not in (qubit, bit):
-                raise NotImplementedError
+        def spider(n_legs_in, n_legs_out, typ):
             if (n_legs_in, n_legs_out) not in [(0, 1), (2, 1)]:
-                return factory(n_legs_out, n_legs_in, typ).dagger()
-            from discopy.quantum.gates import (
-                CX, H, Bra, Ket, sqrt, Discard, Match)
+                return spider(n_legs_out, n_legs_in, typ).dagger()
             if typ == bit:
                 return Discard(bit).dagger() if n_legs_in == 0 else Match()
             if (n_legs_in, n_legs_out) == (0, 1):
                 return sqrt(2) >> Ket(0) >> H
             return CX >> qubit @ Bra(0)
 
-        return frobenius.coherence(Circuit, factory)(
-            n_legs_in, n_legs_out, typ)
+        def gates(box):
+            typ = box.typ if isinstance(box, frobenius.Spider)\
+                else box.dom[:1] if isinstance(box, frobenius.Cup)\
+                else box.cod[:1]
+            time_step = typ.inside[0].time_step
+            if time_step:
+                return gates(box.delay(-time_step)).delay(time_step)
+            if typ not in (qubit, bit)\
+                    or getattr(box, "phase", None) is not None:
+                raise NotImplementedError(f"{box} has no gates.")
+            if isinstance(box, frobenius.Spider):
+                return frobenius.coherence(Circuit, spider)(
+                    len(box.dom), len(box.cod), typ)
+            cup = CX >> H @ sqrt(2) @ qubit >> Bra(0, 0) if typ == qubit\
+                else Match() >> Discard(bit)
+            return cup if isinstance(box, frobenius.Cup) else cup.dagger()
+
+        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        if not any(isinstance(box, structural) for box in self.boxes):
+            return self
+        result = self.id(self.dom)
+        for layer in self.inside:
+            result >>= self.id().tensor(*(
+                gates(x) if isinstance(x, structural)
+                else x if isinstance(x, Circuit) else self.id(x)
+                for x in layer.boxes_or_types))
+        return result
 
     def apply_controlled(self, gate: Circuit, *indices: int) -> Circuit:
         """
@@ -1257,20 +1261,6 @@ def bitstring2index(bitstring):
     return sum(value * 2 ** i for i, value in enumerate(bitstring[::-1]))
 
 
-for law in (
-        "merge_associativity", "merge_commutativity", "merge_unitality",
-        "copy_counitality", "copy_coassociativity", "copy_cocommutativity",
-        "spider_fusion", "spider_specialness", "spider_commutativity"):
-    setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
-        messages.CIRCUIT_SPIDER))
-for law in (
-        "yanking", "spherical", "trace_dinaturality_left",
-        "trace_dinaturality_right", "currying_left", "currying_right",
-        "currying_eta_left", "currying_eta_right", "snake_equations",
-        "transpose_contravariance", "pivotality", "reidemeister_1_cap",
-        "reidemeister_1_cup"):
-    setattr(Circuit, law, getattr(frobenius.Diagram, law).failing(
-        messages.CIRCUIT_CUP))
 bit, qubit = Ty(Digit(2)), Ty(Qudit(2))
 Id = Circuit.id
 

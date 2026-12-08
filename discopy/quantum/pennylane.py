@@ -220,6 +220,7 @@ def to_pennylane(disco_circuit: Circuit, probabilities=False,
         raise ValueError("Only pure quantum circuits are currently "
                          "supported.")
 
+    disco_circuit = disco_circuit.to_gates()
     tk_circ = disco_circuit.to_tk()
     op_list, params_list, wires_list, symbols_set = \
         extract_ops_from_tk(tk_circ)

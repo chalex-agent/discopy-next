@@ -35,21 +35,24 @@ def test_Circuit_eval():
 
 
 def test_Circuit_cups_and_caps():
-    assert Circuit.cups(bit, bit) == Match() >> Discard(bit)
-    assert Circuit.caps(bit, bit) == MixedState(bit) >> Copy()
+    assert Circuit.cups(bit, bit).to_gates() == Match() >> Discard(bit)
+    assert Circuit.caps(bit, bit).to_gates() == MixedState(bit) >> Copy()
+    assert Circuit.caps(bit, bit) != MixedState(bit) >> Copy()
+    assert Circuit.caps(bit, bit).eval(mixed=True)\
+        == (MixedState(bit) >> Copy()).eval()
 
 
 def test_Circuit_spiders():
     assert Circuit.spiders(123, 456, qubit ** 0) == Id()
-    assert Circuit.spiders(0, 0, qubit) == (sqrt(2) >> Ket(0)
+    assert Circuit.spiders(0, 0, qubit).to_gates() == (sqrt(2) >> Ket(0)
                                             >> H >> H
                                             >> Bra(0) >> sqrt(2))
-    assert Circuit.spiders(1, 1, qubit) == Id(qubit)
-    assert Circuit.spiders(0, 1, qubit ** 2) == ((sqrt(2) >> Ket(0) >> H)
+    assert Circuit.Equation(Circuit.spiders(1, 1, qubit), Id(qubit))
+    assert Circuit.spiders(0, 1, qubit ** 2).to_gates() == ((sqrt(2) >> Ket(0) >> H)
                                                  @ (sqrt(2) >> Ket(0) >> H))
 
     swap = Swap(qubit, qubit)  # spiders plumb their wires, they do not SWAP
-    assert Circuit.spiders(2, 1, qubit ** 2) == Circuit.decode(
+    assert Circuit.spiders(2, 1, qubit ** 2).to_gates() == Circuit.decode(
         qubit @ qubit @ qubit @ qubit,
         zip([swap, CX, Bra(0), CX, Bra(0)], [1, 0, 1, 1, 2]))
 
@@ -59,7 +62,8 @@ def test_Circuit_spiders():
         swap, swap, swap]
     offsets = [0, 0, 0, 1, 0, 1, 0, 3, 3, 3, 4, 3, 4, 3, 2, 1, 3]
     ghz2 = Circuit.decode(Ty(), zip(boxes, offsets))
-    assert Circuit.spiders(0, 3, qubit ** 2).eval() == ghz2.eval()
+    assert np.allclose(
+        Circuit.spiders(0, 3, qubit ** 2).eval().array, ghz2.eval().array)
 
     assert np.isclose(np.abs(Circuit.spiders(0, 0, qubit).eval().array), 2)
 
@@ -500,7 +504,9 @@ mixed_circuits = [
     Bits(1, 0) >> Discard(bit) @ bit >> MixedState(bit) @ bit,
     H @ Ry(0.3) >> Measure(2, destructive=False),
     Ket(0) @ Bits(1) >> Measure(override_bits=True),
-    Encode(2, constructive=False, reset_bits=True)
+    Encode(2, constructive=False, reset_bits=True),
+    (Measure() @ CX >> Circuit.copy(bit) @ qubit ** 2).trace()
+    >> Circuit.merge(bit) @ qubit,
 ]
 
 pure_circuits = [
@@ -510,7 +516,8 @@ pure_circuits = [
     CX >> H @ qubit >> Bra(0, 0),
     IQPansatz(3, [[0.1, 0.2], [0.3, 0.4]]),
     IQPansatz(3, [[0.1, 0.2], [0.3, 0.4]]).l.dagger(),
-    Circuit.permutation([1, 2, 0])
+    Circuit.permutation([1, 2, 0]),
+    (Circuit.copy(qubit) @ qubit >> qubit @ CX).trace(),
 ]
 
 contractor = tn.contractors.auto
