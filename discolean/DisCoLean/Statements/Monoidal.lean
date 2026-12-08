@@ -16,7 +16,7 @@ one broken implementation it rules out. `Audit.lean` covers this file, and
 namespace DisCoLean.Statements.Monoidal
 
 open _root_.DisCoLean.Monoidal.Staircase
-open _root_.DisCoLean.Monoidal (StrictPremonoidal)
+open _root_.DisCoLean.Monoidal (StrictPremonoidal Signature)
 
 /-! ## Definitions: strict premonoidal categories -/
 
@@ -87,14 +87,22 @@ variable {S : Signature}
 theorem layer_def (l : Layer S) : l.dom = l.left ++ S.dom l.box ++ l.right
     ∧ l.cod = l.left ++ S.cod l.box ++ l.right := ⟨rfl, rfl⟩
 
-/-- A diagram is a domain and a list of layers, each starting where the
-previous one ends. -/
-theorem diagram_def (X : List S.Ob) (l : Layer S) (ls : List (Layer S)) :
+/-- A diagram is a domain and its items, as `Diagram.encode` writes them:
+each box at its offset, decoded to a list of layers, each starting where the
+previous one ends.
+Rules out: items that do not fit, which Python's `Diagram.decode` rejects. -/
+theorem diagram_def (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
+    (b : S.Box) (o : Nat) (I : List (S.Box × Nat)) :
     (Composable X [] ↔ True) ∧ codFrom X [] = X
     ∧ (Composable X (l :: ls) ↔ l.dom = X ∧ Composable l.cod ls)
     ∧ codFrom X (l :: ls) = codFrom l.cod ls
-    ∧ ∀ f : Diagram S, Composable f.dom f.inside ∧ f.cod = codFrom f.dom f.inside :=
-  ⟨Iff.rfl, rfl, Iff.rfl, rfl, fun f => ⟨f.composable, rfl⟩⟩
+    ∧ Layer.at X b o = ⟨X.take o, b, X.drop (o + (S.dom b).length)⟩
+    ∧ decode X ((b, o) :: I) = Layer.at X b o :: decode (Layer.at X b o).cod I
+    ∧ (Fits X ((b, o) :: I) ↔ o + (S.dom b).length ≤ X.length
+      ∧ (Layer.at X b o).dom = X ∧ Fits (Layer.at X b o).cod I)
+    ∧ ∀ f : Diagram S, f.inside = decode f.dom f.items
+      ∧ Composable f.dom f.inside ∧ f.cod = codFrom f.dom f.inside :=
+  ⟨Iff.rfl, rfl, Iff.rfl, rfl, rfl, rfl, Iff.rfl, fun f => ⟨rfl, f.composable, rfl⟩⟩
 
 variable [DecidableEq S.Ob]
 
@@ -110,7 +118,8 @@ theorem operations_def (X : List S.Ob) (f g : Diagram S) (b : S.Box) :
       = f.inside.map (fun l => ⟨l.left, l.box, l.right ++ X⟩)
     ∧ (Diagram.box b).dom = S.dom b ∧ (Diagram.box b).inside = [⟨[], b, []⟩] :=
   ⟨rfl, rfl, fun h => ⟨Diagram.dom_comp h, Diagram.inside_comp h⟩,
-    rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rfl, Diagram.inside_whiskerLeft X f, rfl, Diagram.inside_whiskerRight f X, rfl,
+    Diagram.inside_box b⟩
 
 /-! ## Theorems -/
 
@@ -169,7 +178,7 @@ nameless, a variable being where it stands in `Γ`. -/
 
 namespace DisCoLean.Statements.Monoidal.Term
 open _root_.DisCoLean.Monoidal.Term _root_.DisCoLean.Monoidal.Staircase
-open _root_.DisCoLean.Monoidal (StrictPremonoidal)
+open _root_.DisCoLean.Monoidal (StrictPremonoidal Signature)
 
 variable {S : _root_.DisCoLean.Monoidal.Term.Signature} [DecidableEq S.Ob]
 
@@ -227,7 +236,7 @@ namespace DisCoLean.Statements.Monoidal.Coherence
 local instance (priority := low) onTheNose {α : Sort _} : Setoid α :=
   ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
 open _root_.DisCoLean.Monoidal.Staircase DisCoLean
-open _root_.DisCoLean.Monoidal (StrictPremonoidal)
+open _root_.DisCoLean.Monoidal (StrictPremonoidal Signature)
 
 /-- A compiled category with its laws is a category of Mathlib whose
 morphisms from `A` to `B` are those with this boundary.

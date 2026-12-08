@@ -19,7 +19,7 @@ and runs from the domain to the codomain, so that `decode`, the model of
 
 namespace DisCoLean.CMap
 open DisCoLean.Monoidal.Staircase
-open DisCoLean.Monoidal (StrictPremonoidal)
+open DisCoLean.Monoidal (StrictPremonoidal Signature)
 
 variable {S : Signature}
 
@@ -174,14 +174,6 @@ theorem split {X Z : List Nat} {o o' : List (Nat × Nat)} (h : Sweeps ws X (o ++
       exact ⟨Y, .cons hk hc h1, h2⟩
 
 end Sweeps
-
-/-- `Diagram.decode`: a layer for each box at its offset on the line, from the
-types `X`. -/
-def decode : List S.Ob → List (S.Box × Nat) → List (Layer S)
-  | _, [] => []
-  | X, (b, i) :: rest =>
-    let l : Layer S := ⟨X.take i, b, X.drop (i + (S.dom b).length)⟩
-    l :: decode l.cod rest
 
 /-- The boxes of the vertices met in an order, at their offsets. -/
 def boxesAt (vs : List (Vertex S)) (order : List (Nat × Nat)) : List (S.Box × Nat) :=

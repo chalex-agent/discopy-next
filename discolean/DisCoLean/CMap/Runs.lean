@@ -20,7 +20,7 @@ kept by any renaming that keeps the types (`Runs.rename`).
 
 namespace DisCoLean.CMap
 open DisCoLean.Monoidal.Staircase
-open DisCoLean.Monoidal (StrictPremonoidal)
+open DisCoLean.Monoidal (StrictPremonoidal Signature)
 
 variable {S : Signature}
 

@@ -1,4 +1,5 @@
 import DisCoLean.Monoidal.Diagram
+import DisCoLean.Monoidal.Staircase.Diagram
 
 /-!
 # The encoding of a diagram
@@ -660,6 +661,48 @@ theorem decode?_pair [P.Discrete] {l0 l1 : Layer P} (hc : l1.dom = l0.cod)
     Option.bind_some, Option.pure_def]
   unfold ofLayers?
   rw [dite_eq_left ⟨rfl, hc, trivial⟩]
+
+end Diagram
+
+
+/-! ## Staircases are the encoding of diagrams on wires
+
+A diagram whose plumbing is wires has only boxes for items, and its items
+fit its domain, so they are a `Staircase.Diagram`, the encoding its
+coherence theorem is about. -/
+
+namespace Diagram
+
+/-- The boxes of a list of items, at their offsets. -/
+def boxItems : List (Item P) → List (S.Box × Nat)
+  | [] => []
+  | (.box b, o) :: r => (b, o) :: boxItems r
+  | (.plumbing _, _) :: r => boxItems r
+
+theorem staircase_fits [DecidableEq S.Ob] :
+    ∀ {W : List S.Ob} {I : List (Item (Plumbing.ty S))}, Fits W I →
+    (∀ i ∈ I, i.1.isWires = false) → Staircase.Fits W (boxItems I)
+  | _, [], _, _ => trivial
+  | W, (.box b, o) :: r, ⟨hle, hs, hr⟩, hw => by
+    simp only [Layer.Component.dom, Layer.Component.cod, Ty.length, Ty.ofList_inside] at hle hs hr
+    refine ⟨hle, ?_, ?_⟩
+    · have h := replaceAt_take_drop W o (S.dom b).length
+      rw [hs] at h
+      exact h
+    · exact staircase_fits hr fun i hi => hw i (by simp [hi])
+  | _, (.plumbing p, o) :: r, _, hw => by
+    have := hw (.plumbing p, o) (by simp)
+    exact absurd (decide_eq_true (Plumbing.Discrete.eq_id p)) (by
+      simpa [Layer.Component.isWires] using this)
+
+/-- The items of every layer, in order. -/
+def itemList (g : Diagram P) : List (Layer.Component P × Nat) := g.inside.flatMap Layer.items
+
+/-- `Diagram.encode` of a diagram on wires, flattened: its staircase. -/
+def toStaircase [DecidableEq S.Ob] (f : Diagram (Plumbing.ty S)) : Staircase.Diagram S :=
+  ⟨f.dom.inside, boxItems f.itemList, staircase_fits (fits_layers f.composable) fun i hi => by
+    obtain ⟨l, -, hl⟩ := List.mem_flatMap.1 hi
+    exact Layer.isWires_of_mem_itemsFrom hl⟩
 
 end Diagram
 

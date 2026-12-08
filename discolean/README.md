@@ -382,7 +382,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/Monoidal.lean`](DisCoLean/Statements/Monoidal.lean) | the same for diagrams: strict premonoidal categories, Diagram(S) and what is proved of it |
 | [`DisCoLean/Monoidal/Category.lean`](DisCoLean/Monoidal/Category.lean) | strict premonoidal categories |
 | [`DisCoLean/Monoidal/Diagram.lean`](DisCoLean/Monoidal/Diagram.lean) | the new plumbing-parameterised `Ty`, `Layer` and `Diagram` scaffold |
-| [`DisCoLean/Monoidal/Staircase/Diagram.lean`](DisCoLean/Monoidal/Staircase/Diagram.lean) | the legacy one-box-per-layer model, proved strict premonoidal and not monoidal |
+| [`DisCoLean/Monoidal/Encoding.lean`](DisCoLean/Monoidal/Encoding.lean) | `Diagram.encode` and `decode`: the items of each layer, the staircases, and `toStaircase`, the encoding of a diagram on wires |
+| [`DisCoLean/Monoidal/Staircase/Diagram.lean`](DisCoLean/Monoidal/Staircase/Diagram.lean) | the encoding with one box per layer on wires: a domain and the boxes at their offsets that fit it, decoded to layers, proved strict premonoidal and not monoidal |
 | [`DisCoLean/Monoidal/Staircase/Functor.lean`](DisCoLean/Monoidal/Staircase/Functor.lean) | strict premonoidal functors, the functor out of Diagram(S) and its uniqueness |
 | [`DisCoLean/Monoidal/Staircase/Interchange.lean`](DisCoLean/Monoidal/Staircase/Interchange.lean) | interchangers, the diagrams one away (`Diagram.interchanges`), equality up to interchange, a congruence in which the interchange law holds |
 | [`DisCoLean/Monoidal/Staircase/Oracle.lean`](DisCoLean/Monoidal/Staircase/Oracle.lean) | diagrams read and written as `Diagram.encode` does, for the oracle |

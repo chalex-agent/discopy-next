@@ -168,11 +168,19 @@ def functor : Functor (Diagram.premonoidal S) C where
     exact append
   ob_unit := rfl
   ob_tensor := obs_append C ob
-  map_whiskerLeft Z f := eval_whiskerLeft C ob ar hdom hcod Z f.composable
-  map_whiskerRight f Z := eval_whiskerRight C ob ar hdom hcod Z f.composable
+  map_whiskerLeft Z f := by
+    show eval C ob ar (Diagram.whiskerLeft (S := S) Z f).dom (Diagram.whiskerLeft Z f).inside = _
+    erw [Diagram.inside_whiskerLeft]
+    exact eval_whiskerLeft C ob ar hdom hcod Z f.composable
+  map_whiskerRight f Z := by
+    show eval C ob ar (Diagram.whiskerRight (S := S) f Z).dom (Diagram.whiskerRight f Z).inside = _
+    erw [Diagram.inside_whiskerRight]
+    exact eval_whiskerRight C ob ar hdom hcod Z f.composable
 
 omit hdom [DecidableEq S.Ob] in
 theorem map_box (b : S.Box) : map C ob ar (Diagram.box b) = ar b := by
+  unfold map
+  rw [Diagram.inside_box]
   show C.comp (layer C ob ar ⟨[], b, []⟩) (C.id _) = _
   rw [← cod_layer C ob ar hcod, C.comp_id]
   exact (C.unit_whiskerLeft _).trans (C.whiskerRight_unit _)
@@ -187,17 +195,16 @@ variable {S : Signature} [DecidableEq S.Ob]
 whiskered on both sides. -/
 theorem cons_eq (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
     (h : Composable X (l :: ls)) :
-    (⟨X, l :: ls, h⟩ : Diagram S)
-      = comp (whiskerLeft l.left (whiskerRight (box l.box) l.right)) ⟨l.cod, ls, h.2⟩ := by
+    ofLayers X (l :: ls) h
+      = comp (whiskerLeft l.left (whiskerRight (box l.box) l.right)) (ofLayers l.cod ls h.2) := by
   have composable : (whiskerLeft l.left (whiskerRight (box l.box) l.right)).cod
-      = (⟨l.cod, ls, h.2⟩ : Diagram S).dom := by
-    simp [cod, codFrom, whiskerLeft, whiskerRight, box, Layer.cod,
-      Layer.whiskerLeft, Layer.whiskerRight]
-  ext
+      = (ofLayers l.cod ls h.2).dom := by
+    simp [cod, codFrom, Layer.cod, Layer.whiskerLeft, Layer.whiskerRight]
+  apply ext
   · rw [dom_comp composable]
-    simp [whiskerLeft, whiskerRight, box, ← h.1, Layer.dom]
+    simp [← h.1, Layer.dom]
   · rw [inside_comp composable]
-    simp [whiskerLeft, whiskerRight, box, Layer.whiskerLeft, Layer.whiskerRight]
+    simp [Layer.whiskerLeft, Layer.whiskerRight]
 
 end Diagram
 
@@ -216,16 +223,20 @@ theorem Functor.unique {S : Signature} [DecidableEq S.Ob]
       have := G.ob_tensor [x] X
       simp_all [Diagram.premonoidal]
   refine Functor.ext (funext obs) (funext fun f => ?_)
-  obtain ⟨X, ls, h⟩ := f
+  rw [← Diagram.ofLayers_self f]
+  generalize f.composable = h
+  generalize f.inside = ls at h
+  generalize f.dom = X at h
   induction ls generalizing X with
-  | nil => exact (F.map_id X).trans ((congrArg C.id (obs X)).trans (G.map_id X).symm)
+  | nil =>
+    rw [Diagram.ofLayers_nil]
+    exact (F.map_id X).trans ((congrArg C.id (obs X)).trans (G.map_id X).symm)
   | cons l ls ih =>
     rw [Diagram.cons_eq]
     have composable : (Diagram.premonoidal S).cod
         (Diagram.whiskerLeft l.left (Diagram.whiskerRight (Diagram.box l.box) l.right))
-        = (Diagram.premonoidal S).dom ⟨l.cod, ls, h.2⟩ := by
-      simp [Diagram.premonoidal, Diagram.cod, codFrom, Diagram.whiskerLeft,
-        Diagram.whiskerRight, Diagram.box, Layer.cod, Layer.whiskerLeft,
+        = (Diagram.premonoidal S).dom (Diagram.ofLayers l.cod ls h.2) := by
+      simp [Diagram.premonoidal, Diagram.cod, codFrom, Layer.cod, Layer.whiskerLeft,
         Layer.whiskerRight]
     have left := F.map_whiskerLeft l.left (Diagram.whiskerRight (Diagram.box l.box) l.right)
     have left' := G.map_whiskerLeft l.left (Diagram.whiskerRight (Diagram.box l.box) l.right)

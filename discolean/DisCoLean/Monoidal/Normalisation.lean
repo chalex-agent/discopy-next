@@ -117,8 +117,6 @@ at most the width of `s`. With discrete plumbing a staircase is determined by
 its items, so there are at most `orbitBound s` of them, and the search, which
 visits a new diagram at each turn, closes before its fuel runs out. -/
 
-/-- The items of a diagram, layer after layer. -/
-def itemList (g : Diagram P) : List (Layer.Component P × Nat) := g.inside.flatMap Layer.items
 
 omit [DecidableEq S.Ob] [DecidableEq S.Box] in
 theorem items_of_isStaircase {g : Diagram P} (h : g.isStaircase = true) :

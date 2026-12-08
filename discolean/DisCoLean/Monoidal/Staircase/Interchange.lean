@@ -401,11 +401,11 @@ theorem cod_eq {f g : Diagram S} (h : Interchangeable f g) : f.cod = g.cod := by
 
 theorem whiskerLeft (Z : List S.Ob) {f g : Diagram S} (h : Interchangeable f g) :
     Interchangeable (Diagram.whiskerLeft Z f) (Diagram.whiskerLeft Z g) :=
-  ⟨by simp [Diagram.whiskerLeft, h.1], h.2.map_whiskerLeft Z⟩
+  ⟨by simp [h.1], by simpa using h.2.map_whiskerLeft Z⟩
 
 theorem whiskerRight {f g : Diagram S} (h : Interchangeable f g) (Z : List S.Ob) :
     Interchangeable (Diagram.whiskerRight f Z) (Diagram.whiskerRight g Z) :=
-  ⟨by simp [Diagram.whiskerRight, h.1], h.2.map_whiskerRight Z⟩
+  ⟨by simp [h.1], by simpa using h.2.map_whiskerRight Z⟩
 
 variable [DecidableEq S.Ob]
 
@@ -430,7 +430,8 @@ theorem interchange [DecidableEq S.Ob] (f g : Diagram S) :
     rw [cod_whiskerLeft]; rfl
   show Interchangeable (comp (whiskerRight f g.dom) (whiskerLeft f.cod g)) _
   refine ⟨by rw [dom_comp left, dom_comp right]; rfl, ?_⟩
-  rw [inside_comp left, inside_comp right]
+  rw [inside_comp left, inside_comp right, inside_whiskerRight, inside_whiskerLeft,
+    inside_whiskerLeft, inside_whiskerRight]
   exact Staircase.Interchangeable.slides f.composable g.composable
 
 variable [DecidableEq S.Ob] [DecidableEq S.Box]
@@ -439,33 +440,33 @@ variable [DecidableEq S.Ob] [DecidableEq S.Box]
 gives them for every layer. -/
 def interchanges (f : Diagram S) : List (Diagram S) :=
   (rewrites f.inside).attach.map fun ms =>
-    ⟨f.dom, ms.1, ((mem_rewrites.1 ms.2).composable_iff f.dom).1 f.composable⟩
+    ofLayers f.dom ms.1 (((mem_rewrites.1 ms.2).composable_iff f.dom).1 f.composable)
 
 theorem mem_interchanges {f g : Diagram S} :
     g ∈ f.interchanges ↔ f.dom = g.dom ∧ InterchangeStep f.inside g.inside := by
   constructor
   · intro h
     obtain ⟨⟨ms, hms⟩, _, rfl⟩ := List.mem_map.1 h
-    exact ⟨rfl, mem_rewrites.1 hms⟩
+    exact ⟨rfl, by simpa using mem_rewrites.1 hms⟩
   · rintro ⟨hdom, hstep⟩
     refine List.mem_map.2 ⟨⟨g.inside, mem_rewrites.2 hstep⟩, List.mem_attach _ _, ?_⟩
-    ext <;> simp [hdom]
+    exact ext (by simp [hdom]) (by simp)
 
 /-- Up to interchange is reachable by `interchanges`. -/
 theorem interchangeable_iff {f g : Diagram S} :
     Interchangeable f g ↔ Relation.ReflTransGen (fun f g => g ∈ interchanges f) f g := by
   constructor
   · rintro ⟨hdom, h⟩
-    obtain ⟨X, ls, hl⟩ := f
-    obtain ⟨Y, ms, hm⟩ := g
-    dsimp only at hdom h
-    subst hdom
-    revert hm
+    have hc : Composable f.dom g.inside := by rw [hdom]; exact g.composable
+    rw [← show ofLayers f.dom g.inside hc = g from ext hdom (inside_ofLayers hc)]
+    revert hc
+    generalize g.inside = ms at h
     induction h with
-    | refl => intro; exact .refl
+    | refl => intro hc; rw [show ofLayers f.dom f.inside hc = f from ofLayers_self f]
     | @tail ns ms _ step ih =>
       intro hm
-      exact (ih ((step.composable_iff X).2 hm)).tail (mem_interchanges.2 ⟨rfl, step⟩)
+      exact (ih ((step.composable_iff f.dom).2 hm)).tail
+        (mem_interchanges.2 ⟨rfl, by simpa using step⟩)
   · intro h
     induction h with
     | refl => exact Interchangeable.refl _

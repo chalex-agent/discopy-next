@@ -25,14 +25,9 @@ instance decidableComposable {S : Signature} [DecidableEq S.Ob] :
   | _, l :: ls => @instDecidableAnd _ _ _ (decidableComposable l.cod ls)
 
 /-- `Diagram.decode`: each box goes at its offset on the codomain so far. -/
-def decode (dom : List String) (boxes : List (Named.Box × Nat)) :
+def decodeNamed (dom : List String) (boxes : List (Named.Box × Nat)) :
     Except String (Diagram Named) :=
-  let step (so_far : List String × List (Layer Named)) (next : Named.Box × Nat) :=
-    let layer : Layer Named := ⟨so_far.1.take next.2, next.1,
-      so_far.1.drop (next.2 + (Named.dom next.1).length)⟩
-    (layer.cod, so_far.2 ++ [layer])
-  let layers := (boxes.foldl step (dom, [])).2
-  if h : Composable dom layers then .ok ⟨dom, layers, h⟩
+  if h : Fits dom boxes then .ok ⟨dom, boxes, h⟩
   else .error "the boxes do not compose"
 
 def parse (json : Json) : Except String (Diagram Named) := do
@@ -42,7 +37,7 @@ def parse (json : Json) : Except String (Diagram Named) := do
       ← box.getObjValAs? (List String) "dom",
       ← box.getObjValAs? (List String) "cod"),
       ← box.getObjValAs? Nat "offset")
-  let diagram ← decode dom boxes
+  let diagram ← decodeNamed dom boxes
   if let .ok cod := json.getObjValAs? (List String) "cod" then
     if diagram.cod ≠ cod then throw "the codomain is not the one given"
   return diagram

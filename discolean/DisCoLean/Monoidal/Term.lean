@@ -38,7 +38,7 @@ structure Signature where
   cod : Box → Ob
 
 /-- The signature of the diagrams of the boxes, each of one output. -/
-abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Staircase.Signature :=
+abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Signature :=
   ⟨S.Ob, S.Box, S.dom, fun f => [S.cod f]⟩
 
 mutual
@@ -84,7 +84,7 @@ theorem Open.boundary : ∀ {Γ : List S.Ob} {b : S.Ob} (e : Open S Γ b),
     have h := args.boundary
     have hc : args.eval.cod = (Diagram.box (S := S.diagrams) f).dom := h.2
     simp only [Open.eval]
-    exact ⟨by rw [Diagram.dom_comp hc, h.1], by rw [Diagram.cod_comp hc]; rfl⟩
+    exact ⟨by rw [Diagram.dom_comp hc, h.1], by rw [Diagram.cod_comp hc, Diagram.cod_box]⟩
   | _, _, @Open.letIn _ Γ₁ Γ₂ _ _ _ e body => by
     have h := e.boundary
     have h' := body.boundary
@@ -160,7 +160,7 @@ def toTerm {b : S.Ob} (d : Diagram S.diagrams) (h : d.cod = [b]) : Open S d.dom 
 
 theorem eval_read {b : S.Ob} : ∀ (X : List S.Ob) (ls : List (Layer S.diagrams))
     (hc : Composable X ls) (h : codFrom X ls = [b]),
-    (read X ls hc h).eval = ⟨X, ls, hc⟩
+    (read X ls hc h).eval = Diagram.ofLayers X ls hc
   | _, [], _, rfl => rfl
   | _, l :: ls, ⟨rfl, hc⟩, h => by
     show (Diagram.whiskerLeft l.left ((Open.call l.box (vars _)).eval.whiskerRight
@@ -168,21 +168,21 @@ theorem eval_read {b : S.Ob} : ∀ (X : List S.Ob) (ls : List (Layer S.diagrams)
     rw [eval_call_vars, eval_read l.cod ls hc h]
     have hd : (Diagram.whiskerLeft l.left
         ((Diagram.box (S := S.diagrams) l.box).whiskerRight l.right)).cod
-        = (⟨l.cod, ls, hc⟩ : Diagram S.diagrams).dom := by
-      rw [Diagram.cod_whiskerLeft, Diagram.cod_whiskerRight]
-      show l.left ++ ([S.cod l.box] ++ l.right) = l.left ++ [S.cod l.box] ++ l.right
-      rw [List.append_assoc]
+        = (Diagram.ofLayers l.cod ls hc).dom := by
+      rw [Diagram.cod_whiskerLeft, Diagram.cod_whiskerRight, Diagram.cod_box,
+        Diagram.dom_ofLayers]
+      simp [Layer.cod]
     apply Diagram.ext
     · rw [Diagram.dom_comp hd]
-      simp [Diagram.whiskerLeft, Diagram.whiskerRight, Diagram.box, Layer.dom]
+      simp [Layer.dom]
     · rw [Diagram.inside_comp hd]
-      simp [Diagram.whiskerLeft, Diagram.whiskerRight, Diagram.box,
-        Layer.whiskerLeft, Layer.whiskerRight]
+      simp [Layer.whiskerLeft, Layer.whiskerRight]
+      exact (Diagram.inside_ofLayers _).symm
 
 /-- Reading is a section of evaluation: a diagram with one output reads as a
 term that evaluates back to it, box for box. -/
 theorem eval_toTerm {b : S.Ob} (d : Diagram S.diagrams) (h : d.cod = [b]) :
     (toTerm d h).eval = d :=
-  Term.eval_read d.dom d.inside d.composable h
+  (Term.eval_read d.dom d.inside d.composable h).trans (Diagram.ofLayers_self d)
 
 end DisCoLean.Monoidal.Term
