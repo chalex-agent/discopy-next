@@ -26,17 +26,48 @@ def comp (f g : Diagram P) (h : f.cod = g.dom := by typecheck) : Diagram P :=
 
 def boundary : CategoryTheory.ArrowBoundary (Ty S) (Diagram P) := ⟨dom, cod⟩
 
-def whiskerLeft (X : Ty S) (f : Diagram P) :
-    CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (X.tensor f.dom) (X.tensor f.cod) := sorry
+/-- Layers whiskered one at a time compose, from the whiskered domain to
+the whiskered codomain. -/
+theorem composable_map {F : Ty S → Ty S} (w : Layer P → Layer P)
+    (hdom : ∀ l, (w l).dom = F l.dom) (hcod : ∀ l, (w l).cod = F l.cod) :
+    ∀ {Y : Ty S} {ls : List (Layer P)}, Cat.Composable (Layer.graph P) Y ls →
+      Cat.Composable (Layer.graph P) (F Y) (ls.map w) ∧
+        Cat.codFrom (Layer.graph P) (F Y) (ls.map w) = F (Cat.codFrom (Layer.graph P) Y ls)
+  | _, [], _ => ⟨trivial, rfl⟩
+  | _, l :: _, ⟨hd, hc⟩ => by
+    obtain ⟨ih1, ih2⟩ := composable_map w hdom hcod hc
+    refine ⟨⟨(hdom l).trans (congrArg F hd), ?_⟩, ?_⟩
+    · change Cat.Composable (Layer.graph P) (w l).cod _; rw [hcod]; exact ih1
+    · change Cat.codFrom (Layer.graph P) (w l).cod _ = _; rw [hcod]; exact ih2
 
+/-- `X @ f`: each layer whiskered, as `Diagram.tensor` does. No layer is
+dropped, since whiskering keeps a layer one. -/
+def whiskerLeft (X : Ty S) (f : Diagram P) :
+    CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (X.tensor f.dom) (X.tensor f.cod) :=
+  have h := composable_map (fun l => (Layer.whiskerLeft X l).val)
+    (fun l => (Layer.whiskerLeft X l).property.1) (fun l => (Layer.whiskerLeft X l).property.2)
+    f.composable
+  ⟨⟨X.tensor f.dom, f.inside.map fun l => (Layer.whiskerLeft X l).val, h.1⟩, rfl, h.2⟩
+
+/-- `f @ X`. -/
 def whiskerRight (f : Diagram P) (X : Ty S) :
-    CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (f.dom.tensor X) (f.cod.tensor X) := sorry
+    CategoryTheory.ArrowBoundary.Hom (boundary (P := P)) (f.dom.tensor X) (f.cod.tensor X) :=
+  have h := composable_map (F := (Ty.tensor · X)) (fun l => (Layer.whiskerRight l X).val)
+    (fun l => (Layer.whiskerRight l X).property.1) (fun l => (Layer.whiskerRight l X).property.2)
+    f.composable
+  ⟨⟨f.dom.tensor X, f.inside.map fun l => (Layer.whiskerRight l X).val, h.1⟩, rfl, h.2⟩
 
 /-- Python's biased tensor, with composability supplied by the two homs. -/
 def tensor (f g : Diagram P) : Diagram P :=
   let first := whiskerRight f g.dom
   let second := whiskerLeft f.cod g
   comp first.val second.val (first.property.2.trans second.property.1.symm)
+
+theorem dom_tensor (f g : Diagram P) : (tensor f g).dom = f.dom.tensor g.dom := rfl
+
+theorem cod_tensor (f g : Diagram P) : (tensor f g).cod = f.cod.tensor g.cod :=
+  (Cat.Arrow.cod_comp _ _ ((whiskerRight f g.dom).property.2.trans
+    (whiskerLeft f.cod g).property.1.symm)).trans (whiskerLeft f.cod g).property.2
 
 def foliation (f : Diagram P) : Diagram P := sorry
 
@@ -181,14 +212,19 @@ namespace Diagram
 instance category : ABC.MonoidalCategory (Ty S) (Diagram P) where
   dom := dom
   cod := cod
-  id X := ⟨id X, sorry⟩
-  comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm), sorry⟩
-  tensor f g := ⟨tensor f.val g.val, sorry⟩
+  id X := ⟨id X, rfl, rfl⟩
+  comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm),
+    f.property.1, (Cat.Arrow.cod_comp _ _ _).trans g.property.2⟩
+  tensor {A B C D} f g := ⟨tensor f.val g.val, by
+    have hf : f.val.dom = A ∧ f.val.cod = B := f.property
+    have hg : g.val.dom = C ∧ g.val.cod = D := g.property
+    exact ⟨(dom_tensor _ _).trans (by rw [hf.1, hg.1]),
+      (cod_tensor _ _).trans (by rw [hf.2, hg.2])⟩⟩
   tensorOb := Ty.tensor
   unitOb := Ty.unit
-  tensorOb_assoc := sorry
-  unitOb_tensor := sorry
-  tensorOb_unit := sorry
+  tensorOb_assoc := Ty.tensor_assoc
+  unitOb_tensor := Ty.unit_tensor
+  tensorOb_unit := Ty.tensor_unit
 
 end Diagram
 end DisCoLean.Monoidal

@@ -80,6 +80,8 @@ def Plumbing.permutation (S : Signature) [DecidableEq S.Ob] : Plumbing S where
     tensorOb_unit := sorry }
   tensorOb := rfl
   unitOb := rfl
+  whiskerLeft_ne_id := sorry
+  whiskerRight_ne_id := sorry
 
 def Plumbing.ofTy : (Plumbing.ty S).Map (Plumbing.permutation S) where
   map X := ⟨Permutation.id X, sorry⟩

@@ -16,34 +16,6 @@ variable {S : Signature} {P : Plumbing S}
 
 namespace Layer
 
-/-- The word of the domain of these components. -/
-def domOf (cs : List (Component P)) : List S.Ob := cs.flatMap (·.dom.inside)
-def codOf (cs : List (Component P)) : List S.Ob := cs.flatMap (·.cod.inside)
-
-theorem foldr_dom (cs : List (Component P)) :
-    (cs.foldr (Ty.tensor ·.dom ·) Ty.unit).inside = domOf cs := by
-  induction cs with
-  | nil => rfl
-  | cons c cs ih => simp [domOf] at *; exact ih
-
-theorem foldr_cod (cs : List (Component P)) :
-    (cs.foldr (Ty.tensor ·.cod ·) Ty.unit).inside = codOf cs := by
-  induction cs with
-  | nil => rfl
-  | cons c cs ih => simp [codOf] at *; exact ih
-
-theorem dom_inside (l : Layer P) : l.dom.inside = domOf l.inside := foldr_dom _
-theorem cod_inside (l : Layer P) : l.cod.inside = codOf l.inside := foldr_cod _
-
-@[simp] theorem domOf_nil : domOf ([] : List (Component P)) = [] := rfl
-@[simp] theorem codOf_nil : codOf ([] : List (Component P)) = [] := rfl
-@[simp] theorem domOf_cons (c : Component P) (cs) : domOf (c :: cs) = c.dom.inside ++ domOf cs := rfl
-@[simp] theorem codOf_cons (c : Component P) (cs) : codOf (c :: cs) = c.cod.inside ++ codOf cs := rfl
-@[simp] theorem domOf_append (cs ds : List (Component P)) : domOf (cs ++ ds) = domOf cs ++ domOf ds := by
-  simp [domOf]
-@[simp] theorem codOf_append (cs ds : List (Component P)) : codOf (cs ++ ds) = codOf cs ++ codOf ds := by
-  simp [codOf]
-
 theorem Component.dom_eq_cod {c : Component P} (h : c.isWires = true) : c.dom = c.cod := by
   cases c with
   | box => simp [Component.isWires] at h
@@ -736,8 +708,95 @@ theorem equiv_staircase (f : Diagram P) : f ≈ f.staircase := by
   · rw [staircase_of_isStaircase h]
   · exact Relation.EqvGen.rel _ _ (by simp [staircase, steps, h])
 
-/-- This class includes congruence for composition and tensor as well as
-their laws. Later levels may reuse it only for this same relation. -/
-theorem laws : ABC.MonoidalCategory.Laws (category (P := P)) := sorry
+theorem equiv_of_eq {f g : Diagram P} (h : f = g) : f ≈ g := h ▸ Setoid.refl f
+
+omit [DecidableEq S.Ob] in
+/-- Whiskering by the empty type changes no layer. -/
+theorem map_whiskerLeft_nil {X : Ty S} (hX : X.inside = []) (ls : List (Layer P)) :
+    ls.map (fun l => (Layer.whiskerLeft X l).val) = ls := by
+  conv_rhs => rw [← List.map_id ls]
+  exact List.map_congr_left fun l _ => by simp [Layer.whiskerLeft, hX]
+
+omit [DecidableEq S.Ob] in
+theorem map_whiskerRight_nil {X : Ty S} (hX : X.inside = []) (ls : List (Layer P)) :
+    ls.map (fun l => (Layer.whiskerRight l X).val) = ls := by
+  conv_rhs => rw [← List.map_id ls]
+  exact List.map_congr_left fun l _ => by simp [Layer.whiskerRight, hX]
+
+/-! ## The laws of a monoidal category
+
+The laws of `ABC.monoidal`, those of a strict premonoidal category, hold on
+the nose for Python's biased tensor, as they do in Python, except the
+associativity of the tensor, which needs the plumbing to be strict, i.e.
+`id X @ id Y` to be `id (X @ Y)` on the nose, and the congruences. Up to
+interchange, bifunctoriality holds too: those four are stated and not yet
+proved. -/
+
+theorem unitality : (category (P := P)).unitality := by
+  rintro A B ⟨f, rfl, rfl⟩
+  exact ⟨equiv_of_eq (Cat.Arrow.ext rfl (List.nil_append _)),
+    equiv_of_eq (Cat.Arrow.ext rfl (List.append_nil _).symm)⟩
+
+theorem associativity : (category (P := P)).associativity := fun _ _ _ _ _ _ _ =>
+  equiv_of_eq (Cat.Arrow.ext rfl (List.append_assoc _ _ _))
+
+/-- Interchange is a congruence for composition: a step of either side is a
+step of the composite, after splitting it into staircases. Not proved. -/
+theorem comp_congruence : (category (P := P)).comp_congruence := sorry
+
+/-- The interchange law, up to interchange: unlike Python's `==`, the chosen
+relation identifies the two sides. Not proved. -/
+theorem bifunctoriality : (category (P := P)).bifunctoriality := sorry
+
+theorem tensor_unitality : (category (P := P)).tensor_unitality := fun _ _ =>
+  equiv_of_eq (Cat.Arrow.ext rfl rfl)
+
+/-- Associativity of the tensor of diagrams: whiskering twice is whiskering
+once by the tensor, which merges wires into plumbing twice or once, so it
+needs the plumbing to be strict. Not proved. -/
+theorem tensor_associativity : (category (P := P)).tensor_associativity := sorry
+
+theorem tensor_unit : (category (P := P)).tensor_unit := by
+  rintro A B ⟨f, rfl, rfl⟩
+  exact ⟨equiv_of_eq (Cat.Arrow.ext (Ty.unit_tensor _) (by
+      change [] ++ List.map _ f.inside = f.inside
+      rw [List.nil_append, map_whiskerLeft_nil rfl])),
+    equiv_of_eq (Cat.Arrow.ext (Ty.tensor_unit _).symm (by
+      change f.inside = List.map _ f.inside ++ []
+      rw [List.append_nil, map_whiskerRight_nil rfl]))⟩
+
+theorem left_whiskering : (category (P := P)).left_whiskering := fun _ _ _ _ _ _ =>
+  equiv_of_eq (Cat.Arrow.ext rfl (by
+    change [] ++ List.map _ (_ ++ _) = ([] ++ List.map _ _) ++ ([] ++ List.map _ _)
+    simp only [List.nil_append, List.map_append]; rfl))
+
+theorem right_whiskering : (category (P := P)).right_whiskering := fun _ _ _ _ _ _ =>
+  equiv_of_eq (Cat.Arrow.ext rfl (by
+    change List.map _ (_ ++ _) ++ [] = (List.map _ _ ++ []) ++ (List.map _ _ ++ [])
+    simp only [List.append_nil, List.map_append]; rfl))
+
+theorem tensor_whiskering : (category (P := P)).tensor_whiskering := by
+  rintro A B C D ⟨f, rfl, rfl⟩ ⟨g, rfl, rfl⟩
+  exact equiv_of_eq (Cat.Arrow.ext rfl (by
+    change List.map _ f.inside ++ List.map _ g.inside =
+      (List.map _ f.inside ++ []) ++ ([] ++ List.map _ g.inside)
+    simp only [List.append_nil, List.nil_append]; rfl))
+
+/-- `tensor` respects interchange on either side. Not proved. -/
+theorem tensor_congruence : (category (P := P)).tensor_congruence := sorry
+
+/-- The laws of a monoidal category, up to interchange. -/
+theorem laws : ABC.MonoidalCategory.Laws (category (P := P)) where
+  unitality := unitality
+  associativity := associativity
+  comp_congruence := comp_congruence
+  bifunctoriality := bifunctoriality
+  tensor_unitality := tensor_unitality
+  tensor_associativity := tensor_associativity
+  tensor_unit := tensor_unit
+  left_whiskering := left_whiskering
+  right_whiskering := right_whiskering
+  tensor_whiskering := tensor_whiskering
+  tensor_congruence := tensor_congruence
 
 end DisCoLean.Monoidal.Diagram

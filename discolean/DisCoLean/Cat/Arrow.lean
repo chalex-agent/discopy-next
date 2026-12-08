@@ -87,6 +87,14 @@ def comp (f g : Arrow G) (h : f.cod = g.dom := by typecheck) : Arrow G :=
   ⟨f.dom, f.inside ++ g.inside, composable_append.2 ⟨f.composable,
     (show codFrom G f.dom f.inside = g.dom from h) ▸ g.composable⟩⟩
 
+@[simp] theorem comp_dom (f g : Arrow G) (h : f.cod = g.dom) : (comp f g h).dom = f.dom := rfl
+@[simp] theorem comp_inside (f g : Arrow G) (h : f.cod = g.dom) :
+    (comp f g h).inside = f.inside ++ g.inside := rfl
+
+theorem cod_comp (f g : Arrow G) (h : f.cod = g.dom) : (comp f g h).cod = g.cod := by
+  change codFrom G f.dom (f.inside ++ g.inside) = codFrom G g.dom g.inside
+  rw [codFrom_append]; exact congrArg (codFrom G · g.inside) h
+
 /-- A map of graphs, on objects and on boxes. -/
 structure _root_.DisCoLean.Cat.Graph.Hom (G H : Graph) where
   ob : G.Ob → H.Ob
@@ -104,11 +112,22 @@ instance category : ABC.Category G.Ob (Arrow G) where
   dom := dom
   cod := cod
   id X := ⟨id X, rfl, rfl⟩
-  comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm), sorry⟩
+  comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm),
+    f.property.1, (cod_comp _ _ _).trans g.property.2⟩
 
 instance setoid : Setoid (Arrow G) := ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
 
-theorem laws : (category (G := G)).Laws := sorry
+/-- The laws hold on the nose: identities are empty, composition is
+concatenation. -/
+theorem laws : (category (G := G)).Laws where
+  unitality A B f := by
+    obtain ⟨f, rfl, rfl⟩ := f
+    exact ⟨ext rfl (List.nil_append _), ext rfl (List.append_nil _).symm⟩
+  associativity A B C D f g h := ext rfl (List.append_assoc _ _ _)
+  comp_congruence A B C f f' g g' hf hg := by
+    obtain rfl : f = f' := Subtype.ext hf
+    obtain rfl : g = g' := Subtype.ext hg
+    exact Setoid.refl _
 
 end Arrow
 

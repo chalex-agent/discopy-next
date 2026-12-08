@@ -43,4 +43,9 @@ theorem Ty.ext_inside {X Y : Ty S} (h : X.inside = Y.inside) : X = Y :=
 @[simp] theorem Ty.unit_inside : (Ty.unit : Ty S).inside = [] := rfl
 @[simp] theorem Ty.ofList_self (X : Ty S) : Ty.ofList X.inside = X := Ty.ext_inside rfl
 
+theorem Ty.tensor_assoc (X Y Z : Ty S) : (X.tensor Y).tensor Z = X.tensor (Y.tensor Z) :=
+  Ty.ext_inside (by simp)
+theorem Ty.unit_tensor (X : Ty S) : Ty.unit.tensor X = X := Ty.ext_inside (by simp)
+theorem Ty.tensor_unit (X : Ty S) : X.tensor Ty.unit = X := Ty.ext_inside (by simp)
+
 end DisCoLean.Monoidal

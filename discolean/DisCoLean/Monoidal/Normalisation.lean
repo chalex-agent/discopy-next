@@ -17,7 +17,9 @@ two scalars swapping forever; here that domain is the precondition
 faithful `str` stands for. Both loops run on fuel, a bound on the size of
 the orbit, which suffices when the plumbing is discrete: the orbit is
 closed (`orbit_closed`) and `normalize` ends where no right interchanger
-applies (`lastReduct_irreducible`). Locations, and so `place`, are not
+applies (`lastReduct_irreducible`). The normal form is complete on
+boundary-connected diagrams (`lastReduct_eq_of_equiv`), where right
+interchangers terminate; two scalars, which cycle, are not. Locations, and so `place`, are not
 modelled.
 -/
 
@@ -659,7 +661,8 @@ locally confluent: two at distant layers commute and two at adjacent layers
 close a hexagon. Each lifts to the staircase, and each interchanger of a
 staircase is a right interchanger one way or the other, so Newman's lemma
 makes the irreducible staircase of a class unique where right interchangers
-terminate. -/
+terminate, which Delpeuch and Vicary prove for boundary-connected diagrams
+(LMCS 18(1), 2022, Corollary 2.16), the one result cited here unproved. -/
 
 end DisCoLean.Monoidal.Diagram
 
@@ -1077,7 +1080,7 @@ theorem lift_moveItems [P.Discrete] {d : Diagram P} (hd : d.isStaircase = true)
 
 omit [DecidableEq S.Box] in
 /-- Right interchangers are locally confluent: two from one staircase meet
-again, by commuting or around a hexagon. -/
+again, by commuting or around a hexagon (Delpeuch and Vicary, Lemma 4.1). -/
 theorem move_locallyConfluent [P.Discrete] : Relation.LocallyConfluent (Move (P := P)) := by
   intro d d1 d2 h1 h2
   obtain ⟨hs1, hd1⟩ := Move.boundary h1
@@ -1198,36 +1201,66 @@ theorem finite_reachable [P.Discrete] {s : Diagram P} (hss : s.isStaircase = tru
   rintro _ ⟨g, hg, rfl⟩
   exact itemList_mem_candidates hss hg
 
-/-- No staircase of a class with an irreducible one lies on a cycle of right
-interchangers: they cycle only where two components float past each other,
-e.g. two scalars, and then no staircase of the class is irreducible. Python
-finds exactly this split on every class of staircases of up to four boxes; it
-is not proved. -/
-theorem not_cycle_of_irreducible [P.Discrete] {n x : Diagram P} (hn : Irreducible n)
-    (hx : Relation.EqvGen Move n x) : ¬Relation.TransGen Move x x := sorry
+/-- One item of `componentLabels`: its inputs, their components and itself
+become one component, the least label among them, and its outputs carry it. -/
+def labelItem (state : List Nat × List Nat × Nat) (i : Item P) : List Nat × List Nat × Nat :=
+  let (wires, items, next) := state
+  let inputs := (wires.drop i.2).take i.1.dom.length
+  let m := inputs.foldl min next
+  let f l := if l ∈ inputs then m else l
+  ((wires.take i.2).map f ++ List.replicate i.1.cod.length m ++
+    (wires.drop (i.2 + i.1.dom.length)).map f, items.map f ++ [m], next + 1)
 
-/-- Right interchangers terminate on every class with a staircase where none
-applies: the class is finite and has no cycle. -/
-theorem acc_of_irreducible [P.Discrete] {n : Diagram P} (hn : Irreducible n) :
+/-- The connected component of each item, with `0` for the boundary: the
+wires of the domain start on it and those of the codomain end on it. -/
+def componentLabels (width : Nat) (I : List (Item P)) : List Nat :=
+  let (wires, items, _) := I.foldl labelItem (List.replicate width 0, [], 1)
+  items.map fun l => if l ∈ wires then 0 else l
+
+/-- Delpeuch and Vicary's boundary-connectedness (Definition 2.15): every box
+is connected to the boundary, or the diagram is connected, which with boxes
+on no wire of its domain means one component. -/
+def boundaryConnected (f : Diagram P) : Bool :=
+  let ls := componentLabels f.dom.length f.itemList
+  ls.all (· == 0) || (f.dom.length == 0 && ls.all (· == ls.headD 0))
+
+/-- Right interchangers have no cycle on the class of a boundary-connected
+diagram: they terminate there, by Delpeuch and Vicary, Normalization for
+planar string diagrams and a quadratic equivalence algorithm, LMCS 18(1),
+2022, Theorem 2.14 for connected diagrams and Corollary 2.16 for
+boundary-connected ones. Not proved here. Python agrees on every class of
+staircases of up to four boxes on at most two wires. -/
+theorem not_cycle_of_boundaryConnected [P.Discrete] {a x : Diagram P}
+    (ha : a.boundaryConnected = true) (hx : a ≈ x) : ¬Relation.TransGen Move x x := sorry
+
+omit [DecidableEq S.Box] in
+theorem equiv_of_eqvGen_move {x y : Diagram P} (h : Relation.EqvGen Move x y) : x ≈ y :=
+  Relation.EqvGen.mono (fun _ _ ⟨_k, hk⟩ => moveAt?_mem_steps hk (lt_length_of_moveAt? hk)) _ _ h
+
+/-- Right interchangers terminate on the class of a boundary-connected
+diagram: the class is finite and has no cycle. -/
+theorem acc_of_boundaryConnected [P.Discrete] {a n : Diagram P}
+    (ha : a.boundaryConnected = true) (hn : n.isStaircase = true) (han : a ≈ n) :
     ∀ x, Relation.EqvGen Move n x → Acc (fun y x => Move x y) x := by
   intro x hx
   have hxs : x.isStaircase = true := by
     rcases eqvGen_move_isStaircase hx with rfl | ⟨-, h⟩
-    exacts [hn.1, h]
+    exacts [hn, h]
   refine Relation.acc_of_finite_of_acyclic ((finite_reachable hxs).subset
-    fun y hy => reachable_of_move hxs hy) fun y hy => not_cycle_of_irreducible hn ?_
-  exact hx.trans _ _ _ (Relation.EqvGen.reflTransGen_le_eqvGen (r := Move) _ _ hy)
+    fun y hy => reachable_of_move hxs hy) fun y hy => not_cycle_of_boundaryConnected ha ?_
+  exact Setoid.trans han (equiv_of_eqvGen_move
+    (hx.trans _ _ _ (Relation.EqvGen.reflTransGen_le_eqvGen (r := Move) _ _ hy)))
 
-/-- Delpeuch and Vicary: an interchange class has at most one staircase
-where no right interchanger applies. Right interchangers are locally
-confluent, so by Newman's lemma they are confluent wherever they terminate,
-and they terminate on the class of an irreducible staircase. -/
-theorem irreducible_unique [P.Discrete] {n m : Diagram P} (hn : Irreducible n)
-    (hm : Irreducible m) (h : n ≈ m) : n = m := by
+/-- An interchange class of a boundary-connected diagram has at most one
+staircase where no right interchanger applies: right interchangers are
+locally confluent (Delpeuch and Vicary, Lemma 4.1) and terminate there, so
+they are confluent by Newman's lemma (their Theorem 4.2). -/
+theorem irreducible_unique [P.Discrete] {a n m : Diagram P} (ha : a.boundaryConnected = true)
+    (han : a ≈ n) (hn : Irreducible n) (hm : Irreducible m) (h : n ≈ m) : n = m := by
   have hnm := eqvGen_move h
   rw [staircase_of_isStaircase hn.1, staircase_of_isStaircase hm.1] at hnm
   obtain ⟨c, hnc, hmc⟩ :=
-    move_locallyConfluent.join_of_eqvGen (acc_of_irreducible hn) (.refl _) hnm
+    move_locallyConfluent.join_of_eqvGen (acc_of_boundaryConnected ha hn.1 han) (.refl _) hnm
   have stuck : ∀ {x y : Diagram P}, Irreducible x → Relation.ReflTransGen Move x y → y = x :=
     fun hx hxy => by
       rcases hxy.cases_head with rfl | ⟨z, ⟨k, hk⟩, -⟩
@@ -1241,21 +1274,21 @@ namespace DisCoLean.Monoidal.Diagram
 
 variable {S : Signature} {P : Plumbing S} [DecidableEq S.Ob] [DecidableEq S.Box]
 
-/-- Interchangeable diagrams have the same normal form, wherever no step
-repeats. -/
-theorem lastReduct_eq_of_equiv [P.Discrete] {f g : Diagram P} (hf : normalisable f)
-    (hg : normalisable g) (h : f ≈ g) : lastReduct f = lastReduct g :=
-  irreducible_unique (lastReduct_irreducible hf) (lastReduct_irreducible hg)
+/-- Interchangeable boundary-connected diagrams have the same normal form,
+wherever no step repeats. -/
+theorem lastReduct_eq_of_equiv [P.Discrete] {f g : Diagram P} (hbc : f.boundaryConnected = true)
+    (hf : normalisable f) (hg : normalisable g) (h : f ≈ g) : lastReduct f = lastReduct g :=
+  irreducible_unique hbc (Setoid.symm (lastReduct_equiv f)) (lastReduct_irreducible hf)
+    (lastReduct_irreducible hg)
     (Setoid.trans (lastReduct_equiv f) (Setoid.trans h (Setoid.symm (lastReduct_equiv g))))
 
-/-- On its domain, the normal form decides the relation. -/
+/-- On boundary-connected diagrams where no step repeats, the normal form
+decides the relation. -/
 instance [P.Discrete] : Normalising (category (P := P)).toArrowBoundary where
-  normalisable := normalisable
-  normalForm := normalForm
+  normalisable f := f.boundaryConnected = true ∧ normalisable f
+  normalForm f h := normalForm f (_h := h.2)
   sound f _ := lastReduct_equiv f
-  complete f g hf hg := ⟨lastReduct_eq_of_equiv hf hg, fun h =>
+  complete f g hf hg := ⟨lastReduct_eq_of_equiv hf.1 hf.2 hg.2, fun h =>
     Setoid.trans (Setoid.symm (lastReduct_equiv f))
       (show lastReduct f ≈ g from (show lastReduct f = lastReduct g from h) ▸
         lastReduct_equiv g)⟩
-
-end DisCoLean.Monoidal.Diagram

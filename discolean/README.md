@@ -197,6 +197,26 @@ The independent `Normalising` contract takes a proof of its domain and
 returns a hom with the original boundary. Symmetric comparison has a
 decision-procedure stub but no invented normaliser instance.
 
+Whiskering and the tensor of monoidal diagrams compute as in Python, with
+their boundaries proved. `Layer.whiskerLeft X` and `whiskerRight` follow
+`Layer.normalise`: the wires `X` merge into the plumbing beside them, if any,
+and stand on their own beside a box, so that the result is a layer again.
+Python drops a layer of plumbing that whiskers into an identity, which a
+`Layer` cannot express, so `Plumbing` carries the fields `whiskerLeft_ne_id`
+and `whiskerRight_ne_id`: wires beside plumbing that is not wires leave it so.
+They hold trivially for `Plumbing.ty` and are stubs for braid words and
+permutations; a Frobenius level would break them. `Diagram.whiskerLeft`
+whiskers each layer, and `tensor` is Python's biased `f @ g.dom >> f.cod @ g`.
+The laws of `Cat.Arrow` are proved. Those of the monoidal category of
+diagrams are proved where they hold on the nose, as in Python: unitality,
+associativity, `tensor_unitality`, `tensor_unit`, both whiskerings and
+`tensor_whiskering`. Four are stubs. `bifunctoriality` holds up to
+interchange only, unlike Python's `==`. `comp_congruence` and
+`tensor_congruence` say that interchange is a congruence.
+`tensor_associativity` needs strict plumbing, `id X @ id Y` equal to
+`id (X @ Y)` on the nose, since whiskering twice merges wires into plumbing
+twice.
+
 Comparison up to interchange computes: the only `sorry`s on its path are
 proofs, such as the invariants `Layer.ofComponents` stores.
 `Monoidal.Diagram.encode` and `decode?` read and write diagrams as Python
@@ -225,19 +245,21 @@ staircase it reaches is determined by its items, a reordering of those it
 starts from, each at an offset bounded by its width, so `orbitBound` counts
 them all, and the search adds a new one at each turn. Where no step repeats, `normalize`
 has the fuel to end on a staircase where no right interchanger applies
-(`lastReduct_irreducible`), so completeness of the normal form
-(`lastReduct_eq_of_equiv`) reduces to Delpeuch and Vicary's theorem that an
-interchange class has at most one such staircase (`irreducible_unique`). That
-theorem is proved by Newman's lemma
-(`DisCoLean/Mathlib/Logic/Relation.lean`): right interchangers are locally
-confluent (`move_locallyConfluent`), each overlap closing by commuting two
-moves or by a hexagon on three boxes, and they terminate from any staircase of
-a class that has an irreducible one (`acc_of_irreducible`): the class is finite,
-and it has no cycle of right interchangers (`not_cycle_of_irreducible`),
-unproved. Python agrees with both on all 10,086 interchange classes of staircases of up to four
-boxes, from a test alphabet of six generators, on types of up to two wires:
-none has two irreducible staircases, and the 584 whose right interchangers
-cycle are exactly those with none. Locations, and so
+(`lastReduct_irreducible`). The normal form is complete on boundary-connected
+diagrams (`boundaryConnected`, Delpeuch and Vicary's Definition 2.15: every
+box connected to the boundary, or the whole diagram connected), as their
+normal form is: two scalars cycle, and neither is connected to the other. Its
+completeness (`lastReduct_eq_of_equiv`) is their theorem that an interchange
+class has at most one such staircase (`irreducible_unique`), proved by
+Newman's lemma (`DisCoLean/Mathlib/Logic/Relation.lean`): right interchangers
+are locally confluent (`move_locallyConfluent`, their Lemma 4.1), each overlap
+closing by commuting two moves or by a hexagon on three boxes, and they
+terminate on the class of a boundary-connected diagram
+(`acc_of_boundaryConnected`), since the class is finite and has no cycle of
+them (`not_cycle_of_boundaryConnected`). That last result is cited from their
+Theorem 2.14 and Corollary 2.16 (LMCS 18(1), 2022) and left unproved; Python
+agrees with it on every class of staircases of up to four boxes, from a test
+alphabet of six generators, on types of up to two wires. Locations, and so
 `Diagram.place`, are not modelled. `Typing.lean` checks these against the
 Python doctests: `f @ X >> X @ g` has an orbit of two, four independent
 boxes one of 24, a scalar does not cross a wire, `e >> s` interchanges two

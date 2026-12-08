@@ -446,6 +446,21 @@ def s1s0 : Diagram P := Diagram.decode Ty.unit [(.box 5, 0), (.box 4, 0)]
 example : Diagram.normalize false s0s1 = [s1s0, s0s1] := by decide
 example : ¬ Diagram.normalisable s0s1 := by decide
 
+-- The normal form is complete on boundary-connected diagrams: two scalars are
+-- not, nor is a scalar beside a wire, but one scalar alone is connected.
+example : es.boundaryConnected = true := by decide
+example : s0s1.boundaryConnected = false := by decide
+example : (Diagram.decode X [(.box 4, 0)] : Diagram P).boundaryConnected = false := by decide
+example : (Diagram.decode Ty.unit [(.box 4, 0)] : Diagram P).boundaryConnected = true := by decide
+
+-- Python's biased tensor: `f @ g == f @ X >> X @ g`, and whiskering twice
+-- merges the wires into one component, as `Layer.normalise` does.
+example : Diagram.tensor (Diagram.box 0 : Diagram P) (Diagram.box 1) = fg := by decide
+example : (Diagram.whiskerLeft X (Diagram.whiskerLeft X (Diagram.box 0 : Diagram P)).val).val =
+    (Diagram.whiskerLeft XX (Diagram.box 0)).val := by decide
+example : ((Diagram.whiskerLeft XX (Diagram.box 0 : Diagram P)).val.inside.map
+    (·.inside.length)) = [2] := by decide
+
 example : seq.canInterchange ⟨0, by decide⟩ ⟨1, by decide⟩ = false := by decide
 example : fg.interchange ⟨1, by decide⟩ ⟨0, by decide⟩ = gf := by decide
 

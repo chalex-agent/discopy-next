@@ -12,6 +12,15 @@ structure Plumbing (S : Signature) where
   category : ABC.MonoidalCategory (Ty S) Ar
   tensorOb : category.tensorOb = Ty.tensor
   unitOb : category.unitOb = Ty.unit
+  /-- Wires on the left of a plumbing arrow that is not wires leave it so:
+  a layer of plumbing whiskers into a layer, which Python would drop. -/
+  whiskerLeft_ne_id : ∀ (X : Ty S) (p : Ar), p ≠ (category.id (category.dom p)).val →
+    (category.tensor (category.id X) ⟨p, rfl, rfl⟩).val ≠
+      (category.id (category.dom (category.tensor (category.id X) ⟨p, rfl, rfl⟩).val)).val
+  /-- The same, with the wires on the right. -/
+  whiskerRight_ne_id : ∀ (X : Ty S) (p : Ar), p ≠ (category.id (category.dom p)).val →
+    (category.tensor ⟨p, rfl, rfl⟩ (category.id X)).val ≠
+      (category.id (category.dom (category.tensor ⟨p, rfl, rfl⟩ (category.id X)).val)).val
 
 attribute [instance] Plumbing.deq
 
@@ -27,15 +36,21 @@ def Plumbing.ty (S : Signature) [DecidableEq S.Ob] : Plumbing S where
     dom := _root_.id
     cod := _root_.id
     id X := ⟨X, rfl, rfl⟩
-    comp f g := ⟨f.val, sorry⟩
-    tensor f g := ⟨Ty.tensor f.val g.val, sorry⟩
+    comp f g := ⟨f.val, f.property.1, f.property.2.trans (g.property.1.symm.trans g.property.2)⟩
+    tensor {A B C D} f g := ⟨Ty.tensor f.val g.val, by
+      change Ty.tensor f.val g.val = _ ∧ Ty.tensor f.val g.val = _
+      have hf : f.val = A ∧ f.val = B := f.property
+      have hg : g.val = C ∧ g.val = D := g.property
+      exact ⟨by rw [hf.1, hg.1], by rw [hf.2, hg.2]⟩⟩
     tensorOb := Ty.tensor
     unitOb := Ty.unit
-    tensorOb_assoc := sorry
-    unitOb_tensor := sorry
-    tensorOb_unit := sorry }
+    tensorOb_assoc := Ty.tensor_assoc
+    unitOb_tensor := Ty.unit_tensor
+    tensorOb_unit := Ty.tensor_unit }
   tensorOb := rfl
   unitOb := rfl
+  whiskerLeft_ne_id _ _ h := absurd rfl h
+  whiskerRight_ne_id _ _ h := absurd rfl h
 
 variable {P : Plumbing S}
 

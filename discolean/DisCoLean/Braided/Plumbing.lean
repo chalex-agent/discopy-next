@@ -19,5 +19,7 @@ def Plumbing.braidWord (S : Signature) [DecidableEq S.Ob] : Plumbing S where
     tensorOb_unit := sorry }
   tensorOb := rfl
   unitOb := rfl
+  whiskerLeft_ne_id := sorry
+  whiskerRight_ne_id := sorry
 
 end DisCoLean.Braided

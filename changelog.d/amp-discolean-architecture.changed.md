@@ -28,7 +28,11 @@ compute as in Python, the orbit decides the chosen relation and
 the boundary, land on a staircase and, for discrete plumbing, be undone by
 another, so that for discrete plumbing the orbit, whose fuel is proved to
 suffice, decides the relation. `normalize` is proved to end where no right
-interchanger applies, and a class has at most one such diagram by Newman's
-lemma, since right interchangers are proved locally confluent, so the normal
-form's completeness rests on one stub: right interchangers terminate on such a
-class because it is finite, and the stub says that it has no cycle of them.
+interchanger applies, and the normal form is complete on boundary-connected
+diagrams: right interchangers are proved locally confluent, and their
+termination there is cited from Delpeuch and Vicary, unproved.
+Whiskering and the tensor of monoidal diagrams compute as in Python's
+`Layer.normalise`, merging wires into adjacent plumbing, with their
+boundaries proved; the laws of free arrows are proved, and those of monoidal
+diagrams wherever they hold on the nose, leaving bifunctoriality, the
+associativity of the tensor and the two congruences as stubs.
