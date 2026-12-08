@@ -113,8 +113,8 @@ from functools import cache
 
 from discopy import messages, monoidal, symmetric, testable
 from discopy.abc import (
-    ComarkovCategory, DelayCategory, FeedbackCategory, MarkovCategory,
-    NamedGeneric, SymmetricCategory)
+    ComarkovCategory, DataflowCategory, DelayCategory, FeedbackCategory,
+    MarkovCategory, NamedGeneric, SymmetricCategory)
 from discopy.testable import TestableGeneric
 from discopy.python import finset
 from discopy.utils import (
@@ -361,12 +361,14 @@ STEPS = 3
 """ How many steps of a stream :func:`up_to_steps` compares. """
 
 
-def up_to_steps(term: "Ty | Stream"):
+def up_to_steps(term: "Ty | Stream | tuple"):
     """
     The first :data:`STEPS` steps of a stream, as one arrow of the
     underlying category when it has one, else as one type: the stream
     unrolled that far, its `now` taken and quotiented by the equation of
-    the underlying category.
+    the underlying category. A tuple of them is read each, as a law of
+    :class:`~discopy.abc.DataflowCategory` states an object and a morphism
+    at once.
 
     This is the relation a law of streams is read with, see
     :meth:`Stream.Equation`. Equality on a stream is intensional,
@@ -381,7 +383,10 @@ def up_to_steps(term: "Ty | Stream"):
     >>> f = Stream.sequence("f", X, Y)
     >>> assert up_to_steps(Stream.id(X) >> f) == up_to_steps(f)
     >>> assert up_to_steps(Stream.id(X)) != up_to_steps(f)
+    >>> assert up_to_steps((X, f)) == (up_to_steps(X), up_to_steps(f))
     """
+    if isinstance(term, tuple):
+        return tuple(map(up_to_steps, term))
     unrolled = term.unroll(STEPS).now
     category = getattr(type(term), "category", None)
     return unrolled if category is None\
@@ -487,7 +492,7 @@ def up_to_memory(term: Stream):
 
 
 @dataclass
-class Stream[category](SymmetricCategory, FeedbackCategory, TestableGeneric):
+class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
     """
     Monoidal streams over an underlying `category`.
 
@@ -1043,3 +1048,9 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         return type(self)(self.now, dom, cod, mem @ self.mem, _later)
 
     followed_by = id
+
+
+for law in ("head_monoidality", "head_idempotence", "tail_of_head",
+            "head_of_delay", "followed_by_naturality"):
+    setattr(Stream, law, getattr(DataflowCategory, law).failing(
+        messages.STREAM_HEAD_PARTIAL))
