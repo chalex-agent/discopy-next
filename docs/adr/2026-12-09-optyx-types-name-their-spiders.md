@@ -24,8 +24,9 @@ which left a wire with two Frobenius structures to this record.
   are those spiders, as they were.
 - The other spiders are generators: `zx.Z`, `zx.X` and `zx.ZBox` have a phase, zero
   included, and a `zw.ZBox` has its amplitudes as its phase. They are boxes, whose evaluation
-  gives their semantics: a `zx.Z` with phase zero, or a `zw.ZBox` whose amplitudes are all one,
-  evaluates to the structural spider, as the gates of a circuit do, and no other does.
+  gives their semantics: e.g. a `zx.Z` with phase zero, or a `zw.ZBox` whose amplitudes are
+  all one, evaluates to the structural spider, as the gates of a circuit do, and a `zx.X` or a
+  phased `zx.Z` does not.
 
 ## Consequences
 
