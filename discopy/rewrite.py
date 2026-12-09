@@ -772,13 +772,15 @@ h: X -> X @ X instead.
         ...     .free_symbols == {phi}
         """
         return super().free_symbols.union(*(
-            value.free_symbols for value in self.fields().values()
-            if isinstance(value, cat.Arrow)))
+            arrow.free_symbols for value in self.fields().values()
+            for arrow in (value if isinstance(value, tuple) else (value, ))
+            if isinstance(arrow, cat.Arrow)))
 
     def subs(self, *args) -> cat.Box:
         """
         The step with a substitution in its data and in each of its fields
-        that is a diagram, e.g. the boxes of an interchanger.
+        that is a diagram or a tuple of them, e.g. the boxes of an
+        interchanger or the arguments of a :class:`Law`.
 
         >>> from sympy.abc import phi  # doctest: +EXTRA
         >>> from discopy.monoidal import Box, Interchange, Ty
@@ -787,9 +789,8 @@ h: X -> X @ X instead.
         >>> assert Interchange(f, g).subs(phi, 1)\\
         ...     == Interchange(Box("f", X, X, data=1), g)
         """
-        return super().subs(*args).rebuild(**{
-            name: value.subs(*args) for name, value in self.fields().items()
-            if isinstance(value, cat.Arrow)})
+        return self.map_fields(lambda arrow: arrow.subs(*args))(
+            super().subs(*args))
 
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         """
@@ -804,11 +805,36 @@ h: X -> X @ X instead.
         ...     == Interchange(Box("f", X, X, data=1), g)
         """
         step = super().lambdify(*symbols, **kwargs)
-        fields = {name: value.lambdify(*symbols, **kwargs)
-                  for name, value in self.fields().items()
-                  if isinstance(value, cat.Arrow)}
-        return lambda *xs: step(*xs).rebuild(
-            **{name: field(*xs) for name, field in fields.items()})
+        fields = self.map_fields(
+            lambda arrow: arrow.lambdify(*symbols, **kwargs))
+        return lambda *xs: fields(step(*xs), lambda field: field(*xs))
+
+    def map_fields(self, method: Callable) -> Callable:
+        """
+        The function that rebuilds a step with ``method`` applied to each
+        of the fields of this one that is a diagram or a tuple of them,
+        passed through ``then``, the identity by default, see :meth:`subs`.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> step = Interchange(Box("f", X, X), Box("g", X, X))
+        >>> assert step.map_fields(lambda arrow: arrow)(step) == step
+        """
+        def mapped(value):
+            if isinstance(value, cat.Arrow):
+                return method(value)
+            return tuple(method(x) if isinstance(x, cat.Arrow) else x
+                         for x in value)
+        fields = {name: mapped(value) for name, value in self.fields().items()
+                  if isinstance(value, cat.Arrow) or isinstance(value, tuple)
+                  and any(isinstance(x, cat.Arrow) for x in value)}
+
+        def rebuild(step, then=lambda field: field):
+            return step.rebuild(**{
+                name: then(value) if not isinstance(value, tuple)
+                else tuple(then(x) if callable(x) else x for x in value)
+                for name, value in fields.items()})
+        return rebuild
 
     def frame(self, t: float) -> Drawing:
         """
@@ -847,6 +873,7 @@ class Law[category](Step):
         premises : The arguments of the law.
         sides : The index of the term it rewrites and of the term it
             rewrites into.
+        data : Extra data in the step, default is ``None``.
         kwargs : The arguments of the law by name.
 
     Example
@@ -873,13 +900,14 @@ class Law[category](Step):
 
     # pylint: disable-next=too-many-arguments  # a law's own arguments
     def __init__(self, law, *premises, sides=(0, -1), is_dagger=False,
-                 name=None, **kwargs):
+                 name=None, data=None, **kwargs):
         self.law, self.premises, self.kwargs = law, premises, kwargs
         self.sides = sides
         terms = self.terms()
         dom, cod = (terms[i] for i in sides)
         Step.__init__(self, name or law.name, *(
-            (cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
+            (cod, dom) if is_dagger else (dom, cod)), data=data,
+            is_dagger=is_dagger)
 
     def terms(self) -> tuple:
         """ The terms of the law at the arguments, see
