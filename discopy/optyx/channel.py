@@ -2544,7 +2544,15 @@ class Feedforward(Diagram, frobenius.Feedforward):
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
-        """ The feedforwards of the frobenius strategy, on the right. """
+        """
+        The feedforwards of :class:`frobenius.Feedforward`, on the right.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> ff = find(Feedforward.strategy(), lambda box: True)
+        >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
+        """
         return super().strategy(types=types).filter(lambda box: not box.left)
 
 
