@@ -23,7 +23,6 @@ Summary
         :toctree:
 
         exp
-        exponential
         fixed_point
 """
 
@@ -50,13 +49,38 @@ class Ty(function.Ty, ResiduatedMonoid):
     exponential, on either side: the residuated monoid the objects of a
     closed category are, see :func:`exp`.
 
-    >>> assert Ty(int) << Ty(str) == Ty(str) >> Ty(int) == exp(int, str)
+    >>> X = Ty(int) << Ty(str)
+    >>> assert X == Ty(str) >> Ty(int) == exp(int, str)
+    >>> assert X.is_exp and (X.base, X.exponent) == (Ty(int), Ty(str))
+    >>> assert not Ty(int).is_exp and not (X @ X).is_exp
     """
     def over(self, other: Ty) -> Ty:
         return exp(self, other)
 
     def under(self, other: Ty) -> Ty:
         return exp(self, other)
+
+    @property
+    def is_exp(self) -> bool:
+        """
+        Whether the type is one ``Callable`` type returning a ``tuple``, i.e.
+        an exponential built by :func:`exp`, as
+        :attr:`closed.Ty.is_exp <discopy.closed.monoidal.Ty.is_exp>`.
+        """
+        return len(self) == 1 and get_origin(self.inside[0]) is Callable\
+            and get_origin(self.inside[0].__args__[-1]) is tuple
+
+    @property
+    def base(self) -> Ty:  # ty: ignore[invalid-attribute-override]
+        "The base of an exponential type, assumes ``self.is_exp``."
+        assert self.is_exp
+        return type(self)(*self.inside[0].__args__[-1].__args__)
+
+    @property
+    def exponent(self) -> Ty:
+        "The exponent of an exponential type, assumes ``self.is_exp``."
+        assert self.is_exp
+        return type(self)(*self.inside[0].__args__[:-1])
 
 
 def exp(base: Ty, exponent: Ty) -> Ty:
@@ -75,26 +99,6 @@ def exp(base: Ty, exponent: Ty) -> Ty:
     return Ty(Callable[
         list(exponent.inside),  # ty: ignore[invalid-type-form]
         tuple[base.inside]])  # ty: ignore[invalid-type-form]
-
-
-def exponential(typ) -> tuple[Ty, Ty] | None:
-    """
-    The base and the exponent of a type built by :func:`exp`, or ``None``
-    for any other type.
-
-    Parameters:
-        typ : The type, e.g. ``Callable[[int], tuple[str]]``.
-
-    >>> assert exponential(exp(Ty(int), Ty(str)).inside[0]) == (
-    ...     Ty(int), Ty(str))
-    >>> assert exponential(int) is None
-    """
-    if get_origin(typ) is not Callable:
-        return None
-    *exponent, base = typ.__args__
-    if get_origin(base) is not tuple:
-        return None
-    return Ty(*base.__args__), Ty(*exponent)
 
 
 class Divergence(ValueError):
@@ -238,14 +242,14 @@ class Function(
         >>> assert Function.graph(ev, sample) == ((True, ), (False, ))
         """
         def points(typ):
-            parts = exponential(typ)
-            return values(typ) if parts is None\
-                else tuple(sample(*parts[::-1]))
+            x = cls.ob(typ)
+            return tuple(sample(x.exponent, x.base)) if x.is_exp\
+                else values(typ)
 
-        def normal(x, typ):
-            parts = exponential(typ)
-            return x if parts is None\
-                else cls.graph(cls(x, *parts[::-1]), sample)
+        def normal(value, typ):
+            x = cls.ob(typ)
+            return cls.graph(cls(value, x.exponent, x.base), sample)\
+                if x.is_exp else value
         return tuple(
             tuple(map(normal, tuplify(term(*args), len(term.cod)),
                       term.cod.inside))
@@ -426,41 +430,6 @@ class Function(
             dom, cod = self.dom[n:], self.exp(self.cod, self.dom[:n])
         return type(self)(dom=dom, cod=cod, inside=lambda *xs: lambda *ys:
                           self(*(xs + ys) if left else (ys + xs)))
-
-    def base_and_exponent(self, n: int, left: bool) -> tuple[Ty, Ty]:
-        """
-        The base and exponent that :meth:`uncurry` evaluates, read off the
-        ``Callable`` type of the codomain, on either side.
-
-        Parameters:
-            n : The number of types to uncurry.
-            left : Whether to uncurry on the left or right.
-
-        Raises:
-            ValueError : When the codomain is not one ``Callable`` type
-                returning a ``tuple``, or its exponent has more than ``n``
-                types.
-
-        Example
-        -------
-        >>> f = Function(lambda x, y: x - y, (int, int), (int, ))
-        >>> g = f.curry()
-        >>> assert g.uncurry(0) is g
-        >>> assert f.curry().uncurry()(5, 2) == 3
-        >>> assert f.curry(left=False).uncurry(left=False)(5, 2) == 3
-        """
-        # pylint: disable=unused-argument  # an exponential has no side
-        function_type = self.cod.inside[0] if len(self.cod) == 1 else None
-        if get_origin(function_type) is not Callable:
-            raise ValueError(messages.NOT_EXPONENTIAL.format(self, self.cod))
-        *exponent, base = function_type.__args__
-        if get_origin(base) is not tuple:
-            raise ValueError(messages.NOT_EXPONENTIAL.format(self, self.cod))
-        base, exponent = Ty(*base.__args__), Ty(*exponent)
-        if n < len(exponent):
-            raise ValueError(messages.NOT_UNCURRIABLE.format(
-                n, len(exponent), self.cod))
-        return base, exponent
 
     def fix(self, n=1) -> Self:
         """
