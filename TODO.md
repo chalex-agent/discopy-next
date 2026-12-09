@@ -4,7 +4,7 @@
 >
 > what do you recommend for the seeded trace problem and golden ratio examples? if the current abstract structure cannot model seeded traces, which theoretical description does?
 
-- [ ] `python.additive` packs and unpacks tagged values with `pack_value` and `unpack_value`, `apply` unpacking `__call__`
+- [WIP] @T-751f3d98-2026-12-09 15:22 `python.additive` packs and unpacks tagged values with `pack_value` and `unpack_value`, `apply` unpacking `__call__`
 - [ ] `abc.CommutativeResiduatedMonoid` with a law that `over` and `under` coincide, used by `closed.symmetric.Ty`, `python.multiplicative.Ty` and the other symmetric closed types
 - [ ] `fixed_point` leaves `python.function`, after daydream6728 rules on cycle detection
 - [ ] changelog fragments and next-checks
