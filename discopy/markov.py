@@ -249,6 +249,30 @@ class Diagram(symmetric.Diagram, MarkovCategory):
         messages.STR_SPLITS_LAYERS)
 
     @classmethod
+    def cofunction(cls, xs, doms) -> Diagram:
+        """
+        The cofunction that copies, discards and permutes the types in
+        ``doms``, one block each: the cofunction on their wires by
+        :meth:`from_cofunction`, so a native :class:`Cofunction` box when
+        the category has one.
+
+        Parameters:
+            xs : The type of ``doms`` that each output reads.
+            doms : The types to copy, discard and permute.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Diagram.cofunction([1, 0, 1], [X @ Y, Z])\\
+        ...     == Cofunction(X @ Y @ Z, [2, 0, 1, 2])
+        """
+        doms = list(doms)
+        sizes = [finset.Nat(len(typ)) for typ in doms]
+        return cls.from_cofunction(
+            finset.Cofunction.cofunction(list(xs), sizes).inside,
+            cls.ob().tensor(*doms))
+
+    @classmethod
     def from_cofunction(cls, cofunc, dom: monoidal.Ty) -> Diagram:
         """
         A native :class:`Cofunction` box when the category has a matching
@@ -274,7 +298,8 @@ class Diagram(symmetric.Diagram, MarkovCategory):
                 cofunc, dom)  # ty: ignore[invalid-return-type]
         if cls.Cofunction.ar is cls:
             return cls.Cofunction(dom, cofunc)
-        return super().from_cofunction(cofunc, dom)
+        return super().cofunction(
+            cofunc, [dom[i:i + 1] for i in range(len(dom))])
 
     @property
     def is_deterministic(self) -> bool:
@@ -830,12 +855,6 @@ class Functor(symmetric.Functor):
     requires = MarkovCategory
 
     def __call__(self, other):
-        if isinstance(other, Cofunction) and hasattr(
-                self.cod.ar, "Cofunction") and other.rule is None\
-                and not isinstance(other, symmetric.Permutation):
-            sizes = [finset.Nat(len(self(x))) for x in other.dom]
-            return self.cod.ar.from_cofunction(finset.Cofunction.cofunction(
-                other.cofunc.inside, sizes).inside, self(other.dom))
         if isinstance(other, Cofunction) and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             return self.cod.cofunction(

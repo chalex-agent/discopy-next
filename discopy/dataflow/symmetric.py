@@ -536,10 +536,11 @@ class FollowedBy(Diagram.Box):
 class Functor(symmetric.Functor):
     """
     A symmetric dataflow functor is a symmetric feedback functor that sends
-    heads, tails and followed-bys to those of its codomain, e.g.
-    :class:`~discopy.stream.Stream` or :class:`Hypergraph`, and raises on
-    a codomain that has none, whatever its map: they are the structure of
-    the category, not generators.
+    heads, tails and followed-bys to those of its codomain, a
+    :class:`~discopy.abc.DataflowCategory`, e.g.
+    :class:`~discopy.stream.Stream`, and raises on any other codomain,
+    whatever its map: they are the structure of the category, not
+    generators.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
@@ -562,13 +563,13 @@ class Functor(symmetric.Functor):
     >>> G(FollowedBy(x))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: python.multiplicative.Function has no head, ...
+    discopy.utils.AxiomError: python.multiplicative.Function is no ...
     """
 
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):
             return super().__call__(other)
-        if not hasattr(self.cod, "followed_by"):
+        if not issubclass(self.cod, DataflowCategory):
             raise AxiomError(messages.NO_DATAFLOW.format(
                 factory_name(self.cod)))
         if other.time_step:

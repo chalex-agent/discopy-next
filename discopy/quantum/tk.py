@@ -195,7 +195,7 @@ def to_tk(circuit):
     # bits and qubits are lists of register indices, at layer i we want
     # len(bits) == circuit[:i].cod.count(bit) and same for qubits
     tk_circ, bits, qubits = Circuit(), [], []
-    circuit = circuit.init_and_discard()
+    circuit = circuit.to_gates().init_and_discard()
     if any(x.time_step for box in circuit.boxes
            for x in (box.dom @ box.cod).inside):
         raise NotImplementedError

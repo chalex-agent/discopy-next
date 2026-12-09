@@ -1138,7 +1138,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
                     continue
                 else:
                     node = tn.CopyNode(
-                        sum(dims), box.typ.inside[0],
+                        sum(dims), self.dim(box.typ).inside[0],
                         dtype=dtype)  # ty: ignore[invalid-argument-type]
             else:
                 array = box.eval(dtype=dtype).array

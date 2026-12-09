@@ -3,6 +3,7 @@ from random import Random
 from pytest import raises
 
 from discopy import feedback, python, stream
+from discopy.abc import DataflowCategory
 from discopy.dataflow import symmetric
 from discopy.dataflow.markov import *
 from discopy.utils import AxiomError
@@ -53,6 +54,7 @@ def test_walk():
             plus: lambda x, y: x + y},
         cod=stream.Stream[python.Function])
 
+    assert issubclass(F.cod, DataflowCategory)
     assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 2, 1, 0, -1, 0, 1)
     assert F(walk).unroll(9).now()[:10] == (0, -1, -2, -1, 0, 1, 0, 1, 2, 1)
     assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 0, 1, 0, -1, 0, -1)
@@ -106,3 +108,13 @@ def test_an_undelayed_trace_has_no_stream():
     feedback = Box("g", X @ X.delay(), X @ X).feedback()
     assert str(feedback.to_stream().unroll(1).now)\
         == "g0 @ X1 >> Permutation(X0 @ X0 @ X1, [0, 2, 1]) >> X0 @ g1"
+
+
+def test_followed_by_naturality_holds_on_terms_with_no_memory():
+    X = Ty(symmetric.Wire("X", is_constant=False))
+    g = Box("g", X.delay(), X)
+    law = Diagram.followed_by_naturality
+    for f in (g, g.delay(), Copy(X.delay()) >> g @ g, g >> Discard(X)):
+        assert law(f=f)
+    assert not law(f=Diagram.wait(X) >> g)
+    assert "waiting" not in law.params["within"].rules

@@ -101,11 +101,20 @@ def format_number(data, exact=False):
 class SelfConjugate(Box):
     """
     A self-conjugate box, i.e. where the transpose is the dagger, up to the
-    order of the wires.
+    order of the wires: the wires of one kind are interchangeable, so only a
+    boundary that is no palindrome is reversed.
+
+    >>> box = Measure(override_bits=True)
+    >>> assert box.rotate().dom == box.cod.r and box.rotate().cod == box.dom.r
+    >>> assert box.rotate().eval() == box.eval().transpose()
     """
     def rotate(self, left=False):
         del left
-        return self.dagger()
+        if self.dom == self.dom[::-1] and self.cod == self.cod[::-1]:
+            return self.dagger()
+        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
+            >> self.dagger()\
+            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
 
 
 class AntiConjugate(Box):
@@ -445,6 +454,23 @@ class ClassicalGate(SelfConjugate):
     is_mixed = False
     is_classical = True
 
+    def rotate(self, left=False):
+        """
+        The rotation of a classical gate, whose array is arbitrary, reverses
+        any boundary of more than one wire, a palindrome included.
+
+        >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
+        ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
+        >>> assert g.rotate().eval(mixed=True)\\
+        ...     == g.eval(mixed=True).transpose()
+        """
+        del left
+        if len(self.dom) <= 1 and len(self.cod) <= 1:
+            return self.dagger()
+        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
+            >> self.dagger()\
+            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
+
 
 class Copy(ClassicalGate):
     """ Takes a bit, returns two copies of it. """
@@ -456,6 +482,8 @@ class Copy(ClassicalGate):
                          time_step=time_step)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
+
+    rotate = SelfConjugate.rotate
 
     def delay(self, n_steps=1):
         """
@@ -495,7 +523,7 @@ class Match(ClassicalGate):
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
-    delay, __str__ = Copy.delay, Copy.__str__
+    delay, rotate, __str__ = Copy.delay, Copy.rotate, Copy.__str__
 
     def dagger(self):
         return Copy(self.time_step)

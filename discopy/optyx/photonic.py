@@ -429,14 +429,16 @@ class AbstractGate(Channel, ABC):
         dom: int,
         cod: int,
         name: str,
-        data=None
+        data=None,
+        **params
     ):
 
         self.dtype = Expr if self._contains_expr(data) else complex
         self.data = data
         super().__init__(
             name,
-            self._normal_form(dom, cod)
+            self._normal_form(dom, cod),
+            **params
         )
         self.data = data
 
@@ -652,13 +654,13 @@ class Phase(AbstractGate):
         )
 
     def dagger(self):
-        return Phase(-self.angle)
+        return Phase(-self.angle).delay(self.time_step or 0)
 
     def conjugate(self):
         """
         Conjugate defined on the underlying matrix.
         """
-        return Phase(-self.angle)
+        return Phase(-self.angle).delay(self.time_step or 0)
 
 
 class NumOp(Channel):
@@ -733,19 +735,20 @@ class BBS(AbstractGate):
     serialised_attrs = (
         "bias", "is_conj", "dom", "cod", "is_dagger", "time_step")
 
-    def __init__(self, bias, is_conj=False):
-        self.bias = bias
-        self.is_conj = is_conj
+    def __init__(self, bias, is_conj=False, is_dagger=False):
+        self.bias, self.is_conj, self.is_dagger = bias, is_conj, is_dagger
         super().__init__(
             2, 2,
             f"BBS({bias})",
-            data=bias
+            data=bias,
+            is_dagger=is_dagger,
         )
 
     def _compute_array(self):
         module = self.module
-        sin = module.sin((0.25 + self.bias) * np.pi)
-        cos = module.cos((0.25 + self.bias) * np.pi)
+        bias = 0.5 - self.bias if self.is_dagger else self.bias
+        sin = module.sin((0.25 + bias) * np.pi)
+        cos = module.cos((0.25 + bias) * np.pi)
         if self.is_conj:
             array = [-1j * cos, sin, sin, -1j * cos]
         else:
@@ -754,17 +757,30 @@ class BBS(AbstractGate):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
-            lambdify(symbols, self.bias, **kwargs)(*xs), self.is_conj
-        )
+            lambdify(symbols, self.bias, **kwargs)(*xs), self.is_conj,
+            self.is_dagger)
 
     def dagger(self):
-        return BBS(0.5 - self.bias, self.is_conj)
+        """
+        The beam splitter with :code:`is_dagger` flipped, its array that of
+        the bias :code:`0.5 - bias`, so that the dagger of a dagger is the
+        beam splitter it started from.
+
+        >>> BS = BBS(0)
+        >>> assert BS.dagger().dagger() == BS
+        >>> assert np.allclose(BS.dagger().array, BBS(0.5).array)
+        >>> assert BS.delay().dagger() == BS.dagger().delay()
+        """
+        return self.rebuild(is_dagger=not self.is_dagger)
 
     def conjugate(self):
         """
-        Conjugate defined on the underlying matrix.
+        Conjugate defined on the underlying matrix, delayed as the beam
+        splitter is.
+
+        >>> assert BBS(.3).delay().conjugate() == BBS(.3).conjugate().delay()
         """
-        return BBS(self.bias, not self.is_conj)
+        return self.rebuild(is_conj=not self.is_conj)
 
 
 class TBS(AbstractGate):
@@ -866,11 +882,12 @@ class TBS(AbstractGate):
         """
         Conjugate defined on the underlying matrix.
         """
-        return TBS(self.theta, self.is_gate_dagger, not self.is_conj)
+        return TBS(self.theta, self.is_gate_dagger, not self.is_conj).delay(
+            self.time_step or 0)
 
     def dagger(self):
         return TBS(self.theta, is_gate_dagger=not self.is_gate_dagger,
-                   is_conj=self.is_conj)
+                   is_conj=self.is_conj).delay(self.time_step or 0)
 
 
 class MZI(AbstractGate):
@@ -981,13 +998,15 @@ class MZI(AbstractGate):
     def dagger(self):
         return MZI(self.theta, self.phi,
                    is_gate_dagger=not self.is_gate_dagger,
-                   is_conj=self.is_conj)
+                   is_conj=self.is_conj).delay(self.time_step or 0)
 
     def conjugate(self):
         """
         Conjugate defined on the underlying matrix.
         """
-        return MZI(self.theta, self.phi, self.is_gate_dagger, not self.is_conj)
+        return MZI(
+            self.theta, self.phi, self.is_gate_dagger, not self.is_conj
+        ).delay(self.time_step or 0)
 
 
 def ansatz(width, depth):
