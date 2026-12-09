@@ -118,7 +118,6 @@ import numpy
 from discopy import closed, monoidal, rewrite
 from discopy.matrix import Array
 from discopy.monoidal import Colour
-from discopy.drawing import Drawing
 from discopy.tensor import Dim, Tensor
 from discopy.testable import Equation, Inequation, axiom
 from discopy.utils import (
@@ -667,20 +666,6 @@ class Inference[category](rewrite.Law):
 
     def __invert__(self) -> rewrite.Rewrite:
         return self.negative().bubble()
-
-    def frame(self, t: float) -> Drawing:
-        """
-        The drawing of the domain for the first half of the way and of the
-        codomain for the second, the two graphs being no isotopy apart.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-
-        >>> step = DoubleCut(Box("p"))
-        >>> assert step.frame(.4) == step.dom.to_drawing()
-        >>> assert step.frame(.5) == step.cod.to_drawing()
-        """
-        return (self.dom if t < .5 else self.cod).to_drawing()
 
 
 class DoubleCut(Inference):

@@ -133,6 +133,11 @@ def draw(graph: Drawing, **params):
                 graph = graph.make_space(
                     space, graph.width, exclusive=True, copy=True)
                 width = graph.width
+    caption = params.get("caption")
+    if caption is not None:
+        bottom, top = params.get("ylim") or (0, height)
+        params["ylim"] = (bottom, top + DEFAULT["caption_space"])
+        height += DEFAULT["caption_space"]
     figsize = params.get("figsize", None if aspect == "auto" else (
         width or 1, height or 1))
     backend = params.get("backend") or (
@@ -153,6 +158,14 @@ def draw(graph: Drawing, **params):
         canvas = backend
         canvas.draw_boundary(graph, **params)
     canvas.draw_drawing(graph, **params)
+    if caption:
+        left, right = params.get("xlim") or (0, width)
+        top = params["ylim"][1]
+        backend.draw_text(
+            caption, (left + right) / 2, top - DEFAULT["caption_space"] / 2,
+            horizontalalignment="center", verticalalignment="center",
+            fontsize=params.get("fontsize_caption",
+                                DEFAULT["fontsize_caption"]))
     if params.get("legend", False):
         backend.draw_legend(graph, **params)
 

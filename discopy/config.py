@@ -154,6 +154,10 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # Gap in inches between the diagram and the legend.
     "legend_margin": 0.4,
     "ribbon_width": 0.25,
+    # The band above a drawing that holds its caption, in units of the
+    # drawing, and the font size of the caption, see drawing.to_gif.
+    "caption_space": 1,
+    "fontsize_caption": 14,
     "plt_tol": 20,
     "svg_tol": 1,
 }

@@ -176,6 +176,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         Whether to loop, default is :code:`False`, going back to the first
         diagram by playing the gif backwards unless it ends where it starts,
         e.g. the loop of an Eckmann-Hilton argument.
+    captions : list[str], optional
+        The caption above each diagram, drawn above its frames too when
+        :code:`tween > 1`, in a band of every frame, see
+        :data:`discopy.config.DRAWING_DEFAULT`.
     params : any, optional
         Passed to :meth:`Diagram.draw`.
     """
@@ -186,6 +190,12 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
     steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    captions = params.pop("captions", None)
+    captions = [None] * len(steps) if captions is None else list(captions)
+    if len(captions) != len(steps):
+        raise ValueError(
+            f"Expected {len(steps)} captions, got {len(captions)}.")
+    captions = captions[:1] + [c for c in captions[1:] for _ in range(tween)]
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
@@ -194,6 +204,9 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params["figsize"] = tuple(
             max(getattr(step, attr) for step in steps)
             for attr in (attrs[::-1] if params["left_to_right"] else attrs))
+        if any(caption is not None for caption in captions):
+            width, height = params["figsize"]
+            params["figsize"] = (width, height + DEFAULT["caption_space"])
     if tween > 1:
         width, height = (max(getattr(step, attr) for step in steps)
                          for attr in ("width", "height"))
@@ -202,9 +215,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params.setdefault("xlim", (0, width))
         params.setdefault("ylim", (0, height))
     with TemporaryDirectory() as directory:
-        for i, _diagram in enumerate(steps):
+        for i, (_diagram, caption) in enumerate(zip(steps, captions)):
             tmp_path = os.path.join(directory, f"{i}.png")
-            _diagram.draw(path=tmp_path, **dict(params, show=False))
+            _diagram.draw(
+                path=tmp_path, **dict(params, show=False, caption=caption))
             frames.append(Image.open(tmp_path))
         if loop and diagrams and diagrams[-1] == diagram:
             frames = frames[:-1]

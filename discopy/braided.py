@@ -798,7 +798,7 @@ class Slide[category](rewrite.Law):
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
-    >>> print(step.law, *step.arguments)
+    >>> print(step.law, *step.premises)
     braided.Diagram.braid_naturality Id(Z) f
     >>> assert step.dagger() == Slide(f, Z, left=False, down=False)
     """
@@ -837,7 +837,7 @@ class Slide[category](rewrite.Law):
         """
         if self.braid is None:
             return super().terms()
-        f, g = self.arguments
+        f, g = self.premises
         return (f @ g >> self.braid(f.cod, g.cod),
                 self.braid(f.dom, g.dom) >> g @ f)
 

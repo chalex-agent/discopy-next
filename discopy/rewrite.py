@@ -611,7 +611,21 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
             result += tweened([result[-1], last], tween)[1:]
         return result
 
-    def to_gif(self, tween: int = 1, **params):
+    @property
+    def captions(self) -> list[str]:
+        """
+        The caption of each layer, the :attr:`Step.caption` of its steps.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> print((Interchange(f, g) >> Interchange(f, g).dagger()).captions)
+        ['Interchange', 'Interchange']
+        """
+        return [", ".join(step.caption for step in layer.steps)
+                for layer in self.inside]
+
+    def to_gif(self, tween: int = 1, captions=None, **params):
         """
         Animate the rewrite, its :meth:`frames`, see
         :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
@@ -621,9 +635,16 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
+            captions : The caption of the domain then of each layer, e.g.
+                its :attr:`captions`, and of one more frame of the codomain
+                at the end if given.
             params : Passed to :func:`~discopy.drawing.to_gif`.
         """
-        frames = self.frames(tween)
+        if captions is None:
+            frames = self.frames(tween)
+        else:
+            frames, captions = self.captioned_frames(list(captions), tween)
+            params["captions"] = captions
         height = max(frame.height for frame in frames)
         frames = [frame.stretch(height - frame.height) for frame in frames]
         params.setdefault("smooth_wires", tween > 1)
@@ -635,6 +656,37 @@ class Rewrite[category](cat.Arrow, TestableGeneric):
         params.setdefault("xlim", (0, width))
         params.setdefault("ylim", (0, height))
         return to_gif(*frames, **params)
+
+    def captioned_frames(self, captions: list, tween: int = 1
+                         ) -> tuple[list[Drawing], list]:
+        """
+        The frames of each layer in turn, see :meth:`frames`, each with the
+        caption of its layer, the first with that of the domain, and one
+        more frame of the codomain when there is one more caption.
+
+        Parameters:
+            captions : The caption of the domain then of each layer, and
+                optionally of the codomain.
+            tween : The number of frames for each layer and each laxator.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> step = Interchange(Box("f", X, X), Box("g", X, X))
+        >>> _, captions = step.captioned_frames(
+        ...     ["f, g", *step.captions, "g, f"])
+        >>> print(captions)
+        ['f, g', 'Interchange', 'g, f']
+        """
+        if len(captions) not in (len(self.inside) + 1, len(self.inside) + 2):
+            raise ValueError(messages.NOT_CAPTIONS.format(
+                len(self.inside) + 1, len(captions)))
+        frames, result = [self.dom.to_drawing()], captions[:1]
+        for layer, caption in zip(self.inside, captions[1:]):
+            new = self.ar((layer, ), layer.dom, layer.cod).frames(tween)[1:]
+            frames, result = frames + new, result + [caption] * len(new)
+        if len(captions) == len(self.inside) + 2:
+            frames, result = frames + frames[-1:], result + captions[-1:]
+        return frames, result
 
 
 class Step[category](cat.Box, Rewrite):
@@ -773,14 +825,14 @@ h: X -> X @ X instead.
     def caption(self) -> str:
         """
         The name of the step in a frame of an animation, see
-        :meth:`Rewrite.to_gif`: its name, without its arguments.
+        :meth:`Rewrite.to_gif`: its name, without its arguments, words apart.
 
         >>> from discopy.monoidal import Box, Interchange, Ty
         >>> X = Ty("X")
         >>> print(Interchange(Box("f", X, X), Box("g", X, X)).caption)
         Interchange
         """
-        return self.name.split("(")[0]
+        return self.name.split("(")[0].replace("_", " ")
 
 
 class Law[category](Step):
@@ -820,7 +872,7 @@ class Law[category](Step):
     # pylint: disable-next=too-many-arguments  # a law's own arguments
     def __init__(self, law, *args, sides=(0, -1), is_dagger=False,
                  name=None, **kwargs):
-        self.law, self.arguments, self.kwargs = law, args, kwargs
+        self.law, self.premises, self.kwargs = law, args, kwargs
         self.sides = sides
         terms = self.terms()
         dom, cod = (terms[i] for i in sides)
@@ -830,14 +882,33 @@ class Law[category](Step):
     def terms(self) -> tuple:
         """ The terms of the law at the arguments, see
         :meth:`~discopy.testable.Axiom.statement`. """
-        return self.law.statement(*self.arguments, **self.kwargs).terms
+        return self.law.statement(*self.premises, **self.kwargs).terms
 
     def __repr__(self):
-        args = ", ".join(map(repr, self.arguments))
+        args = ", ".join(map(repr, self.premises))
         return f"{self.law!r}.rewrite({args})"\
             + ("[::-1]" if self.is_dagger else "")
 
+    def frame(self, t: float) -> Drawing:
+        """
+        The drawing a fraction ``t`` of the way, see :meth:`Step.frame`,
+        else of the domain for the first half of the way and of the
+        codomain for the second, when they are no one move apart.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        >>> from discopy.markov import Diagram, Ty
+        >>> step = Diagram.copy_counitality.rewrite(Ty("X"), sides=(0, 1))
+        >>> assert step.frame(.4) == step.dom.to_drawing()
+        >>> assert step.frame(.5) == step.cod.to_drawing()
+        """
+        try:
+            return super().frame(t)
+        except ValueError:
+            return (self.dom if t < .5 else self.cod).to_drawing()
+
     def dagger(self) -> Law:
         return type(self)(
-            self.law, *self.arguments, sides=self.sides,
+            self.law, *self.premises, sides=self.sides,
             is_dagger=not self.is_dagger, **self.kwargs)

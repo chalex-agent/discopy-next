@@ -4073,7 +4073,7 @@ class Interchange[category](rewrite.Law):
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
     >>> assert step.dagger() == Interchange(g, f)
-    >>> print(step.law, *step.arguments)
+    >>> print(step.law, *step.premises)
     monoidal.Diagram.bifunctoriality Id(X) g f Id(X)
     """
     serialised_attrs = ("top", "bottom", "left")
