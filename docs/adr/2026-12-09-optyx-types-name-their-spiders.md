@@ -16,8 +16,9 @@ which left a wire with two Frobenius structures to this record.
 
 ## Decision
 
-- The hypergraph of a core diagram is that of a hypergraph category: its functor is the
-  frobenius `Diagram.Functor`, and a `Spider` with no phase fuses in its wiring.
+- The hypergraph of a core diagram is that of a hypergraph category: its functor is
+  `frobenius.Functor`, and a `Spider` with no phase fuses in its wiring. A `Feedback` stays a
+  box, as it was.
 - A `Bit` names the Frobenius structure of the computational basis and a `Mode` that of the
   occupation numbers: those a `Spider` with no phase already evaluated to. Its cups and caps
   are those spiders, as they were.
@@ -34,7 +35,6 @@ which left a wire with two Frobenius structures to this record.
 - `zx.Z(1, 2) >> zx.Z(2, 1)` is not the identity of a bit as a diagram: the X spider is not
   the structure of a bit, and a Z spider with phase zero is its own generator. Code that
   compared the two compares their evaluations.
-- `Diagram.simplify` fuses the structural spiders it reads back from the hypergraph.
 - The frobenius functor daggers a feedforward before mapping it, which raises
   ([#988](https://github.com/rel-int/discopy-next/issues/988)): the law `generation` of core
   diagrams is declared failing on it, as that of channels is.

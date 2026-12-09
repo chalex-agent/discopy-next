@@ -1899,8 +1899,12 @@ class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
 
     >>> f, g = Box("f", bit, mode), Box("g", mode, bit)
     >>> assert Diagram.Equation((f >> g).r, g.r >> f.r)
+
+    A :class:`Feedback` is a box of its own, as the functor is that of
+    :mod:`~discopy.frobenius`, not :class:`Functor`, which maps it to a
+    feedback with its boundaries.
     """
-    functor = Functor
+    functor = frobenius.Functor
 
     @classmethod
     def checked_params(cls) -> tuple:
