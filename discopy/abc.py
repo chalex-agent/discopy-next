@@ -62,6 +62,7 @@ Summary
     MarkovCategory
     CartesianCategory
     ComarkovCategory
+    CocartesianCategory
     BiproductCategory
     ClosedSymmetricCategory
     ClosedMarkovCategory
@@ -3133,12 +3134,47 @@ class ComarkovCategory[
         return cls.merge(x, n)
 
 
+class CocartesianCategory[
+        C0: ColouredMonoid, C1: CocartesianCategory](ComarkovCategory[C0, C1]):
+    """
+    A cocartesian category is a :class:`ComarkovCategory` where merge and
+    noise are natural, i.e. where the tensor is the categorical coproduct,
+    the dual of a :class:`CartesianCategory`: a morphism out of ``x @ y`` is
+    a pair of morphisms, by cases, and the copairing of ``f`` and ``g`` is
+    ``f @ g >> merge``.
+
+    Example
+    -------
+    Python functions with disjoint union are cocartesian: merging the two
+    cases of a sum then applying a function is applying it in either case.
+
+    >>> from discopy.python import additive
+    >>> f = additive.Function(lambda x: x + 1, int, int)
+    >>> merge = additive.Function.merge(additive.Ty(int))
+    >>> assert issubclass(additive.Function, CocartesianCategory)
+    >>> assert (merge >> f)(41, 1) == (f @ f >> merge)(41, 1) == 42
+    """
+    @axiom
+    def merge_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
+        """ Merging the inputs is applying the box to each and merging. """
+        return cls.Equation(
+            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
+
+    @axiom
+    def noise_naturality[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
+        """ Applying a box to noise is noise. """
+        return cls.Equation(
+            cls.noise(f.dom) >> f, cls.noise(f.cod))
+
+
 class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
-        CartesianCategory[C0, C1], ComarkovCategory[C0, C1]):
+        CartesianCategory[C0, C1], CocartesianCategory[C0, C1]):
     """
     A biproduct category is a :class:`CartesianCategory` and a
-    :class:`ComarkovCategory` where copy, discard, merge and noise are
-    natural, i.e. where the tensor is both a product and a coproduct, see
+    :class:`CocartesianCategory`, i.e. where copy, discard, merge and noise
+    are natural, so that the tensor is both a product and a coproduct, see
     :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
     copying then merging, and composition is bilinear. The bialgebra laws
     between copy and merge are the naturality of one in the other.
@@ -3212,20 +3248,6 @@ class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
         """
         return cls.matrix(array, [dom[i:i + 1] for i in range(len(dom))],
                           [cod[j:j + 1] for j in range(len(cod))])
-
-    @axiom
-    def merge_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Tensor[A, A], B]]:
-        """ Merging the inputs is applying the box to each and merging. """
-        return cls.Equation(
-            cls.merge(f.dom) >> f, f @ f >> cls.merge(f.cod))
-
-    @axiom
-    def noise_naturality[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, Unit[C0], B]]:
-        """ Applying a box to noise is noise. """
-        return cls.Equation(
-            cls.noise(f.dom) >> f, cls.noise(f.cod))
 
     @axiom
     def bialgebra[X: Obj[C0]](

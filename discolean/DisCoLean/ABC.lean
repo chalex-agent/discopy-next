@@ -20,7 +20,8 @@ does not compile yet:
 - `MarkovCategory`: it extends SymmetricCategory
 - `CartesianCategory`: it extends MarkovCategory
 - `ComarkovCategory`: it extends SymmetricCategory
-- `BiproductCategory`: it extends CartesianCategory, ComarkovCategory
+- `CocartesianCategory`: it extends ComarkovCategory
+- `BiproductCategory`: it extends CartesianCategory, CocartesianCategory
 - `ClosedSymmetricCategory`: it extends ClosedMonoidalCategory, SymmetricCategory
 - `ClosedMarkovCategory`: it extends ClosedSymmetricCategory, MarkovCategory
 - `BalancedTracedCategory`: it extends BalancedCategory, SpacialTracedCategory
