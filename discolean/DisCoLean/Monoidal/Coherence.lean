@@ -1,20 +1,26 @@
 import DisCoLean.ABC
 import DisCoLean.Monoidal.Staircase.Functor
+import DisCoLean.Monoidal.Functor
+import DisCoLean.Monoidal.Normalisation
 
 /-!
 # The coherence of `discopy.monoidal`
 
-`DisCoLean.ABC.monoidal` is the theory of `monoidal.Diagram`: the laws of
-`abc.MonoidalCategory` but bifunctoriality, which the Python declares broken.
-`toABC` makes the legacy strict premonoidal category a model, with the tensor
-of two morphisms the first one first. The compiled interface now consumes
-and returns boundary-checked `Hom`s, rather than total operations on raw
-arrows; there is no conversion back to the legacy total-composition API.
+`DisCoLean.ABC.monoidal` is the theory of `monoidal.Diagram` on the nose: the
+laws of `abc.MonoidalCategory` but bifunctoriality, which the Python declares
+broken for `==`. `toABC` makes a strict premonoidal category, e.g. the
+staircases of `Staircase.Diagram`, a model of it, with the tensor of two
+morphisms the first one first.
 
-The typed coherence statement `Diagram.free` is currently a proof stub:
-Diagram(S) is the free model,
-i.e. a functor of `abc.MonoidalCategory` from Diagram(S) to a model is given
-by where it sends the generating objects and the boxes, and by nothing else.
+Up to interchange, `Monoidal.Diagram` on wires has every law, bifunctoriality
+included (`Diagram.model_laws`). Its staircases are `Staircase.Diagram`, the
+encoding of a diagram on wires: `toStaircase` and `ofStaircase` are inverse,
+up to splitting a diagram into staircases (`ofStaircase_toStaircase`,
+`toStaircase_ofStaircase`), so every diagram is interchangeable with the
+decoding of its encoding. The coherence theorem `Diagram.free` is stated of
+`Monoidal.Diagram` with its chosen relation: the functor that evaluates a
+diagram, given where the generating objects and the boxes go, is the only
+one up to the relation of the model. Its proof is a stub.
 -/
 
 universe u v
@@ -132,24 +138,115 @@ variable (S : Signature) [DecidableEq S.Ob]
 theorem monoidal : DisCoLean.ABC.monoidal (premonoidal S).toABC :=
   (premonoidal S).toABC_monoidal
 
-variable {S} {Ob : Type u} {Ar : Type v} (M : MonoidalCategory Ob Ar)
-
-/-- Object interpretation for the typed interface, independent of the old
-total-composition backend. -/
-def mapOb (ob : S.Ob → Ob) (X : List S.Ob) : Ob :=
-  X.foldr (fun x Y => M.tensorOb (ob x) Y) M.unitOb
-
-/-- **Coherence of `discopy.monoidal`**: Diagram(S) is the free model of the
-theory of `monoidal.Diagram`. A functor of `abc.MonoidalCategory` to a model
-that sends each generating object and each box where given exists, and it
-is unique. -/
-theorem free (laws : DisCoLean.ABC.monoidal M) (ob : S.Ob → Ob)
-    (ar : (b : S.Box) → Hom M.toArrowBoundary
-      (mapOb M ob (S.dom b)) (mapOb M ob (S.cod b))) :
-    ∃ F : MonoidalCategory.Functor (premonoidal S).toABC M,
-      (∀ x, F.ob [x] = ob x) ∧ (∀ b, (F.map ⟨box b, rfl, rfl⟩ : Ar) = (ar b : Ar)) ∧
-      ∀ G : MonoidalCategory.Functor (premonoidal S).toABC M,
-        (∀ x, G.ob [x] = ob x) →
-        (∀ b, (G.map ⟨box b, rfl, rfl⟩ : Ar) = (ar b : Ar)) → G = F := sorry
-
 end DisCoLean.Monoidal.Staircase.Diagram
+
+/-! ## Staircases are the encoding of diagrams on wires -/
+
+namespace DisCoLean.Monoidal.Diagram
+
+variable {S : Signature} [DecidableEq S.Ob]
+
+/-- The items of a staircase, as the boxes of a diagram on wires. -/
+def ofBoxItems (I : List (S.Box × Nat)) : List (Item (Plumbing.ty S)) :=
+  I.map fun i => (.box i.1, i.2)
+
+theorem boxItems_ofBoxItems : ∀ I : List (S.Box × Nat), boxItems (ofBoxItems I) = I
+  | [] => rfl
+  | (b, o) :: I => by
+    show boxItems ((Layer.Component.box b, o) :: ofBoxItems I) = _
+    simp only [boxItems, boxItems_ofBoxItems I]
+
+theorem ofBoxItems_boxItems : ∀ {I : List (Item (Plumbing.ty S))},
+    (∀ i ∈ I, ∃ b, i.1 = .box b) → ofBoxItems (boxItems I) = I
+  | [], _ => rfl
+  | (c, o) :: I, h => by
+    obtain ⟨b, hb⟩ := h (c, o) List.mem_cons_self
+    simp only at hb
+    subst hb
+    simp only [boxItems]
+    show (Layer.Component.box b, o) :: ofBoxItems (boxItems I) = _
+    rw [ofBoxItems_boxItems fun i hi => h i (List.mem_cons_of_mem _ hi)]
+
+theorem fits_ofBoxItems : ∀ {W : List S.Ob} {I : List (S.Box × Nat)}, Staircase.Fits W I →
+    Fits W (ofBoxItems I)
+  | _, [], _ => trivial
+  | W, (b, o) :: I, ⟨hle, hd, hr⟩ => by
+    have hlen : (W.take o).length = o := by simp; omega
+    show Fits W ((Layer.Component.box b, o) :: ofBoxItems I)
+    refine ⟨by simpa [Layer.Component.dom, Ty.length] using hle, ?_, fits_ofBoxItems hr⟩
+    simp only [Layer.Component.dom, Ty.length, Ty.ofList_inside]
+    conv_lhs => rw [← hd]
+    simp [Staircase.Layer.at, Staircase.Layer.dom, List.drop_append, hlen]
+
+theorem isBox_ofBoxItems {I : List (S.Box × Nat)} :
+    ∀ i ∈ ofBoxItems I, ∃ b, i.1 = .box b := fun i hi => by
+  obtain ⟨⟨b, o⟩, -, rfl⟩ := List.mem_map.1 hi
+  exact ⟨b, rfl⟩
+
+/-- `Diagram.decode` of a staircase: one layer for each box, at its offset. -/
+def ofStaircase (s : Staircase.Diagram S) : Diagram (Plumbing.ty S) :=
+  decode (Ty.ofList s.dom) (ofBoxItems s.items)
+    (decode?_isSome_of_fits (fits_ofBoxItems s.fits) fun i hi => by
+      obtain ⟨b, hb⟩ := isBox_ofBoxItems i hi
+      rw [hb]; rfl)
+
+theorem decode?_ofStaircase (s : Staircase.Diagram S) :
+    decode? (Ty.ofList s.dom) (ofBoxItems s.items) = some (ofStaircase s) :=
+  (Option.some_get _).symm
+
+theorem itemList_ofStaircase (s : Staircase.Diagram S) :
+    (ofStaircase s).itemList = ofBoxItems s.items :=
+  flatMap_decode?_go (decode?_spec (decode?_ofStaircase s)).2.1 (fits_ofBoxItems s.fits)
+    isBox_ofBoxItems
+
+/-- Decoding a staircase then encoding it gives it back. -/
+theorem toStaircase_ofStaircase (s : Staircase.Diagram S) : (ofStaircase s).toStaircase = s := by
+  apply Staircase.Diagram.ext_items
+  · show (ofStaircase s).dom.inside = s.dom
+    rw [(decode?_spec (decode?_ofStaircase s)).1]; rfl
+  · show boxItems (ofStaircase s).itemList = s.items
+    rw [itemList_ofStaircase, boxItems_ofBoxItems]
+
+/-- Encoding a diagram on wires then decoding it splits it into staircases,
+as `Diagram.to_staircases` does. -/
+theorem ofStaircase_toStaircase (f : Diagram (Plumbing.ty S)) :
+    ofStaircase f.toStaircase = f.staircase := by
+  obtain ⟨hdom, -, hst, -⟩ := decode?_spec (decode?_ofStaircase f.toStaircase)
+  refine eq_of_itemList hst (staircase_isStaircase f) ?_ ?_
+  · rw [hdom, ← (boundary_of_equiv (equiv_staircase f)).1]
+    exact Ty.ofList_self f.dom
+  · rw [itemList_ofStaircase, itemList_staircase]
+    exact ofBoxItems_boxItems fun _ hi => isBox_of_mem_itemList hi
+
+/-- Every diagram on wires is interchangeable with the decoding of its
+encoding. -/
+theorem equiv_ofStaircase (f : Diagram (Plumbing.ty S)) : f ≈ ofStaircase f.toStaircase := by
+  rw [ofStaircase_toStaircase]; exact equiv_staircase f
+
+/-! ## Coherence -/
+
+open CategoryTheory.ArrowBoundary (Hom)
+
+variable {Ob Ar : Type}
+
+/-- **Coherence of `discopy.monoidal`**: diagrams on wires, up to
+interchange, are the free model of `abc.MonoidalCategory`. Where the
+generating objects and the boxes go determines a functor to any model of
+its laws, the evaluation `Functor.toModel`, and every functor that sends them
+there agrees with it up to the relation of the model. Not proved: the
+uniqueness goes through `equiv_ofStaircase` and the decomposition of a
+staircase into whiskered boxes (`Staircase.Diagram.cons_eq`). -/
+theorem free (D : ABC.MonoidalCategory.Model Ob Ar) (laws : D.Laws)
+    (F : @Monoidal.Functor S Ob Ar D.toMonoidalCategory) :
+    letI := D.toSetoid
+    ∃ G : (model (P := Plumbing.ty S)).Functor D,
+      (∀ x, G.ob (Ty.ofList [x]) = F.ob x) ∧
+      (∀ b, (G.map ⟨box b, rfl, rfl⟩ : Ar) ≈ (F.ar b : Ar)) ∧
+      ∀ H : (model (P := Plumbing.ty S)).Functor D,
+        (∀ x, H.ob (Ty.ofList [x]) = F.ob x) →
+        (∀ b, (H.map ⟨box b, rfl, rfl⟩ : Ar) ≈ (F.ar b : Ar)) →
+        ∀ {A B : Ty S} (f : Hom (model (P := Plumbing.ty S)).toArrowBoundary A B),
+          (H.map f : Ar) ≈ (G.map f : Ar) :=
+  ⟨Monoidal.Functor.toModel D laws F, fun x => D.tensorOb_unit (F.ob x), sorry, sorry⟩
+
+end DisCoLean.Monoidal.Diagram

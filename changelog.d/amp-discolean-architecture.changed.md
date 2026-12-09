@@ -2,7 +2,9 @@ DisCoLean's architecture scaffold shares unindexed arrows across diagram
 levels, with typing proofs bundled in homs and `C0`/`C1` parameters in the
 generated ABC interfaces. The staircase model of the coherence theorem is
 the encoding of a diagram on wires, a domain and the boxes at their offsets,
-and shares the signature of monoidal diagrams; the new normalisation and typed coherence proofs are work in progress
+and shares the signature of monoidal diagrams; decoding and encoding are
+proved inverse up to splitting into staircases, and the coherence theorem is
+stated of monoidal diagrams up to interchange; the new normalisation and typed coherence proofs are work in progress
 ([next#670](https://github.com/rel-int/discopy-next/issues/670)).
 The layer signatures are informed by DisCoPy's factory declarations, without
 replicating their mechanism. A typed path evaluator is shared between `cat`

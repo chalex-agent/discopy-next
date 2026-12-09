@@ -257,29 +257,51 @@ theorem monoidal (C : StrictPremonoidal) :
       (C.toABC.tensor f g : C.Hom) = C.tensorHom f.val g.val) ∧ ABC.monoidal C.toABC :=
   ⟨fun _ _ => rfl, C.toABC_monoidal⟩
 
-/-- Diagram(S) has the laws of `ABC.monoidal`, not bifunctoriality: this is
-one half of `free`, the coherence theorem.
+/-- Staircases have the laws of `ABC.monoidal` on the nose, not
+bifunctoriality, which holds of diagrams up to interchange (`laws`).
 Rules out: a compiled theory that keeps the bifunctoriality the Python
 declares broken, which `DisCoLean.Statements.Monoidal.not_monoidal` refutes. -/
 theorem diagram (S : Signature) [DecidableEq S.Ob] :
     ABC.monoidal (Diagram.premonoidal S).toABC := Diagram.monoidal S
 
-/-- **Coherence of `discopy.monoidal`**: Diagram(S) is the free model of
-the laws of `abc.MonoidalCategory` that `monoidal.Diagram` does not declare
-broken. A compiled functor to any model, sending each generating object and
-each box where given, exists and is unique.
-Rules out: a compiled theory too weak to pin down the tensor of diagrams,
-e.g. one without the whiskering laws, whose free model is bigger. -/
-theorem free {S : Signature} [DecidableEq S.Ob] {Ob : Type u} {Ar : Type v}
-    {M : ABC.MonoidalCategory Ob Ar} (laws : ABC.monoidal M)
-    (ob : S.Ob → Ob) (ar : (b : S.Box) → CategoryTheory.ArrowBoundary.Hom M.toArrowBoundary
-      (Diagram.mapOb M ob (S.dom b)) (Diagram.mapOb M ob (S.cod b))) :
-    ∃ F : ABC.MonoidalCategory.Functor (Diagram.premonoidal S).toABC M,
-      (∀ x, F.ob [x] = ob x) ∧
-      (∀ b, (F.map ⟨Diagram.box b, rfl, rfl⟩ : Ar) = (ar b : Ar)) ∧
-      ∀ G : ABC.MonoidalCategory.Functor (Diagram.premonoidal S).toABC M,
-        (∀ x, G.ob [x] = ob x) →
-        (∀ b, (G.map ⟨Diagram.box b, rfl, rfl⟩ : Ar) = (ar b : Ar)) → G = F :=
-  Diagram.free M laws ob ar
+/-- Staircases are the encoding of diagrams on wires: decoding a staircase
+then encoding it gives it back, and encoding a diagram then decoding it gives
+its staircases, to which it is interchangeable.
+Rules out: an encoding that loses the offset of a box, or its order. -/
+theorem encoding {S : Signature} [DecidableEq S.Ob] (s : Diagram S)
+    (f : _root_.DisCoLean.Monoidal.Diagram (_root_.DisCoLean.Monoidal.Plumbing.ty S)) :
+    (_root_.DisCoLean.Monoidal.Diagram.ofStaircase s).toStaircase = s
+    ∧ _root_.DisCoLean.Monoidal.Diagram.ofStaircase f.toStaircase = f.staircase
+    ∧ f ≈ _root_.DisCoLean.Monoidal.Diagram.ofStaircase f.toStaircase :=
+  ⟨_root_.DisCoLean.Monoidal.Diagram.toStaircase_ofStaircase s, _root_.DisCoLean.Monoidal.Diagram.ofStaircase_toStaircase f,
+    _root_.DisCoLean.Monoidal.Diagram.equiv_ofStaircase f⟩
+
+/-- Diagrams on wires, up to interchange, have every law of
+`abc.MonoidalCategory`, bifunctoriality included.
+Rules out: an interchanger that changes the boundary or drops a box. -/
+theorem laws {S : Signature} [DecidableEq S.Ob] :
+    (_root_.DisCoLean.Monoidal.Diagram.model (P := _root_.DisCoLean.Monoidal.Plumbing.ty S)).Laws :=
+  _root_.DisCoLean.Monoidal.Diagram.model_laws
+
+/-- **Coherence of `discopy.monoidal`**: diagrams on wires, up to
+interchange, are the free model of `abc.MonoidalCategory`. The evaluation of
+the generating objects and boxes is a functor to any model, and the only one
+up to the relation of the model.
+Rules out: a relation too coarse to be free, e.g. one that identifies two
+boxes, or too fine, e.g. equality on the nose, which `not_monoidal` refutes. -/
+theorem free {S : Signature} [DecidableEq S.Ob] {Ob Ar : Type}
+    (D : ABC.MonoidalCategory.Model Ob Ar) (laws : D.Laws)
+    (F : @_root_.DisCoLean.Monoidal.Functor S Ob Ar D.toMonoidalCategory) :
+    letI := D.toSetoid
+    ∃ G : (_root_.DisCoLean.Monoidal.Diagram.model (P := _root_.DisCoLean.Monoidal.Plumbing.ty S)).Functor D,
+      (∀ x, G.ob (_root_.DisCoLean.Monoidal.Ty.ofList [x]) = F.ob x) ∧
+      (∀ b, (G.map ⟨_root_.DisCoLean.Monoidal.Diagram.box b, rfl, rfl⟩ : Ar) ≈ (F.ar b : Ar)) ∧
+      ∀ H : (_root_.DisCoLean.Monoidal.Diagram.model (P := _root_.DisCoLean.Monoidal.Plumbing.ty S)).Functor D,
+        (∀ x, H.ob (_root_.DisCoLean.Monoidal.Ty.ofList [x]) = F.ob x) →
+        (∀ b, (H.map ⟨_root_.DisCoLean.Monoidal.Diagram.box b, rfl, rfl⟩ : Ar) ≈ (F.ar b : Ar)) →
+        ∀ {A B : _root_.DisCoLean.Monoidal.Ty S} (f : CategoryTheory.ArrowBoundary.Hom
+          (_root_.DisCoLean.Monoidal.Diagram.model (P := _root_.DisCoLean.Monoidal.Plumbing.ty S)).toArrowBoundary A B),
+          (H.map f : Ar) ≈ (G.map f : Ar) :=
+  _root_.DisCoLean.Monoidal.Diagram.free D laws F
 
 end DisCoLean.Statements.Monoidal.Coherence

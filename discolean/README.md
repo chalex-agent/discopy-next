@@ -340,11 +340,15 @@ yet migrated: their raw arrow field is still called `Hom`, with total
 composition and separate boundary laws. The new `Cat.Arrow`, `Monoidal.Ty`,
 plumbing and diagram interfaces use the compiled, bundled API instead.
 [`DisCoLean/Monoidal/Coherence.lean`](DisCoLean/Monoidal/Coherence.lean)
-retains `StrictPremonoidal.toABC` and its proved laws. Its typed
-`Staircase.Diagram.free` statement is a `sorry` stub: the old reverse adapter
-depended on total composition. Consequently `lake build` accepts this
-architecture prototype, but `Audit.lean` rejects the unproved coherence
-statement. This is not a completed proof migration.
+retains `StrictPremonoidal.toABC` and its proved laws, which staircases
+satisfy on the nose. It proves that staircases are the encoding of
+`Monoidal.Diagram` on wires: `ofStaircase` and `toStaircase` are inverse up
+to splitting a diagram into staircases, so every diagram is interchangeable
+with the decoding of its encoding. The coherence theorem `Diagram.free` is
+stated of `Monoidal.Diagram` up to interchange, the free model of all the
+laws of `abc.MonoidalCategory`, with the evaluation `Functor.toModel` as its
+witness. Its uniqueness, and the laws of `toModel`, are `sorry` stubs, so
+`lake build` accepts it but `Audit.lean` rejects it.
 
 ## The model of `discopy.egraph`
 

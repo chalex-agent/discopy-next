@@ -179,6 +179,11 @@ theorem items_eq (f : Diagram S) : f.items = f.inside.map Layer.item :=
   have items : f.items = g.items := by rw [items_eq f, items_eq g, inside]
   cases f; cases g; cases dom; cases items; rfl
 
+/-- A diagram is its domain and its items. -/
+theorem ext_items {f g : Diagram S} (dom : f.dom = g.dom) (items : f.items = g.items) :
+    f = g := by
+  cases f; cases g; cases dom; cases items; rfl
+
 theorem ofLayers_self (f : Diagram S) : ofLayers f.dom f.inside f.composable = f :=
   ext rfl (inside_ofLayers _)
 

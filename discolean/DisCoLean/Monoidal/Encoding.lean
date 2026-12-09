@@ -502,16 +502,21 @@ theorem decode?_go_isSome : ∀ {Y : Ty S} {I : List (Layer.Component P × Nat)}
       (fun i hi => hw i (by simp [hi]))
     exact ⟨l :: ls, by simp [decode?.go, hl, hls], hld, hcomp⟩
 
-/-- Flattening the encoding always decodes. -/
-theorem toStaircases?_isSome (f : Diagram P) : (toStaircases? f).isSome = true := by
-  obtain ⟨ls, hls, hcomp⟩ := decode?_go_isSome (Y := f.dom) (I := f.inside.flatMap Layer.items)
-      (fits_layers f.composable) fun i hi => by
-    obtain ⟨l, -, hl⟩ := List.mem_flatMap.1 hi
-    exact Layer.isWires_of_mem_itemsFrom hl
-  unfold toStaircases? decode?
+/-- Items that fit, none of them wires, decode: `Diagram.decode` raises
+nowhere else. -/
+theorem decode?_isSome_of_fits {X : Ty S} {I : List (Layer.Component P × Nat)}
+    (h : Fits X.inside I) (hw : ∀ i ∈ I, i.1.isWires = false) : (decode? X I).isSome = true := by
+  obtain ⟨ls, hls, hcomp⟩ := decode?_go_isSome h hw
+  unfold decode?
   rw [hls]
   simp [ofLayers?, hcomp]
   rfl
+
+/-- Flattening the encoding always decodes. -/
+theorem toStaircases?_isSome (f : Diagram P) : (toStaircases? f).isSome = true :=
+  decode?_isSome_of_fits (fits_layers f.composable) fun i hi => by
+    obtain ⟨l, -, hl⟩ := List.mem_flatMap.1 hi
+    exact Layer.isWires_of_mem_itemsFrom hl
 
 theorem toStaircases?_eq (f : Diagram P) : toStaircases? f = some f.toStaircases := by
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (toStaircases?_isSome f)
