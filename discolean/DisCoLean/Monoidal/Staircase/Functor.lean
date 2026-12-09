@@ -36,175 +36,175 @@ def _root_.DisCoLean.Monoidal.StrictPremonoidal.prod (C : StrictPremonoidal.{u, 
 
 namespace Lift
 
-variable {S : Signature} (C : StrictPremonoidal.{u, v})
-  (ob : S.Ob → C.Ob) (ar : S.Box → C.Hom)
+  variable {S : Signature} (C : StrictPremonoidal.{u, v})
+    (ob : S.Ob → C.Ob) (ar : S.Box → C.Hom)
 
-/-- A list of generating objects goes to the product of their images. -/
-def obs (X : List S.Ob) : C.Ob := C.prod (X.map ob)
+  /-- A list of generating objects goes to the product of their images. -/
+  def obs (X : List S.Ob) : C.Ob := C.prod (X.map ob)
 
-/-- A layer goes to the image of its box, whiskered by those of its wires. -/
-def layer (l : Layer S) : C.Hom :=
-  C.whiskerLeft (obs C ob l.left) (C.whiskerRight (ar l.box) (obs C ob l.right))
+  /-- A layer goes to the image of its box, whiskered by those of its wires. -/
+  def layer (l : Layer S) : C.Hom :=
+    C.whiskerLeft (obs C ob l.left) (C.whiskerRight (ar l.box) (obs C ob l.right))
 
-/-- Layers starting from `X` go to the composite of their images. -/
-def eval : List S.Ob → List (Layer S) → C.Hom
-  | X, [] => C.id (obs C ob X)
-  | _, l :: ls => C.comp (layer C ob ar l) (eval l.cod ls)
+  /-- Layers starting from `X` go to the composite of their images. -/
+  def eval : List S.Ob → List (Layer S) → C.Hom
+    | X, [] => C.id (obs C ob X)
+    | _, l :: ls => C.comp (layer C ob ar l) (eval l.cod ls)
 
-/-- A diagram goes to the composite of the images of its layers. -/
-def map (f : Diagram S) : C.Hom := eval C ob ar f.dom f.inside
+  /-- A diagram goes to the composite of the images of its layers. -/
+  def map (f : Diagram S) : C.Hom := eval C ob ar f.dom f.inside
 
-theorem obs_append (X Y : List S.Ob) :
-    obs C ob (X ++ Y) = C.tensor (obs C ob X) (obs C ob Y) := by
-  induction X with
-  | nil => exact (C.unit_tensor _).symm
-  | cons x X ih =>
-    show C.tensor (ob x) (obs C ob (X ++ Y)) = C.tensor (C.tensor (ob x) (obs C ob X)) _
-    rw [ih, C.tensor_assoc]
+  theorem obs_append (X Y : List S.Ob) :
+      obs C ob (X ++ Y) = C.tensor (obs C ob X) (obs C ob Y) := by
+    induction X with
+    | nil => exact (C.unit_tensor _).symm
+    | cons x X ih =>
+      show C.tensor (ob x) (obs C ob (X ++ Y)) = C.tensor (C.tensor (ob x) (obs C ob X)) _
+      rw [ih, C.tensor_assoc]
 
-theorem obs_singleton (x : S.Ob) : obs C ob [x] = ob x := C.tensor_unit _
+  theorem obs_singleton (x : S.Ob) : obs C ob [x] = ob x := C.tensor_unit _
 
-variable (hdom : ∀ b, C.dom (ar b) = obs C ob (S.dom b))
-  (hcod : ∀ b, C.cod (ar b) = obs C ob (S.cod b))
-include hdom hcod
+  variable (hdom : ∀ b, C.dom (ar b) = obs C ob (S.dom b))
+    (hcod : ∀ b, C.cod (ar b) = obs C ob (S.cod b))
+  include hdom hcod
 
-omit hcod in
-theorem dom_layer (l : Layer S) : C.dom (layer C ob ar l) = obs C ob l.dom := by
-  simp only [layer, Layer.dom, C.dom_whiskerLeft, C.dom_whiskerRight, hdom,
-    obs_append, C.tensor_assoc]
+  omit hcod in
+  theorem dom_layer (l : Layer S) : C.dom (layer C ob ar l) = obs C ob l.dom := by
+    simp only [layer, Layer.dom, C.dom_whiskerLeft, C.dom_whiskerRight, hdom,
+      obs_append, C.tensor_assoc]
 
-omit hdom in
-theorem cod_layer (l : Layer S) : C.cod (layer C ob ar l) = obs C ob l.cod := by
-  simp only [layer, Layer.cod, C.cod_whiskerLeft, C.cod_whiskerRight, hcod,
-    obs_append, C.tensor_assoc]
+  omit hdom in
+  theorem cod_layer (l : Layer S) : C.cod (layer C ob ar l) = obs C ob l.cod := by
+    simp only [layer, Layer.cod, C.cod_whiskerLeft, C.cod_whiskerRight, hcod,
+      obs_append, C.tensor_assoc]
 
-theorem dom_eval {X : List S.Ob} {ls : List (Layer S)} (h : Composable X ls) :
-    C.dom (eval C ob ar X ls) = obs C ob X ∧
-      C.cod (eval C ob ar X ls) = obs C ob (codFrom X ls) := by
-  induction ls generalizing X with
-  | nil => exact ⟨C.dom_id _, C.cod_id _⟩
-  | cons l ls ih =>
-    have composable : C.cod (layer C ob ar l) = C.dom (eval C ob ar l.cod ls) := by
-      rw [cod_layer C ob ar hcod, (ih h.2).1]
-    exact ⟨by rw [eval, C.dom_comp _ _ composable, dom_layer C ob ar hdom, h.1],
-      by rw [eval, C.cod_comp _ _ composable, (ih h.2).2]; rfl⟩
+  theorem dom_eval {X : List S.Ob} {ls : List (Layer S)} (h : Composable X ls) :
+      C.dom (eval C ob ar X ls) = obs C ob X ∧
+        C.cod (eval C ob ar X ls) = obs C ob (codFrom X ls) := by
+    induction ls generalizing X with
+    | nil => exact ⟨C.dom_id _, C.cod_id _⟩
+    | cons l ls ih =>
+      have composable : C.cod (layer C ob ar l) = C.dom (eval C ob ar l.cod ls) := by
+        rw [cod_layer C ob ar hcod, (ih h.2).1]
+      exact ⟨by rw [eval, C.dom_comp _ _ composable, dom_layer C ob ar hdom, h.1],
+        by rw [eval, C.cod_comp _ _ composable, (ih h.2).2]; rfl⟩
 
-theorem eval_append {X : List S.Ob} {ls ms : List (Layer S)}
-    (h : Composable X ls) (h' : Composable (codFrom X ls) ms) :
-    eval C ob ar X (ls ++ ms)
-      = C.comp (eval C ob ar X ls) (eval C ob ar (codFrom X ls) ms) := by
-  induction ls generalizing X with
-  | nil =>
-    have unit := C.id_comp (eval C ob ar X ms)
-    rw [(dom_eval C ob ar hdom hcod (X := X) h').1] at unit
-    exact unit.symm
-  | cons l ls ih =>
-    have first : C.cod (layer C ob ar l) = C.dom (eval C ob ar l.cod ls) := by
+  theorem eval_append {X : List S.Ob} {ls ms : List (Layer S)}
+      (h : Composable X ls) (h' : Composable (codFrom X ls) ms) :
+      eval C ob ar X (ls ++ ms)
+        = C.comp (eval C ob ar X ls) (eval C ob ar (codFrom X ls) ms) := by
+    induction ls generalizing X with
+    | nil =>
+      have unit := C.id_comp (eval C ob ar X ms)
+      rw [(dom_eval C ob ar hdom hcod (X := X) h').1] at unit
+      exact unit.symm
+    | cons l ls ih =>
+      have first : C.cod (layer C ob ar l) = C.dom (eval C ob ar l.cod ls) := by
+        rw [cod_layer C ob ar hcod, (dom_eval C ob ar hdom hcod h.2).1]
+      have second : C.cod (eval C ob ar l.cod ls)
+          = C.dom (eval C ob ar (codFrom l.cod ls) ms) := by
+        rw [(dom_eval C ob ar hdom hcod h.2).2,
+          (dom_eval C ob ar hdom hcod (X := codFrom l.cod ls) h').1]
+      show C.comp _ (eval C ob ar l.cod (ls ++ ms))
+        = C.comp (C.comp _ _) (eval C ob ar (codFrom l.cod ls) ms)
+      rw [ih h.2 h', C.assoc _ _ _ first second]
+
+  omit hdom hcod in
+  theorem layer_whiskerLeft (Z : List S.Ob) (l : Layer S) :
+      layer C ob ar (Layer.whiskerLeft Z l)
+        = C.whiskerLeft (obs C ob Z) (layer C ob ar l) := by
+    simp only [layer, Layer.whiskerLeft, obs_append, C.tensor_whiskerLeft]
+
+  omit hdom hcod in
+  theorem layer_whiskerRight (l : Layer S) (Z : List S.Ob) :
+      layer C ob ar (l.whiskerRight Z)
+        = C.whiskerRight (layer C ob ar l) (obs C ob Z) := by
+    simp only [layer, Layer.whiskerRight, obs_append, C.whiskerRight_tensor,
+      C.whisker_assoc]
+
+  theorem eval_whiskerLeft (Z : List S.Ob) {X : List S.Ob} {ls : List (Layer S)}
+      (h : Composable X ls) :
+      eval C ob ar (Z ++ X) (ls.map (Layer.whiskerLeft Z))
+        = C.whiskerLeft (obs C ob Z) (eval C ob ar X ls) := by
+    induction ls generalizing X with
+    | nil => simp only [List.map, eval, obs_append, C.whiskerLeft_id]
+    | cons l ls ih =>
+      have ih := ih h.2
+      rw [← Layer.cod_whiskerLeft] at ih
+      simp only [List.map, eval, ih, layer_whiskerLeft]
+      rw [C.whiskerLeft_comp]
       rw [cod_layer C ob ar hcod, (dom_eval C ob ar hdom hcod h.2).1]
-    have second : C.cod (eval C ob ar l.cod ls)
-        = C.dom (eval C ob ar (codFrom l.cod ls) ms) := by
-      rw [(dom_eval C ob ar hdom hcod h.2).2,
-        (dom_eval C ob ar hdom hcod (X := codFrom l.cod ls) h').1]
-    show C.comp _ (eval C ob ar l.cod (ls ++ ms))
-      = C.comp (C.comp _ _) (eval C ob ar (codFrom l.cod ls) ms)
-    rw [ih h.2 h', C.assoc _ _ _ first second]
 
-omit hdom hcod in
-theorem layer_whiskerLeft (Z : List S.Ob) (l : Layer S) :
-    layer C ob ar (Layer.whiskerLeft Z l)
-      = C.whiskerLeft (obs C ob Z) (layer C ob ar l) := by
-  simp only [layer, Layer.whiskerLeft, obs_append, C.tensor_whiskerLeft]
+  theorem eval_whiskerRight (Z : List S.Ob) {X : List S.Ob} {ls : List (Layer S)}
+      (h : Composable X ls) :
+      eval C ob ar (X ++ Z) (ls.map (Layer.whiskerRight · Z))
+        = C.whiskerRight (eval C ob ar X ls) (obs C ob Z) := by
+    induction ls generalizing X with
+    | nil => simp only [List.map, eval, obs_append, C.id_whiskerRight]
+    | cons l ls ih =>
+      have ih := ih h.2
+      rw [← Layer.cod_whiskerRight] at ih
+      simp only [List.map, eval, ih, layer_whiskerRight]
+      rw [C.comp_whiskerRight]
+      rw [cod_layer C ob ar hcod, (dom_eval C ob ar hdom hcod h.2).1]
 
-omit hdom hcod in
-theorem layer_whiskerRight (l : Layer S) (Z : List S.Ob) :
-    layer C ob ar (l.whiskerRight Z)
-      = C.whiskerRight (layer C ob ar l) (obs C ob Z) := by
-  simp only [layer, Layer.whiskerRight, obs_append, C.whiskerRight_tensor,
-    C.whisker_assoc]
+  variable [DecidableEq S.Ob]
 
-theorem eval_whiskerLeft (Z : List S.Ob) {X : List S.Ob} {ls : List (Layer S)}
-    (h : Composable X ls) :
-    eval C ob ar (Z ++ X) (ls.map (Layer.whiskerLeft Z))
-      = C.whiskerLeft (obs C ob Z) (eval C ob ar X ls) := by
-  induction ls generalizing X with
-  | nil => simp only [List.map, eval, obs_append, C.whiskerLeft_id]
-  | cons l ls ih =>
-    have ih := ih h.2
-    rw [← Layer.cod_whiskerLeft] at ih
-    simp only [List.map, eval, ih, layer_whiskerLeft]
-    rw [C.whiskerLeft_comp]
-    rw [cod_layer C ob ar hcod, (dom_eval C ob ar hdom hcod h.2).1]
+  /-- The strict premonoidal functor out of Diagram(S) that extends `ob` and
+  `ar`, given that each box goes between the images of its domain and codomain. -/
+  def functor : Functor (Diagram.premonoidal S) C where
+    ob := obs C ob
+    map := map C ob ar
+    dom_map f := (dom_eval C ob ar hdom hcod f.composable).1
+    cod_map f := (dom_eval C ob ar hdom hcod f.composable).2
+    map_id _ := rfl
+    map_comp f g h := by
+      have h' : codFrom f.dom f.inside = g.dom := h
+      have append := eval_append C ob ar hdom hcod f.composable (ms := g.inside)
+        (by rw [h']; exact g.composable)
+      rw [h'] at append
+      show eval C ob ar (f.comp g).dom (f.comp g).inside = _
+      rw [Diagram.dom_comp h, Diagram.inside_comp h]
+      exact append
+    ob_unit := rfl
+    ob_tensor := obs_append C ob
+    map_whiskerLeft Z f := by
+      show eval C ob ar (Diagram.whiskerLeft (S := S) Z f).dom (Diagram.whiskerLeft Z f).inside = _
+      erw [Diagram.inside_whiskerLeft]
+      exact eval_whiskerLeft C ob ar hdom hcod Z f.composable
+    map_whiskerRight f Z := by
+      show eval C ob ar (Diagram.whiskerRight (S := S) f Z).dom (Diagram.whiskerRight f Z).inside = _
+      erw [Diagram.inside_whiskerRight]
+      exact eval_whiskerRight C ob ar hdom hcod Z f.composable
 
-theorem eval_whiskerRight (Z : List S.Ob) {X : List S.Ob} {ls : List (Layer S)}
-    (h : Composable X ls) :
-    eval C ob ar (X ++ Z) (ls.map (Layer.whiskerRight · Z))
-      = C.whiskerRight (eval C ob ar X ls) (obs C ob Z) := by
-  induction ls generalizing X with
-  | nil => simp only [List.map, eval, obs_append, C.id_whiskerRight]
-  | cons l ls ih =>
-    have ih := ih h.2
-    rw [← Layer.cod_whiskerRight] at ih
-    simp only [List.map, eval, ih, layer_whiskerRight]
-    rw [C.comp_whiskerRight]
-    rw [cod_layer C ob ar hcod, (dom_eval C ob ar hdom hcod h.2).1]
-
-variable [DecidableEq S.Ob]
-
-/-- The strict premonoidal functor out of Diagram(S) that extends `ob` and
-`ar`, given that each box goes between the images of its domain and codomain. -/
-def functor : Functor (Diagram.premonoidal S) C where
-  ob := obs C ob
-  map := map C ob ar
-  dom_map f := (dom_eval C ob ar hdom hcod f.composable).1
-  cod_map f := (dom_eval C ob ar hdom hcod f.composable).2
-  map_id _ := rfl
-  map_comp f g h := by
-    have h' : codFrom f.dom f.inside = g.dom := h
-    have append := eval_append C ob ar hdom hcod f.composable (ms := g.inside)
-      (by rw [h']; exact g.composable)
-    rw [h'] at append
-    show eval C ob ar (f.comp g).dom (f.comp g).inside = _
-    rw [Diagram.dom_comp h, Diagram.inside_comp h]
-    exact append
-  ob_unit := rfl
-  ob_tensor := obs_append C ob
-  map_whiskerLeft Z f := by
-    show eval C ob ar (Diagram.whiskerLeft (S := S) Z f).dom (Diagram.whiskerLeft Z f).inside = _
-    erw [Diagram.inside_whiskerLeft]
-    exact eval_whiskerLeft C ob ar hdom hcod Z f.composable
-  map_whiskerRight f Z := by
-    show eval C ob ar (Diagram.whiskerRight (S := S) f Z).dom (Diagram.whiskerRight f Z).inside = _
-    erw [Diagram.inside_whiskerRight]
-    exact eval_whiskerRight C ob ar hdom hcod Z f.composable
-
-omit hdom [DecidableEq S.Ob] in
-theorem map_box (b : S.Box) : map C ob ar (Diagram.box b) = ar b := by
-  unfold map
-  rw [Diagram.inside_box]
-  show C.comp (layer C ob ar ⟨[], b, []⟩) (C.id _) = _
-  rw [← cod_layer C ob ar hcod, C.comp_id]
-  exact (C.unit_whiskerLeft _).trans (C.whiskerRight_unit _)
+  omit hdom [DecidableEq S.Ob] in
+  theorem map_box (b : S.Box) : map C ob ar (Diagram.box b) = ar b := by
+    unfold map
+    rw [Diagram.inside_box]
+    show C.comp (layer C ob ar ⟨[], b, []⟩) (C.id _) = _
+    rw [← cod_layer C ob ar hcod, C.comp_id]
+    exact (C.unit_whiskerLeft _).trans (C.whiskerRight_unit _)
 
 end Lift
 
 namespace Diagram
 
-variable {S : Signature} [DecidableEq S.Ob]
+  variable {S : Signature} [DecidableEq S.Ob]
 
-/-- A diagram is its first layer then the rest, and a layer is its box
-whiskered on both sides. -/
-theorem cons_eq (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
-    (h : Composable X (l :: ls)) :
-    ofLayers X (l :: ls) h
-      = comp (whiskerLeft l.left (whiskerRight (box l.box) l.right)) (ofLayers l.cod ls h.2) := by
-  have composable : (whiskerLeft l.left (whiskerRight (box l.box) l.right)).cod
-      = (ofLayers l.cod ls h.2).dom := by
-    simp [cod, codFrom, Layer.cod, Layer.whiskerLeft, Layer.whiskerRight]
-  apply ext
-  · rw [dom_comp composable]
-    simp [← h.1, Layer.dom]
-  · rw [inside_comp composable]
-    simp [Layer.whiskerLeft, Layer.whiskerRight]
+  /-- A diagram is its first layer then the rest, and a layer is its box
+  whiskered on both sides. -/
+  theorem cons_eq (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
+      (h : Composable X (l :: ls)) :
+      ofLayers X (l :: ls) h
+        = comp (whiskerLeft l.left (whiskerRight (box l.box) l.right)) (ofLayers l.cod ls h.2) := by
+    have composable : (whiskerLeft l.left (whiskerRight (box l.box) l.right)).cod
+        = (ofLayers l.cod ls h.2).dom := by
+      simp [cod, codFrom, Layer.cod, Layer.whiskerLeft, Layer.whiskerRight]
+    apply ext
+    · rw [dom_comp composable]
+      simp [← h.1, Layer.dom]
+    · rw [inside_comp composable]
+      simp [Layer.whiskerLeft, Layer.whiskerRight]
 
 end Diagram
 

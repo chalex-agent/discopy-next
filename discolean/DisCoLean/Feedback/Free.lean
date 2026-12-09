@@ -403,45 +403,45 @@ end Eval
 
 namespace CompactSemicategory.Functor
 
-variable {D : CompactSemicategory.{u', v', w'}}
+  variable {D : CompactSemicategory.{u', v', w'}}
 
-/-- A functor of compact semicategories from the terms is the evaluation
-along its positive part, on every term. -/
-theorem eqv_eval (G : Functor (Term.compact C) D) (t : Term C) (wellTyped : t.WellTyped) :
-    D.eqv (G.map ⟨t, wellTyped⟩) (t.eval D G.pos) := by
-  induction t with
-  | pos f => exact G.map_posHom f
-  | neg f =>
-    have key := G.map_negHom f
-    rw [show G.neg.map f = D.posHalf.map (G.pos.map f) from G.map_posHalf f] at key
-    exact key
-  | cup X => exact G.map_cup X
-  | cap X =>
-    have key := G.map_cap X
-    rw [show G.neg.ob X = D.posHalf.ob (G.pos.ob X) from G.ob_posHalf X] at key
-    exact key
-  | comp t u ih ih' =>
-    obtain ⟨wellTyped, wellTyped', composable⟩ := wellTyped
-    have key := G.map_comp ⟨t, wellTyped⟩ ⟨u, wellTyped'⟩ composable
-    have equal : (Term.compact C).comp ⟨t, wellTyped⟩ ⟨u, wellTyped'⟩
-        = ⟨.comp t u, wellTyped, wellTyped', composable⟩ :=
-      Subtype.ext (Typed.val_comp_of composable)
-    rw [equal] at key
-    exact D.eqv_trans key (D.comp_congr (ih wellTyped) (ih' wellTyped'))
-  | whisk P N t ih =>
-    have key := D.eqv_trans (G.map_whisk P N ⟨t, wellTyped⟩)
-      (D.whisk_congr _ _ (ih wellTyped))
-    rw [show G.neg.ob N = D.posHalf.ob (G.pos.ob N) from G.ob_posHalf N] at key
-    exact key
+  /-- A functor of compact semicategories from the terms is the evaluation
+  along its positive part, on every term. -/
+  theorem eqv_eval (G : Functor (Term.compact C) D) (t : Term C) (wellTyped : t.WellTyped) :
+      D.eqv (G.map ⟨t, wellTyped⟩) (t.eval D G.pos) := by
+    induction t with
+    | pos f => exact G.map_posHom f
+    | neg f =>
+      have key := G.map_negHom f
+      rw [show G.neg.map f = D.posHalf.map (G.pos.map f) from G.map_posHalf f] at key
+      exact key
+    | cup X => exact G.map_cup X
+    | cap X =>
+      have key := G.map_cap X
+      rw [show G.neg.ob X = D.posHalf.ob (G.pos.ob X) from G.ob_posHalf X] at key
+      exact key
+    | comp t u ih ih' =>
+      obtain ⟨wellTyped, wellTyped', composable⟩ := wellTyped
+      have key := G.map_comp ⟨t, wellTyped⟩ ⟨u, wellTyped'⟩ composable
+      have equal : (Term.compact C).comp ⟨t, wellTyped⟩ ⟨u, wellTyped'⟩
+          = ⟨.comp t u, wellTyped, wellTyped', composable⟩ :=
+        Subtype.ext (Typed.val_comp_of composable)
+      rw [equal] at key
+      exact D.eqv_trans key (D.comp_congr (ih wellTyped) (ih' wellTyped'))
+    | whisk P N t ih =>
+      have key := D.eqv_trans (G.map_whisk P N ⟨t, wellTyped⟩)
+        (D.whisk_congr _ _ (ih wellTyped))
+      rw [show G.neg.ob N = D.posHalf.ob (G.pos.ob N) from G.ob_posHalf N] at key
+      exact key
 
-/-- The functor out of the terms is unique up to `eqv`: two functors of
-compact semicategories that agree on the feedback category send every term to
-equivalent morphisms. -/
-theorem unique (G G' : Functor (Term.compact C) D) (equal : G.pos = G'.pos)
-    (t : (Term.compact C).Hom) : D.eqv (G.map t) (G'.map t) := by
-  have key := G'.eqv_eval t.1 t.2
-  rw [← equal] at key
-  exact D.eqv_trans (G.eqv_eval t.1 t.2) (D.eqv_symm key)
+  /-- The functor out of the terms is unique up to `eqv`: two functors of
+  compact semicategories that agree on the feedback category send every term to
+  equivalent morphisms. -/
+  theorem unique (G G' : Functor (Term.compact C) D) (equal : G.pos = G'.pos)
+      (t : (Term.compact C).Hom) : D.eqv (G.map t) (G'.map t) := by
+    have key := G'.eqv_eval t.1 t.2
+    rw [← equal] at key
+    exact D.eqv_trans (G.eqv_eval t.1 t.2) (D.eqv_symm key)
 
 end CompactSemicategory.Functor
 

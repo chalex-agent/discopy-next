@@ -48,3 +48,6 @@ several boxes per layer: composition, tensor, whiskering, `to_staircases`,
 `interchange`, `normalize`, `normal_form` and equality up to interchange
 agree with `discopy.monoidal`; Lean's `interchange` now fails, as Python's
 does, on a layer with several boxes when `i = j`.
+DisCoLean now uses DisCoPy's names, e.g. `to_staircases`, `normal_form` and
+`boxes_and_offsets`, and indents the namespaces of classes and data
+structures.

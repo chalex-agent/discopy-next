@@ -11,36 +11,36 @@ abbrev Functor (S : Monoidal.Signature) (Ob Ar : Type)
 
 namespace Functor
 
-section Evaluation
+  section Evaluation
 
-variable [C : ABC.SymmetricCategory Ob Ar]
+  variable [C : ABC.SymmetricCategory Ob Ar]
 
-/-- Interpret finite permutations using the target's symmetry. -/
-def mapPlumbing (F : Functor S Ob Ar) (p : Permutation S) :
-    Hom C (F.mapTy p.dom) (F.mapTy p.cod) := sorry
+  /-- Interpret finite permutations using the target's symmetry. -/
+  def mapPlumbing (F : Functor S Ob Ar) (p : Permutation S) :
+      Hom C (F.mapTy p.dom) (F.mapTy p.cod) := sorry
 
-def map (F : Functor S Ob Ar) (f : Diagram S) :
-    Hom C (F.mapTy f.dom) (F.mapTy f.cod) := F.mapWith (mapPlumbing F) f
+  def map (F : Functor S Ob Ar) (f : Diagram S) :
+      Hom C (F.mapTy f.dom) (F.mapTy f.cod) := F.mapWith (mapPlumbing F) f
 
-end Evaluation
+  end Evaluation
 
-def toModel (D : ABC.SymmetricCategory.Model Ob Ar) (_laws : D.Laws)
-    (F : @Functor S Ob Ar D.toSymmetricCategory) :
-    (Diagram.model (S := S)).Functor D where
-  ob := F.mapTy
-  map f := (map F f.val).cast (congrArg F.mapTy f.property.1)
-    (congrArg F.mapTy f.property.2)
-  respects := sorry
-  map_id := sorry
-  map_comp := sorry
-  map_tensor := sorry
-  ob_tensorOb := sorry
-  ob_unitOb := sorry
-  map_braid := sorry
-  map_braid_inverse := sorry
-  map_twist := sorry
-  map_twist_inverse := sorry
-  map_swap := sorry
+  def toModel (D : ABC.SymmetricCategory.Model Ob Ar) (_laws : D.Laws)
+      (F : @Functor S Ob Ar D.toSymmetricCategory) :
+      (Diagram.model (S := S)).Functor D where
+    ob := F.mapTy
+    map f := (map F f.val).cast (congrArg F.mapTy f.property.1)
+      (congrArg F.mapTy f.property.2)
+    respects := sorry
+    map_id := sorry
+    map_comp := sorry
+    map_tensor := sorry
+    ob_tensorOb := sorry
+    ob_unitOb := sorry
+    map_braid := sorry
+    map_braid_inverse := sorry
+    map_twist := sorry
+    map_twist_inverse := sorry
+    map_swap := sorry
 
 end Functor
 end DisCoLean.Symmetric

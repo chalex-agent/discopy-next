@@ -35,31 +35,31 @@ inductive Term (C : StrictFeedback.{u, v}) : Type (max u v) where
 
 namespace Term
 
-variable {C : StrictFeedback.{u, v}}
+  variable {C : StrictFeedback.{u, v}}
 
-/-- The domain of a term: a positive and a negative object. -/
-def dom : Term C → C.Ob × C.Ob
-  | pos f => (C.dom f, C.unit)
-  | neg f => (C.unit, C.cod f)
-  | cup X => (X, X)
-  | cap _ => (C.unit, C.unit)
-  | comp t _ => t.dom
-  | whisk P N t => (C.tensor P t.dom.1, C.tensor N t.dom.2)
+  /-- The domain of a term: a positive and a negative object. -/
+  def dom : Term C → C.Ob × C.Ob
+    | pos f => (C.dom f, C.unit)
+    | neg f => (C.unit, C.cod f)
+    | cup X => (X, X)
+    | cap _ => (C.unit, C.unit)
+    | comp t _ => t.dom
+    | whisk P N t => (C.tensor P t.dom.1, C.tensor N t.dom.2)
 
-/-- The codomain of a term. -/
-def cod : Term C → C.Ob × C.Ob
-  | pos f => (C.cod f, C.unit)
-  | neg f => (C.unit, C.dom f)
-  | cup _ => (C.unit, C.unit)
-  | cap X => (C.delayOb X, X)
-  | comp _ u => u.cod
-  | whisk P N t => (C.tensor P t.cod.1, C.tensor N t.cod.2)
+  /-- The codomain of a term. -/
+  def cod : Term C → C.Ob × C.Ob
+    | pos f => (C.cod f, C.unit)
+    | neg f => (C.unit, C.dom f)
+    | cup _ => (C.unit, C.unit)
+    | cap X => (C.delayOb X, X)
+    | comp _ u => u.cod
+    | whisk P N t => (C.tensor P t.cod.1, C.tensor N t.cod.2)
 
-/-- A term is well typed when the terms it composes are composable. -/
-def WellTyped : Term C → Prop
-  | comp t u => t.WellTyped ∧ u.WellTyped ∧ t.cod = u.dom
-  | whisk _ _ t => t.WellTyped
-  | _ => True
+  /-- A term is well typed when the terms it composes are composable. -/
+  def WellTyped : Term C → Prop
+    | comp t u => t.WellTyped ∧ u.WellTyped ∧ t.cod = u.dom
+    | whisk _ _ t => t.WellTyped
+    | _ => True
 
 end Term
 

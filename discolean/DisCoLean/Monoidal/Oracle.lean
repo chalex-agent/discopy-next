@@ -72,7 +72,7 @@ def encodeItem : Component × Nat → Json
 def encode (f : Diagram (Plumbing.ty Named)) : Json :=
   Json.mkObj [("dom", toJson (f.dom.inside : List String)),
     ("cod", toJson (f.cod.inside : List String)),
-    ("layers", Json.arr (f.inside.toArray.map fun l => Json.arr (l.items.toArray.map encodeItem)))]
+    ("layers", Json.arr (f.inside.toArray.map fun l => Json.arr (l.boxes_and_offsets.toArray.map encodeItem)))]
 
 def encode? : Option (Diagram (Plumbing.ty Named)) → Json
   | some f => encode f
@@ -94,7 +94,7 @@ def answer (op : String) (case : Json) : Except String Json := do
   | "whisker_right" =>
     let X := Ty.ofList (← case.getObjValAs? (List String) "ob")
     return encode (Diagram.whiskerRight f X).val
-  | "to_staircases" => return encode f.toStaircases
+  | "to_staircases" => return encode f.to_staircases
   | "interchange" =>
     let i ← case.getObjValAs? Nat "i"
     let j ← case.getObjValAs? Nat "j"

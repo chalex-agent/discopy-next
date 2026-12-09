@@ -32,31 +32,31 @@ structure Vertex (S : Signature) where
 
 namespace Vertex
 
-/-- Rename the wires of a vertex. -/
-def rename (f : Nat → Nat) (v : Vertex S) : Vertex S := ⟨v.box, v.ins.map f, v.outs.map f⟩
+  /-- Rename the wires of a vertex. -/
+  def rename (f : Nat → Nat) (v : Vertex S) : Vertex S := ⟨v.box, v.ins.map f, v.outs.map f⟩
 
-/-- Rename the wires into a vertex, as the consumer of a wire cut in two
-sees it. -/
-def renameIns (f : Nat → Nat) (v : Vertex S) : Vertex S := ⟨v.box, v.ins.map f, v.outs⟩
+  /-- Rename the wires into a vertex, as the consumer of a wire cut in two
+  sees it. -/
+  def renameIns (f : Nat → Nat) (v : Vertex S) : Vertex S := ⟨v.box, v.ins.map f, v.outs⟩
 
-/-- The wires into and out of a vertex, what `CMap.sweep` sees of a box. -/
-def wires (v : Vertex S) : List Nat × List Nat := (v.ins, v.outs)
+  /-- The wires into and out of a vertex, what `CMap.sweep` sees of a box. -/
+  def wires (v : Vertex S) : List Nat × List Nat := (v.ins, v.outs)
 
-/-- The names of a vertex. -/
-def names (v : Vertex S) : List Nat := v.ins ++ v.outs
+  /-- The names of a vertex. -/
+  def names (v : Vertex S) : List Nat := v.ins ++ v.outs
 
-theorem rename_comp (f g : Nat → Nat) (v : Vertex S) :
-    (v.rename f).rename g = v.rename (g ∘ f) := by
-  simp [rename, List.map_map]
+  theorem rename_comp (f g : Nat → Nat) (v : Vertex S) :
+      (v.rename f).rename g = v.rename (g ∘ f) := by
+    simp [rename, List.map_map]
 
-theorem rename_eq_self {f : Nat → Nat} {v : Vertex S} (h : ∀ x ∈ v.names, f x = x) :
-    v.rename f = v := by
-  cases v with
-  | mk box ins outs =>
-    simp only [names, List.mem_append] at h
-    simp only [rename, Vertex.mk.injEq, true_and]
-    exact ⟨(List.map_congr_left (g := id) fun x hx => h x (.inl hx)).trans (List.map_id _),
-      (List.map_congr_left (g := id) fun x hx => h x (.inr hx)).trans (List.map_id _)⟩
+  theorem rename_eq_self {f : Nat → Nat} {v : Vertex S} (h : ∀ x ∈ v.names, f x = x) :
+      v.rename f = v := by
+    cases v with
+    | mk box ins outs =>
+      simp only [names, List.mem_append] at h
+      simp only [rename, Vertex.mk.injEq, true_and]
+      exact ⟨(List.map_congr_left (g := id) fun x hx => h x (.inl hx)).trans (List.map_id _),
+        (List.map_congr_left (g := id) fun x hx => h x (.inr hx)).trans (List.map_id _)⟩
 
 end Vertex
 

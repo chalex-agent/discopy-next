@@ -27,33 +27,33 @@ The model mirrors `discopy/monoidal.py` as of `b66485d`.
 -/
 
 namespace DisCoLean.Monoidal.Term
-open DisCoLean.Monoidal.Staircase
-open DisCoLean.Monoidal (StrictPremonoidal)
+  open DisCoLean.Monoidal.Staircase
+  open DisCoLean.Monoidal (StrictPremonoidal)
 
-/-- A monoidal signature whose boxes have one output each. -/
-structure Signature where
-  Ob : Type
-  Box : Type
-  dom : Box → List Ob
-  cod : Box → Ob
+  /-- A monoidal signature whose boxes have one output each. -/
+  structure Signature where
+    Ob : Type
+    Box : Type
+    dom : Box → List Ob
+    cod : Box → Ob
 
-/-- The signature of the diagrams of the boxes, each of one output. -/
-abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Signature :=
-  ⟨S.Ob, S.Box, S.dom, fun f => [S.cod f]⟩
+  /-- The signature of the diagrams of the boxes, each of one output. -/
+  abbrev Signature.diagrams (S : Signature) : DisCoLean.Monoidal.Signature :=
+    ⟨S.Ob, S.Box, S.dom, fun f => [S.cod f]⟩
 
-mutual
-/-- `Γ ⊢ e : b`, a term with no stack. -/
-inductive Open (S : Signature) : List S.Ob → S.Ob → Type
-  | var (x : S.Ob) : Open S [x] x
-  | call {Γ : List S.Ob} (f : S.Box) : Args S Γ (S.dom f) → Open S Γ (S.cod f)
-  | letIn {Γ₁ Γ₂ Δ : List S.Ob} {a b : S.Ob} :
-      Open S Δ a → Open S (Γ₁ ++ [a] ++ Γ₂) b → Open S (Γ₁ ++ Δ ++ Γ₂) b
+  mutual
+  /-- `Γ ⊢ e : b`, a term with no stack. -/
+  inductive Open (S : Signature) : List S.Ob → S.Ob → Type
+    | var (x : S.Ob) : Open S [x] x
+    | call {Γ : List S.Ob} (f : S.Box) : Args S Γ (S.dom f) → Open S Γ (S.cod f)
+    | letIn {Γ₁ Γ₂ Δ : List S.Ob} {a b : S.Ob} :
+        Open S Δ a → Open S (Γ₁ ++ [a] ++ Γ₂) b → Open S (Γ₁ ++ Δ ++ Γ₂) b
 
-/-- A list of terms, one for each wire of `Δ`, their contexts side by side. -/
-inductive Args (S : Signature) : List S.Ob → List S.Ob → Type
-  | nil : Args S [] []
-  | cons {Γ Γ' : List S.Ob} {a : S.Ob} {Δ : List S.Ob} :
-      Open S Γ a → Args S Γ' Δ → Args S (Γ ++ Γ') (a :: Δ)
+  /-- A list of terms, one for each wire of `Δ`, their contexts side by side. -/
+  inductive Args (S : Signature) : List S.Ob → List S.Ob → Type
+    | nil : Args S [] []
+    | cons {Γ Γ' : List S.Ob} {a : S.Ob} {Δ : List S.Ob} :
+        Open S Γ a → Args S Γ' Δ → Args S (Γ ++ Γ') (a :: Δ)
 end
 
 variable {S : Signature} [DecidableEq S.Ob]

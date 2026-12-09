@@ -234,7 +234,7 @@ example : (Braided.Diagram.braidWord (Braided.BraidWord.id X)).inside.length = 0
 
 def twist : Balanced.Twist signature := Balanced.Twist.ofAtom X
 
-example : twist.dagger.isDagger = true := rfl
+example : twist.dagger.is_dagger = true := rfl
 example : twist ≠ twist.dagger := by decide
 example : Symmetric.Braid signature := Symmetric.Swap.ofAtoms X Y
 #check_failure Balanced.Twist.ofAtom (X.tensor Y)
@@ -263,7 +263,7 @@ example : Hom Symmetric.Diagram.category t.dom t.cod := Symmetric.Diagram.fromBa
 
 example : Hom Braided.Diagram.category (A.tensor B) (A.tensor B) :=
   Braided.Diagram.category.comp (Braided.Diagram.braid A B)
-    (Braided.Diagram.braidInverse A B)
+    (Braided.Diagram.braid_inverse A B)
 
 example : Hom Balanced.Diagram.category A A := Balanced.Diagram.twist A
 
@@ -335,60 +335,60 @@ end ModelContracts
 
 namespace ColouredRegions
 
-open DisCoLean
-open Monoidal.Colouring
+  open DisCoLean
+  open Monoidal.Colouring
 
--- One scalar lives at region 2; the other generator spans 0 → 1 → 2.
-abbrev signature : Monoidal.Signature :=
-  ⟨Bool, Bool, (fun b => if b then [false, true] else []),
-    (fun b => if b then [false, true] else [])⟩
+  -- One scalar lives at region 2; the other generator spans 0 → 1 → 2.
+  abbrev signature : Monoidal.Signature :=
+    ⟨Bool, Bool, (fun b => if b then [false, true] else []),
+      (fun b => if b then [false, true] else [])⟩
 
-abbrev colouring : Monoidal.Colouring signature where
-  Region := Nat
-  source b := if b then 1 else 0
-  target b := if b then 2 else 1
-  boxRegion b := if b then 0 else 2
-  domTyped b := by cases b <;> decide
-  codTyped b := by cases b <;> decide
-  parallel b := rfl
+  abbrev colouring : Monoidal.Colouring signature where
+    Region := Nat
+    source b := if b then 1 else 0
+    target b := if b then 2 else 1
+    boxRegion b := if b then 0 else 2
+    domTyped b := by cases b <;> decide
+    codTyped b := by cases b <;> decide
+    parallel b := rfl
 
-abbrev plumbing := Monoidal.Plumbing.ty signature
+  abbrev plumbing := Monoidal.Plumbing.ty signature
 
-def X : colouring.Ty := ⟨0, [false], by decide⟩
-def Y : colouring.Ty := ⟨1, [true], by decide⟩
+  def X : colouring.Ty := ⟨0, [false], by decide⟩
+  def Y : colouring.Ty := ⟨1, [true], by decide⟩
 
-example : (colouring.objectCategory.comp ⟨X, rfl, rfl⟩ ⟨Y, rfl, rfl⟩).val.inside =
-    [false, true] := rfl
+  example : (colouring.objectCategory.comp ⟨X, rfl, rfl⟩ ⟨Y, rfl, rfl⟩).val.inside =
+      [false, true] := rfl
 
--- Reversed noncomposable wires are rejected, not silently concatenated.
-example : ¬ Cat.Composable colouring.wireGraph 0 [true, false] := by decide
+  -- Reversed noncomposable wires are rejected, not silently concatenated.
+  example : ¬ Cat.Composable colouring.wireGraph 0 [true, false] := by decide
 
-example : (Cat.Arrow.id (G := colouring.wireGraph) 0 : colouring.Ty) ≠
-    Cat.Arrow.id (G := colouring.wireGraph) 1 := by decide
+  example : (Cat.Arrow.id (G := colouring.wireGraph) 0 : colouring.Ty) ≠
+      Cat.Arrow.id (G := colouring.wireGraph) 1 := by decide
 
-example : componentsTyped (C := colouring) (P := plumbing) 0 [.box true] := by decide
-example : ¬ componentsTyped (C := colouring) (P := plumbing) 0 [.box false] := by decide
-example : componentsTyped (C := colouring) (P := plumbing) 2 [.box false] := by decide
+  example : componentsTyped (C := colouring) (P := plumbing) 0 [.box true] := by decide
+  example : ¬ componentsTyped (C := colouring) (P := plumbing) 0 [.box false] := by decide
+  example : componentsTyped (C := colouring) (P := plumbing) 2 [.box false] := by decide
 
-def scalar : Diagram colouring plumbing := Diagram.box false
+  def scalar : Diagram colouring plumbing := Diagram.box false
 
-example : (Diagram.twoCategory (C := colouring) (P := plumbing)).objects =
-    colouring.objectCategory.toUnindexedCategory := rfl
+  example : (Diagram.twoCategory (C := colouring) (P := plumbing)).objects =
+      colouring.objectCategory.toUnindexedCategory := rfl
 
-example : scalar.dom.dom = 2 := rfl
-example : scalar.dom.inside = [] := rfl
-example : scalar.cod.dom = 2 := rfl
+  example : scalar.dom.dom = 2 := rfl
+  example : scalar.dom.inside = [] := rfl
+  example : scalar.cod.dom = 2 := rfl
 
--- Well-typed input is not enough: the permuted output must typecheck too.
-def reversed : Symmetric.Permutation signature :=
-  Symmetric.Permutation.ofList (Monoidal.Ty.ofList [false, true]) [1, 0]
+  -- Well-typed input is not enough: the permuted output must typecheck too.
+  def reversed : Symmetric.Permutation signature :=
+    Symmetric.Permutation.ofList (Monoidal.Ty.ofList [false, true]) [1, 0]
 
-example : ¬ componentTyped (C := colouring)
-    (P := Symmetric.Plumbing.permutation signature) 0 (.plumbing reversed) := by decide
+  example : ¬ componentTyped (C := colouring)
+      (P := Symmetric.Plumbing.permutation signature) 0 (.plumbing reversed) := by decide
 
--- Singleton-region enrichment preserves and computes on the original word.
-example : (Diagram.forget (lift
-    (Monoidal.Diagram.box (P := plumbing) true))).val.inside.length = 1 := by decide
+  -- Singleton-region enrichment preserves and computes on the original word.
+  example : (Diagram.forget (lift
+      (Monoidal.Diagram.box (P := plumbing) true))).val.inside.length = 1 := by decide
 
 end ColouredRegions
 
@@ -433,13 +433,13 @@ example : ¬ (Diagram.decode X [(.box 4, 0)] : Diagram P) ≈ Diagram.decode X [
 def four : Diagram P :=
   DisCoLean.Cat.Arrow.box (Layer.ofComponents [.box 0, .box 1, .box 0, .box 1])
 example : four.isStaircase = false := by decide
-example : four.toStaircases.length = 4 := by decide
+example : four.to_staircases.length = 4 := by decide
 example : (Diagram.orbit four).length = 24 := by decide
 
 example : Diagram.normalize false gf = [fg] := by decide
 example : Diagram.normalize false fg = [] := by decide
 example : Diagram.normalize true fg = [gf] := by decide
-example : (Diagram.normalForm gf (_h := by decide)).val = fg := by decide
+example : (Diagram.normal_form gf (_h := by decide)).val = fg := by decide
 
 def s0s1 : Diagram P := Diagram.decode Ty.unit [(.box 4, 0), (.box 5, 0)]
 def s1s0 : Diagram P := Diagram.decode Ty.unit [(.box 5, 0), (.box 4, 0)]
@@ -448,10 +448,10 @@ example : ¬ Diagram.normalisable s0s1 := by decide
 
 -- The normal form is complete on boundary-connected diagrams: two scalars are
 -- not, nor is a scalar beside a wire, but one scalar alone is connected.
-example : es.boundaryConnected = true := by decide
-example : s0s1.boundaryConnected = false := by decide
-example : (Diagram.decode X [(.box 4, 0)] : Diagram P).boundaryConnected = false := by decide
-example : (Diagram.decode Ty.unit [(.box 4, 0)] : Diagram P).boundaryConnected = true := by decide
+example : es.is_boundary_connected = true := by decide
+example : s0s1.is_boundary_connected = false := by decide
+example : (Diagram.decode X [(.box 4, 0)] : Diagram P).is_boundary_connected = false := by decide
+example : (Diagram.decode Ty.unit [(.box 4, 0)] : Diagram P).is_boundary_connected = true := by decide
 
 -- Python's biased tensor: `f @ g == f @ X >> X @ g`, and whiskering twice
 -- merges the wires into one component, as `Layer.normalise` does.

@@ -26,10 +26,10 @@ theorem toPath_def (f : S.Box) (e : Open S a (S.dom f)) (e' : Open S a b)
 
 /-- Beta reduction substitutes the expression of each `let` for the
 variable of its body. -/
-theorem normalForm_def (f : S.Box) (e : Open S a (S.dom f)) (e' : Open S a b)
+theorem normal_form_def (f : S.Box) (e : Open S a (S.dom f)) (e' : Open S a b)
     (body : Open S b c) :
-    (Open.var a).normalForm = .var a ∧ (Open.call f e).normalForm = .call f e.normalForm
-    ∧ (Open.letIn e' body).normalForm = body.normalForm.subst e'.normalForm :=
+    (Open.var a).normal_form = .var a ∧ (Open.call f e).normal_form = .call f e.normal_form
+    ∧ (Open.letIn e' body).normal_form = body.normal_form.subst e'.normal_form :=
   ⟨rfl, rfl, rfl⟩
 
 /-- An arrow reads as the kappa of the variable under its boxes, and eta
@@ -45,13 +45,13 @@ theorem eta (t : Closed S a b) : t.expand.toPath = t.toPath := t.toPath_expand
 
 /-- `normal_form_soundness`: a term and its normal form have one arrow.
 Rules out: a substitution that puts the expression after the body. -/
-theorem normal_form_soundness (e : Open S a b) : e.normalForm.toPath = e.toPath :=
-  e.toPath_normalForm
+theorem normal_form_soundness (e : Open S a b) : e.normal_form.toPath = e.toPath :=
+  e.toPath_normal_form
 
 /-- `normal_form_idempotence`.
 Rules out: a normal form that contracts only the outermost `let`. -/
 theorem normal_form_idempotence (e : Open S a b) :
-    e.normalForm.normalForm = e.normalForm := e.normalForm_normalForm
+    e.normal_form.normal_form = e.normal_form := e.normal_form_normal_form
 
 /-- `normal_form_completeness`: the normal form of the eta expansion of a
 term is the reading of its arrow, so two terms are equal up to beta and eta
@@ -60,9 +60,9 @@ Rules out: a normal form that keeps a `let`. The model is nameless, so the
 shadowing that keeps one in the Python (`rel-int/discopy-next#704`) has no
 counterpart here. -/
 theorem normal_form_completeness (t : Closed S a b) (e e' : Open S a b) :
-    t.expand.normalForm = t.toPath.read
-    ∧ (e.normalForm = e'.normalForm ↔ e.toPath = e'.toPath) :=
-  ⟨t.normalForm_expand, Open.normalForm_eq_iff e e'⟩
+    t.expand.normal_form = t.toPath.read
+    ∧ (e.normal_form = e'.normal_form ↔ e.toPath = e'.toPath) :=
+  ⟨t.normal_form_expand, Open.normal_form_eq_iff e e'⟩
 
 /-- `reading`: reading is a section of evaluation.
 Rules out: a reading that drops the identity boxes of a path. -/
@@ -81,8 +81,8 @@ theorem eval_factors (C : _root_.DisCoLean.Cat.Category) (ob : S.Ob → C.Ob)
     (ar : S.Box → C.Hom) (hdom : ∀ f, C.dom (ar f) = ob (S.dom f))
     (hcod : ∀ f, C.cod (ar f) = ob (S.cod f)) (e : Open S a b) (t : Closed S a b) :
     e.eval C ob ar = e.toPath.eval C ob ar ∧ t.eval C ob ar = t.toPath.eval C ob ar
-    ∧ e.normalForm.eval C ob ar = e.eval C ob ar :=
+    ∧ e.normal_form.eval C ob ar = e.eval C ob ar :=
   ⟨e.eval_eq C ob ar hdom hcod, t.eval_eq C ob ar hdom hcod,
-    e.eval_normalForm C ob ar hdom hcod⟩
+    e.eval_normal_form C ob ar hdom hcod⟩
 
 end DisCoLean.Statements.Cat

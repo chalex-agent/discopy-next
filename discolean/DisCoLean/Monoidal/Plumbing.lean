@@ -69,7 +69,7 @@ theorem Plumbing.cod_tensor {A B C D : Ty S}
     P.cod (P.category.tensor f g).val = B.tensor D := by
   simpa only [P.tensorOb] using (P.category.tensor f g).property.2
 
-/-- Plumbing whose every arrow is wires, as `Plumbing.ty`: the items of a
+/-- Plumbing whose every arrow is wires, as `Plumbing.ty`: the boxes_and_offsets of a
 layer are then its boxes. Interchange is undone by another interchange only
 then: a box with no input interchanged below a permutation widens it, and
 the wider permutation does not interchange back, in Python as here. -/

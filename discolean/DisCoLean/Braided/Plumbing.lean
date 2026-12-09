@@ -10,7 +10,7 @@ def Plumbing.braidWord (S : Signature) [DecidableEq S.Ob] : Plumbing S where
     dom := BraidWord.dom
     cod := BraidWord.cod
     id X := ⟨BraidWord.id X, sorry⟩
-    comp b c := ⟨BraidWord.comp b.val c.val (b.property.2.trans c.property.1.symm), sorry⟩
+    comp b c := ⟨BraidWord.compose b.val c.val (b.property.2.trans c.property.1.symm), sorry⟩
     tensor b c := ⟨BraidWord.tensor b.val c.val, sorry⟩
     tensorOb := Ty.tensor
     unitOb := Ty.unit

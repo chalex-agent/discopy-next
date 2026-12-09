@@ -92,60 +92,60 @@ macro "typing" : tactic => `(tactic| simp [*, Category.dom_id, Category.cod_id,
 
 namespace StrictFeedback
 
-variable (C : StrictFeedback.{u, v})
+  variable (C : StrictFeedback.{u, v})
 
-/-- Composing with an identity on the left, given the domain. -/
-theorem id_comp_of {X : C.Ob} {f : C.Hom} (dom_f : C.dom f = X) :
-    C.comp (C.id X) f = f := by
-  rw [← dom_f, C.id_comp]
+  /-- Composing with an identity on the left, given the domain. -/
+  theorem id_comp_of {X : C.Ob} {f : C.Hom} (dom_f : C.dom f = X) :
+      C.comp (C.id X) f = f := by
+    rw [← dom_f, C.id_comp]
 
-/-- Composing with an identity on the right, given the codomain. -/
-theorem comp_id_of {X : C.Ob} {f : C.Hom} (cod_f : C.cod f = X) :
-    C.comp f (C.id X) = f := by
-  rw [← cod_f, C.comp_id]
+  /-- Composing with an identity on the right, given the codomain. -/
+  theorem comp_id_of {X : C.Ob} {f : C.Hom} (cod_f : C.cod f = X) :
+      C.comp f (C.id X) = f := by
+    rw [← cod_f, C.comp_id]
 
-/-- Replace two morphisms composed before a third. -/
-theorem comp_comp_left {a b a' b' : C.Hom} (f : C.Hom)
-    (equal : C.comp a b = C.comp a' b') (composable : C.cod a = C.dom b)
-    (cod_b : C.cod b = C.dom f) (composable' : C.cod a' = C.dom b')
-    (cod_b' : C.cod b' = C.dom f) :
-    C.comp a (C.comp b f) = C.comp a' (C.comp b' f) := by
-  rw [← C.assoc _ _ _ composable cod_b, equal, C.assoc _ _ _ composable' cod_b']
+  /-- Replace two morphisms composed before a third. -/
+  theorem comp_comp_left {a b a' b' : C.Hom} (f : C.Hom)
+      (equal : C.comp a b = C.comp a' b') (composable : C.cod a = C.dom b)
+      (cod_b : C.cod b = C.dom f) (composable' : C.cod a' = C.dom b')
+      (cod_b' : C.cod b' = C.dom f) :
+      C.comp a (C.comp b f) = C.comp a' (C.comp b' f) := by
+    rw [← C.assoc _ _ _ composable cod_b, equal, C.assoc _ _ _ composable' cod_b']
 
-/-- Replace two morphisms composed after a third. -/
-theorem comp_comp_right {a b a' b' : C.Hom} (f : C.Hom)
-    (equal : C.comp a b = C.comp a' b') (dom_a : C.cod f = C.dom a)
-    (composable : C.cod a = C.dom b) (dom_a' : C.cod f = C.dom a')
-    (composable' : C.cod a' = C.dom b') :
-    C.comp (C.comp f a) b = C.comp (C.comp f a') b' := by
-  rw [C.assoc _ _ _ dom_a composable, equal, ← C.assoc _ _ _ dom_a' composable']
+  /-- Replace two morphisms composed after a third. -/
+  theorem comp_comp_right {a b a' b' : C.Hom} (f : C.Hom)
+      (equal : C.comp a b = C.comp a' b') (dom_a : C.cod f = C.dom a)
+      (composable : C.cod a = C.dom b) (dom_a' : C.cod f = C.dom a')
+      (composable' : C.cod a' = C.dom b') :
+      C.comp (C.comp f a) b = C.comp (C.comp f a') b' := by
+    rw [C.assoc _ _ _ dom_a composable, equal, ← C.assoc _ _ _ dom_a' composable']
 
-/-- Feedback is natural in its domain. -/
-theorem tightening_left (X Y M : C.Ob) (f g : C.Hom)
-    (dom_f : C.dom f = C.tensor X (C.delayOb M)) (cod_f : C.cod f = C.tensor Y M)
-    (cod_g : C.cod g = X) :
-    C.feedback (C.dom g) Y M (C.comp (C.whiskerRight g (C.delayOb M)) f)
-      = C.comp g (C.feedback X Y M f) := by
-  have composable : C.cod (C.whiskerRight g (C.delayOb M)) = C.dom f := by typing
-  have key := C.tightening X Y M f g (C.id Y) dom_f cod_f cod_g (C.dom_id Y)
-  rw [C.id_whiskerRight, C.cod_id,
-    C.comp_id_of (f := C.comp (C.whiskerRight g (C.delayOb M)) f)
-      ((C.cod_comp _ _ composable).trans cod_f),
-    C.comp_id_of (f := C.comp g (C.feedback X Y M f))] at key
-  · exact key
-  · rw [C.cod_comp _ _ (cod_g.trans (C.dom_feedback X Y M f dom_f cod_f).symm),
-      C.cod_feedback X Y M f dom_f cod_f]
+  /-- Feedback is natural in its domain. -/
+  theorem tightening_left (X Y M : C.Ob) (f g : C.Hom)
+      (dom_f : C.dom f = C.tensor X (C.delayOb M)) (cod_f : C.cod f = C.tensor Y M)
+      (cod_g : C.cod g = X) :
+      C.feedback (C.dom g) Y M (C.comp (C.whiskerRight g (C.delayOb M)) f)
+        = C.comp g (C.feedback X Y M f) := by
+    have composable : C.cod (C.whiskerRight g (C.delayOb M)) = C.dom f := by typing
+    have key := C.tightening X Y M f g (C.id Y) dom_f cod_f cod_g (C.dom_id Y)
+    rw [C.id_whiskerRight, C.cod_id,
+      C.comp_id_of (f := C.comp (C.whiskerRight g (C.delayOb M)) f)
+        ((C.cod_comp _ _ composable).trans cod_f),
+      C.comp_id_of (f := C.comp g (C.feedback X Y M f))] at key
+    · exact key
+    · rw [C.cod_comp _ _ (cod_g.trans (C.dom_feedback X Y M f dom_f cod_f).symm),
+        C.cod_feedback X Y M f dom_f cod_f]
 
-/-- Feedback is natural in its codomain. -/
-theorem tightening_right (X Y M : C.Ob) (f h : C.Hom)
-    (dom_f : C.dom f = C.tensor X (C.delayOb M)) (cod_f : C.cod f = C.tensor Y M)
-    (dom_h : C.dom h = Y) :
-    C.feedback X (C.cod h) M (C.comp f (C.whiskerRight h M))
-      = C.comp (C.feedback X Y M f) h := by
-  have key := C.tightening X Y M f (C.id X) h dom_f cod_f (C.cod_id X) dom_h
-  rw [C.id_whiskerRight, C.dom_id, C.id_comp_of dom_f,
-    C.id_comp_of (C.dom_feedback X Y M f dom_f cod_f)] at key
-  exact key
+  /-- Feedback is natural in its codomain. -/
+  theorem tightening_right (X Y M : C.Ob) (f h : C.Hom)
+      (dom_f : C.dom f = C.tensor X (C.delayOb M)) (cod_f : C.cod f = C.tensor Y M)
+      (dom_h : C.dom h = Y) :
+      C.feedback X (C.cod h) M (C.comp f (C.whiskerRight h M))
+        = C.comp (C.feedback X Y M f) h := by
+    have key := C.tightening X Y M f (C.id X) h dom_f cod_f (C.cod_id X) dom_h
+    rw [C.id_whiskerRight, C.dom_id, C.id_comp_of dom_f,
+      C.id_comp_of (C.dom_feedback X Y M f dom_f cod_f)] at key
+    exact key
 
 end StrictFeedback
 

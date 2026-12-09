@@ -32,55 +32,55 @@ structure Function where
 
 namespace Function
 
-/-- The size of the codomain, the length of the list. -/
-def cod (f : Function) : ℕ := f.inside.length
+  /-- The size of the codomain, the length of the list. -/
+  def cod (f : Function) : ℕ := f.inside.length
 
-/-- `Function.id`: each output a copy of the input of the same index. -/
-def id (n : ℕ) : Function := ⟨List.range n, n, sorry⟩
+  /-- `Function.id`: each output a copy of the input of the same index. -/
+  def id (n : ℕ) : Function := ⟨List.range n, n, sorry⟩
 
-/-- `Function.then`, read backwards: output `i` of `f >> g` is input
-`f.inside[g.inside[i]]`, of functions that compose, where the Python raises
-`AxiomError`. -/
-def comp (f g : Function) (h : f.cod = g.dom := by typecheck) : Function :=
-  ⟨g.inside.map (f.inside.getD · 0), f.dom, sorry⟩
+  /-- `Function.then`, read backwards: output `i` of `f >> g` is input
+  `f.inside[g.inside[i]]`, of functions that compose, where the Python raises
+  `AxiomError`. -/
+  def comp (f g : Function) (h : f.cod = g.dom := by typecheck) : Function :=
+    ⟨g.inside.map (f.inside.getD · 0), f.dom, sorry⟩
 
-/-- `Function.tensor`: the disjoint union, `g` shifted past `f`. -/
-def tensor (f g : Function) : Function :=
-  ⟨f.inside ++ g.inside.map (· + f.dom), f.dom + g.dom, sorry⟩
+  /-- `Function.tensor`: the disjoint union, `g` shifted past `f`. -/
+  def tensor (f g : Function) : Function :=
+    ⟨f.inside ++ g.inside.map (· + f.dom), f.dom + g.dom, sorry⟩
 
-/-- `Function.swap`. -/
-def swap (m n : ℕ) : Function :=
-  ⟨(List.range n).map (· + m) ++ List.range m, m + n, sorry⟩
+  /-- `Function.swap`. -/
+  def swap (m n : ℕ) : Function :=
+    ⟨(List.range n).map (· + m) ++ List.range m, m + n, sorry⟩
 
-/-- `Function.copy`: `n` copies of one input. -/
-def copy (n : ℕ) : Function := ⟨List.replicate n 0, 1, sorry⟩
+  /-- `Function.copy`: `n` copies of one input. -/
+  def copy (n : ℕ) : Function := ⟨List.replicate n 0, 1, sorry⟩
 
-instance : Str Function := ⟨fun f => s!"Function({f.inside}, dom={f.dom})"⟩
+  instance : Str Function := ⟨fun f => s!"Function({f.inside}, dom={f.dom})"⟩
 
-instance setoid : Setoid Function := ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
+  instance setoid : Setoid Function := ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
 
-/-- Functions are a monoidal category on the natural numbers, with typing
-proofs bundled in its homs. -/
-instance category : ABC.MonoidalCategory ℕ Function where
-  dom := dom
-  cod := cod
-  id X := ⟨id X, sorry⟩
-  comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm), sorry⟩
-  tensor f g := ⟨tensor f.val g.val, sorry⟩
-  tensorOb := (· + ·)
-  unitOb := 0
-  tensorOb_assoc := Nat.add_assoc
-  unitOb_tensor := Nat.zero_add
-  tensorOb_unit := Nat.add_zero
+  /-- Functions are a monoidal category on the natural numbers, with typing
+  proofs bundled in its homs. -/
+  instance category : ABC.MonoidalCategory ℕ Function where
+    dom := dom
+    cod := cod
+    id X := ⟨id X, sorry⟩
+    comp f g := ⟨comp f.val g.val (f.property.2.trans g.property.1.symm), sorry⟩
+    tensor f g := ⟨tensor f.val g.val, sorry⟩
+    tensorOb := (· + ·)
+    unitOb := 0
+    tensorOb_assoc := Nat.add_assoc
+    unitOb_tensor := Nat.zero_add
+    tensorOb_unit := Nat.add_zero
 
-theorem laws : ABC.MonoidalCategory.Laws category := sorry
+  theorem laws : ABC.MonoidalCategory.Laws category := sorry
 
-/-- A function read backwards is a map of `Fin`s from codomain to domain:
-the hom-sets of `FintypeCat`'s opposite on the finite ordinals. -/
-def toFin (f : Function) : Fin f.cod → Fin f.dom := sorry
+  /-- A function read backwards is a map of `Fin`s from codomain to domain:
+  the hom-sets of `FintypeCat`'s opposite on the finite ordinals. -/
+  def toFin (f : Function) : Fin f.cod → Fin f.dom := sorry
 
-theorem toFin_injective (f g : Function) (dom : f.dom = g.dom) (cod : f.cod = g.cod)
-    (h : ∀ i, (f.toFin i : ℕ) = g.toFin (Fin.cast cod i)) : f = g := sorry
+  theorem toFin_injective (f g : Function) (dom : f.dom = g.dom) (cod : f.cod = g.cod)
+      (h : ∀ i, (f.toFin i : ℕ) = g.toFin (Fin.cast cod i)) : f = g := sorry
 
 end Function
 
@@ -90,26 +90,26 @@ def Permutation := {f : Function // f.cod = f.dom ∧ f.inside.Nodup}
 
 namespace Permutation
 
-instance : Coe Permutation Function := ⟨Subtype.val⟩
+  instance : Coe Permutation Function := ⟨Subtype.val⟩
 
-instance : DecidableEq Permutation := inferInstanceAs (DecidableEq (Subtype _))
+  instance : DecidableEq Permutation := inferInstanceAs (DecidableEq (Subtype _))
 
-/-- `Permutation.then`: the composite of two permutations is one, a second
-name for the method the Python inherits and narrows. -/
-def comp (p q : Permutation) (h : p.1.cod = q.1.dom := by typecheck) : Permutation :=
-  ⟨Function.comp p q h, sorry⟩
+  /-- `Permutation.then`: the composite of two permutations is one, a second
+  name for the method the Python inherits and narrows. -/
+  def comp (p q : Permutation) (h : p.1.cod = q.1.dom := by typecheck) : Permutation :=
+    ⟨Function.comp p q h, sorry⟩
 
-theorem comp_val (p q : Permutation) (h : p.1.cod = q.1.dom) :
-    (comp p q h : Function) = Function.comp p q h := rfl
+  theorem comp_val (p q : Permutation) (h : p.1.cod = q.1.dom) :
+      (comp p q h : Function) = Function.comp p q h := rfl
 
-def tensor (p q : Permutation) : Permutation := ⟨Function.tensor p q, sorry⟩
+  def tensor (p q : Permutation) : Permutation := ⟨Function.tensor p q, sorry⟩
 
-def id (n : ℕ) : Permutation := ⟨Function.id n, sorry⟩
+  def id (n : ℕ) : Permutation := ⟨Function.id n, sorry⟩
 
-def swap (m n : ℕ) : Permutation := ⟨Function.swap m n, sorry⟩
+  def swap (m n : ℕ) : Permutation := ⟨Function.swap m n, sorry⟩
 
-/-- A permutation is a permutation of `Fin n` in Mathlib's sense. -/
-def toPerm : Permutation ≃ Σ n, Equiv.Perm (Fin n) := sorry
+  /-- A permutation is a permutation of `Fin n` in Mathlib's sense. -/
+  def toPerm : Permutation ≃ Σ n, Equiv.Perm (Fin n) := sorry
 
 end Permutation
 
@@ -130,35 +130,35 @@ structure Cospan where
 
 namespace Cospan
 
-def dom (c : Cospan) : ℕ := c.left.length
-def cod (c : Cospan) : ℕ := c.right.length
+  def dom (c : Cospan) : ℕ := c.left.length
+  def cod (c : Cospan) : ℕ := c.right.length
 
-/-- `Cospan(left, right, apex)`: the points renumbered as
-`Cospan.__post_init__` renumbers them, so that two isomorphic cospans are
-equal, of legs in range, where the Python raises `ValueError`. -/
-def ofLegs (left right : List ℕ) (apex : ℕ)
-    (h : (left ++ right).all (· < apex) = true := by typecheck) : Cospan := sorry
+  /-- `Cospan(left, right, apex)`: the points renumbered as
+  `Cospan.__post_init__` renumbers them, so that two isomorphic cospans are
+  equal, of legs in range, where the Python raises `ValueError`. -/
+  def ofLegs (left right : List ℕ) (apex : ℕ)
+      (h : (left ++ right).all (· < apex) = true := by typecheck) : Cospan := sorry
 
-/-- `Cospan.then`: the pushout, glueing `c.right` to `d.left`, of cospans
-that compose, where the Python raises `AxiomError`. -/
-def comp (c d : Cospan) (h : c.cod = d.dom := by typecheck) : Cospan := sorry
+  /-- `Cospan.then`: the pushout, glueing `c.right` to `d.left`, of cospans
+  that compose, where the Python raises `AxiomError`. -/
+  def comp (c d : Cospan) (h : c.cod = d.dom := by typecheck) : Cospan := sorry
 
-/-- `Cospan.tensor`: the disjoint union. -/
-def tensor (c d : Cospan) : Cospan :=
-  ⟨c.left ++ d.left.map (· + c.apex), c.right ++ d.right.map (· + c.apex),
-    c.apex + d.apex, sorry, sorry⟩
+  /-- `Cospan.tensor`: the disjoint union. -/
+  def tensor (c d : Cospan) : Cospan :=
+    ⟨c.left ++ d.left.map (· + c.apex), c.right ++ d.right.map (· + c.apex),
+      c.apex + d.apex, sorry, sorry⟩
 
-def id (n : ℕ) : Cospan := ⟨List.range n, List.range n, n, sorry, sorry⟩
+  def id (n : ℕ) : Cospan := ⟨List.range n, List.range n, n, sorry, sorry⟩
 
-instance setoid : Setoid Cospan := ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
+  instance setoid : Setoid Cospan := ⟨Eq, ⟨Eq.refl, Eq.symm, Eq.trans⟩⟩
 
-/-- A function is a cospan with the identity on its domain as left leg,
-the inclusion `markov ↪ frobenius` of plumbings. -/
-def ofFunction (f : Function) : Cospan := ofLegs (List.range f.dom) f.inside f.dom sorry
+  /-- A function is a cospan with the identity on its domain as left leg,
+  the inclusion `markov ↪ frobenius` of plumbings. -/
+  def ofFunction (f : Function) : Cospan := ofLegs (List.range f.dom) f.inside f.dom sorry
 
-/-- Its points are already numbered in order: the domain reaches each of
-them first, in order. -/
-theorem ofFunction_left (f : Function) : (ofFunction f).left = List.range f.dom := sorry
+  /-- Its points are already numbered in order: the domain reaches each of
+  them first, in order. -/
+  theorem ofFunction_left (f : Function) : (ofFunction f).left = List.range f.dom := sorry
 
 end Cospan
 

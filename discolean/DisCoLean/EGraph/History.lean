@@ -18,15 +18,15 @@ deriving DecidableEq, Repr
 
 namespace Graph
 
-/-- The e-graph after an operation. -/
-def apply (g : Graph) : Operation → Graph
-  | .add head det arity inputs => (g.add head det arity inputs).1
-  | .merge spiders => g.merge spiders
-  | .rebuild => g.rebuild
+  /-- The e-graph after an operation. -/
+  def apply (g : Graph) : Operation → Graph
+    | .add head det arity inputs => (g.add head det arity inputs).1
+    | .merge spiders => g.merge spiders
+    | .rebuild => g.rebuild
 
-/-- The e-graph after each operation in turn, `History.fold`. -/
-def fold (g : Graph) (operations : List Operation) : Graph :=
-  operations.foldl apply g
+  /-- The e-graph after each operation in turn, `History.fold`. -/
+  def fold (g : Graph) (operations : List Operation) : Graph :=
+    operations.foldl apply g
 
 end Graph
 

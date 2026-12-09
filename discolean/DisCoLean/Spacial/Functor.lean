@@ -12,11 +12,11 @@ abbrev Functor (S : Monoidal.Signature) (Ob Ar : Type)
 
 namespace Functor
 
-def toModel (D : ABC.SpacialCategory.Model Ob Ar) (laws : D.Laws)
-    (F : @Functor S Ob Ar D.toSpacialCategory) :
-    (Diagram.model (S := S)).Functor D where
-  toMonoidalCategory := Monoidal.Functor.toModel D.toMonoidalCategoryModel
-    laws.toMonoidalCategory F
+  def toModel (D : ABC.SpacialCategory.Model Ob Ar) (laws : D.Laws)
+      (F : @Functor S Ob Ar D.toSpacialCategory) :
+      (Diagram.model (S := S)).Functor D where
+    toMonoidalCategory := Monoidal.Functor.toModel D.toMonoidalCategoryModel
+      laws.toMonoidalCategory F
 
 end Functor
 end DisCoLean.Spacial

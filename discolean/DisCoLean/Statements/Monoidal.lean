@@ -87,10 +87,10 @@ variable {S : Signature}
 theorem layer_def (l : Layer S) : l.dom = l.left ++ S.dom l.box ++ l.right
     ∧ l.cod = l.left ++ S.cod l.box ++ l.right := ⟨rfl, rfl⟩
 
-/-- A diagram is a domain and its items, as `Diagram.encode` writes them:
+/-- A diagram is a domain and its boxes_and_offsets, as `Diagram.encode` writes them:
 each box at its offset, decoded to a list of layers, each starting where the
 previous one ends.
-Rules out: items that do not fit, which Python's `Diagram.decode` rejects. -/
+Rules out: boxes_and_offsets that do not fit, which Python's `Diagram.decode` rejects. -/
 theorem diagram_def (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
     (b : S.Box) (o : Nat) (I : List (S.Box × Nat)) :
     (Composable X [] ↔ True) ∧ codFrom X [] = X
@@ -100,7 +100,7 @@ theorem diagram_def (X : List S.Ob) (l : Layer S) (ls : List (Layer S))
     ∧ decode X ((b, o) :: I) = Layer.at X b o :: decode (Layer.at X b o).cod I
     ∧ (Fits X ((b, o) :: I) ↔ o + (S.dom b).length ≤ X.length
       ∧ (Layer.at X b o).dom = X ∧ Fits (Layer.at X b o).cod I)
-    ∧ ∀ f : Diagram S, f.inside = decode f.dom f.items
+    ∧ ∀ f : Diagram S, f.inside = decode f.dom f.boxes_and_offsets
       ∧ Composable f.dom f.inside ∧ f.cod = codFrom f.dom f.inside :=
   ⟨Iff.rfl, rfl, Iff.rfl, rfl, rfl, rfl, Iff.rfl, fun f => ⟨rfl, f.composable, rfl⟩⟩
 

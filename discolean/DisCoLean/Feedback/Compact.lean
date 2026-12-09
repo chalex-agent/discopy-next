@@ -151,45 +151,45 @@ structure CompactSemicategory where
 
 namespace CompactSemicategory
 
-variable (D : CompactSemicategory.{u, v, w})
+  variable (D : CompactSemicategory.{u, v, w})
 
-/-- The half-delay of the positive category is a feedback functor. -/
-def posHalfFunctor : StrictFeedback.Functor D.pos D.neg where
-  toFunctor := D.posHalf
-  ob_delayOb X := by rw [← D.negHalf_posHalf_ob, D.posHalf_negHalf_ob]
-  map_delay f := by rw [← D.negHalf_posHalf, D.posHalf_negHalf]
-  map_feedback := D.posHalf_feedback
+  /-- The half-delay of the positive category is a feedback functor. -/
+  def posHalfFunctor : StrictFeedback.Functor D.pos D.neg where
+    toFunctor := D.posHalf
+    ob_delayOb X := by rw [← D.negHalf_posHalf_ob, D.posHalf_negHalf_ob]
+    map_delay f := by rw [← D.negHalf_posHalf, D.posHalf_negHalf]
+    map_feedback := D.posHalf_feedback
 
-/-- The half-delay of the negative category is a feedback functor. -/
-def negHalfFunctor : StrictFeedback.Functor D.neg D.pos where
-  toFunctor := D.negHalf
-  ob_delayOb X := by rw [← D.posHalf_negHalf_ob, D.negHalf_posHalf_ob]
-  map_delay f := by rw [← D.posHalf_negHalf, D.negHalf_posHalf]
-  map_feedback := D.negHalf_feedback
+  /-- The half-delay of the negative category is a feedback functor. -/
+  def negHalfFunctor : StrictFeedback.Functor D.neg D.pos where
+    toFunctor := D.negHalf
+    ob_delayOb X := by rw [← D.posHalf_negHalf_ob, D.negHalf_posHalf_ob]
+    map_delay f := by rw [← D.posHalf_negHalf, D.negHalf_posHalf]
+    map_feedback := D.negHalf_feedback
 
-/-- A functor of compact semicategories: a feedback functor on the positive
-categories and one on the negative ones that commute with the half-delays,
-and a map of morphisms that preserves everything else, up to `eqv`. -/
-structure Functor (D : CompactSemicategory.{u, v, w})
-    (D' : CompactSemicategory.{u', v', w'}) where
-  pos : StrictFeedback.Functor D.pos D'.pos
-  neg : StrictFeedback.Functor D.neg D'.neg
-  map : D.Hom → D'.Hom
-  map_congr : ∀ {f g}, D.eqv f g → D'.eqv (map f) (map g)
-  dom_map : ∀ f, D'.dom (map f) = (pos.ob (D.dom f).1, neg.ob (D.dom f).2)
-  cod_map : ∀ f, D'.cod (map f) = (pos.ob (D.cod f).1, neg.ob (D.cod f).2)
-  map_comp : ∀ f g, D.cod f = D.dom g →
-    D'.eqv (map (D.comp f g)) (D'.comp (map f) (map g))
-  map_whisk : ∀ P N f,
-    D'.eqv (map (D.whisk P N f)) (D'.whisk (pos.ob P) (neg.ob N) (map f))
-  map_posHom : ∀ f, D'.eqv (map (D.posHom f)) (D'.posHom (pos.map f))
-  map_negHom : ∀ f, D'.eqv (map (D.negHom f)) (D'.negHom (neg.map f))
-  map_cup : ∀ X, D'.eqv (map (D.cup X)) (D'.cup (pos.ob X))
-  map_cap : ∀ Y, D'.eqv (map (D.cap Y)) (D'.cap (neg.ob Y))
-  ob_posHalf : ∀ X, neg.ob (D.posHalf.ob X) = D'.posHalf.ob (pos.ob X)
-  map_posHalf : ∀ f, neg.map (D.posHalf.map f) = D'.posHalf.map (pos.map f)
-  ob_negHalf : ∀ Y, pos.ob (D.negHalf.ob Y) = D'.negHalf.ob (neg.ob Y)
-  map_negHalf : ∀ g, pos.map (D.negHalf.map g) = D'.negHalf.map (neg.map g)
+  /-- A functor of compact semicategories: a feedback functor on the positive
+  categories and one on the negative ones that commute with the half-delays,
+  and a map of morphisms that preserves everything else, up to `eqv`. -/
+  structure Functor (D : CompactSemicategory.{u, v, w})
+      (D' : CompactSemicategory.{u', v', w'}) where
+    pos : StrictFeedback.Functor D.pos D'.pos
+    neg : StrictFeedback.Functor D.neg D'.neg
+    map : D.Hom → D'.Hom
+    map_congr : ∀ {f g}, D.eqv f g → D'.eqv (map f) (map g)
+    dom_map : ∀ f, D'.dom (map f) = (pos.ob (D.dom f).1, neg.ob (D.dom f).2)
+    cod_map : ∀ f, D'.cod (map f) = (pos.ob (D.cod f).1, neg.ob (D.cod f).2)
+    map_comp : ∀ f g, D.cod f = D.dom g →
+      D'.eqv (map (D.comp f g)) (D'.comp (map f) (map g))
+    map_whisk : ∀ P N f,
+      D'.eqv (map (D.whisk P N f)) (D'.whisk (pos.ob P) (neg.ob N) (map f))
+    map_posHom : ∀ f, D'.eqv (map (D.posHom f)) (D'.posHom (pos.map f))
+    map_negHom : ∀ f, D'.eqv (map (D.negHom f)) (D'.negHom (neg.map f))
+    map_cup : ∀ X, D'.eqv (map (D.cup X)) (D'.cup (pos.ob X))
+    map_cap : ∀ Y, D'.eqv (map (D.cap Y)) (D'.cap (neg.ob Y))
+    ob_posHalf : ∀ X, neg.ob (D.posHalf.ob X) = D'.posHalf.ob (pos.ob X)
+    map_posHalf : ∀ f, neg.map (D.posHalf.map f) = D'.posHalf.map (pos.map f)
+    ob_negHalf : ∀ Y, pos.ob (D.negHalf.ob Y) = D'.negHalf.ob (neg.ob Y)
+    map_negHalf : ∀ g, pos.map (D.negHalf.map g) = D'.negHalf.map (neg.map g)
 
 end CompactSemicategory
 
