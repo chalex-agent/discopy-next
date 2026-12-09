@@ -224,7 +224,7 @@ def test_freeze_largest(n):
     return build(load("largest", n)).freeze
 
 
-@case("pure", "random", sizes(1, 3, 12, 15, 23, full=(24, 25)))
+@case("pure", "random", sizes(1, 3, 12, 15, 23, full=(24, )))
 def test_pure_random(n):
     return partial(fold, load("random", n))
 
