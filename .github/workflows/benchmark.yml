@@ -23,7 +23,7 @@ jobs:
       github.event_name != 'pull_request'
       || contains(github.event.pull_request.labels.*.name, 'benchmark')
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # every run benchmarks two commits, ~4 min each
+    timeout-minutes: 45   # every run benchmarks two commits, 5 to 12 min each
     env:
       # Pull requests run the small/medium default sizes, main and manual
       # dispatch the full tail. Both runs need the same sizes to compare.
