@@ -95,6 +95,9 @@ def test_Derivation_conjoin():
     tree = Derivation(r"S\NP", children=(left, b)).conjoin()
     assert tree.rule == "fa" and tree.children[0].rule == "ba"
     assert tree.children[0].children[1].cat == r"((S\NP)/(S\NP))\(S\NP)"
+    raised = Derivation(r"S\NP", children=(Derivation(
+        "NP", children=(left, )), b)).conjoin()
+    assert raised.children[0].children[0].cat == r"(S\NP)/(S\NP)"
     lone = Derivation("NP", children=(Derivation("conj", word="and"), b))
     assert lone.conjoin() == lone
 

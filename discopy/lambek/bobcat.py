@@ -230,7 +230,8 @@ class Derivation:
         ``X/X`` instead when it is the left child of its parent.
 
         Parameters:
-            slash : The slash of ``X[conj]`` at the root.
+            slash : The slash of ``X[conj]`` at the root, kept through
+                unary rules.
 
         Example
         -------
@@ -243,7 +244,7 @@ class Derivation:
         rule ba
         """
         children = tuple(child.conjoin(
-            "/" if i == 0 and len(self.children) == 2 else "\\")
+            slash if len(self.children) == 1 else "/" if i == 0 else "\\")
             for i, child in enumerate(self.children))
         conj = [i for i, child in enumerate(children) if child.word is not None
                 and (child.cat == "conj" or child.cat in PUNCTUATION)]
