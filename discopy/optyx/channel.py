@@ -2251,7 +2251,8 @@ class Feedback(Diagram, frobenius.Box):
     >>> assert ladder.unroll(1).double().merge_layers()\\
     ...     == ladder.double().unroll(1).merge_layers()
     """
-    serialised_attrs = ("*args", "dom", "cod", "mem", "state", "effect")
+    serialised_attrs = (
+        "*args", "dom", "cod", "mem", "state", "effect", "left")
 
     @classmethod
     def default_state(cls, mem) -> Diagram:
@@ -2264,14 +2265,17 @@ class Feedback(Diagram, frobenius.Box):
         return Discard(mem)
 
     def __init__(self, arg, dom=None, cod=None, mem=None,
-                 state=None, effect=None):
+                 state=None, effect=None, left=False):
+        if left:
+            raise AxiomError(messages.WRONG_SIDE.format(
+                False, factory_name(type(self)), left))
         mem = arg.cod[-1:] if mem is None else mem
         dom = arg.dom[:len(arg.dom) - len(mem)] if dom is None else dom
         cod = arg.cod[:len(arg.cod) - len(mem)] if cod is None else cod
         if (arg.dom, arg.cod) != (dom @ mem, cod @ mem):
             raise AxiomError(
                 f"{arg} is not a diagram from {dom @ mem} to {cod @ mem}")
-        self.mem = mem
+        self.mem, self.left = mem, left
         self.state = self.default_state(mem) if state is None else state
         self.effect = self.default_effect(mem) if effect is None else effect
         if self.state.cod != mem:
@@ -2523,11 +2527,25 @@ class Feedforward(Diagram, frobenius.Feedforward):
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
 
+    As for a :class:`Feedback`, the delay is left unwritten and the memory is
+    on the right: ``arg`` goes from ``dom @ mem`` to ``cod @ mem``, and the
+    dagger is the feedback of the dagger of ``arg``.
+
     Example
     -------
     >>> assert Diagram.Feedforward is Feedforward
     >>> assert issubclass(Feedforward, frobenius.Feedforward)
+    >>> from discopy.optyx.qubits import qubit
+    >>> f = Box("f", qubit @ bit, qubit @ bit)
+    >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
+    fed_back = staticmethod(frobenius.Trace.fed_back)
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """ The feedforwards of the frobenius strategy, on the right. """
+        return super().strategy(types=types).filter(lambda box: not box.left)
 
 
 @Diagram.extend
@@ -2653,8 +2671,7 @@ Scalar = lambda s: Channel(  # noqa: E731
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.CHANNEL_TREE, ("serialisation", )),
-        (messages.CHANNEL_STRING, ("str_transparency", )),
-        (messages.FEEDFORWARD_DAGGER, ("generation", ))):
+        (messages.CHANNEL_STRING, ("str_transparency", ))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 Hypergraph.serialisation = hypergraph.Hypergraph.serialisation.failing(
