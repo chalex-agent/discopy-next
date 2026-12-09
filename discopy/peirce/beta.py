@@ -173,7 +173,7 @@ from discopy.peirce.formula import (  # noqa: F401
     Implies, Iff, Forall, Exists, Eq)
 from discopy.tensor import Tensor
 from discopy.testable import Equation, Inequation, Testable, axiom
-from discopy.utils import category, export
+from discopy.utils import AxiomError, category, export
 
 
 class Wire(frobenius.Wire):
@@ -300,9 +300,60 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         return self.spiders(1, 2, self.dom) >> self @ other\
             >> self.spiders(2, 1, self.cod)
 
+    @axiom
+    def extension(cls, d: Self, h: Self) -> Inequation[Self]:
+        """
+        A line of identity extends into a cut beside it: ``∃x d(x)`` and
+        ``¬∃y h(y)`` entail ``∃x (d(x) ∧ ¬h(x))``, see :class:`Extend`.
+        """
+        start = cls.spiders(0, 1, d.dom)
+        return Inequation(
+            (start >> d) @ ~(start >> h), start >> d.conjunction(~h))
+
 
 for law in ("str_transparency", "yanking", "scalar_sliding"):
     setattr(Diagram, law, getattr(Diagram, law).modulo(Diagram.up_to))
+
+Diagram.extension = Diagram.extension.failing(
+    "a free diagram is no model: the law holds in every model, see Model")
+
+
+class Extend(Inference):
+    """
+    The extension of a line of identity into the cut beside it, from
+    ``∃x d(x) ∧ ¬∃y h(y)`` to ``∃x (d(x) ∧ ¬h(x))``: the instance of
+    :meth:`Diagram.extension`, sound in every model, see :class:`Model`.
+
+    Parameters:
+        diagram : The predicate ``d`` on the line, from its wire to nothing.
+        target : The predicate ``h`` in the cut, from the same wire.
+
+    >>> from itertools import product
+    >>> x = Ty("x")
+    >>> D = Box("D", x, Ty())
+    >>> step = Extend(Spider(1, 0, x), D)
+    >>> print(step.caption, "|", step.dom.to_formula())
+    Extend | x.exists(lambda x0: ~x.exists(lambda x1: D(x1)))
+    >>> print(step.cod.to_formula())
+    x.exists(lambda x0: ~D(x0))
+    >>> for n in (1, 2):
+    ...     for bits in product((0, 1), repeat=n):
+    ...         M = Model(ob={"x": n}, ar={"D": list(bits)})
+    ...         assert M(step.dom).array <= M(step.cod).array
+    """
+    serialised_attrs = ("diagram", "target")
+
+    def __init__(self, diagram: Diagram, target: Diagram):
+        self.diagram, self.target = diagram, target
+        rewrite.Law.__init__(self, diagram.ar.extension, diagram, target,
+                             name=f"Extend({diagram}, {target})")
+
+    def __repr__(self):
+        return f"beta.Extend({self.diagram!r}, {self.target!r})"
+
+    def dagger(self):
+        """ None: an extension has no converse. """
+        raise AxiomError("An extension has no converse.")
 
 
 @Diagram.extend
