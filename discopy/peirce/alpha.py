@@ -822,7 +822,12 @@ class Iterate(Inference):
 
     @property
     def caption(self) -> str:
-        """ Deiterate when reversed, else Iterate. """
+        """
+        Deiterate when reversed, else Iterate.
+
+        >>> print(Iterate(Box("p")).dagger().caption)
+        Deiterate
+        """
         return "Deiterate" if self.is_dagger else "Iterate"
 
     def dagger(self) -> Iterate:

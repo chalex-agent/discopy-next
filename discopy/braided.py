@@ -834,6 +834,11 @@ class Slide[category](rewrite.Law):
         """
         The terms of ``braid_naturality`` at the box and the identity of
         the wire, with the braid given instead of that of the category.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> step = Slide(Box("f", X, X), Y, braid=Braid)
+        >>> print(*step.terms(), sep=" | ")
+        Y @ f >> Braid(Y, X) | Braid(Y, X) >> f @ Y
         """
         if self.braid is None:
             return super().terms()
