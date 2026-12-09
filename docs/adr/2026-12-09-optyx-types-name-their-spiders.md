@@ -38,6 +38,9 @@ which left a wire with two Frobenius structures to this record.
 - The frobenius functor daggers a feedforward before mapping it, which raises
   ([#988](https://github.com/rel-int/discopy-next/issues/988)): the law `generation` of core
   diagrams is declared failing on it, as that of channels is.
+- A `zw.ZBox` whose amplitudes are a function, which the matrix now draws in the laws it
+  reaches, has no tree ([#1008](https://github.com/rel-int/discopy-next/issues/1008)): the
+  law `serialisation` of core diagrams and of their hypergraphs is declared failing on it.
 
 ## Status
 

@@ -1931,8 +1931,11 @@ for reason, laws in (
         (messages.FEEDFORWARD_DAGGER, ("generation", ))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
-    messages.OPTYX_HYPERGRAPH_STRING)
+for reason, law in (
+        (messages.OPTYX_HYPERGRAPH_STRING, "str_transparency"),
+        (messages.OPTYX_TREE, "serialisation")):
+    setattr(Hypergraph, law, getattr(
+        hypergraph.Hypergraph, law).failing(reason))
 
 
 export(__name__)
