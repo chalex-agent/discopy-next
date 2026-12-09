@@ -301,9 +301,9 @@ CHANNEL_STRING = (
 FEEDFORWARD_DAGGER = (
     "The dagger of an optyx feedforward is a feedback given a left argument "
     "its constructor does not take (next#988).")
-OPTYX_ROTATE = (
-    "Comparing the rotation of a composite of optyx boxes recurses without "
-    "end (next#989).")
+OPTYX_ZW_ROTATE = (
+    "The rotation of a zw.W keeps its dagger flag, and that of a zw.ZBox "
+    "passes an is_dagger its constructor does not take (next#1005).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")

@@ -1905,7 +1905,7 @@ Diagram.DualRail = compact.DualRail
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
-        (messages.OPTYX_ROTATE, ("rotate_contravariance_rigid", )),
+        (messages.OPTYX_ZW_ROTATE, ("rotate_contravariance_rigid", )),
         (messages.OPTYX_SPIDER, (
             "spider_fusion", "spider_specialness", "spider_commutativity",
             "merge_associativity", "merge_commutativity", "merge_unitality",
