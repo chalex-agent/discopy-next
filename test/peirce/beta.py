@@ -399,3 +399,15 @@ def test_double_cuts_of_formulas():
     assert type(proof) is Rewrite and proof.cod == clean
     layer, = proof.inside
     assert layer.frame(0) == twice.to_drawing()
+
+
+def test_extend_is_sound():
+    x = Ty("x")
+    d, h = Box("D", x, Ty()), Box("H", x, Ty())
+    step = Extend(d, h)
+    for n in (1, 2, 3):
+        for D, H in product(product((0, 1), repeat=n), repeat=2):
+            M = Model(ob={"x": n}, ar={"D": list(D), "H": list(H)})
+            assert (M(step.dom).array <= M(step.cod).array).all()
+    with raises(AxiomError):
+        step.dagger()
