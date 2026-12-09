@@ -292,6 +292,17 @@ class W(ZWBox):
         """
         return W(self.n_legs, not self.is_dagger).delay(self.time_step or 0)
 
+    def rotate(self, left=False):
+        """
+        The rotation of a W node, its dagger: its amplitudes are real and
+        symmetric in its legs.
+
+        >>> assert W(2).r == W(2, is_dagger=True) == W(2).l
+        >>> assert W(2, is_dagger=True).r.dom == diagram.Mode(1)
+        """
+        del left
+        return self.dagger()
+
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n_legs}{dagger})"
