@@ -13,7 +13,7 @@
 
 - [x] Law steps: Axiom.statement and Axiom.rewrite, a rewrite.Law step from one term of a stated law to another, named after it, with a default frame
 - [x] Interchange and Slide as Law steps of bifunctoriality and braid_naturality, keeping their frames
-- [WIP] @T-38162d3d-2026-12-09 14:36 Peirce's inferences as laws of alpha.Diagram checked by beta.Model, the Inference steps their instances; Extend a loose end into a cut, Iterate into the same area
+- [x] Peirce's inferences as laws of alpha.Diagram checked by beta.Model, the Inference steps their instances; Extend a loose end into a cut, Iterate into the same area
 - [ ] Move the NPR axioms from beta.Model to beta.Diagram, or file it
 - [WIP] @T-38162d3d-2026-12-09 14:36 Captions: Rewrite.to_gif(captions=...) and drawing.to_gif, clean rule names, a reversed Iterate read as Deiterate
 - [WIP] @T-38162d3d-2026-12-09 14:36 Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
