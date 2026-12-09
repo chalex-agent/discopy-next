@@ -2,4 +2,4 @@
 
 - [WIP] @T-be7067e3-2026-12-09 01:30 channel.Feedback takes left; a channel Feedforward leaves its delay unwritten, so its dagger is the feedback of its dagger
 - [WIP] @T-be7067e3-2026-12-09 01:30 lift FEEDFORWARD_DAGGER and check optyx.channel.Diagram.generation passes
-- [ ] changelog fragment
+- [WIP] @T-be7067e3-2026-12-09 01:30 changelog fragment
