@@ -844,7 +844,7 @@ class Law[category](Step):
     Parameters:
         law : The law, an :class:`~discopy.testable.Axiom` bound to the
             category of its diagrams.
-        args : The arguments of the law.
+        premises : The arguments of the law.
         sides : The index of the term it rewrites and of the term it
             rewrites into.
         kwargs : The arguments of the law by name.
@@ -859,6 +859,8 @@ class Law[category](Step):
     >>> print(step.dagger(), "|", step.dagger().dom)
     copy_counitality[::-1] | Id(X)
     """
+    serialised_attrs = ("law", "*premises", "sides", "is_dagger", "name")
+
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """ The steps of the category, of which a law is one. """
@@ -870,9 +872,9 @@ class Law[category](Step):
         return (args[0] if args else kwargs["law"]).category
 
     # pylint: disable-next=too-many-arguments  # a law's own arguments
-    def __init__(self, law, *args, sides=(0, -1), is_dagger=False,
+    def __init__(self, law, *premises, sides=(0, -1), is_dagger=False,
                  name=None, **kwargs):
-        self.law, self.premises, self.kwargs = law, args, kwargs
+        self.law, self.premises, self.kwargs = law, premises, kwargs
         self.sides = sides
         terms = self.terms()
         dom, cod = (terms[i] for i in sides)

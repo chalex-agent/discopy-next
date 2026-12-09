@@ -787,6 +787,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step":
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
+    "rewrite.Law": 'c(M.Diagram.bifunctoriality, M.Box("f", x, y, data=v), '
+    'M.Box("g", y, x), M.Diagram.id(y), M.Diagram.id(x))',
     "monoidal.Interchange":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
@@ -798,6 +800,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
     "peirce.alpha.Insert":
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
+    "peirce.beta.Extend": 'c((P := sys.modules["discopy.peirce.beta"])'
+    '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
     "braided.Slide":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
@@ -901,8 +905,8 @@ BROKEN = {
         "{comarkov,feedback.comarkov}.{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
-        "peirce.alpha.{Erase,Insert}":
-        "an erasure or an insertion is not an equivalence",
+        "peirce.alpha.{Erase,Insert} peirce.beta.Extend":
+        "an erasure, an insertion or an extension is not an equivalence",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
@@ -929,9 +933,9 @@ BROKEN = {
     },
     "subs": {},
     "tree": {
-        "rewrite.{Layer,Step} monoidal.Interchange braided.{Slide,Unbraid} "
+        "rewrite.{Layer,Step,Law} monoidal.Interchange braided.{Slide,Unbraid} "
         "rigid.Unsnake symmetric.Slide interaction.Interaction "
-        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate}":
+        "peirce.alpha.{DoubleCut,Erase,Insert,Iterate} peirce.beta.Extend":
         "a rewrite has no tree yet, see next#856",
         "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",

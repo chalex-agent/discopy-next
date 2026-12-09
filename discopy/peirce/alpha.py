@@ -630,7 +630,8 @@ class Inference[category](rewrite.Law):
     M(d)``: a rewrite inside a cut, see
     :meth:`~discopy.rewrite.Rewrite.bubble`, is as sound as it is outside.
     Each one is the instance of a law of :class:`Diagram`, see
-    :class:`~discopy.rewrite.Law`, which :class:`~discopy.peirce.beta.Model`
+    :class:`~discopy.rewrite.Law`, which
+    :class:`beta.Model <discopy.peirce.beta.Model>`
     checks. It is the :meth:`negative` that reverses an inference, so that the
     complement ``~r`` of an inference ``r`` from ``d`` to ``e`` goes from
     ``~e`` to ``~d``, the cut of its negative.
