@@ -8,4 +8,4 @@
 - [x] Fix #989: comparing the rotation of a composite of core boxes recursed in Hypergraph.from_box
 - [x] Lift the declarations of #813 and #989 the change fixes, run the matrix on optyx.core.diagram
 - [x] Tests, doctests, ADR, changelog fragments
-- [ ] Run the optyx tests and the doctests of optyx
+- [WIP] @T-01a25863-2026-12-09 02:09 Run the optyx tests and the doctests of optyx
