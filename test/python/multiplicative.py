@@ -10,7 +10,7 @@ from discopy.quantum import zx
 from discopy.closed.monoidal import *
 from discopy.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
-from discopy.python.multiplicative import Divergence
+from discopy.python.function import Divergence
 from discopy.utils import AxiomError
 
 

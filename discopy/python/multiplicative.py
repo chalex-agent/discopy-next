@@ -13,7 +13,6 @@ Summary
 
     Ty
     Function
-    Divergence
 
 .. admonition:: Functions
 
@@ -23,7 +22,6 @@ Summary
         :toctree:
 
         exp
-        fixed_point
 """
 
 from __future__ import annotations
@@ -41,6 +39,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
     category)
 from discopy.python import finset, function
+from discopy.python.function import fixed_point
 
 
 class Ty(function.Ty, ResiduatedMonoid):
@@ -99,46 +98,6 @@ def exp(base: Ty, exponent: Ty) -> Ty:
     return Ty(Callable[
         list(exponent.inside),  # ty: ignore[invalid-type-form]
         tuple[base.inside]])  # ty: ignore[invalid-type-form]
-
-
-class Divergence(ValueError):
-    """
-    A fixed point the iterates never reach, as they cycle.
-
-    >>> Function(lambda x: not x, bool, bool).fix()()
-    Traceback (most recent call last):
-    ...
-    discopy.python.multiplicative.Divergence: No fixed point from (False,): \
-the iterates cycle every 2 steps.
-    """
-
-
-def fixed_point[T](step: Callable[[T], T], seed: T) -> T:
-    """
-    The fixed point of ``step`` reached by iterating it from ``seed``,
-    found by Brent's cycle detection, which compares iterates for equality
-    and never hashes them. It stops on every finite type; on an infinite one
-    it runs as long as the iterates neither repeat nor stop.
-
-    Parameters:
-        step : The function to iterate.
-        seed : The first iterate.
-
-    Raises:
-        Divergence : When the iterates cycle with no fixed point.
-
-    >>> assert fixed_point(lambda n: min(n + 1, 5), 0) == 5
-    """
-    power = length = 1
-    tortoise, hare = seed, step(seed)
-    while tortoise != hare:
-        if power == length:
-            tortoise, power, length = hare, 2 * power, 0
-        hare = step(hare)
-        length += 1
-    if length > 1:
-        raise Divergence(messages.NO_FIXED_POINT.format(seed, length))
-    return hare
 
 
 @category
@@ -437,7 +396,8 @@ class Function(
         the last ``n`` types ``X`` of its domain, i.e. ``fix(f) : A -> X``
         sends ``a`` to the fixed point of ``x -> f(a, x)`` reached by
         iteration from the default instance ``t()`` of each traced type
-        ``t``, e.g. ``0`` for ``int``, see :func:`fixed_point`.
+        ``t``, e.g. ``0`` for ``int``, see
+        :func:`~discopy.python.function.fixed_point`.
 
         Parameters:
             n : The number of types to take the fixed point over.
@@ -451,9 +411,10 @@ class Function(
 
         Note
         ----
-        A feedback whose iterates cycle raises :class:`Divergence`, and one
-        whose iterates neither repeat nor stop does not terminate, as the
-        function it would compute has no value.
+        A feedback whose iterates cycle raises
+        :class:`~discopy.python.function.Divergence`, and one whose iterates
+        neither repeat nor stop does not terminate, as the function it would
+        compute has no value.
         """
         if n < 0 or n > len(self.dom):
             raise ValueError
