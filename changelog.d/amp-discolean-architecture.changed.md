@@ -43,3 +43,8 @@ included for strict plumbing, and bifunctoriality up to interchange for
 discrete plumbing, and that interchange is a congruence for composition and
 tensor. Splitting a diagram into staircases is proved to always decode, so
 every monoidal law is proved with no `sorry` for discrete plumbing.
+The oracle and its differential test now cover `Monoidal.Diagram`, with
+several boxes per layer: composition, tensor, whiskering, `to_staircases`,
+`interchange`, `normalize`, `normal_form` and equality up to interchange
+agree with `discopy.monoidal`; Lean's `interchange` now fails, as Python's
+does, on a layer with several boxes when `i = j`.

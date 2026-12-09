@@ -243,7 +243,8 @@ Comparison up to interchange computes, and its path has no `sorry`.
 does, a domain and items with offsets; a braid or a permutation counts as one
 more item. `toStaircases`, `swapAt?` and `interchange?` follow
 `Diagram.interchange`'s offset arithmetic, including the `left` choice for
-scalars, and return `none` where Python raises; `interchange` takes the
+scalars, and return `none` where Python raises, on a layer with several
+boxes even when `i = j`; `interchange` takes the
 success of `interchange?` as a proof. `steps` splits a diagram into
 staircases or interchanges two adjacent layers either way, and the setoid is
 the equivalence they generate. `orbit` is `InterchangeEquation.orbit`,
@@ -397,7 +398,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Monoidal/Staircase/Functor.lean`](DisCoLean/Monoidal/Staircase/Functor.lean) | strict premonoidal functors, the functor out of Diagram(S) and its uniqueness |
 | [`DisCoLean/Monoidal/Staircase/Interchange.lean`](DisCoLean/Monoidal/Staircase/Interchange.lean) | interchangers, the diagrams one away (`Diagram.interchanges`), equality up to interchange, a congruence in which the interchange law holds |
 | [`DisCoLean/Monoidal/Staircase/Oracle.lean`](DisCoLean/Monoidal/Staircase/Oracle.lean) | diagrams read and written as `Diagram.encode` does, for the oracle |
-| [`test_monoidal.py`](test_monoidal.py) | the differential test of diagrams against `monoidal.Diagram` |
+| [`DisCoLean/Monoidal/Oracle.lean`](DisCoLean/Monoidal/Oracle.lean) | `Monoidal.Diagram` with several boxes per layer, read and written as `Diagram.encode` does, and its operations for the oracle: composition, tensor, whiskering, `to_staircases`, `interchange`, `normalize`, `normal_form` and equality up to interchange |
+| [`test_monoidal.py`](test_monoidal.py) | the differential test of diagrams against `monoidal.Diagram`, of staircases and of `Monoidal.Diagram` |
 | [`DisCoLean/Cat/Category.lean`](DisCoLean/Cat/Category.lean) | the legacy total-composition category interface |
 | [`DisCoLean/Cat/Arrow.lean`](DisCoLean/Cat/Arrow.lean) | the new unindexed arrow of composable generators, reusing the bundled ABC interface |
 | [`DisCoLean/Cat/Term.lean`](DisCoLean/Cat/Term.lean) | the terms of `cat`, nameless, and the five laws of `cat.TermBase` |

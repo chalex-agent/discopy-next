@@ -14,3 +14,4 @@ import DisCoLean.ABC.TwoCategory
 import DisCoLean.Monoidal.Staircase
 import DisCoLean.Monoidal.Coherence
 import DisCoLean.Monoidal.Term
+import DisCoLean.Monoidal.Oracle

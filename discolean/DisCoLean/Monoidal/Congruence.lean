@@ -42,9 +42,11 @@ def swapAt? (f : Diagram P) (k : Nat) (left : Bool := false) : Option (Diagram P
   | _ => none
 
 /-- `Diagram.interchange` from layer `i` to layer `j`, one adjacent step
-at a time: `none` where Python raises. -/
+at a time: `none` where Python raises, a layer with several boxes included,
+even when `i = j`. -/
 def interchange? (f : Diagram P) (i j : Nat) (left : Bool := false) : Option (Diagram P) :=
-  if i = j then some f
+  if !f.isStaircase then none
+  else if i = j then some f
   else if j < i then (List.range (i - j)).foldlM (fun g k => g.swapAt? (i - k - 1) left) f
   else (List.range (j - i)).foldlM (fun g k => g.swapAt? (i + k) left) f
 

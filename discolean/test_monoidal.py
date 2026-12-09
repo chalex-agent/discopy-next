@@ -6,6 +6,15 @@ layer and no colours, as a flat list of boxes and offsets that
 binary composes, tensors and whiskers them, or applies a functor into
 diagrams to them, in one run, and each answer is compared with the Python's.
 
+The same is done for ``Monoidal.Diagram``, whose layers may hold several
+boxes, written as :meth:`Diagram.encode` writes them: composition, tensor,
+whiskering, :meth:`Diagram.to_staircases`, :meth:`Diagram.interchange`, the
+steps of :meth:`Diagram.normalize` up to the first repeat,
+:meth:`Diagram.normal_form` and :class:`InterchangeEquation`. Where Python
+raises, the oracle answers ``null``. A box is named after its type, since
+:meth:`Diagram.normal_form` detects a repeat by ``str``, where the Lean
+compares diagrams.
+
 It is skipped when the binary is not built. ``ORACLE_EXAMPLES`` is the number
 of cases per seed, 2,000 by default, and ``ORACLE_SEEDS`` the seeds separated
 by commas, ``0`` by default.
@@ -20,7 +29,8 @@ import pytest
 from hypothesis import HealthCheck, Phase, given, seed, settings
 from hypothesis import strategies as st
 
-from discopy.monoidal import Box, Diagram, Functor, Ty
+from discopy.monoidal import Box, Diagram, Functor, InterchangeEquation, Ty
+from discopy.utils import AxiomError
 
 ORACLE = pathlib.Path(__file__).parent / ".lake" / "build" / "bin" / "oracle"
 EXAMPLES = int(os.environ.get("ORACLE_EXAMPLES", "2000"))
@@ -145,3 +155,118 @@ def test_monoidal(random_seed, strategy):
             expected.offsets), case
     print(f"{strategy.__name__}: {len(drawn_cases)} agree under seed "
           f"{random_seed}, {len(set(map(json.dumps, drawn_cases)))} distinct")
+
+
+@st.composite
+def layered(draw, dom: list[str]) -> dict:
+    """ Up to three layers of one or two boxes, four boxes in all. """
+    cod, layers, count = dom, [], 0
+    for _ in range(draw(st.integers(0, 3))):
+        if count == 4:
+            break
+        boxes, new_cod, position, stop = [], [], 0, 0
+        for _ in range(draw(st.integers(1, min(2, 4 - count)))):
+            gap = draw(st.integers(0, len(cod) - position))
+            start = position + gap
+            width = draw(st.integers(0, min(2, len(cod) - start)))
+            box_dom = cod[start:start + width]
+            box_cod = draw(st.lists(st.sampled_from("xyz"), max_size=2))
+            name = draw(st.sampled_from("fg"))
+            boxes.append({
+                "name": f"{name}_{''.join(box_dom)}_{''.join(box_cod)}",
+                "dom": box_dom, "cod": box_cod, "offset": stop + gap})
+            new_cod += cod[position:start] + box_cod
+            position, stop = start + width, stop + gap + len(box_cod)
+        cod, count = new_cod + cod[position:], count + len(boxes)
+        layers.append(boxes)
+    return {"dom": dom, "cod": cod, "layers": layers}
+
+
+def decode_layers(diagram: dict) -> Diagram:
+    """ The diagram of the Python that a layered case or answer encodes. """
+    return Diagram.decode(Ty(*diagram["dom"]), [
+        [(box_of(box), box["offset"]) for box in layer]
+        for layer in diagram["layers"]], cod=Ty(*diagram["cod"]))
+
+
+def encode_layers(diagram: Diagram) -> dict:
+    """ A diagram of the Python as the oracle writes it. """
+    def names(ty):
+        return [str(wire) for wire in ty.inside]
+    dom, layers = diagram.encode()
+    return {"dom": names(dom), "cod": names(diagram.cod), "layers": [[{
+        "name": box.name, "dom": names(box.dom), "cod": names(box.cod),
+        "offset": offset} for box, offset in layer] for layer in layers]}
+
+
+@st.composite
+def layered_cases(draw) -> dict:
+    """ An operation on diagrams with several boxes in a layer. """
+    op = draw(st.sampled_from([
+        "encode", "then", "tensor", "whisker_left", "whisker_right",
+        "to_staircases", "interchange", "normalize", "normal_form",
+        "equal"]))
+    f = draw(layered(draw(types)))
+    if op in ("interchange", "equal") and draw(st.booleans()):
+        f = encode_layers(decode_layers(f).to_staircases())
+    case = {"op": op, "f": f, "left": draw(st.booleans())}
+    if op == "then":
+        case["g"] = draw(layered(f["cod"]))
+    if op == "tensor":
+        case["g"] = draw(layered(draw(types)))
+    if op in ("whisker_left", "whisker_right"):
+        case["ob"] = draw(types)
+    if op == "interchange":
+        bound = len(f["layers"])
+        case["i"], case["j"] = (draw(st.integers(0, bound)) for _ in "ij")
+    if op == "equal":
+        orbit = InterchangeEquation.orbit(decode_layers(f).to_staircases())
+        case["g"] = encode_layers(draw(st.sampled_from(orbit)))\
+            if draw(st.booleans()) else draw(layered(f["dom"]))
+    return case
+
+
+def layered_python(case: dict) -> dict | list | bool | None:
+    """ What the Python gives for a layered case, as the oracle writes it. """
+    f, left = decode_layers(case["f"]), case["left"]
+    if case["op"] == "interchange":
+        try:
+            return encode_layers(f.interchange(case["i"], case["j"], left))
+        except (IndexError, NotImplementedError, AxiomError):
+            return None
+    if case["op"] == "normalize":
+        seen, steps = [f], []
+        for step in f.normalize(left=left):
+            steps.append(encode_layers(step))
+            if step in seen:
+                break
+            seen.append(step)
+        return steps
+    if case["op"] == "normal_form":
+        try:
+            return encode_layers(f.normal_form())
+        except NotImplementedError:
+            return None
+    if case["op"] == "equal":
+        g = decode_layers(case["g"])
+        return (f.dom, f.cod) == (g.dom, g.cod)\
+            and bool(InterchangeEquation(f, g))
+    return encode_layers({
+        "encode": lambda: f,
+        "then": lambda: f >> decode_layers(case["g"]),
+        "tensor": lambda: f @ decode_layers(case["g"]),
+        "whisker_left": lambda: Ty(*case["ob"]) @ f,
+        "whisker_right": lambda: f @ Ty(*case["ob"]),
+        "to_staircases": f.to_staircases}[case["op"]]())
+
+
+@pytest.mark.parametrize("random_seed", SEEDS)
+def test_layered(random_seed):
+    drawn_cases = drawn(layered_cases(), random_seed)
+    results = answers(drawn_cases)
+    assert len(results) == len(drawn_cases)
+    for case, result in zip(drawn_cases, results):
+        assert result == layered_python(case), case
+    ops = {case["op"] for case in drawn_cases}
+    print(f"layered: {len(drawn_cases)} agree under seed {random_seed} "
+          f"on {len(ops)} operations")
