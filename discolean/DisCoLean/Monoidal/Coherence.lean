@@ -20,7 +20,7 @@ up to splitting a diagram into staircases (`ofStaircase_toStaircase`,
 decoding of its encoding. The coherence theorem `Diagram.free` is stated of
 `Monoidal.Diagram` with its chosen relation: the functor that evaluates a
 diagram, given where the generating objects and the boxes go, is the only
-one up to the relation of the model. Its proof is a stub.
+one up to the relation of the model.
 -/
 
 universe u v
@@ -247,6 +247,10 @@ theorem free (D : ABC.MonoidalCategory.Model Ob Ar) (laws : D.Laws)
         (∀ b, (H.map ⟨box b, rfl, rfl⟩ : Ar) ≈ (F.ar b : Ar)) →
         ∀ {A B : Ty S} (f : Hom (model (P := Plumbing.ty S)).toArrowBoundary A B),
           (H.map f : Ar) ≈ (G.map f : Ar) :=
-  ⟨Monoidal.Functor.toModel D laws F, fun x => D.tensorOb_unit (F.ob x), sorry, sorry⟩
+  ⟨Monoidal.Functor.toModel D laws F, fun x => D.tensorOb_unit (F.ob x),
+    fun b => Monoidal.Functor.map_box_equiv (D := D) F laws b,
+    fun H hob hbox {_ _} f => by
+      obtain ⟨f, rfl, rfl⟩ := f
+      exact Monoidal.Functor.mapRaw_unique (D := D) H F laws hob hbox f⟩
 
 end DisCoLean.Monoidal.Diagram

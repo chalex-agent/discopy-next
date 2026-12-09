@@ -177,6 +177,35 @@ theorem replaceAt_eq {α : Type} {A D B C : List α} {off d : Nat}
   subst hoff hd
   simp [replaceAt, List.take_left', List.append_assoc, List.drop_append]
 
+/-- The words around two letters `D1` left of `D0`, with `M` between them. -/
+theorem take_swap {α : Type} (A D1 M X : List α) :
+    (A ++ (D1 ++ M) ++ X).take (A.length + (D1.length + M.length)) = A ++ (D1 ++ M) :=
+  List.take_left' (by simp)
+
+theorem drop_swap {α : Type} (A D1 M D0 R : List α) :
+    (A ++ (D1 ++ M) ++ (D0 ++ R)).drop (A.length + (D1.length + M.length) + D0.length) = R := by
+  rw [← List.append_assoc]; exact List.drop_left' (by simp; omega)
+
+theorem replaceAt_swap_right {α : Type} (A D1 M D0 R C0 : List α) :
+    replaceAt (A ++ (D1 ++ M) ++ (D0 ++ R)) (A.length + (D1.length + M.length)) D0.length C0
+      = A ++ (D1 ++ M) ++ (C0 ++ R) := by
+  have := replaceAt_eq (A := A ++ (D1 ++ M)) (D := D0) (B := R) (C := C0)
+    (off := A.length + (D1.length + M.length)) (by simp) rfl
+  simpa [List.append_assoc] using this
+
+theorem take_swap_left {α : Type} (A Y X : List α) : (A ++ Y ++ X).take A.length = A := by
+  rw [List.append_assoc]; exact List.take_left' rfl
+
+theorem drop_swap_left {α : Type} (A D1 M X : List α) :
+    (A ++ (D1 ++ M) ++ X).drop (A.length + D1.length) = M ++ X := by
+  rw [List.append_assoc, List.append_assoc, ← List.append_assoc A D1]
+  exact List.drop_left' (by simp)
+
+theorem replaceAt_swap_left {α : Type} (A D1 M X C1 : List α) :
+    replaceAt (A ++ (D1 ++ M) ++ X) A.length D1.length C1 = A ++ (C1 ++ M) ++ X := by
+  have := replaceAt_eq (A := A) (D := D1) (B := M ++ X) (C := C1) (off := A.length) rfl rfl
+  simpa [List.append_assoc] using this
+
 namespace Layer
 
 theorem domOf_wiresOf (xs : List S.Ob) : domOf (wiresOf (P := P) xs) = xs := by
@@ -458,6 +487,45 @@ theorem fits_append : ∀ (W : List S.Ob) (I J : List (Layer.Component P × Nat)
   | W, (c, o) :: I, J => by
     simp only [List.cons_append, Fits, fits_append _ I J, and_assoc]
     rfl
+
+theorem replaceAt_append_right {α : Type} {W V C : List α} {o d : Nat} (h : o + d ≤ W.length) :
+    replaceAt (W ++ V) o d C = replaceAt W o d C ++ V := by
+  simp only [replaceAt, List.take_append_of_le_length (by omega : o ≤ W.length),
+    List.drop_append_of_le_length h, List.append_assoc]
+
+theorem replaceAt_append_left {α : Type} (U W C : List α) (o d : Nat) :
+    replaceAt (U ++ W) (o + U.length) d C = U ++ replaceAt W o d C := by
+  simp only [replaceAt, List.take_append, List.drop_append, List.append_assoc]
+  rw [show o + U.length + d - U.length = o + d by omega, List.take_of_length_le (by omega),
+    List.drop_of_length_le (by omega), List.nil_append, Nat.add_sub_cancel]
+
+/-- Items fitting `W` fit `W ++ V`, leaving `V` alone. -/
+theorem fits_append_right (V : List S.Ob) : ∀ {W : List S.Ob} {I : List (Layer.Component P × Nat)},
+    Fits W I → Fits (W ++ V) I ∧ foldItems (W ++ V) I = foldItems W I ++ V
+  | _, [], _ => ⟨trivial, rfl⟩
+  | W, (c, o) :: I, ⟨hle, hs, hI⟩ => by
+    obtain ⟨h1, h2⟩ := fits_append_right V hI
+    refine ⟨⟨by simp; omega, ?_, ?_⟩, ?_⟩
+    · rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
+      exact hs
+    · rw [replaceAt_append_right hle]; exact h1
+    · simp only [foldItems, List.foldl_cons] at h2 ⊢
+      rw [replaceAt_append_right hle]; exact h2
+
+/-- Items fitting `W`, shifted past `U`, fit `U ++ W`, leaving `U` alone. -/
+theorem fits_append_left (U : List S.Ob) : ∀ {W : List S.Ob} {I : List (Layer.Component P × Nat)},
+    Fits W I → Fits (U ++ W) (I.map fun i => (i.1, i.2 + U.length)) ∧
+      foldItems (U ++ W) (I.map fun i => (i.1, i.2 + U.length)) = U ++ foldItems W I
+  | _, [], _ => ⟨trivial, rfl⟩
+  | W, (c, o) :: I, ⟨hle, hs, hI⟩ => by
+    obtain ⟨h1, h2⟩ := fits_append_left U hI
+    refine ⟨⟨by simp; omega, ?_, ?_⟩, ?_⟩
+    · rw [List.drop_append, show o + U.length - U.length = o by omega,
+        List.drop_of_length_le (by omega), List.nil_append]
+      exact hs
+    · rw [replaceAt_append_left]; exact h1
+    · simp only [foldItems, List.foldl_cons, List.map_cons] at h2 ⊢
+      rw [replaceAt_append_left]; exact h2
 
 theorem fits_itemsFrom (Pre : List S.Ob) (cs : List (Layer.Component P)) :
     Fits (Pre ++ Layer.domOf cs) (Layer.itemsFrom Pre.length cs) := by

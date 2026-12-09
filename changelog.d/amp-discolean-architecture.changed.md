@@ -4,7 +4,8 @@ generated ABC interfaces. The staircase model of the coherence theorem is
 the encoding of a diagram on wires, a domain and the boxes at their offsets,
 and shares the signature of monoidal diagrams; decoding and encoding are
 proved inverse up to splitting into staircases, and the coherence theorem is
-stated of monoidal diagrams up to interchange; the new normalisation and typed coherence proofs are work in progress
+proved of monoidal diagrams up to interchange: evaluation is the unique
+functor to a lawful model, up to its relation
 ([next#670](https://github.com/rel-int/discopy-next/issues/670)).
 The layer signatures are informed by DisCoPy's factory declarations, without
 replicating their mechanism. A typed path evaluator is shared between `cat`
