@@ -129,8 +129,8 @@ def test_hypergraph():
     assert Equation(decoded, h @ h >> Merge(X))
     assert decoded.boxes == [h, h, Merge(X)]
     assert Diagram.permutation([1, 0], X @ X).simplify() == Swap(X, X)
-    with raises(ValueError, match="only spiders of comarkov.Diagram"):
-        Hypergraph.spiders(1, 2, X).to_diagram()
+    with raises(AxiomError, match="each spider needs one consumer"):
+        Hypergraph.spiders(1, 2, X)
 
 
 def test_hypergraph_trace():

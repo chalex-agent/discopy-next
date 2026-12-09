@@ -704,9 +704,6 @@ type Term = Constant | Variable | Application | Lambda | Tuple | Let
 Id = Diagram.id
 Ty.Under = Ty.Over = staticmethod(Exp)
 Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, vars(closed.markov.Hypergraph)[law])
 
 Position = Ty("o")
 """ The atomic type of positions in a string, an arbitrary atom. """
