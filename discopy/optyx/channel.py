@@ -234,7 +234,8 @@ from cotengra import (
 import numpy as np
 from discopy import tensor
 from discopy import monoidal, symmetric, frobenius, hypergraph, messages
-from discopy.abc import DelayCategory, FeedbackCategory
+from discopy.abc import (
+    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
 from discopy.python import finset
 from discopy.utils import export, AxiomError, factory_name
@@ -2553,8 +2554,11 @@ class Functor(frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph):
-    """ A hypergraph of channels, whose functor is that of channels. """
+class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+    """
+    A hypergraph of channels, whose functor is that of channels, a dagger
+    monoidal category as its subscript would be.
+    """
     functor = Functor
 
     @classmethod

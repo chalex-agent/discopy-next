@@ -225,12 +225,14 @@ class Diagram(balanced.Diagram, SymmetricCategory):
     >>> with raises(AxiomError) as err:
     ...     Diagram.from_callable(X, X @ X)(lambda x: (x, x))
     >>> print(err.value)
-    symmetric.Diagram has no cups or caps for the wiring of this map.
+    This wiring is no morphism of symmetric.Diagram: each spider needs one \
+producer and one consumer.
 
     >>> with raises(AxiomError) as err:
     ...     Diagram.from_callable(X, Ty())(lambda x: ())
     >>> print(err.value)
-    symmetric.Diagram has no cups or caps for the wiring of this map.
+    This wiring is no morphism of symmetric.Diagram: each spider needs one \
+producer and one consumer.
 
     Note
     ----

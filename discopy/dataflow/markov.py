@@ -163,7 +163,7 @@ discopy.utils.AxiomError: ... has no trace, ...
 
 from __future__ import annotations
 
-from discopy import stream
+from discopy import messages, stream
 from discopy.abc import (
     DaggerDataflowCategory, DataflowCategory, MarkovCategory,
     SymmetricCategory, SymmetricFeedbackCategory)
@@ -226,6 +226,10 @@ Diagram.Cofunction.register(Diagram.Permutation)
 
 
 Hypergraph = symmetric.Hypergraph[Diagram]
+for law in (
+        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
+    setattr(Hypergraph, law, getattr(Hypergraph, law).inapplicable(
+        messages.HYPERGRAPH_MARKOV_HAS_NO_DAGGER))
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
