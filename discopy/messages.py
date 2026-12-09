@@ -298,9 +298,6 @@ CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-FEEDFORWARD_DAGGER = (
-    "The dagger of an optyx feedforward is a feedback given a left argument "
-    "its constructor does not take (next#988).")
 OPTYX_ZW_ROTATE = (
     "The rotation of a zw.W keeps its dagger flag, and that of a zw.ZBox "
     "passes an is_dagger its constructor does not take (next#1005).")
