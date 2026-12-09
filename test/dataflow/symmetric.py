@@ -114,7 +114,7 @@ def test_mapping_or_callable_raises_into_a_codomain_without_streams():
                       cod=symmetric.Diagram),
               Functor(lambda _: Y, lambda _: g, cod=symmetric.Diagram)):
         for term in terms:
-            with raises(AxiomError, match="symmetric.Diagram has no head"):
+            with raises(AxiomError, match="symmetric.Diagram is no abc.DataflowCategory"):
                 F(term)
 
 

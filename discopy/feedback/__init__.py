@@ -1209,7 +1209,7 @@ class Functor(monoidal.Functor):
     requires = FeedbackCategory
 
     def __call__(self, other):
-        if isinstance(other, Wait) and hasattr(self.cod, "wait") and (
+        if isinstance(other, Wait) and (
                 not other.is_dagger or issubclass(self.cod, DaggerCategory)
                 and self.cod.has_dagger()) and (
                 self(other.dom) == self(other.cod) or getattr(
@@ -1226,7 +1226,7 @@ class Functor(monoidal.Functor):
                 arg = arg.boxes[0].arg
             n = len(arg.dom) - len(other.dom)
             mem = arg.dom[:n] if other.left else arg.dom[len(other.dom):]
-            if not hasattr(self.cod, "trace"):
+            if not issubclass(self.cod, TracedCategory):
                 raise AxiomError(
                     messages.NO_TRACE.format(factory_name(self.cod)))
             return self.cod.trace(
@@ -1260,7 +1260,6 @@ class Functor(monoidal.Functor):
                 dom=self(other.dom), cod=self(other.cod),
                 mem=self(other.mem), **left)
         if isinstance(other, Box) and other.time_step\
-                and hasattr(self.cod.ar, "delay")\
                 and isinstance(self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping:
             return self(other.reset()).delay(other.time_step)
