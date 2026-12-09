@@ -12,6 +12,16 @@ Summary
     :toctree:
 
     Function
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        pack_value
+        unpack_value
 """
 
 from __future__ import annotations
@@ -27,6 +37,30 @@ from discopy.testable import Extensional, values
 from discopy.utils import assert_isinstance
 from discopy.python import finset, function
 from discopy.python.function import Divergence, Ty, fixed_point
+
+
+def pack_value(value, tag: int, ty: Ty):
+    """
+    A value of the summand ``tag`` of ``ty`` as a function returns it: the
+    value itself when ``ty`` has one summand, with its tag otherwise, as
+    :func:`kleisli.additive.pack_value <discopy.kleisli.additive.pack_value>`
+    with a pair rather than a :class:`~discopy.kleisli.additive.Tagged`.
+
+    >>> assert pack_value("x", 0, Ty(str)) == "x"
+    >>> assert pack_value("x", 1, Ty(int, str)) == ("x", 1)
+    """
+    return value if len(ty) == 1 else (value, tag)
+
+
+def unpack_value(value, ty: Ty) -> tuple:
+    """
+    A value as a function on ``ty`` returns it, back into a pair of a value
+    and its tag, inverse to :func:`pack_value`.
+
+    >>> assert unpack_value("x", Ty(str)) == ("x", 0)
+    >>> assert unpack_value(("x", 1), Ty(int, str)) == ("x", 1)
+    """
+    return (value, 0) if len(ty) == 1 else value
 
 
 class Function(
@@ -78,8 +112,7 @@ class Function(
         >>> assert f.apply(42) == (42, 1)
         >>> assert Function(lambda x: -x, int, int).apply(42) == (-42, 0)
         """
-        result = self(obj, tag)
-        return (result, 0) if len(self.cod) == 1 else result
+        return unpack_value(self(obj, tag), self.cod)
 
     @classmethod
     def graph(cls, term: Function) -> tuple:
@@ -134,8 +167,8 @@ class Function(
             table = {args: draw(st.sampled_from(ys)) for args in xs}
 
             def inside(obj, tag=0):
-                obj, tag = table[obj, tag]
-                return obj if len(y) == 1 else (obj, tag)
+                value, tag = table[obj, tag]
+                return pack_value(value, tag, y)
             return cls(inside, x, y)
         return functions()
 
@@ -144,7 +177,7 @@ class Function(
             assert_isinstance(obj, self.dom.inside[tag])
         result = self.inside(obj, *(() if len(self.dom) == 1 else (tag, )))
         if self.type_checking:
-            obj, tag = (result, 0) if len(self.cod) == 1 else result
+            obj, tag = unpack_value(result, self.cod)
             assert_isinstance(obj, self.cod.inside[tag])
         return result
 
@@ -170,10 +203,8 @@ class Function(
 
         def inside(obj, tag=0):
             i = bisect_right(doms, tag) - 1
-            factor = factors[i]
-            result = factor(obj, tag - doms[i])
-            obj, tag = (result, 0) if len(factor.cod) == 1 else result
-            return obj if len(cod) == 1 else (obj, tag + cods[i])
+            obj, tag = factors[i].apply(obj, tag - doms[i])
+            return pack_value(obj, tag + cods[i], cod)
         return type(self)(inside, dom, cod)
 
     @classmethod
@@ -197,7 +228,7 @@ class Function(
         phi = tuple(phi)
 
         def inside(obj, tag=0):
-            return obj if len(cod) == 1 else (obj, phi[tag])
+            return pack_value(obj, phi[tag], cod)
         return cls(inside, dom, cod, **params)
 
     @classmethod
@@ -283,7 +314,7 @@ the iterates cycle every 1 steps.
             obj, tag = fixed_point(step, self.apply(obj, tag))
             if tag >= len(cod):
                 raise Divergence(messages.NO_FIXED_POINT.format(obj, 1))
-            return obj if len(cod) == 1 else (obj, tag)
+            return pack_value(obj, tag, cod)
         return type(self)(inside, dom, cod)
 
     @classmethod
