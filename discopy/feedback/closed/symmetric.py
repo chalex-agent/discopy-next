@@ -124,6 +124,10 @@ class Diagram(
     trace_superposing_right = TracedCategory.trace_superposing_right
     spherical = BalancedTracedCategory.spherical
     currying_symmetry = closed.symmetric.Diagram.currying_symmetry
+    exponential_symmetry_left = closed.symmetric.Diagram\
+        .exponential_symmetry_left
+    exponential_symmetry_right = closed.symmetric.Diagram\
+        .exponential_symmetry_right
     Twist = vars(symmetric.Diagram)["Twist"]
     Braid = vars(symmetric.Diagram)["Braid"]
 

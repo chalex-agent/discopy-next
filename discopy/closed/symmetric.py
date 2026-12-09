@@ -129,6 +129,10 @@ class Diagram(
 
     currying_symmetry = ClosedSymmetricCategory.currying_symmetry.failing(
         messages.FREE_CURRY)
+    exponential_symmetry_left = ClosedSymmetricCategory\
+        .exponential_symmetry_left.failing(messages.FREE_CURRY)
+    exponential_symmetry_right = ClosedSymmetricCategory\
+        .exponential_symmetry_right.failing(messages.FREE_CURRY)
 
 
 @Diagram.extend

@@ -559,6 +559,10 @@ class Closed(Markov, ClosedMarkovCategory):
         .currying_naturality_right.failing(messages.FREE_CURRY)
     currying_symmetry = ClosedSymmetricCategory.currying_symmetry.failing(
         messages.FREE_CURRY)
+    exponential_symmetry_left = ClosedSymmetricCategory\
+        .exponential_symmetry_left.failing(messages.FREE_CURRY)
+    exponential_symmetry_right = ClosedSymmetricCategory\
+        .exponential_symmetry_right.failing(messages.FREE_CURRY)
     category = closed.markov.Diagram
 
     @classmethod

@@ -129,6 +129,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     transpose_contravariance = CompactCategory.transpose_contravariance
     pivotality = CompactCategory.pivotality
     currying_symmetry = CompactCategory.currying_symmetry
+    exponential_symmetry_left = CompactCategory.exponential_symmetry_left
+    exponential_symmetry_right = CompactCategory.exponential_symmetry_right
     currying_left = CompactCategory.currying_left
     currying_right = CompactCategory.currying_right
     currying_eta_left = CompactCategory.currying_eta_left

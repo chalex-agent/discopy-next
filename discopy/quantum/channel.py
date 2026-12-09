@@ -648,7 +648,9 @@ for law in (
         "vanishing", "joining", "strength", "tightening", "sliding",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
-        "currying_naturality_right", "trace_left", "trace_right",
+        "currying_naturality_right", "currying_symmetry",
+        "exponential_symmetry_left", "exponential_symmetry_right",
+        "trace_left", "trace_right",
         "curry_left", "curry_right", "ev_left", "ev_right"):
     setattr(Channel, law, getattr(Channel, law).inapplicable(
         messages.CQ_HAS_NO_WIRES))

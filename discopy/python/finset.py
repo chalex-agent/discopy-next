@@ -872,7 +872,9 @@ for name in (
         "self_dual", "pivotality", "reidemeister_1_cap", "reidemeister_1_cup",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
-        "currying_naturality_right", "counit", "unit", "curry_left",
+        "currying_naturality_right", "currying_symmetry",
+        "exponential_symmetry_left", "exponential_symmetry_right",
+        "counit", "unit", "curry_left",
         "curry_right", "ev_left", "ev_right", "trace_duals"):
     setattr(Cospan, name, getattr(Cospan, name).inapplicable(
         messages.NAT_HAS_NO_ADJOINTS))

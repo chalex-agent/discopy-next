@@ -3288,17 +3288,71 @@ class ClosedSymmetricCategory[
     A closed symmetric category is a symmetric :class:`ClosedMonoidalCategory`,
     i.e. a symmetric monoidal closed category, see
     :class:`ClosedMarkovCategory` for one with copy and discard.
+
+    Its two exponentials need not be equal objects, e.g. ``x @ y.l`` and
+    ``y.r @ x`` in a :class:`CompactCategory`: they are isomorphic, naturally
+    in both, by :meth:`exponential_swap`.
     """
+    @classmethod
+    def exponential_swap(
+            cls, base: C0, exponent: C0, left: bool = True) -> C1:
+        """
+        The isomorphism ``base << exponent -> exponent >> base`` from the
+        left exponential to the right, or its inverse when ``left=False``:
+        the curry on one side of the evaluation on the other after a swap.
+
+        Parameters:
+            base : The base of the exponentials.
+            exponent : Their exponent.
+            left : Whether to go from the left exponential to the right.
+
+        Example
+        -------
+        >>> from discopy.python import Function, Ty
+        >>> f = Function.exponential_swap(Ty(int), Ty(str))
+        >>> assert f.dom == Ty(int) << Ty(str) and f.cod == Ty(str) >> Ty(int)
+        >>> assert f(len)("abc") == 3
+        """
+        n = len(exponent)
+        if left:
+            return (cls.swap(exponent, base << exponent)
+                    >> cls.ev(base, exponent)).curry(n, left=False)
+        return (cls.swap(exponent >> base, exponent)
+                >> cls.ev(base, exponent, left=False)).curry(n)
+
+    @axiom
+    def exponential_symmetry_left[Y: Obj[C0], E: Obj[C0]](
+            cls, base: Var[C0, Y], exponent: Var[C0, E]
+    ) -> Equation[Hom[C1, Over[Y, E], Over[Y, E]]]:
+        """ The swap of exponentials and its inverse compose to the identity
+        on the left exponential. """
+        return cls.Equation(
+            cls.exponential_swap(base, exponent)
+            >> cls.exponential_swap(base, exponent, left=False),
+            cls.id(base << exponent))
+
+    @axiom
+    def exponential_symmetry_right[Y: Obj[C0], E: Obj[C0]](
+            cls, base: Var[C0, Y], exponent: Var[C0, E]
+    ) -> Equation[Hom[C1, Under[E, Y], Under[E, Y]]]:
+        """ The swap of exponentials and its inverse compose to the identity
+        on the right exponential. """
+        return cls.Equation(
+            cls.exponential_swap(base, exponent, left=False)
+            >> cls.exponential_swap(base, exponent),
+            cls.id(exponent >> base))
 
     @axiom
     def currying_symmetry[Γ: Obj[C0], E: Obj[C0], Z: Obj[C0]](
             cls, f: Hom[C1, Tensor[Γ, E], Z], exponent: Var[C0, E]
-    ) -> Equation[Hom[C1, Γ, Over[Z, E]]]:
-        """ Currying on the left is currying on the right after a swap. """
+    ) -> Equation[Hom[C1, Γ, Under[E, Z]]]:
+        """ Currying on the left then swapping the exponentials is currying
+        on the right after a swap. """
         n = len(exponent)
         base = f.dom[:len(f.dom) - n]
         return cls.Equation(
-            f.curry(n), (cls.swap(exponent, base) >> f).curry(n, left=False))
+            f.curry(n) >> cls.exponential_swap(f.cod, exponent),
+            (cls.swap(exponent, base) >> f).curry(n, left=False))
 
 
 class ClosedMarkovCategory[
@@ -3545,9 +3599,6 @@ class CompactCategory[C0: Pregroup, C1: CompactCategory](
     @classmethod
     def twist(cls, dom: C0) -> C1:
         return cls.id(dom)
-
-    currying_symmetry = ClosedSymmetricCategory.currying_symmetry.inapplicable(
-        messages.COMPACT_EXPONENTIALS)
 
     @axiom
     def reidemeister_1_cap[X: Obj[C0]](
