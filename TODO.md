@@ -2,6 +2,6 @@
 >
 > can you just decrease the test_pure_random full sizes a bit instead if just deleting them?
 
-- [WIP] @T-02ff314f-2438-4b92-b976-f26b0173490c-2026-12-09 13:32 Shrink the full tail of test_pure_random from (24, 25) to (24, )
+- [x] Shrink the full tail of test_pure_random from (24, 25) to (24, )
 - [ ] Raise the benchmark job's timeout to 45 min and correct its comment
 - [ ] Add a changelog.d project fragment
