@@ -3527,9 +3527,9 @@ class Hypergraph[category](
         Turn a box into a hypergraph with binary spiders for each wire.
 
         Over a rigid category, a box with a winding number ``z``, i.e. a
-        rotation of a generator, is the image of the functor of
-        :meth:`from_diagram`: the :meth:`rotate` of the hypergraph of that
-        generator, i.e. its transpose.
+        rotation of a generator, is the :meth:`rotate` of the hypergraph of
+        that generator, i.e. its transpose, whatever functor
+        :meth:`from_diagram` uses, e.g. a symmetric one.
 
         Over a category that keeps its merges as boxes, see
         :meth:`keeps_merges_as_boxes`, a function into several wires is the
@@ -3561,7 +3561,13 @@ class Hypergraph[category](
         >>> assert graph.boxes == (Merge(X), Merge(Y))
         """
         if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
-            return cls.from_diagram(box)
+            z, generator = box.z, box
+            for _ in range(abs(z)):
+                generator = generator.l if z > 0 else generator.r
+            result = cls.from_box(generator)
+            for _ in range(abs(z)):
+                result = result.l if z < 0 else result.r
+            return result
         if cls.keeps_merges_as_boxes(cls.category) and len(box.cod) > 1\
                 and isinstance(box, getattr(cls.category, "Function", ())):
             return ComarkovCategory.function.__func__(

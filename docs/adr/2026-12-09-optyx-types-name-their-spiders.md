@@ -31,9 +31,8 @@ which left a wire with two Frobenius structures to this record.
 ## Consequences
 
 - The laws of spiders, duals and traces hold of core diagrams on the nose; their
-  declarations as failing are gone, and so is the recursion of comparing the rotation of a
-  composite ([#989](https://github.com/rel-int/discopy-next/issues/989)), which the
-  symmetric functor caused: it could not map a rotated box.
+  declarations as failing are gone. A `zw.ZBox` rotates to the box with its legs swapped, and
+  a `Mode` or a `Bit` casts a plain `Ty` it equals, as those laws need.
 - `zx.Z(1, 2) >> zx.Z(2, 1)` is not the identity of a bit as a diagram: the X spider is not
   the structure of a bit, and a Z spider with phase zero is its own generator. Code that
   compared the two compares their evaluations.

@@ -1921,6 +1921,7 @@ class Channel(Diagram, frobenius.Box):
         if dagger:
             box.kraus, box.dom, box.cod, box.is_dagger = (
                 box.dagger_kraus(), box.cod, box.dom, True)
+            box.inside = (box.Layer(box, normalise=False), )
         return box
 
     def decomp(self):
@@ -2162,6 +2163,7 @@ class CQMap(Diagram, frobenius.Box):
         if dagger:
             box.density_matrix, box.dom, box.cod, box.is_dagger = (
                 box.dagger_density_matrix(), box.cod, box.dom, True)
+            box.inside = (box.Layer(box, normalise=False), )
         return box
 
     def inflate(self, d):

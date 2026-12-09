@@ -286,6 +286,16 @@ class Ty(frobenius.Ty):
             return st.just(cls(1))  # ty: ignore[invalid-argument-type]
         return st.sampled_from(("bit", "mode")).map(cls)
 
+    @classmethod
+    def cast(cls, atoms):
+        """
+        Cast into an optyx type, the plain :class:`Ty` for a :class:`Mode` or
+        a :class:`Bit` too, since equality is structural.
+
+        >>> assert Mode.cast(Ty("mode")) == mode
+        """
+        return frobenius.Ty.cast.__func__(Ty, atoms)
+
     def __eq__(self, other):
         return isinstance(other, Ty) and self.inside == other.inside\
             and (self.dom, self.cod) == (other.dom, other.cod)
