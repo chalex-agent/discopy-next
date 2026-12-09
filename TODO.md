@@ -18,5 +18,5 @@
 >
 > This branch fixes the `optyx/feed_forward_example` notebook that #990 broke on `main`: build run 48198440732 on 356636d04.
 
-- [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-09 01:11 Rebuild the layer of a box built from its fields, so a daggered or delayed box foliates
+- [x] Rebuild the layer of a box built from its fields, so a daggered or delayed box foliates
 - [WIP] @T-46f06bdd-6769-4e2c-9f4b-de44d781f62d-2026-12-09 01:11 Regression test and changelog fragment
