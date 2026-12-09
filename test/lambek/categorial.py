@@ -249,34 +249,6 @@ def test_to_tree():
         assert from_tree(diagram.to_tree()) == diagram
 
 
-def pregroup_diagram():
-    from discopy.lambek.pregroup import Ty, Box, Cup, Diagram
-    from discopy.rigid import Wire
-
-    boxes = [
-        Box("that", Ty(), Ty("NP")),
-        Box("'s", Ty(), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
-        Box("exactly", Ty(), Ty(Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S")),
-        Box("bx", Ty(Wire("NP", z=1), "S", Wire("NP", z=-1), Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S"), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
-        Box("what", Ty(), Ty("NP", Wire("NP", z=-2), Wire("S", z=-1))),
-        Box("i", Ty(), Ty("NP")),
-        Box("tr", Ty("NP"), Ty("S", Wire("S", z=-1), "NP")),
-        Box("showed", Ty(), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
-        Box("to", Ty(), Ty(Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S", Wire("NP", z=-1))),
-        Box("her", Ty(), Ty("NP")),
-        Cup(Ty(Wire("NP", z=-1)), Ty("NP")),
-        Box("bx", Ty(Wire("NP", z=1), "S", Wire("NP", z=-1), Wire("S", z=1), Wire("NP", z=2), Wire("NP", z=1), "S"), Ty(Wire("NP", z=1), "S", Wire("NP", z=-1))),
-        Cup(Ty("NP"), Ty(Wire("NP", z=1))),
-        Cup(Ty(Wire("S", z=-1)), Ty("S")),
-        Cup(Ty(Wire("S", z=-1)), Ty("S")),
-        Cup(Ty(Wire("NP", z=-2)), Ty(Wire("NP", z=-1))),
-        Cup(Ty(Wire("NP", z=-1)), Ty("NP")),
-        Cup(Ty("NP"), Ty(Wire("NP", z=1))),
-    ]
-    offsets = [0, 1, 4, 1, 4, 7, 7, 10, 13, 18, 17, 10, 9, 8, 6, 5, 3, 0]
-    return Diagram.decode(Ty(), zip(boxes, offsets))
-
-
 def test_to_pregroup():
     from discopy.lambek import pregroup
     from discopy.lambek.pregroup import Cup, Cap, Id, Swap
@@ -315,9 +287,14 @@ def test_cat2ty():
 
 
 def test_tree2diagram():
-    diagram = tree2diagram(tree)
-    assert diagram.to_pregroup().normal_form()\
-        == pregroup_diagram().normal_form()
+    from discopy.lambek import pregroup
+    diagram = tree2diagram(tree).to_pregroup()
+    words = [box.name for box in diagram.boxes if type(box) is pregroup.Box]
+    assert len(words) + sum(isinstance(box, (
+        pregroup.Cup, pregroup.Cap, pregroup.Diagram.Permutation))
+        for box in diagram.boxes) == len(diagram)
+    assert words == "that 's exactly what i showed to her".split()
+    assert diagram.cod == pregroup.Ty("S")
 
     custom_tree = {
         "type": "custom",

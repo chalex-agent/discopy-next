@@ -1,0 +1,1 @@
+`lambek.bobcat.Derivation.conjoin` makes conjunctions explicit: a conjunction that takes `X` to `X[conj]` gets the type `(X\X)/X`, so that coordination is application, and `Derivation.rule` reads backward composition `"bc"`, crossed composition `"fx"` and `"bx"` and type raising `"tr"` ([next#PR](https://github.com/rel-int/discopy-next/pull/PR)).

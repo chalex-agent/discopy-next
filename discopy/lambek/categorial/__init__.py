@@ -599,7 +599,10 @@ def cat2ty(string: str) -> Ty:
 
 def tree2diagram(tree: dict, dom=Ty()) -> Diagram:
     """
-    Translate a depccg.Tree in JSON format into DisCoPy.
+    Translate a depccg.Tree in JSON format into DisCoPy: application
+    ``"fa"`` and ``"ba"``, composition ``"fc"`` and ``"bc"``, crossed
+    composition ``"fx"`` and ``"bx"`` and type raising ``"tr"`` are the
+    rules of :class:`Diagram`, any other type a box of that name.
 
     Parameters:
         tree : The tree to translate.
@@ -619,6 +622,25 @@ def tree2diagram(tree: dict, dom=Ty()) -> Diagram:
             dom.inside[0].base,
             dom.inside[0].exponent,
             dom.inside[1].exponent)
+    elif tree["type"] == "bc":
+        rule = Diagram.bc(
+            dom.inside[0].exponent,
+            dom.inside[0].base,
+            dom.inside[1].base)
+    elif tree["type"] == "fx":
+        rule = Diagram.fx(
+            dom.inside[0].base,
+            dom.inside[0].exponent,
+            dom.inside[1].exponent)
+    elif tree["type"] == "bx":
+        rule = Diagram.bx(
+            dom.inside[0].exponent,
+            dom.inside[0].base,
+            dom.inside[1].base)
+    elif tree["type"] == "tr" and cod.is_over:
+        rule = Diagram.ba(dom, cod.base).curry(left=True)
+    elif tree["type"] == "tr":
+        rule = Diagram.fa(cod.base, dom).curry(left=False)
     else:
         rule = Diagram.Box(tree["type"], dom, cod)
     return Id().tensor(*children) >> rule

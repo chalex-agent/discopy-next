@@ -180,16 +180,26 @@ class Derivation:
     children: tuple[Derivation, ...] = ()
 
     @property
-    def rule(self) -> str:
+    def rule(self) -> str:  # pylint: disable=too-many-return-statements
         """
         The rule of the derivation, read from the types of
-        :func:`~discopy.lambek.categorial.cat2ty`: ``"fa"``, ``"ba"`` or
-        ``"fc"`` when it is one, ``"lex"`` for a word, ``"u"`` for any other
+        :func:`~discopy.lambek.categorial.cat2ty`: forward and backward
+        application ``"fa"`` and ``"ba"``, composition ``"fc"`` and
+        ``"bc"``, crossed composition ``"fx"`` and ``"bx"`` and type raising
+        ``"tr"`` when it is one, ``"lex"`` for a word, ``"u"`` for any other
         unary rule and ``"rule"`` for any other.
+
+        >>> x, y = Derivation("Y/Z", word="x"), Derivation(r"X\\Y", word="y")
+        >>> print(Derivation("X/Z", children=(x, y)).rule)
+        bx
         """
         if self.word is not None:
             return "lex"
         if len(self.children) == 1:
+            x, z = cat2ty(self.children[0].cat), cat2ty(self.cat)
+            if z.is_over and z == z.base << (x >> z.base)\
+                    or z.is_under and z == (z.base << x) >> z.base:
+                return "tr"
             return "u"
         x, y, z = (cat2ty(c.cat) for c in self.children + (self, ))
         if x.is_over and x.exponent == y and x.base == z:
@@ -199,7 +209,53 @@ class Derivation:
         if x.is_over and y.is_over and x.exponent == y.base\
                 and z == x.base << y.exponent:
             return "fc"
+        if x.is_under and y.is_under and x.base == y.exponent\
+                and z == x.exponent >> y.base:
+            return "bc"
+        if x.is_over and y.is_under and x.exponent == y.base\
+                and z == y.exponent >> x.base:
+            return "fx"
+        if x.is_over and y.is_under and x.base == y.exponent\
+                and z == y.base << x.exponent:
+            return "bx"
         return "rule"
+
+    def conjoin(self, slash: str = "\\") -> Derivation:
+        r"""
+        The derivation with explicit conjunctions: a conjunction that takes
+        ``X`` to ``X[conj]`` gets the type ``(X\X)/X``, or ``(X\X)\X`` when
+        it comes second, so that coordination is application, as in
+        Steedman, `The Syntactic Process (2000)
+        <https://mitpress.mit.edu/9780262527446>`_. ``X[conj]`` becomes
+        ``X/X`` instead when it is the left child of its parent.
+
+        Parameters:
+            slash : The slash of ``X[conj]`` at the root.
+
+        Example
+        -------
+        >>> a, b = (Derivation("NP", word=word) for word in "ab")
+        >>> both = Derivation("NP", children=(a, Derivation(
+        ...     "NP[conj]", children=(Derivation("conj", word="and"), b))))
+        >>> print(both.conjoin().children[1].children[0].cat)
+        (NP\NP)/NP
+        >>> print(both.rule, both.conjoin().rule)
+        rule ba
+        """
+        children = tuple(child.conjoin(
+            "/" if i == 0 and len(self.children) == 2 else "\\")
+            for i, child in enumerate(self.children))
+        conj = [i for i, child in enumerate(children) if child.word is not None
+                and (child.cat == "conj" or child.cat in PUNCTUATION)]
+        if not self.cat.endswith("[conj]") or len(children) != 2 or not conj:
+            return Derivation(self.cat, self.score, self.word, children)
+        base = structure(self.cat[:-len("[conj]")])
+        cat = (slash, base, base)
+        i = conj[0]
+        word = Derivation(render(("/" if i == 0 else "\\", cat, base)),
+                          children[i].score, children[i].word)
+        children = (word, children[1]) if i == 0 else (children[0], word)
+        return Derivation(render(cat), self.score, children=children)
 
     def to_tree(self) -> dict:
         """ The derivation as a tree in the JSON format of depccg. """

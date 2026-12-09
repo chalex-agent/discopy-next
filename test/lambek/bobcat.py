@@ -4,7 +4,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from discopy.lambek.categorial import Ty
+from discopy.lambek.categorial import Diagram, Ty
 from discopy.lambek.bobcat import *
 
 
@@ -49,6 +49,54 @@ def test_Derivation():
     diagram = Derivation("NP", children=(a, Derivation(
         "NP", children=(Derivation("N", word="c"), )))).to_diagram()
     assert diagram.cod == Ty("NP") and diagram.dom == Ty()
+
+
+@pytest.mark.parametrize("left, right, cat, rule, expected", [
+    (r"Y\Z", r"X\Y", r"X\Z", "bc", lambda X, Y, Z: Diagram.bc(Z, Y, X)),
+    ("X/Y", r"Y\Z", r"X\Z", "fx", lambda X, Y, Z: Diagram.fx(X, Y, Z)),
+    ("Y/Z", r"X\Y", "X/Z", "bx", lambda X, Y, Z: Diagram.bx(Z, Y, X)),
+    ("Y/Z", r"X\Y", "X/Y", "rule", None),
+])
+def test_Derivation_compositions(left, right, cat, rule, expected):
+    X, Y, Z = map(Ty, "XYZ")
+    f, g = Derivation(left, word="f"), Derivation(right, word="g")
+    tree = Derivation(cat, children=(f, g))
+    assert tree.rule == rule
+    if expected is not None:
+        assert tree.to_diagram() == f.to_diagram() @ g.to_diagram()\
+            >> expected(X, Y, Z)
+
+
+def test_Derivation_type_raising():
+    X, T = Ty("X"), Ty("T")
+    x = Derivation("X", word="x")
+    forward = Derivation(r"T/(T\X)", children=(x, ))
+    backward = Derivation(r"T\(T/X)", children=(x, ))
+    assert forward.rule == backward.rule == "tr"
+    assert Derivation(r"T/(T\Y)", children=(x, )).rule == "u"
+    assert forward.to_diagram() == x.to_diagram()\
+        >> Diagram.ba(X, T).curry(left=True)
+    assert backward.to_diagram() == x.to_diagram()\
+        >> Diagram.fa(T, X).curry(left=False)
+
+
+def test_Derivation_conjoin():
+    a, b = Derivation(r"S\NP", word="a"), Derivation(r"S\NP", word="b")
+    for conj in ("conj", ","):
+        right = Derivation(r"S\NP[conj]", children=(
+            Derivation(conj, word="and"), b))
+        tree = Derivation(r"S\NP", children=(a, right)).conjoin()
+        assert tree.rule == "ba" and tree.children[1].rule == "fa"
+        assert tree.children[1].children[0].cat\
+            == r"((S\NP)\(S\NP))/(S\NP)"
+        assert tree.to_diagram().cod == Ty("NP") >> Ty("S")
+    left = Derivation(r"S\NP[conj]", children=(
+        a, Derivation("conj", word="and")))
+    tree = Derivation(r"S\NP", children=(left, b)).conjoin()
+    assert tree.rule == "fa" and tree.children[0].rule == "ba"
+    assert tree.children[0].children[1].cat == r"((S\NP)/(S\NP))\(S\NP)"
+    lone = Derivation("NP", children=(Derivation("conj", word="and"), b))
+    assert lone.conjoin() == lone
 
 
 def test_Parser():
@@ -165,3 +213,31 @@ def test_Parser_from_pretrained_hub():
     cats = {leaf.word: leaf.cat for leaf in leaves(tree)}
     assert cats["free"] == cats["monoidal"] == "N/N"
     assert parser(sentence).cod == Ty("S")
+
+
+@pytest.mark.slow
+def test_Parser_from_pretrained_hub_rules():
+    pytest.importorskip("transformers")
+    pytest.importorskip("spacy")
+    from discopy.lambek.tokenise import tokenise
+    parser = Parser.from_pretrained()
+
+    def nodes(tree):
+        return [tree] + [node for child in tree.children
+                         for node in nodes(child)]
+
+    for sentence, rules, conj in [
+            ("The man I met yesterday left.", {"tr", "fc", "bx"}, None),
+            ("They will probably not come.", {"bx"}, None),
+            ("Alice likes and Bob hates the movie.", set(),
+             r"(S[dcl]\S[dcl])/S[dcl]"),
+            ("She sold the car and bought a bike.", set(),
+             r"((S[dcl]\NP)\(S[dcl]\NP))/(S[dcl]\NP)")]:
+        (words, ) = tokenise(sentence)
+        tree = parser.derive(words).conjoin()
+        assert rules <= {node.rule for node in nodes(tree)}
+        assert not any(node.cat.endswith("[conj]") for node in nodes(tree))
+        if conj is not None:
+            assert {node.cat for node in nodes(tree)
+                    if node.word == "and"} == {conj}
+        assert tree.to_diagram().cod == Ty("S")
