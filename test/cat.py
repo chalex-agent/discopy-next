@@ -906,7 +906,7 @@ BROKEN = {
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
-        "and caps, as circuit traces are gates (next#807)",
+        "and caps",
     },
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
@@ -922,7 +922,10 @@ BROKEN = {
         "the adjoint of a product is no product, for it to pack",
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
-        "and caps, as circuit traces are gates (next#807)",
+        "and caps",
+        "quantum.gates.{Measure,Encode}":
+        "a boundary of bits and qubits rotates reversed, by swaps that cancel "
+        "in the hypergraph, not as a circuit",
     },
     "subs": {},
     "tree": {

@@ -165,6 +165,30 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
             cls, n, 1, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
+    def function(cls, xs, cods) -> Diagram:
+        """
+        The function that permutes, merges and adds noise to the types in
+        ``cods``, one block each: the function on their wires by
+        :meth:`from_function`, so a native :class:`Function` box when the
+        category has one.
+
+        Parameters:
+            xs : The type of ``cods`` that each input goes to.
+            cods : The types to merge into.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Diagram.function([1, 0, 1], [X @ Y, Z])\\
+        ...     == Function(X @ Y @ Z, [2, 0, 1, 2])
+        """
+        cods = list(cods)
+        sizes = [finset.Nat(len(typ)) for typ in cods]
+        return cls.from_function(
+            list(finset.Function.function(list(xs), sizes)),
+            cls.ob().tensor(*cods))
+
+    @classmethod
     def from_function(cls, func, cod: monoidal.Ty) -> Diagram:
         """
         A native :class:`Function` box when the category has a matching
@@ -191,7 +215,8 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
                 finset.Permutation(func).dagger(), dom)
         if cls.Function.ar is cls:
             return cls.Function(cod, func)
-        return super().from_function(func, cod)
+        return super().function(
+            func, [cod[i:i + 1] for i in range(len(cod))])
 
 
 @Diagram.factory
@@ -535,12 +560,6 @@ class Functor(symmetric.Functor):
     requires = ComarkovCategory
 
     def __call__(self, other):
-        if isinstance(other, Function) and hasattr(
-                self.cod.ar, "Function") and other.rule is None\
-                and not isinstance(other, symmetric.Permutation):
-            sizes = [finset.Nat(len(self(x))) for x in other.cod]
-            return self.cod.ar.from_function(list(finset.Function.function(
-                other.func, sizes)), self(other.cod))
         if isinstance(other, Function) and other.rule is None\
                 and not isinstance(other, symmetric.Permutation):
             return self.cod.function(

@@ -42,6 +42,7 @@ from typing import List
 import numpy as np
 import pyzx
 from discopy import cat
+from discopy.feedback import str_delayed
 from discopy.utils import factory_name
 from discopy.frobenius import Dim
 from discopy import tensor
@@ -291,12 +292,21 @@ class ZXBox(diagram.Box, ZXDiagram):
 
 class Spider(diagram.Spider, ZXBox):
     """
-    Abstract spider box.
+    Abstract spider box, on a bit or on a bit delayed, its constructor
+    taking its fields: its numbers of legs, its phase and its type. Its delay
+    is the spider on the delayed type, as that of a spider is (next#804).
+
+    >>> from discopy import optyx
+    >>> spider = X(2, 1, .5).delay()
+    >>> assert spider.dom == diagram.Bit(2).delay()
+    >>> assert spider == X(2, 1, .5, typ=diagram.Bit(1).delay())
+    >>> assert eval(repr(spider)) == spider and str(spider) == 'X(2, 1, 0.5).d'
     """
 
-    def __init__(self, n_legs_in, n_legs_out, phase=0):
+    def __init__(self, n_legs_in, n_legs_out, phase=0, typ=None):
         n_legs_in, n_legs_out = index(n_legs_in), index(n_legs_out)
-        super().__init__(n_legs_in, n_legs_out, diagram.Bit(1), phase)
+        typ = diagram.Bit(1) if typ is None else typ
+        super().__init__(n_legs_in, n_legs_out, typ, phase)
         factory_str = type(self).__name__
         phase_str = f", {self.phase}" if self.phase else ""
         self.name = f"{factory_str}({n_legs_in}, {n_legs_out}{phase_str})"
@@ -305,17 +315,23 @@ class Spider(diagram.Spider, ZXBox):
             diagram.PhotonNumberPreservation.QUBIT
 
     def conjugate(self):
-        return type(self)(self.n_legs_in, self.n_legs_out, -self.phase)
+        return type(self)(
+            self.n_legs_in, self.n_legs_out, -self.phase, self.typ)
+
+    def __str__(self):
+        return self.name + str_delayed(self.typ.inside[0].time_step)
 
     def __repr__(self):
-        return str(self).replace(type(self).__name__, factory_name(type(self)))
+        typ = "" if self.typ == diagram.Bit(1) else f", typ={self.typ!r}"
+        return self.name.replace(
+            type(self).__name__, factory_name(type(self)))[:-1] + typ + ")"
 
     def __getnewargs__(self):
-        return self.n_legs_in, self.n_legs_out, self.phase
+        return self.n_legs_in, self.n_legs_out, self.phase, self.typ
 
     def subs(self, *args):
         phase = cat.rsubs(self.phase, *args)
-        return type(self)(len(self.dom), len(self.cod), phase=phase)
+        return type(self)(len(self.dom), len(self.cod), phase, self.typ)
 
     def grad(self, var, **params):
         """
@@ -335,16 +351,16 @@ class Spider(diagram.Spider, ZXBox):
         gradient = complex(gradient) if not gradient.free_symbols else gradient
         n_legs_in, n_legs_out = len(self.dom), len(self.cod)
         return diagram.Scalar(1j * pi * gradient) \
-            @ type(self)(n_legs_in, n_legs_out, self.phase) \
+            @ type(self)(n_legs_in, n_legs_out, self.phase, self.typ) \
             + diagram.Scalar(-1j * pi * gradient) \
-            @ type(self)(n_legs_in, n_legs_out, self.phase + .5)
+            @ type(self)(n_legs_in, n_legs_out, self.phase + .5, self.typ)
 
     def dagger(self):
-        return type(self)(len(self.cod), len(self.dom), -self.phase)
+        return type(self)(len(self.cod), len(self.dom), -self.phase, self.typ)
 
     def rotate(self, left=False):
         del left
-        return type(self)(len(self.cod), len(self.dom), self.phase)
+        return type(self)(len(self.cod), len(self.dom), self.phase, self.typ)
 
     def truncation(self, input_dims=None, output_dims=None):
         """
@@ -377,7 +393,7 @@ class ZBox(Spider):
         >>> assert ZBox(1, 1, 2 + 1j).conjugate() == ZBox(1, 1, 2 - 1j)
         """
         return type(self)(
-            self.n_legs_in, self.n_legs_out, self.phase.conjugate())
+            self.n_legs_in, self.n_legs_out, self.phase.conjugate(), self.typ)
 
     def dagger(self):
         """
@@ -388,7 +404,7 @@ class ZBox(Spider):
         >>> assert ZBox(1, 2, 2 + 1j).dagger() == ZBox(2, 1, 2 - 1j)
         """
         return type(self)(
-            self.n_legs_out, self.n_legs_in, self.phase.conjugate())
+            self.n_legs_out, self.n_legs_in, self.phase.conjugate(), self.typ)
 
     def grad(self, var, **params):
         """
@@ -404,9 +420,9 @@ class ZBox(Spider):
         gradient = complex(gradient) if not gradient.free_symbols else gradient
         n_legs_in, n_legs_out = len(self.dom), len(self.cod)
         return diagram.Scalar(gradient) \
-            @ type(self)(n_legs_in, n_legs_out, 1) \
+            @ type(self)(n_legs_in, n_legs_out, 1, self.typ) \
             + diagram.Scalar(-gradient) \
-            @ type(self)(n_legs_in, n_legs_out, 0)
+            @ type(self)(n_legs_in, n_legs_out, 0, self.typ)
 
     def truncation(self, input_dims=None, output_dims=None) -> tensor.Box:
         amplitudes = [1, self.phase]
@@ -540,10 +556,11 @@ class And(ZXBox):
         return [2] * self.n if self.is_dagger else [2]
 
     def dagger(self):
-        return And(n=self.n, is_dagger=not self.is_dagger)
+        return And(n=self.n, is_dagger=not self.is_dagger).delay(
+            self.time_step or 0)
 
     def conjugate(self):
-        return And(n=self.n, is_dagger=self.is_dagger)
+        return self
 
 
 class Or(ZXBox):
@@ -602,7 +619,8 @@ class Or(ZXBox):
         return [2] * self.n if self.is_dagger else [2]
 
     def dagger(self):
-        return Or(n=self.n, is_dagger=not self.is_dagger)
+        return Or(n=self.n, is_dagger=not self.is_dagger).delay(
+            self.time_step or 0)
 
     def conjugate(self):
-        return Or(n=self.n, is_dagger=self.is_dagger)
+        return self

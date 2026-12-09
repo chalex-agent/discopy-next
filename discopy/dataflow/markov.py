@@ -163,10 +163,10 @@ discopy.utils.AxiomError: ... has no trace, ...
 
 from __future__ import annotations
 
-from discopy import messages, stream
+from discopy import stream
 from discopy.abc import (
-    DaggerDataflowCategory, DataflowCategory, SymmetricCategory,
-    SymmetricFeedbackCategory)
+    DaggerDataflowCategory, DataflowCategory, MarkovCategory,
+    SymmetricCategory, SymmetricFeedbackCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
@@ -188,6 +188,10 @@ class Diagram(markov.Diagram, symmetric.Diagram):
     can discard the memory it writes, so the laws of
     :class:`~discopy.abc.DataflowCategory` hold of its streams on delayed
     feedbacks too, rather than on the diagrams of the symmetric rules only.
+    The followed-by is natural on the diagrams with no memory, those of the
+    Markov rules: the head of ``Wait(X) >> g`` discards the memory its tail
+    takes as a fresh input, as ``fby`` is natural for pointwise functions
+    only, see rel-int/discopy-next#909.
     An undelayed trace has no stream, see :meth:`symmetric.Diagram.to_stream
     <discopy.dataflow.symmetric.Diagram.to_stream>`. A copy has no dagger, so
     the head and the tail commute with the dagger on the diagrams of the
@@ -200,7 +204,7 @@ class Diagram(markov.Diagram, symmetric.Diagram):
     """
     stream_factory = stream.Stream[MarkovDiagram]
     (head_monoidality, tail_monoidality, head_idempotence, tail_of_head,
-     head_of_delay, tail_of_delay, followed_by_naturality) = (
+     head_of_delay, tail_of_delay) = (
             law.modulo(symmetric.up_to_streams).weaken(
                 within=SymmetricFeedbackCategory)
             for law in (
@@ -209,10 +213,9 @@ class Diagram(markov.Diagram, symmetric.Diagram):
                 DataflowCategory.head_idempotence,
                 DataflowCategory.tail_of_head,
                 DataflowCategory.head_of_delay,
-                DataflowCategory.tail_of_delay,
-                DataflowCategory.followed_by_naturality))
-    followed_by_naturality = followed_by_naturality.failing(
-        messages.FOLLOWED_BY_OF_A_DELAY)
+                DataflowCategory.tail_of_delay))
+    followed_by_naturality = DataflowCategory.followed_by_naturality.modulo(
+        symmetric.up_to_streams).weaken(within=MarkovCategory)
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (
             DaggerDataflowCategory.head_dagger,
