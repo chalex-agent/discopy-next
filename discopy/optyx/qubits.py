@@ -302,7 +302,6 @@ import numpy as np
 from discopy import quantum as quantum_discopy
 from discopy import symmetric
 from sympy import lambdify
-from discopy.utils import factory_name
 from discopy.optyx.utils.misc import explode_channel
 from discopy.optyx import channel
 from discopy.optyx.core import (
@@ -865,7 +864,7 @@ class Z(Channel):
             len(self.cod),
             len(self.dom),
             -self.phase
-        )
+        ).delay(self.time_step or 0)
 
 
 # pylint: disable=invalid-name
@@ -946,7 +945,7 @@ class X(Channel):
             len(self.cod),
             len(self.dom),
             -self.phase
-        )
+        ).delay(self.time_step or 0)
 
 
 # pylint: disable=invalid-name
@@ -1010,7 +1009,7 @@ class Scalar(Channel):
         return photonic.Scalar(self.data)
 
     def dagger(self):
-        return type(self)(np.conj(self.data))
+        return type(self)(np.conj(self.data)).delay(self.time_step or 0)
 
 
 class BitFlipError(Channel):
@@ -1103,9 +1102,17 @@ class Ket(Channel):
         kraus = spider(0, 1, phase) @ diagram.Scalar(1 / np.sqrt(2))
         super().__init__(f"|{value}>", kraus, cod=cod)
 
-    def __repr__(self):
-        cod = "" if self.cod == qubit else f", {self.cod!r}"
-        return f"{factory_name(type(self))}({self.value!r}{cod})"
+    def rotate(self, left=False):
+        """
+        The transpose of a ket is the bra of the same value, delayed as the
+        ket is (next#410).
+
+        >>> assert Ket("+").rotate() == Bra("+")
+        >>> assert Ket(1).delay().rotate().rotate() == Ket(1).delay()
+        """
+        del left
+        step = self.time_step or 0
+        return Bra(self.value, self.cod.delay(-step)).delay(step)
 
 
 class Bra(Channel):
@@ -1121,9 +1128,16 @@ class Bra(Channel):
         kraus = spider(1, 0, phase) @ diagram.Scalar(1 / np.sqrt(2))
         super().__init__(f"<{value}|", kraus, dom=dom)
 
-    def __repr__(self):
-        dom = "" if self.dom == qubit else f", {self.dom!r}"
-        return f"{factory_name(type(self))}({self.value!r}{dom})"
+    def rotate(self, left=False):
+        """
+        The transpose of a bra is the ket of the same value, see
+        :meth:`Ket.rotate`.
+
+        >>> assert Bra(0).rotate() == Ket(0)
+        """
+        del left
+        step = self.time_step or 0
+        return Ket(self.value, self.dom.delay(-step)).delay(step)
 
 
 def Id(n):

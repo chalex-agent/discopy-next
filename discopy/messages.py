@@ -285,19 +285,16 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 OPTYX_FEEDBACK = (
     "An optyx feedback takes its memory undelayed and no number, so the wait "
     "raises (next#803).")
-OPTYX_DELAY = (
-    "The delay of an optyx box with a constructor of its own raises "
-    "(next#804).")
 CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-CHANNEL_DAGGER = (
-    "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810).")
+FEEDFORWARD_DAGGER = (
+    "The dagger of an optyx feedforward is a feedback given a left argument "
+    "its constructor does not take (next#988).")
 OPTYX_ROTATE = (
-    "Rotating an optyx box rebuilds it with an is_dagger argument its "
-    "constructor does not take (next#410).")
+    "Comparing the rotation of a composite of optyx boxes recurses without "
+    "end (next#989).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
