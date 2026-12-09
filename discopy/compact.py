@@ -84,10 +84,9 @@ from typing import ClassVar
 
 from discopy import (
     balanced, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
-    messages, monoidal, rigid)
+    monoidal, rigid)
 from discopy.abc import (
-    BalancedTracedCategory, CommutativeResiduatedMonoid, CompactCategory,
-    TracedCategory)
+    BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import export, classproperty, deprecated_alias, from_tree
@@ -107,20 +106,6 @@ class Ty(ribbon.Ty, traced.Ty):  # ty: ignore[inconsistent-mro]
     Its terms are those of a biclosed type, applied to a name or a function.
     """
     __call__ = pivotal.Ty.__call__
-    exponential_symmetry = CommutativeResiduatedMonoid.exponential_symmetry\
-        .failing(messages.PREGROUP_EXPONENTIALS)
-
-
-@Ty.extend
-class Nat:
-    """
-    A natural number as a compact type is self-dual and its tensor is the
-    sum, so its two exponentials coincide, unlike those of a compact type.
-
-    >>> x, y = Ty.Nat(1), Ty.Nat(2)
-    >>> assert x << y == y >> x == Ty.Nat(3)
-    """
-    exponential_symmetry = CommutativeResiduatedMonoid.exponential_symmetry
 
 
 class Layer(feedback.symmetric.Layer, pivotal.Layer):

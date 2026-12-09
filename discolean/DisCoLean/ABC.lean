@@ -473,20 +473,6 @@ structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : Resid
   map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
   map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
 
-/-- `discopy.abc.CommutativeResiduatedMonoid`: A residuated monoid is commutative when its two exponentials coincide, `x << y == y >> x`: the objects of a symmetric closed category, with one internal hom, see `ClosedSymmetricCategory`. -/
-structure CommutativeResiduatedMonoid (Ob : Type u) (Hom : Type v) extends ResiduatedMonoid Ob Hom where
-
-/-- The exponential on the left is the one on the right. -/
-def CommutativeResiduatedMonoid.exponential_symmetry (cat : CommutativeResiduatedMonoid Ob Hom) : Prop :=
-  ∀ (A : Ob) (x y : Hom), cat.dom x = A → cat.cod x = A → cat.dom y = A → cat.cod y = A → cat.comp y x = cat.comp y x
-
-/-- The laws of `CommutativeResiduatedMonoid`. -/
-structure CommutativeResiduatedMonoid.Laws (cat : CommutativeResiduatedMonoid Ob Hom) : Prop extends toResiduatedMonoid : ResiduatedMonoid.Laws cat.toResiduatedMonoid where
-  exponential_symmetry : cat.exponential_symmetry
-
-/-- A functor of `CommutativeResiduatedMonoid`: it preserves each of its operations. -/
-structure CommutativeResiduatedMonoid.Functor (cat : CommutativeResiduatedMonoid Ob Hom) (cat' : CommutativeResiduatedMonoid Ob' Hom') extends toResiduatedMonoid : ResiduatedMonoid.Functor cat.toResiduatedMonoid cat'.toResiduatedMonoid where
-
 /-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a comonad `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
 structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   bang : Hom → Hom

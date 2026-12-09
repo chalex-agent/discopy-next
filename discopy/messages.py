@@ -18,13 +18,6 @@ NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
 NO_FIXED_POINT = (
     "No fixed point from {}: the iterates cycle every {} steps.")
-NAT_EXPONENTIAL = (
-    "The Nat of a closed type has no exponential: its << and >> raise, see "
-    "rel-int/discopy-next#1016.")
-PREGROUP_EXPONENTIALS = (
-    "A compact type takes its exponentials from the pregroup, x << y == "
-    "x @ y.l and y >> x == y.r @ x, which differ by a swap, see "
-    "rel-int/discopy-next#1017.")
 SEEDED_TRACE = (
     "A trace of Python functions iterates from the default values of its "
     "memory, so its fixed point depends on where it starts and may not "

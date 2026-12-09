@@ -48,7 +48,6 @@ Summary
     TracedCategory
     SpacialTracedCategory
     ResiduatedMonoid
-    CommutativeResiduatedMonoid
     ClosedMonoidalCategory
     ComonadCategory
     LinearCategory
@@ -1549,29 +1548,6 @@ class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
 
     def __rshift__(self, other):
         return other.under(self)
-
-
-class CommutativeResiduatedMonoid[C0, C1: CommutativeResiduatedMonoid](
-        ResiduatedMonoid[C0, C1]):
-    """
-    A residuated monoid is commutative when its two exponentials coincide,
-    ``x << y == y >> x``: the objects of a symmetric closed category, with
-    one internal hom, see :class:`ClosedSymmetricCategory`. Those of a
-    :class:`CompactCategory` coincide up to a swap only, ``x @ y.l`` and
-    ``y.r @ x``, so a symmetric closed category bounds its objects by
-    :class:`ResiduatedMonoid`, see rel-int/discopy-next#1017.
-
-    >>> from discopy.closed.symmetric import Ty
-    >>> X, Y = Ty("X"), Ty("Y")
-    >>> assert issubclass(Ty, CommutativeResiduatedMonoid)
-    >>> assert Ty.exponential_symmetry(X, Y)
-    """
-    @axiom
-    def exponential_symmetry[A: Obj[C0]](
-            cls, x: Hom[C1, A, A], y: Hom[C1, A, A]
-    ) -> Equation[Hom[C1, A, A]]:
-        """ The exponential on the left is the one on the right. """
-        return cls.Equation(x << y, y >> x)
 
 
 class ClosedMonoidalCategory[
