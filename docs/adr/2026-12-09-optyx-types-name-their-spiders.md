@@ -41,4 +41,4 @@ which left a wire with two Frobenius structures to this record.
 
 ## Status
 
-Accepted, 2026-12-09.
+Accepted, 2026-12-09, carried out by [next#1011](https://github.com/rel-int/discopy-next/pull/1011).
