@@ -8,4 +8,4 @@
 - [x] `abc.CommutativeResiduatedMonoid` with a law that `over` and `under` coincide, used by `closed.symmetric.Ty`, `python.multiplicative.Ty` and the other symmetric closed types
 - [ ] `fixed_point` leaves `python.function`, after daydream6728 rules on cycle detection
 - [ ] changelog fragments and next-checks
-- [WIP] @T-751f3d98-2026-12-09 15:58 a natural isomorphism between `X >> Y` and `Y << X` on `ClosedSymmetricCategory` replaces `abc.CommutativeResiduatedMonoid`, and `currying_symmetry` is restated through it
+- [x] a natural isomorphism between `X >> Y` and `Y << X` on `ClosedSymmetricCategory` replaces `abc.CommutativeResiduatedMonoid`, and `currying_symmetry` is restated through it
