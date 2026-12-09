@@ -15,6 +15,6 @@
 - [x] Interchange and Slide as Law steps of bifunctoriality and braid_naturality, keeping their frames
 - [x] Peirce's inferences as laws of alpha.Diagram checked by beta.Model, the Inference steps their instances; Extend a loose end into a cut, Iterate into the same area
 - [ ] Move the NPR axioms from beta.Model to beta.Diagram, or file it
-- [WIP] @T-38162d3d-2026-12-09 14:36 Captions: Rewrite.to_gif(captions=...) and drawing.to_gif, clean rule names, a reversed Iterate read as Deiterate
+- [x] Captions: Rewrite.to_gif(captions=...) and drawing.to_gif, clean rule names, a reversed Iterate read as Deiterate
 - [WIP] @T-38162d3d-2026-12-09 14:36 Drinker's paradox GIF from the premise ∃x ⊤, doctest and docs image
 - [ ] Changelog fragment, design record, checks
