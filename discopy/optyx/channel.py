@@ -2290,12 +2290,25 @@ class Feedback(Diagram, frobenius.Box):
 
     __str__ = diagram.Feedback.__str__
     __repr__ = diagram.Feedback.__repr__
-    dagger = diagram.Feedback.dagger
     delay = diagram.Feedback.delay
     to_drawing = diagram.Feedback.to_drawing
     to_tree = diagram.Feedback.to_tree
     from_tree = classmethod(diagram.Feedback.from_tree.__func__)
     grad = Channel.grad
+
+    def dagger(self):
+        """
+        The :class:`Feedforward` of the dagger of `arg`, for a feedback with
+        the default state and effect, since a feedforward has neither.
+
+        >>> f = Box("f", qubit @ bit, qubit @ bit)
+        >>> assert f.feedback().dagger() == Feedforward(f.dagger())
+        >>> assert f.feedback().dagger().dagger() == f.feedback()
+        """
+        if (self.state, self.effect) != (
+                self.default_state(self.mem), self.default_effect(self.mem)):
+            return diagram.Feedback.dagger(self)
+        return Feedforward(self.arg.dagger(), mem=self.mem)
 
     def double(self):
         """The feedback loop of the doubled diagram."""
@@ -2570,7 +2583,7 @@ class Functor(frobenius.Functor):
     dom = cod = Diagram
 
     def __call__(self, other):
-        if isinstance(other, Feedback):
+        if isinstance(other, Feedback) and issubclass(self.cod, Diagram):
             return self(other.arg).feedback(
                 dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
                 state=self(other.state), effect=self(other.effect))

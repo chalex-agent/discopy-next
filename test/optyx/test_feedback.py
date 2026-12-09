@@ -256,9 +256,10 @@ def test_str_repr_equality():
     assert "state" in repr(with_state)
 
 
-def test_dagger_raises():
+def test_dagger():
+    assert delay().dagger().dagger() == delay()
     with pytest.raises(NotImplementedError):
-        delay().dagger()
+        delay(effect=Diagram.id(qmode)).dagger()
     with pytest.raises(NotImplementedError):
         core.Diagram.swap(core.mode, core.mode).feedback().dagger()
 
