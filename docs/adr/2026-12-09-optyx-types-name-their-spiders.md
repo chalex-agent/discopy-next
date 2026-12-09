@@ -35,6 +35,9 @@ which left a wire with two Frobenius structures to this record.
   the structure of a bit, and a Z spider with phase zero is its own generator. Code that
   compared the two compares their evaluations.
 - `Diagram.simplify` fuses the structural spiders it reads back from the hypergraph.
+- The frobenius functor daggers a feedforward before mapping it, which raises
+  ([#988](https://github.com/rel-int/discopy-next/issues/988)): the law `generation` of core
+  diagrams is declared failing on it, as that of channels is.
 
 ## Status
 

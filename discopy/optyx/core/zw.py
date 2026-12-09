@@ -519,6 +519,19 @@ class ZBox(diagram.Spider, ZWBox):
         return type(self)(
             self.legs_out, self.legs_in, np.conj(self.amplitudes), self.typ)
 
+    def rotate(self, left=False):
+        """
+        The rotation of a Z box, its legs swapped: it is diagonal in the
+        basis of occupation numbers, whose spiders are the cups and caps of
+        a mode.
+
+        >>> box = ZBox(1, 2, [1, 2])
+        >>> assert box.r == ZBox(2, 1, [1, 2]) == box.l
+        """
+        del left
+        return type(self)(
+            self.legs_out, self.legs_in, self.amplitudes, self.typ)
+
 
 class Create(ZWBox):
     """
