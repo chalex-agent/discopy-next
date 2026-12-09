@@ -360,6 +360,18 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         >>> x0, x1 = Variable("x0", X), Variable("x1", Y)
         >>> assert term.freevars == [x1, x0] and term.eval().dom == Y @ X
         >>> assert term.eval(context=[x0, x1]).dom == X @ Y
+
+        A box with one output of :class:`Product` type binds a fresh variable
+        to each factor, which are tupled again where the output is read; a
+        :class:`Pack` reads as the tuple of its inputs and an :class:`Unpack`
+        as its input, so that evaluating a term and reading it back works:
+
+        >>> Z = Ty("Z")
+        >>> h, k = Box("h", X, Y * Z), Box("k", Y * Z, X)
+        >>> print((h >> k).to_term())
+        let(h(x0), lambda x3, x4: k(Tuple(x3, x4)))
+        >>> print((Pack(X * Y) >> Unpack(X * Y)).to_term())
+        Tuple(x0, x1)
         """
         graph = Hypergraph.from_diagram(self)
         if not graph.is_causal:
@@ -367,15 +379,32 @@ class Diagram(markov.Diagram, closed.symmetric.Diagram, ClosedMarkovCategory):
         variables = [self.ob.Variable(
             f"x{i}", typ)
                      for i, typ in enumerate(graph.spider_types)]
-        outputs = [variables[i] for i in graph.cod_wires]
+        terms, fresh, statements = list(variables), len(variables), []
+        for box, (dom_wires, cod_wires) in zip(
+                graph.boxes, graph.box_wires):
+            args = [terms[i] for i in dom_wires]
+            if isinstance(box, Pack):
+                terms[cod_wires[0]] = self.ob.Tuple(*args)
+                continue
+            if isinstance(box, Unpack) and isinstance(args[0], Tuple):
+                for i, term in zip(cod_wires, args[0].terms):
+                    terms[i] = term
+                continue
+            expression = args[0] if isinstance(box, Unpack)\
+                else self.box_to_term(box, args)
+            bound = [variables[i] for i in cod_wires]
+            if box.cod.is_product:
+                bound = [self.ob.Variable(f"x{fresh + j}", typ)
+                         for j, typ in enumerate(box.cod.factors)]
+                fresh += len(bound)
+                terms[cod_wires[0]] = self.ob.Tuple(*bound)
+            statements.append(
+                (expression, bound, [terms[i] for i in cod_wires]))
+        outputs = [terms[i] for i in graph.cod_wires]
         result = outputs[0] if len(outputs) == 1\
             else self.ob.Tuple(*outputs)
-        for box, (dom_wires, cod_wires) in reversed(list(zip(
-                graph.boxes, graph.box_wires))):
-            expression = self.box_to_term(
-                box, [variables[i] for i in dom_wires])
-            bound = [variables[i] for i in cod_wires]
-            trivial = bound == [result] or not bound\
+        for expression, bound, cod_terms in reversed(statements):
+            trivial = cod_terms == [result] or not bound\
                 and isinstance(result, Tuple) and not result.terms
             result = expression if trivial\
                 else self.ob.Let(expression, tuple(bound), result)

@@ -3,6 +3,7 @@ from random import Random
 from pytest import raises
 
 from discopy import feedback, python, stream
+from discopy.abc import DataflowCategory
 from discopy.dataflow import symmetric
 from discopy.dataflow.markov import *
 from discopy.utils import AxiomError
@@ -53,6 +54,7 @@ def test_walk():
             plus: lambda x, y: x + y},
         cod=stream.Stream[python.Function])
 
+    assert issubclass(F.cod, DataflowCategory)
     assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 2, 1, 0, -1, 0, 1)
     assert F(walk).unroll(9).now()[:10] == (0, -1, -2, -1, 0, 1, 0, 1, 2, 1)
     assert F(walk).unroll(9).now()[:10] == (0, -1, 0, 1, 0, 1, 0, -1, 0, -1)

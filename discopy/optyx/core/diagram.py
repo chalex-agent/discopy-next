@@ -345,7 +345,6 @@ class Diagram(frobenius.Diagram):
     waiting = DelayCategory.waiting.failing(messages.OPTYX_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.OPTYX_FEEDBACK)
-    delaying = DelayCategory.delaying.failing(messages.OPTYX_DELAY)
 
     @classmethod
     def environment(cls) -> dict:
@@ -1390,7 +1389,7 @@ class Scalar(Box):
         self.photon_preservation_behaviour = PhotonNumberPreservation.LO
 
     def conjugate(self):
-        return Scalar(self.scalar.conjugate())
+        return Scalar(self.scalar.conjugate()).delay(self.time_step or 0)
 
     def __str__(self):
         return f"scalar({format_number(self.data)})"
@@ -1399,7 +1398,7 @@ class Scalar(Box):
         return path.Matrix[dtype]([], 0, 0, scalar=self.scalar)
 
     def dagger(self) -> Diagram:
-        return Scalar(self.scalar.conjugate())
+        return Scalar(self.scalar.conjugate()).delay(self.time_step or 0)
 
     def inflate(self, d):
         return self
@@ -1518,7 +1517,8 @@ class DualRail(Box):
 
     def dagger(self) -> Diagram:
         return DualRail(not self.is_dagger,
-                        internal_state=self.internal_state)
+                        internal_state=self.internal_state).delay(
+                            self.time_step or 0)
 
 
 class PhotonThresholdDetector(Box):
@@ -1571,7 +1571,8 @@ class PhotonThresholdDetector(Box):
         return self
 
     def dagger(self):
-        return PhotonThresholdDetector(not self.is_dagger)
+        return PhotonThresholdDetector(not self.is_dagger).delay(
+            self.time_step or 0)
 
     def inflate(self, d):
         from discopy.optyx.core.zw import Add
@@ -1814,6 +1815,20 @@ class Feedback(Box):
         raise NotImplementedError(
             "The dagger of a feedback loop is not defined.")
 
+    def delay(self, n_steps=1):
+        """
+        The feedback of the delayed diagram, its memory, state and effect
+        delayed with it (next#747).
+
+        >>> X = Bit(1)
+        >>> loop = (Spider(1, 1, X) @ X >> Diagram.swap(X, X)).feedback()
+        >>> assert loop.delay().dom == X.delay()
+        >>> assert loop.delay().arg == loop.arg.delay()
+        >>> assert loop.delay(2).delay(-2) == loop
+        """
+        return type(self)(*(x.delay(n_steps) for x in (
+            self.arg, self.dom, self.cod, self.mem, self.state, self.effect)))
+
     def to_drawing(self):
         """
         The drawing of `arg` with its memory traced, with the `state` drawn
@@ -1889,10 +1904,8 @@ Diagram.DualRail = compact.DualRail
 
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
-        (messages.OPTYX_DELAY, ("delay_unit", "delay_composition")),
         (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
-        (messages.OPTYX_ROTATE, (
-            "rotate_contravariance_rigid", "adjunction_rigid")),
+        (messages.OPTYX_ROTATE, ("rotate_contravariance_rigid", )),
         (messages.OPTYX_SPIDER, (
             "spider_fusion", "spider_specialness", "spider_commutativity",
             "merge_associativity", "merge_commutativity", "merge_unitality",

@@ -40,6 +40,10 @@ STREAM_HEAD = (
 STREAM_HEAD_MEMORY = (
     "A stream whose first step {} reads the memory {} has no head: no step "
     "before it writes that memory.")
+STREAM_HEAD_PARTIAL = (
+    "The head of a stream is partial: a stream whose first step reads a "
+    "memory has none, nor one that writes a memory its category cannot "
+    "discard, see Stream.head.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -290,19 +294,16 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 OPTYX_FEEDBACK = (
     "An optyx feedback takes its memory undelayed and no number, so the wait "
     "raises (next#803).")
-OPTYX_DELAY = (
-    "The delay of an optyx box with a constructor of its own raises "
-    "(next#804).")
 CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-CHANNEL_DAGGER = (
-    "The dagger of a channel names a new box, so taking it twice is not the "
-    "channel (next#810).")
+FEEDFORWARD_DAGGER = (
+    "The dagger of an optyx feedforward is a feedback given a left argument "
+    "its constructor does not take (next#988).")
 OPTYX_ROTATE = (
-    "Rotating an optyx box rebuilds it with an is_dagger argument its "
-    "constructor does not take (next#410).")
+    "Comparing the rotation of a composite of optyx boxes recurses without "
+    "end (next#989).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
@@ -328,8 +329,9 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
-NO_DATAFLOW = "{} has no head, tail or followed-by, which a dataflow "\
-    "functor sends those of its domain to, e.g. as discopy.stream.Stream has."
+NO_DATAFLOW = "{} is no abc.DataflowCategory, whose head, tail and "\
+    "followed-by a dataflow functor sends those of its domain to, e.g. "\
+    "discopy.stream.Stream."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\

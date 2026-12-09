@@ -189,14 +189,16 @@ search finds none, e.g. once the law is fixed, passes unexpectedly: pass
 `-rsxX` to list the skips, xfails and unexpected passes with their
 reasons, and `-x` to stop at the first genuine failure.
 
-`proptest/conftest.py` registers four Hypothesis profiles over the
+`proptest/conftest.py` registers five Hypothesis profiles over the
 `.hypothesis/examples` database, selected by `HYPOTHESIS_PROFILE`: `dev`
-by default, `pr` for the small budget `main` runs with, which CI
-runs under `--hypothesis-seed=0` so that it draws the same examples every
+by default, `fast` for the fifty examples a cell a pull request runs with
+on the cells described below, `full` for the small budget `main` runs
+with, which CI runs under `--hypothesis-seed=0` so that it draws the same
+examples every
 time (the profile does not fix the seed itself: pass the flag locally too,
 and the database it replays still differs from CI's), and `explore` for
 a large one to search with locally: a thousand examples on every cell of
-the matrix is some 33 hours. A fourth, `shared`,
+the matrix is some 33 hours. A fifth, `shared`,
 is `dev` reading the example database that the CI of the repository named
 by `HYPOTHESIS_GITHUB_REPOSITORY` uploads as a workflow artifact, through a
 `GITHUB_TOKEN`, so a failure found on that CI replays on your machine before
@@ -227,7 +229,7 @@ gate:
 - **the cells that cannot fail**, i.e. those that drew fewer distinct terms
   than the budget allowed. `matrix.Matrix[int].copy_counitality`
   quantifies over one object and `abc.Nat.strategy` samples the numbers up
-  to three, so it draws four terms under `pr`'s twenty examples and the
+  to three, so it draws four terms under `full`'s twenty examples and the
   same four under `explore`'s thousand: it is green about copying zero to
   three wires and says nothing about the law at four. A finite support is
   not a bug — knowing which cells have one is what stops a passing cell
@@ -258,9 +260,10 @@ reading, and those are parametrised too.
 
 The `proptest` GitHub workflow runs this suite on every pull request under
 `fast`: one cell per declaration of a law, plus every cell of any category in
-a module the pull request diff touches. It replays `main`'s example database
-and compares both executed and deferred cells against `main`'s baseline.
-On `main` and on manual dispatch it runs the whole matrix at `pr`'s twenty
+a module the pull request diff touches, each at fifty examples. It
+replays `main`'s example database and compares both executed and deferred
+cells against `main`'s baseline.
+On `main` and on manual dispatch it runs the whole matrix at `full`'s twenty
 examples under `--hypothesis-seed=0`; every run has one worker per vCPU. So a
 law a pull request breaks only at an untouched level that inherits it fails
 on `main` after the merge. The workflow carries the report between runs of

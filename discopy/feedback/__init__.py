@@ -684,6 +684,21 @@ class Box(monoidal.Box, Diagram):
     def time_step(self, value: int):
         self._time_step = value
 
+    def __repr__(self):
+        """
+        The call of the constructor, delayed when the box is and its
+        constructor takes no time step, as :meth:`cat.Box.__repr__` writes a
+        dagger.
+
+        >>> from discopy.optyx.classical import Not
+        >>> print(repr(Not().delay(2)))
+        optyx.classical.Not().delay(2)
+        """
+        if self.time_step and "time_step" in type(self).arguments(
+                self.fields())[2]:
+            return f"{self.reset()!r}.delay({self.time_step})"
+        return super().__repr__()
+
     def to_drawing(self, args=None):
         result = super().to_drawing(args)
         if self.args:
@@ -1194,7 +1209,7 @@ class Functor(monoidal.Functor):
     requires = FeedbackCategory
 
     def __call__(self, other):
-        if isinstance(other, Wait) and hasattr(self.cod, "wait") and (
+        if isinstance(other, Wait) and (
                 not other.is_dagger or issubclass(self.cod, DaggerCategory)
                 and self.cod.has_dagger()) and (
                 self(other.dom) == self(other.cod) or getattr(
@@ -1211,7 +1226,7 @@ class Functor(monoidal.Functor):
                 arg = arg.boxes[0].arg
             n = len(arg.dom) - len(other.dom)
             mem = arg.dom[:n] if other.left else arg.dom[len(other.dom):]
-            if not hasattr(self.cod, "trace"):
+            if not issubclass(self.cod, TracedCategory):
                 raise AxiomError(
                     messages.NO_TRACE.format(factory_name(self.cod)))
             return self.cod.trace(
@@ -1245,7 +1260,6 @@ class Functor(monoidal.Functor):
                 dom=self(other.dom), cod=self(other.cod),
                 mem=self(other.mem), **left)
         if isinstance(other, Box) and other.time_step\
-                and hasattr(self.cod.ar, "delay")\
                 and isinstance(self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping:
             return self(other.reset()).delay(other.time_step)
