@@ -292,6 +292,17 @@ class W(ZWBox):
         """
         return W(self.n_legs, not self.is_dagger).delay(self.time_step or 0)
 
+    def rotate(self, left=False):
+        """
+        The rotation of a W node, its dagger: its amplitudes are real and
+        symmetric in its legs.
+
+        >>> assert W(2).r == W(2, is_dagger=True) == W(2).l
+        >>> assert W(2, is_dagger=True).r.dom == diagram.Mode(1)
+        """
+        del left
+        return self.dagger()
+
     def __repr__(self):
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n_legs}{dagger})"
@@ -346,6 +357,18 @@ class ZBox(diagram.Spider, ZWBox):
         self.legs_out = legs_out
         self.photon_preservation_behaviour = \
             diagram.PhotonNumberPreservation.NON_LO
+
+    @property
+    def phase(self):
+        """
+        The amplitudes of the box, which make it a generator rather than
+        the structural spider of a mode, see
+        :class:`~discopy.optyx.core.diagram.Hypergraph`.
+
+        >>> assert ZBox(1, 1, [1, 2]).phase == [1, 2]
+        >>> assert ZBox(1, 1, [1, 2]).rule is None
+        """
+        return self.amplitudes
 
     def __getnewargs__(self):
         return self.legs_in, self.legs_out, self.amplitudes, self.typ
@@ -506,6 +529,19 @@ class ZBox(diagram.Spider, ZWBox):
     def dagger(self) -> diagram.Diagram:
         return type(self)(
             self.legs_out, self.legs_in, np.conj(self.amplitudes), self.typ)
+
+    def rotate(self, left=False):
+        """
+        The rotation of a Z box, its legs swapped: it is diagonal in the
+        basis of occupation numbers, whose spiders are the cups and caps of
+        a mode.
+
+        >>> box = ZBox(1, 2, [1, 2])
+        >>> assert box.r == ZBox(2, 1, [1, 2]) == box.l
+        """
+        del left
+        return type(self)(
+            self.legs_out, self.legs_in, self.amplitudes, self.typ)
 
 
 class Create(ZWBox):

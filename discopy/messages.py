@@ -298,18 +298,18 @@ CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-OPTYX_ZW_ROTATE = (
-    "The rotation of a zw.W keeps its dagger flag, and that of a zw.ZBox "
-    "passes an is_dagger its constructor does not take (next#1005).")
+OPTYX_FEEDFORWARD_DAGGER = (
+    "The dagger of a core optyx feedforward is a feedback given a left "
+    "argument its constructor does not take (next#1012).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+OPTYX_TREE = (
+    "A ZW ZBox whose amplitudes are a function, e.g. ZBox(1, 2), has no "
+    "tree: JSON holds no function (next#1008).")
 OPTYX_HYPERGRAPH_STRING = (
     "The string of an optyx hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
-OPTYX_SPIDER = (
-    "An optyx diagram compares with its spiders as boxes, so the laws of "
-    "spiders, duals and traces fail (next#813).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")
