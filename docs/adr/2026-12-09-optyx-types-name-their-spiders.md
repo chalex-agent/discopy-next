@@ -22,9 +22,10 @@ which left a wire with two Frobenius structures to this record.
 - A `Bit` names the Frobenius structure of the computational basis and a `Mode` that of the
   occupation numbers: those a `Spider` with no phase already evaluated to. Its cups and caps
   are those spiders, as they were.
-- The other spiders are generators: `zx.Z` and `zx.X` have a phase, zero included, and a
-  `zw.ZBox` has its amplitudes as its phase. They are boxes, equal to the structural spiders
-  only once evaluated, as the gates of a circuit are.
+- The other spiders are generators: `zx.Z`, `zx.X` and `zx.ZBox` have a phase, zero
+  included, and a `zw.ZBox` has its amplitudes as its phase. They are boxes, whose evaluation
+  gives their semantics: a `zx.Z` with phase zero, or a `zw.ZBox` whose amplitudes are all one,
+  evaluates to the structural spider, as the gates of a circuit do, and no other does.
 
 ## Consequences
 
