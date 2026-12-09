@@ -199,7 +199,7 @@ class Equation[T]:
         if up_to is not None:
             self.up_to = up_to
 
-    def modulo(self, up_to: Callable) -> Equation[T]:
+    def modulo(self, up_to: Callable) -> Self:
         """
         The same equation compared up to the given function, rebinding
         :attr:`up_to`, whose name the attribute already takes.
