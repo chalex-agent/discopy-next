@@ -258,6 +258,10 @@ def test_str_repr_equality():
 
 def test_dagger():
     assert delay().dagger().dagger() == delay()
+    swap = Diagram.swap(qmode, qmode)
+    for build in (Feedback, Diagram.Feedforward):
+        with pytest.raises(AxiomError):
+            build(swap, left=True)
     with pytest.raises(NotImplementedError):
         delay(effect=Diagram.id(qmode)).dagger()
     with pytest.raises(NotImplementedError):

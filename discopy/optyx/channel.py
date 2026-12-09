@@ -2554,11 +2554,18 @@ class Feedforward(Diagram, frobenius.Feedforward):
     """
     fed_back = staticmethod(frobenius.Trace.fed_back)
 
+    def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
+        if left:
+            raise AxiomError(messages.WRONG_SIDE.format(
+                False, factory_name(type(self)), left))
+        frobenius.Feedforward.__init__(self, arg, dom, cod, mem)
+
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary
     def strategy(cls, *, types=None):
         """
-        The feedforwards of :class:`frobenius.Feedforward`, on the right.
+        Generate the feedforward of a free box over an atomic memory, on the
+        right, the one side an optyx loop has.
 
         Example
         -------
@@ -2566,7 +2573,19 @@ class Feedforward(Diagram, frobenius.Feedforward):
         >>> ff = find(Feedforward.strategy(), lambda box: True)
         >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
         """
-        return super().strategy(types=types).filter(lambda box: not box.left)
+        from hypothesis import strategies as st
+
+        types = cls.ob.strategy() if types is None else types
+
+        def feedforwards(args):
+            mem, dom, cod = args
+            arg_dom, arg_cod = cls.arg_boundary(dom, cod, mem, False)
+            return cls.ar.Box.strategy(
+                types=types, dom=arg_dom, cod=arg_cod).map(
+                    lambda arg: cls(arg, mem=mem))
+
+        return st.tuples(
+            cls.atomic_strategy(types), types, types).flatmap(feedforwards)
 
 
 @Diagram.extend
