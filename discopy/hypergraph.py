@@ -87,7 +87,8 @@ from discopy.abc import (
     BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
     ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
     DataflowCategory, DelayCategory, HypergraphCategory, MarkovCategory,
-    PivotalCategory, RigidCategory, SymmetricCategory, TracedCategory)
+    MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
+    TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -248,7 +249,7 @@ class _DiagramKey:
 
 
 class Hypergraph[category](
-        DaggerMonoidalCategory["Ty", "Hypergraph"], TestableGeneric,
+        MonoidalCategory["Ty", "Hypergraph"], TestableGeneric,
         Serialisable):
     """
     A hypergraph is given by:
@@ -374,15 +375,30 @@ class Hypergraph[category](
         closed category is not closed, for example, and one over a
         dataflow category is not traced, since its wires do not delay.
 
-        >>> from discopy import abc, frobenius, symmetric
+        A hypergraph has the dagger of a dagger category, unless the
+        category is Markov or comarkov and not a hypergraph category: there
+        the dagger of a copy, a spider, would be a merge. A Markov one keeps
+        its merges as boxes, see :meth:`merge`, so that its hypergraphs are
+        not comarkov either. A biproduct category keeps both as spiders,
+        which :mod:`~discopy.biproduct` reads as matrices of paths.
+
+        >>> from discopy import abc, frobenius, markov, symmetric
         >>> assert issubclass(
         ...     Hypergraph[frobenius.Diagram], abc.HypergraphCategory)
         >>> assert issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
         >>> assert not issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
+        >>> assert issubclass(
+        ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
+        >>> assert not issubclass(
+        ...     Hypergraph[markov.Diagram], abc.DaggerCategory)
         """
-        levels = [level for level in getattr(category, "__mro__", ())
+        mro = getattr(category, "__mro__", ())
+        one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
+            and not (HypergraphCategory in mro or BiproductCategory in mro)
+        shared = cls.keeps_merges_as_boxes(category)
+        levels = [level for level in mro
                   if level.__module__ == "discopy.abc"
                   and issubclass(HypergraphCategory, level)
                   and not issubclass(cls, level)
@@ -390,10 +406,30 @@ class Hypergraph[category](
                       level.__abstractmethods__
                       - HypergraphCategory.__abstractmethods__))
                   and not (issubclass(category, DataflowCategory)
-                           and issubclass(level, DelayCategory))]
+                           and issubclass(level, DelayCategory))
+                  and not (shared and issubclass(level, ComarkovCategory))]
+        if DaggerMonoidalCategory in mro and not one_sided\
+                and not issubclass(cls, DaggerMonoidalCategory):
+            levels.append(DaggerMonoidalCategory)
         return tuple(level for level in levels if not any(
             other is not level and issubclass(other, level)
             for other in levels))
+
+    @staticmethod
+    def keeps_merges_as_boxes(category) -> bool:
+        """
+        Whether a hypergraph over ``category`` keeps its merges as boxes,
+        i.e. whether it is a Markov category and neither a hypergraph nor a
+        biproduct category: a spider for both its copies and its merges
+        would satisfy the Frobenius law, so its spiders copy and discard.
+
+        >>> from discopy import frobenius, markov
+        >>> assert Hypergraph.keeps_merges_as_boxes(markov.Diagram)
+        >>> assert not Hypergraph.keeps_merges_as_boxes(frobenius.Diagram)
+        """
+        return isclass(category) and issubclass(category, MarkovCategory)\
+            and not issubclass(
+                category, (HypergraphCategory, BiproductCategory))
 
     functor = classproperty(lambda cls: cls.category.Functor)
     ob = classproperty(lambda cls: cls.category.ob)
@@ -462,10 +498,10 @@ class Hypergraph[category](
             (tuple(map(index, x)), tuple(map(index, y))) for x, y in box_wires
         ), tuple(map(index, cod_wires)))
         self.dom_wires, self.box_wires, self.cod_wires = self.wires
+        self.offsets = offsets or tuple(len(boxes) * [None])
         if _scan:
             self.scan_types(map(new_index.__getitem__, unchecked))
-
-        self.offsets = offsets or tuple(len(boxes) * [None])
+            self.scan_level()
 
     @staticmethod
     def reduce_phase(phase):
@@ -474,6 +510,80 @@ class Hypergraph[category](
         modulo a turn in :class:`~discopy.quantum.zx.Hypergraph`.
         """
         return phase
+
+    def scan_level(self) -> None:
+        """
+        Raise unless the wiring is that of a morphism of :attr:`category`,
+        i.e. of the structure its level absorbs into wires, checked by
+        :meth:`__init__` unless it is given ``_scan=False``. A hypergraph
+        category takes any spider, a rigid one spiders with two ports, its
+        cups and caps, along which a cycle is a snake rather than a trace, a
+        Markov category spiders with one producer, which copy or discard it,
+        a comarkov one spiders with one consumer and any other monogamous
+        spiders, with one producer and one consumer; a symmetric traced
+        category also takes a copy or a merge looped back onto itself,
+        whose spider is left with no producer or no consumer, and only a
+        symmetric traced or a rigid category has cycles,
+        and below symmetric categories a boundary-connected monogamous wiring
+        is planar, i.e. some line sweeps its map, see
+        :meth:`~discopy.cmap.CMap.sweep`.
+
+        The hypergraphs of a level are thus a subclass of those of a level
+        above it, as Python cannot say: the categories they represent are a
+        superclass, which is what :meth:`levels` declares.
+
+        >>> from discopy import monoidal, symmetric
+        >>> x, y = monoidal.Ty('x'), monoidal.Ty('y')
+        >>> M = Hypergraph[monoidal.Diagram]
+        >>> M(x @ y, y @ x, (), ((0, 1), (), (1, 0)))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: This wiring is no morphism of ...
+        >>> Hypergraph[symmetric.Diagram].copy(symmetric.Ty('x'))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: This wiring is no morphism of ...
+        """
+        category = self.category
+        if not isclass(category) or issubclass(
+                category, (HypergraphCategory, BiproductCategory)):
+            return
+        symmetric = issubclass(category, SymmetricCategory)
+        rigid = issubclass(category, RigidCategory)
+        traced = symmetric and issubclass(category, TracedCategory)
+        if rigid:
+            spiders, need = self.is_bijective, "a spider with two ports"
+        elif issubclass(category, MarkovCategory):
+            spiders, need = all(
+                len(x) == 1 or traced and not x
+                for x, y in self.spider_wires if x | y), "one producer"
+        elif issubclass(category, ComarkovCategory):
+            spiders, need = all(
+                len(y) == 1 or traced and not y
+                for x, y in self.spider_wires if x | y), "one consumer"
+        else:
+            spiders, need = self.is_monogamous, \
+                "one producer and one consumer"
+        if not spiders:
+            raise AxiomError(messages.NOT_A_MORPHISM.format(
+                factory_name(category), f"each spider needs {need}"))
+        if not (rigid or traced or self.is_acyclic):
+            raise AxiomError(messages.NOT_A_MORPHISM.format(
+                factory_name(category), "it has a cycle and no trace"))
+        if symmetric or not (rigid or self.is_monogamous):
+            return
+        graph_map = self.to_map()
+        if rigid and not self.is_monogamous:
+            planar = graph_map.is_planar
+        else:
+            try:
+                cmap.CMap.sweep(*graph_map.wiring())
+                planar = True
+            except AxiomError:
+                planar = False
+        if not planar:
+            raise AxiomError(messages.NOT_A_MORPHISM.format(
+                factory_name(category), "it is not planar"))
 
     def scan_wires(self, wires: Wiring) -> None:
         """
@@ -839,6 +949,21 @@ class Hypergraph[category](
 
     @classmethod
     def merge(cls, typ, n=2) -> "Hypergraph":
+        """
+        The merge of a spider, or that of the host category as a box when it
+        is Markov and not a hypergraph category, see :meth:`levels`:
+        copy and merge on one spider would satisfy the Frobenius law.
+
+        >>> from discopy.neural.network import Network, Dims
+        >>> x, H = Dims(2), Hypergraph[Network]
+        >>> frobenius = H.copy(x) @ x >> x @ H.merge(x)
+        >>> assert frobenius != H.merge(x) >> H.copy(x)
+        """
+        category = cls.category
+        if cls.keeps_merges_as_boxes(category) and hasattr(category, "merge"):
+            merge = category.merge(typ, n)
+            return cls.from_box(merge) if len(typ) == 1\
+                and isinstance(merge, cat.Box) else cls.from_diagram(merge)
         return cls.spiders(n, 1, typ)
 
     Cup = classmethod(lambda cls, left, right: cls.from_box(
@@ -1076,7 +1201,11 @@ class Hypergraph[category](
         Glue the last ``n`` outputs to the last ``n`` inputs, or the first
         when ``left``, i.e. the pushout that identifies their spiders. This
         is the :meth:`trace` over a traced symmetric category, and it needs
-        no trace when the result is acyclic, as in :meth:`plug`.
+        no trace when the result is acyclic, as in :meth:`plug`. It keeps
+        the spiders of a morphism of the category, each gluing a spider its
+        producer writes to one its consumer reads, and is not checked by
+        :meth:`scan_level`, so that the cycle it may close in a category
+        with no trace waits for the plug that opens it.
 
         Parameters:
             n : The number of wires to glue.
@@ -1117,7 +1246,8 @@ class Hypergraph[category](
             find(spider): typ for spider, typ in enumerate(self.spider_types)}
         return type(self)(
             dom, cod, self.boxes, wires, spider_types, self.offsets,
-            add_phases(zip(map(find, range(self.n_spiders)), self.phases)))
+            add_phases(zip(map(find, range(self.n_spiders)), self.phases)),
+            _scan=False)
 
     def interchange(self, i: int, j: int) -> "Hypergraph":
         """
@@ -2080,7 +2210,8 @@ class Hypergraph[category](
         spider_types = tuple(self.spider_types[s] for s in order)
         phases = tuple(self.phases[s] for s in order)
         return type(self)(
-            self.dom, self.cod, boxes, wires, spider_types, phases=phases)
+            self.dom, self.cod, boxes, wires, spider_types, phases=phases,
+            _scan=False)
 
     def __repr__(self):
         """
@@ -2202,7 +2333,9 @@ class Hypergraph[category](
     def from_map(cls, old) -> "Hypergraph":
         """
         Forget orientation and return the underlying bijective hypergraph
-        given by the edge permutation.
+        given by the edge permutation. A map is a morphism of the compact
+        closure of its category, so its cups, caps and cycles are no wiring of
+        that category: the hypergraph skips :meth:`scan_level`.
 
         >>> from discopy.compact import Ty, Box, CMap, Hypergraph
         >>> X, Y = map(Ty, "XY")
@@ -2237,7 +2370,8 @@ class Hypergraph[category](
             flat_wires, dom=old.dom, boxes=old.boxes)
         factory = cls[old.category]
         return factory(
-            old.dom, old.cod, old.boxes, wires, tuple(spider_types))
+            old.dom, old.cod, old.boxes, wires, tuple(spider_types),
+            _scan=False)
 
     def to_map(self):
         """
@@ -2395,7 +2529,9 @@ class Hypergraph[category](
         >>> assert (f @ f >> H.spiders(2, 1, Y)).is_cocausal
         >>> assert (H.spiders(0, 1, X) >> f).is_cocausal
         >>> assert not (f @ f >> H.spiders(2, 1, Y)).is_causal
-        >>> assert not H.spiders(1, 2, X).is_cocausal
+        >>> from discopy import frobenius
+        >>> copy = frobenius.Hypergraph.spiders(1, 2, frobenius.Ty("X"))
+        >>> assert copy.is_causal and not copy.is_cocausal
         """
         return all(len(output_wires) == 1 and all(
             u < v for u in input_wires for v in output_wires)
@@ -3126,10 +3262,11 @@ class Hypergraph[category](
             min_leaves : The minimum number of boxes.
             max_leaves : The maximum number of boxes, not counting the
                 balancing box.
-            acyclic : Whether every consumer comes after its producers. By
-                default this always holds when the category is not traced,
-                and holds for two hypergraphs in three when it is, shrinking
-                to acyclic. Only applies to the directed wirings.
+            acyclic : Whether every consumer comes after its producers. It
+                always holds when the category is not traced, which has no
+                cycle, and by default for two hypergraphs in three when it
+                is, shrinking to acyclic. Only applies to the directed
+                wirings.
             max_scalars : The maximum number of spiders with no port, by
                 default one in a traced category unless ``acyclic``. A
                 scalar is sampled for about one hypergraph in four.
@@ -3161,8 +3298,8 @@ class Hypergraph[category](
             n_boxes = draw(
                 st.integers(min_leaves, max(min_leaves, max_leaves)))
             # In a traced category, two hypergraphs in three are acyclic.
-            is_acyclic = not is_traced or draw(st.integers(0, 2)) < 2\
-                if acyclic is None else acyclic
+            is_acyclic = not is_traced or (
+                draw(st.integers(0, 2)) < 2 if acyclic is None else acyclic)
             bounds = {"dom": dom, "cod": cod, "n_boxes": n_boxes}
             if issubclass(category, HypergraphCategory):
                 wiring = cls.draw_any(draw, types, **bounds)
@@ -3394,6 +3531,11 @@ class Hypergraph[category](
         that generator, i.e. its transpose, whatever functor
         :meth:`from_diagram` uses, e.g. a symmetric one.
 
+        Over a category that keeps its merges as boxes, see
+        :meth:`keeps_merges_as_boxes`, a function into several wires is the
+        permutation and the merges of one wire each that it factors into, so
+        that it compares with them.
+
         Parameters:
             box : The box to turn into a hypergraph.
 
@@ -3411,6 +3553,12 @@ class Hypergraph[category](
 
         >>> f = Box("f", X, Y)
         >>> assert H.from_box(f.r) == H.from_box(f).transpose()
+
+        >>> from discopy.neural.network import Dims, Function, Merge, Network
+        >>> X, Y = Dims(2), Dims(3)
+        >>> merge = Function(X @ Y, [0, 1, 0, 1])
+        >>> graph = Hypergraph[Network].from_box(merge)
+        >>> assert graph.boxes == (Merge(X), Merge(Y))
         """
         if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
             z, generator = box.z, box
@@ -3420,6 +3568,10 @@ class Hypergraph[category](
             for _ in range(abs(z)):
                 result = result.l if z < 0 else result.r
             return result
+        if cls.keeps_merges_as_boxes(cls.category) and len(box.cod) > 1\
+                and isinstance(box, getattr(cls.category, "Function", ())):
+            return ComarkovCategory.function.__func__(
+                cls, list(box.func), list(box.cod))
         spider_types = tuple(box.dom @ box.cod)
         left = tuple(range(len(box.dom)))
         right = tuple(range(len(box.dom), len(box.dom @ box.cod)))
@@ -3599,6 +3751,20 @@ class Hypergraph[category](
         one of :meth:`make_monogamous`: it then goes beside the wire that the
         first box or output reading it reads next to it, if there is one.
 
+        Below symmetric categories, where a state cannot be swapped into
+        place, a boundary-connected hypergraph needs no offset: its wiring
+        determines where each state goes, read off the faces of its map by
+        :meth:`~discopy.cmap.CMap.sweep`. An offset only says where a scalar
+        lies, i.e. a component that does not reach the boundary.
+
+        >>> from discopy.monoidal import Ty, Box, Hypergraph as M
+        >>> x, y, z = map(Ty, "xyz")
+        >>> f, s = Box('f', x, y), Box('s', Ty(), z)
+        >>> graph = (x @ s >> f @ z).to_hypergraph()
+        >>> print(M(graph.dom, graph.cod, graph.boxes, graph.wires)\\
+        ...     .to_diagram())
+        x @ s >> f @ z
+
         Note
         ----
         Hypergraphs can be translated to planar diagrams in two different ways:
@@ -3648,6 +3814,16 @@ class Hypergraph[category](
                 raise AxiomError(messages.NOT_RIGID.format(
                     factory_name(self.category)))
             return self.make_monogamous().make_causal().to_diagram()
+        if self.is_boundary_connected\
+                and not issubclass(self.category, SymmetricCategory):
+            graph_map = self.to_map()
+            dom, vertices, cod = graph_map.wiring()
+            decoder = Decoder(
+                self.category, self.dom, dom, foliate=True, fuse=True)
+            for i, offset in cmap.CMap.sweep(
+                    dom, vertices, cod, before=graph_map.location_order()):
+                decoder.place(self.boxes[i], *vertices[i], offset)
+            return decoder.close(cod)
         decoder = Decoder(
             self.category, self.dom, self.dom_wires,
             foliate=self.is_boundary_connected, fuse=True)
