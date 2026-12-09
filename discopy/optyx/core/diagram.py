@@ -289,12 +289,22 @@ class Ty(frobenius.Ty):
     @classmethod
     def cast(cls, atoms):
         """
-        Cast into an optyx type, the plain :class:`Ty` for a :class:`Mode` or
-        a :class:`Bit` too, since equality is structural.
+        Cast into an optyx type: a :class:`Mode` or a :class:`Bit` takes the
+        plain :class:`Ty` of its wires too, since equality is structural, and
+        refuses those of the other.
 
         >>> assert Mode.cast(Ty("mode")) == mode
+        >>> Mode.cast(bit)  # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected optyx.core.diagram.Mode, got ...Bit instead.
         """
-        return frobenius.Ty.cast.__func__(Ty, atoms)
+        result = frobenius.Ty.cast.__func__(Ty, atoms)
+        name = None if cls is Ty else cls(1).inside[0].name
+        if name is not None and any(x.name != name for x in result.inside):
+            raise TypeError(messages.TYPE_ERROR.format(
+                factory_name(cls), factory_name(type(atoms))))
+        return result
 
     def __eq__(self, other):
         return isinstance(other, Ty) and self.inside == other.inside\
@@ -1938,7 +1948,7 @@ for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
         (messages.OPTYX_TREE, ("serialisation", )),
-        (messages.FEEDFORWARD_DAGGER, ("generation", ))):
+        (messages.OPTYX_FEEDFORWARD_DAGGER, ("generation", ))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 for reason, law in (

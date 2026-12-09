@@ -298,9 +298,9 @@ CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-FEEDFORWARD_DAGGER = (
-    "The dagger of an optyx feedforward is a feedback given a left argument "
-    "its constructor does not take (next#988).")
+OPTYX_FEEDFORWARD_DAGGER = (
+    "The dagger of a core optyx feedforward is a feedback given a left "
+    "argument its constructor does not take (next#1012).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
