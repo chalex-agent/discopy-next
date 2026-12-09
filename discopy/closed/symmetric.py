@@ -44,7 +44,9 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
-from discopy.abc import ClosedSymmetricCategory, DaggerMonoidalCategory
+from discopy.abc import (
+    ClosedSymmetricCategory, CommutativeResiduatedMonoid,
+    DaggerMonoidalCategory)
 from discopy.cat import category, Structural
 from discopy.utils import export, factory_name
 
@@ -54,7 +56,8 @@ class Wire(closed.monoidal.Wire):
 
 
 @category
-class Ty(closed.monoidal.Ty, symmetric.Ty):
+class Ty(
+        closed.monoidal.Ty, symmetric.Ty, CommutativeResiduatedMonoid):
     """
     A symmetric closed type is a biclosed type where left and right
     exponentials coincide.
@@ -76,6 +79,16 @@ discopy.closed.markov.
 
     def __call__(self, arg):
         raise NotImplementedError(messages.NO_SYMMETRIC_CLOSED_TERMS)
+
+
+@Ty.extend
+class Nat:
+    """
+    A natural number as a symmetric closed type, which has no exponential,
+    see :class:`~discopy.abc.CommutativeResiduatedMonoid`.
+    """
+    exponential_symmetry = CommutativeResiduatedMonoid.exponential_symmetry\
+        .failing(messages.NAT_EXPONENTIAL)
 
 
 class Exp(Wire, closed.monoidal.Exp):

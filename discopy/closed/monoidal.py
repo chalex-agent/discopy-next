@@ -76,7 +76,7 @@ from typing import (
 from discopy import cat, monoidal, cmap, messages
 from discopy.abc import (
     ClosedMonoidalCategory, DaggerCategory, DaggerMonoidalCategory,
-    MonoidalCategory)
+    MonoidalCategory, ResiduatedMonoid)
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Rule, Serialisable, Sortable,
     Testable, TestableGeneric, axiom)
@@ -110,7 +110,7 @@ class Wire(monoidal.Wire):
 
 
 @category
-class Ty(monoidal.Ty):
+class Ty(monoidal.Ty, ResiduatedMonoid):
     """
     A biclosed type is a monoidal type that can be exponentiated.
 

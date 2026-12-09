@@ -33,7 +33,7 @@ from typing import Self, get_origin
 from discopy import messages
 from discopy.abc import (
     CartesianCategory, ClosedMarkovCategory, ClosedMonoidalCategory,
-    ClosedSymmetricCategory, ResiduatedMonoid, TracedCategory)
+    ClosedSymmetricCategory, CommutativeResiduatedMonoid, TracedCategory)
 from discopy.testable import values
 from discopy.utils import (
     AxiomError, assert_isinstance, assert_istraceable, tuplify, untuplify,
@@ -42,11 +42,11 @@ from discopy.python import finset, function
 from discopy.python.function import fixed_point
 
 
-class Ty(function.Ty, ResiduatedMonoid):
+class Ty(function.Ty, CommutativeResiduatedMonoid):
     """
     Lists of Python types, with the type of functions from one to another as
-    exponential, on either side: the residuated monoid the objects of a
-    closed category are, see :func:`exp`.
+    exponential, the same on either side: the commutative residuated monoid
+    the objects of a symmetric closed category are, see :func:`exp`.
 
     >>> X = Ty(int) << Ty(str)
     >>> assert X == Ty(str) >> Ty(int) == exp(int, str)
