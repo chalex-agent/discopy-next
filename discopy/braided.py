@@ -827,7 +827,7 @@ class Slide[category](rewrite.Law):
         rewrite.Law.__init__(
             self, box.ar.braid_naturality,
             *((identity, box) if left == down else (box, identity)),
-            source=0 if down else 1, target=1 if down else 0,
+            sides=(0, 1) if down else (1, 0),
             name=f"Slide({box}, {wire}{self.flags})")
 
     def terms(self) -> tuple:

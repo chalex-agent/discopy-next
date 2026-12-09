@@ -4102,7 +4102,7 @@ class Interchange[category](rewrite.Law):
             self, top.ar.bifunctoriality, *(
                 x if isinstance(x, Diagram) else identity(x)
                 for x in (first, second, third, fourth)),
-            source=1 if left else 0, target=0 if left else 1,
+            sides=(1, 0) if left else (0, 1),
             name=f"Interchange({top}, {bottom}"
             + (", left=True)" if left else ")"))
 

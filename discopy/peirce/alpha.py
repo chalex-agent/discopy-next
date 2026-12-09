@@ -111,7 +111,7 @@ from __future__ import annotations
 
 import operator
 from copy import copy
-from typing import Callable
+from typing import Callable, Self
 
 import numpy
 
@@ -120,6 +120,7 @@ from discopy.matrix import Array
 from discopy.monoidal import Colour
 from discopy.drawing import Drawing
 from discopy.tensor import Dim, Tensor
+from discopy.testable import Equation, Inequation, axiom
 from discopy.utils import (
     export, AxiomError, category, classproperty, factory_name)
 
@@ -437,6 +438,49 @@ class Diagram(monoidal.Diagram):
         """
         return self.formula.from_diagram(self)
 
+    # Peirce's rules of inference, each the law of an :class:`Inference`.
+    @axiom
+    def double_negation(cls, d: Self) -> Equation[Self]:
+        """ Two cuts with nothing between them vanish, see :class:`DoubleCut`.
+        """
+        return cls.Equation(~~d, d)
+
+    @axiom
+    def erasure(cls, d: Self) -> Inequation[Self]:
+        """ A graph in the white region entails the blank graph, see
+        :class:`Erase`. """
+        if d.colour != white:
+            raise AxiomError(
+                "Erase in the white region, insert in the black.")
+        return Inequation(d, d.blank(d.dom, d.cod))
+
+    @axiom
+    def insertion(cls, d: Self) -> Inequation[Self]:
+        """ The blank graph entails any graph in the black region, see
+        :class:`Insert`. """
+        if d.colour != black:
+            raise AxiomError(
+                "Insert in the black region, erase in the white.")
+        return Inequation(d.blank(d.dom, d.cod), d)
+
+    @axiom
+    def iteration(cls, d: Self, e: Self) -> Equation[Self]:
+        """ A graph beside a cut may be copied into it, see :class:`Iterate`.
+        """
+        return cls.Equation(
+            d.conjunction(~e), d.conjunction(~d.conjunction(e)))
+
+    @axiom
+    def idempotence(cls, d: Self) -> Equation[Self]:
+        """ A graph may be copied in its own area, see :class:`Iterate`. """
+        return cls.Equation(d, d.conjunction(d))
+
+
+for law in ("double_negation", "erasure", "insertion", "iteration",
+            "idempotence"):
+    setattr(Diagram, law, getattr(Diagram, law).failing(
+        "a free diagram is no model: the law holds in every model, "
+        "see beta.Model"))
 
 for law in ("hypergraph_identity", "hypergraph_composition",
             "hypergraph_tensor", "hypergraph_section", "map_agreement"):
@@ -575,7 +619,7 @@ got white inside white.
         return self.arg.negative().atoms()
 
 
-class Inference[category](rewrite.Step):
+class Inference[category](rewrite.Law):
     """
     An inference of Peirce's, a step of the rewrites of the ``category`` of
     its diagram, an alpha or a beta :class:`Diagram`.
@@ -586,7 +630,9 @@ class Inference[category](rewrite.Step):
     context is monotone in that reading, a cut too, since ``M(Cut(d)) ==
     M(d)``: a rewrite inside a cut, see
     :meth:`~discopy.rewrite.Rewrite.bubble`, is as sound as it is outside.
-    It is the :meth:`negative` that reverses an inference, so that the
+    Each one is the instance of a law of :class:`Diagram`, see
+    :class:`~discopy.rewrite.Law`, which :class:`~discopy.peirce.beta.Model`
+    checks. It is the :meth:`negative` that reverses an inference, so that the
     complement ``~r`` of an inference ``r`` from ``d`` to ``e`` goes from
     ``~e`` to ``~d``, the cut of its negative.
 
@@ -658,10 +704,9 @@ class DoubleCut(Inference):
 
     def __init__(self, diagram: Diagram, *, is_dagger=False):
         self.diagram = diagram
-        dom, cod = ~~diagram, diagram
-        rewrite.Step.__init__(
-            self, f"DoubleCut({diagram})",
-            *((cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
+        rewrite.Law.__init__(
+            self, diagram.ar.double_negation, diagram, is_dagger=is_dagger,
+            name=f"DoubleCut({diagram})")
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r}"\
@@ -696,13 +741,9 @@ class Erase(Inference):
     serialised_attrs = ("diagram", )
 
     def __init__(self, diagram: Diagram):
-        if diagram.colour != white:
-            raise AxiomError(
-                "Erase in the white region, insert in the black.")
         self.diagram = diagram
-        rewrite.Step.__init__(
-            self, f"Erase({diagram})", diagram,
-            diagram.blank(diagram.dom, diagram.cod))
+        rewrite.Law.__init__(
+            self, diagram.ar.erasure, diagram, name=f"Erase({diagram})")
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r})"
@@ -736,13 +777,10 @@ class Insert(Inference):
     serialised_attrs = ("diagram", )
 
     def __init__(self, diagram: Diagram):
-        if diagram.colour != black:
-            raise AxiomError(
-                "Insert in the black region, erase in the white.")
         self.diagram = diagram
-        rewrite.Step.__init__(
-            self, f"Insert({diagram.negative()})",
-            diagram.blank(diagram.dom, diagram.cod), diagram)
+        rewrite.Law.__init__(
+            self, diagram.ar.insertion, diagram,
+            name=f"Insert({diagram.negative()})")
 
     def __repr__(self):
         return factory_name(type(self)) + f"({self.diagram!r})"
@@ -758,14 +796,16 @@ class Insert(Inference):
 class Iterate(Inference):
     """
     The iteration of a diagram ``d`` into the cut ``~e`` beside it, from
-    ``d & ~e`` to ``d & ~(d & e)``, or its deiteration when ``is_dagger``: an
-    equivalence in either region, ``&`` being the juxtaposition of the
-    region, see :meth:`Diagram.conjunction`. Deeper cuts are reached by
-    iterating again from the copy, then deiterating it.
+    ``d & ~e`` to ``d & ~(d & e)``, or into its own area, from ``d`` to
+    ``d & d``, when there is no ``target``, or its deiteration when
+    ``is_dagger``: an equivalence in either region, ``&`` being the
+    juxtaposition of the region, see :meth:`Diagram.conjunction`. Deeper cuts
+    are reached by iterating again from the copy, then deiterating it.
 
     Parameters:
         diagram : The diagram ``d`` to iterate.
-        target : The diagram ``e`` whose complement it is iterated into.
+        target : The diagram ``e`` whose complement it is iterated into, if
+            any.
         is_dagger : Whether to deiterate instead.
 
     >>> p, q = Box("p"), Box("q")
@@ -774,30 +814,40 @@ class Iterate(Inference):
     Iterate(p, q) | p & ~q | p & ~(p & q)
     >>> assert step.negative() == Iterate(
     ...     p.negative(), q.negative(), is_dagger=True)
+    >>> print(step.caption, step.dagger().caption)
+    Iterate Deiterate
+    >>> print(Iterate(~p).cod.to_formula())
+    ~p & ~p
     """
     serialised_attrs = ("diagram", "target", "*", "is_dagger")
 
-    def __init__(self, diagram: Diagram, target: Diagram, *, is_dagger=False):
+    def __init__(self, diagram: Diagram, target: Diagram | None = None, *,
+                 is_dagger=False):
         self.diagram, self.target = diagram, target
-        dom = diagram.conjunction(~target)
-        cod = diagram.conjunction(~diagram.conjunction(target))
-        rewrite.Step.__init__(
-            self, f"Iterate({diagram}, {target})",
-            *((cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
+        law, args = (diagram.ar.idempotence, (diagram, )) if target is None\
+            else (diagram.ar.iteration, (diagram, target))
+        rewrite.Law.__init__(
+            self, law, *args, is_dagger=is_dagger,
+            name="Iterate(" + ", ".join(map(str, args)) + ")")
 
     def __repr__(self):
-        return factory_name(type(self))\
-            + f"({self.diagram!r}, {self.target!r}"\
+        target = "" if self.target is None else f", {self.target!r}"
+        return factory_name(type(self)) + f"({self.diagram!r}{target}"\
             + (", is_dagger=True)" if self.is_dagger else ")")
+
+    @property
+    def caption(self) -> str:
+        """ Deiterate when reversed, else Iterate. """
+        return "Deiterate" if self.is_dagger else "Iterate"
 
     def dagger(self) -> Iterate:
         return type(self)(
             self.diagram, self.target, is_dagger=not self.is_dagger)
 
     def negative(self) -> Iterate:
+        target = None if self.target is None else self.target.negative()
         return type(self)(
-            self.diagram.negative(), self.target.negative(),
-            is_dagger=not self.is_dagger)
+            self.diagram.negative(), target, is_dagger=not self.is_dagger)
 
 
 @Diagram.extend

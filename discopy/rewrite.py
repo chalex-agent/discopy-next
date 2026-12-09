@@ -793,15 +793,15 @@ class Law[category](Step):
         law : The law, an :class:`~discopy.testable.Axiom` bound to the
             category of its diagrams.
         args : The arguments of the law.
-        source : The index of the term it rewrites.
-        target : The index of the term it rewrites into.
+        sides : The index of the term it rewrites and of the term it
+            rewrites into.
         kwargs : The arguments of the law by name.
 
     Example
     -------
     >>> from discopy.markov import Diagram, Ty
     >>> X = Ty("X")
-    >>> step = Diagram.copy_counitality.rewrite(X, target=1)
+    >>> step = Diagram.copy_counitality.rewrite(X, sides=(0, 1))
     >>> print(step, "|", step.dom, "|", step.cod)
     copy_counitality | Copy(X) >> Cofunction(X @ X, [1]) | Id(X)
     >>> print(step.dagger(), "|", step.dagger().dom)
@@ -818,12 +818,12 @@ class Law[category](Step):
         return (args[0] if args else kwargs["law"]).category
 
     # pylint: disable-next=too-many-arguments  # a law's own arguments
-    def __init__(self, law, *args, source=0, target=-1, is_dagger=False,
+    def __init__(self, law, *args, sides=(0, -1), is_dagger=False,
                  name=None, **kwargs):
         self.law, self.arguments, self.kwargs = law, args, kwargs
-        self.source, self.target = source, target
+        self.sides = sides
         terms = self.terms()
-        dom, cod = terms[source], terms[target]
+        dom, cod = (terms[i] for i in sides)
         Step.__init__(self, name or law.name, *(
             (cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
 
@@ -839,5 +839,5 @@ class Law[category](Step):
 
     def dagger(self) -> Law:
         return type(self)(
-            self.law, *self.arguments, source=self.source, target=self.target,
+            self.law, *self.arguments, sides=self.sides,
             is_dagger=not self.is_dagger, **self.kwargs)
