@@ -299,9 +299,11 @@ class Ty(frobenius.Ty):
         ...
         TypeError: Expected optyx.core.diagram.Mode, got ...Bit instead.
         """
+        if cls not in (Mode, Bit):
+            return super().cast(atoms)
         result = frobenius.Ty.cast.__func__(Ty, atoms)
-        name = None if cls is Ty else cls(1).inside[0].name
-        if name is not None and any(x.name != name for x in result.inside):
+        name = cls(1).inside[0].name
+        if any(x.name != name for x in result.inside):
             raise TypeError(messages.TYPE_ERROR.format(
                 factory_name(cls), factory_name(type(atoms))))
         return result
