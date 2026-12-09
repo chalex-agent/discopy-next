@@ -6,6 +6,6 @@
 
 - [WIP] @T-01a25863-2026-12-09 01:26 Make the spiders of optyx.core diagrams structural: the hypergraph a core diagram compares up to fuses a Spider with no phase, the Frobenius structure its type names
 - [WIP] @T-01a25863-2026-12-09 01:26 Fix #989: comparing the rotation of a composite of core boxes recursed in Hypergraph.from_box
-- [ ] Lift the declarations of #813 and #989 the change fixes, run the matrix on optyx.core.diagram
+- [WIP] @T-01a25863-2026-12-09 01:26 Lift the declarations of #813 and #989 the change fixes, run the matrix on optyx.core.diagram
 - [ ] Tests, doctests, ADR, changelog fragments
 - [ ] Run the optyx tests and the doctests of optyx
