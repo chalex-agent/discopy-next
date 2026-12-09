@@ -298,9 +298,9 @@ CHANNEL_TREE = "A channel writes no Kraus map in its tree (next#809)."
 CHANNEL_STRING = (
     "No namespace binds the gates of every module of channels, and some "
     "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
-OPTYX_ROTATE = (
-    "Comparing the rotation of a composite of optyx boxes recurses without "
-    "end (next#989).")
+OPTYX_ZW_ROTATE = (
+    "The rotation of a zw.W keeps its dagger flag, and that of a zw.ZBox "
+    "passes an is_dagger its constructor does not take (next#1005).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
