@@ -4047,12 +4047,13 @@ Diagram.Rewrite = classproperty(
     lambda cls: rewrite.Rewrite[cls.ar])
 
 
-class Interchange[category](rewrite.Step):
+class Interchange[category](rewrite.Law):
     """
     The interchanger of a box ``top`` with a box ``bottom`` under it, which
     moves ``bottom`` above ``top``: the instance of ``bifunctoriality`` with
-    identities that :class:`Diagram` breaks, a step of the rewrites of the
-    ``category``, that of ``top`` when not given.
+    identities that :class:`Diagram` breaks, see :class:`~discopy.rewrite.Law`,
+    a step of the rewrites of the ``category``, that of ``top`` when not
+    given.
 
     Parameters:
         top : The box above, i.e. before.
@@ -4072,6 +4073,8 @@ class Interchange[category](rewrite.Step):
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
     >>> assert step.dagger() == Interchange(g, f)
+    >>> print(step.law, *step.arguments)
+    monoidal.Diagram.bifunctoriality Id(X) g f Id(X)
     """
     serialised_attrs = ("top", "bottom", "left")
 
@@ -4092,14 +4095,16 @@ class Interchange[category](rewrite.Step):
     def __init__(self, top: Diagram, bottom: Diagram,
                  left=False):
         self.top, self.bottom, self.left = top, bottom, left
-        if left:
-            dom = top @ bottom.dom >> top.cod @ bottom
-            cod = top.dom @ bottom >> top @ bottom.cod
-        else:
-            dom = bottom.dom @ top >> bottom @ top.cod
-            cod = bottom @ top.dom >> bottom.cod @ top
-        rewrite.Step.__init__(self, f"Interchange({top}, {bottom}"
-                              + (", left=True)" if left else ")"), dom, cod)
+        first, second = (top.dom, bottom) if left else (bottom.dom, top)
+        third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
+        identity = top.ar.id
+        rewrite.Law.__init__(
+            self, top.ar.bifunctoriality, *(
+                x if isinstance(x, Diagram) else identity(x)
+                for x in (first, second, third, fourth)),
+            source=1 if left else 0, target=0 if left else 1,
+            name=f"Interchange({top}, {bottom}"
+            + (", left=True)" if left else ")"))
 
     def __repr__(self):
         return f"monoidal.Interchange({self.top!r}, {self.bottom!r}"\

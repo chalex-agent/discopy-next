@@ -768,3 +768,76 @@ h: X -> X @ X instead.
             t : The fraction of the way, from ``0`` to ``1``.
         """
         return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+
+    @property
+    def caption(self) -> str:
+        """
+        The name of the step in a frame of an animation, see
+        :meth:`Rewrite.to_gif`: its name, without its arguments.
+
+        >>> from discopy.monoidal import Box, Interchange, Ty
+        >>> X = Ty("X")
+        >>> print(Interchange(Box("f", X, X), Box("g", X, X)).caption)
+        Interchange
+        """
+        return self.name.split("(")[0]
+
+
+class Law[category](Step):
+    """
+    The instance of a law at some arguments, as a step from one of its terms
+    to another, the first to the last by default: a law of the category
+    that states it, see :meth:`~discopy.testable.Axiom.rewrite`.
+
+    Parameters:
+        law : The law, an :class:`~discopy.testable.Axiom` bound to the
+            category of its diagrams.
+        args : The arguments of the law.
+        source : The index of the term it rewrites.
+        target : The index of the term it rewrites into.
+        kwargs : The arguments of the law by name.
+
+    Example
+    -------
+    >>> from discopy.markov import Diagram, Ty
+    >>> X = Ty("X")
+    >>> step = Diagram.copy_counitality.rewrite(X, target=1)
+    >>> print(step, "|", step.dom, "|", step.cod)
+    copy_counitality | Copy(X) >> Cofunction(X @ X, [1]) | Id(X)
+    >>> print(step.dagger(), "|", step.dagger().dom)
+    copy_counitality[::-1] | Id(X)
+    """
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The steps of the category, of which a law is one. """
+        return (Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category the law is bound to, the first argument. """
+        return (args[0] if args else kwargs["law"]).category
+
+    # pylint: disable-next=too-many-arguments  # a law's own arguments
+    def __init__(self, law, *args, source=0, target=-1, is_dagger=False,
+                 name=None, **kwargs):
+        self.law, self.arguments, self.kwargs = law, args, kwargs
+        self.source, self.target = source, target
+        terms = self.terms()
+        dom, cod = terms[source], terms[target]
+        Step.__init__(self, name or law.name, *(
+            (cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
+
+    def terms(self) -> tuple:
+        """ The terms of the law at the arguments, see
+        :meth:`~discopy.testable.Axiom.statement`. """
+        return self.law.statement(*self.arguments, **self.kwargs).terms
+
+    def __repr__(self):
+        args = ", ".join(map(repr, self.arguments))
+        return f"{self.law!r}.rewrite({args})"\
+            + ("[::-1]" if self.is_dagger else "")
+
+    def dagger(self) -> Law:
+        return type(self)(
+            self.law, *self.arguments, source=self.source, target=self.target,
+            is_dagger=not self.is_dagger, **self.kwargs)

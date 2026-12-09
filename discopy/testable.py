@@ -1047,6 +1047,43 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         """
         return self.arguments(**self.params)
 
+    def statement(self, *args, **kwargs) -> Equation:
+        """
+        The equation the law states at the arguments, whether or not the
+        category satisfies it: that of the function it was declared with,
+        before :meth:`failing` or :meth:`modulo` wrapped it, and
+        :obj:`NotImplemented` once it is :meth:`inapplicable`.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> I = Diagram.id(X)
+        >>> print(Diagram.bifunctoriality.statement(I, g, f, I))
+        Equation(X @ g >> f @ X, f @ X >> X @ g)
+        """
+        if self.category is None:
+            raise TypeError(f"{self.name} is not bound to a class.")
+        return inspect.unwrap(self.function)(self.category, *args, **kwargs)
+
+    def rewrite(self, *args, **kwargs):
+        """
+        The step that rewrites one term of the law at the arguments into
+        another, the first into the last by default, see
+        :class:`~discopy.rewrite.Law`: a law applies as a rewrite of the
+        diagrams of the category that states it, broken or not.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Diagram.bifunctoriality.rewrite(
+        ...     Diagram.id(X), g, f, Diagram.id(X))
+        >>> print(step, "|", step.dom, "|", step.cod)
+        bifunctoriality | X @ g >> f @ X | f @ X >> X @ g
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.rewrite import Law
+        return Law(self, *args, **kwargs)
+
     def canonical(self) -> Equation:
         """
         The law as a schema: its equation with an object named after each

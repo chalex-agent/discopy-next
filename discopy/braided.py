@@ -775,12 +775,12 @@ Rewrite = rewrite.Rewrite[Diagram]
 TILT = .2  # The angle in radians a braid turns as it slides through a wire.
 
 
-class Slide[category](rewrite.Step):
+class Slide[category](rewrite.Law):
     """
     A box slides through the braid with a wire next to it: the instance of
-    ``braid_naturality`` with an identity, see
-    :meth:`Diagram.naturality`, a step of the rewrites of the ``category``,
-    that of ``box`` when not given.
+    ``braid_naturality`` with an identity, see :class:`~discopy.rewrite.Law`
+    and :meth:`Diagram.naturality`, a step of the rewrites of the
+    ``category``, that of ``box`` when not given.
 
     Parameters:
         box : The box that slides.
@@ -798,6 +798,8 @@ class Slide[category](rewrite.Step):
     >>> assert type(step).ar is Rewrite
     >>> print(step.dom, "|", step.cod)
     Z @ f >> Braid(Z, Y) | Braid(Z, X) >> f @ Z
+    >>> print(step.law, *step.arguments)
+    braided.Diagram.braid_naturality Id(Z) f
     >>> assert step.dagger() == Slide(f, Z, left=False, down=False)
     """
     serialised_attrs = ("box", "wire", "*", "left", "down", "braid")
@@ -821,21 +823,23 @@ class Slide[category](rewrite.Step):
                  down=True, braid=None):
         self.box, self.wire, self.left, self.down = box, wire, left, down
         self.braid = braid
-        braid = braid or box.braid
-        if left and down:
-            dom = wire @ box >> braid(wire, box.cod)
-            cod = braid(wire, box.dom) >> box @ wire
-        elif left:
-            dom = braid(box.dom, wire) >> wire @ box
-            cod = box @ wire >> braid(box.cod, wire)
-        elif down:
-            dom = box @ wire >> braid(box.cod, wire)
-            cod = braid(box.dom, wire) >> wire @ box
-        else:
-            dom = braid(wire, box.dom) >> box @ wire
-            cod = wire @ box >> braid(wire, box.cod)
-        rewrite.Step.__init__(
-            self, f"Slide({box}, {wire}{self.flags})", dom, cod)
+        identity = box.ar.id(wire)
+        rewrite.Law.__init__(
+            self, box.ar.braid_naturality,
+            *((identity, box) if left == down else (box, identity)),
+            source=0 if down else 1, target=1 if down else 0,
+            name=f"Slide({box}, {wire}{self.flags})")
+
+    def terms(self) -> tuple:
+        """
+        The terms of ``braid_naturality`` at the box and the identity of
+        the wire, with the braid given instead of that of the category.
+        """
+        if self.braid is None:
+            return super().terms()
+        f, g = self.arguments
+        return (f @ g >> self.braid(f.cod, g.cod),
+                self.braid(f.dom, g.dom) >> g @ f)
 
     @property
     def flags(self) -> str:
