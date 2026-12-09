@@ -2655,6 +2655,8 @@ for reason, laws in (
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
 Hypergraph.serialisation = hypergraph.Hypergraph.serialisation.failing(
     messages.CHANNEL_TREE)
+Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
+    messages.CHANNEL_STRING)
 
 
 export(__name__)
