@@ -3429,6 +3429,24 @@ class Box(cat.Box, Diagram):
             if "locations" in self.serialised_attrs else {}
         return super().fields(**own | changes)
 
+    @classmethod
+    def construct(cls, fields: dict):
+        """
+        That of :class:`cat.Box`, with the layer of the box built again on
+        the boundary its fields give it, as a constructor that does not take
+        them builds the layer on a boundary of its own.
+
+        >>> class Unit(Box):
+        ...     def __init__(self):
+        ...         super().__init__("u", Ty(), Ty("x"))
+        >>> box = Unit.construct(Unit().fields(cod=Ty("y")))
+        >>> assert box.inside[0].cod == box.cod == Ty("y")
+        """
+        box = super().construct(fields)
+        if box.inside:
+            box.inside = (box.Layer(box, normalise=False), )
+        return box
+
     def rebuild(self, **changes):
         """
         Rebuild a box, keeping the drawing attributes it was given that its
