@@ -572,11 +572,13 @@ class Gate(AbstractGate):
     def __repr__(self):
         if self.time_step:
             return super().__repr__()
+        dom, cod = (len(x) if x == qmode ** len(x) else repr(x)
+                    for x in (self.dom, self.cod))
         data = "" if self.data is None\
             else f", data={repr_nonfinite(self.data)}"
         array = repr_nonfinite(self.array.tolist())
         return f"{factory_name(type(self))}({array}, "\
-            f"{len(self.dom)}, {len(self.cod)}, {self.name!r}{data})"
+            f"{dom}, {cod}, {self.name!r}{data})"
 
     def to_tree(self) -> dict:
         return {**super().to_tree(), "matrix": self.array.tolist()}
@@ -603,30 +605,23 @@ class Gate(AbstractGate):
         matrix = lambdify(symbols, self.array.tolist(), **kwargs)
         data = (lambda *xs: None) if self.data is None \
             else lambdify(symbols, self.data, **kwargs)
-        return lambda *xs: Gate(
-            matrix(*xs), len(self.dom), len(self.cod), self.name, data(*xs)
-        ).delay(self.time_step or 0)
+        return lambda *xs: Gate.construct(self.fields(
+            matrix=matrix(*xs), data=data(*xs)))
 
     def dagger(self):
-        return Gate(
-            np.conjugate(self.array.T),
-            len(self.cod),
-            len(self.dom),
-            self.name,
-            self.data
-        ).delay(self.time_step or 0)
+        return Gate.construct(self.fields(
+            matrix=np.conjugate(self.array.T), dom=self.cod, cod=self.dom))
 
     def conjugate(self):
         """
-        Conjugate defined on the underlying matrix.
+        Conjugate defined on the underlying matrix, on the same types.
+
+        >>> from discopy.optyx.channel import mode
+        >>> gate = Gate([[0, 1j], [1, 0]], mode ** 2, mode ** 2, "G")
+        >>> assert gate.conjugate().dom == gate.dagger().cod == mode ** 2
+        >>> assert gate.delay().conjugate() == gate.conjugate().delay()
         """
-        return Gate(
-            np.conjugate(self.array),
-            len(self.dom),
-            len(self.cod),
-            self.name,
-            self.data
-        ).delay(self.time_step or 0)  # pragma: no cover
+        return Gate.construct(self.fields(matrix=np.conjugate(self.array)))
 
 
 class Phase(AbstractGate):
