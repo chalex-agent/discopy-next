@@ -301,18 +301,15 @@ CHANNEL_STRING = (
 FEEDFORWARD_DAGGER = (
     "The dagger of an optyx feedforward is a feedback given a left argument "
     "its constructor does not take (next#988).")
-OPTYX_ROTATE = (
-    "Comparing the rotation of a composite of optyx boxes recurses without "
-    "end (next#989).")
 OPTYX_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+OPTYX_TREE = (
+    "A ZW ZBox whose amplitudes are a function, e.g. ZBox(1, 2), has no "
+    "tree: JSON holds no function (next#1008).")
 OPTYX_HYPERGRAPH_STRING = (
     "The string of an optyx hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
-OPTYX_SPIDER = (
-    "An optyx diagram compares with its spiders as boxes, so the laws of "
-    "spiders, duals and traces fail (next#813).")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")

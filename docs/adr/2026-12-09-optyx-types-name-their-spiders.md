@@ -1,0 +1,41 @@
+# Optyx types name their spiders
+
+## Context
+
+A diagram of `optyx.core` is a `frobenius.Diagram`, its cups, caps and traces bent with its
+`Spider`, but it was compared up to a hypergraph whose functor was symmetric, so that every
+spider stayed a box: a bit carries two Frobenius structures, the Z and the X spiders, and
+neither was to dissolve into the wiring. So the laws of spiders, duals and traces held only
+once a diagram was evaluated: `Diagram.swap(bit, bit).trace()` was not `Diagram.id(bit)`, and
+the property matrix declared twenty-two of them failing
+([#813](https://github.com/rel-int/discopy-next/issues/813)). toumix ruled on 2026-12-03,
+relayed on #813: "make cups and spiders structural, with the type naming its Frobenius
+structure". Circuits were built first, in
+[`2026-12-08-circuits-have-structural-spiders.md`](2026-12-08-circuits-have-structural-spiders.md),
+which left a wire with two Frobenius structures to this record.
+
+## Decision
+
+- The hypergraph of a core diagram is that of a hypergraph category: its functor is the
+  frobenius `Diagram.Functor`, and a `Spider` with no phase fuses in its wiring.
+- A `Bit` names the Frobenius structure of the computational basis and a `Mode` that of the
+  occupation numbers: those a `Spider` with no phase already evaluated to. Its cups and caps
+  are those spiders, as they were.
+- The other spiders are generators: `zx.Z` and `zx.X` have a phase, zero included, and a
+  `zw.ZBox` has its amplitudes as its phase. They are boxes, equal to the structural spiders
+  only once evaluated, as the gates of a circuit are.
+
+## Consequences
+
+- The laws of spiders, duals and traces hold of core diagrams on the nose; their
+  declarations as failing are gone, and so is the recursion of comparing the rotation of a
+  composite ([#989](https://github.com/rel-int/discopy-next/issues/989)), which the
+  symmetric functor caused: it could not map a rotated box.
+- `zx.Z(1, 2) >> zx.Z(2, 1)` is not the identity of a bit as a diagram: the X spider is not
+  the structure of a bit, and a Z spider with phase zero is its own generator. Code that
+  compared the two compares their evaluations.
+- `Diagram.simplify` fuses the structural spiders it reads back from the hypergraph.
+
+## Status
+
+Accepted, 2026-12-09.

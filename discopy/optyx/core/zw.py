@@ -347,6 +347,18 @@ class ZBox(diagram.Spider, ZWBox):
         self.photon_preservation_behaviour = \
             diagram.PhotonNumberPreservation.NON_LO
 
+    @property
+    def phase(self):
+        """
+        The amplitudes of the box, which make it a generator rather than
+        the structural spider of a mode, see
+        :class:`~discopy.optyx.core.diagram.Hypergraph`.
+
+        >>> assert ZBox(1, 1, [1, 2]).phase == [1, 2]
+        >>> assert ZBox(1, 1, [1, 2]).rule is None
+        """
+        return self.amplitudes
+
     def __getnewargs__(self):
         return self.legs_in, self.legs_out, self.amplitudes, self.typ
 

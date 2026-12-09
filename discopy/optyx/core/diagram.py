@@ -1876,18 +1876,36 @@ class Functor(frobenius.Functor):
 @Diagram.factory
 class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
     """
-    A hypergraph whose functor keeps spiders as boxes: `bit` carries two
-    frobenius structures — :class:`~discopy.optyx.core.zx.Z` and
-    :class:`~discopy.optyx.core.zx.X` — so neither can dissolve into the
-    wiring,
-    only the symmetric structure of the swaps does.
+    A hypergraph of optyx diagrams, whose spiders are those of the
+    Frobenius structure each type names: the copy of the computational
+    basis on a :class:`Bit`, that of the occupation numbers on a
+    :class:`Mode`, which a :class:`Spider` with no phase is and whose
+    evaluation it is. They fuse in the wiring, so that the laws of spiders,
+    duals and traces hold on the nose. The other spiders of a bit, e.g.
+    :class:`~discopy.optyx.core.zx.Z` and
+    :class:`~discopy.optyx.core.zx.X`, and the Z boxes of
+    :mod:`~discopy.optyx.core.zw` have a phase: they are boxes, equal to the
+    structural spiders only once evaluated.
+
+    >>> from discopy.optyx.core.zx import Z
+    >>> swap = Diagram.swap(bit, bit)
+    >>> assert Diagram.Equation(swap.trace(), Diagram.id(bit))
+    >>> assert Diagram.Equation(
+    ...     Spider(1, 2, bit) >> Spider(2, 1, bit), Diagram.id(bit))
+    >>> assert not Diagram.Equation(Z(1, 2) >> Z(2, 1), Diagram.id(bit))
+
+    Its functor is rigid, so that it maps a rotated box to the rotation of
+    its image:
+
+    >>> f, g = Box("f", bit, mode), Box("g", mode, bit)
+    >>> assert Diagram.Equation((f >> g).r, g.r >> f.r)
     """
-    functor = symmetric.Functor
+    functor = Functor
 
     @classmethod
     def checked_params(cls) -> tuple:
         """
-        Optyx diagrams only, those whose spiders it keeps as boxes.
+        Optyx diagrams only, the category this hypergraph encodes.
 
         >>> assert Diagram.Hypergraph.checked_params() == (Diagram, )
         """
@@ -1905,24 +1923,12 @@ Diagram.DualRail = compact.DualRail
 for reason, laws in (
         (messages.OPTYX_FEEDBACK, ("joining", "vanishing", "delay_feedback")),
         (messages.OPTYX_STRING, ("str_transparency", "repr_transparency")),
-        (messages.OPTYX_ROTATE, ("rotate_contravariance_rigid", )),
-        (messages.OPTYX_SPIDER, (
-            "spider_fusion", "spider_specialness", "spider_commutativity",
-            "merge_associativity", "merge_commutativity", "merge_unitality",
-            "copy_counitality", "copy_coassociativity",
-            "copy_cocommutativity", "snake_equations", "pivotality",
-            "transpose_contravariance", "reidemeister_1_cap",
-            "reidemeister_1_cup", "currying_left", "currying_right",
-            "currying_eta_left", "currying_eta_right", "yanking", "spherical",
-            "trace_dinaturality_left", "trace_dinaturality_right"))):
+        (messages.OPTYX_TREE, ("serialisation", )),
+        (messages.FEEDFORWARD_DAGGER, ("generation", ))):
     for law in laws:
         setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-for reason, laws in (
-        (messages.OPTYX_HYPERGRAPH_STRING, ("str_transparency", )),
-        (messages.OPTYX_SPIDER, ("hypergraph_roundtrip", ))):
-    for law in laws:
-        setattr(Hypergraph, law, getattr(
-            hypergraph.Hypergraph, law).failing(reason))
+Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
+    messages.OPTYX_HYPERGRAPH_STRING)
 
 
 export(__name__)
