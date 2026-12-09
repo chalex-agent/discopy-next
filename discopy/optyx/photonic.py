@@ -435,14 +435,13 @@ class AbstractGate(Channel, ABC):
 
         self.dtype = Expr if self._contains_expr(data) else complex
         self.data = data
-        types = {"dom": dom, "cod": cod}\
-            if isinstance(dom, channel.Ty) else {}
+        dom, cod = (
+            x if isinstance(x, channel.Ty) else qmode ** x for x in (dom, cod))
         super().__init__(
             name,
-            self._normal_form(*(
-                len(x) if isinstance(x, channel.Ty) else x
-                for x in (dom, cod))),
-            **types,
+            self._normal_form(len(dom), len(cod)),
+            dom=dom,
+            cod=cod,
             **params
         )
         self.data = data
