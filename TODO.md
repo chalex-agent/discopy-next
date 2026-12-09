@@ -11,7 +11,7 @@
 > A
 > for the drinker just add non-empty in the premise ie there exists x such that true
 
-- [ ] Law steps: Axiom.statement and Axiom.rewrite, a rewrite.Law step from one term of a stated law to another, named after it, with a default frame
+- [WIP] @T-38162d3d-2026-12-09 14:36 Law steps: Axiom.statement and Axiom.rewrite, a rewrite.Law step from one term of a stated law to another, named after it, with a default frame
 - [ ] Interchange and Slide as Law steps of bifunctoriality and braid_naturality, keeping their frames
 - [ ] Peirce's inferences as laws of alpha.Diagram checked by beta.Model, the Inference steps their instances; Extend a loose end into a cut, Iterate into the same area
 - [ ] Move the NPR axioms from beta.Model to beta.Diagram, or file it
