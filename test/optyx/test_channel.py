@@ -532,11 +532,13 @@ def test_the_delay_of_an_optyx_box(box):
     photonic.Create(1), photonic.Create(1).delay(), Measure(qubit).delay(),
     CQMap("f", diagram.Spider(1, 1, diagram.bit), bit, bit)])
 def test_the_dagger_of_a_channel_is_an_involution(box):
-    """The dagger of a channel keeps its class, and taking it twice gives
-    the channel back (next#810)."""
+    """The dagger of a channel keeps its class, its layer has its boundary,
+    so that a diagram through it foliates, and taking it twice gives the
+    channel back (next#810)."""
     dagger = box.dagger()
     assert type(dagger) is type(box)
     assert (dagger.dom, dagger.cod) == (box.cod, box.dom)
+    assert (box >> dagger).foliation().cod == box.dom
     assert dagger.dagger() == box
 
 
